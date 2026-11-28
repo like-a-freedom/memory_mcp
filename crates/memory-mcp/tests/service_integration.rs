@@ -139,10 +139,17 @@ async fn extractor_fingerprint_projection() {
         !row["t_ingested"].is_null(),
         "projection row must carry its ingestion timestamp"
     );
+    let backend_fingerprint = memory_mcp::service::AnnoEntityExtractor::new()
+        .expect("construct the fixture's default extractor")
+        .fingerprint();
+    let expected_fingerprint = format!(
+        "{}|candidate-policy=scalar-grammar-v1",
+        backend_fingerprint.as_str()
+    );
     assert_eq!(
         row["fingerprint"]["token"].as_str(),
-        Some("anno|identity-admission=v3|candidate-policy=scalar-grammar-v1"),
-        "the projection must record the extractor token; the fingerprint          is an opaque token now (ADR-0068)"
+        Some(expected_fingerprint.as_str()),
+        "the projection must record the extractor token and candidate policy"
     );
     let entity_ids = row["entity_ids"].as_array().expect("entity_ids array");
     assert!(

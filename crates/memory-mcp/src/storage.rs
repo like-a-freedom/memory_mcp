@@ -22,6 +22,7 @@
 
 pub mod access_log_store;
 pub(crate) mod client;
+pub(crate) mod coordination;
 pub mod event_log_store;
 pub(crate) mod helpers;
 pub(crate) mod json_conversion;

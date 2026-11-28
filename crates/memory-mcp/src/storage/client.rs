@@ -956,6 +956,17 @@ impl SurrealDbClient {
 
 #[async_trait]
 impl V4MaintenancePort for SurrealDbClient {
+    async fn acquire_embedding_catalog_lock(&self) -> Result<String, MemoryError> {
+        super::coordination::acquire(self, &self.active_namespace).await
+    }
+
+    async fn release_embedding_catalog_lock(&self, owner: &str) -> Result<(), MemoryError> {
+        super::coordination::release(self, &self.active_namespace, owner).await
+    }
+
+    async fn recover_embedding_catalog_lock(&self) -> Result<(), MemoryError> {
+        super::coordination::recover(self, &self.active_namespace).await
+    }
     async fn server_version(&self) -> Result<ServerVersion, MemoryError> {
         let display = self
             .server_version(&self.active_namespace)
@@ -992,7 +1003,9 @@ impl V4MaintenancePort for SurrealDbClient {
                     "SurrealDB database information did not include a table catalog".into(),
                 )
             })?;
-        Ok(tables.is_empty())
+        Ok(tables
+            .keys()
+            .all(|name| name == super::coordination::LOCK_TABLE))
     }
 
     async fn read_provenance(&self) -> Result<Option<DatabaseProvenance>, MemoryError> {

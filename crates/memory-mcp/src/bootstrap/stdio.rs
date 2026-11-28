@@ -166,14 +166,48 @@ pub async fn build_memory_service_from_env(
     let versions_event = build_startup_versions_event(client_version, server_version.as_deref());
     startup_logger.log(versions_event, crate::logging::LogLevel::Info);
     let db_client = Arc::new(db_client);
-    apply_primary_catalog(
-        &db_client,
-        &active_namespace,
-        !config.embedded,
-        config.allow_remote_v4_index_rebuild,
-        crate::storage::v4_maintenance::RecoveryAuthorization::None,
-    )
-    .await?;
+    let recovery_candidate = mode == EmbeddingActivationMode::ForceEnabledForReembed
+        && crate::storage::migrations::verify_reembed_recovery_schema(
+            &db_client,
+            &active_namespace,
+        )
+        .await?;
+    if recovery_candidate {
+        let owner =
+            crate::storage::coordination::acquire(db_client.as_ref(), &active_namespace).await?;
+        let result = async {
+            if !crate::storage::migrations::verify_reembed_recovery_schema(
+                &db_client,
+                &active_namespace,
+            )
+            .await?
+            {
+                return Err(MemoryError::Unavailable(
+                    "reembed recovery state changed; retry the command".into(),
+                ));
+            }
+            crate::storage::v4_maintenance::preflight_reembed_recovery(
+                db_client.as_ref(),
+                !config.embedded,
+                config.allow_remote_v4_index_rebuild,
+            )
+            .await?;
+            Ok(())
+        }
+        .await;
+        crate::storage::coordination::release(db_client.as_ref(), &active_namespace, &owner)
+            .await?;
+        result?;
+    } else {
+        apply_primary_catalog(
+            &db_client,
+            &active_namespace,
+            !config.embedded,
+            config.allow_remote_v4_index_rebuild,
+            crate::storage::v4_maintenance::RecoveryAuthorization::None,
+        )
+        .await?;
+    }
     let db_client = db_client as Arc<dyn DbClient>;
     let (decision, target) = resolve_embedding_startup(
         &config.embedding,
@@ -353,15 +387,20 @@ pub async fn build_memory_service_from_env(
     // The initial durable backfill schedule is part of readiness. A worker
     // must never start with a best-effort, in-memory-only promise to process
     // legacy facts later.
-    crate::knowledge::claims_policy::backfill::schedule_namespace_backfill(
-        &service.claim_service,
-        &service.active_namespace,
-    )
-    .await?;
-    // Spawn lifecycle workers if enabled
-    let lifecycle_background_workers =
-        crate::platform::lifecycle_runtime::spawn_workers_from_config(&service, &config.lifecycle);
-    service.lifecycle_background_workers = Some(lifecycle_background_workers);
+    if mode != EmbeddingActivationMode::ForceEnabledForReembed {
+        crate::knowledge::claims_policy::backfill::schedule_namespace_backfill(
+            &service.claim_service,
+            &service.active_namespace,
+        )
+        .await?;
+        // Spawn lifecycle workers if enabled
+        let lifecycle_background_workers =
+            crate::platform::lifecycle_runtime::spawn_workers_from_config(
+                &service,
+                &config.lifecycle,
+            );
+        service.lifecycle_background_workers = Some(lifecycle_background_workers);
+    }
     if should_spawn_embedding_recovery(mode, &decision, &config.embedding) {
         service.embedding_recovery_runtime = Some(
             service

@@ -285,7 +285,7 @@ async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission()
 }
 
 #[tokio::test]
-async fn wrong_existing_index_definition_fails_closed_and_retries_after_repair() {
+async fn wrong_existing_index_definition_requires_recovery_after_repair() {
     let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
     db.query(
         "DEFINE INDEX episode_episode_id ON episode FIELDS source_id",
@@ -318,10 +318,23 @@ async fn wrong_existing_index_definition_fails_closed_and_retries_after_repair()
     )
     .await
     .expect("repair the catalog definition for retry");
-    let retry = build_runtime_with_options(&registry, &tenant, options).await;
-    retry.expect(
-        "a fresh tenant retries its own catalog once the conflicting definition is repaired",
+    let retry = build_runtime_with_options(&registry, &tenant, options.clone()).await;
+    assert!(
+        matches!(&retry, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("database lock")),
+        "a failed catalog must retain its lock until explicit recovery: {:?}",
+        retry.as_ref().err()
     );
+    // This fixture has no outstanding DDL. Model the operator-confirmed lock
+    // recovery; the CLI recovery path is exercised by the reembed tests.
+    db.query(
+        "DELETE memory_schema_reembed_lock:singleton",
+        None,
+        &tenant.namespace_binding.namespace,
+    )
+    .await
+    .expect("clear the lock after confirming that no DDL can resume");
+    let retry = build_runtime_with_options(&registry, &tenant, options).await;
+    retry.expect("a fresh tenant retries its catalog after repair and explicit recovery");
 }
 
 #[tokio::test]

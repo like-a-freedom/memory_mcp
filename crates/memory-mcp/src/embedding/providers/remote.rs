@@ -376,6 +376,14 @@ async fn response_json(
 ) -> Result<Value, RemoteRequestFailure> {
     let status = response.status();
     if !status.is_success() {
+        crate::logging::emit(
+            HashMap::from([
+                ("op".to_string(), json!("embedding.request.http_failure")),
+                ("http_status".to_string(), json!(status.as_u16())),
+                ("retryable".to_string(), json!(is_retryable_status(status))),
+            ]),
+            LogLevel::Warn,
+        );
         let retry_after = retry_after_duration(response.headers());
         let status_code = status.as_u16();
         let response_payload = read_remote_error_payload(&mut response).await;
@@ -976,6 +984,49 @@ mod tests {
         assert!(payload.contains("[REDACTED]"));
         assert!(!payload.contains("secret"));
         assert!(!payload.contains("private memory"));
+    }
+
+    // Integration scenario: a real loopback HTTP server returns a provider error.
+    #[tokio::test]
+    async fn embedding_provider_failure_logs_http_status_without_response_body() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("client");
+        let lines = crate::logging::capture::with_level("warn", || async {
+            let sink = crate::logging::capture::install();
+            let server = async {
+                let (mut socket, _) = listener.accept().await.expect("accept");
+                let mut bytes = [0; 4096];
+                let _ = socket.read(&mut bytes).await.expect("request");
+                let body = "private-provider-response-canary";
+                let response = format!("HTTP/1.1 400 Bad Request\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                socket.write_all(response.as_bytes()).await.expect("response");
+            };
+            let url = format!("http://{address}");
+            let request = request_openai_embedding_and_parse(&client, &url, "model", None, "private-input-canary", None);
+            let ((), result) = tokio::time::timeout(Duration::from_secs(3), async { tokio::join!(server, request) }).await.expect("bounded request");
+            assert!(result.is_err());
+            sink.lines()
+        }).await;
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("http_status=400") && line.contains("retryable=false")),
+            "{lines:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .all(|line| !line.contains("private-provider-response-canary")
+                    && !line.contains("private-input-canary")),
+            "{lines:?}"
+        );
     }
 
     // Integration scenario: a real loopback HTTP server returns a provider error.

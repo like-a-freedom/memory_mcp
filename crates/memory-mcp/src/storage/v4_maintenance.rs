@@ -268,6 +268,21 @@ fn rebuild_timeout() -> Duration {
 
 #[async_trait]
 pub(crate) trait V4MaintenancePort: Send + Sync {
+    async fn acquire_embedding_catalog_lock(&self) -> Result<String, MemoryError> {
+        Err(MemoryError::Unavailable(
+            "database adapter cannot coordinate catalog and reembedding".into(),
+        ))
+    }
+    async fn release_embedding_catalog_lock(&self, _owner: &str) -> Result<(), MemoryError> {
+        Err(MemoryError::Unavailable(
+            "database adapter cannot release catalog coordination".into(),
+        ))
+    }
+    async fn recover_embedding_catalog_lock(&self) -> Result<(), MemoryError> {
+        Err(MemoryError::Unavailable(
+            "database adapter cannot recover catalog coordination".into(),
+        ))
+    }
     async fn server_version(&self) -> Result<ServerVersion, MemoryError>;
     async fn database_identity(&self) -> Result<DatabaseIdentity, MemoryError>;
     async fn database_is_empty(&self) -> Result<bool, MemoryError>;
@@ -375,6 +390,44 @@ pub(crate) async fn preflight_v4_catalog_with_recovery<P: V4MaintenancePort>(
     intent: V4CatalogIntent,
     recovery: RecoveryAuthorization,
 ) -> Result<ServerCompatibility, MemoryError> {
+    preflight_v4_catalog_inner(
+        port,
+        role,
+        is_remote,
+        allow_remote_v4_index_rebuild,
+        intent,
+        recovery,
+        false,
+    )
+    .await
+}
+
+pub(crate) async fn preflight_reembed_recovery<P: V4MaintenancePort>(
+    port: &P,
+    is_remote: bool,
+    allow_remote_v4_index_rebuild: bool,
+) -> Result<ServerCompatibility, MemoryError> {
+    preflight_v4_catalog_inner(
+        port,
+        DatabaseRole::PrimaryMemory,
+        is_remote,
+        allow_remote_v4_index_rebuild,
+        V4CatalogIntent::Startup,
+        RecoveryAuthorization::None,
+        true,
+    )
+    .await
+}
+
+async fn preflight_v4_catalog_inner<P: V4MaintenancePort>(
+    port: &P,
+    role: DatabaseRole,
+    is_remote: bool,
+    allow_remote_v4_index_rebuild: bool,
+    intent: V4CatalogIntent,
+    recovery: RecoveryAuthorization,
+    allow_missing_embedding_index: bool,
+) -> Result<ServerCompatibility, MemoryError> {
     let version = port.server_version().await?;
     let compatibility = classify_server_version(&version)?;
     if compatibility == ServerCompatibility::LegacyCompatible {
@@ -454,6 +507,25 @@ pub(crate) async fn preflight_v4_catalog_with_recovery<P: V4MaintenancePort>(
     for index in managed_indexes_for_role(role) {
         let inspection = port.inspect_index(*index).await?;
         match inspection.state {
+            IndexBuildState::Missing
+                if allow_missing_embedding_index && index.name != "fact_embedding_hnsw" =>
+            {
+                return Err(MemoryError::Unavailable(format!(
+                    "index `{}` is missing or incompatible; complete catalog maintenance before reembedding",
+                    index.name
+                )));
+            }
+            IndexBuildState::Missing
+                if index.name == "fact_embedding_hnsw"
+                    && !allow_missing_embedding_index
+                    && prior_claim
+                        .as_ref()
+                        .is_some_and(|claim| claim.state == ClaimState::Completed) =>
+            {
+                return Err(MemoryError::Unavailable(
+                    "fact embedding index is missing; wait for reembedding or repair before applying the schema catalog".into(),
+                ));
+            }
             IndexBuildState::Building => {
                 return Err(MemoryError::Unavailable(format!(
                     "index `{}` has an active server-side build; wait for it to finish before applying the schema catalog",
@@ -522,7 +594,47 @@ where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<(), MemoryError>>,
 {
-    let compatibility = preflight_v4_catalog_with_recovery(
+    #[cfg(any(test, feature = "streamable-http"))]
+    if role == DatabaseRole::Registry {
+        let compatibility = preflight_v4_catalog_with_recovery(
+            port,
+            role,
+            is_remote,
+            allow_remote_v4_index_rebuild,
+            intent,
+            recovery,
+        )
+        .await?;
+        return run_v4_catalog_maintenance_locked(
+            port,
+            role,
+            compatibility,
+            recovery,
+            intent,
+            apply_catalog,
+        )
+        .await;
+    }
+
+    // Explicit recovery must be able to clear a lock left by a reembed that
+    // stopped after dropping the index. Check remote authorization first;
+    // the operator's confirmation requires all prior submitters to be stopped.
+    if recovery == RecoveryAuthorization::ConfirmNoPriorSubmitterCanResume {
+        let version = port.server_version().await?;
+        let compatibility = classify_server_version(&version)?;
+        if compatibility == ServerCompatibility::V4Maintenance
+            && is_remote
+            && !allow_remote_v4_index_rebuild
+        {
+            return Err(MemoryError::ConfigInvalid(
+                "remote SurrealDB 4 catalog changes require SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD=true after all datastore-sharing nodes are on v4 and older writers are paused".into(),
+            ));
+        }
+        port.recover_embedding_catalog_lock().await?;
+    }
+
+    // Perform authorization and non-mutating checks before acquiring the lock.
+    preflight_v4_catalog_with_recovery(
         port,
         role,
         is_remote,
@@ -531,6 +643,53 @@ where
         recovery,
     )
     .await?;
+    let owner = port.acquire_embedding_catalog_lock().await?;
+    let compatibility = match preflight_v4_catalog_with_recovery(
+        port,
+        role,
+        is_remote,
+        allow_remote_v4_index_rebuild,
+        intent,
+        recovery,
+    )
+    .await
+    {
+        Ok(compatibility) => compatibility,
+        Err(error) => {
+            port.release_embedding_catalog_lock(&owner).await?;
+            return Err(error);
+        }
+    };
+    let result = run_v4_catalog_maintenance_locked(
+        port,
+        role,
+        compatibility,
+        recovery,
+        intent,
+        apply_catalog,
+    )
+    .await;
+    // On any uncertain error retain the lock: a server-side DDL operation may
+    // still be active even after the client stopped waiting for its response.
+    if result.is_ok() {
+        port.release_embedding_catalog_lock(&owner).await?;
+    }
+    result
+}
+
+async fn run_v4_catalog_maintenance_locked<P, F, Fut>(
+    port: &P,
+    role: DatabaseRole,
+    compatibility: ServerCompatibility,
+    recovery: RecoveryAuthorization,
+    intent: V4CatalogIntent,
+    apply_catalog: F,
+) -> Result<MaintenanceOutcome, MemoryError>
+where
+    P: V4MaintenancePort,
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<(), MemoryError>>,
+{
     if compatibility == ServerCompatibility::LegacyCompatible {
         apply_catalog().await?;
         return Ok(MaintenanceOutcome::SkippedLegacyCompatible);
@@ -702,12 +861,11 @@ where
 
     if let Err(error) = apply_catalog().await {
         if provenance == DatabaseProvenance::FreshV4 {
-            // A fresh database has no legacy index data and the catalog is
-            // idempotent DDL, so a first-start failure is retryable without
-            // the ambiguous-recovery ceremony that an upgraded store needs.
+            // A fresh database has no legacy index data, but catalog DDL may
+            // still be running on the server after the client reports failure.
             mark_claim_failed_before_catalog(port, &mut claim).await?;
             return Err(MemoryError::Unavailable(format!(
-                "schema catalog failed on a fresh SurrealDB 4 database ({error}); no legacy rebuild was submitted, so the next start retries it"
+                "schema catalog failed on a fresh SurrealDB 4 database ({error}); verify no prior submitter or server-side DDL can resume before explicit maintenance recovery"
             )));
         }
         claim.state = ClaimState::Ambiguous;
@@ -1034,7 +1192,7 @@ fn new_claim(
     }
 }
 
-fn new_attempt_id() -> String {
+pub(crate) fn new_attempt_id() -> String {
     static NEXT_ATTEMPT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     static HASHER: std::sync::OnceLock<std::collections::hash_map::RandomState> =
         std::sync::OnceLock::new();
@@ -1367,10 +1525,36 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn fresh_database_catalog_failure_is_retryable_without_operator_recovery() {
-        // A brand-new store has nothing to rebuild, so a first-start catalog
-        // failure must leave a claim that the next start retries on its own
-        // instead of demanding the ambiguous-recovery ceremony.
+    async fn completed_upgrade_does_not_acquire_claim_when_embedding_index_is_missing() {
+        let port = FakePort::with_preexisting_database();
+        run_test_catalog_maintenance(
+            &port,
+            DatabaseRole::PrimaryMemory,
+            RecoveryAuthorization::None,
+        )
+        .await
+        .expect("initial upgrade");
+        port.hide_index_until_catalog("fact_embedding_hnsw");
+        let result = run_test_catalog_maintenance(
+            &port,
+            DatabaseRole::PrimaryMemory,
+            RecoveryAuthorization::None,
+        )
+        .await;
+        assert!(
+            result.is_err(),
+            "missing embedding index must defer catalog maintenance"
+        );
+        assert_eq!(
+            port.claim().expect("upgrade claim").state,
+            ClaimState::Completed
+        );
+    }
+
+    #[tokio::test]
+    async fn fresh_database_catalog_failure_leaves_a_retryable_maintenance_claim() {
+        // The claim alone can be retried; the separate catalog coordination
+        // lock still requires explicit recovery after an uncertain DDL error.
         let port = FakePort::new("4.0.1", None);
         port.state
             .lock()
@@ -1420,6 +1604,15 @@ mod tests {
 
     #[async_trait]
     impl V4MaintenancePort for FakePort {
+        async fn acquire_embedding_catalog_lock(&self) -> Result<String, MemoryError> {
+            Ok("fake-owner".into())
+        }
+        async fn release_embedding_catalog_lock(&self, _owner: &str) -> Result<(), MemoryError> {
+            Ok(())
+        }
+        async fn recover_embedding_catalog_lock(&self) -> Result<(), MemoryError> {
+            Ok(())
+        }
         async fn server_version(&self) -> Result<ServerVersion, MemoryError> {
             Ok(self.state.lock().expect("fake port mutex").version.clone())
         }
@@ -1544,7 +1737,7 @@ mod tests {
             let inspected = state.inspections.entry(index.name.to_owned()).or_default();
             *inspected += 1;
             let inspection_count = *inspected;
-            if failing_index == Some(index.name) && inspection_count == 4 {
+            if failing_index == Some(index.name) && inspection_count == 5 {
                 return Ok(IndexInspection {
                     definition_matches: false,
                     state: IndexBuildState::Missing,

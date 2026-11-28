@@ -44,7 +44,6 @@ struct ReembedPass {
     resumed: bool,
     resumed_count: usize,
     retry_failed_ids: std::collections::HashSet<String>,
-    resumable_job: Option<Value>,
 }
 
 /// Mutable per-namespace counters threaded through the batch loop.
@@ -205,10 +204,62 @@ impl MemoryService {
         progress: &dyn ReembedProgressReporter,
         cancel_token: &CancellationToken,
     ) -> Result<(ReembedSummary, ReembedOutcome), MemoryError> {
-        let pass = self.prepare_reembed_pass(options).await?;
+        let owner =
+            crate::storage::coordination::acquire(self.db_client.as_ref(), &self.active_namespace)
+                .await?;
+        // Preparation is read-only; failures here cannot leave DDL in flight.
+        let pass = match self.prepare_reembed_pass(options).await {
+            Ok(pass) => pass,
+            Err(error) => {
+                crate::storage::coordination::release(
+                    self.db_client.as_ref(),
+                    &self.active_namespace,
+                    &owner,
+                )
+                .await?;
+                return Err(error);
+            }
+        };
+        let result = self
+            .reembed_all_facts_locked(options, progress, cancel_token, pass)
+            .await;
+        if result.is_ok() {
+            crate::storage::coordination::release(
+                self.db_client.as_ref(),
+                &self.active_namespace,
+                &owner,
+            )
+            .await?;
+        }
+        result
+    }
+
+    async fn reembed_all_facts_locked(
+        &self,
+        options: &ReembedOptions,
+        progress: &dyn ReembedProgressReporter,
+        cancel_token: &CancellationToken,
+        pass: ReembedPass,
+    ) -> Result<(ReembedSummary, ReembedOutcome), MemoryError> {
+        self.write_embedding_state(
+            &self.active_namespace,
+            "rebuilding",
+            None,
+            Some(REEMBED_JOB_ID),
+        )
+        .await?;
 
         // Nothing to do: all embeddings match and no failed facts to retry.
         if pass.summary.total_facts == 0 {
+            if self
+                .count_facts_needing_reembed(&pass.target_signature)
+                .await?
+                != 0
+            {
+                return Err(MemoryError::Validation(
+                    "stale embeddings remain outside the retry set".to_string(),
+                ));
+            }
             self.restore_semantic_readiness(&pass.target_signature, pass.target_dimension)
                 .await?;
             progress.on_job_completed(&ReembedOutcome::NothingToDo, &pass.summary, Duration::ZERO);
@@ -338,7 +389,6 @@ impl MemoryService {
             resumed,
             resumed_count,
             retry_failed_ids,
-            resumable_job,
         })
     }
 
@@ -358,10 +408,9 @@ impl MemoryService {
         let mut ns_state = NamespaceBatchState::default();
         (ns_state.processed, ns_state.succeeded, ns_state.failed) =
             existing_namespace_counters(&pass.namespace_progress, namespace);
-        ns_state.last_completed_fact_id = pass
-            .resumable_job
-            .as_ref()
-            .and_then(|job| namespace_last_completed_fact_id(job, namespace));
+        // Re-scan stale signatures on every pass: a successful fact after a
+        // failure may have advanced the durable cursor beyond the failure.
+        let mut scan_cursor: Option<String> = None;
 
         self.write_embedding_state(namespace, "rebuilding", None, Some(REEMBED_JOB_ID))
             .await?;
@@ -390,7 +439,7 @@ impl MemoryService {
                 .reembed_store_ctor()
                 .select_facts_needing_reembed(
                     &pass.target_signature,
-                    ns_state.last_completed_fact_id.as_deref(),
+                    scan_cursor.as_deref(),
                     REEMBED_BATCH_SIZE,
                 )
                 .await?;
@@ -412,6 +461,12 @@ impl MemoryService {
                 break;
             }
 
+            scan_cursor = batch
+                .last()
+                .and_then(|fact| fact.get("fact_id"))
+                .and_then(json_string)
+                .map(ToString::to_string);
+
             match self
                 .process_reembed_batch(
                     namespace,
@@ -431,13 +486,6 @@ impl MemoryService {
         }
 
         update_pass_namespace_progress(pass, namespace, "completed", &ns_state);
-        self.write_embedding_state(
-            namespace,
-            "ready",
-            Some(&pass.target_signature),
-            Some(REEMBED_JOB_ID),
-        )
-        .await?;
         self.logger.log(
             std::collections::HashMap::from([
                 ("op".to_string(), json!("reembed.namespace_completed")),
@@ -683,9 +731,27 @@ impl MemoryService {
         progress: &dyn ReembedProgressReporter,
         pass: &ReembedPass,
     ) -> Result<ReembedOutcome, MemoryError> {
+        let namespace = &self.active_namespace;
+        if pass.summary.failed_facts != 0
+            || self
+                .count_facts_needing_reembed(&pass.target_signature)
+                .await?
+                != 0
+        {
+            self.write_embedding_state(namespace, "failed", None, Some(REEMBED_JOB_ID))
+                .await?;
+            self.persist_pass_job(
+                pass,
+                "completed_with_errors",
+                None,
+                Some(&chrono::Utc::now().to_rfc3339()),
+                None,
+            )
+            .await?;
+            return Ok(ReembedOutcome::CompletedWithErrors);
+        }
         // All facts rewritten successfully — recreate the HNSW index with
         // the new dimension.
-        let namespace = &self.active_namespace;
         progress.on_index_recreating(namespace);
         self.define_embedding_index(namespace, pass.target_dimension)
             .await
@@ -718,6 +784,13 @@ impl MemoryService {
         let finished_at = chrono::Utc::now().to_rfc3339();
         self.persist_pass_job(pass, final_status, None, Some(&finished_at), None)
             .await?;
+        self.write_embedding_state(
+            namespace,
+            "ready",
+            Some(&pass.target_signature),
+            Some(REEMBED_JOB_ID),
+        )
+        .await?;
         self.logger.log(
             std::collections::HashMap::from([
                 ("op".to_string(), json!("reembed.job_completed")),
@@ -984,15 +1057,6 @@ impl MemoryService {
             LogLevel::Info,
         );
     }
-}
-
-fn namespace_last_completed_fact_id(job: &Value, namespace: &str) -> Option<String> {
-    job.get("namespace_progress")
-        .and_then(Value::as_object)
-        .and_then(|progress| progress.get(namespace))
-        .and_then(|value| value.get("last_completed_fact_id"))
-        .and_then(json_string)
-        .map(ToString::to_string)
 }
 
 fn existing_namespace_counters(
@@ -2102,6 +2166,405 @@ mod tests {
             updated.get("embedding_signature"),
             Some(&json!("embsig:new"))
         );
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an isolated loopback SurrealDB 4 server"]
+    async fn remote_upgraded_catalog_excludes_reembed_and_recovers_failed_vectors() {
+        use crate::storage::v4_maintenance::{
+            DatabaseRole, RecoveryAuthorization, run_v4_catalog_maintenance,
+        };
+        let mut config = crate::config::SurrealConfig::from_env().expect("remote config");
+        assert!(!config.embedded);
+        assert!(
+            config
+                .url
+                .as_deref()
+                .is_some_and(|url| url.starts_with("ws://127.0.0.1:"))
+        );
+        config.namespace = crate::config::ActiveNamespace::new("org").expect("namespace");
+        config.db_name = format!(
+            "coord_{}",
+            chrono::Utc::now().timestamp_nanos_opt().expect("time")
+        );
+        let db = Arc::new(SurrealDbClient::connect(&config).await.expect("connect"));
+        db.query("DEFINE TABLE upgrade_fixture SCHEMALESS", None, "org")
+            .await
+            .expect("pre-existing database");
+        run_v4_catalog_maintenance(
+            db.as_ref(),
+            DatabaseRole::PrimaryMemory,
+            true,
+            true,
+            RecoveryAuthorization::None,
+            || async { db.apply_migrations("org").await },
+        )
+        .await
+        .expect("upgrade catalog");
+        for id in ["fact:a", "fact:b", "fact:c"] {
+            seed_fact_with_embedding(
+                &db,
+                "org",
+                id,
+                "content",
+                vec![1.0; DEFAULT_EMBEDDING_DIMENSION],
+                "embsig:old",
+            )
+            .await;
+        }
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let catalog_db = db.clone();
+        let catalog_entered = entered.clone();
+        let catalog_release = release.clone();
+        let catalog = tokio::spawn(async move {
+            run_v4_catalog_maintenance(
+                catalog_db.as_ref(),
+                DatabaseRole::PrimaryMemory,
+                true,
+                true,
+                RecoveryAuthorization::None,
+                || async {
+                    catalog_entered.notify_one();
+                    catalog_release.notified().await;
+                    catalog_db.apply_migrations("org").await
+                },
+            )
+            .await
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(20), entered.notified())
+            .await
+            .expect("catalog entered after acquiring lock");
+        let blocked = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(SequenceTestEmbeddingProvider::new(
+                DEFAULT_EMBEDDING_DIMENSION,
+            )),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        assert!(
+            blocked
+                .reembed_all_facts(
+                    &ReembedOptions::default(),
+                    &NoopProgressReporter,
+                    &CancellationToken::new()
+                )
+                .await
+                .is_err(),
+            "reembed cannot race catalog DDL"
+        );
+        release.notify_one();
+        tokio::time::timeout(std::time::Duration::from_secs(20), catalog)
+            .await
+            .expect("catalog finishes")
+            .expect("join")
+            .expect("catalog succeeds");
+        let first = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(SequenceTestEmbeddingProvider::fails_on_call(
+                DEFAULT_EMBEDDING_DIMENSION,
+                2,
+            )),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        let (_, outcome) = first
+            .reembed_all_facts(
+                &ReembedOptions::default(),
+                &NoopProgressReporter,
+                &CancellationToken::new(),
+            )
+            .await
+            .expect("partial pass");
+        assert_eq!(outcome, ReembedOutcome::CompletedWithErrors);
+        let resumed = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(SequenceTestEmbeddingProvider::new(
+                DEFAULT_EMBEDDING_DIMENSION,
+            )),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        let (_, outcome) = resumed
+            .reembed_all_facts(
+                &ReembedOptions {
+                    max_failures: None,
+                    retry_failed: true,
+                },
+                &NoopProgressReporter,
+                &CancellationToken::new(),
+            )
+            .await
+            .expect("retry");
+        assert_eq!(outcome, ReembedOutcome::Completed);
+        let facts = db
+            .query(
+                "SELECT embedding_signature, array::len(embedding) AS dimension FROM fact",
+                None,
+                "org",
+            )
+            .await
+            .expect("vectors");
+        let facts = facts.as_array().expect("rows");
+        assert_eq!(facts.len(), 3);
+        assert!(
+            facts
+                .iter()
+                .all(|fact| fact["embedding_signature"] == "embsig:new"
+                    && fact["dimension"] == DEFAULT_EMBEDDING_DIMENSION)
+        );
+        let matches = db
+            .query(
+                "SELECT id FROM fact WHERE embedding <|3, 40|> $query_vec",
+                Some(json!({"query_vec": vec![1.0; DEFAULT_EMBEDDING_DIMENSION]})),
+                "org",
+            )
+            .await
+            .expect("semantic query");
+        assert_eq!(matches.as_array().expect("rows").len(), 3);
+        let state = db
+            .select_one("embedding_state:fact", "org")
+            .await
+            .expect("state")
+            .expect("present");
+        assert_eq!(state["status"], "ready");
+    }
+
+    #[tokio::test]
+    async fn reembed_refuses_while_catalog_holds_database_lock() {
+        let db = make_in_memory_db(&["org"]).await;
+        seed_fact_with_embedding(
+            &db,
+            "org",
+            "fact:locked",
+            "content",
+            vec![1.0; DEFAULT_EMBEDDING_DIMENSION],
+            "embsig:old",
+        )
+        .await;
+        db.query(
+            "CREATE ONLY memory_schema_reembed_lock:singleton SET owner = 'catalog'",
+            None,
+            "org",
+        )
+        .await
+        .expect("catalog holds lock");
+        let service = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(SequenceTestEmbeddingProvider::new(
+                DEFAULT_EMBEDDING_DIMENSION,
+            )),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        let result = service
+            .reembed_all_facts(
+                &ReembedOptions::default(),
+                &NoopProgressReporter,
+                &CancellationToken::new(),
+            )
+            .await;
+        assert!(
+            result.is_err(),
+            "reembed must not enter while catalog owns the lock"
+        );
+        let fact = db
+            .select_one("fact:locked", "org")
+            .await
+            .expect("read fact")
+            .expect("fact exists");
+        assert_eq!(fact["embedding_signature"], "embsig:old");
+        let info = db
+            .query("INFO FOR TABLE fact", None, "org")
+            .await
+            .expect("indexes");
+        assert!(info.to_string().contains("fact_embedding_hnsw"));
+    }
+
+    #[tokio::test]
+    async fn reembed_completes_after_concurrent_catalog_replay() {
+        struct GatedProvider {
+            entered: Arc<tokio::sync::Notify>,
+            release: Arc<tokio::sync::Notify>,
+        }
+        #[async_trait]
+        impl EmbeddingProvider for GatedProvider {
+            fn is_enabled(&self) -> bool {
+                true
+            }
+            fn provider_name(&self) -> &'static str {
+                "test"
+            }
+            fn dimension(&self) -> usize {
+                DEFAULT_EMBEDDING_DIMENSION
+            }
+            async fn embed(&self, _: &str) -> Result<Vec<f64>, MemoryError> {
+                self.entered.notify_one();
+                self.release.notified().await;
+                Ok(vec![1.0; DEFAULT_EMBEDDING_DIMENSION])
+            }
+        }
+        let db = make_in_memory_db(&["org"]).await;
+        seed_fact_with_embedding(
+            &db,
+            "org",
+            "fact:race",
+            "content",
+            vec![1.0; DEFAULT_EMBEDDING_DIMENSION],
+            "embsig:old",
+        )
+        .await;
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let service = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(GatedProvider {
+                entered: entered.clone(),
+                release: release.clone(),
+            }),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        let task = tokio::spawn(async move {
+            service
+                .reembed_all_facts(
+                    &ReembedOptions::default(),
+                    &NoopProgressReporter,
+                    &CancellationToken::new(),
+                )
+                .await
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(10), entered.notified())
+            .await
+            .expect("embedding started");
+        let replay = db.apply_migrations("org").await;
+        assert!(
+            replay.is_err(),
+            "catalog admission must not claim a missing index is ready"
+        );
+        release.notify_one();
+        let (_, outcome) = tokio::time::timeout(std::time::Duration::from_secs(10), task)
+            .await
+            .expect("reembed finishes")
+            .expect("worker joined")
+            .expect("reembed succeeds");
+        assert_eq!(outcome, ReembedOutcome::Completed);
+        let fact = db
+            .select_one("fact:race", "org")
+            .await
+            .expect("read fact")
+            .expect("fact exists");
+        assert_eq!(fact["embedding_signature"], "embsig:new");
+        let state = db
+            .select_one("embedding_state:fact", "org")
+            .await
+            .expect("read state")
+            .expect("state exists");
+        assert_eq!(state["status"], "ready");
+        let info = db
+            .query("INFO FOR TABLE fact", None, "org")
+            .await
+            .expect("read indexes");
+        assert!(info.to_string().contains("fact_embedding_hnsw"));
+    }
+
+    #[tokio::test]
+    async fn failed_middle_fact_keeps_semantic_closed_and_is_retried() {
+        let db = make_in_memory_db(&["org"]).await;
+        for id in ["fact:a", "fact:b", "fact:c"] {
+            seed_fact_with_embedding(
+                &db,
+                "org",
+                id,
+                "content",
+                vec![1.0; DEFAULT_EMBEDDING_DIMENSION],
+                "embsig:old",
+            )
+            .await;
+        }
+        let first = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(SequenceTestEmbeddingProvider::fails_on_call(
+                DEFAULT_EMBEDDING_DIMENSION,
+                2,
+            )),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        let (_, outcome) = first
+            .reembed_all_facts(
+                &ReembedOptions::default(),
+                &NoopProgressReporter,
+                &CancellationToken::new(),
+            )
+            .await
+            .expect("first pass returns an outcome");
+        assert_eq!(outcome, ReembedOutcome::CompletedWithErrors);
+        let state = db
+            .select_one("embedding_state:fact", "org")
+            .await
+            .expect("read state")
+            .expect("state exists");
+        assert_ne!(state["status"], "ready");
+
+        let resumed = make_reembed_service(
+            db.clone(),
+            "org",
+            Arc::new(SequenceTestEmbeddingProvider::new(
+                DEFAULT_EMBEDDING_DIMENSION,
+            )),
+            DEFAULT_EMBEDDING_DIMENSION,
+        );
+        let (_, outcome) = resumed
+            .reembed_all_facts(
+                &ReembedOptions {
+                    max_failures: None,
+                    retry_failed: true,
+                },
+                &NoopProgressReporter,
+                &CancellationToken::new(),
+            )
+            .await
+            .expect("retry completes");
+        assert_eq!(outcome, ReembedOutcome::Completed);
+        let fact = db
+            .select_one("fact:b", "org")
+            .await
+            .expect("read fact")
+            .expect("fact exists");
+        assert_eq!(fact["embedding_signature"], "embsig:new");
+        let facts = db
+            .query(
+                "SELECT id, embedding_signature, array::len(embedding) AS dimension FROM fact ORDER BY id",
+                None,
+                "org",
+            )
+            .await
+            .expect("read all recovered vectors");
+        let facts = facts.as_array().expect("fact rows");
+        assert_eq!(facts.len(), 3);
+        assert!(
+            facts
+                .iter()
+                .all(|fact| fact["embedding_signature"] == "embsig:new"
+                    && fact["dimension"] == DEFAULT_EMBEDDING_DIMENSION)
+        );
+        let matches = db
+            .query(
+                "SELECT id FROM fact WHERE embedding <|3, 40|> $query_vec",
+                Some(json!({"query_vec": vec![1.0; DEFAULT_EMBEDDING_DIMENSION]})),
+                "org",
+            )
+            .await
+            .expect("query rebuilt semantic index");
+        assert_eq!(matches.as_array().expect("semantic rows").len(), 3);
+        let state = db
+            .select_one("embedding_state:fact", "org")
+            .await
+            .expect("read state")
+            .expect("state exists");
+        assert_eq!(state["status"], "ready");
     }
 
     #[tokio::test]

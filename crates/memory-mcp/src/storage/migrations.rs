@@ -437,10 +437,37 @@ pub(crate) async fn run_migrations(
     client: &SurrealDbClient,
     namespace: &str,
 ) -> Result<(), MemoryError> {
-    let initial_schema = render_sql_template(
+    let mut initial_schema = render_sql_template(
         include_str!("../../migrations/__Initial.surql"),
         client.migration_embedding_dimension(),
     );
+
+    // Once the versioned embedding migration is applied, reembed owns the
+    // index lifecycle. Replaying the initial schema must not recreate an index
+    // that reembed has deliberately removed. This is independent of the
+    // transient maintenance status, so a concurrent state change cannot race
+    // this decision.
+    let db_info = client.query("INFO FOR DB", None, namespace).await?;
+    let db_info = first_info_object(&db_info, "database")?;
+    let tables = info_names(db_info.get("tables"), "tables")?;
+    if tables.contains("script_migration") {
+        let migration_id = migration_record_id("008_fact_semantic_embeddings.surql");
+        if let Some(record) = client.select_one(&migration_id, namespace).await?
+            && matches!(migration_status(&record), Some("applied") | None)
+        {
+            let index_ddl = format!(
+                "DEFINE INDEX fact_embedding_hnsw ON TABLE fact FIELDS embedding HNSW DIMENSION {};",
+                client.migration_embedding_dimension()
+            );
+            if initial_schema.matches(&index_ddl).count() != 1 {
+                return Err(MemoryError::Storage(
+                    "initial schema embedding index definition changed; refusing unsafe catalog replay"
+                        .into(),
+                ));
+            }
+            initial_schema = initial_schema.replacen(&index_ddl, "", 1);
+        }
+    }
 
     // Initial migration may fail with "table already exists" if database was not cleanly shut down
     // or if tables were created by a previous version. We tolerate this error for idempotency.
@@ -508,6 +535,59 @@ async fn verify_schema_postconditions(
     client: &SurrealDbClient,
     namespace: &str,
 ) -> Result<(), MemoryError> {
+    verify_schema_postconditions_inner(client, namespace, false).await
+}
+
+pub(crate) async fn verify_reembed_recovery_schema(
+    client: &SurrealDbClient,
+    namespace: &str,
+) -> Result<bool, MemoryError> {
+    let state = client.select_one("embedding_state:fact", namespace).await?;
+    if !state
+        .as_ref()
+        .and_then(|s| s.get("status"))
+        .and_then(Value::as_str)
+        .is_some_and(|status| matches!(status, "failed" | "rebuilding"))
+    {
+        return Ok(false);
+    }
+    let info = client.query("INFO FOR TABLE fact", None, namespace).await?;
+    let indexes = info_names(first_info_object(&info, "fact")?.get("indexes"), "indexes")?;
+    if indexes.contains("fact_embedding_hnsw") {
+        return Ok(false);
+    }
+    for migration in versioned_migrations() {
+        let record = client
+            .select_one(&migration_record_id(migration.file_name), namespace)
+            .await?
+            .ok_or_else(|| {
+                MemoryError::Storage(format!(
+                    "reembed recovery requires applied migration `{}`",
+                    migration.file_name
+                ))
+            })?;
+        let sql = render_sql_template(migration.sql, client.migration_embedding_dimension());
+        validate_applied_migration_compatibility(
+            &record,
+            migration.file_name,
+            &migration_checksum(&sql),
+        )?;
+        if !matches!(migration_status(&record), Some("applied") | None) {
+            return Err(MemoryError::Storage(format!(
+                "reembed recovery requires completed migration `{}`",
+                migration.file_name
+            )));
+        }
+    }
+    verify_schema_postconditions_inner(client, namespace, true).await?;
+    Ok(true)
+}
+
+async fn verify_schema_postconditions_inner(
+    client: &SurrealDbClient,
+    namespace: &str,
+    allow_missing_embedding_index: bool,
+) -> Result<(), MemoryError> {
     let db_info = client.query("INFO FOR DB", None, namespace).await?;
     let db_info = first_info_object(&db_info, "database")?;
     let tables = info_names(db_info.get("tables"), "tables")?;
@@ -564,6 +644,10 @@ async fn verify_schema_postconditions(
         }
         let indexes = info_names(table_info.get("indexes"), "indexes")?;
         for index in required_schema_indexes(table) {
+            if allow_missing_embedding_index && *table == "fact" && *index == "fact_embedding_hnsw"
+            {
+                continue;
+            }
             if !indexes.contains(*index) {
                 return Err(MemoryError::Storage(format!(
                     "schema readiness failed in namespace `{namespace}`: missing index `{index}` on table `{table}`"
@@ -1709,6 +1793,42 @@ mod tests {
                 .await
                 .expect("ledger after"),
             before
+        );
+    }
+
+    #[tokio::test]
+    async fn catalog_replay_does_not_recreate_index_during_reembedding() {
+        let namespace = "reembed_catalog_replay";
+        let client = SurrealDbClient::connect_in_memory("memory", namespace, "error")
+            .await
+            .expect("connect");
+        run_migrations(&client, namespace)
+            .await
+            .expect("initial catalog");
+        client
+            .query(
+                "CREATE embedding_state:fact SET status = 'rebuilding', updated_at = time::now()",
+                None,
+                namespace,
+            )
+            .await
+            .expect("maintenance marker");
+        client
+            .query(
+                "REMOVE INDEX fact_embedding_hnsw ON TABLE fact",
+                None,
+                namespace,
+            )
+            .await
+            .expect("remove index");
+        let _result = run_migrations(&client, namespace).await;
+        let info = client
+            .query("INFO FOR TABLE fact", None, namespace)
+            .await
+            .expect("index definitions");
+        assert!(
+            !info.to_string().contains("fact_embedding_hnsw"),
+            "catalog must leave index ownership to reembed"
         );
     }
 

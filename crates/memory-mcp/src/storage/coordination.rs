@@ -1,0 +1,61 @@
+//! Durable mutual exclusion for catalog DDL and fact reembedding.
+//!
+//! No time-based takeover is safe: an apparently timed-out DDL request may
+//! still be running at the server. Recovery requires the operator to stop
+//! prior submitters and confirm no server-side work can continue.
+
+use serde_json::json;
+
+use crate::error::MemoryError;
+use crate::storage::{DbClient, is_record_already_exists_error};
+
+pub(crate) const LOCK_TABLE: &str = "memory_schema_reembed_lock";
+
+pub(crate) async fn acquire(db: &dyn DbClient, namespace: &str) -> Result<String, MemoryError> {
+    let owner = super::v4_maintenance::new_attempt_id();
+    let result = db
+        .query(
+            "CREATE ONLY memory_schema_reembed_lock:singleton SET owner = $owner",
+            Some(json!({"owner": owner})),
+            namespace,
+        )
+        .await;
+    match result {
+        Ok(_) => Ok(owner),
+        Err(error) if is_record_already_exists_error(&error.to_string()) => Err(MemoryError::Unavailable(
+            "catalog or reembedding is active in another process or holds the database lock; wait for it to finish. If it stopped, confirm no prior submitter or server-side DDL can resume before explicit maintenance recovery".into(),
+        )),
+        Err(error) => Err(error),
+    }
+}
+
+pub(crate) async fn release(
+    db: &dyn DbClient,
+    namespace: &str,
+    owner: &str,
+) -> Result<(), MemoryError> {
+    let rows = db
+        .query(
+            "DELETE memory_schema_reembed_lock:singleton WHERE owner = $owner RETURN BEFORE",
+            Some(json!({"owner": owner})),
+            namespace,
+        )
+        .await?;
+    if rows.as_array().is_some_and(|rows| rows.len() == 1) {
+        Ok(())
+    } else {
+        Err(MemoryError::Unavailable(
+            "database coordination lock ownership changed; manual recovery is required".into(),
+        ))
+    }
+}
+
+pub(crate) async fn recover(db: &dyn DbClient, namespace: &str) -> Result<(), MemoryError> {
+    db.query(
+        "DELETE memory_schema_reembed_lock:singleton",
+        None,
+        namespace,
+    )
+    .await?;
+    Ok(())
+}

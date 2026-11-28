@@ -47,8 +47,27 @@ fn isolated_remote_config() -> (SurrealConfig, String) {
 }
 
 fn run_primary_maintenance(config: &SurrealConfig, allow_remote_v4: bool) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_memory_mcp"))
-        .args(["surrealdb-v4-maintenance", "--role", "primary"])
+    run_primary_maintenance_with_recovery(config, allow_remote_v4, false)
+}
+
+fn run_primary_maintenance_with_recovery(
+    config: &SurrealConfig,
+    allow_remote_v4: bool,
+    recover: bool,
+) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_memory_mcp"));
+    if recover {
+        command.args([
+            "surrealdb-v4-maintenance",
+            "--role",
+            "primary",
+            "--recover-ambiguous",
+            "--confirm-no-prior-submitter-can-resume",
+        ]);
+    } else {
+        command.args(["surrealdb-v4-maintenance", "--role", "primary"]);
+    }
+    command
         .env("SURREALDB_URL", config.url.as_deref().expect("remote URL"))
         .env("SURREALDB_EMBEDDED", "false")
         .env("SURREALDB_DB_NAME", &config.db_name)
@@ -62,6 +81,250 @@ fn run_primary_maintenance(config: &SurrealConfig, allow_remote_v4: bool) -> Out
         .env("SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X", "true")
         .output()
         .expect("run primary maintenance command")
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
+async fn explicit_recovery_releases_abandoned_lock_even_when_index_is_missing() {
+    let (config, _) = isolated_remote_config();
+    let client = SurrealDbClient::connect(&config)
+        .await
+        .expect("remote database");
+    let namespace = config.namespace.as_str();
+    client
+        .query("DEFINE TABLE upgrade_fixture SCHEMALESS", None, namespace)
+        .await
+        .expect("pre-existing database");
+    assert!(run_primary_maintenance(&config, true).status.success());
+    client
+        .query(
+            "CREATE ONLY memory_schema_reembed_lock:singleton SET owner = 'stopped'",
+            None,
+            namespace,
+        )
+        .await
+        .expect("abandoned lock");
+    client
+        .query(
+            "REMOVE INDEX fact_embedding_hnsw ON TABLE fact",
+            None,
+            namespace,
+        )
+        .await
+        .expect("reembed removed index");
+    let recovery = run_primary_maintenance_with_recovery(&config, true, true);
+    assert!(
+        !recovery.status.success(),
+        "catalog cannot report a missing index ready"
+    );
+    let lock = client
+        .select_one("memory_schema_reembed_lock:singleton", namespace)
+        .await
+        .expect("read lock");
+    assert!(
+        lock.is_none(),
+        "explicit recovery must release the abandoned lock so reembedding can resume"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
+async fn catalog_waits_for_reembedding_and_explicitly_recovers_abandoned_lock() {
+    let (config, _) = isolated_remote_config();
+    let client = SurrealDbClient::connect(&config)
+        .await
+        .expect("remote database");
+    let namespace = config.namespace.as_str();
+    client
+        .query("DEFINE TABLE upgrade_fixture SCHEMALESS", None, namespace)
+        .await
+        .expect("pre-existing database");
+    let first = run_primary_maintenance(&config, true);
+    assert!(
+        first.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&first.stdout),
+        String::from_utf8_lossy(&first.stderr)
+    );
+    client
+        .query(
+            "CREATE ONLY memory_schema_reembed_lock:singleton SET owner = 'reembed'",
+            None,
+            namespace,
+        )
+        .await
+        .expect("reembed holds lock");
+    let blocked = run_primary_maintenance(&config, true);
+    assert!(
+        !blocked.status.success(),
+        "catalog must refuse while reembedding holds the lock"
+    );
+    client
+        .query(
+            "DELETE memory_schema_reembed_lock:singleton WHERE owner = 'reembed'",
+            None,
+            namespace,
+        )
+        .await
+        .expect("reembed releases lock");
+    let retry = run_primary_maintenance(&config, true);
+    assert!(
+        retry.status.success(),
+        "maintenance resumes after release: {}",
+        String::from_utf8_lossy(&retry.stderr)
+    );
+    client
+        .query(
+            "CREATE ONLY memory_schema_reembed_lock:singleton SET owner = 'stopped'",
+            None,
+            namespace,
+        )
+        .await
+        .expect("simulate abandoned lock");
+    let refused = run_primary_maintenance(&config, true);
+    assert!(
+        !refused.status.success(),
+        "ordinary startup cannot steal an abandoned lock"
+    );
+    let recovered = run_primary_maintenance_with_recovery(&config, true, true);
+    assert!(
+        recovered.status.success(),
+        "explicit recovery clears an abandoned lock: {}{}",
+        String::from_utf8_lossy(&recovered.stdout),
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+async fn catalog_replay_leaves_reembedding_index_absent_on_remote_server() {
+    let (config, _) = isolated_remote_config();
+    let maintenance = run_primary_maintenance(&config, true);
+    assert!(
+        maintenance.status.success(),
+        "{}",
+        String::from_utf8_lossy(&maintenance.stderr)
+    );
+    let client = SurrealDbClient::connect(&config)
+        .await
+        .expect("remote database");
+    let namespace = config.namespace.as_str();
+    client
+        .query(
+            "CREATE embedding_state:fact SET status = 'rebuilding', updated_at = time::now()",
+            None,
+            namespace,
+        )
+        .await
+        .expect("mark maintenance");
+    client
+        .query(
+            "REMOVE INDEX fact_embedding_hnsw ON TABLE fact",
+            None,
+            namespace,
+        )
+        .await
+        .expect("remove index");
+    let _replay = client.apply_migrations(namespace).await;
+    let info = client
+        .query("INFO FOR TABLE fact", None, namespace)
+        .await
+        .expect("read indexes");
+    assert!(
+        !info.to_string().contains("fact_embedding_hnsw"),
+        "catalog replay recreated the reembedding index"
+    );
+    let during_rebuild = run_primary_maintenance(&config, true);
+    assert!(
+        !during_rebuild.status.success(),
+        "maintenance must not report a missing index ready"
+    );
+    client
+        .query(
+            &format!(
+                "DEFINE INDEX fact_embedding_hnsw ON TABLE fact FIELDS embedding HNSW DIMENSION {}",
+                memory_mcp::config::DEFAULT_EMBEDDING_DIMENSION
+            ),
+            None,
+            namespace,
+        )
+        .await
+        .expect("finish index rebuild");
+    let after_rebuild = run_primary_maintenance(&config, true);
+    assert!(
+        after_rebuild.status.success(),
+        "maintenance must recover after the index is restored: {}{}",
+        String::from_utf8_lossy(&after_rebuild.stdout),
+        String::from_utf8_lossy(&after_rebuild.stderr)
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+async fn upgraded_catalog_recovers_after_reembedding_removes_index() {
+    let (config, _) = isolated_remote_config();
+    let client = SurrealDbClient::connect(&config)
+        .await
+        .expect("remote database");
+    let namespace = config.namespace.as_str();
+    client
+        .query("DEFINE TABLE upgrade_fixture SCHEMALESS", None, namespace)
+        .await
+        .expect("pre-existing database");
+    let first = run_primary_maintenance(&config, true);
+    assert!(
+        first.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&first.stdout),
+        String::from_utf8_lossy(&first.stderr)
+    );
+    client
+        .query(
+            "CREATE embedding_state:fact SET status = 'rebuilding', updated_at = time::now()",
+            None,
+            namespace,
+        )
+        .await
+        .expect("mark rebuilding");
+    client
+        .query(
+            "REMOVE INDEX fact_embedding_hnsw ON TABLE fact",
+            None,
+            namespace,
+        )
+        .await
+        .expect("remove index");
+    let concurrent = run_primary_maintenance(&config, true);
+    assert!(
+        !concurrent.status.success(),
+        "missing index must not be admitted as ready"
+    );
+    client
+        .query(
+            &format!(
+                "DEFINE INDEX fact_embedding_hnsw ON TABLE fact FIELDS embedding HNSW DIMENSION {}",
+                memory_mcp::config::DEFAULT_EMBEDDING_DIMENSION
+            ),
+            None,
+            namespace,
+        )
+        .await
+        .expect("finish index rebuild");
+    client
+        .query(
+            "UPDATE embedding_state:fact SET status = 'ready'",
+            None,
+            namespace,
+        )
+        .await
+        .expect("mark complete");
+    let retry = run_primary_maintenance(&config, true);
+    assert!(
+        retry.status.success(),
+        "maintenance must recover without ambiguous takeover: {}{}",
+        String::from_utf8_lossy(&retry.stdout),
+        String::from_utf8_lossy(&retry.stderr)
+    );
 }
 
 #[tokio::test]
