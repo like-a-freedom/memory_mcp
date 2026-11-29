@@ -57,14 +57,20 @@ async fn seed_stale_fact(data_dir: &Path, dimension: usize) {
     .await
     .expect("record v4 provenance for the fixture store");
     let now = chrono::Utc::now();
+    let content =
+        if std::env::var("MEMORY_MCP_TEST_RECOVERY_CASE").as_deref() == Ok("nvidia_punctuation") {
+            "A note about data: an ordinary field"
+        } else {
+            "CLI reembed transition fixture"
+        };
     DbClient::create(
         &db,
         FACT_ID,
         json!({
             "fact_id": FACT_ID,
             "fact_type": "note",
-            "content": "CLI reembed transition fixture",
-            "quote": "CLI reembed transition fixture",
+            "content": content,
+            "quote": content,
             "source_episode": "episode:cli-reembed-fixture",
             "t_valid": now,
             "t_ingested": now,
@@ -103,6 +109,97 @@ async fn seed_stale_fact(data_dir: &Path, dimension: usize) {
             .expect("simulate interrupted reembedding");
     }
     drop(db);
+}
+
+#[tokio::test]
+async fn cli_recovers_nvidia_screening_false_positive_and_rebuilds_search() {
+    let _gate = DIMENSION_TRANSITION_GATE.lock().await;
+    let temp = tempfile::tempdir().expect("isolated database");
+    seed_recovery_case(temp.path(), "nvidia_punctuation").await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("listener");
+    let endpoint = format!("http://{}/v1", listener.local_addr().expect("address"));
+    let observed = Arc::new(Mutex::new(Vec::new()));
+    let requests = observed.clone();
+    let server = tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let (request, offset) = read_request(&mut stream).await.expect("read");
+            let body: Value = serde_json::from_slice(&request[offset..]).expect("JSON");
+            let input = body["input"].as_str().expect("input").to_string();
+            requests.lock().await.push(input.clone());
+            let (status, body) = if input.contains("data: ") {
+                (
+                    "422 Unprocessable Entity",
+                    json!({"error":{"message":"input rejected by content safety screening"}}),
+                )
+            } else {
+                ("200 OK", json!({"data":[{"embedding":vec![1.0; 2048]}]}))
+            };
+            let body = body.to_string();
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream
+                .write_all(response.as_bytes())
+                .await
+                .expect("response");
+        }
+    });
+    let path = temp.path().to_path_buf();
+    let url = endpoint.clone();
+    let model = "nvidia/nemotron-3.5-embed-1b";
+    let output =
+        tokio::task::spawn_blocking(move || run_reembed_cli_blocking(&path, &url, 2048, model))
+            .await
+            .expect("CLI worker");
+    server.abort();
+    assert!(
+        output.status.success(),
+        "CLI failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let requests = observed.lock().await;
+    assert!(
+        requests
+            .iter()
+            .any(|s| s.contains("data: an ordinary field"))
+    );
+    assert!(
+        requests
+            .iter()
+            .any(|s| s.contains("data : an ordinary field"))
+    );
+    drop(requests);
+    let db = SurrealDbClient::connect(&storage_config(temp.path(), 384))
+        .await
+        .expect("reopen");
+    let fact = db
+        .select_one(FACT_ID, NAMESPACE)
+        .await
+        .expect("read")
+        .expect("fact");
+    assert_eq!(fact["content"], "A note about data: an ordinary field");
+    assert_eq!(
+        fact["embedding_signature"],
+        build_embedding_signature("openai-compatible", Some(model), Some(&endpoint), 2048)
+    );
+    assert_eq!(fact["embedding"].as_array().map(Vec::len), Some(2048));
+    assert_eq!(declared_index_dimension(&db).await, Some(2048));
+    let state = db
+        .select_one("embedding_state:fact", NAMESPACE)
+        .await
+        .expect("state")
+        .expect("state row");
+    assert_eq!(state["status"], "ready");
+    let hits = db
+        .query(
+            "SELECT fact_id FROM fact WHERE embedding <|1, 16|> $query_vec",
+            Some(json!({"query_vec": vec![1.0 / (2048.0_f64).sqrt(); 2048]})),
+            NAMESPACE,
+        )
+        .await
+        .expect("search");
+    assert!(hits.to_string().contains(FACT_ID));
 }
 
 async fn read_request(stream: &mut TcpStream) -> Result<(Vec<u8>, usize), String> {

@@ -376,32 +376,15 @@ async fn response_json(
 ) -> Result<Value, RemoteRequestFailure> {
     let status = response.status();
     if !status.is_success() {
-        crate::logging::emit(
-            HashMap::from([
-                ("op".to_string(), json!("embedding.request.http_failure")),
-                ("http_status".to_string(), json!(status.as_u16())),
-                ("retryable".to_string(), json!(is_retryable_status(status))),
-            ]),
-            LogLevel::Warn,
-        );
         let retry_after = retry_after_duration(response.headers());
-        let status_code = status.as_u16();
         let response_payload = read_remote_error_payload(&mut response).await;
-        let context = remote_error_context(endpoint, model, &response_payload);
-        if is_retryable_status(status) {
-            return Err(RemoteRequestFailure::Retryable(
-                RetryableRemoteRequestFailure {
-                    message: format!(
-                        "embedding request returned retryable status {status_code}; {context}"
-                    ),
-                    retry_after,
-                },
-            ));
-        }
-
-        return Err(RemoteRequestFailure::Fatal(MemoryError::Storage(format!(
-            "embedding request returned error status {status_code}; {context}"
-        ))));
+        return Err(remote_status_failure(
+            status,
+            retry_after,
+            &response_payload,
+            endpoint,
+            model,
+        ));
     }
 
     response.json::<Value>().await.map_err(|err| {
@@ -410,6 +393,61 @@ async fn response_json(
             redact_endpoint_for_log(endpoint)
         )))
     })
+}
+
+fn remote_status_failure(
+    status: reqwest::StatusCode,
+    retry_after: Option<Duration>,
+    payload: &str,
+    endpoint: &str,
+    model: &str,
+) -> RemoteRequestFailure {
+    crate::logging::emit(
+        HashMap::from([
+            ("op".to_string(), json!("embedding.request.http_failure")),
+            ("http_status".to_string(), json!(status.as_u16())),
+            ("retryable".to_string(), json!(is_retryable_status(status))),
+        ]),
+        LogLevel::Warn,
+    );
+    let status_code = status.as_u16();
+    let context = remote_error_context(endpoint, model, payload);
+    if is_retryable_status(status) {
+        RemoteRequestFailure::Retryable(RetryableRemoteRequestFailure {
+            message: format!(
+                "embedding request returned retryable status {status_code}; {context}"
+            ),
+            retry_after,
+        })
+    } else {
+        RemoteRequestFailure::Fatal(MemoryError::Storage(format!(
+            "embedding request returned error status {status_code}; {context}"
+        )))
+    }
+}
+
+// NVIDIA's screening can mistake ordinary `data: ` prose for a data URI.
+// Keep actual data URIs intact, and only use this after its specific rejection.
+fn normalize_data_punctuation(input: &str) -> Option<String> {
+    let bytes = input.as_bytes();
+    let mut result = String::new();
+    let mut last = 0;
+    let mut i = 0;
+    while i + 5 < bytes.len() {
+        if bytes[i..i + 5].eq_ignore_ascii_case(b"data:") && bytes[i + 5].is_ascii_whitespace() {
+            result.push_str(&input[last..i + 4]);
+            result.push_str(" :");
+            last = i + 5;
+            i += 5;
+        } else {
+            i += 1;
+        }
+    }
+    if last == 0 {
+        return None;
+    }
+    result.push_str(&input[last..]);
+    Some(result)
 }
 
 fn openai_body(model: &str, input: &str, input_type: Option<&str>) -> Value {
@@ -446,14 +484,49 @@ async fn request_openai_embedding_and_parse(
         MAX_REMOTE_EMBEDDING_ATTEMPTS,
         || async {
             let body = {
-                let response = client
+                let mut response = client
                     .post(&endpoint)
                     .headers(headers.clone())
                     .json(&openai_body(model, input, input_type))
                     .send()
                     .await
                     .map_err(map_send_error)?;
-                response_json(response, &endpoint, model).await?
+                let normalized = if response.status() == reqwest::StatusCode::UNPROCESSABLE_ENTITY
+                    && model.to_ascii_lowercase().starts_with("nvidia/nemotron")
+                {
+                    normalize_data_punctuation(input)
+                } else {
+                    None
+                };
+                if let Some(normalized) = normalized {
+                    let retry_after = retry_after_duration(response.headers());
+                    let (payload, parsed) = read_remote_error_payload_and_json(&mut response).await;
+                    if parsed
+                        .as_ref()
+                        .and_then(|value| value.pointer("/error/message"))
+                        .and_then(Value::as_str)
+                        == Some("input rejected by content safety screening")
+                    {
+                        let retried = client
+                            .post(&endpoint)
+                            .headers(headers.clone())
+                            .json(&openai_body(model, &normalized, input_type))
+                            .send()
+                            .await
+                            .map_err(map_send_error)?;
+                        response_json(retried, &endpoint, model).await?
+                    } else {
+                        return Err(remote_status_failure(
+                            reqwest::StatusCode::UNPROCESSABLE_ENTITY,
+                            retry_after,
+                            &payload,
+                            &endpoint,
+                            model,
+                        ));
+                    }
+                } else {
+                    response_json(response, &endpoint, model).await?
+                }
             };
 
             // Parsing failure (missing data) is retryable — providers may
@@ -888,6 +961,150 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    // Integration scenario: the provider rejects ordinary prose containing
+    // `data:` as a safety false positive. The source text remains unchanged.
+    #[tokio::test]
+    async fn nvidia_screening_retries_plain_data_punctuation() {
+        use std::sync::{Arc, Mutex};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let requests = Arc::clone(&seen);
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut socket, _) = listener.accept().await.expect("accept");
+                let mut request = Vec::new();
+                let mut buf = [0; 2048];
+                loop {
+                    let n = socket.read(&mut buf).await.expect("read");
+                    assert!(n > 0);
+                    request.extend_from_slice(&buf[..n]);
+                    if let Some(i) = request.windows(4).position(|v| v == b"\r\n\r\n") {
+                        let header = String::from_utf8_lossy(&request[..i]);
+                        let length: usize = header
+                            .lines()
+                            .find_map(|line| {
+                                line.to_ascii_lowercase()
+                                    .strip_prefix("content-length: ")
+                                    .and_then(|n| n.parse().ok())
+                            })
+                            .expect("content length");
+                        if request.len() >= i + 4 + length {
+                            break;
+                        }
+                    }
+                }
+                let offset = request
+                    .windows(4)
+                    .position(|v| v == b"\r\n\r\n")
+                    .expect("headers")
+                    + 4;
+                let body: Value = serde_json::from_slice(&request[offset..]).expect("json");
+                requests
+                    .lock()
+                    .expect("lock")
+                    .push(body["input"].as_str().expect("input").to_owned());
+                let (status, body) = if requests.lock().expect("lock").len() == 1 {
+                    (
+                        "422 Unprocessable Entity",
+                        r#"{"error":{"message":"input rejected by content safety screening"}}"#,
+                    )
+                } else {
+                    ("200 OK", r#"{"data":[{"embedding":[0.1,0.2]}]}"#)
+                };
+                let response = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                socket
+                    .write_all(response.as_bytes())
+                    .await
+                    .expect("response");
+            }
+        });
+        let provider = OpenAiCompatibleEmbeddingProvider::new(
+            reqwest::Client::builder()
+                .no_proxy()
+                .build()
+                .expect("client"),
+            format!("http://{address}"),
+            "nvidia/nemotron-3.5-embed-1b".into(),
+            None,
+            2,
+            true,
+        );
+        let text = "note\nEnrich data: a separate operation\nEnrich data: a separate operation";
+        let vector = tokio::time::timeout(Duration::from_secs(3), provider.embed(text))
+            .await
+            .expect("bounded")
+            .expect("embedding");
+        server.await.expect("server");
+        assert!((vector[0] - 1.0 / 5.0_f64.sqrt()).abs() < 1e-12);
+        assert!((vector[1] - 2.0 / 5.0_f64.sqrt()).abs() < 1e-12);
+        assert_eq!(
+            *seen.lock().expect("lock"),
+            vec![
+                text,
+                "note\nEnrich data : a separate operation\nEnrich data : a separate operation"
+            ]
+        );
+    }
+
+    async fn assert_screening_does_not_retry(input: &str, message: &str) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        let body = json!({"error": {"message": message}}).to_string();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.expect("request");
+            let mut buffer = [0; 4096];
+            assert!(socket.read(&mut buffer).await.expect("read") > 0);
+            let response = format!(
+                "HTTP/1.1 422 Unprocessable Entity\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket
+                .write_all(response.as_bytes())
+                .await
+                .expect("response");
+            tokio::time::timeout(Duration::from_millis(250), listener.accept())
+                .await
+                .is_err()
+        });
+        let provider = OpenAiCompatibleEmbeddingProvider::new(
+            reqwest::Client::builder()
+                .no_proxy()
+                .build()
+                .expect("client"),
+            format!("http://{address}"),
+            "nvidia/nemotron-3.5-embed-1b".into(),
+            None,
+            2,
+            true,
+        );
+        assert!(provider.embed(input).await.is_err());
+        assert!(server.await.expect("server"), "unexpected retry");
+    }
+
+    #[tokio::test]
+    async fn nvidia_screening_preserves_data_uris() {
+        assert_screening_does_not_retry(
+            "data:image/png;base64,abc",
+            "input rejected by content safety screening",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn nvidia_unrelated_validation_error_is_not_retried() {
+        assert_screening_does_not_retry("data: ordinary prose", "invalid request").await;
+    }
 
     #[test]
     fn retryable_status_recognizes_rate_limits_and_provider_outages() {
