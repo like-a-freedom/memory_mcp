@@ -24,3 +24,9 @@ the explicit recovery above first when necessary. The command recreates the
 index and records `ready` only after a successful pass. Verify all vector
 signatures and dimensions, the index and an actual semantic query before
 reopening semantic search or enabling backfill.
+
+The CLI can also recover a SaaS tenant database with a completed tenant catalog;
+configure its connection and active namespace for that tenant. The catalog
+readiness gate prevents the HTTP task scheduler from binding a tenant while its
+embedding index is absent, so use the CLI recovery path for that state. An
+incomplete catalog claim still requires the explicit maintenance procedure above.

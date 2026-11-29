@@ -461,7 +461,17 @@ async fn preflight_v4_catalog_inner<P: V4MaintenancePort>(
     let key = MaintenanceKey::new(identity);
     let prior_claim = port.read_claim(&key).await?;
     if let Some(claim) = &prior_claim {
-        if claim.role != role_name(role) || claim.provenance != provenance {
+        // A CLI recovery may target a SaaS tenant: both memory roles have the
+        // same managed index catalog. Admit only an already completed tenant
+        // claim on this recovery-only path; ordinary catalog startup and other
+        // roles continue to require an exact role match.
+        let completed_tenant_reembed_recovery = allow_missing_embedding_index
+            && role == DatabaseRole::PrimaryMemory
+            && claim.role == "http_tenant"
+            && claim.state == ClaimState::Completed;
+        if (claim.role != role_name(role) && !completed_tenant_reembed_recovery)
+            || claim.provenance != provenance
+        {
             let message = if claim.state == ClaimState::Completed {
                 "completed SurrealDB 4 maintenance record does not match the active database role or provenance"
             } else {
@@ -1548,6 +1558,60 @@ mod tests {
         assert_eq!(
             port.claim().expect("upgrade claim").state,
             ClaimState::Completed
+        );
+    }
+
+    #[tokio::test]
+    async fn reembed_recovery_accepts_completed_http_tenant_catalog() {
+        let port = FakePort::with_preexisting_database();
+        run_test_catalog_maintenance(&port, DatabaseRole::HttpTenant, RecoveryAuthorization::None)
+            .await
+            .expect("initial tenant catalog");
+        port.hide_index_until_catalog("fact_embedding_hnsw");
+        super::preflight_reembed_recovery(&port, false, false)
+            .await
+            .expect("CLI can recover a tenant whose catalog completed");
+    }
+
+    #[tokio::test]
+    async fn reembed_recovery_rejects_incomplete_http_tenant_catalog() {
+        let port = FakePort::with_preexisting_database();
+        run_test_catalog_maintenance(&port, DatabaseRole::HttpTenant, RecoveryAuthorization::None)
+            .await
+            .expect("initial tenant catalog");
+        port.state
+            .lock()
+            .expect("fake port mutex")
+            .claim
+            .as_mut()
+            .expect("claim")
+            .state = ClaimState::Active;
+        port.hide_index_until_catalog("fact_embedding_hnsw");
+        assert!(
+            super::preflight_reembed_recovery(&port, false, false)
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn reembed_recovery_rejects_registry_catalog() {
+        let port = FakePort::with_preexisting_database();
+        run_test_catalog_maintenance(&port, DatabaseRole::HttpTenant, RecoveryAuthorization::None)
+            .await
+            .expect("initial tenant catalog");
+        port.state
+            .lock()
+            .expect("fake port mutex")
+            .claim
+            .as_mut()
+            .expect("claim")
+            .role = "registry".to_string();
+        port.hide_index_until_catalog("fact_embedding_hnsw");
+        assert!(
+            super::preflight_reembed_recovery(&port, false, false)
+                .await
+                .is_err()
         );
     }
 
