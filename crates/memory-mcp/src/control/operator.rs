@@ -717,6 +717,7 @@ mod tests {
         let db = engine.bind(tenant).await.expect("bind tenant namespace");
         for ddl in [
             include_str!("../../migrations/041_tenant_tasks.surql"),
+            include_str!("../../migrations/043_tenant_task_unique_fingerprint.surql"),
             include_str!("../../migrations/045_tenant_task_kind.surql"),
         ] {
             crate::storage::client::DbClient::query(
@@ -855,6 +856,105 @@ mod tests {
             task_id,
             "the retry must join the existing task, not create a second pass"
         );
+    }
+
+    #[tokio::test]
+    async fn a_failed_reembed_can_be_requested_again() {
+        use crate::http::tasks::state::{TaskState, TaskStore};
+        let state = state().await;
+        let tenant = tenant("ten_reembed_retry", TenantStatus::Ready);
+        apply_task_schema(&state, &tenant).await;
+        seed(&state, &tenant).await;
+        reembed_tenant(
+            State(state.clone()),
+            Extension(operator()),
+            Path(tenant.id.clone()),
+        )
+        .await
+        .ok()
+        .expect("first request");
+        let (store, _lease) = reembed_task_store(&state, &tenant)
+            .await
+            .ok()
+            .expect("task store");
+        let handle = store
+            .claim_next_due("replica")
+            .await
+            .expect("claim")
+            .expect("queued");
+        store
+            .fail_fenced(&handle, serde_json::json!({"message":"failed"}))
+            .await
+            .expect("fail task");
+
+        let response = reembed_tenant(
+            State(state.clone()),
+            Extension(operator()),
+            Path(tenant.id.clone()),
+        )
+        .await;
+
+        assert_eq!(response.ok(), Some(axum::http::StatusCode::ACCEPTED));
+        assert_eq!(
+            reembed_record(&state, &tenant).await.state,
+            TaskState::Queued
+        );
+        assert_eq!(
+            store
+                .load(&handle.task_id)
+                .await
+                .expect("load old task")
+                .expect("failure retained")
+                .state,
+            TaskState::Failed
+        );
+    }
+
+    #[tokio::test]
+    async fn a_completed_reembed_with_errors_can_be_requested_again() {
+        use crate::http::tasks::state::{TaskState, TaskStore};
+        let state = state().await;
+        let tenant = tenant("ten_reembed_completed_retry", TenantStatus::Ready);
+        apply_task_schema(&state, &tenant).await;
+        seed(&state, &tenant).await;
+        let first = reembed_tenant(
+            State(state.clone()),
+            Extension(operator()),
+            Path(tenant.id.clone()),
+        )
+        .await;
+        assert_eq!(first.ok(), Some(axum::http::StatusCode::ACCEPTED));
+        let (store, _lease) = reembed_task_store(&state, &tenant)
+            .await
+            .ok()
+            .expect("task store");
+        let handle = store
+            .claim_next_due("replica")
+            .await
+            .expect("claim")
+            .expect("queued");
+        store
+            .complete_fenced(&handle, serde_json::json!({"failed_facts": 1}), false)
+            .await
+            .expect("complete with errors");
+        let second = reembed_tenant(
+            State(state.clone()),
+            Extension(operator()),
+            Path(tenant.id.clone()),
+        )
+        .await;
+        assert_eq!(second.ok(), Some(axum::http::StatusCode::ACCEPTED));
+        assert_eq!(
+            reembed_record(&state, &tenant).await.state,
+            TaskState::Queued
+        );
+        let old = store
+            .load(&handle.task_id)
+            .await
+            .expect("load")
+            .expect("retained");
+        assert_eq!(old.state, TaskState::Completed);
+        assert_eq!(old.result.expect("result retained")["failed_facts"], 1);
     }
 
     #[tokio::test]

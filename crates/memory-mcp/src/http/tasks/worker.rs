@@ -233,8 +233,7 @@ impl TaskStore for DurableTaskStore {
         let now = Utc::now();
         let retention = now + chrono::Duration::seconds(self.retention_secs);
         let id = uuid::Uuid::new_v4().to_string();
-        // Dedup: if a non-failed task with this fingerprint
-        // exists, return its id. The UNIQUE index on
+        // Dedup live reembed tasks and non-failed extract tasks. The UNIQUE index on
         // (tenant_id, fingerprint) is the concurrent-write
         // backstop; a unique conflict is re-read below.
         if let Some(existing_id) = self.find_existing_id(fingerprint).await? {
@@ -247,6 +246,8 @@ impl TaskStore for DurableTaskStore {
                  LET $active = (SELECT VALUE count() FROM tenant_task \
                     WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'])[0]; \
                  IF $active >= $queue_capacity { THROW 'task queue capacity reached'; }; \
+                 UPDATE tenant_task SET fingerprint = string::concat('terminal:', <string> id, ':', fingerprint) \
+                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed'; \
                  CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, kind = $kind, fingerprint = $fingerprint, state = 'queued', version = 1, cancellation_intent = false, params = $params, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($retention); \
                  COMMIT TRANSACTION;",
                 Some(json!({
@@ -268,7 +269,7 @@ impl TaskStore for DurableTaskStore {
             {
                 Err(MemoryError::Conflict("task queue capacity reached".into()))
             }
-            Err(error) if is_unique_conflict(&error) => {
+            Err(error) if is_enqueue_conflict(&error) => {
                 self.find_existing_id(fingerprint).await?.ok_or(error)
             }
             Err(error) => Err(error),
@@ -900,8 +901,8 @@ impl DurableTaskStore {
     /// existing id for a duplicate fingerprint and a fresh id for a new row, and
     /// the two are indistinguishable from the return value alone. A retried
     /// request has to be able to answer "no new work" rather than report 202 for
-    /// a task it did not create. `failed` rows are excluded, exactly as in the
-    /// dedupe itself, so a failed reembed can be re-requested.
+    /// a task it did not create. Terminal reembed rows are excluded so that
+    /// a later pass can be requested without losing the previous outcome.
     pub async fn find_task_by_fingerprint(
         &self,
         fingerprint: &str,
@@ -913,7 +914,7 @@ impl DurableTaskStore {
         let existing = self
             .db
             .query(
-                "SELECT id FROM tenant_task WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state != 'failed' LIMIT 1;",
+                "SELECT id FROM tenant_task WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state != 'failed' AND (kind = NONE OR kind != 'reembed' OR state IN ['queued', 'running', 'cancel_requested']) LIMIT 1;",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "fingerprint": fingerprint,
@@ -957,12 +958,14 @@ impl DurableTaskStore {
     }
 }
 
-fn is_unique_conflict(error: &MemoryError) -> bool {
+fn is_enqueue_conflict(error: &MemoryError) -> bool {
     match error {
         MemoryError::Storage(message) => {
             let message = message.to_ascii_lowercase();
             message.contains("unique")
                 || message.contains("already exists")
+                || message.contains("already contains")
+                || message.contains("transaction conflict")
                 || message.contains("duplicate")
         }
         _ => false,

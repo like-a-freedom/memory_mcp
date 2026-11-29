@@ -105,6 +105,143 @@ fn no_faults() -> Arc<dyn memory_mcp::platform::fault_injection::FaultInjector> 
 }
 
 #[tokio::test]
+async fn failed_reembedding_can_be_requested_again_without_losing_failure() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply production unique fingerprint index");
+    let fingerprint = "reembed:ten_sched";
+    let first = h
+        .store
+        .enqueue(TASK_KIND_REEMBED, fingerprint, reembed_params())
+        .await
+        .expect("enqueue first attempt");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued task");
+    h.store
+        .fail_fenced(
+            &claim,
+            serde_json::json!({"message":"first attempt failed"}),
+        )
+        .await
+        .expect("record failure");
+
+    let second = h
+        .store
+        .enqueue(TASK_KIND_REEMBED, fingerprint, reembed_params())
+        .await
+        .expect("enqueue retry");
+
+    assert_ne!(first, second);
+    let old = h
+        .store
+        .load(&first)
+        .await
+        .expect("load first")
+        .expect("first retained");
+    assert_eq!(old.state, TaskState::Failed);
+    assert_eq!(
+        old.error.expect("failure retained")["message"],
+        "first attempt failed"
+    );
+    assert_eq!(
+        h.store
+            .load(&second)
+            .await
+            .expect("load retry")
+            .expect("retry exists")
+            .state,
+        TaskState::Queued
+    );
+}
+
+#[tokio::test]
+async fn completed_reembedding_with_errors_can_be_requested_again() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("production unique index");
+    let first = h
+        .store
+        .enqueue(TASK_KIND_REEMBED, "reembed:ten_sched", reembed_params())
+        .await
+        .expect("enqueue");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    h.store
+        .complete_fenced(&claim, serde_json::json!({"failed_facts":1}), false)
+        .await
+        .expect("complete with errors");
+    let second = h
+        .store
+        .enqueue(TASK_KIND_REEMBED, "reembed:ten_sched", reembed_params())
+        .await
+        .expect("retry");
+    assert_ne!(first, second);
+    let old = h.store.load(&first).await.expect("load").expect("retained");
+    assert_eq!(old.state, TaskState::Completed);
+    assert_eq!(old.result.expect("result retained")["failed_facts"], 1);
+}
+
+#[tokio::test]
+async fn concurrent_reembedding_retries_do_not_queue_two_tasks() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply production unique fingerprint index");
+    let fingerprint = "reembed:ten_sched";
+    h.store
+        .enqueue(TASK_KIND_REEMBED, fingerprint, reembed_params())
+        .await
+        .expect("enqueue first attempt");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued task");
+    h.store
+        .fail_fenced(&claim, serde_json::json!({"message":"failed"}))
+        .await
+        .expect("record failure");
+
+    let (first, second) = tokio::join!(
+        h.store
+            .enqueue(TASK_KIND_REEMBED, fingerprint, reembed_params()),
+        h.store
+            .enqueue(TASK_KIND_REEMBED, fingerprint, reembed_params())
+    );
+
+    assert_eq!(
+        first.expect("first request"),
+        second.expect("second request")
+    );
+}
+
+#[tokio::test]
 async fn executing_with_no_due_task_is_a_no_op() {
     let h = harness().await;
 

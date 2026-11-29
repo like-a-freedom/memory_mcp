@@ -856,3 +856,152 @@ fn aligned_vector(dimension: usize) -> Vec<f64> {
     vector[0] = 1.0;
     vector
 }
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+struct RetryBarrierDb {
+    inner: Arc<SurrealDbClient>,
+    reads: std::sync::atomic::AtomicUsize,
+    barrier: tokio::sync::Barrier,
+}
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[async_trait::async_trait]
+impl DbClient for RetryBarrierDb {
+    async fn query(
+        &self,
+        sql: &str,
+        vars: Option<serde_json::Value>,
+        ns: &str,
+    ) -> Result<serde_json::Value, memory_mcp::error::MemoryError> {
+        let result = self.inner.query(sql, vars, ns).await;
+        if sql.starts_with("SELECT id FROM tenant_task")
+            && self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 12
+        {
+            tokio::time::timeout(std::time::Duration::from_secs(20), self.barrier.wait())
+                .await
+                .expect("all retries reached preflight");
+        }
+        result
+    }
+    async fn select_one(
+        &self,
+        id: &str,
+        ns: &str,
+    ) -> Result<Option<serde_json::Value>, memory_mcp::error::MemoryError> {
+        self.inner.select_one(id, ns).await
+    }
+    async fn select_table(
+        &self,
+        table: memory_mcp::storage::table_scope::OwnedTable,
+        ns: &str,
+    ) -> Result<Vec<serde_json::Value>, memory_mcp::error::MemoryError> {
+        self.inner.select_table(table, ns).await
+    }
+    async fn create(
+        &self,
+        id: &str,
+        content: serde_json::Value,
+        ns: &str,
+        temporal: &[&str],
+    ) -> Result<serde_json::Value, memory_mcp::error::MemoryError> {
+        self.inner.create(id, content, ns, temporal).await
+    }
+    async fn update(
+        &self,
+        id: &str,
+        content: serde_json::Value,
+        ns: &str,
+        temporal: &[&str],
+    ) -> Result<serde_json::Value, memory_mcp::error::MemoryError> {
+        self.inner.update(id, content, ns, temporal).await
+    }
+    async fn apply_migrations(&self, ns: &str) -> Result<(), memory_mcp::error::MemoryError> {
+        self.inner.apply_migrations(ns).await
+    }
+}
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[tokio::test]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
+async fn concurrent_failed_reembed_retries_join_the_same_remote_task() {
+    use memory_mcp::http::tasks::DurableTaskTestDriver;
+    use memory_mcp::http::tasks::state::{TASK_KIND_REEMBED, TaskState, TaskStore};
+    use memory_mcp::http::tasks::worker::DurableTaskStore;
+    use memory_mcp::storage::BoundDbClient;
+
+    let (config, _) = isolated_remote_config();
+    let namespace = config.namespace.as_str().to_owned();
+    let client = Arc::new(SurrealDbClient::connect(&config).await.expect("connect"));
+    let bound = Arc::new(BoundDbClient::new(client.clone(), namespace.clone()));
+    DurableTaskTestDriver::new_with_options(bound.clone(), "tenant".into(), 3600, 100)
+        .apply_migrations_for_test(&namespace)
+        .await
+        .expect("task schema");
+    client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &namespace,
+        )
+        .await
+        .expect("production unique index");
+    let store = Arc::new(DurableTaskStore::new_with_options(
+        bound,
+        "tenant".into(),
+        3600,
+        100,
+    ));
+    let params = serde_json::json!({"max_failures":null,"retry_failed":false});
+    let old = store
+        .enqueue(TASK_KIND_REEMBED, "reembed:tenant", params.clone())
+        .await
+        .expect("first task");
+    let handle = store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    store
+        .fail_fenced(&handle, serde_json::json!({"message":"failure"}))
+        .await
+        .expect("fail");
+    let gated = Arc::new(RetryBarrierDb {
+        inner: client,
+        reads: std::sync::atomic::AtomicUsize::new(0),
+        barrier: tokio::sync::Barrier::new(12),
+    });
+    let store = Arc::new(DurableTaskStore::new_with_options(
+        Arc::new(BoundDbClient::new(gated, namespace)),
+        "tenant".into(),
+        3600,
+        100,
+    ));
+    let barrier = Arc::new(tokio::sync::Barrier::new(12));
+    let mut tasks = Vec::new();
+    for _ in 0..12 {
+        let store = store.clone();
+        let barrier = barrier.clone();
+        let params = params.clone();
+        tasks.push(tokio::spawn(async move {
+            barrier.wait().await;
+            store
+                .enqueue(TASK_KIND_REEMBED, "reembed:tenant", params)
+                .await
+        }));
+    }
+    let mut ids = Vec::new();
+    for task in tasks {
+        ids.push(task.await.expect("join").expect("retry accepted"));
+    }
+    assert!(ids.iter().all(|id| id == &ids[0]));
+    assert_ne!(old, ids[0]);
+    assert_eq!(
+        store
+            .load(&old)
+            .await
+            .expect("load")
+            .expect("retained")
+            .state,
+        TaskState::Failed
+    );
+}
