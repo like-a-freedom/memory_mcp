@@ -291,7 +291,12 @@ async fn main() -> ExitCode {
     bootstrap::emit_startup_log(&logger, &cfg);
     log_glibc_tunables();
     let background_cleanup_grace = cfg.shutdown_grace;
-    let serve_result = server::serve(cfg, router, state.shutdown.clone()).await;
+    let serve_result = match server::startup::bind_and_report(cfg.bind, std::io::stdout()).await {
+        Ok(listener) => {
+            server::serve(listener, router, state.shutdown.token(), cfg.shutdown_grace).await
+        }
+        Err(error) => Err(error),
+    };
     state.admission.close();
     state.shutdown.begin();
     scheduler.join().await;

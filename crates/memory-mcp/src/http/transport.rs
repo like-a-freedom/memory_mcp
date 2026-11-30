@@ -71,18 +71,17 @@ pub use crate::mcp::handlers::PROTOCOL_VERSION_2026_07_28 as PROTOCOL_VERSION;
 const SUBSCRIPTION_METHODS: &[&str] = &["subscriptions/listen"];
 
 /// Single production config builder. Every construction of the rmcp
-/// service goes through this function.
-pub fn build_server_config(
-    http: &HttpConfig,
-    cancellation_token: CancellationToken,
-) -> StreamableHttpServerConfig {
+/// service goes through this function. Ordinary requests drain until the server
+/// cancels their tracked handler and response body at the grace deadline.
+/// RequestWork ownership keeps detached rmcp handlers in that drain. Long-lived
+/// subscriptions override this token so they stop as soon as shutdown begins.
+pub fn build_server_config(http: &HttpConfig) -> StreamableHttpServerConfig {
     StreamableHttpServerConfig::default()
         .with_allowed_hosts(http.allowed_hosts.iter().cloned())
         .with_allowed_origins(http.allowed_origins.iter().cloned())
         .with_legacy_session_mode(false)
         .with_stateless_protocol_metadata_required(false)
         .with_max_request_body_bytes(http.body_limit_bytes)
-        .with_cancellation_token(cancellation_token)
         .with_sse_keep_alive(Some(Duration::from_secs(15)))
         .with_sse_retry(Some(Duration::from_secs(3)))
         .with_json_response(false) // SSE for everything; spec §4.1
@@ -155,7 +154,7 @@ pub async fn mcp_handler(
             );
     }
     let shutdown = state.shutdown.token();
-    let server_config = build_server_config(&state.config, shutdown.clone());
+    let server_config = build_server_config(&state.config);
     let response = dispatch_mcp_request(
         request_handler,
         req,
@@ -194,6 +193,7 @@ async fn dispatch_mcp_request(
     server_config: StreamableHttpServerConfig,
 ) -> Response {
     if is_subscription {
+        let server_config = server_config.with_cancellation_token(shutdown.clone());
         let subscription_handler = request_handler.subscription_stream_handler(shutdown);
         let svc = build_mcp_service(move || Ok(subscription_handler.clone()), server_config);
         forward(svc, req).await
@@ -221,7 +221,7 @@ pub async fn forward_subscription_for_test(
             ingest_source_bytes: None,
         });
     let is_subscription = is_subscription_request(&req);
-    let server_config = build_server_config(&http_config, shutdown.clone());
+    let server_config = build_server_config(&http_config);
     dispatch_mcp_request(
         request_handler,
         req,
@@ -264,8 +264,7 @@ mod tests {
     #[test]
     fn build_server_config_sets_required_knobs() {
         let cfg = HttpConfig::default_for_test();
-        let token = CancellationToken::new();
-        let out = build_server_config(&cfg, token);
+        let out = build_server_config(&cfg);
         // Touch the field through Debug so the test fails if the
         // rmcp API renames anything we depend on.
         assert!(!format!("{out:?}").is_empty());

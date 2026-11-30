@@ -41,6 +41,9 @@ use super::session;
 use crate::service::apps::session::SessionManager;
 
 mod apps;
+#[cfg(all(test, feature = "streamable-http", feature = "test-fixtures"))]
+mod http_shutdown_tests;
+mod request_execution;
 
 /// MCP (Model Context Protocol) server handler for memory operations.
 ///
@@ -617,68 +620,73 @@ impl ServerHandler for MemoryMcp {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let client_supports_tasks = context
-            .protocol_version()
-            .is_some_and(|version| version >= PROTOCOL_VERSION_2026_07_28)
-            && context
-                .client_capabilities()
-                .is_some_and(|caps| caps.supports_tasks());
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                let client_supports_tasks = context
+                    .protocol_version()
+                    .is_some_and(|version| version >= PROTOCOL_VERSION_2026_07_28)
+                    && context
+                        .client_capabilities()
+                        .is_some_and(|caps| caps.supports_tasks());
 
-        #[cfg(feature = "streamable-http")]
-        if request.name == "extract" && !client_supports_tasks {
-            Self::check_inline_extract_size(request.arguments.as_ref(), self.task_sync_max_bytes)?;
-        }
+                #[cfg(feature = "streamable-http")]
+                if request.name == "extract" && !client_supports_tasks {
+                    Self::check_inline_extract_size(
+                        request.arguments.as_ref(),
+                        self.task_sync_max_bytes,
+                    )?;
+                }
 
-        if request.name == "extract" && client_supports_tasks {
-            let params: ExtractParams = serde_json::from_value(serde_json::Value::Object(
-                request.arguments.clone().unwrap_or_default(),
-            ))
-            .map_err(|error| {
-                ErrorData::invalid_params(
-                    format!("failed to deserialize parameters: {error}"),
-                    None,
-                )
-            })?;
+                if request.name == "extract" && client_supports_tasks {
+                    let params: ExtractParams = serde_json::from_value(serde_json::Value::Object(
+                        request.arguments.clone().unwrap_or_default(),
+                    ))
+                    .map_err(|error| {
+                        ErrorData::invalid_params(
+                            format!("failed to deserialize parameters: {error}"),
+                            None,
+                        )
+                    })?;
 
-            // Durable backend: enqueue via TaskStore and return a seed
-            // CreateTaskResult. The worker picks up the task asynchronously.
-            #[cfg(feature = "streamable-http")]
-            if let Some(task_store) = self.durable_tasks.as_ref() {
-                let task_params = serde_json::to_value(&params).map_err(|error| {
-                    ErrorData::internal_error(
-                        format!("failed to serialize extract task parameters: {error}"),
-                        None,
-                    )
-                })?;
-                let fingerprint = durable_task_fingerprint(&request.name, &task_params);
-                let task_id = crate::provisioning::api::enqueue_task(
-                    task_store.as_ref(),
-                    crate::provisioning::api::EnqueueTaskCommand {
-                        fingerprint,
-                        params: task_params,
-                    },
-                )
-                .await
-                .map_err(|error| {
-                    ErrorData::internal_error(
-                        format!("failed to enqueue extract task: {error}"),
-                        None,
-                    )
-                })?;
-                let now = chrono::Utc::now().to_rfc3339();
-                let seed = rmcp::model::Task::new(
-                    task_id,
-                    rmcp::model::TaskStatus::Working,
-                    now.clone(),
-                    now,
-                )
-                .with_status_message("Task accepted");
-                return Ok(CallToolResponse::Task(CreateTaskResult::new(seed)));
-            }
+                    // Durable backend: enqueue via TaskStore and return a seed
+                    // CreateTaskResult. The worker picks up the task asynchronously.
+                    #[cfg(feature = "streamable-http")]
+                    if let Some(task_store) = self.durable_tasks.as_ref() {
+                        let task_params = serde_json::to_value(&params).map_err(|error| {
+                            ErrorData::internal_error(
+                                format!("failed to serialize extract task parameters: {error}"),
+                                None,
+                            )
+                        })?;
+                        let fingerprint = durable_task_fingerprint(&request.name, &task_params);
+                        let task_id = crate::provisioning::api::enqueue_task(
+                            task_store.as_ref(),
+                            crate::provisioning::api::EnqueueTaskCommand {
+                                fingerprint,
+                                params: task_params,
+                            },
+                        )
+                        .await
+                        .map_err(|error| {
+                            ErrorData::internal_error(
+                                format!("failed to enqueue extract task: {error}"),
+                                None,
+                            )
+                        })?;
+                        let now = chrono::Utc::now().to_rfc3339();
+                        let seed = rmcp::model::Task::new(
+                            task_id,
+                            rmcp::model::TaskStatus::Working,
+                            now.clone(),
+                            now,
+                        )
+                        .with_status_message("Task accepted");
+                        return Ok(CallToolResponse::Task(CreateTaskResult::new(seed)));
+                    }
 
-            // In-memory fallback (stdio, tests without durable overlay).
-            let service = Arc::clone(&self.service);
-            let task = self.tasks.spawn(
+                    // In-memory fallback (stdio, tests without durable overlay).
+                    let service = Arc::clone(&self.service);
+                    let task = self.tasks.spawn(
                 TaskOptions::new().with_status_message("Task accepted"),
                 move |ctx| {
                     Box::pin(async move {
@@ -698,164 +706,193 @@ impl ServerHandler for MemoryMcp {
                     })
                 },
             );
-            return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
-        }
+                    return Ok(CallToolResponse::Task(CreateTaskResult::new(task)));
+                }
 
-        // The HTTP transport runs each request on a task of its own, so the
-        // correlation scope the access-log middleware opens does not reach the
-        // tool. rmcp carries the HTTP request parts on the context, so recover
-        // the id there and run the dispatch under it: every event the tool
-        // emits then carries the same `req=` as the access line (ADR-0080).
-        // Under stdio there is no HTTP request, no id is recovered, and the tool
-        // mints its own per-call id as before.
-        #[cfg(feature = "streamable-http")]
-        let correlation_id = context
-            .extensions
-            .get::<http::request::Parts>()
-            .and_then(|parts| parts.extensions.get::<crate::http::logging::RequestId>())
-            .map(ToString::to_string);
-        #[cfg(not(feature = "streamable-http"))]
-        let correlation_id: Option<String> = None;
+                // The HTTP transport runs each request on a task of its own, so the
+                // correlation scope the access-log middleware opens does not reach the
+                // tool. rmcp carries the HTTP request parts on the context, so recover
+                // the id there and run the dispatch under it: every event the tool
+                // emits then carries the same `req=` as the access line (ADR-0080).
+                // Under stdio there is no HTTP request, no id is recovered, and the tool
+                // mints its own per-call id as before.
+                #[cfg(feature = "streamable-http")]
+                let correlation_id = context
+                    .extensions
+                    .get::<http::request::Parts>()
+                    .and_then(|parts| parts.extensions.get::<crate::http::logging::RequestId>())
+                    .map(ToString::to_string);
+                #[cfg(not(feature = "streamable-http"))]
+                let correlation_id: Option<String> = None;
 
-        let tcc = ToolCallContext::new(self, request, context);
-        match correlation_id {
-            Some(id) => crate::logging::correlation::scope(id, self.tool_router.call(tcc)).await,
-            None => self.tool_router.call(tcc).await,
-        }
+                let tcc = ToolCallContext::new(self, request, context);
+                match correlation_id {
+                    Some(id) => {
+                        crate::logging::correlation::scope(id, self.tool_router.call(tcc)).await
+                    }
+                    None => self.tool_router.call(tcc).await,
+                }
+            })
+            .await
     }
 
     async fn get_task(
         &self,
         request: GetTaskParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<GetTaskResult, ErrorData> {
-        // Durable overlay: try TaskStore first, fall back to in-memory.
-        #[cfg(feature = "streamable-http")]
-        if let Some(task_store) = self.durable_tasks.as_ref()
-            && let Some(record) =
-                crate::provisioning::api::task_view(task_store.as_ref(), &request.task_id)
-                    .await
-                    .map_err(|error| {
-                        ErrorData::internal_error(format!("failed to load task: {error}"), None)
-                    })?
-        {
-            let status = match record.status() {
-                "completed" => rmcp::model::TaskStatus::Completed,
-                "failed" => rmcp::model::TaskStatus::Failed,
-                "cancelled" => rmcp::model::TaskStatus::Cancelled,
-                _ => rmcp::model::TaskStatus::Working,
-            };
-            let now = chrono::Utc::now().to_rfc3339();
-            let task = rmcp::model::Task::new(
-                request.task_id,
-                status,
-                record.created_at.to_rfc3339(),
-                now,
-            );
-            let payload = match status {
-                rmcp::model::TaskStatus::Working => rmcp::model::TaskPayload::Working,
-                rmcp::model::TaskStatus::Completed => {
-                    let result = record
-                        .result
-                        .unwrap_or_else(|| serde_json::json!({"status": "completed"}));
-                    rmcp::model::TaskPayload::Completed {
-                        result: result.as_object().cloned().unwrap_or_default(),
-                    }
-                }
-                rmcp::model::TaskStatus::Failed => {
-                    let error = record.error.unwrap_or_else(
-                        || serde_json::json!({"code": -1, "message": "task failed"}),
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                // Durable overlay: try TaskStore first, fall back to in-memory.
+                #[cfg(feature = "streamable-http")]
+                if let Some(task_store) = self.durable_tasks.as_ref()
+                    && let Some(record) =
+                        crate::provisioning::api::task_view(task_store.as_ref(), &request.task_id)
+                            .await
+                            .map_err(|error| {
+                                ErrorData::internal_error(
+                                    format!("failed to load task: {error}"),
+                                    None,
+                                )
+                            })?
+                {
+                    let status = match record.status() {
+                        "completed" => rmcp::model::TaskStatus::Completed,
+                        "failed" => rmcp::model::TaskStatus::Failed,
+                        "cancelled" => rmcp::model::TaskStatus::Cancelled,
+                        _ => rmcp::model::TaskStatus::Working,
+                    };
+                    let now = chrono::Utc::now().to_rfc3339();
+                    let task = rmcp::model::Task::new(
+                        request.task_id,
+                        status,
+                        record.created_at.to_rfc3339(),
+                        now,
                     );
-                    rmcp::model::TaskPayload::Failed {
-                        error: error.as_object().cloned().unwrap_or_default(),
-                    }
+                    let payload = match status {
+                        rmcp::model::TaskStatus::Working => rmcp::model::TaskPayload::Working,
+                        rmcp::model::TaskStatus::Completed => {
+                            let result = record
+                                .result
+                                .unwrap_or_else(|| serde_json::json!({"status": "completed"}));
+                            rmcp::model::TaskPayload::Completed {
+                                result: result.as_object().cloned().unwrap_or_default(),
+                            }
+                        }
+                        rmcp::model::TaskStatus::Failed => {
+                            let error = record.error.unwrap_or_else(
+                                || serde_json::json!({"code": -1, "message": "task failed"}),
+                            );
+                            rmcp::model::TaskPayload::Failed {
+                                error: error.as_object().cloned().unwrap_or_default(),
+                            }
+                        }
+                        _ => rmcp::model::TaskPayload::Cancelled,
+                    };
+                    return Ok(GetTaskResult::new(rmcp::model::DetailedTask::new(
+                        task, payload,
+                    )));
                 }
-                _ => rmcp::model::TaskPayload::Cancelled,
-            };
-            return Ok(GetTaskResult::new(rmcp::model::DetailedTask::new(
-                task, payload,
-            )));
-        }
-        Ok(GetTaskResult::new(self.tasks.get_task(&request.task_id)?))
+                Ok(GetTaskResult::new(self.tasks.get_task(&request.task_id)?))
+            })
+            .await
     }
 
     async fn update_task(
         &self,
         request: UpdateTaskParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        // Durable overlay: v1 tasks don't support input
-        // requests, so update_task is invalid.
-        #[cfg(feature = "streamable-http")]
-        if self.durable_tasks.is_some() {
-            return Err(ErrorData::invalid_params(
-                "durable tasks do not support update_task in v1",
-                None,
-            ));
-        }
-        self.tasks
-            .update_task(&request.task_id, request.input_responses)
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                // Durable overlay: v1 tasks don't support input
+                // requests, so update_task is invalid.
+                #[cfg(feature = "streamable-http")]
+                if self.durable_tasks.is_some() {
+                    return Err(ErrorData::invalid_params(
+                        "durable tasks do not support update_task in v1",
+                        None,
+                    ));
+                }
+                self.tasks
+                    .update_task(&request.task_id, request.input_responses)
+            })
+            .await
     }
 
     async fn cancel_task(
         &self,
         request: CancelTaskParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        // Durable overlay: delegate to TaskStore::set_cancellation_intent.
-        #[cfg(feature = "streamable-http")]
-        if let Some(task_store) = self.durable_tasks.as_ref() {
-            crate::provisioning::api::cancel_task(
-                task_store.as_ref(),
-                &crate::provisioning::api::CancelTaskCommand {
-                    task_id: request.task_id,
-                },
-            )
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                // Durable overlay: delegate to TaskStore::set_cancellation_intent.
+                #[cfg(feature = "streamable-http")]
+                if let Some(task_store) = self.durable_tasks.as_ref() {
+                    crate::provisioning::api::cancel_task(
+                        task_store.as_ref(),
+                        &crate::provisioning::api::CancelTaskCommand {
+                            task_id: request.task_id,
+                        },
+                    )
+                    .await
+                    .map_err(|error| {
+                        ErrorData::internal_error(format!("failed to cancel task: {error}"), None)
+                    })?;
+                    return Ok(());
+                }
+                self.tasks.cancel_task(&request.task_id)
+            })
             .await
-            .map_err(|error| {
-                ErrorData::internal_error(format!("failed to cancel task: {error}"), None)
-            })?;
-            return Ok(());
-        }
-        self.tasks.cancel_task(&request.task_id)
     }
 
     async fn list_resources(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
-        #[cfg(not(feature = "mcp-apps"))]
-        {
-            Ok(ListResourcesResult::with_all_items(Vec::new()))
-        }
-        #[cfg(feature = "mcp-apps")]
-        {
-            Ok(Self::list_resources_result())
-        }
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                #[cfg(not(feature = "mcp-apps"))]
+                {
+                    Ok(ListResourcesResult::with_all_items(Vec::new()))
+                }
+                #[cfg(feature = "mcp-apps")]
+                {
+                    Ok(Self::list_resources_result())
+                }
+            })
+            .await
     }
 
     async fn list_resource_templates(
         &self,
         _request: Option<PaginatedRequestParams>,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
-        #[cfg(not(feature = "mcp-apps"))]
-        {
-            Ok(ListResourceTemplatesResult::with_all_items(Vec::new()))
-        }
-        #[cfg(feature = "mcp-apps")]
-        {
-            Ok(Self::list_resource_templates_result())
-        }
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                #[cfg(not(feature = "mcp-apps"))]
+                {
+                    Ok(ListResourceTemplatesResult::with_all_items(Vec::new()))
+                }
+                #[cfg(feature = "mcp-apps")]
+                {
+                    Ok(Self::list_resource_templates_result())
+                }
+            })
+            .await
     }
 
     async fn read_resource(
         &self,
         request: ReadResourceRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        self.read_resource_result(request).await.map(Into::into)
+        request_execution::RequestExecution::from_context(&context)
+            .run(async { self.read_resource_result(request).await.map(Into::into) })
+            .await
     }
 
     #[cfg(feature = "streamable-http")]
