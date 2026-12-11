@@ -29,6 +29,8 @@ cargo run -p eval-harness --bin memory-eval --locked -- prepare-retrieval-qualit
   --sources evals/corpora/retrieval-quality-v1/sources.json --output /absolute/inventory.json
 ```
 
+The r35 inventory was prepared from the unchanged sources using identity-admission v12. The actual readback in `native-preparation-r35.json` has the same 37 per-case fact multisets and 927 episode-bound facts as r34; all other preparation identity fields also match. Queries, labels and acceptance floors remain unchanged. This establishes preparation compatibility, not retrieval quality.
+
 Use the same explicit native provider configuration. Claim configuration is parsed through the production `ClaimConfig::from_env()` contract, including the default `evidence` stage; invalid claim configuration fails before provider initialization. Preparation metadata does not constitute a quality score. PR and release profiles require this suite and fail closed when models are unavailable or identities mismatch.
 
 The historical r28 preparation was rerun from the unchanged `sources.json` after identity-admission v2 changed the extractor fingerprint. `native-preparation-r28.json` retains the actual source-only native inventory; `native-preparation-refresh-r28.json` records its byte hash and an exact per-case multiset comparison with all 927 existing native fact bindings. All 37 case definitions, 980 episode bindings, queries, labels and six 1.0 acceptance floors are unchanged. Only the active revision and the fingerprint obtained from this preparation changed. This establishes preparation compatibility, not a new accuracy estimate.
