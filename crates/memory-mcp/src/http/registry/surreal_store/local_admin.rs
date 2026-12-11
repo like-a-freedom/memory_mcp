@@ -2103,8 +2103,9 @@ mod sql_fault_tests {
         let denied = service
             .login(&attempt(), "ops.one", PASSWORD.to_owned())
             .await;
-        assert!(
-            matches!(denied, Err(LocalAdminError::Infrastructure(_))),
+        std::assert_matches!(
+            denied,
+            Err(LocalAdminError::Infrastructure(_)),
             "a store outage must surface as infrastructure, not credentials"
         );
 
@@ -2159,8 +2160,9 @@ mod sql_fault_tests {
         let failed = service
             .login(&attempt(), "ops.one", PASSWORD.to_owned())
             .await;
-        assert!(
-            matches!(failed, Err(LocalAdminError::Infrastructure(_))),
+        std::assert_matches!(
+            failed,
+            Err(LocalAdminError::Infrastructure(_)),
             "an aborted session insert must not be reported as success"
         );
         assert_eq!(
@@ -2203,8 +2205,9 @@ mod sql_fault_tests {
                 PASSWORD.to_owned(),
             )
             .await;
-        assert!(
-            matches!(failed, Err(LocalAdminError::Infrastructure(_))),
+        std::assert_matches!(
+            failed,
+            Err(LocalAdminError::Infrastructure(_)),
             "a failed success-audit write must not report success"
         );
         assert_eq!(
@@ -2249,8 +2252,9 @@ mod sql_fault_tests {
         let result = service
             .login(&attempt(), "ops.one", "WrongP@ssw0rd123".to_owned())
             .await;
-        assert!(
-            matches!(result, Err(LocalAdminError::Unavailable)),
+        std::assert_matches!(
+            result,
+            Err(LocalAdminError::Unavailable),
             "a lost failure-audit write must not be reported as a credential rejection"
         );
         assert_eq!(
@@ -2260,12 +2264,12 @@ mod sql_fault_tests {
         );
 
         // Storage recovers: the rejection is recorded and reported as such.
-        assert!(matches!(
+        std::assert_matches!(
             service
                 .login(&attempt(), "ops.one", "WrongP@ssw0rd123".to_owned())
                 .await,
             Err(LocalAdminError::InvalidCredentials)
-        ));
+        );
         assert_eq!(
             count_rows(&store, "local_admin_audit").await,
             audits_before + 1,
@@ -2480,20 +2484,16 @@ mod guard_semantics_tests {
             .await
             .expect("advance the policy epoch");
 
-        assert!(
-            matches!(
-                service.resolve(&command_request(), &verifier).await,
-                Err(LocalAdminError::Unauthenticated)
-            ),
+        std::assert_matches!(
+            service.resolve(&command_request(), &verifier).await,
+            Err(LocalAdminError::Unauthenticated),
             "an old-epoch session must stop resolving the moment the epoch moves"
         );
-        assert!(
-            matches!(
-                service
-                    .login(&attempt(), "ops.one", PASSWORD.to_owned())
-                    .await,
-                Err(LocalAdminError::Unauthenticated)
-            ),
+        std::assert_matches!(
+            service
+                .login(&attempt(), "ops.one", PASSWORD.to_owned())
+                .await,
+            Err(LocalAdminError::Unauthenticated),
             "no session may be minted under the stale fence"
         );
     }
@@ -2512,27 +2512,23 @@ mod guard_semantics_tests {
             )
             .await
             .expect("advance the policy epoch");
-        assert!(
-            matches!(
-                service
-                    .inspect_challenge(&attempt(), &challenge.code, ChallengeKind::Activate)
-                    .await,
-                Err(LocalAdminError::InvalidChallenge)
-            ),
+        std::assert_matches!(
+            service
+                .inspect_challenge(&attempt(), &challenge.code, ChallengeKind::Activate)
+                .await,
+            Err(LocalAdminError::InvalidChallenge),
             "challenge inspection refuses the stale fence with the uniform answer"
         );
-        assert!(
-            matches!(
-                service
-                    .finish_challenge(
-                        &attempt(),
-                        &challenge.code,
-                        ChallengeKind::Activate,
-                        PASSWORD.to_owned(),
-                    )
-                    .await,
-                Err(LocalAdminError::InvalidChallenge)
-            ),
+        std::assert_matches!(
+            service
+                .finish_challenge(
+                    &attempt(),
+                    &challenge.code,
+                    ChallengeKind::Activate,
+                    PASSWORD.to_owned(),
+                )
+                .await,
+            Err(LocalAdminError::InvalidChallenge),
             "challenge completion refuses the stale fence too"
         );
     }

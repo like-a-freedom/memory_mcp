@@ -413,10 +413,10 @@ mod tests {
                 ))
             })
             .await;
-        assert!(matches!(
+        std::assert_matches!(
             failure,
             Err(MemoryError::Storage(message)) if message == "planned model load failure"
-        ));
+        );
 
         let constructed = Arc::new("recovered".to_string());
         let recovered = model

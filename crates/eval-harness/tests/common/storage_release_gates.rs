@@ -936,13 +936,10 @@ pub fn compare_quality_artifacts(
 ) -> Result<ReleaseGateVerdict, Box<dyn std::error::Error + Send + Sync>> {
     let profile_bytes = std::fs::read(release_profile)?;
     let profile_text = str::from_utf8(&profile_bytes)?;
-    let profile = match ProfileManifest::parse(profile_text) {
-        Ok(profile) => profile,
-        Err(_) => {
-            return Ok(ReleaseGateVerdict::Invalid(vec![
-                "invalid_release_profile".into(),
-            ]));
-        }
+    let Ok(profile) = ProfileManifest::parse(profile_text) else {
+        return Ok(ReleaseGateVerdict::Invalid(vec![
+            "invalid_release_profile".into(),
+        ]));
     };
     if profile.profile != EvalProfile::Release {
         return Ok(ReleaseGateVerdict::Invalid(vec![

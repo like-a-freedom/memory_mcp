@@ -254,9 +254,8 @@ mod tests {
             let mut context = service.context_cache.write().await;
             let cache_key =
                 CacheKey::new(key, chrono::Utc::now(), 1, &[], CacheView::default(), None);
-            let generation = match context.lookup(&cache_key) {
-                ContextCacheLookup::Miss(generation) => generation,
-                ContextCacheLookup::Hit(_) => panic!("fresh runtime cache starts empty"),
+            let ContextCacheLookup::Miss(generation) = context.lookup(&cache_key) else {
+                panic!("fresh runtime cache starts empty");
             };
             let item = AssembledContextItem {
                 fact_id: format!("fact-{key}"),

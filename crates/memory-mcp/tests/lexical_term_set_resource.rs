@@ -58,7 +58,7 @@ fn repeated_source_vocabulary_has_bounded_normalization_allocations() {
     // public operation, on this thread. No timing or allocator byte-size claim.
     record_term_set(&json!({"content":"Falcon Проекты M-42"}));
     let record = json!({"content":"Falcon deployment status M-42 ".repeat(2000),"index_keys":["M-42","M-42"]});
-    ALLOCATIONS.with(|counter| counter.set(Some(0)));
+    ALLOCATIONS.set(Some(0));
     let actual = record_term_set(&record);
     let count = ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
     assert_eq!(
@@ -183,7 +183,7 @@ fn index_key_vocabulary_normalizes_repeated_words_once_across_distinct_keys() {
         .into_iter()
         .collect::<HashSet<_>>();
     expected.extend((0..2000).map(|n| format!("carrier{n:04}")));
-    ALLOCATIONS.with(|counter| counter.set(Some(0)));
+    ALLOCATIONS.set(Some(0));
     let actual = record_term_set(&record);
     let count = ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
     assert_eq!(actual, expected);
@@ -199,7 +199,7 @@ fn index_preprocessing_does_not_clone_unchanged_inputs() {
     record_term_set(&json!({"content":"AND OR NOT"}));
     let keys = Vec::from_fn(2000, |n| format!("{}AND OR NOT", " ".repeat(n)));
     let record = json!({"content":"AND OR NOT", "index_keys":keys});
-    ALLOCATIONS.with(|counter| counter.set(Some(0)));
+    ALLOCATIONS.set(Some(0));
     let actual = record_term_set(&record);
     let count = ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
     assert!(actual.is_empty());
@@ -303,12 +303,12 @@ async fn assert_index_vocabulary_read_variants(
 struct StorageAllocationPause(Option<usize>);
 impl StorageAllocationPause {
     fn new() -> Self {
-        Self(ALLOCATIONS.with(|counter| counter.replace(None)))
+        Self(ALLOCATIONS.replace(None))
     }
 }
 impl Drop for StorageAllocationPause {
     fn drop(&mut self) {
-        ALLOCATIONS.with(|counter| counter.set(self.0));
+        ALLOCATIONS.set(self.0);
     }
 }
 async fn application_allocations<T>(future: impl std::future::Future<Output = T>) -> (T, usize) {
@@ -398,7 +398,7 @@ async fn lexical_fact_projection_hydrates_each_winner_with_bounded_engine_alloca
             "org",&["t_valid","t_ingested"]).await.unwrap();
     }
     let store = memory_mcp::knowledge::KnowledgeStoreClient::new(db, "org");
-    ALLOCATIONS.with(|counter| counter.set(Some(0)));
+    ALLOCATIONS.set(Some(0));
     let rows = store
         .select_facts_filtered(ContextFactQuery {
             cutoff: "2026-05-01T00:00:00Z",
@@ -530,7 +530,7 @@ async fn lexical_union_does_not_copy_the_growing_accumulator_per_hit() {
     }
     let store = KnowledgeStoreClient::new(db, "org");
     let terms = Vec::from_fn(8, |n| format!("hydration{n}"));
-    ALLOCATIONS.with(|counter| counter.set(Some(0)));
+    ALLOCATIONS.set(Some(0));
     let rows = store
         .select_lexical_fact_candidates("2026-05-01T00:00:00Z", &terms, 50, &[])
         .await;
@@ -617,7 +617,7 @@ async fn assert_episode_batch_additional_allocations(terms: [&str; 8]) {
     }
     let store = EpisodeContextStore::new(db, "org");
     let terms = terms.map(str::to_owned);
-    ALLOCATED_BYTES.with(|counter| counter.set(Some(0)));
+    ALLOCATED_BYTES.set(Some(0));
     let result = store
         .select_episode_candidates("2026-05-01T00:00:00Z", &terms, 4, &[])
         .await;
@@ -638,7 +638,7 @@ async fn assert_episode_batch_additional_allocations(terms: [&str; 8]) {
     // A second identical-source read with one term accounts for fixed engine
     // planning/hydration traffic. The contract bounds additional term work,
     // rather than attributing every engine allocation to source duplication.
-    ALLOCATED_BYTES.with(|counter| counter.set(Some(0)));
+    ALLOCATED_BYTES.set(Some(0));
     let single = store
         .select_episode_candidates("2026-05-01T00:00:00Z", &["alpha".into()], 4, &[])
         .await;

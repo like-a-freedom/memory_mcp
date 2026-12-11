@@ -254,11 +254,9 @@ async fn real_registry_store_admits_ingest_on_mem_engine() {
         .reserve_ingest_usage("ten_diag", 1024, &plan_contract, now)
         .await
         .expect("reserve_ingest_usage must succeed");
-    assert!(
-        matches!(
-            decision,
-            memory_mcp::operations::quota::QuotaDecision::Allow
-        ),
+    std::assert_matches!(
+        decision,
+        memory_mcp::operations::quota::QuotaDecision::Allow,
         "fresh usage row must admit ingest within quota, got {decision:?}"
     );
 }

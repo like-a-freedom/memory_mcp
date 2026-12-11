@@ -465,10 +465,7 @@ mod tests {
             target.is_none(),
             "an embedding target must not be synthesized when provider probing fails"
         );
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
     }
 
     #[tokio::test]
@@ -509,10 +506,7 @@ mod tests {
         .expect("probe failure should degrade semantic startup");
 
         assert!(target.is_none());
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
         assert!(
             started.elapsed() < std::time::Duration::from_secs(12),
             "startup took {:?}, expected to degrade within the probe budget",
@@ -556,20 +550,17 @@ mod tests {
 
         let target = target.expect("target resolved from explicit dimension override");
         assert_eq!(target.dimension, 1536);
-        assert!(matches!(
+        std::assert_matches!(
             decision,
             EmbeddingStartupDecision::BootstrapReadyNamespace { .. }
-        ));
+        );
     }
 
     #[test]
     fn decide_embedding_startup_disables_semantic_when_active_namespace_is_rebuilding() {
         let state = serde_json::json!({"status": "rebuilding", "active_signature": "embsig:ok"});
         let decision = decide_embedding_startup("main", Some(&state), &[], 10, 0, "embsig:ok", 384);
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
     }
 
     #[test]
@@ -579,10 +570,10 @@ mod tests {
             "active_signature": "embsig:ok",
         });
         let decision = decide_embedding_startup("main", Some(&state), &[], 12, 0, "embsig:ok", 384);
-        assert!(matches!(
+        std::assert_matches!(
             decision,
             EmbeddingStartupDecision::ResumePendingBackfill { .. }
-        ));
+        );
     }
 
     #[test]
@@ -593,10 +584,10 @@ mod tests {
         });
         let decision =
             decide_embedding_startup("main", Some(&state), &[], 12, 3, "embsig:new", 384);
-        assert!(matches!(
+        std::assert_matches!(
             decision,
             EmbeddingStartupDecision::RecoverMissingEmbeddings { .. }
-        ));
+        );
     }
 
     #[test]
@@ -617,10 +608,7 @@ mod tests {
         );
         let state = serde_json::json!({"status": "ready", "active_signature": legacy});
         let decision = decide_embedding_startup("main", Some(&state), &[384], 12, 0, &target, 384);
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
     }
 
     #[test]
@@ -630,20 +618,20 @@ mod tests {
             "active_signature": "embsig:ok",
         });
         let decision = decide_embedding_startup("main", Some(&state), &[], 12, 3, "embsig:ok", 384);
-        assert!(matches!(
+        std::assert_matches!(
             decision,
             EmbeddingStartupDecision::ResumePendingBackfill { .. }
-        ));
+        );
     }
 
     #[test]
     fn decide_embedding_startup_bootstraps_active_namespace_when_dimensions_match() {
         let decision =
             decide_embedding_startup("main", None, &[384usize], 12, 0, "embsig:new", 384);
-        assert!(matches!(
+        std::assert_matches!(
             decision,
             EmbeddingStartupDecision::BootstrapReadyNamespace { .. }
-        ));
+        );
     }
 
     #[test]
@@ -652,10 +640,7 @@ mod tests {
         // produce. They must be rewritten, which only `reembed` can do.
         let decision =
             decide_embedding_startup("main", None, &[768usize], 12, 0, "embsig:new", 384);
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
     }
 
     #[test]
@@ -663,10 +648,7 @@ mod tests {
         let decision =
             decide_embedding_startup("main", None, &[1536, 2048], 12, 0, "embsig:new", 1536);
 
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
     }
 
     /// A namespace whose facts were written while embeddings were off holds no
@@ -680,11 +662,9 @@ mod tests {
     #[test]
     fn decide_embedding_startup_bootstraps_a_namespace_whose_facts_have_no_vectors() {
         let decision = decide_embedding_startup("main", None, &[], 12, 12, "embsig:new", 384);
-        assert!(
-            matches!(
-                decision,
-                EmbeddingStartupDecision::BootstrapReadyNamespace { .. }
-            ),
+        std::assert_matches!(
+            decision,
+            EmbeddingStartupDecision::BootstrapReadyNamespace { .. },
             "facts without any vectors are backfill work, not a migration: {decision:?}"
         );
     }
@@ -699,9 +679,6 @@ mod tests {
         });
         let decision =
             decide_embedding_startup("main", Some(&rebuilding), &[], 12, 12, "embsig:new", 384);
-        assert!(matches!(
-            decision,
-            EmbeddingStartupDecision::DisableSemantic { .. }
-        ));
+        std::assert_matches!(decision, EmbeddingStartupDecision::DisableSemantic { .. });
     }
 }

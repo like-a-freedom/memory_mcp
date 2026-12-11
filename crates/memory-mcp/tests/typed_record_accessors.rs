@@ -102,8 +102,8 @@ async fn the_episode_accessor_reads_episodes_and_refuses_a_fact() {
         .select_episode("fact:abc")
         .await
         .expect_err("a fact id is not an episode");
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if !message.contains("fact:abc") && message.contains("episode:<id>")),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if !message.contains("fact:abc") && message.contains("episode:<id>"),
         "the refusal must hide the submitted id and name the expected table, got {error:?}"
     );
 }
@@ -124,8 +124,8 @@ async fn the_fact_accessor_reads_facts_and_refuses_an_edge() {
         .select_fact("edge:abc")
         .await
         .expect_err("an edge id is not a fact");
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if !message.contains("edge:abc") && message.contains("fact:<id>")),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if !message.contains("edge:abc") && message.contains("fact:<id>"),
         "the refusal must hide the submitted id and name the expected table, got {error:?}"
     );
 }
@@ -176,8 +176,8 @@ async fn a_cross_kind_id_is_refused_without_reaching_the_database() {
         .select_episode("fact:exists-in-another-table")
         .await
         .expect_err("a fact id is not an episode");
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if !message.contains("fact:exists-in-another-table") && message.contains("episode:<id>")),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if !message.contains("fact:exists-in-another-table") && message.contains("episode:<id>"),
         "the refusal must hide the submitted id and name the expected table, got {error:?}"
     );
     assert!(

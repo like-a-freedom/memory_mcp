@@ -3512,10 +3512,10 @@ mod tests {
             AdmissionPolicy::new(0.7, fact.fact.t_valid + chrono::Duration::days(1), &access);
 
         assert!(query.mandatory_reference_alternatives.is_empty());
-        assert!(matches!(
+        std::assert_matches!(
             evaluate_candidate(&query, &fact, &policy),
             AdmissionDecision::Admit(_)
-        ));
+        );
     }
 
     #[test]
@@ -3639,10 +3639,10 @@ mod tests {
         let access = AccessPayload::default();
         let policy = AdmissionPolicy::new(0.7, fact.fact.t_valid, &access);
 
-        assert!(matches!(
+        std::assert_matches!(
             evaluate_candidate(&query, &fact, &policy),
             AdmissionDecision::Admit(_)
-        ));
+        );
     }
 
     #[test]
@@ -3673,10 +3673,10 @@ mod tests {
         let access = AccessPayload::default();
         let policy = AdmissionPolicy::new(0.7, fact.fact.t_valid, &access);
 
-        assert!(matches!(
+        std::assert_matches!(
             evaluate_candidate(&query, &fact, &policy),
             AdmissionDecision::Admit(_)
-        ));
+        );
     }
 
     #[test]
@@ -4849,10 +4849,10 @@ mod tests {
         let access = AccessPayload::default();
         let policy = AdmissionPolicy::new(0.7, Utc::now(), &access);
 
-        assert!(matches!(
+        std::assert_matches!(
             evaluate_candidate(&query, &fact, &policy),
             AdmissionDecision::Admit(_)
-        ));
+        );
     }
 
     #[test]
@@ -4867,10 +4867,10 @@ mod tests {
         let access = AccessPayload::default();
         let policy = AdmissionPolicy::new(0.7, Utc::now(), &access);
 
-        assert!(matches!(
+        std::assert_matches!(
             evaluate_candidate(&query, &fact, &policy),
             AdmissionDecision::Reject(_)
-        ));
+        );
     }
 
     #[test]

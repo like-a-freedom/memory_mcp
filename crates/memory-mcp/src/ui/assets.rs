@@ -770,7 +770,7 @@ mod tests {
     fn a_prefixed_base_rejects_a_bundle_without_the_sentinel() {
         let raw = r#"<!DOCTYPE html><html><head></head><body></body></html>"#;
         let err = stamp_index_html(raw.as_bytes(), "/memory").expect_err("must reject");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)), "{err:?}");
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_), "{err:?}");
     }
 
     #[test]
@@ -792,7 +792,7 @@ mod tests {
     #[test]
     fn non_utf8_input_is_a_config_error() {
         let err = stamp_index_html(&[0xff, 0xfe], "/memory").expect_err("must reject");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)), "{err:?}");
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_), "{err:?}");
     }
 
     #[test]
@@ -802,7 +802,7 @@ mod tests {
         // loudly at router assembly instead.
         let err =
             stamp_index_html(PROBE_INDEX.as_bytes(), BASE_PATH_SENTINEL).expect_err("must reject");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)), "{err:?}");
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_), "{err:?}");
     }
 
     #[test]
@@ -811,7 +811,7 @@ mod tests {
         // duplicate its broken tail after the stamped base.
         let raw = "<html><head><meta name=\"DIOXUS_ASSET_ROOT\" content=\"oops></head></html>";
         let err = stamp_index_html(raw.as_bytes(), "").expect_err("must reject");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)), "{err:?}");
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_), "{err:?}");
     }
 
     #[test]
@@ -821,7 +821,7 @@ mod tests {
         // document and must be refused.
         let raw = "<!DOCTYPE html><html><body>/__memory_mcp_base__</body></html>";
         let err = stamp_index_html(raw.as_bytes(), "/memory").expect_err("must reject");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)), "{err:?}");
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_), "{err:?}");
     }
 
     const PREFIXED_ASSETS: &[Asset] = &[

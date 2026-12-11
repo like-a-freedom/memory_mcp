@@ -334,7 +334,7 @@ mod tests {
         assert_eq!(assertions.len(), 1);
         let a = &assertions[0];
         assert_eq!(a.predicate, NormalizedText::new("height"));
-        assert!(matches!(a.value, StructuralValue::Number { ref raw, .. } if raw == "180"));
+        std::assert_matches!(a.value, StructuralValue::Number { ref raw, .. } if raw == "180");
     }
 
     #[test]
@@ -342,7 +342,7 @@ mod tests {
         let assertions = parse_assertions("active: true");
         assert_eq!(assertions.len(), 1);
         let a = &assertions[0];
-        assert!(matches!(a.value, StructuralValue::Boolean(true)));
+        std::assert_matches!(a.value, StructuralValue::Boolean(true));
     }
 
     #[test]
@@ -350,7 +350,7 @@ mod tests {
         let assertions = parse_assertions("The temperature is 36.5 celsius");
         assert_eq!(assertions.len(), 1);
         let a = &assertions[0];
-        assert!(matches!(a.value, StructuralValue::Number { .. }));
+        std::assert_matches!(a.value, StructuralValue::Number { .. });
     }
 
     #[test]
@@ -358,7 +358,7 @@ mod tests {
         let assertions = parse_assertions("status is active");
         assert_eq!(assertions.len(), 1);
         let a = &assertions[0];
-        assert!(matches!(a.value, StructuralValue::Boolean(true)));
+        std::assert_matches!(a.value, StructuralValue::Boolean(true));
     }
 
     #[test]

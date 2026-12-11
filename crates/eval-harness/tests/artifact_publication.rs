@@ -77,11 +77,9 @@ fn a_pre_rename_write_failure_preserves_the_existing_artifact() {
     std::fs::create_dir(&temporary_path).expect("block temporary-file creation");
     let failure = write_artifact(&path, &artifact("case-new", "replacement-run"));
 
-    assert!(
-        matches!(
-            failure.as_ref(),
-            Err(eval_harness::EvalError::Io { path, .. }) if path == &temporary_path
-        ),
+    std::assert_matches!(
+        failure.as_ref(),
+        Err(eval_harness::EvalError::Io { path, .. }) if path == &temporary_path,
         "the controlled pre-rename write must fail at the temporary path: {failure:?}"
     );
     let raw = std::fs::read_to_string(&path).expect("read preserved artifact");

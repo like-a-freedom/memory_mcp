@@ -1800,10 +1800,10 @@ mod tests {
             "prompt extraction mismatch".to_string(),
         )));
 
-        assert!(matches!(
+        std::assert_matches!(
             result,
             Err(MemoryError::Storage(message)) if message == "prompt extraction mismatch"
-        ));
+        );
     }
 
     #[test]
@@ -2262,7 +2262,7 @@ mod tests {
             .extract_candidates("Alice")
             .await
             .expect_err("unavailable extraction must fail");
-        assert!(matches!(err, MemoryError::ModelNotReady(_)));
+        std::assert_matches!(err, MemoryError::ModelNotReady(_));
     }
 
     #[tokio::test]
@@ -2329,7 +2329,7 @@ mod tests {
             .extract_candidates("Alice")
             .await
             .expect_err("unavailable extraction must fail");
-        assert!(matches!(err, MemoryError::ModelNotReady(_)));
+        std::assert_matches!(err, MemoryError::ModelNotReady(_));
     }
 
     #[tokio::test]

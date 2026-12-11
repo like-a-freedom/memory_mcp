@@ -73,10 +73,10 @@ async fn stale_authentication_refuses_unlink_before_the_transaction() {
     let now = at("2026-10-03T12:00:00Z");
     let store = RecordingIdentityStore::default();
 
-    assert!(matches!(
+    std::assert_matches!(
         unlink_identity(&store, &command(now - Duration::minutes(11)), now).await,
         Err(IdentityError::ReauthenticationRequired)
-    ));
+    );
     assert!(store.calls.lock().expect("calls lock").is_empty());
 }
 
@@ -86,10 +86,10 @@ async fn unlink_conflict_maps_to_last_identity_refusal() {
     let store = RecordingIdentityStore::default();
     *store.error.lock().expect("error lock") = Some(MemoryError::Conflict("last identity".into()));
 
-    assert!(matches!(
+    std::assert_matches!(
         unlink_identity(&store, &command(now - Duration::minutes(1)), now).await,
         Err(IdentityError::LastIdentityOrConflict)
-    ));
+    );
     assert_eq!(store.calls.lock().expect("calls lock").len(), 1);
 }
 
@@ -99,9 +99,9 @@ async fn missing_identity_maps_to_not_found() {
     let store = RecordingIdentityStore::default();
     *store.error.lock().expect("error lock") = Some(MemoryError::NotFound("identity".into()));
 
-    assert!(matches!(
+    std::assert_matches!(
         unlink_identity(&store, &command(now - Duration::minutes(1)), now).await,
         Err(IdentityError::NotFound)
-    ));
+    );
     assert_eq!(store.calls.lock().expect("calls lock").len(), 1);
 }

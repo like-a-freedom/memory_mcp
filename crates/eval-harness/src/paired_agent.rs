@@ -2728,8 +2728,8 @@ mod tests {
 
         let result = manifest.validate(&plan);
 
-        assert!(
-            matches!(result, Err(EvalError::InvalidInput(message)) if message.contains("accepted answer"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidInput(message)) if message.contains("accepted answer")
         );
     }
 
@@ -2752,11 +2752,11 @@ mod tests {
 
         let result = manifest.validate(&plan);
 
-        assert!(matches!(
+        std::assert_matches!(
             result,
             Err(EvalError::InvalidInput(message))
                 if message.contains("snapshot-bound retry requires paired task manifest v3")
-        ));
+        );
     }
 
     #[test]
@@ -2774,8 +2774,8 @@ mod tests {
         manifest.tasks[0].prompt = "Where was the depot?".into();
         let paired_plan = plan(&manifest);
         let result = manifest.validate(&paired_plan);
-        assert!(
-            matches!(result, Err(EvalError::InvalidInput(message)) if message.contains("placeholder"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidInput(message)) if message.contains("placeholder")
         );
 
         manifest.tasks[0].prompt = format!(
@@ -2784,8 +2784,8 @@ mod tests {
         );
         let paired_plan = plan(&manifest);
         let result = manifest.validate(&paired_plan);
-        assert!(
-            matches!(result, Err(EvalError::InvalidInput(message)) if message.contains("placeholder"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidInput(message)) if message.contains("placeholder")
         );
 
         manifest.tasks[0].prompt = format!(
@@ -2795,15 +2795,15 @@ mod tests {
         manifest.tasks[0].knowledge_before_event_id = Some("missing-event".into());
         let paired_plan = plan(&manifest);
         let result = manifest.validate(&paired_plan);
-        assert!(
-            matches!(result, Err(EvalError::InvalidInput(message)) if message.contains("boundary event"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidInput(message)) if message.contains("boundary event")
         );
 
         manifest.tasks[0].knowledge_before_event_id = None;
         let paired_plan = plan(&manifest);
         let result = manifest.validate(&paired_plan);
-        assert!(
-            matches!(result, Err(EvalError::InvalidInput(message)) if message.contains("without a boundary event"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidInput(message)) if message.contains("without a boundary event")
         );
     }
 

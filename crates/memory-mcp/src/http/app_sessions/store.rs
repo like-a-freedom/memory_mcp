@@ -489,8 +489,8 @@ mod tests {
         let second_open = store
             .open_with_limit("ten_event", "graph", sample_payload(), 1)
             .await;
-        assert!(
-            matches!(second_open, Err(MemoryError::Conflict(message)) if message == "app_session_cap_reached")
+        std::assert_matches!(
+            second_open, Err(MemoryError::Conflict(message)) if message == "app_session_cap_reached"
         );
         let events = store
             .db
@@ -541,8 +541,9 @@ mod tests {
         assert_eq!(next, 2);
         // Replaying at the stale version=1 must conflict.
         let result = store.command("ten_a", &handle, 1, sample_payload()).await;
-        assert!(
-            matches!(result, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            result,
+            Err(MemoryError::Conflict(_)),
             "stale CAS must return Conflict, got: {result:?}"
         );
     }

@@ -1687,8 +1687,9 @@ fn exec_barrier_holds_the_app_until_release_and_preserves_process_identity() {
     assert_eq!(reported_pid, child_pid);
 
     let early_probe = arrived.recv_timeout(Duration::from_millis(250));
-    assert!(
-        matches!(early_probe, Err(mpsc::RecvTimeoutError::Timeout)),
+    std::assert_matches!(
+        early_probe,
+        Err(mpsc::RecvTimeoutError::Timeout),
         "the application reached exec before release: {early_probe:?}"
     );
     assert!(

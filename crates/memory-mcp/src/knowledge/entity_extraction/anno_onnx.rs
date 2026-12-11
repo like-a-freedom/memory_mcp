@@ -786,6 +786,6 @@ mod tests {
             std::env::temp_dir().join(format!("anno-onnx-missing-{}", std::process::id()));
         let result =
             AnnoOnnxEntityExtractor::new(missing, vec!["person".to_string()], 0.5, 0, 1, logger);
-        assert!(matches!(result, Err(MemoryError::ConfigInvalid(_))));
+        std::assert_matches!(result, Err(MemoryError::ConfigInvalid(_)));
     }
 }

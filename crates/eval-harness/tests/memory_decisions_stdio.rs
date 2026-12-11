@@ -250,8 +250,9 @@ fn capture_selected_case(
         .env("MEMORY_DECISIONS_ARTIFACT_ROOT", &receipts)
         .output()
         .unwrap();
-    assert!(
-        matches!(result.status.code(), Some(0 | 1)),
+    std::assert_matches!(
+        result.status.code(),
+        Some(0 | 1),
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );

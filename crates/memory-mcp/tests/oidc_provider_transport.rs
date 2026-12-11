@@ -68,12 +68,11 @@ async fn invalid_grant_is_a_credential_refusal() {
     let p = OidcProviderFixture::start().await;
     let c = client(&p).await.expect("discovery");
     p.set_reply(ProviderRoute::Token,ProviderReply { status:StatusCode::BAD_REQUEST,..ProviderReply::json(serde_json::json!({"error":"invalid_grant","error_description":"fixture-secret-token"})) });
-    let err = match c
+    let Err(err) = c
         .exchange_code("fixture-code".into(), PkceCode::new())
         .await
-    {
-        Err(error) => error,
-        Ok(_) => panic!("the fixture's invalid grant must be refused"),
+    else {
+        panic!("the fixture's invalid grant must be refused");
     };
     assert_eq!(err.to_string(), "invalid authorization grant");
 }

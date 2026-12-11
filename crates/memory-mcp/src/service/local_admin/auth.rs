@@ -391,20 +391,17 @@ impl LocalAdminService {
         // A value that fails canonicalization takes the same dummy-KDF
         // uniform-401 path as an unknown user, so validation never becomes an
         // account-existence oracle.
-        let username = match crate::service::local_admin::policy::normalize_username(username) {
-            Ok(username) => username,
-            Err(_) => {
-                let _ = self.hasher.verify(password, None).await?;
-                self.record_admitted_failure(
-                    context,
-                    FailureAction::Login,
-                    FailureReason::InvalidCredentials,
-                    None,
-                    Some(username),
-                )
-                .await?;
-                return Err(LocalAdminError::InvalidCredentials);
-            }
+        let Ok(username) = crate::service::local_admin::policy::normalize_username(username) else {
+            let _ = self.hasher.verify(password, None).await?;
+            self.record_admitted_failure(
+                context,
+                FailureAction::Login,
+                FailureReason::InvalidCredentials,
+                None,
+                Some(username),
+            )
+            .await?;
+            return Err(LocalAdminError::InvalidCredentials);
         };
         let username = username.as_str();
         let credential = self
@@ -412,20 +409,17 @@ impl LocalAdminService {
             .store()
             .credential(username, self.authority.policy())
             .await?;
-        let credential = match credential {
-            Some(c) => c,
-            None => {
-                let _ = self.hasher.verify(password, None).await?;
-                self.record_admitted_failure(
-                    context,
-                    FailureAction::Login,
-                    FailureReason::InvalidCredentials,
-                    None,
-                    Some(username),
-                )
-                .await?;
-                return Err(LocalAdminError::InvalidCredentials);
-            }
+        let Some(credential) = credential else {
+            let _ = self.hasher.verify(password, None).await?;
+            self.record_admitted_failure(
+                context,
+                FailureAction::Login,
+                FailureReason::InvalidCredentials,
+                None,
+                Some(username),
+            )
+            .await?;
+            return Err(LocalAdminError::InvalidCredentials);
         };
         let ok = self
             .hasher
@@ -513,19 +507,16 @@ impl LocalAdminService {
             .store()
             .credential(&principal.username, self.authority.policy())
             .await?;
-        let credential = match credential {
-            Some(credential) => credential,
-            None => {
-                self.record_admitted_failure(
-                    context,
-                    FailureAction::Reauth,
-                    FailureReason::InvalidCredentials,
-                    Some(principal.fence.admin_id.clone()),
-                    Some(&principal.username),
-                )
-                .await?;
-                return Err(LocalAdminError::InvalidCredentials);
-            }
+        let Some(credential) = credential else {
+            self.record_admitted_failure(
+                context,
+                FailureAction::Reauth,
+                FailureReason::InvalidCredentials,
+                Some(principal.fence.admin_id.clone()),
+                Some(&principal.username),
+            )
+            .await?;
+            return Err(LocalAdminError::InvalidCredentials);
         };
         let ok = self
             .hasher
@@ -625,9 +616,7 @@ fn bounded_raw(raw: &str) -> String {
     // boundary; trimming to a char boundary first keeps the keying
     // deterministic and avoids replacement characters.
     let mut end = end;
-    while end > 0 && !raw.is_char_boundary(end) {
-        end -= 1;
-    }
+    end = raw.floor_char_boundary(end);
     String::from_utf8_lossy(&bytes[..end]).into_owned()
 }
 

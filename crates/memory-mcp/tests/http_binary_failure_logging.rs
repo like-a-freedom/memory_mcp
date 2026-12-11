@@ -111,13 +111,10 @@ fn run_failure(mut command: Command) -> (std::process::ExitStatus, String) {
         let _ = stderr_pipe.read_to_string(&mut buf);
         let _ = tx.send(buf);
     });
-    let stderr = match rx.recv_timeout(Duration::from_secs(20)) {
-        Ok(buf) => buf,
-        Err(_) => {
-            let _ = child.kill();
-            let _ = child.wait();
-            panic!("the failing server did not close its stderr within 20s");
-        }
+    let Ok(stderr) = rx.recv_timeout(Duration::from_secs(20)) else {
+        let _ = child.kill();
+        let _ = child.wait();
+        panic!("the failing server did not close its stderr within 20s");
     };
     let status = child.wait().expect("reap memory_mcp_http");
 

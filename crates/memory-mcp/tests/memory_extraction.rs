@@ -141,8 +141,8 @@ async fn a_missing_episode_is_reported_without_reflecting_its_id_and_never_extra
         .await
         .expect_err("a missing episode cannot be extracted");
 
-    assert!(
-        matches!(&error, MemoryError::NotFound(message) if !message.contains("episode:nope")),
+    std::assert_matches!(
+        &error, MemoryError::NotFound(message) if !message.contains("episode:nope"),
         "the not-found message must not reflect the submitted episode ID, got {error:?}"
     );
     assert!(
@@ -159,7 +159,7 @@ async fn a_refused_caller_never_looks_up_or_extracts() {
         .await
         .expect_err("a rate-limited caller cannot extract");
 
-    assert!(matches!(&error, MemoryError::Validation(_)));
+    std::assert_matches!(&error, MemoryError::Validation(_));
     assert!(
         port.calls().is_empty(),
         "a rate-limited caller must not run extraction"
@@ -225,11 +225,11 @@ async fn oversized_persisted_episode_is_rejected_before_extraction_writes()
         .await
         .expect_err("the original stored episode exceeds Anno's maximum input");
 
-    assert!(matches!(
+    std::assert_matches!(
         &error,
         MemoryError::Validation(message)
             if message == "entity extraction input too large: provider=anno actual_bytes=1048580 max_bytes=1048576"
-    ));
+    );
     let after = (
         table_count(&memory.db_client, "fact").await?,
         table_count(&memory.db_client, "entity").await?,

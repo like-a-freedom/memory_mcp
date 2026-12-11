@@ -431,7 +431,7 @@ fn run_capture(
             String::from_utf8_lossy(&output.stderr)
         )));
     }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    Ok(String::from_utf8_lossy_owned(output.stdout))
 }
 
 /// Drive a real MCP `initialize` over stdin and require a well-formed result.

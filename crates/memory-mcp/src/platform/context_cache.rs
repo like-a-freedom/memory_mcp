@@ -314,31 +314,23 @@ mod tests {
         );
         let first_key = key("first");
         let second_key = key("second");
-        let first_generation = match cache.lookup(&first_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(first_generation) = cache.lookup(&first_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             cache.insert(first_generation, first_key.clone(), &[item(300)]),
             CacheInsertOutcome::Stored
         );
-        let second_generation = match cache.lookup(&second_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("second key cannot already be cached"),
+        let ContextCacheLookup::Miss(second_generation) = cache.lookup(&second_key) else {
+            panic!("second key cannot already be cached");
         };
         assert_eq!(
             cache.insert(second_generation, second_key.clone(), &[item(300)]),
             CacheInsertOutcome::Stored
         );
 
-        assert!(matches!(
-            cache.lookup(&first_key),
-            ContextCacheLookup::Miss(_)
-        ));
-        assert!(matches!(
-            cache.lookup(&second_key),
-            ContextCacheLookup::Hit(_)
-        ));
+        std::assert_matches!(cache.lookup(&first_key), ContextCacheLookup::Miss(_));
+        std::assert_matches!(cache.lookup(&second_key), ContextCacheLookup::Hit(_));
         assert_eq!(cache.len(), 1);
         assert!(cache.accounted_bytes() <= 1_300);
     }
@@ -350,9 +342,8 @@ mod tests {
             const { NonZeroUsize::new(1_300).expect("nonzero byte cap") },
         );
         let cache_key = key("replace");
-        let generation = match cache.lookup(&cache_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = cache.lookup(&cache_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             cache.insert(generation, cache_key.clone(), &[item(16)]),
@@ -370,10 +361,7 @@ mod tests {
             cache.insert(generation, cache_key.clone(), &[item(2_000)]),
             CacheInsertOutcome::Oversized
         );
-        assert!(matches!(
-            cache.lookup(&cache_key),
-            ContextCacheLookup::Miss(_)
-        ));
+        std::assert_matches!(cache.lookup(&cache_key), ContextCacheLookup::Miss(_));
         assert_eq!(cache.len(), 0);
         assert_eq!(cache.accounted_bytes(), 0);
     }
@@ -385,9 +373,8 @@ mod tests {
             const { NonZeroUsize::new(10).expect("nonzero entry cap") },
             const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
-        let generation = match simple.lookup(&cache_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = simple.lookup(&cache_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             simple.insert(generation, cache_key.clone(), &[item(8)]),
@@ -413,9 +400,8 @@ mod tests {
             const { NonZeroUsize::new(10).expect("nonzero entry cap") },
             const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
-        let generation = match detailed.lookup(&cache_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = detailed.lookup(&cache_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             detailed.insert(generation, cache_key, &[enriched]),
@@ -434,9 +420,8 @@ mod tests {
             const { NonZeroUsize::new(10).expect("nonzero entry cap") },
             const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
-        let generation = match small.lookup(&small_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = small.lookup(&small_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             small.insert(generation, small_key, std::slice::from_ref(&small_item)),
@@ -446,9 +431,8 @@ mod tests {
             const { NonZeroUsize::new(10).expect("nonzero entry cap") },
             const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
-        let generation = match large.lookup(&large_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = large.lookup(&large_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             large.insert(generation, large_key, &[small_item]),
@@ -465,18 +449,16 @@ mod tests {
             const { NonZeroUsize::new(5_000).expect("nonzero byte cap") },
         );
         let cache_key = key("replace");
-        let generation = match cache.lookup(&cache_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = cache.lookup(&cache_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             cache.insert(generation, cache_key.clone(), &[item(16)]),
             CacheInsertOutcome::Stored
         );
         let original_weight = cache.accounted_bytes();
-        let generation = match cache.lookup(&key("unrelated")) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("unrelated key cannot be cached"),
+        let ContextCacheLookup::Miss(generation) = cache.lookup(&key("unrelated")) else {
+            panic!("unrelated key cannot be cached");
         };
 
         assert_eq!(
@@ -495,19 +477,15 @@ mod tests {
             const { NonZeroUsize::new(1_300).expect("nonzero byte cap") },
         );
         let cache_key = key("oversized");
-        let generation = match cache.lookup(&cache_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(generation) = cache.lookup(&cache_key) else {
+            panic!("new cache cannot contain a hit");
         };
 
         assert_eq!(
             cache.insert(generation, cache_key.clone(), &[item(2_000)]),
             CacheInsertOutcome::Oversized
         );
-        assert!(matches!(
-            cache.lookup(&cache_key),
-            ContextCacheLookup::Miss(_)
-        ));
+        std::assert_matches!(cache.lookup(&cache_key), ContextCacheLookup::Miss(_));
         assert_eq!(cache.len(), 0);
         assert_eq!(cache.accounted_bytes(), 0);
     }
@@ -519,9 +497,8 @@ mod tests {
             const { NonZeroUsize::new(5_000).expect("nonzero byte cap") },
         );
         let cache_key = key("stale");
-        let old_generation = match cache.lookup(&cache_key) {
-            ContextCacheLookup::Miss(generation) => generation,
-            ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+        let ContextCacheLookup::Miss(old_generation) = cache.lookup(&cache_key) else {
+            panic!("new cache cannot contain a hit");
         };
         assert_eq!(
             cache.insert(old_generation, cache_key.clone(), &[item(32)]),

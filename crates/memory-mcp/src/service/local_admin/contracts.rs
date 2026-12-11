@@ -924,7 +924,7 @@ mod tests {
     fn key_expiry_deserializes_a_never_expiring_key() {
         let observed: KeyExpiry = serde_json::from_str(r#"{"kind":"never"}"#).expect("decodes");
 
-        assert!(matches!(observed, KeyExpiry::Never));
+        std::assert_matches!(observed, KeyExpiry::Never);
     }
 
     #[test]
@@ -932,7 +932,7 @@ mod tests {
         let observed: KeyExpiry =
             serde_json::from_str(r#"{"kind":"days","days":30}"#).expect("decodes");
 
-        assert!(matches!(observed, KeyExpiry::Days { days: 30 }));
+        std::assert_matches!(observed, KeyExpiry::Days { days: 30 });
     }
 
     #[test]
@@ -940,7 +940,7 @@ mod tests {
         let observed: KeyExpiry =
             serde_json::from_str(r#"{"kind":"days","days":0}"#).expect("decodes");
 
-        assert!(matches!(observed, KeyExpiry::Days { days: 0 }));
+        std::assert_matches!(observed, KeyExpiry::Days { days: 0 });
     }
 
     #[test]

@@ -279,7 +279,7 @@ impl StdioSession {
             .stderr_sample
             .lock()
             .map_or_default(|bytes| bytes.clone());
-        String::from_utf8_lossy(&sample).into_owned()
+        String::from_utf8_lossy_owned(sample)
     }
 
     pub fn call_method(&mut self, method: &str, params: Value) -> Result<Value, EvalError> {

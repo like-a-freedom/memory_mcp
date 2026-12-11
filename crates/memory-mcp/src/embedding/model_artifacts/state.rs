@@ -368,7 +368,7 @@ mod tests {
         let dir = TempDir::new().expect("temp dir");
         let path = dir.path().join("state.json");
         std::fs::write(&path, r#"{"schema_version": 99, "revisions": []}"#).expect("write state");
-        assert!(matches!(read_state(&path), Err(MemoryError::Storage(_))));
+        std::assert_matches!(read_state(&path), Err(MemoryError::Storage(_)));
     }
 
     #[test]
@@ -376,7 +376,7 @@ mod tests {
         let dir = TempDir::new().expect("temp dir");
         let path = dir.path().join("state.json");
         std::fs::write(&path, "not json").expect("write state");
-        assert!(matches!(read_state(&path), Err(MemoryError::Storage(_))));
+        std::assert_matches!(read_state(&path), Err(MemoryError::Storage(_)));
     }
 
     #[test]
@@ -524,6 +524,6 @@ mod tests {
         )
         .expect("write state");
         let err = read_state(&path).expect_err("unsupported schema must be rejected");
-        assert!(matches!(err, MemoryError::Storage(_)));
+        std::assert_matches!(err, MemoryError::Storage(_));
     }
 }

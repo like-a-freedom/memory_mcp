@@ -1592,10 +1592,9 @@ pub(crate) fn deduplicate_admitted_view(
 
 fn duplicate_root(parent: &HashMap<String, String>, id: &str) -> Option<String> {
     let mut root = parent.get(id)?.clone();
-    while let Some(next) = parent.get(&root) {
-        if next == &root {
-            break;
-        }
+    while let Some(next) = parent.get(&root)
+        && next != &root
+    {
         root = next.clone();
     }
     Some(root)

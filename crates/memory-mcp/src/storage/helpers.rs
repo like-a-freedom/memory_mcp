@@ -297,7 +297,7 @@ mod tests {
     fn require_record_kind_still_rejects_an_empty_id_part() {
         // Tightening the message must not loosen the rule.
         let err = require_record_kind("episode:", "episode").unwrap_err();
-        assert!(matches!(err, MemoryError::Validation(_)));
+        std::assert_matches!(err, MemoryError::Validation(_));
     }
 
     #[test]
@@ -363,10 +363,10 @@ mod tests {
 
     #[test]
     fn surreal_remote_endpoint_rejects_non_websocket_scheme() {
-        assert!(matches!(
+        std::assert_matches!(
             surreal_remote_endpoint("mem://"),
             Err(MemoryError::ConfigInvalid(_))
-        ));
+        );
     }
 
     #[test]

@@ -211,13 +211,13 @@ mod tests {
         let Some(Command::Lifecycle(args)) = cli.command else {
             panic!("expected lifecycle command");
         };
-        assert!(matches!(
+        std::assert_matches!(
             args.operation,
             args::LifecycleOperation::RecomputeDecay {
                 dry_run: true,
                 confirmed: false
             }
-        ));
+        );
     }
 
     #[test]

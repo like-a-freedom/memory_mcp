@@ -184,8 +184,8 @@ async fn later_graph_failure_cancels_an_earlier_pending_batch() {
     let Poll::Ready(Err(error)) = read.as_mut().poll(&mut cx) else {
         panic!("a failed graph read must not wait for unrelated pending batches")
     };
-    assert!(
-        matches!(error, MemoryError::Storage(message) if message == "controlled graph failure3")
+    std::assert_matches!(
+        error, MemoryError::Storage(message) if message == "controlled graph failure3"
     );
     assert_eq!(db.active.load(Ordering::SeqCst), 0);
     assert_eq!(db.started.load(Ordering::SeqCst), 4);

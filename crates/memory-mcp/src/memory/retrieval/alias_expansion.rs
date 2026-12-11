@@ -177,9 +177,8 @@ pub(crate) async fn expand_query_with_aliases(
     let mut entity_aliases: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
     for entity in &entities {
-        let obj = match entity.as_object() {
-            Some(obj) => obj,
-            None => continue,
+        let Some(obj) = entity.as_object() else {
+            continue;
         };
         let canonical_norm = obj
             .get("canonical_name_normalized")

@@ -239,11 +239,11 @@ mod tests {
 
         let result = ingest(&ctx, params).await;
 
-        assert!(matches!(
+        std::assert_matches!(
             result,
             Err(MemoryError::Validation(message))
                 if message == "`t_ingested` is assigned by the memory server; omit this field"
-        ));
+        );
         assert!(ctx.events.lock().expect("event log").is_empty());
     }
 

@@ -995,10 +995,10 @@ mod tests {
             None,
             Arc::new(BackgroundTaskRunner::new()),
         );
-        assert!(matches!(
+        std::assert_matches!(
             service.rerank("query", &["alpha".into()]).await,
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1008,10 +1008,10 @@ mod tests {
             None,
             Arc::new(BackgroundTaskRunner::new()),
         );
-        assert!(matches!(
+        std::assert_matches!(
             service.rerank("query", &["alpha".into()]).await,
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1029,10 +1029,10 @@ mod tests {
             .rerank("query", &["alpha".into()])
             .await
             .expect("warm evidence");
-        assert!(matches!(
+        std::assert_matches!(
             service.rerank("query ", &["alpha".into()]).await,
             Err(MemoryError::Transient(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1050,10 +1050,10 @@ mod tests {
             .rerank("query", &["alpha".into()])
             .await
             .expect("warm evidence");
-        assert!(matches!(
+        std::assert_matches!(
             service.rerank("query", &["alpha ".into()]).await,
             Err(MemoryError::Transient(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1072,10 +1072,10 @@ mod tests {
             .rerank("query", &docs)
             .await
             .expect("warm bounded evidence");
-        assert!(matches!(
+        std::assert_matches!(
             service.rerank("query", &["document-0".into()]).await,
             Err(MemoryError::Transient(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1569,13 +1569,11 @@ mod tests {
 
         // Adapter one: the provider-only port recovery uses.
         let port = ProviderGeneration::new(provider.clone(), StdoutLogger::new("warn"));
-        assert!(
-            matches!(
-                crate::embedding::api::EmbeddingGeneration::generate(&port, &long)
-                    .await
-                    .expect("generation completes"),
-                crate::embedding::api::GenerationOutcome::Generated(_)
-            ),
+        std::assert_matches!(
+            crate::embedding::api::EmbeddingGeneration::generate(&port, &long)
+                .await
+                .expect("generation completes"),
+            crate::embedding::api::GenerationOutcome::Generated(_),
             "an enabled provider produces a vector, whatever the input length"
         );
 
@@ -1629,7 +1627,7 @@ mod tests {
             Arc::new(BackgroundTaskRunner::new()),
         );
         let result = service.generate_embedding("hello").await;
-        assert!(matches!(result, Err(MemoryError::Storage(_))));
+        std::assert_matches!(result, Err(MemoryError::Storage(_)));
         assert_eq!(provider.calls(), 1);
     }
 
@@ -2184,8 +2182,8 @@ mod tests {
             Some(4),
             Arc::new(RwLock::new(
                 crate::platform::context_cache::ContextCacheState::new(
-                    std::num::NonZeroUsize::new(8).unwrap(),
-                    std::num::NonZeroUsize::new(16 * 1024 * 1024).unwrap(),
+                    const { std::num::NonZeroUsize::new(8).unwrap() },
+                    const { std::num::NonZeroUsize::new(16 * 1024 * 1024).unwrap() },
                 ),
             )),
             make_query_cache(),
@@ -2198,8 +2196,8 @@ mod tests {
             .store_embedding_on_fact("fact:1", vec![1.0, 2.0])
             .await
             .unwrap_err();
-        assert!(
-            matches!(err, MemoryError::Validation(ref msg) if msg.contains("dimension mismatch")),
+        std::assert_matches!(
+            err, MemoryError::Validation(ref msg) if msg.contains("dimension mismatch"),
             "expected dimension mismatch, got {err:?}"
         );
     }

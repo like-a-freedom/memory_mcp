@@ -36,17 +36,17 @@ fn command(account_id: &str, replace: bool) -> IdentityInvitationCommand {
 async fn invitation_issue_checks_account_and_exact_one_replace() {
     let port = RecordingInvitationPort::default();
     *port.account_exists.lock().expect("account lock") = false;
-    assert!(matches!(
+    std::assert_matches!(
         validate_identity_invitation(&port, &command("acct_missing", false)).await,
         Err(IdentityError::NotFound)
-    ));
+    );
 
     *port.account_exists.lock().expect("account lock") = true;
     *port.identity_count.lock().expect("count lock") = 2;
-    assert!(matches!(
+    std::assert_matches!(
         validate_identity_invitation(&port, &command("acct_one", true)).await,
         Err(IdentityError::LastIdentityOrConflict)
-    ));
+    );
 
     *port.identity_count.lock().expect("count lock") = 1;
     validate_identity_invitation(&port, &command("acct_one", true))

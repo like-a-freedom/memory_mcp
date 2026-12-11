@@ -55,9 +55,8 @@ impl EvalSuite for ResponseSizeSuite {
     }
 
     async fn run(&self, context: &RunContext) -> Vec<EvalCaseOutcome> {
-        let cases = match load_cases() {
-            Ok(c) => c,
-            Err(_) => return vec![],
+        let Ok(cases) = load_cases() else {
+            return vec![];
         };
 
         let mut outcomes = Vec::with_capacity(cases.len());
@@ -143,14 +142,11 @@ impl EvalSuite for ResponseSizeSuite {
                 compact: false,
             };
 
-            let items = match AssembleContextCapability::assemble_context_from_service(
-                &service,
-                request_verbose,
-            )
-            .await
-            {
-                Ok(items) => items,
-                Err(_) => continue,
+            let Ok(items) =
+                AssembleContextCapability::assemble_context_from_service(&service, request_verbose)
+                    .await
+            else {
+                continue;
             };
 
             // Serialize verbose (no compact guard)

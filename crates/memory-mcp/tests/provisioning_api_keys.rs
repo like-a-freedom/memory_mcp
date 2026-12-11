@@ -97,7 +97,7 @@ async fn api_key_issue_refuses_missing_account_without_inserting() {
     )
     .await
     .expect_err("missing account");
-    assert!(matches!(error, MemoryError::NotFound(_)));
+    std::assert_matches!(error, MemoryError::NotFound(_));
     assert!(port.calls.lock().expect("calls lock").is_empty());
 }
 

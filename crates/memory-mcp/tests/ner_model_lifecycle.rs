@@ -282,7 +282,7 @@ async fn offline_without_cache_fails_startup() {
     let temp = TempDir::new().expect("temp dir");
     let (store, _, _) = make_store(&temp, FakeResolver::failing(), Arc::new(FakeFetcher::new()));
     let result = store.prepare(&test_spec()).await;
-    assert!(matches!(result, Err(MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(MemoryError::Storage(_)));
 }
 
 #[tokio::test]
@@ -292,7 +292,7 @@ async fn failed_download_removes_candidate_staging() {
     *fetcher.fail_after.lock().expect("lock") = Some(1); // fail on first file
     let (store, _, _) = make_store(&temp, FakeResolver::ok("abc123"), fetcher);
     let result = store.prepare(&test_spec()).await;
-    assert!(matches!(result, Err(MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(MemoryError::Storage(_)));
     let staging_root = temp
         .path()
         .join("models")
@@ -414,7 +414,7 @@ async fn second_prepare_after_failure_retries_download() {
     *fetcher.fail_after.lock().expect("lock") = Some(1); // fail first file
     let (store, _, _) = make_store(&temp, FakeResolver::ok("abc123"), fetcher);
     let first = store.prepare(&test_spec()).await;
-    assert!(matches!(first, Err(MemoryError::Storage(_))));
+    std::assert_matches!(first, Err(MemoryError::Storage(_)));
 
     let (store2, _, _) = make_store(
         &temp,
@@ -463,7 +463,7 @@ fn inspect_local_empty_store_does_not_call_network_collaborators() {
     assert!(inspected.candidate.is_none());
     assert!(inspected.known_good.is_none());
     assert!(inspected.issue.is_none());
-    assert!(matches!(inspected, LocalCheckpointSet { .. }));
+    std::assert_matches!(inspected, LocalCheckpointSet { .. });
     assert_eq!(resolver.calls(), 0);
 }
 
@@ -511,10 +511,10 @@ fn inspect_local_reports_incomplete_revision_without_evicting_state() {
     let inspected = store.inspect_local(&test_spec()).expect("inspect");
     assert!(inspected.candidate.is_none());
     assert!(inspected.known_good.is_none());
-    assert!(matches!(
+    std::assert_matches!(
         inspected.issue,
         Some(LocalCheckpointIssue::Incomplete { ref revision }) if revision == "abc123"
-    ));
+    );
 }
 
 #[test]
@@ -538,10 +538,10 @@ fn inspect_local_reports_zero_byte_file_as_incomplete() {
 
     let inspected = store.inspect_local(&test_spec()).expect("inspect");
     assert!(inspected.known_good.is_none());
-    assert!(matches!(
+    std::assert_matches!(
         inspected.issue,
         Some(LocalCheckpointIssue::Incomplete { ref revision }) if revision == "abc123"
-    ));
+    );
 }
 
 #[test]
@@ -565,10 +565,10 @@ fn inspect_local_reports_identity_mismatch_when_bytes_change() {
 
     let inspected = store.inspect_local(&test_spec()).expect("inspect");
     assert!(inspected.known_good.is_none());
-    assert!(matches!(
+    std::assert_matches!(
         inspected.issue,
         Some(LocalCheckpointIssue::IdentityMismatch { ref revision }) if revision == "abc123"
-    ));
+    );
 }
 
 #[test]
@@ -599,10 +599,10 @@ fn inspect_local_reports_malformed_state() {
 
     let inspected = store.inspect_local(&test_spec()).expect("inspect");
     assert!(inspected.known_good.is_none());
-    assert!(matches!(
+    std::assert_matches!(
         inspected.issue,
         Some(LocalCheckpointIssue::MalformedState { .. })
-    ));
+    );
 }
 
 #[test]
@@ -628,10 +628,10 @@ fn inspect_local_reports_unsupported_state_version() {
 
     let inspected = store.inspect_local(&test_spec()).expect("inspect");
     assert!(inspected.known_good.is_none());
-    assert!(matches!(
+    std::assert_matches!(
         inspected.issue,
         Some(LocalCheckpointIssue::UnsupportedStateVersion { found: 99 })
-    ));
+    );
 }
 
 #[test]
@@ -710,11 +710,11 @@ fn inspect_local_keeps_known_good_when_candidate_record_is_unreadable() {
     // Independently verified known-good is still returned.
     let known_good = inspected.known_good.expect("known-good");
     assert_eq!(known_good.revision, "abc123");
-    assert!(matches!(
+    std::assert_matches!(
         inspected.issue,
         Some(memory_mcp::service::model_artifacts::LocalCheckpointIssue::Incomplete { ref revision })
             if revision == "bad-cand"
-    ));
+    );
 }
 
 #[cfg(unix)]
@@ -742,7 +742,7 @@ fn inspect_local_propagates_permission_error_as_storage_failure() {
         .expect_err("permission failure must be fatal");
     // Restore perms before asserting to allow cleanup.
     let _ = std::fs::set_permissions(&dir, original);
-    assert!(matches!(err, MemoryError::Storage(_)));
+    std::assert_matches!(err, MemoryError::Storage(_));
 }
 
 // ── Candidate lifecycle (Task 3) ────────────────────────────────────────
@@ -760,11 +760,11 @@ fn refresh_persists_candidate_without_runtime_verified_status() {
     );
     let outcome =
         block_on(store.refresh_candidate(&test_spec(), CancellationToken::new())).expect("refresh");
-    assert!(matches!(
+    std::assert_matches!(
         outcome,
         memory_mcp::service::model_artifacts::CandidateRefreshOutcome::CandidateReady { ref revision }
             if revision == "candidate-1"
-    ));
+    );
 
     let state_path = temp
         .path()
@@ -795,10 +795,10 @@ fn refresh_returns_up_to_date_when_persisted_candidate_matches_resolved_revision
         .expect("first refresh");
     let outcome = block_on(store.refresh_candidate(&test_spec(), CancellationToken::new()))
         .expect("second refresh");
-    assert!(matches!(
+    std::assert_matches!(
         outcome,
         CandidateRefreshOutcome::UpToDate { ref revision } if revision == "candidate-1"
-    ));
+    );
 }
 
 #[test]
@@ -830,10 +830,10 @@ fn refresh_returns_suppressed_incompatible_when_revision_is_already_incompatible
         .expect("record incompatible");
     let outcome = block_on(store.refresh_candidate(&test_spec(), CancellationToken::new()))
         .expect("suppressed refresh");
-    assert!(matches!(
+    std::assert_matches!(
         outcome,
         CandidateRefreshOutcome::SuppressedIncompatible { ref revision } if revision == "bad-1"
-    ));
+    );
 }
 
 #[test]
@@ -1255,10 +1255,10 @@ fn cancellation_during_response_wait_leaves_no_debris() {
         cancel_token.cancel();
     });
     let result = block_on(store.refresh_candidate(&test_spec(), cancellation));
-    assert!(matches!(
+    std::assert_matches!(
         result,
         Err(MemoryError::Transient(_)) | Err(MemoryError::Storage(_))
-    ));
+    );
     assert_no_part_or_staging(&temp);
 }
 
@@ -1282,10 +1282,10 @@ fn cancellation_mid_stream_leaves_no_part_file() {
         cancel_token.cancel();
     });
     let result = block_on(store.refresh_candidate(&test_spec(), cancellation));
-    assert!(matches!(
+    std::assert_matches!(
         result,
         Err(MemoryError::Transient(_)) | Err(MemoryError::Storage(_))
-    ));
+    );
     assert_no_part_or_staging(&temp);
 }
 
@@ -1309,10 +1309,10 @@ fn cancellation_between_files_cleans_first_file_and_staging() {
         cancel_token.cancel();
     });
     let result = block_on(store.refresh_candidate(&test_spec(), cancellation));
-    assert!(matches!(
+    std::assert_matches!(
         result,
         Err(MemoryError::Transient(_)) | Err(MemoryError::Storage(_))
-    ));
+    );
     assert_no_part_or_staging(&temp);
 }
 

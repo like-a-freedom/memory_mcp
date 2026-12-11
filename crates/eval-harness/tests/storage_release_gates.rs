@@ -514,8 +514,9 @@ fn action_pair_set_rejects_missing_durable_verification() {
     let verdict = gates::compare_performance_pair_set(directory.path())
         .expect("a readable pair set produces a gate verdict");
 
-    assert!(
-        matches!(verdict, gates::ReleaseGateVerdict::Invalid(_)),
+    std::assert_matches!(
+        verdict,
+        gates::ReleaseGateVerdict::Invalid(_),
         "an action without read-after-write durability evidence cannot pass"
     );
 }
@@ -530,8 +531,9 @@ fn action_pair_set_rejects_unpersisted_facts() {
     let verdict = gates::compare_performance_pair_set(directory.path())
         .expect("a readable pair set produces a gate verdict");
 
-    assert!(
-        matches!(verdict, gates::ReleaseGateVerdict::Invalid(_)),
+    std::assert_matches!(
+        verdict,
+        gates::ReleaseGateVerdict::Invalid(_),
         "reported action completion must match durable fact count"
     );
 }

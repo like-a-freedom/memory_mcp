@@ -45,7 +45,7 @@ fn cli_exposes_explicit_import_file_operation() {
     ])
     .expect("explicit import command should parse");
 
-    assert!(matches!(parsed.command, Some(Command::Import(_))));
+    std::assert_matches!(parsed.command, Some(Command::Import(_)));
 }
 
 #[tokio::test]

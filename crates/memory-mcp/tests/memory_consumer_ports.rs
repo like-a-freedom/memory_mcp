@@ -110,8 +110,8 @@ async fn resolve_rate_limit_refusal_does_not_persist_an_entity() {
     let error = resolve_entity(&resolver, &DenyAll, &command)
         .await
         .expect_err("a refused caller must not resolve");
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if message == "rate limit exceeded"),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if message == "rate limit exceeded",
         "expected the rate-limit refusal, got {error:?}"
     );
 

@@ -183,8 +183,7 @@ fn wasm_asset_path() -> Option<String> {
     // The loader is a script the document names; the module path lives inside
     // it. `serve_asset` is the only door into the catalog, so the document and
     // the script are read the way a browser would read them.
-    let document =
-        String::from_utf8_lossy(&body_of(serve_asset("/index.html", None, None))).into_owned();
+    let document = String::from_utf8_lossy_owned(body_of(serve_asset("/index.html", None, None)));
     let script = document
         .match_indices("<script")
         .filter_map(|(at, _)| {
@@ -194,7 +193,7 @@ fn wasm_asset_path() -> Option<String> {
         .filter_map(|rest| rest.split('"').next())
         .find(|src| src.ends_with(".js"))
         .and_then(canonical)?;
-    let script = String::from_utf8_lossy(&body_of(serve_asset(&script, None, None))).into_owned();
+    let script = String::from_utf8_lossy_owned(body_of(serve_asset(&script, None, None)));
     // The loader embeds the module URL as a JavaScript string literal, and
     // which quote it uses is the minifier's choice, so both are read rather
     // than assumed. It also mentions an unbundled `ui_bg.wasm` earlier, so

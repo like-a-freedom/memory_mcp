@@ -42,8 +42,9 @@ mod tests {
     fn bytes_that_are_not_a_pdf_are_rejected() {
         let observed = extract_text(b"this is not a pdf at all");
 
-        assert!(
-            matches!(observed, Err(MemoryError::Validation(_))),
+        std::assert_matches!(
+            observed,
+            Err(MemoryError::Validation(_)),
             "a non-PDF must be refused, not silently ingested as empty"
         );
     }

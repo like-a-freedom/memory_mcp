@@ -314,14 +314,14 @@ mod tests {
     fn a_single_string_audience_decodes_to_one() {
         let observed = one_audience(r#"{"iss":"i","sub":"s","aud":"a","exp":1}"#);
 
-        assert!(matches!(observed, Audience::One(ref value) if value == "a"));
+        std::assert_matches!(observed, Audience::One(ref value) if value == "a");
     }
 
     #[test]
     fn a_list_audience_decodes_to_many() {
         let observed = many_audience(r#"{"iss":"i","sub":"s","aud":["a","b"],"exp":1}"#);
 
-        assert!(matches!(observed, Audience::Many(ref values) if values == &["a", "b"]));
+        std::assert_matches!(observed, Audience::Many(ref values) if values == &["a", "b"]);
     }
 
     #[test]

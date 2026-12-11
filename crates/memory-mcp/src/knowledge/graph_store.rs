@@ -378,8 +378,9 @@ mod tests {
 
         for bad_id in ["fact:abc", "episode:xyz", "community", ""] {
             let result = store.delete_community(bad_id).await;
-            assert!(
-                matches!(result, Err(MemoryError::Validation(_))),
+            std::assert_matches!(
+                result,
+                Err(MemoryError::Validation(_)),
                 "expected validation error for '{bad_id}'"
             );
         }

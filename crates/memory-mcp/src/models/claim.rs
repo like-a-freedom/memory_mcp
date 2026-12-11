@@ -941,15 +941,12 @@ mod tests {
     fn canonical_decimal_overflow_returns_validation_error() {
         let big = "99999999999999999999999999999999999999999999999999999999999999999";
         let result = CanonicalDecimal::parse(big);
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        std::assert_matches!(result, Err(MemoryError::Validation(_)));
     }
 
     #[test]
     fn canonical_decimal_empty_returns_validation_error() {
-        assert!(matches!(
-            CanonicalDecimal::parse(""),
-            Err(MemoryError::Validation(_))
-        ));
+        std::assert_matches!(CanonicalDecimal::parse(""), Err(MemoryError::Validation(_)));
     }
 
     #[test]

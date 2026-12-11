@@ -538,7 +538,7 @@ mod tests {
             .execute(&event, &lifecycle_ctx(), &ok_budget(), 16 * 1024, 16)
             .await
             .expect("capture");
-        assert!(matches!(result, LifecycleCaptureResult::Rejected));
+        std::assert_matches!(result, LifecycleCaptureResult::Rejected);
         assert!(backend.events.lock().unwrap().is_empty());
     }
 
@@ -551,7 +551,7 @@ mod tests {
             .execute(&event, &lifecycle_ctx(), &ok_budget(), 16 * 1024, 16)
             .await
             .expect("capture");
-        assert!(matches!(result, LifecycleCaptureResult::Ignored));
+        std::assert_matches!(result, LifecycleCaptureResult::Ignored);
         assert!(backend.events.lock().unwrap().is_empty());
     }
 
@@ -567,7 +567,7 @@ mod tests {
             .execute(&event, &lifecycle_ctx(), &ok_budget(), 16 * 1024, 16)
             .await
             .expect("capture");
-        assert!(matches!(result, LifecycleCaptureResult::Quarantined { .. }));
+        std::assert_matches!(result, LifecycleCaptureResult::Quarantined { .. });
         assert_eq!(*backend.quarantine_calls.lock().unwrap(), 1);
         assert!(backend.events.lock().unwrap().is_empty());
     }

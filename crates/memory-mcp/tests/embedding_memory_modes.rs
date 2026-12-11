@@ -198,11 +198,11 @@ async fn semantic_candidate_out_of_range_numeric_score_remains_a_storage_error()
 
     let ann_row = assert_one_ann_row_for_fixture(&fixture).await;
     assert_eq!(ann_row["sem_score"].as_f64(), Some(1.01));
-    assert!(matches!(
+    std::assert_matches!(
         result,
         Err(memory_mcp::MemoryError::Storage(message))
             if message.contains("semantic score") && message.contains("outside the cosine range")
-    ));
+    );
 }
 
 #[tokio::test]

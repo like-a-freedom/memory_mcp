@@ -86,10 +86,10 @@ async fn linking_an_identity_owned_by_another_account_is_refused() {
     let transactions = RecordingLinkTransactions::default();
     *transactions.existing_account.lock().expect("existing lock") = Some("acct_one".into());
 
-    assert!(matches!(
+    std::assert_matches!(
         link_verified_identity(&transactions, &command("acct_two", LinkMode::Add), now).await,
         Err(IdentityError::IdentityHeldByAnotherAccount)
-    ));
+    );
     assert!(transactions.calls.lock().expect("calls lock").is_empty());
 }
 

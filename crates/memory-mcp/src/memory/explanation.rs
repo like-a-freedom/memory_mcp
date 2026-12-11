@@ -765,21 +765,21 @@ mod tests {
     async fn find_episode_record_rejects_bare_hex() {
         let svc = make_service();
         let result = svc.find_episode_record("474b2d8b81b3feabf832ef08").await;
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        std::assert_matches!(result, Err(MemoryError::Validation(_)));
     }
 
     #[tokio::test]
     async fn find_episode_record_rejects_empty_id_part() {
         let svc = make_service();
         let result = svc.find_episode_record("episode:").await;
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        std::assert_matches!(result, Err(MemoryError::Validation(_)));
     }
 
     #[tokio::test]
     async fn find_fact_record_rejects_bare_hex() {
         let svc = make_service();
         let result = svc.find_fact_record("072d682d0d467aa94aad684d").await;
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        std::assert_matches!(result, Err(MemoryError::Validation(_)));
     }
 
     #[test]
@@ -789,8 +789,9 @@ mod tests {
         let absorbed = provenance_lookup_error(MemoryError::Validation(
             "record_id 'task:obj' is not a episode record id".into(),
         ));
-        assert!(
-            matches!(absorbed, Ok(None)),
+        std::assert_matches!(
+            absorbed,
+            Ok(None),
             "a wrong-kind id must degrade to no provenance, got {absorbed:?}"
         );
 
@@ -798,18 +799,14 @@ mod tests {
         // absorbed here, a database outage would look like a
         // successful explain with empty provenance, which is exactly
         // the kind of silent degradation this policy must not allow.
-        assert!(
-            matches!(
-                provenance_lookup_error(MemoryError::Storage("connection refused".into())),
-                Err(MemoryError::Storage(message)) if message == "connection refused"
-            ),
+        std::assert_matches!(
+            provenance_lookup_error(MemoryError::Storage("connection refused".into())),
+            Err(MemoryError::Storage(message)) if message == "connection refused",
             "a storage failure must propagate, not degrade to no provenance"
         );
-        assert!(
-            matches!(
-                provenance_lookup_error(MemoryError::ConfigInvalid("missing key".into())),
-                Err(MemoryError::ConfigInvalid(message)) if message == "missing key"
-            ),
+        std::assert_matches!(
+            provenance_lookup_error(MemoryError::ConfigInvalid("missing key".into())),
+            Err(MemoryError::ConfigInvalid(message)) if message == "missing key",
             "a configuration failure must propagate, not degrade to no provenance"
         );
     }
@@ -818,7 +815,7 @@ mod tests {
     async fn find_fact_record_rejects_empty_id_part() {
         let svc = make_service();
         let result = svc.find_fact_record("fact:").await;
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        std::assert_matches!(result, Err(MemoryError::Validation(_)));
     }
 
     #[tokio::test]

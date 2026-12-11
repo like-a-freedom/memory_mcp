@@ -149,7 +149,7 @@ mod tests {
         artifact.schema = "memory-mcp-perf/v2".to_owned();
         write(&artifact, &path).expect("write");
         let err = read(&path).expect_err("v2 must not load");
-        assert!(matches!(err, PerfError::Schema(_)), "got {err:?}");
+        std::assert_matches!(err, PerfError::Schema(_), "got {err:?}");
     }
 
     #[test]

@@ -299,7 +299,7 @@ mod tests {
     async fn rejects_a_token_that_is_not_a_jwt() {
         let observed = validate_token("not-a-jwt", &oidc_client(&config())).await;
 
-        assert!(matches!(observed, Err(TokenError::MalformedToken)));
+        std::assert_matches!(observed, Err(TokenError::MalformedToken));
     }
 
     #[tokio::test]
@@ -308,8 +308,9 @@ mod tests {
 
         let observed = validate_token(&token, &oidc_client(&config())).await;
 
-        assert!(
-            matches!(observed, Err(TokenError::MissingKeyId)),
+        std::assert_matches!(
+            observed,
+            Err(TokenError::MissingKeyId),
             "an unsigned-by-kid token cannot select a verification key"
         );
     }
@@ -320,7 +321,7 @@ mod tests {
 
         let observed = validate_token(&token, &oidc_client(&config())).await;
 
-        assert!(matches!(observed, Err(TokenError::KeyNotFound(_))));
+        std::assert_matches!(observed, Err(TokenError::KeyNotFound(_)));
     }
 
     #[tokio::test]
@@ -333,7 +334,7 @@ mod tests {
 
         // Algorithm confusion must be refused: a token signed with a different
         // algorithm than the deployment allows never reaches verification.
-        assert!(matches!(observed, Err(TokenError::DisallowedAlgorithm)));
+        std::assert_matches!(observed, Err(TokenError::DisallowedAlgorithm));
     }
 
     #[tokio::test]
@@ -345,7 +346,7 @@ mod tests {
         )
         .expect("test token");
         let observed = validate_token(&token, &oidc_client(&config())).await;
-        assert!(matches!(observed, Err(TokenError::DisallowedAlgorithm)));
+        std::assert_matches!(observed, Err(TokenError::DisallowedAlgorithm));
     }
 
     #[tokio::test]
@@ -354,7 +355,7 @@ mod tests {
 
         let observed = validate_token(&token, &oidc_client(&config())).await;
 
-        assert!(matches!(observed, Err(TokenError::ExpiredToken)));
+        std::assert_matches!(observed, Err(TokenError::ExpiredToken));
     }
 
     #[tokio::test]
@@ -369,7 +370,7 @@ mod tests {
 
         let observed = validate_token(&token, &oidc_client(&config())).await;
 
-        assert!(matches!(observed, Err(TokenError::InvalidAudience)));
+        std::assert_matches!(observed, Err(TokenError::InvalidAudience));
     }
 
     #[tokio::test]
@@ -384,7 +385,7 @@ mod tests {
 
         let observed = validate_token(&token, &oidc_client(&config())).await;
 
-        assert!(matches!(observed, Err(TokenError::InvalidIssuer)));
+        std::assert_matches!(observed, Err(TokenError::InvalidIssuer));
     }
 
     #[tokio::test]

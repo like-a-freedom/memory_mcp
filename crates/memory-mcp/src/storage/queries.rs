@@ -300,7 +300,7 @@ mod platform_tests {
     #[test]
     fn validate_record_id_rejects_bare_hex_with_letters() {
         let err = validate_record_id("072d682d0d467aa94aad684d").unwrap_err();
-        assert!(matches!(err, MemoryError::Validation(_)));
+        std::assert_matches!(err, MemoryError::Validation(_));
     }
 
     #[test]
@@ -315,7 +315,7 @@ mod platform_tests {
     #[test]
     fn validate_record_id_rejects_colon_only() {
         let err = validate_record_id(":").unwrap_err();
-        assert!(matches!(err, MemoryError::Validation(_)));
+        std::assert_matches!(err, MemoryError::Validation(_));
     }
 
     #[test]

@@ -58,10 +58,10 @@ async fn runtime_shutdown_cancels_upkeep_and_attempts_embedding_join() {
     )
     .await;
 
-    assert!(matches!(
+    std::assert_matches!(
         result,
         Err(MemoryError::Storage(message)) if message.contains("synthetic coordinator join failure")
-    ));
+    );
     coordinator_attempted_rx
         .await
         .expect("coordinator join is attempted");

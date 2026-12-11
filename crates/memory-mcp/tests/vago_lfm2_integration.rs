@@ -201,8 +201,9 @@ fn vago_parity_corpus_is_structurally_valid() {
             "duplicate case id {}",
             case.id
         );
-        assert!(
-            matches!(case.language.as_str(), "ru" | "en" | "mixed"),
+        std::assert_matches!(
+            case.language.as_str(),
+            "ru" | "en" | "mixed",
             "case {} has unsupported language {}",
             case.id,
             case.language

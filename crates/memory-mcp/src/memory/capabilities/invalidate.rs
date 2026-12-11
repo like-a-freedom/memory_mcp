@@ -117,7 +117,7 @@ mod tests {
 
         let result =
             crate::service::memory_container_shims::memory_capabilities_invalidate::InvalidateCapability::invalidate_from_service(&svc, fact_request("fact:nonexistent"), None).await;
-        assert!(matches!(result, Err(MemoryError::NotFound(_))));
+        std::assert_matches!(result, Err(MemoryError::NotFound(_)));
     }
 
     #[tokio::test]
@@ -167,10 +167,10 @@ mod tests {
             .unwrap();
 
         let mut guard = svc.context_cache.write().await;
-        assert!(matches!(
+        std::assert_matches!(
             guard.lookup(&cache_key),
             crate::memory::context_cache::ContextCacheLookup::Miss(_)
-        ));
+        );
         assert_eq!(guard.accounted_bytes(), 0);
     }
 
@@ -191,8 +191,8 @@ mod tests {
 
         let result =
             crate::service::memory_container_shims::memory_capabilities_invalidate::InvalidateCapability::invalidate_from_service(&svc, fact_request("fact:y"), Some(access)).await;
-        assert!(
-            matches!(result, Err(MemoryError::Validation(ref msg)) if msg == "rate limit exceeded")
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(ref msg)) if msg == "rate limit exceeded"
         );
     }
 

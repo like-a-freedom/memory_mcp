@@ -148,8 +148,8 @@ async fn a_missing_fact_is_not_closed_and_caches_stay_intact() {
         .await
         .expect_err("a missing fact cannot be invalidated");
 
-    assert!(
-        matches!(&error, MemoryError::NotFound(message) if message.contains("fact_id not found")),
+    std::assert_matches!(
+        &error, MemoryError::NotFound(message) if message.contains("fact_id not found"),
         "expected not-found, got {error:?}"
     );
     assert!(
@@ -167,7 +167,7 @@ async fn a_refused_caller_never_reaches_the_close_owner() {
         .await
         .expect_err("a refused caller cannot invalidate");
 
-    assert!(matches!(&error, MemoryError::Validation(_)));
+    std::assert_matches!(&error, MemoryError::Validation(_));
     assert!(
         port.close_calls().is_empty(),
         "a rate-limited caller must not invalidate anything"

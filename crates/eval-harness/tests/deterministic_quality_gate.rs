@@ -273,8 +273,9 @@ fn run_profile(root: &Path, binary: &Path, output: &Path, name: &str, profile: &
         );
         std::thread::sleep(std::time::Duration::from_millis(25));
     };
-    assert!(
-        matches!(status.code(), Some(0 | 1)),
+    std::assert_matches!(
+        status.code(),
+        Some(0 | 1),
         "see {}",
         receipt_root.join("stderr.log").display()
     );

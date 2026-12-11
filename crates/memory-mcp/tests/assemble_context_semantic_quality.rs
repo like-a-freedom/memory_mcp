@@ -446,7 +446,7 @@ async fn eval_service_rejects_query_vectors_that_do_not_match_the_persisted_inde
     )
     .await;
 
-    assert!(matches!(result, Err(MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(MemoryError::Storage(_)));
     assert!(calls.load(Ordering::Relaxed) > 0);
 
     let tool_result = assemble_context(
@@ -454,7 +454,7 @@ async fn eval_service_rejects_query_vectors_that_do_not_match_the_persisted_inde
         verbose_tool_params("query with an incompatible vector dimension"),
     )
     .await;
-    assert!(matches!(tool_result, Err(MemoryError::Storage(_))));
+    std::assert_matches!(tool_result, Err(MemoryError::Storage(_)));
 }
 
 #[tokio::test]

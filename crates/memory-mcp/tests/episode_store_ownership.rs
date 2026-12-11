@@ -88,8 +88,8 @@ async fn an_episode_update_refuses_a_non_episode_record_id() {
         .await
         .expect_err("a fact id must not be written as an episode");
 
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if !message.contains("fact:abc") && message.contains("episode:<id>")),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if !message.contains("fact:abc") && message.contains("episode:<id>"),
         "the refusal must hide the submitted id and name the expected table, got {error:?}"
     );
 }
@@ -103,5 +103,5 @@ async fn a_bare_id_is_refused_before_any_query_runs() {
         .await
         .expect_err("a bare id is not an episode record id");
 
-    assert!(matches!(&error, MemoryError::Validation(_)));
+    std::assert_matches!(&error, MemoryError::Validation(_));
 }

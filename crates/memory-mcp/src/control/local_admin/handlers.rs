@@ -795,12 +795,8 @@ pub async fn logout(
         Err(error) => return map_error(error).at(&parts).into_response(),
     };
     let service = make_auth_service(ext);
-    let principal = match service.resolve(&request_ctx(&parts), &verifier).await {
-        Ok(principal) => principal,
-        // An expired, revoked or unverifiable cookie is not a session to
-        // revoke, so logout stays a no-op for it. Every session read in this
-        // module goes through the service ([`LocalAdminService::resolve`]).
-        Err(_) => return clear_session_response(&state.config),
+    let Ok(principal) = service.resolve(&request_ctx(&parts), &verifier).await else {
+        return clear_session_response(&state.config);
     };
     if let Err(rejection) = ext
         .verify_session_request(&parts.headers, &principal.fence)

@@ -568,16 +568,13 @@ mod orchestrator_tests {
         // First recall performs the pipeline call.
         let first = recall.execute(&pipeline, &event, &ctx, 1000).await;
         assert!(first.is_ok());
-        assert!(matches!(
-            first.unwrap(),
-            LifecycleRecallResult::Recalled { .. }
-        ));
+        std::assert_matches!(first.unwrap(), LifecycleRecallResult::Recalled { .. });
         assert_eq!(pipeline.call_count(), 1);
 
         // Second recall with the same key one minute later is suppressed.
         let second = recall.execute(&pipeline, &event, &ctx, 1000 + 60).await;
         assert!(second.is_ok());
-        assert!(matches!(second.unwrap(), LifecycleRecallResult::Suppressed));
+        std::assert_matches!(second.unwrap(), LifecycleRecallResult::Suppressed);
         assert_eq!(
             pipeline.call_count(),
             1,

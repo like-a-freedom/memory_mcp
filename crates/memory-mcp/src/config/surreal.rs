@@ -710,7 +710,9 @@ mod tests {
     fn active_namespace_rejects_empty_value() {
         let error = ActiveNamespace::new("").expect_err("empty namespace must be rejected");
 
-        assert!(matches!(error, MemoryError::ConfigInvalid(message) if message.contains("empty")));
+        std::assert_matches!(
+            error, MemoryError::ConfigInvalid(message) if message.contains("empty")
+        );
     }
 
     #[test]
@@ -718,7 +720,9 @@ mod tests {
         let error =
             ActiveNamespace::new(" \t\n ").expect_err("whitespace-only namespace must be rejected");
 
-        assert!(matches!(error, MemoryError::ConfigInvalid(message) if message.contains("empty")));
+        std::assert_matches!(
+            error, MemoryError::ConfigInvalid(message) if message.contains("empty")
+        );
     }
 
     #[test]
@@ -726,7 +730,9 @@ mod tests {
         let error = ActiveNamespace::new("main,personal")
             .expect_err("comma-separated namespaces must be rejected");
 
-        assert!(matches!(error, MemoryError::ConfigInvalid(message) if message.contains("comma")));
+        std::assert_matches!(
+            error, MemoryError::ConfigInvalid(message) if message.contains("comma")
+        );
     }
 
     #[test]
@@ -771,7 +777,7 @@ mod tests {
             .namespace("test")
             .credentials("u", "p")
             .build();
-        assert!(matches!(result, Err(MemoryError::ConfigMissing(_))));
+        std::assert_matches!(result, Err(MemoryError::ConfigMissing(_)));
     }
 
     #[test]
@@ -925,10 +931,10 @@ mod tests {
         assert_eq!(config.active_namespace().as_str(), "main");
         assert_eq!(config.username, "root");
         assert_eq!(config.password, "root");
-        assert!(matches!(
+        std::assert_matches!(
             config.ner.extractor,
             super::super::ner::NerExtractorConfig::Anno { .. }
-        ));
+        );
         assert_eq!(
             config.embedding.provider,
             super::super::embedding::EmbeddingProviderKind::Disabled
@@ -948,10 +954,10 @@ mod tests {
 
         let config = SurrealConfig::from_env().expect("canonical provider overrides");
 
-        assert!(matches!(
+        std::assert_matches!(
             config.ner.extractor,
             super::super::ner::NerExtractorConfig::ClassicGliner(_)
-        ));
+        );
         assert_eq!(
             config.embedding.provider,
             super::super::embedding::EmbeddingProviderKind::LocalCandle
@@ -1006,8 +1012,8 @@ mod tests {
 
         let error = SurrealConfig::from_env().expect_err("remote credentials are required");
 
-        assert!(
-            matches!(error, MemoryError::ConfigMissing(message) if message.contains("USERNAME"))
+        std::assert_matches!(
+            error, MemoryError::ConfigMissing(message) if message.contains("USERNAME")
         );
     }
 
@@ -1024,8 +1030,8 @@ mod tests {
 
         let error = SurrealConfig::from_env().expect_err("remote credentials must be non-empty");
 
-        assert!(
-            matches!(error, MemoryError::ConfigMissing(message) if message.contains("USERNAME"))
+        std::assert_matches!(
+            error, MemoryError::ConfigMissing(message) if message.contains("USERNAME")
         );
     }
 
@@ -1067,8 +1073,8 @@ mod tests {
 
         let error = SurrealConfig::from_env().expect_err("legacy plural env must be rejected");
 
-        assert!(
-            matches!(error, MemoryError::ConfigInvalid(message) if message.contains("SURREALDB_NAMESPACES"))
+        std::assert_matches!(
+            error, MemoryError::ConfigInvalid(message) if message.contains("SURREALDB_NAMESPACES")
         );
     }
 
@@ -1082,8 +1088,8 @@ mod tests {
         let error =
             SurrealConfig::from_env().expect_err("empty legacy plural env must be rejected");
 
-        assert!(
-            matches!(error, MemoryError::ConfigInvalid(message) if message.contains("SURREALDB_NAMESPACES"))
+        std::assert_matches!(
+            error, MemoryError::ConfigInvalid(message) if message.contains("SURREALDB_NAMESPACES")
         );
     }
 
@@ -1099,8 +1105,8 @@ mod tests {
 
         let error = SurrealConfig::from_env().expect_err("both namespace envs must be rejected");
 
-        assert!(
-            matches!(error, MemoryError::ConfigInvalid(message) if message.contains("SURREALDB_NAMESPACES"))
+        std::assert_matches!(
+            error, MemoryError::ConfigInvalid(message) if message.contains("SURREALDB_NAMESPACES")
         );
     }
 
@@ -1113,8 +1119,8 @@ mod tests {
 
         let error = SurrealConfig::from_env().expect_err("remote mode needs a URL");
 
-        assert!(
-            matches!(error, MemoryError::ConfigMissing(message) if message.contains("SURREALDB_URL"))
+        std::assert_matches!(
+            error, MemoryError::ConfigMissing(message) if message.contains("SURREALDB_URL")
         );
     }
 

@@ -1426,9 +1426,8 @@ mod tests {
             ChatCompletionsSampling::default(),
         );
 
-        let error = match result {
-            Err(error) => error,
-            Ok(_) => panic!("v1 plan must not run with the v2 prompt"),
+        let Err(error) = result else {
+            panic!("v1 plan must not run with the v2 prompt");
         };
         assert!(
             error

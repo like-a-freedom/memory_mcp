@@ -459,10 +459,7 @@ mod tests {
     #[test]
     fn empty_run_is_invalid() {
         let artifact = RunArtifact::fixture(Vec::new(), vec![EvalCaseId::parse("case-1").unwrap()]);
-        assert!(matches!(
-            artifact.validate(),
-            Err(EvalError::InvalidInput(_))
-        ));
+        std::assert_matches!(artifact.validate(), Err(EvalError::InvalidInput(_)));
     }
 
     #[test]
@@ -550,10 +547,10 @@ mod tests {
         assert!(artifact.validate().is_ok());
 
         artifact.outcomes.pop();
-        assert!(matches!(
+        std::assert_matches!(
             artifact.validate(),
             Err(EvalError::InvalidInput(message)) if message.contains("suite-b::shared-id")
-        ));
+        );
     }
 
     #[test]

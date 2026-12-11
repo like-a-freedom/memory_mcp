@@ -202,9 +202,8 @@ async fn reconcile_page(
             fact_ids: std::slice::from_ref(&source_fact_id),
         })
         .await?;
-    let owning = match owning_claims.into_iter().find(|c| c.claim_id == claim_id) {
-        Some(c) => c,
-        None => return Ok(()),
+    let Some(owning) = owning_claims.into_iter().find(|c| c.claim_id == claim_id) else {
+        return Ok(());
     };
 
     reconcile_page_with_owning(

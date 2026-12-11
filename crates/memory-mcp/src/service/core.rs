@@ -937,30 +937,21 @@ mod tests {
     async fn find_episode_record_rejects_empty_id_part() {
         let service = create_test_service("org");
         let result = service.find_episode_record("episode:").await;
-        assert!(matches!(
-            result,
-            Err(crate::error::MemoryError::Validation(_))
-        ));
+        std::assert_matches!(result, Err(crate::error::MemoryError::Validation(_)));
     }
 
     #[tokio::test]
     async fn find_fact_record_rejects_bare_hex() {
         let service = create_test_service("org");
         let result = service.find_fact_record("072d682d0d467aa94aad684d").await;
-        assert!(matches!(
-            result,
-            Err(crate::error::MemoryError::Validation(_))
-        ));
+        std::assert_matches!(result, Err(crate::error::MemoryError::Validation(_)));
     }
 
     #[tokio::test]
     async fn find_fact_record_rejects_empty_id_part() {
         let service = create_test_service("org");
         let result = service.find_fact_record("fact:").await;
-        assert!(matches!(
-            result,
-            Err(crate::error::MemoryError::Validation(_))
-        ));
+        std::assert_matches!(result, Err(crate::error::MemoryError::Validation(_)));
     }
 
     #[tokio::test]

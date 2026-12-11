@@ -115,7 +115,7 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         unsafe { std::env::set_var(ENV_INGESTION_INBOX, "   ") };
         let err = from_env().expect_err("empty value must be rejected");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         assert!(err.to_string().contains(ENV_INGESTION_INBOX));
         assert!(err.to_string().contains("non-empty"));
     }
@@ -127,7 +127,7 @@ mod tests {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         unsafe { std::env::set_var(ENV_INGESTION_INBOX, "relative/path") };
         let err = from_env().expect_err("relative value must be rejected");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         assert!(err.to_string().contains(ENV_INGESTION_INBOX));
         assert!(err.to_string().contains("absolute"));
     }
@@ -141,7 +141,7 @@ mod tests {
         let missing = dir.path().join("does-not-exist");
         unsafe { std::env::set_var(ENV_INGESTION_INBOX, &missing) };
         let err = from_env().expect_err("missing value must be rejected");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         assert!(err.to_string().contains(ENV_INGESTION_INBOX));
         assert!(err.to_string().contains("existing"));
     }
@@ -156,7 +156,7 @@ mod tests {
         std::fs::write(&file, "x").expect("write file");
         unsafe { std::env::set_var(ENV_INGESTION_INBOX, &file) };
         let err = from_env().expect_err("file value must be rejected");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         assert!(err.to_string().contains(ENV_INGESTION_INBOX));
         assert!(err.to_string().contains("directory"));
     }
@@ -176,7 +176,7 @@ mod tests {
         std::os::windows::fs::symlink_dir(&target, &link).expect("create symlink");
         unsafe { std::env::set_var(ENV_INGESTION_INBOX, &link) };
         let err = from_env().expect_err("symlink root must be rejected");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         assert!(err.to_string().contains(ENV_INGESTION_INBOX));
         assert!(err.to_string().contains("symlink"));
     }
@@ -190,7 +190,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp inbox");
         unsafe { std::env::set_var(ENV_INGESTION_INBOX, dir.path()) };
         let err = from_env().expect_err("configured inbox without fs-watch must be rejected");
-        assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+        std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         assert!(err.to_string().contains("without the fs-watch feature"));
     }
 }

@@ -104,8 +104,8 @@ async fn vector_update_rejects_a_dimension_that_does_not_match_the_target() {
     .await
     .expect_err("a 2-length vector must not be written under a 3-dimension target");
 
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if message.contains("dimension")),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if message.contains("dimension"),
         "expected a dimension validation error, got {error:?}"
     );
     assert!(
@@ -312,8 +312,8 @@ fn preparation_accepts_a_vector_matching_the_target() {
 fn preparation_rejects_a_vector_with_the_wrong_dimension() {
     let result = prepare_canonical_vector(vec![0.1], &target("sig-a", 3), fixed_at());
 
-    assert!(
-        matches!(result, Err(MemoryError::Validation(message)) if message.contains("dimension"))
+    std::assert_matches!(
+        result, Err(MemoryError::Validation(message)) if message.contains("dimension")
     );
 }
 
@@ -321,8 +321,8 @@ fn preparation_rejects_a_vector_with_the_wrong_dimension() {
 fn preparation_rejects_an_empty_vector() {
     let result = prepare_canonical_vector(Vec::new(), &target("sig-a", 3), fixed_at());
 
-    assert!(
-        matches!(result, Err(MemoryError::Validation(message)) if message == "embedding vector is empty")
+    std::assert_matches!(
+        result, Err(MemoryError::Validation(message)) if message == "embedding vector is empty"
     );
 }
 
@@ -663,8 +663,9 @@ async fn canonical_write_missing_fact_is_not_found() {
     )
     .await
     .expect_err("a write for an absent fact is an error");
-    assert!(
-        matches!(error, MemoryError::NotFound(_)),
+    std::assert_matches!(
+        error,
+        MemoryError::NotFound(_),
         "expected NotFound, got {error:?}"
     );
 }

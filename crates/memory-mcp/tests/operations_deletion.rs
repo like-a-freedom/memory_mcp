@@ -75,7 +75,7 @@ async fn deletion_refuses_stale_authentication_before_the_atomic_command() {
     let now = at("2026-10-03T12:00:00Z");
     let port = RecordingPort::default();
 
-    assert!(matches!(
+    std::assert_matches!(
         begin_account_deletion(
             &port,
             &command(now - Duration::minutes(11), "DELETE my account"),
@@ -83,7 +83,7 @@ async fn deletion_refuses_stale_authentication_before_the_atomic_command() {
         )
         .await,
         Err(OperationsError::ReauthenticationRequired)
-    ));
+    );
     assert!(port.calls.lock().expect("calls lock").is_empty());
 }
 
@@ -92,7 +92,7 @@ async fn deletion_refuses_a_wrong_confirmation_phrase_before_the_atomic_command(
     let now = at("2026-10-03T12:00:00Z");
     let port = RecordingPort::default();
 
-    assert!(matches!(
+    std::assert_matches!(
         begin_account_deletion(
             &port,
             &command(now - Duration::minutes(1), "delete my account"),
@@ -100,6 +100,6 @@ async fn deletion_refuses_a_wrong_confirmation_phrase_before_the_atomic_command(
         )
         .await,
         Err(OperationsError::ConfirmationPhraseRejected)
-    ));
+    );
     assert!(port.calls.lock().expect("calls lock").is_empty());
 }

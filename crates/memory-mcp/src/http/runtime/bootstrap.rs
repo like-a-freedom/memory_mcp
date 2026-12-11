@@ -364,20 +364,15 @@ pub async fn resolve_embedding_policy(
     }
     // A data directory only matters to local providers (their model cache).
     let data_dir = ner_model_dir();
-    let target = match crate::service::startup::resolve_embedding_preflight(
-        &config, &data_dir, logger,
-    )
-    .await
-    {
-        Some(target) => target,
-        None => {
-            return Err(format!(
-                "EMBEDDINGS_ENABLED is set but the configured provider could not be resolved: \
+    let Some(target) =
+        crate::service::startup::resolve_embedding_preflight(&config, &data_dir, logger).await
+    else {
+        return Err(format!(
+            "EMBEDDINGS_ENABLED is set but the configured provider could not be resolved: \
                  provider={} model={:?}",
-                config.provider_label(),
-                config.model
-            ));
-        }
+            config.provider_label(),
+            config.model
+        ));
     };
     let provider = crate::embedding::providers::create_embedding_provider_with_dimension(
         &config,

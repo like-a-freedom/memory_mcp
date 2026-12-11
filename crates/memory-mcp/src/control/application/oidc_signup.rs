@@ -484,7 +484,7 @@ mod tests {
         )
         .resolve_or_create(&fence, verified("https://issuer.example.com", 0xCE), now)
         .await;
-        assert!(matches!(result, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(result, Err(MemoryError::Conflict(_)));
     }
 
     /// A fence that does not match the durable singleton (a stale
@@ -512,8 +512,9 @@ mod tests {
         let stale_result = workflow
             .resolve_or_create(&stale, verified("https://issuer.example.com", 0xD1), now)
             .await;
-        assert!(
-            matches!(stale_result, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            stale_result,
+            Err(MemoryError::Conflict(_)),
             "a stale epoch must be rejected, got {stale_result:?}"
         );
         assert!(
@@ -532,8 +533,9 @@ mod tests {
         let non_oidc_result = workflow
             .resolve_or_create(&non_oidc, verified("https://issuer.example.com", 0xD2), now)
             .await;
-        assert!(
-            matches!(non_oidc_result, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            non_oidc_result,
+            Err(MemoryError::Conflict(_)),
             "a non-OIDC mode must be rejected, got {non_oidc_result:?}"
         );
         assert!(

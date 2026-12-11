@@ -201,8 +201,8 @@ mod tests {
     #[tokio::test]
     async fn invalidate_cache_clears_all_process_local_entries() {
         let cache = Arc::new(RwLock::new(ContextCacheState::new(
-            NonZeroUsize::new(10).unwrap(),
-            NonZeroUsize::new(16 * 1024 * 1024).unwrap(),
+            const { NonZeroUsize::new(10).unwrap() },
+            const { NonZeroUsize::new(16 * 1024 * 1024).unwrap() },
         )));
         let cutoff = Utc::now();
         let key1 = CacheKey::new("query1", cutoff, 5, &[], CacheView::default(), None);
@@ -221,17 +221,15 @@ mod tests {
                 retrieval_tier: None,
                 ..Default::default()
             };
-            let generation = match guard.lookup(&key1) {
-                ContextCacheLookup::Miss(generation) => generation,
-                ContextCacheLookup::Hit(_) => panic!("new cache cannot contain a hit"),
+            let ContextCacheLookup::Miss(generation) = guard.lookup(&key1) else {
+                panic!("new cache cannot contain a hit");
             };
             assert_eq!(
                 guard.insert(generation, key1.clone(), &[item("fact:1")]),
                 CacheInsertOutcome::Stored
             );
-            let generation = match guard.lookup(&key2) {
-                ContextCacheLookup::Miss(generation) => generation,
-                ContextCacheLookup::Hit(_) => panic!("second key cannot already be cached"),
+            let ContextCacheLookup::Miss(generation) = guard.lookup(&key2) else {
+                panic!("second key cannot already be cached");
             };
             assert_eq!(
                 guard.insert(generation, key2.clone(), &[item("fact:2")]),
@@ -242,8 +240,8 @@ mod tests {
         invalidate_cache(&cache).await;
 
         let mut guard = cache.write().await;
-        assert!(matches!(guard.lookup(&key1), ContextCacheLookup::Miss(_)));
-        assert!(matches!(guard.lookup(&key2), ContextCacheLookup::Miss(_)));
+        std::assert_matches!(guard.lookup(&key1), ContextCacheLookup::Miss(_));
+        std::assert_matches!(guard.lookup(&key2), ContextCacheLookup::Miss(_));
         assert_eq!(guard.len(), 0);
         assert_eq!(guard.accounted_bytes(), 0);
     }

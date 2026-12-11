@@ -214,8 +214,9 @@ async fn a_transition_from_a_stale_status_is_a_conflict() {
         .transition_account_state("acc_5", AccountStatus::Active, AccountStatus::Deleting)
         .await;
 
-    assert!(
-        matches!(observed, Err(memory_mcp::error::MemoryError::Conflict(_))),
+    std::assert_matches!(
+        observed,
+        Err(memory_mcp::error::MemoryError::Conflict(_)),
         "a conditional transition must not overwrite a newer state"
     );
 }

@@ -117,7 +117,7 @@ fn normalized_relative_path(inbox: &Path, path: &Path) -> Result<String, MemoryE
 /// Returns `true` when the candidate's symlink metadata is a symlink.
 pub fn is_symlink(path: &Path) -> bool {
     path.symlink_metadata()
-        .is_some_and(|metadata| metadata.file_type().is_symlink())
+        .is_ok_and(|metadata| metadata.file_type().is_symlink())
 }
 
 /// Prepares a stable candidate for ingestion.
@@ -140,13 +140,10 @@ pub async fn prepare_candidate(
     if is_symlink(path) {
         return Ok(CandidateOutcome::Skipped(CandidateSkipReason::Symlink));
     }
-    let metadata = match path.symlink_metadata() {
-        Ok(metadata) => metadata,
-        Err(_) => {
-            return Ok(CandidateOutcome::Skipped(
-                CandidateSkipReason::NotRegularFile,
-            ));
-        }
+    let Ok(metadata) = path.symlink_metadata() else {
+        return Ok(CandidateOutcome::Skipped(
+            CandidateSkipReason::NotRegularFile,
+        ));
     };
     if !metadata.is_file() {
         return Ok(CandidateOutcome::Skipped(
@@ -163,13 +160,10 @@ pub async fn prepare_candidate(
         if cancel.is_cancelled() {
             return Ok(CandidateOutcome::Skipped(CandidateSkipReason::Interrupted));
         }
-        let metadata = match path.symlink_metadata() {
-            Ok(metadata) => metadata,
-            Err(_) => {
-                return Ok(CandidateOutcome::Skipped(
-                    CandidateSkipReason::NotRegularFile,
-                ));
-            }
+        let Ok(metadata) = path.symlink_metadata() else {
+            return Ok(CandidateOutcome::Skipped(
+                CandidateSkipReason::NotRegularFile,
+            ));
         };
         let sample = (metadata.len(), metadata.modified().ok());
         if let Some(previous) = last_sample
@@ -209,19 +203,13 @@ pub async fn prepare_candidate(
                 CandidateSkipReason::NotRegularFile,
             ));
         }
-        let mut file = match std::fs::File::open(path) {
-            Ok(file) => file,
-            Err(_) => {
-                tokio::time::sleep(sample_interval).await;
-                continue;
-            }
+        let Ok(mut file) = std::fs::File::open(path) else {
+            tokio::time::sleep(sample_interval).await;
+            continue;
         };
-        let before = match file.metadata() {
-            Ok(metadata) => metadata,
-            Err(_) => {
-                tokio::time::sleep(sample_interval).await;
-                continue;
-            }
+        let Ok(before) = file.metadata() else {
+            tokio::time::sleep(sample_interval).await;
+            continue;
         };
         let mut bytes = Vec::new();
         if std::io::Read::read_to_end(&mut file, &mut bytes).is_err() {
@@ -247,15 +235,13 @@ pub async fn prepare_candidate(
     let content_sha256 = hex::encode(sha2::Sha256::digest(&bytes));
 
     // Format detection and parsing via the shared content-extraction module.
-    let (source_type, prepared_content) =
-        match crate::memory::content_extraction::parse_bytes_for_watch(&relative_path, &bytes) {
-            Ok(parsed) => parsed,
-            Err(_) => {
-                return Ok(CandidateOutcome::Skipped(
-                    CandidateSkipReason::UnsupportedFormat,
-                ));
-            }
-        };
+    let Ok((source_type, prepared_content)) =
+        crate::memory::content_extraction::parse_bytes_for_watch(&relative_path, &bytes)
+    else {
+        return Ok(CandidateOutcome::Skipped(
+            CandidateSkipReason::UnsupportedFormat,
+        ));
+    };
 
     let t_ref = crate::memory::content_extraction::watch_reference_time(
         &relative_path,
@@ -336,10 +322,10 @@ mod tests {
 
         let result = prepare_candidate(&config, &outside, None, &no_cancel()).await;
 
-        assert!(matches!(
+        std::assert_matches!(
             result,
             Err(MemoryError::Validation(message)) if message.contains("not inside inbox root")
-        ));
+        );
     }
 
     // Integration scenario: lexical parent traversal is rejected before a
@@ -356,10 +342,10 @@ mod tests {
 
         let result = prepare_candidate(&config, &escape, None, &no_cancel()).await;
 
-        assert!(matches!(
+        std::assert_matches!(
             result,
             Err(MemoryError::Validation(message)) if message.contains("escapes")
-        ));
+        );
     }
 
     #[test]

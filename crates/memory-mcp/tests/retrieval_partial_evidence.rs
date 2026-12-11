@@ -104,8 +104,8 @@ async fn failed_public_read_retains_source_evidence_and_original_storage_error()
         serde_json::from_value(json!({"query":"archive source","budget":5,"compact":false}))
             .unwrap();
     let result = assemble_context_recording_evidence(&service, request, &capture).await;
-    assert!(
-        matches!(result, Err(MemoryError::Storage(message)) if message.contains("controlled post-formation failure"))
+    std::assert_matches!(
+        result, Err(MemoryError::Storage(message)) if message.contains("controlled post-formation failure")
     );
     let stages = capture.stages().unwrap();
     assert_eq!(stages.len(), 1);
@@ -159,8 +159,8 @@ async fn one_capture_cannot_merge_stages_from_two_public_reads() {
             .is_err()
     );
     let second = assemble_context_recording_evidence(&service, request, &capture).await;
-    assert!(
-        matches!(second, Err(MemoryError::Validation(message)) if message.contains("one read")),
+    std::assert_matches!(
+        second, Err(MemoryError::Validation(message)) if message.contains("one read"),
         "a reused capture must fail before another read"
     );
     assert_eq!(capture.stages().unwrap().len(), 1);

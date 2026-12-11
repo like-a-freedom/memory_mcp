@@ -380,12 +380,12 @@ async fn ingest_rejects_ambiguous_legacy_episode_identity_without_writing()
     )
     .await;
 
-    assert!(matches!(
+    std::assert_matches!(
         result,
         Err(MemoryError::Conflict(message))
             if message.contains("ambiguous legacy episode identity")
                 && !message.contains("ambiguous-source")
-    ));
+    );
     assert_eq!(episode_count(&service).await?, 2);
     Ok(())
 }

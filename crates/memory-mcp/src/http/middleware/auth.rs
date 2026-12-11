@@ -121,9 +121,8 @@ pub async fn authenticate(
             AuthDecision::Deny
         }
     };
-    let principal = match decision {
-        AuthDecision::Allow(principal) => principal,
-        _ => return unauthorized_response(),
+    let AuthDecision::Allow(principal) = decision else {
+        return unauthorized_response();
     };
     req.extensions_mut().insert(principal);
     next.run(req).await
@@ -236,20 +235,17 @@ pub async fn authenticate_control_plane_operator(
     else {
         return (StatusCode::UNAUTHORIZED, "control-plane session required").into_response();
     };
-    let identities = match state
+    let Ok(identities) = state
         .registry
         .identities()
         .find_external_identities(&session.account_id)
         .await
-    {
-        Ok(identities) => identities,
-        Err(_) => {
-            return (
-                StatusCode::SERVICE_UNAVAILABLE,
-                "operator registry unavailable",
-            )
-                .into_response();
-        }
+    else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            "operator registry unavailable",
+        )
+            .into_response();
     };
     let is_operator = identities.iter().any(|identity| {
         let entry = format!(

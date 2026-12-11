@@ -473,8 +473,8 @@ mod tests {
         let resolved = vec![std::net::SocketAddr::from(([127, 0, 0, 1], source_port))];
         let result = fetch_operator_url_content_for_resolved_url(url, &resolved).await;
 
-        assert!(
-            matches!(result, Err(MemoryError::Validation(ref message)) if message.contains("non-success status")),
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(ref message)) if message.contains("non-success status"),
             "a redirect must be refused instead of followed: {result:?}"
         );
         source_task.await.expect("source server completes");

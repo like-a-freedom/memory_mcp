@@ -265,10 +265,10 @@ mod tests {
             path: "absent.bin",
             sha256: None,
         }];
-        assert!(matches!(
+        std::assert_matches!(
             artifact_identity(dir.path(), files),
             Err(MemoryError::Storage(_))
-        ));
+        );
     }
 
     #[test]
@@ -279,9 +279,9 @@ mod tests {
             path: "empty.bin",
             sha256: None,
         }];
-        assert!(matches!(
+        std::assert_matches!(
             artifact_identity(dir.path(), files),
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 }

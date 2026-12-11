@@ -712,14 +712,11 @@ fn cmd_compare_paired(
             return std::process::ExitCode::from(2);
         }
     };
-    let promotion_criteria = match plan.promotion_criteria.as_ref() {
-        Some(criteria) => criteria,
-        None => {
-            eprintln!(
-                "error: this plan has no promotion criteria; use compare-paired-diagnostic for exploratory results"
-            );
-            return std::process::ExitCode::from(2);
-        }
+    let Some(promotion_criteria) = plan.promotion_criteria.as_ref() else {
+        eprintln!(
+            "error: this plan has no promotion criteria; use compare-paired-diagnostic for exploratory results"
+        );
+        return std::process::ExitCode::from(2);
     };
     let promotion = match eval_harness::paired::evaluate_promotion(&comparison, promotion_criteria)
     {

@@ -200,8 +200,8 @@ fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
         "stdio-policy-tag-url-canary",
     );
 
-    assert!(
-        matches!(listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock),
+    std::assert_matches!(
+        listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock,
         "literal URL ingestion must not connect to its loopback target"
     );
 
@@ -249,8 +249,8 @@ fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
                 .is_some_and(|content| content.contains(&literal_url)))),
         "stdio recall should retain the exact URL: {url_recall}"
     );
-    assert!(
-        matches!(listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock),
+    std::assert_matches!(
+        listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock,
         "recall must not fetch the literal URL"
     );
 

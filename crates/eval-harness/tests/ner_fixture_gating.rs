@@ -1,6 +1,6 @@
 //! Public fixture-builder integration: owned checkpoints and observed network
 //! effects in separate child processes, never global environment mutation.
-use std::io::{Read, Seek, Write};
+use std::io::{Seek, Write};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -85,8 +85,7 @@ fn reject_fixture(kind: &str, directory: &str, partial: bool) {
     };
     network_attempted |= listener.accept().is_ok();
     output.rewind().expect("read child output");
-    let mut log = String::new();
-    output.read_to_string(&mut log).expect("child log");
+    let log = std::io::read_to_string(output).expect("child log");
     assert!(status.success(), "builder did not reject promptly: {log}");
     assert!(
         log.contains("GATING_REJECTED"),

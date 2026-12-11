@@ -88,8 +88,9 @@ async fn an_illegal_transition_is_refused_before_the_store_is_touched() {
     .await
     .expect_err("Migrating -> Suspended is not in the table");
 
-    assert!(
-        matches!(error, MemoryError::Validation(_)),
+    std::assert_matches!(
+        error,
+        MemoryError::Validation(_),
         "an illegal pair is a programmer error, not a storage failure"
     );
     assert!(
@@ -152,7 +153,7 @@ async fn an_illegal_fenced_transition_is_refused_before_the_store_is_touched() {
     )
     .await
     .expect_err("Reserved -> Ready is not in the table");
-    assert!(matches!(error, MemoryError::Validation(_)));
+    std::assert_matches!(error, MemoryError::Validation(_));
     assert!(port.writes().is_empty());
 }
 
@@ -207,6 +208,6 @@ async fn a_purged_tenant_cannot_return_to_ready() {
     .await
     .expect_err("Purged is terminal");
 
-    assert!(matches!(error, MemoryError::Validation(_)));
+    std::assert_matches!(error, MemoryError::Validation(_));
     assert!(port.writes().is_empty());
 }

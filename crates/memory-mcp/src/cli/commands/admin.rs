@@ -294,12 +294,10 @@ mod tests {
             &[BrowserAuthMethod::Local],
             &operator(),
         );
-        assert!(
-            matches!(
-                refused,
-                Err(MemoryError::Validation(ref message))
-                    if message.contains("still enabled")
-            ),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Validation(ref message))
+                if message.contains("still enabled"),
             "a still-configured method must be refused, got {refused:?}"
         );
     }
@@ -309,12 +307,10 @@ mod tests {
     #[test]
     fn removing_local_without_an_operator_identity_is_refused() {
         let refused = guard_removal(BrowserAuthMethod::Local, &[BrowserAuthMethod::Oidc], &[]);
-        assert!(
-            matches!(
-                refused,
-                Err(MemoryError::Validation(ref message))
-                    if message.contains("MEMORY_MCP_HTTP_OPERATOR_IDENTITIES")
-            ),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Validation(ref message))
+                if message.contains("MEMORY_MCP_HTTP_OPERATOR_IDENTITIES"),
             "the refusal must name the variable that fixes it, got {refused:?}"
         );
     }
@@ -352,12 +348,10 @@ mod tests {
     #[test]
     fn an_unknown_method_name_is_refused_and_lists_the_known_ones() {
         let refused = parse_method(&remove_args("saml"));
-        assert!(
-            matches!(
-                refused,
-                Err(MemoryError::Validation(ref message))
-                    if message.contains("'local'") && message.contains("'oidc'")
-            ),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Validation(ref message))
+                if message.contains("'local'") && message.contains("'oidc'"),
             "the refusal must list the known tokens, got {refused:?}"
         );
     }

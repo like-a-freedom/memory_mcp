@@ -36,9 +36,8 @@ async fn startup_deadline_kills_and_reaps_a_live_child_without_an_address() {
     let outcome = tokio::time::timeout(Duration::from_secs(13), attempt)
         .await
         .expect("startup deadline and cleanup are bounded");
-    let failure = match outcome {
-        Ok(_) => panic!("a child without an address cannot start a server fixture"),
-        Err(error) => error,
+    let Err(failure) = outcome else {
+        panic!("a child without an address cannot start a server fixture");
     };
     let message = failure.into_panic();
     let reason = message
@@ -65,9 +64,8 @@ async fn fixture_startup_reaps_a_server_that_exits_before_binding() {
     let result = tokio::time::timeout(Duration::from_secs(12), spawn)
         .await
         .expect("startup failure is bounded");
-    let joined = match result {
-        Ok(_) => panic!("an invalid bind address must abort fixture startup"),
-        Err(error) => error,
+    let Err(joined) = result else {
+        panic!("an invalid bind address must abort fixture startup");
     };
 
     assert!(joined.is_panic());

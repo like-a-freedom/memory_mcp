@@ -265,9 +265,7 @@ fn standalone_temporal_fallback_terms(query_terms: &[String]) -> HashSet<&str> {
     }
 
     for window in query_terms.array_windows::<2>() {
-        let [left, right] = window else {
-            continue;
-        };
+        let [left, right] = window;
 
         if (is_calendar_month(left) && is_four_digit_year(right))
             || (is_four_digit_year(left) && is_calendar_month(right))

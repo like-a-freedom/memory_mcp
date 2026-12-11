@@ -234,9 +234,9 @@ mod unit_tests {
             .expect("arrange the consumed token");
 
         let err = limiter.check_access(Some(&access)).unwrap_err();
-        assert!(matches!(
+        std::assert_matches!(
             err,
             crate::error::MemoryError::Validation(ref msg) if msg == "rate limit exceeded"
-        ));
+        );
     }
 }

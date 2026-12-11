@@ -1147,11 +1147,9 @@ mod tests {
         vars.push(("MEMORY_MCP_HTTP_AUTH_MODE", "oidc".into()));
         let refs: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
         with_env(&refs, || {
-            assert!(
-                matches!(
-                    HttpConfig::from_env(),
-                    Err(MemoryError::ConfigInvalid(ref message)) if message.contains("contradicts")
-                ),
+            std::assert_matches!(
+                HttpConfig::from_env(),
+                Err(MemoryError::ConfigInvalid(ref message)) if message.contains("contradicts"),
                 "an alias that disagrees with the set must fail startup"
             );
         });
@@ -1205,12 +1203,10 @@ mod tests {
             vars.push((name, "0".repeat(64)));
             let refs: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
             with_env(&refs, || {
-                assert!(
-                    matches!(
-                        HttpConfig::from_env(),
-                        Err(MemoryError::ConfigInvalid(ref message))
-                            if message.contains("not enabled")
-                    ),
+                std::assert_matches!(
+                    HttpConfig::from_env(),
+                    Err(MemoryError::ConfigInvalid(ref message))
+                        if message.contains("not enabled"),
                     "{name} must fail startup in local mode"
                 );
             });
@@ -1304,10 +1300,10 @@ mod tests {
         let mut cfg = HttpConfig::default_for_test();
         cfg.preflight_request_limit = 0;
 
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("preflight")
-        ));
+        );
     }
 
     #[test]
@@ -1315,10 +1311,10 @@ mod tests {
         let mut cfg = HttpConfig::default_for_test();
         cfg.preflight_bytes = cfg.body_limit_bytes - 1;
 
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("preflight")
-        ));
+        );
     }
 
     #[test]
@@ -1326,10 +1322,10 @@ mod tests {
         let mut cfg = HttpConfig::default_for_test();
         cfg.preflight_request_limit = tokio::sync::Semaphore::MAX_PERMITS + 1;
 
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("preflight")
-        ));
+        );
     }
 
     #[test]
@@ -1339,7 +1335,7 @@ mod tests {
         let refs: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
         with_env(&refs, || {
             let cfg = HttpConfig::from_env().expect("parses");
-            assert!(matches!(cfg.validate(), Err(MemoryError::ConfigInvalid(_))));
+            std::assert_matches!(cfg.validate(), Err(MemoryError::ConfigInvalid(_)));
         });
     }
 
@@ -1347,80 +1343,80 @@ mod tests {
     fn http_config_rejects_empty_origin_allowlist() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.allowed_origins.clear();
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("ALLOWED_ORIGINS")
-        ));
+        );
     }
 
     #[test]
     fn http_config_rejects_zero_limits() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.body_limit_bytes = 0;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("BODY_LIMIT")
-        ));
+        );
         let mut cfg = HttpConfig::default_for_test();
         cfg.request_deadline = std::time::Duration::ZERO;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("deadline")
-        ));
+        );
     }
 
     #[test]
     fn http_config_rejects_zero_maintenance_client_limits() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.maintenance_client_capacity = 0;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("maintenance client")
-        ));
+        );
 
         let mut cfg = HttpConfig::default_for_test();
         cfg.maintenance_client_metadata_bytes = 0;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("maintenance client")
-        ));
+        );
 
         let mut cfg = HttpConfig::default_for_test();
         cfg.maintenance_client_idle_ttl = Duration::ZERO;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("maintenance client")
-        ));
+        );
     }
 
     #[test]
     fn http_config_rejects_shared_control_and_tenant_binding() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.tenant_db = cfg.control_db.clone();
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("different namespace/database")
-        ));
+        );
     }
 
     #[test]
     fn control_plane_requires_complete_oidc_config() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.oidc_issuer.clear();
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("OIDC issuer")
-        ));
+        );
     }
 
     #[test]
     fn control_plane_rejects_unknown_oidc_algorithm() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.oidc_allowed_alg = "none".into();
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(message)) if message.contains("allowed algorithm")
-        ));
+        );
     }
 
     /// RS384 and RS512 are advertised by mainstream providers (Rauthy lists
@@ -1590,11 +1586,11 @@ mod tests {
             .collect();
         let refs: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
         with_env(&refs, || {
-            assert!(matches!(
+            std::assert_matches!(
                 HttpConfig::from_env(),
                 Err(MemoryError::ConfigMissing(name))
                     if name == "MEMORY_MCP_API_KEY_PEPPER"
-            ));
+            );
         });
     }
 
@@ -1606,11 +1602,11 @@ mod tests {
         vars.push(("MEMORY_MCP_HTTP_SECRET_KEY", "short-root".into()));
         let refs: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
         with_env(&refs, || {
-            assert!(matches!(
+            std::assert_matches!(
                 HttpConfig::from_env(),
                 Err(MemoryError::ConfigInvalid(message))
                     if message.contains("MEMORY_MCP_HTTP_SECRET_KEY")
-            ));
+            );
         });
     }
 
@@ -1725,10 +1721,10 @@ mod tests {
         with_env(&refs, || {
             let cfg =
                 HttpConfig::from_env().expect("loads; the value itself is checked in validate");
-            assert!(matches!(
+            std::assert_matches!(
                 cfg.validate(),
                 Err(MemoryError::ConfigInvalid(message)) if message.contains("allowed algorithm")
-            ));
+            );
         });
     }
 
@@ -1758,11 +1754,11 @@ mod tests {
         let refs: Vec<(&str, &str)> = vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
         with_env(&refs, || {
             let cfg = HttpConfig::default_for_test();
-            assert!(matches!(
+            std::assert_matches!(
                 cfg.validate(),
                 Err(MemoryError::ConfigInvalid(ref msg))
                     if msg.contains(crate::config::fs_watch::ENV_INGESTION_INBOX)
-            ));
+            );
         });
     }
 
@@ -1770,10 +1766,7 @@ mod tests {
     fn rejects_open_signup_without_quotas() {
         let mut cfg = HttpConfig::default_for_test();
         cfg.signup_mode = SignupMode::Open;
-        assert!(matches!(
-            validate_isolated(&cfg),
-            Err(MemoryError::ConfigInvalid(_))
-        ));
+        std::assert_matches!(validate_isolated(&cfg), Err(MemoryError::ConfigInvalid(_)));
     }
 
     fn local_browser_config() -> LocalBrowserConfig {
@@ -1863,8 +1856,8 @@ mod tests {
         ] {
             let mut cfg = valid_local_config();
             mutate(&mut cfg);
-            assert!(
-                matches!(validate_isolated(&cfg), Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains(name)),
+            std::assert_matches!(
+                validate_isolated(&cfg), Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains(name),
                 "setting {name} must be rejected"
             );
         }
@@ -1874,40 +1867,40 @@ mod tests {
     fn local_mode_rejects_operator_allowlist() {
         let mut cfg = valid_local_config();
         cfg.operator_identity_allowlist = vec!["someone@example.com".into()];
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains("operator identity allowlist")
-        ));
+        );
     }
 
     #[test]
     fn local_mode_rejects_open_signup() {
         let mut cfg = valid_local_config();
         cfg.signup_mode = SignupMode::Open;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains("'oidc' authentication method")
-        ));
+        );
     }
 
     #[test]
     fn local_mode_requires_explicit_plan_limits() {
         let mut cfg = valid_local_config();
         cfg.signup_plan_limits = None;
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains("plan limits")
-        ));
+        );
     }
 
     #[test]
     fn local_mode_requires_https() {
         let mut cfg = valid_local_config();
         cfg.public_base_url = "http://example.com".into();
-        assert!(matches!(
+        std::assert_matches!(
             validate_isolated(&cfg),
             Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains("HTTPS")
-        ));
+        );
     }
 
     #[test]
@@ -1922,11 +1915,9 @@ mod tests {
         ] {
             let mut cfg = valid_local_config();
             cfg.public_base_url = url.into();
-            assert!(
-                matches!(
-                    validate_isolated(&cfg),
-                    Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains("HTTPS")
-                ),
+            std::assert_matches!(
+                validate_isolated(&cfg),
+                Err(MemoryError::ConfigInvalid(ref msg)) if msg.contains("HTTPS"),
                 "{url} must not satisfy the loopback exception"
             );
         }

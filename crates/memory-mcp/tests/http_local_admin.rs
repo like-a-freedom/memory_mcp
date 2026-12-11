@@ -1522,14 +1522,12 @@ async fn revoking_an_issued_key_denies_with_and_without_a_warm_cache() {
         harness.revoke_key(&session, &account_id, &cold_id).await,
         StatusCode::NO_CONTENT
     );
-    assert!(
-        matches!(
-            harness
-                .authenticator()
-                .authenticate_bearer(&cold_secret)
-                .await,
-            AuthDecision::Deny
-        ),
+    std::assert_matches!(
+        harness
+            .authenticator()
+            .authenticate_bearer(&cold_secret)
+            .await,
+        AuthDecision::Deny,
         "a revoked key must not authenticate on a cold cache"
     );
 
@@ -1544,28 +1542,24 @@ async fn revoking_an_issued_key_denies_with_and_without_a_warm_cache() {
         .await;
     let warm_id = body["id"].as_str().expect("key id").to_string();
     let warm_secret = body["secret"].as_str().expect("secret").to_string();
-    assert!(
-        matches!(
-            harness
-                .authenticator()
-                .authenticate_bearer(&warm_secret)
-                .await,
-            AuthDecision::Allow(_)
-        ),
+    std::assert_matches!(
+        harness
+            .authenticator()
+            .authenticate_bearer(&warm_secret)
+            .await,
+        AuthDecision::Allow(_),
         "the fresh key must authenticate and warm the cache"
     );
     assert_eq!(
         harness.revoke_key(&session, &account_id, &warm_id).await,
         StatusCode::NO_CONTENT
     );
-    assert!(
-        matches!(
-            harness
-                .authenticator()
-                .authenticate_bearer(&warm_secret)
-                .await,
-            AuthDecision::Deny
-        ),
+    std::assert_matches!(
+        harness
+            .authenticator()
+            .authenticate_bearer(&warm_secret)
+            .await,
+        AuthDecision::Deny,
         "a revoked key must be rejected on a warm cache hit"
     );
 }
@@ -1767,11 +1761,9 @@ async fn expiry_at_the_boundary_is_rejected() {
         .await
         .expect("persist boundary key");
     let raw = format!("mem_sk_{key_id}_{secret}");
-    assert!(
-        matches!(
-            harness.authenticator().authenticate_bearer(&raw).await,
-            AuthDecision::Deny
-        ),
+    std::assert_matches!(
+        harness.authenticator().authenticate_bearer(&raw).await,
+        AuthDecision::Deny,
         "expiry == now must be rejected"
     );
 }
@@ -2200,10 +2192,10 @@ async fn key_metadata_reports_status_and_last_used_at_without_secrets() {
 
     // A successful data-plane request stamps last_used_at, and the admin
     // surface reflects it on the next read.
-    assert!(matches!(
+    std::assert_matches!(
         harness.authenticator().authenticate_bearer(&secret).await,
         AuthDecision::Allow(_)
-    ));
+    );
     let listed = harness
         .send(
             "GET",

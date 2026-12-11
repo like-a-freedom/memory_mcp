@@ -1147,8 +1147,8 @@ mod tests {
     fn validate_dimension_rejects_mismatch() {
         let error = validate_dimension(vec![0.1, 0.2], 3).expect_err("dimension mismatch");
 
-        assert!(
-            matches!(error, MemoryError::Storage(message) if message.contains("dimension mismatch"))
+        std::assert_matches!(
+            error, MemoryError::Storage(message) if message.contains("dimension mismatch")
         );
     }
 

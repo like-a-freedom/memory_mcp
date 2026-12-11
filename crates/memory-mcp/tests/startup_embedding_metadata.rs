@@ -139,14 +139,11 @@ async fn malformed_count_or_dimension_response_is_an_error() {
         "org",
     );
 
-    assert!(matches!(
-        store.count_facts().await,
-        Err(MemoryError::Storage(_))
-    ));
-    assert!(matches!(
+    std::assert_matches!(store.count_facts().await, Err(MemoryError::Storage(_)));
+    std::assert_matches!(
         store.sample_stored_embedding_dimensions(16).await,
         Err(MemoryError::Storage(_))
-    ));
+    );
 }
 
 #[tokio::test]

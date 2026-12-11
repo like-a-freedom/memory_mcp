@@ -42,9 +42,8 @@ async fn legacy_rocksdb_registry_alias_connects_to_a_local_store() {
 
 #[tokio::test]
 async fn registry_rejects_an_empty_surrealkv_path_before_connecting() {
-    let error = match SurrealRegistryStore::connect(&target("surrealkv://".into())).await {
-        Ok(_) => panic!("empty SurrealKV path must fail before opening an engine"),
-        Err(error) => error,
+    let Err(error) = SurrealRegistryStore::connect(&target("surrealkv://".into())).await else {
+        panic!("empty SurrealKV path must fail before opening an engine");
     };
 
     assert!(matches!(error, MemoryError::Validation(_)));
@@ -53,9 +52,8 @@ async fn registry_rejects_an_empty_surrealkv_path_before_connecting() {
 
 #[tokio::test]
 async fn registry_rejects_an_empty_legacy_rocksdb_path_before_connecting() {
-    let error = match SurrealRegistryStore::connect(&target("rocksdb://".into())).await {
-        Ok(_) => panic!("empty legacy path must fail before opening an engine"),
-        Err(error) => error,
+    let Err(error) = SurrealRegistryStore::connect(&target("rocksdb://".into())).await else {
+        panic!("empty legacy path must fail before opening an engine");
     };
 
     assert!(matches!(error, MemoryError::Validation(_)));

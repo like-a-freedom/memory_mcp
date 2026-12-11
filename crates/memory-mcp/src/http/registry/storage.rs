@@ -2364,7 +2364,7 @@ mod tests {
         let upgrade = store
             .update_ready_tenant_schema_version(&tenant.id, tenant.version, 44, 45)
             .await;
-        assert!(matches!(upgrade, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(upgrade, Err(MemoryError::Conflict(_)));
         let persisted = store
             .find_tenant_by_id(&tenant.id)
             .await
@@ -2483,7 +2483,7 @@ mod tests {
             version: 0,
         };
         let res = s.create_account_bundle(&account, &tenant, None).await;
-        assert!(matches!(res, Err(MemoryError::Validation(_))));
+        std::assert_matches!(res, Err(MemoryError::Validation(_)));
     }
 
     /// Invitation remediation: an administrator may replace a mis-bound
@@ -2560,7 +2560,7 @@ mod tests {
                 &IdentityAudit::by_operator("admin_root", chrono::Utc::now()),
             )
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
 
         for id in ["idn_one", "idn_two"] {
             let held = ExternalIdentity {
@@ -2584,7 +2584,7 @@ mod tests {
                 &IdentityAudit::by_operator("admin_root", chrono::Utc::now()),
             )
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -2628,7 +2628,7 @@ mod tests {
                 &IdentityAudit::by_operator("admin_root", chrono::Utc::now()),
             )
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -2716,7 +2716,7 @@ mod tests {
                 &IdentityAudit::by_account("acct_b", chrono::Utc::now()),
             )
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
     }
 
     /// ADR-0057: the in-memory double mirrors the guarded removal — the set
@@ -2744,13 +2744,15 @@ mod tests {
             .expect("an SSO-only configuration must be accepted after the removal");
 
         let refused = s.remove_browser_auth_method(BrowserAuthMethod::Oidc).await;
-        assert!(
-            matches!(refused, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Conflict(_)),
             "the last method must not be removable, got {refused:?}"
         );
         let absent = s.remove_browser_auth_method(BrowserAuthMethod::Local).await;
-        assert!(
-            matches!(absent, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            absent,
+            Err(MemoryError::Conflict(_)),
             "an absent method must be refused, got {absent:?}"
         );
     }
@@ -2784,7 +2786,7 @@ mod tests {
             ..key.clone()
         };
         let result = s.write_api_key(&duplicate).await;
-        assert!(matches!(result, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(result, Err(MemoryError::Conflict(_)));
         assert_eq!(
             s.find_api_key(&key.id).await.unwrap().unwrap().name,
             "first"
@@ -2808,7 +2810,7 @@ mod tests {
         s.create_api_key_if_below_limit(&k1, 1).await.unwrap();
         k1.id = "ak_2".into();
         let res = s.create_api_key_if_below_limit(&k1, 1).await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -2826,7 +2828,7 @@ mod tests {
         let res = s
             .transition_account_state("acct_t", AccountStatus::Suspended, AccountStatus::Deleting)
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
         let res = s
             .transition_account_state("acct_t", AccountStatus::Active, AccountStatus::Deleting)
             .await;
@@ -2834,7 +2836,7 @@ mod tests {
         let again = s
             .transition_account_state("acct_t", AccountStatus::Active, AccountStatus::Deleting)
             .await;
-        assert!(matches!(again, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(again, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -2929,7 +2931,7 @@ mod tests {
         let replay = s
             .consume_deletion_challenge("verifier_x", "acct_d", "ses_d", now)
             .await;
-        assert!(matches!(replay, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(replay, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -2949,7 +2951,7 @@ mod tests {
         let res = s
             .consume_deletion_challenge("verifier_y", "acct_d", "ses_d", chrono::Utc::now())
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -2969,7 +2971,7 @@ mod tests {
         let res = s
             .consume_deletion_challenge("verifier_z", "acct_other", "ses_d", now)
             .await;
-        assert!(matches!(res, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(res, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -3057,7 +3059,7 @@ mod tests {
         let invalid = s
             .begin_account_deletion("verifier_atomic", &account.id, "wrong_session", now)
             .await;
-        assert!(matches!(invalid, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(invalid, Err(MemoryError::Conflict(_)));
         assert_eq!(
             s.find_account_by_id(&account.id)
                 .await
@@ -3127,7 +3129,7 @@ mod tests {
         let replay = s
             .begin_account_deletion("verifier_atomic", &account.id, "ses_delete", now)
             .await;
-        assert!(matches!(replay, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(replay, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -3225,7 +3227,7 @@ mod ensure_namespace_tests {
         let db = Surreal::new::<Mem>(()).await.unwrap();
         db.use_ns("control").use_db("control").await.unwrap();
         let r = ensure_namespace(&db, "ns;drop", "db_a").await;
-        assert!(matches!(r, Err(MemoryError::Validation(_))));
+        std::assert_matches!(r, Err(MemoryError::Validation(_)));
     }
 
     #[test]

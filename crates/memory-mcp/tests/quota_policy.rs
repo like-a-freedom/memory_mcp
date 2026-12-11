@@ -33,10 +33,10 @@ fn ingest_allows_under_limit() {
     let now = Utc::now();
     counter.window_start = now;
     for _ in 0..3 {
-        assert!(matches!(
+        std::assert_matches!(
             enforce_ingest(&plan(5), &mut counter, 0, now),
             QuotaDecision::Allow
-        ));
+        );
     }
     assert_eq!(counter.ingest_current_minute, 3);
 }
@@ -47,10 +47,10 @@ fn quota_exceeded_rejects_ingest_with_retry_guidance() {
     let now = Utc::now();
     counter.window_start = now;
     for _ in 0..5 {
-        assert!(matches!(
+        std::assert_matches!(
             enforce_ingest(&plan(5), &mut counter, 0, now),
             QuotaDecision::Allow
-        ));
+        );
     }
     let decision = enforce_ingest(&plan(5), &mut counter, 0, now);
     match decision {
@@ -81,18 +81,18 @@ fn window_rolls_after_60s() {
     let t0 = Utc::now();
     counter.window_start = t0;
     for _ in 0..2 {
-        assert!(matches!(
+        std::assert_matches!(
             enforce_ingest(&plan(2), &mut counter, 0, t0),
             QuotaDecision::Allow
-        ));
+        );
     }
     assert!(enforce_ingest(&plan(2), &mut counter, 0, t0).is_deny());
 
     let t1 = t0 + chrono::Duration::seconds(61);
-    assert!(matches!(
+    std::assert_matches!(
         enforce_ingest(&plan(2), &mut counter, 0, t1),
         QuotaDecision::Allow
-    ));
+    );
     assert_eq!(counter.ingest_current_minute, 1);
 }
 
@@ -287,11 +287,9 @@ fn a_window_older_than_sixty_seconds_rolls_before_the_rate_check() {
         ingested_bytes: 0,
         episode_count: 0,
     };
-    assert!(
-        matches!(
-            enforce_ingest(&plan(1), &mut counter, 0, t0),
-            QuotaDecision::Allow
-        ),
+    std::assert_matches!(
+        enforce_ingest(&plan(1), &mut counter, 0, t0),
+        QuotaDecision::Allow,
         "a stale window must be rolled before the rate is checked, or a busy \
          minute denies forever"
     );

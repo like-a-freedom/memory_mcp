@@ -733,21 +733,23 @@ mod tests {
     fn recovery_decision_requires_same_dimension_and_same_or_absent_signature() {
         let config = remote_config();
         let full = choose_recovery_decision(&config, 1536, None, 1536);
-        assert!(matches!(full, RecoveryDecision::FullRecovery(target) if target.dimension == 1536));
+        std::assert_matches!(
+            full, RecoveryDecision::FullRecovery(target) if target.dimension == 1536
+        );
 
         let enabled = choose_recovery_decision(&config, 1536, Some("embsig:old"), 1536);
-        assert!(
-            matches!(enabled, RecoveryDecision::EnableForNewFacts(target) if target.dimension == 1536)
+        std::assert_matches!(
+            enabled, RecoveryDecision::EnableForNewFacts(target) if target.dimension == 1536
         );
 
         let incompatible = choose_recovery_decision(&config, 1536, Some("embsig:new"), 768);
-        assert!(matches!(
+        std::assert_matches!(
             incompatible,
             RecoveryDecision::DimensionMismatch {
                 index_dimension: 1536,
                 probed_dimension: 768
             }
-        ));
+        );
     }
 
     #[test]
@@ -786,11 +788,11 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(
+        std::assert_matches!(
             result,
             Err(crate::error::MemoryError::Validation(message))
                 if message.contains("index=1536, probed=768")
-        ));
+        );
         assert_eq!(backend.provider_creation_calls(), 0);
     }
 
@@ -1490,10 +1492,7 @@ mod tests {
         )
         .await
         .expect("backfill");
-        assert!(matches!(
-            outcome,
-            BackfillOutcome::Complete { processed: 1 }
-        ));
+        std::assert_matches!(outcome, BackfillOutcome::Complete { processed: 1 });
 
         let missing = db
             .select_one("fact:missing", "org")
@@ -1589,7 +1588,7 @@ mod tests {
         .await
         .expect("backfill discovers fact created during the empty-page boundary");
 
-        assert!(matches!(result, BackfillOutcome::Complete { processed: 1 }));
+        std::assert_matches!(result, BackfillOutcome::Complete { processed: 1 });
         assert_eq!(selection_reads.load(Ordering::SeqCst), 3);
         assert_eq!(count_reads.load(Ordering::SeqCst), 4);
         assert_eq!(vector_writes.load(Ordering::SeqCst), 1);
@@ -1672,9 +1671,6 @@ mod tests {
             100,
         )
         .await;
-        assert!(matches!(
-            result,
-            Err(crate::error::MemoryError::Transient(_))
-        ));
+        std::assert_matches!(result, Err(crate::error::MemoryError::Transient(_)));
     }
 }

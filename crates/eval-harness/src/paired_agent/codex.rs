@@ -1278,8 +1278,8 @@ mod tests {
 
         let result = validate_codex_prompt_identity(&identity, CodexMemoryToolProfile::RecallOnly);
 
-        assert!(
-            matches!(result, Err(EvalError::InvalidConfig(message)) if message.contains("system prompt"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidConfig(message)) if message.contains("system prompt")
         );
     }
 
@@ -1290,8 +1290,8 @@ mod tests {
 
         let result = validate_codex_prompt_identity(&identity, CodexMemoryToolProfile::RecallOnly);
 
-        assert!(
-            matches!(result, Err(EvalError::InvalidConfig(message)) if message.contains("task prompt"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidConfig(message)) if message.contains("task prompt")
         );
     }
 
@@ -1471,8 +1471,8 @@ mod tests {
         let result =
             validate_codex_prompt_identity(&identity, CodexMemoryToolProfile::AgentManagedMemory);
 
-        assert!(
-            matches!(result, Err(EvalError::InvalidConfig(message)) if message.contains("host policy"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidConfig(message)) if message.contains("host policy")
         );
     }
 
@@ -1486,8 +1486,8 @@ mod tests {
         let result =
             validate_codex_prompt_identity(&identity, CodexMemoryToolProfile::AgentManagedMemory);
 
-        assert!(
-            matches!(result, Err(EvalError::InvalidConfig(message)) if message.contains("retry policy"))
+        std::assert_matches!(
+            result, Err(EvalError::InvalidConfig(message)) if message.contains("retry policy")
         );
     }
 

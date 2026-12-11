@@ -262,10 +262,7 @@ async fn lifecycle_recall_rejects_an_event_that_is_not_json() {
     let observed =
         commands::run_lifecycle_recall(&service, lifecycle_args("not json", VALID_CONTEXT)).await;
 
-    assert!(matches!(
-        observed,
-        Err(memory_mcp::error::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(observed, Err(memory_mcp::error::MemoryError::Validation(_)));
 }
 
 #[tokio::test]
@@ -275,10 +272,7 @@ async fn lifecycle_recall_rejects_a_context_that_is_not_json() {
     let observed =
         commands::run_lifecycle_recall(&service, lifecycle_args(VALID_EVENT, "not json")).await;
 
-    assert!(matches!(
-        observed,
-        Err(memory_mcp::error::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(observed, Err(memory_mcp::error::MemoryError::Validation(_)));
 }
 
 #[tokio::test]
@@ -305,10 +299,7 @@ async fn lifecycle_capture_rejects_an_event_that_is_not_json() {
     let observed =
         commands::run_lifecycle_capture(&service, capture_args("not json", VALID_CONTEXT)).await;
 
-    assert!(matches!(
-        observed,
-        Err(memory_mcp::error::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(observed, Err(memory_mcp::error::MemoryError::Validation(_)));
 }
 
 #[tokio::test]
@@ -318,8 +309,5 @@ async fn lifecycle_capture_rejects_a_context_that_is_not_json() {
     let observed =
         commands::run_lifecycle_capture(&service, capture_args(VALID_EVENT, "not json")).await;
 
-    assert!(matches!(
-        observed,
-        Err(memory_mcp::error::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(observed, Err(memory_mcp::error::MemoryError::Validation(_)));
 }

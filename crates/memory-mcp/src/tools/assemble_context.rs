@@ -392,10 +392,10 @@ mod tests {
         let mut params = params();
         params.valid_at = Some("not a timestamp".into());
 
-        assert!(matches!(
+        std::assert_matches!(
             parse_temporal_query(&params),
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 
     #[test]
@@ -404,10 +404,10 @@ mod tests {
         params.as_of = "2026-11-01T00:00:00Z".into();
         params.valid_at = Some("2026-11-01T00:00:00Z".into());
 
-        assert!(matches!(
+        std::assert_matches!(
             parse_temporal_query(&params),
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 
     #[test]
@@ -431,10 +431,10 @@ mod tests {
         params.known_at = Some("2026-11-15T00:00:00Z".into());
         params.known_revision = Some(12);
 
-        assert!(matches!(
+        std::assert_matches!(
             parse_temporal_query(&params),
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 
     #[test]
@@ -442,9 +442,9 @@ mod tests {
         let mut params = params();
         params.known_revision = Some(-1);
 
-        assert!(matches!(
+        std::assert_matches!(
             parse_temporal_query(&params),
             Err(MemoryError::Validation(_))
-        ));
+        );
     }
 }

@@ -588,7 +588,7 @@ mod tests {
 
         let observed = run(&ctx, params);
 
-        assert!(matches!(observed, Err(MemoryError::Validation(_))));
+        std::assert_matches!(observed, Err(MemoryError::Validation(_)));
     }
 
     #[test]

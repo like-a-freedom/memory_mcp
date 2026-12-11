@@ -491,10 +491,10 @@ mod tests {
     async fn durable_store_rejects_filter_for_another_tenant() {
         let store = fresh_store().await;
         let filter = root_filter("tenant_b", "graph");
-        assert!(matches!(
+        std::assert_matches!(
             store.next_batch(0, &filter).await,
             Err(MemoryError::Auth(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -507,10 +507,10 @@ mod tests {
                 .build(),
         )
         .expect("valid session URI");
-        assert!(matches!(
+        std::assert_matches!(
             store.validate_filter(&filter).await,
             Err(MemoryError::Auth(_))
-        ));
+        );
 
         store
             .db

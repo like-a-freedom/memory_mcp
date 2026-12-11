@@ -101,13 +101,8 @@ impl Authenticator {
     }
 
     pub async fn authenticate_bearer(&self, header: &str) -> AuthDecision {
-        let cred = match ApiKeyCredential::parse(header) {
-            Ok(c) => c,
-            // Not shaped like an API key. This is not a refusal yet: the
-            // credential may be an OAuth access token, which the caller resolves
-            // after this returns `NotApplicable`. Logging here would count every
-            // successful OAuth request as an authentication failure (ADR-0080).
-            Err(_) => return AuthDecision::NotApplicable,
+        let Ok(cred) = ApiKeyCredential::parse(header) else {
+            return AuthDecision::NotApplicable;
         };
         if self.cache.get_negative(cred.key_id()) {
             crate::http::logging::log_auth_rejection(
@@ -388,8 +383,9 @@ mod tests {
         })
         .await;
 
-        assert!(
-            matches!(decision, AuthDecision::Allow(_)),
+        std::assert_matches!(
+            decision,
+            AuthDecision::Allow(_),
             "a telemetry failure must not refuse a valid key"
         );
         let recorded = sink.lines();
@@ -423,7 +419,7 @@ mod tests {
 
         let decision = auth.authenticate_bearer(credential).await;
 
-        assert!(matches!(decision, AuthDecision::Deny));
+        std::assert_matches!(decision, AuthDecision::Deny);
         let recorded = sink.lines();
         assert!(
             recorded
@@ -450,7 +446,7 @@ mod tests {
 
         let decision = auth.authenticate_bearer(&credential).await;
 
-        assert!(matches!(decision, AuthDecision::Deny));
+        std::assert_matches!(decision, AuthDecision::Deny);
         let recorded = sink.lines();
         assert!(
             recorded
@@ -497,7 +493,7 @@ mod tests {
             Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
         let d = auth.authenticate_bearer("not-a-key").await;
-        assert!(matches!(d, AuthDecision::NotApplicable));
+        std::assert_matches!(d, AuthDecision::NotApplicable);
     }
 
     #[tokio::test]
@@ -584,7 +580,7 @@ mod tests {
             str::from_utf8(wrong_secret).unwrap()
         );
         let d = auth.authenticate_bearer(&raw).await;
-        assert!(matches!(d, AuthDecision::Deny));
+        std::assert_matches!(d, AuthDecision::Deny);
     }
 
     /// A warm cache entry is only a hint: the key row's owner is re-read on
@@ -640,8 +636,9 @@ mod tests {
             Arc::new(active_account("acct_other", "ten_2")),
             verifier.clone(),
         );
-        assert!(
-            matches!(auth.authenticate_bearer(&raw).await, AuthDecision::Deny),
+        std::assert_matches!(
+            auth.authenticate_bearer(&raw).await,
+            AuthDecision::Deny,
             "a cache entry naming the wrong owner must not authorize"
         );
 

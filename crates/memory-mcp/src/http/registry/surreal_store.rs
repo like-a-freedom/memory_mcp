@@ -3788,7 +3788,7 @@ fn base64_encode(bytes: &[u8]) -> String {
             buf.push(b'=');
         }
     }
-    String::from_utf8_lossy(&buf).into_owned()
+    String::from_utf8_lossy_owned(buf)
 }
 
 #[allow(dead_code, clippy::all)]
@@ -4072,8 +4072,8 @@ mod tests {
             version: 0,
         };
         let cap_result = second.create_api_key_if_below_limit(&second_key, 1).await;
-        assert!(
-            matches!(cap_result, Err(MemoryError::Conflict(message)) if message.contains("limit"))
+        std::assert_matches!(
+            cap_result, Err(MemoryError::Conflict(message)) if message.contains("limit")
         );
         let loaded_key = second
             .find_api_key("ak_shared")
@@ -4159,7 +4159,7 @@ mod tests {
         let replay = second
             .begin_account_deletion("verifier_delete", "acct_delete", "session_delete", now)
             .await;
-        assert!(matches!(replay, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(replay, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -4191,7 +4191,7 @@ mod tests {
         let upgrade = store
             .update_ready_tenant_schema_version(&ready.id, ready.version, 44, 45)
             .await;
-        assert!(matches!(upgrade, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(upgrade, Err(MemoryError::Conflict(_)));
         let persisted = store
             .find_tenant_by_id(&ready.id)
             .await
@@ -4405,8 +4405,9 @@ mod tests {
         let refused = store
             .reconcile_browser_policy(&[BrowserAuthMethod::Oidc], None)
             .await;
-        assert!(
-            matches!(refused, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Conflict(_)),
             "an OIDC-only configuration over a local policy must fail, got {refused:?}"
         );
     }
@@ -4429,8 +4430,9 @@ mod tests {
             ];
             for message in messages {
                 let mapped = map_storage_error("link external identity", message);
-                assert!(
-                    matches!(mapped, MemoryError::Conflict(_)),
+                std::assert_matches!(
+                    mapped,
+                    MemoryError::Conflict(_),
                     "{message:?} must classify as a conflict, got {mapped:?}"
                 );
                 assert!(
@@ -4445,14 +4447,11 @@ mod tests {
         #[test]
         fn other_failures_keep_their_category() {
             let mapped = map_storage_error("read policy", "connection reset by peer");
-            assert!(matches!(mapped, MemoryError::Storage(_)), "got {mapped:?}");
+            std::assert_matches!(mapped, MemoryError::Storage(_), "got {mapped:?}");
             assert!(!is_conflict_error(&mapped));
 
             let missing = map_storage_error("read policy", "no record found");
-            assert!(
-                matches!(missing, MemoryError::NotFound(_)),
-                "got {missing:?}"
-            );
+            std::assert_matches!(missing, MemoryError::NotFound(_), "got {missing:?}");
             assert!(!is_conflict_error(&missing));
         }
     }
@@ -4540,15 +4539,17 @@ mod tests {
         let refusal = store
             .remove_browser_auth_method(BrowserAuthMethod::Local)
             .await;
-        assert!(
-            matches!(refusal, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refusal,
+            Err(MemoryError::Conflict(_)),
             "the last method must not be removable, got {refusal:?}"
         );
         let refusal = store
             .remove_browser_auth_method(BrowserAuthMethod::Oidc)
             .await;
-        assert!(
-            matches!(refusal, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refusal,
+            Err(MemoryError::Conflict(_)),
             "an absent method must be refused, got {refusal:?}"
         );
         assert!(
@@ -4837,7 +4838,7 @@ mod tests {
         let refused = store
             .replace_external_identity(&new, &IdentityAudit::by_operator("admin_root", Utc::now()))
             .await;
-        assert!(matches!(refused, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(refused, Err(MemoryError::Conflict(_)));
     }
 
     /// A migrated control namespace with one Active Account, which is all an
@@ -4940,8 +4941,9 @@ mod tests {
         // unique index is what refuses it.
         let duplicate = linked_identity("idn_duplicate", 0x11);
         let refused = store.link_external_identity(&duplicate, &audit).await;
-        assert!(
-            matches!(refused, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Conflict(_)),
             "a duplicate identity tuple must be refused, got {refused:?}"
         );
         assert_eq!(audit_rows(&store, "identity_linked").await.len(), 1);
@@ -4949,8 +4951,9 @@ mod tests {
         let refused = store
             .unlink_external_identity("acct_shared", "idn_one", &audit)
             .await;
-        assert!(
-            matches!(refused, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refused,
+            Err(MemoryError::Conflict(_)),
             "the last identity must not be removable, got {refused:?}"
         );
         assert!(audit_rows(&store, "identity_unlinked").await.is_empty());

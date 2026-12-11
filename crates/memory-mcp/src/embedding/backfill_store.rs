@@ -368,8 +368,9 @@ mod tests {
                     1,
                     "exercise the write result"
                 );
-                assert!(
-                    matches!(result, Err(MemoryError::Storage(_))),
+                std::assert_matches!(
+                    result,
+                    Err(MemoryError::Storage(_)),
                     "{policy:?} must reject {malformed}, got {result:?}"
                 );
             }

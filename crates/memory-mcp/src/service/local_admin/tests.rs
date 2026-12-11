@@ -63,8 +63,9 @@ mod service_cases {
             .await
             .expect("create");
         let second = management.create_admin("ops.one", &request()).await;
-        assert!(
-            matches!(second, Err(LocalAdminError::StateConflict)),
+        std::assert_matches!(
+            second,
+            Err(LocalAdminError::StateConflict),
             "a duplicate create must conflict, not mint a second code"
         );
         // Non-vacuous in the other direction: the first code still works, so
@@ -101,11 +102,11 @@ mod service_cases {
             .expect("login accepts the canonicalized form of the name");
         // A non-ASCII padding is not canonicalizable and takes the uniform
         // 401 dummy path, never an input-error oracle.
-        assert!(matches!(
+        std::assert_matches!(
             auth.login(&attempt(), "\u{a0}ops.one", "first correct password".into())
                 .await,
             Err(LocalAdminError::InvalidCredentials)
-        ));
+        );
     }
 
     #[tokio::test]

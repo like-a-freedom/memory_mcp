@@ -1149,8 +1149,8 @@ mod tests {
         let second = capped
             .enqueue(TASK_KIND_EXTRACT, "queue-second", json!({}))
             .await;
-        assert!(
-            matches!(second, Err(MemoryError::Conflict(message)) if message.contains("queue capacity"))
+        std::assert_matches!(
+            second, Err(MemoryError::Conflict(message)) if message.contains("queue capacity")
         );
     }
 
@@ -1225,12 +1225,12 @@ mod tests {
             .expect("second claim")
             .expect("requeued task due");
         assert_eq!(second.lease_generation, 2);
-        assert!(matches!(
+        std::assert_matches!(
             store
                 .complete_fenced(&first, json!({"stale": true}), false)
                 .await,
             Err(MemoryError::Conflict(_))
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1271,8 +1271,9 @@ mod tests {
         let result = store
             .complete_fenced(&handle, json!({"ok": true}), false)
             .await;
-        assert!(
-            matches!(result, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            result,
+            Err(MemoryError::Conflict(_)),
             "stale worker must get Conflict, got: {result:?}"
         );
     }
@@ -1359,8 +1360,9 @@ mod tests {
         // terminal state, a repeated call surfaces as Conflict
         // so the lease-loss branch is observable to the worker.
         let result = store.cancel_before_commit_fenced(&handle).await;
-        assert!(
-            matches!(result, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            result,
+            Err(MemoryError::Conflict(_)),
             "repeat fenced cancel on terminal task must be Conflict, got: {result:?}"
         );
         let after = store.load(&id).await.expect("load").expect("present");
@@ -1403,8 +1405,9 @@ mod tests {
             .expect("steal");
         assert_eq!(stolen.lease_generation, handle.lease_generation + 1);
         let result = store.cancel_before_commit_fenced(&handle).await;
-        assert!(
-            matches!(result, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            result,
+            Err(MemoryError::Conflict(_)),
             "stale cancel must return Conflict, got: {result:?}"
         );
     }

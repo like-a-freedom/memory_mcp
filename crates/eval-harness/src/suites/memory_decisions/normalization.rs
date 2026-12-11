@@ -323,7 +323,7 @@ mod tests {
 
         let actual = normalize_observation(&[raw], &bindings());
 
-        assert!(matches!(actual, Err(EvalError::InvalidInput(_))));
+        std::assert_matches!(actual, Err(EvalError::InvalidInput(_)));
     }
 
     #[test]

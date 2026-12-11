@@ -288,12 +288,14 @@ mod tests {
 
         // Both paths must raise the same public error, which is what the HTTP
         // mapper collapses onto a single `401 invalid_credentials`.
-        assert!(
-            matches!(unknown, LocalAdminError::InvalidCredentials),
+        std::assert_matches!(
+            unknown,
+            LocalAdminError::InvalidCredentials,
             "unknown user must be invalid credentials: {unknown:?}"
         );
-        assert!(
-            matches!(wrong, LocalAdminError::InvalidCredentials),
+        std::assert_matches!(
+            wrong,
+            LocalAdminError::InvalidCredentials,
             "wrong password must be invalid credentials: {wrong:?}"
         );
     }
@@ -355,8 +357,9 @@ mod tests {
                 .reserve_attempt(input.clone())
                 .await
                 .expect("reserve attempt");
-            assert!(
-                matches!(decision, AttemptDecision::Allowed),
+            std::assert_matches!(
+                decision,
+                AttemptDecision::Allowed,
                 "attempt {attempt} of the 5-attempt cap must be allowed"
             );
         }
@@ -382,15 +385,13 @@ mod tests {
             username_bucket: Some(101),
             ..input
         };
-        assert!(
-            matches!(
-                authority
-                    .store()
-                    .reserve_attempt(other)
-                    .await
-                    .expect("reserve attempt"),
-                AttemptDecision::Allowed
-            ),
+        std::assert_matches!(
+            authority
+                .store()
+                .reserve_attempt(other)
+                .await
+                .expect("reserve attempt"),
+            AttemptDecision::Allowed,
             "a different username bucket must keep its own budget"
         );
     }
@@ -409,27 +410,23 @@ mod tests {
         };
 
         for attempt in 1..=10 {
-            assert!(
-                matches!(
-                    authority
-                        .store()
-                        .reserve_attempt(input.clone())
-                        .await
-                        .expect("reserve attempt"),
-                    AttemptDecision::Allowed
-                ),
+            std::assert_matches!(
+                authority
+                    .store()
+                    .reserve_attempt(input.clone())
+                    .await
+                    .expect("reserve attempt"),
+                AttemptDecision::Allowed,
                 "challenge attempt {attempt} of the 10-attempt cap must be allowed"
             );
         }
-        assert!(
-            matches!(
-                authority
-                    .store()
-                    .reserve_attempt(input)
-                    .await
-                    .expect("reserve attempt"),
-                AttemptDecision::Limited { .. }
-            ),
+        std::assert_matches!(
+            authority
+                .store()
+                .reserve_attempt(input)
+                .await
+                .expect("reserve attempt"),
+            AttemptDecision::Limited { .. },
             "the 11th challenge attempt must be throttled"
         );
     }

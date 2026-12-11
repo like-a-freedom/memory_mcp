@@ -388,14 +388,11 @@ pub async fn measure_remote_query_from_environment() -> Result<AllocationReport,
             "SELECT * FROM fact ORDER BY id LIMIT {ALLOCATION_QUERY_PAGE_ROWS} START {offset};"
         );
         let page = client.query(&sql, None, &namespace).await?;
-        let mut page_rows = match page {
-            serde_json::Value::Array(rows) => rows,
-            _ => {
-                return Err(io::Error::other(format!(
-                    "paged query at offset {offset} returned a non-array result"
-                ))
-                .into());
-            }
+        let serde_json::Value::Array(mut page_rows) = page else {
+            return Err(io::Error::other(format!(
+                "paged query at offset {offset} returned a non-array result"
+            ))
+            .into());
         };
         all_rows.append(&mut page_rows);
     }

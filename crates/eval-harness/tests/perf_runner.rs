@@ -74,8 +74,9 @@ async fn runner_writes_artifact_with_recorded_latency_and_passes() {
         !record.sql.iter().any(|t| t.template_hash == "(overflow)"),
         "scale-2 catalog must stay under the template cap"
     );
-    assert!(
-        matches!(outcome.verdict, PerfVerdict::Passed),
+    std::assert_matches!(
+        outcome.verdict,
+        PerfVerdict::Passed,
         "no baseline means gates are skipped: {:?}",
         outcome.verdict
     );
@@ -145,8 +146,9 @@ async fn runner_catalog_does_not_fragment_record_ids() {
     let opts = options(dir.path(), "artifact.json");
     let artifact_path = opts.artifact_path.clone();
     let outcome = run_profile(&profile, "catalog-digest", opts).await;
-    assert!(
-        matches!(outcome.verdict, PerfVerdict::Passed),
+    std::assert_matches!(
+        outcome.verdict,
+        PerfVerdict::Passed,
         "run must be healthy: {:?}",
         outcome.verdict
     );
@@ -209,8 +211,9 @@ async fn runner_catalog_tags_ingest_scale_sql_as_timed_phase() {
     let opts = options(dir.path(), "artifact.json");
     let artifact_path = opts.artifact_path.clone();
     let outcome = run_profile(&profile, "phase-ingest-digest", opts).await;
-    assert!(
-        matches!(outcome.verdict, PerfVerdict::Passed),
+    std::assert_matches!(
+        outcome.verdict,
+        PerfVerdict::Passed,
         "run must be healthy: {:?}",
         outcome.verdict
     );
@@ -243,8 +246,9 @@ async fn runner_catalog_splits_assemble_setup_from_timed_phase() {
     let opts = options(dir.path(), "artifact.json");
     let artifact_path = opts.artifact_path.clone();
     let outcome = run_profile(&profile, "phase-assemble-digest", opts).await;
-    assert!(
-        matches!(outcome.verdict, PerfVerdict::Passed),
+    std::assert_matches!(
+        outcome.verdict,
+        PerfVerdict::Passed,
         "run must be healthy: {:?}",
         outcome.verdict
     );

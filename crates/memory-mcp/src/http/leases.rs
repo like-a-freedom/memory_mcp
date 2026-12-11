@@ -94,7 +94,7 @@ mod heartbeat_tests {
         )
         .await;
 
-        assert!(matches!(result, Err(MemoryError::Storage(_))));
+        std::assert_matches!(result, Err(MemoryError::Storage(_)));
     }
 
     #[tokio::test]
@@ -113,7 +113,7 @@ mod heartbeat_tests {
         )
         .await;
 
-        assert!(matches!(result, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(result, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]
@@ -178,12 +178,12 @@ mod tests {
             .expect("claim")
             .expect("tenant due");
         assert_eq!(lease_a.fencing_generation, 1);
-        assert!(matches!(
+        std::assert_matches!(
             store
                 .claim_provisioning("ten_a", "replica_b", "lease_b", 60)
                 .await,
             Err(MemoryError::Conflict(_))
-        ));
+        );
         // 2. The lease expires according to datastore time.
         // Only then may worker B take it over with a higher
         // fencing generation.
@@ -216,6 +216,6 @@ mod tests {
                 now + chrono::Duration::seconds(60),
             )
             .await;
-        assert!(matches!(result, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(result, Err(MemoryError::Conflict(_)));
     }
 }

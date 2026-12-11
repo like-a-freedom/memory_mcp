@@ -121,8 +121,8 @@ async fn an_episode_id_is_refused_and_never_closed() {
         .await
         .expect_err("an episode is not a fact and must not be invalidated");
 
-    assert!(
-        matches!(&error, MemoryError::Validation(message) if !message.contains("episode:xyz") && message.contains("fact:<id>")),
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if !message.contains("episode:xyz") && message.contains("fact:<id>"),
         "the refusal must hide the submitted id and name the expected table, got {error:?}"
     );
     assert!(
@@ -152,8 +152,9 @@ async fn every_non_fact_table_is_refused_before_any_write() {
             .await
             .expect_err(&format!("{id} must be refused"));
 
-        assert!(
-            matches!(&error, MemoryError::Validation(_)),
+        std::assert_matches!(
+            &error,
+            MemoryError::Validation(_),
             "{id} must be a validation refusal, got {error:?}"
         );
         assert!(
@@ -170,7 +171,7 @@ async fn a_bare_id_is_refused_as_a_malformed_record_id() {
         .await
         .expect_err("a bare id is not a fact record id");
 
-    assert!(matches!(&error, MemoryError::Validation(_)));
+    std::assert_matches!(&error, MemoryError::Validation(_));
     assert!(port.close_calls().is_empty());
 }
 

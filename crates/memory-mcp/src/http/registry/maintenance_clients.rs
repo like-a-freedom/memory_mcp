@@ -1093,10 +1093,10 @@ mod tests {
             .await
             .expect("initial maintenance session binds");
 
-        assert!(matches!(
+        std::assert_matches!(
             first.client().query("SELECT * FROM fact", None, "tns_session_failure").await,
             Err(MemoryError::Storage(message)) if message.contains("WebSocket connection closed")
-        ));
+        );
         let mut reconnect = Box::pin(pool.acquire(identity));
         assert!(poll_once(reconnect.as_mut()).is_pending());
         assert_eq!(factory.binds.load(Ordering::SeqCst), 1);

@@ -19,19 +19,19 @@ pub struct CompactGuard {
 /// Enable or disable compact mode for the remainder of the current function scope.
 /// The returned guard must be held until response serialization completes.
 pub fn set_compact(compact: bool) -> CompactGuard {
-    let prev = COMPACT_MODE.with(|c| c.replace(compact));
+    let prev = COMPACT_MODE.replace(compact);
     CompactGuard { prev }
 }
 
 impl Drop for CompactGuard {
     fn drop(&mut self) {
-        COMPACT_MODE.with(|c| c.set(self.prev));
+        COMPACT_MODE.set(self.prev);
     }
 }
 
 /// Check whether compact mode is active.
 pub fn is_compact() -> bool {
-    COMPACT_MODE.with(|c| c.get())
+    COMPACT_MODE.get()
 }
 
 /// serde `skip_serializing_if` fn — skips the field when compact mode is on.

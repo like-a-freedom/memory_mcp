@@ -65,10 +65,10 @@ async fn removing_a_disabled_method_maps_the_store_conflict() {
         "browser authentication method 'oidc' is not enabled by the durable policy".into(),
     )));
 
-    assert!(matches!(
+    std::assert_matches!(
         remove_auth_method(&port, AuthMethod::Oidc).await,
         Err(IdentityError::MethodNotEnabled(_))
-    ));
+    );
     assert_eq!(
         port.removals.lock().expect("removals lock").as_slice(),
         [AuthMethod::Oidc]

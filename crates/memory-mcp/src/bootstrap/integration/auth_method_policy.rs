@@ -184,8 +184,9 @@ mod tests {
 
         let observed = adapter.remove(AuthMethod::Oidc).await;
 
-        assert!(
-            matches!(observed, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            observed,
+            Err(MemoryError::Conflict(_)),
             "removing the last method would lock the deployment out"
         );
     }
@@ -202,7 +203,7 @@ mod tests {
 
         let observed = adapter.remove(AuthMethod::Local).await;
 
-        assert!(matches!(observed, Err(MemoryError::Conflict(_))));
+        std::assert_matches!(observed, Err(MemoryError::Conflict(_)));
     }
 
     #[tokio::test]

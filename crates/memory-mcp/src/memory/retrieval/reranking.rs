@@ -600,7 +600,7 @@ fn programming_language_slot_supported(slot: &QuestionAnswerSlot, content: &str)
                 .collect::<Vec<_>>();
             words
                 .array_windows::<2>()
-                .any(|pair| pair == ["programming", "languages"])
+                .any(|pair| *pair == ["programming", "languages"])
                 && words
                     .iter()
                     .any(|word| matches!(word.as_str(), "any" | "other" | "none" | "no" | "only"))

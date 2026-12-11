@@ -587,8 +587,8 @@ mod tests {
         right.slot_fingerprint = right.subject.v2_fingerprint();
 
         let input = default_input(&left, &right);
-        assert!(
-            matches!(reconcile(&input), ReconciliationDecision::Persist(draft) if draft.outcome == ClaimRelationOutcome::Duplicate)
+        std::assert_matches!(
+            reconcile(&input), ReconciliationDecision::Persist(draft) if draft.outcome == ClaimRelationOutcome::Duplicate
         );
     }
 
@@ -610,7 +610,7 @@ mod tests {
         object.remove("project");
         let decoded: Claim = serde_json::from_value(raw).unwrap();
         let input = default_input(&claim, &decoded);
-        assert!(matches!(reconcile(&input), ReconciliationDecision::Skip));
+        std::assert_matches!(reconcile(&input), ReconciliationDecision::Skip);
     }
 
     #[test]
@@ -634,7 +634,7 @@ mod tests {
             None,
         );
         let input = default_input(&left, &right);
-        assert!(matches!(reconcile(&input), ReconciliationDecision::Skip));
+        std::assert_matches!(reconcile(&input), ReconciliationDecision::Skip);
     }
 
     #[test]
@@ -658,7 +658,7 @@ mod tests {
             None,
         );
         let input = default_input(&left, &right);
-        assert!(matches!(reconcile(&input), ReconciliationDecision::Skip));
+        std::assert_matches!(reconcile(&input), ReconciliationDecision::Skip);
     }
 
     #[test]
@@ -713,7 +713,7 @@ mod tests {
         );
         right.cardinality = ClaimCardinality::SetValued;
         let input = default_input(&left, &right);
-        assert!(matches!(reconcile(&input), ReconciliationDecision::Coexist));
+        std::assert_matches!(reconcile(&input), ReconciliationDecision::Coexist);
     }
 
     #[test]
@@ -741,7 +741,7 @@ mod tests {
             Some(t4),
         );
         let input = default_input(&left, &right);
-        assert!(matches!(reconcile(&input), ReconciliationDecision::Coexist));
+        std::assert_matches!(reconcile(&input), ReconciliationDecision::Coexist);
     }
 
     #[test]
@@ -982,7 +982,7 @@ mod tests {
             Some(t2 + chrono::Duration::days(1)),
         );
         let input = default_input(&left, &right);
-        assert!(matches!(reconcile(&input), ReconciliationDecision::Coexist));
+        std::assert_matches!(reconcile(&input), ReconciliationDecision::Coexist);
     }
 
     #[test]

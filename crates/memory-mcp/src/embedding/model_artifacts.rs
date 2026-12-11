@@ -291,16 +291,13 @@ impl NerArtifactStore {
                 revision: record.revision.clone(),
             });
         }
-        let identity = match crate::embedding::model_artifacts::artifact_identity(
+        let Ok(identity) = crate::embedding::model_artifacts::artifact_identity(
             &revision_dir,
             &spec.all_requirements().copied().collect::<Vec<_>>(),
-        ) {
-            Ok(identity) => identity,
-            Err(_) => {
-                return Err(LocalCheckpointIssue::Incomplete {
-                    revision: record.revision.clone(),
-                });
-            }
+        ) else {
+            return Err(LocalCheckpointIssue::Incomplete {
+                revision: record.revision.clone(),
+            });
         };
         if identity != record.artifact_identity {
             return Err(LocalCheckpointIssue::IdentityMismatch {

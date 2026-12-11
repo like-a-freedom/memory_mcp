@@ -29,8 +29,8 @@ fn phase_rejects_an_unrepresentable_deadline_before_any_model_request() {
         ChatCompletionsToolProfile::RecallOnly,
         limits,
     );
-    assert!(
-        matches!(result, Err(EvalError::InvalidConfig(message)) if message.contains("clock range"))
+    std::assert_matches!(
+        result, Err(EvalError::InvalidConfig(message)) if message.contains("clock range")
     );
     assert!(memory.calls.is_empty());
 }

@@ -685,7 +685,7 @@ async fn claims_prefer_explicit_episode_lineage_over_versioned_source_id() {
             .await
             .map(|v| {
                 serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default()
-            }).is_some_and(|rows| {
+            }).is_ok_and(|rows| {
                 rows.first()
                     .and_then(|r| r.get("cnt").and_then(|c| c.as_i64()))
                     .unwrap_or(0)

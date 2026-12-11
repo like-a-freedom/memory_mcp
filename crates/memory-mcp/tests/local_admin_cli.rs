@@ -108,7 +108,7 @@ fn admin_variant_is_reachable_in_this_build() {
     //
     // which must not list `admin`. Here we assert the positive reachability.
     let command = admin_command(&["recover", "--username", "ops.one"]);
-    assert!(matches!(command, Command::Admin(_)));
+    std::assert_matches!(command, Command::Admin(_));
 }
 
 /// Spawn the real binary with only administrator configuration present and

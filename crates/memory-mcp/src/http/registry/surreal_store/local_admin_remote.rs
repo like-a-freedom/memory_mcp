@@ -355,8 +355,9 @@ async fn local_admin_rate_window_survives_a_store_reconnect() {
     // Spend the challenge domain's whole per-source budget (10 per window).
     for _ in 0..10 {
         let decision = before.reserve_attempt(attempt()).await.expect("reserve");
-        assert!(
-            matches!(decision, AttemptDecision::Allowed),
+        std::assert_matches!(
+            decision,
+            AttemptDecision::Allowed,
             "the budget admits exactly ten attempts: {decision:?}"
         );
     }
@@ -494,18 +495,16 @@ async fn local_admin_remote_reserve_attempt_keeps_one_saturated_bucket() {
     };
 
     for attempt_number in 1..=10 {
-        assert!(
-            matches!(
-                store
-                    .reserve_attempt(attempt())
-                    .await
-                    .expect("reserve attempt"),
-                AttemptDecision::Allowed
-            ),
+        std::assert_matches!(
+            store
+                .reserve_attempt(attempt())
+                .await
+                .expect("reserve attempt"),
+            AttemptDecision::Allowed,
             "attempt {attempt_number} is within the challenge budget"
         );
     }
-    assert!(matches!(
+    std::assert_matches!(
         store
             .reserve_attempt(attempt())
             .await
@@ -513,7 +512,7 @@ async fn local_admin_remote_reserve_attempt_keeps_one_saturated_bucket() {
         AttemptDecision::Limited {
             retry_after_seconds: 1..=900
         }
-    ));
+    );
 
     let buckets = store
         .admin_query(

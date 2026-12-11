@@ -928,10 +928,7 @@ mod tests {
         db.use_ns("tenant_a").use_db("memory").await.unwrap();
         let client = SurrealDbClient::from_prebound_mem(db, "tenant_a", "error");
         let r = DbClient::select_one(&client, "fact:x", "tenant_b").await;
-        assert!(matches!(
-            r,
-            Err(crate::error::MemoryError::ConfigInvalid(_))
-        ));
+        std::assert_matches!(r, Err(crate::error::MemoryError::ConfigInvalid(_)));
     }
 
     #[tokio::test]

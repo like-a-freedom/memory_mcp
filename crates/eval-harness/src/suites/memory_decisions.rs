@@ -1749,7 +1749,7 @@ mod reducer_tests {
 
         let result = MemoryDecisionsReducer::new("memory-decisions").reduce(&[case]);
 
-        assert!(matches!(result, Err(crate::EvalError::InvalidInput(_))));
+        std::assert_matches!(result, Err(crate::EvalError::InvalidInput(_)));
     }
 
     #[test]

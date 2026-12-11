@@ -554,11 +554,11 @@ mod tests {
             ],
             || {
                 let result = EmbeddingConfig::from_env();
-                assert!(matches!(
+                std::assert_matches!(
                     result,
                     Err(MemoryError::ConfigInvalid(message))
                         if message.contains("EMBEDDINGS_RECOVERY_INTERVAL_SECS")
-                ));
+                );
             },
         );
     }
@@ -573,11 +573,11 @@ mod tests {
             ],
             || {
                 let result = EmbeddingConfig::from_env();
-                assert!(matches!(
+                std::assert_matches!(
                     result,
                     Err(MemoryError::ConfigInvalid(message))
                         if message.contains("SURREALDB_EMBEDDING_DIMENSION")
-                ));
+                );
             },
         );
     }
@@ -593,11 +593,11 @@ mod tests {
             ],
             || {
                 let result = EmbeddingConfig::from_env();
-                assert!(matches!(
+                std::assert_matches!(
                     result,
                     Err(MemoryError::ConfigInvalid(message))
                         if message.contains("SURREALDB_EMBEDDING_DIMENSION")
-                ));
+                );
             },
         );
     }
@@ -610,11 +610,11 @@ mod tests {
                 ("RETRIEVAL_RERANKER_ADMISSION_FLOOR", Some("NaN")),
             ],
             || {
-                assert!(matches!(
+                std::assert_matches!(
                     EmbeddingConfig::from_env(),
                     Err(MemoryError::ConfigInvalid(message))
                         if message.contains("RETRIEVAL_RERANKER_ADMISSION_FLOOR")
-                ));
+                );
             },
         );
     }
@@ -629,11 +629,11 @@ mod tests {
                     ("EMBEDDINGS_SIMILARITY_THRESHOLD", Some(threshold)),
                 ],
                 || {
-                    assert!(matches!(
+                    std::assert_matches!(
                         EmbeddingConfig::from_env(),
                         Err(MemoryError::ConfigInvalid(message))
                             if message.contains("EMBEDDINGS_SIMILARITY_THRESHOLD")
-                    ));
+                    );
                 },
             );
         }

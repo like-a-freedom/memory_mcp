@@ -112,7 +112,9 @@ mod tests {
         let mut request = create_valid_ingest_request();
         request.source_type = "".to_string();
         let result = validate_ingest_request(&request);
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("source_type")));
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(msg)) if msg.contains("source_type")
+        );
     }
 
     #[test]
@@ -120,7 +122,9 @@ mod tests {
         let mut request = create_valid_ingest_request();
         request.source_type = "   ".to_string();
         let result = validate_ingest_request(&request);
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("source_type")));
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(msg)) if msg.contains("source_type")
+        );
     }
 
     #[test]
@@ -128,7 +132,7 @@ mod tests {
         let mut request = create_valid_ingest_request();
         request.source_id = "".to_string();
         let result = validate_ingest_request(&request);
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("source_id")));
+        std::assert_matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("source_id"));
     }
 
     #[test]
@@ -136,7 +140,7 @@ mod tests {
         let mut request = create_valid_ingest_request();
         request.content = "".to_string();
         let result = validate_ingest_request(&request);
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("content")));
+        std::assert_matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("content"));
     }
 
     #[test]
@@ -146,10 +150,10 @@ mod tests {
             group: "dialogue".into(),
             position: u64::MAX,
         });
-        assert!(matches!(
+        std::assert_matches!(
             validate_ingest_request(&request),
             Err(MemoryError::Validation(message)) if message.contains("source_context")
-        ));
+        );
     }
 
     fn create_valid_entity_candidate() -> EntityCandidate {
@@ -171,7 +175,9 @@ mod tests {
         let mut candidate = create_valid_entity_candidate();
         candidate.entity_type = "".to_string();
         let result = validate_entity_candidate(&candidate);
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("entity_type")));
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(msg)) if msg.contains("entity_type")
+        );
     }
 
     #[test]
@@ -179,8 +185,8 @@ mod tests {
         let mut candidate = create_valid_entity_candidate();
         candidate.canonical_name = "".to_string();
         let result = validate_entity_candidate(&candidate);
-        assert!(
-            matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("canonical_name"))
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(msg)) if msg.contains("canonical_name")
         );
     }
 
@@ -200,26 +206,26 @@ mod tests {
     #[test]
     fn validate_fact_input_rejects_empty_fact_type() {
         let result = validate_fact_input("", "content", "quote", "episode:123", "org");
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("fact_type")));
+        std::assert_matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("fact_type"));
     }
 
     #[test]
     fn validate_fact_input_rejects_empty_content() {
         let result = validate_fact_input("note", "", "quote", "episode:123", "org");
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("content")));
+        std::assert_matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("content"));
     }
 
     #[test]
     fn validate_fact_input_rejects_empty_quote() {
         let result = validate_fact_input("note", "content", "", "episode:123", "org");
-        assert!(matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("quote")));
+        std::assert_matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("quote"));
     }
 
     #[test]
     fn validate_fact_input_rejects_empty_source_episode() {
         let result = validate_fact_input("note", "content", "quote", "", "org");
-        assert!(
-            matches!(result, Err(MemoryError::Validation(msg)) if msg.contains("source_episode"))
+        std::assert_matches!(
+            result, Err(MemoryError::Validation(msg)) if msg.contains("source_episode")
         );
     }
 

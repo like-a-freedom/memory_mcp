@@ -874,10 +874,7 @@ async fn later_pass_after_page_failure_reconciles_all_pending_rows()
 
     assert_eq!(harness.driver_a.reconcile_artifacts().await?, 64);
     let first_pass = harness.driver_a.reconcile_artifacts().await;
-    assert!(matches!(
-        first_pass,
-        Err(memory_mcp::MemoryError::Transient(_))
-    ));
+    std::assert_matches!(first_pass, Err(memory_mcp::MemoryError::Transient(_)));
     for task_id in task_ids.iter().take(64) {
         assert_eq!(
             harness
@@ -947,11 +944,11 @@ async fn malformed_or_nonadvancing_cursor_returns_error() -> Result<(), Box<dyn 
         .await
         .expect_err("a page without a record cursor cannot be advanced safely");
 
-    assert!(matches!(
+    std::assert_matches!(
         error,
         memory_mcp::MemoryError::Storage(message)
             if message.contains("task artifact page has no record id")
-    ));
+    );
     let task = harness
         .driver_a
         .load(&task_id)
@@ -1117,7 +1114,7 @@ async fn enqueue_dedupes_by_fingerprint() {
         .await
         .unwrap()
         .expect("task present");
-    assert!(matches!(loaded.state, TaskState::Queued));
+    std::assert_matches!(loaded.state, TaskState::Queued);
     assert_eq!(loaded.params, serde_json::json!({"a": 1}));
 }
 
@@ -1135,8 +1132,9 @@ async fn enqueue_rejects_when_queue_is_at_capacity() {
         .enqueue(TASK_KIND_EXTRACT, "fp_capacity_2", serde_json::json!({}))
         .await
         .expect_err("second enqueue at capacity must fail");
-    assert!(
-        matches!(err, memory_mcp::error::MemoryError::Conflict(_)),
+    std::assert_matches!(
+        err,
+        memory_mcp::error::MemoryError::Conflict(_),
         "capacity overflow must surface as Conflict, got {err:?}"
     );
     let _ = first;
@@ -1213,8 +1211,9 @@ async fn stale_worker_cannot_overwrite_running_state() {
         .complete_fenced(&stale_handle, serde_json::json!({}), false)
         .await
         .expect_err("stale generation must be rejected");
-    assert!(
-        matches!(err, memory_mcp::error::MemoryError::Conflict(_)),
+    std::assert_matches!(
+        err,
+        memory_mcp::error::MemoryError::Conflict(_),
         "stale fencing must surface as Conflict, got {err:?}"
     );
     let _ = task_id;
@@ -1240,7 +1239,7 @@ async fn cancel_before_commit_keeps_state_machine_consistent() {
         .await
         .unwrap()
         .expect("task still present");
-    assert!(matches!(loaded.state, TaskState::Cancelled));
+    std::assert_matches!(loaded.state, TaskState::Cancelled);
 }
 
 #[tokio::test]

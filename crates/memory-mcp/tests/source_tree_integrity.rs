@@ -58,7 +58,7 @@ fn no_source_file_uses_a_path_attribute() {
     let offenders: Vec<String> = source_files(&src)
         .into_iter()
         .filter(|file| {
-            fs::read_to_string(file).is_some_and(|text| {
+            fs::read_to_string(file).is_ok_and(|text| {
                 let tokens = tokenize(&text).unwrap_or_default();
                 has_path_attribute(&tokens)
             })

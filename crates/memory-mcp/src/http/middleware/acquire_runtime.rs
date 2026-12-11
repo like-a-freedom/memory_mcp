@@ -33,15 +33,12 @@ pub async fn acquire_runtime(
         .extensions()
         .get::<crate::http::logging::RequestId>()
         .copied();
-    let principal = match req.extensions().get::<AuthenticatedPrincipal>().cloned() {
-        Some(p) => p,
-        None => {
-            return (
-                axum::http::StatusCode::UNAUTHORIZED,
-                "missing authenticated principal",
-            )
-                .into_response();
-        }
+    let Some(principal) = req.extensions().get::<AuthenticatedPrincipal>().cloned() else {
+        return (
+            axum::http::StatusCode::UNAUTHORIZED,
+            "missing authenticated principal",
+        )
+            .into_response();
     };
     let tenant = match crate::tenancy::api::resolve_tenant_runtime(
         state.tenant_resolver.as_ref(),
@@ -117,29 +114,23 @@ pub async fn acquire_runtime(
             return quota_denied_response(reason, retry_after_secs, guidance);
         }
     }
-    let permit = match state.admission.try_acquire_for(is_subscription) {
-        Ok(p) => p,
-        Err(()) => {
-            return (
-                axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                "admission capacity exhausted",
-            )
-                .into_response();
-        }
+    let Ok(permit) = state.admission.try_acquire_for(is_subscription) else {
+        return (
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "admission capacity exhausted",
+        )
+            .into_response();
     };
-    let guard = match state
+    let Ok(guard) = state
         .pool
         .acquire_spec_with_limit(&tenant, plan.per_tenant_request_concurrency)
         .await
-    {
-        Ok(g) => g,
-        Err(_) => {
-            return (
-                axum::http::StatusCode::SERVICE_UNAVAILABLE,
-                "runtime pool capacity exhausted",
-            )
-                .into_response();
-        }
+    else {
+        return (
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "runtime pool capacity exhausted",
+        )
+            .into_response();
     };
     // The handler extracts these by `remove::<T>`. Wrap in
     // `Arc` to satisfy axum's `Extension<T: Clone>` bound.

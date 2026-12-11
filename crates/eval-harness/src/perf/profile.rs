@@ -267,7 +267,7 @@ mod tests {
         let content = HAPPY.replace("memory-mcp-perf-profile/v1", "memory-mcp-perf-profile/v2");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("v2 must not load");
-        assert!(matches!(err, PerfError::Schema(_)), "got {err:?}");
+        std::assert_matches!(err, PerfError::Schema(_), "got {err:?}");
     }
 
     #[test]
@@ -275,8 +275,8 @@ mod tests {
         let content = HAPPY.replace("in_process", "stdio");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("stdio rejected");
-        assert!(
-            matches!(&err, PerfError::UnsupportedDriver(d) if d == "stdio"),
+        std::assert_matches!(
+            &err, PerfError::UnsupportedDriver(d) if d == "stdio",
             "got {err:?}"
         );
     }
@@ -286,7 +286,7 @@ mod tests {
         let content = HAPPY.replace("\"budget_seconds\": 300", "\"budget_seconds\": 0");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("zero budget rejected");
-        assert!(matches!(err, PerfError::Validation(_)), "got {err:?}");
+        std::assert_matches!(err, PerfError::Validation(_), "got {err:?}");
     }
 
     #[test]
@@ -294,7 +294,7 @@ mod tests {
         let content = HAPPY.replace("\"scales\": [10]", "\"scales\": []");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("empty scales rejected");
-        assert!(matches!(err, PerfError::Validation(_)), "got {err:?}");
+        std::assert_matches!(err, PerfError::Validation(_), "got {err:?}");
     }
 
     #[test]
@@ -302,7 +302,7 @@ mod tests {
         let content = HAPPY.replace("\"scales\": [10]", "\"scales\": [100, 10]");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("descending scales rejected");
-        assert!(matches!(err, PerfError::Validation(_)), "got {err:?}");
+        std::assert_matches!(err, PerfError::Validation(_), "got {err:?}");
     }
 
     #[test]
@@ -310,7 +310,7 @@ mod tests {
         let content = HAPPY.replace("ingest-scale", "quantum-flux");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("unknown id rejected");
-        assert!(matches!(err, PerfError::Validation(_)), "got {err:?}");
+        std::assert_matches!(err, PerfError::Validation(_), "got {err:?}");
     }
 
     #[test]
@@ -332,8 +332,8 @@ mod tests {
             .replace("\"queries\": 5", "\"queries\": 0");
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("assemble-scale needs queries");
-        assert!(
-            matches!(&err, PerfError::Validation(m) if m.contains("queries")),
+        std::assert_matches!(
+            &err, PerfError::Validation(m) if m.contains("queries"),
             "got {err:?}"
         );
     }
@@ -346,8 +346,8 @@ mod tests {
         );
         let (_dir, path) = write_temp(&content);
         let err = load(&path).expect_err("gate scenario must be present");
-        assert!(
-            matches!(&err, PerfError::Validation(m) if m.contains("gate")),
+        std::assert_matches!(
+            &err, PerfError::Validation(m) if m.contains("gate"),
             "got {err:?}"
         );
     }

@@ -142,10 +142,10 @@ mod tests {
         );
 
         let second = crate::service::memory_container_shims::memory_capabilities_ingest::IngestCapability::ingest_from_service(&svc, request("second"), Some(access)).await;
-        assert!(matches!(
+        std::assert_matches!(
             second,
             Err(crate::error::MemoryError::Validation(ref msg)) if msg == "rate limit exceeded"
-        ));
+        );
     }
 
     #[tokio::test]
@@ -192,9 +192,9 @@ mod tests {
             Some(access),
         )
         .await;
-        assert!(matches!(
+        std::assert_matches!(
             exhausted,
             Err(crate::error::MemoryError::Validation(ref msg)) if msg == "rate limit exceeded"
-        ));
+        );
     }
 }

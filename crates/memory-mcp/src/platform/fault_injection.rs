@@ -346,10 +346,10 @@ mod tests {
     fn fail_once_at_fires_once_then_passes() {
         let injector = FailOnceAt::new(FaultPoint::TaskClaimed);
         // First hit at the configured point: error.
-        assert!(matches!(
+        std::assert_matches!(
             injector.hit(FaultPoint::TaskClaimed),
             Err(MemoryError::Transient(_))
-        ));
+        );
         // Subsequent hits at the same point pass.
         assert!(injector.hit(FaultPoint::TaskClaimed).is_ok());
         assert!(injector.hit(FaultPoint::TaskClaimed).is_ok());
@@ -363,10 +363,10 @@ mod tests {
     fn fail_once_with_fires_n() {
         let injector = FailOnceAt::with_fires(FaultPoint::OutboxMutationCommitted, 3);
         for _ in 0..3 {
-            assert!(matches!(
+            std::assert_matches!(
                 injector.hit(FaultPoint::OutboxMutationCommitted),
                 Err(MemoryError::Transient(_))
-            ));
+            );
         }
         assert!(injector.hit(FaultPoint::OutboxMutationCommitted).is_ok());
         assert_eq!(injector.consumed(), 3);

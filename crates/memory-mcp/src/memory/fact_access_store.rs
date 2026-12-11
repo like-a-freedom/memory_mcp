@@ -228,7 +228,7 @@ mod tests {
 
         let result = store.record_fact_access("episode:xyz", 1).await;
 
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        std::assert_matches!(result, Err(MemoryError::Validation(_)));
     }
 
     const NAMESPACE: &str = "org";
@@ -412,8 +412,8 @@ mod tests {
 
         let result = store.read_fact_accesses(&["fact:a".into()]).await;
 
-        assert!(
-            matches!(result, Err(MemoryError::Storage(message)) if message == "controlled heat read failure")
+        std::assert_matches!(
+            result, Err(MemoryError::Storage(message)) if message == "controlled heat read failure"
         );
     }
 
@@ -461,8 +461,8 @@ mod tests {
 
         let result = store.read_fact_accesses(&["fact:a".into()]).await;
 
-        assert!(
-            matches!(result, Err(MemoryError::Storage(message)) if message.contains("invalid timestamp"))
+        std::assert_matches!(
+            result, Err(MemoryError::Storage(message)) if message.contains("invalid timestamp")
         );
     }
 

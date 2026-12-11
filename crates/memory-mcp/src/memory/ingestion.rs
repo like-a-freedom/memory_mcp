@@ -310,7 +310,7 @@ mod tests {
             .await;
 
         let error = result.expect_err("credential-like lineage must be refused");
-        assert!(matches!(error, MemoryError::Validation(_)));
+        std::assert_matches!(error, MemoryError::Validation(_));
         assert!(
             !error.to_string().contains("sensitive-lineage-canary"),
             "the refusal must not disclose the matched value"

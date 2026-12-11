@@ -379,25 +379,25 @@ mod controlled {
             let cancel = tokio_util::sync::CancellationToken::new();
             let upkeep = c.maintain(cancel.clone());
             tokio::pin!(upkeep);
-            assert!(matches!(
+            std::assert_matches!(
                 std::future::poll_fn(|cx| std::task::Poll::Ready(upkeep.as_mut().poll(cx))).await,
                 std::task::Poll::Pending
-            ));
+            );
             *s.reply.lock().expect("source") = Err(super::super::provider::ProviderFailure {
                 kind: super::super::provider::ProviderFailureKind::Http,
                 status: Some(503),
                 retry_after: Some(Duration::from_mins(5)),
             });
             t.advance(270);
-            assert!(matches!(
+            std::assert_matches!(
                 std::future::poll_fn(|cx| std::task::Poll::Ready(upkeep.as_mut().poll(cx))).await,
                 std::task::Poll::Pending
-            ));
+            );
             t.advance(30);
-            assert!(matches!(
+            std::assert_matches!(
                 std::future::poll_fn(|cx| std::task::Poll::Ready(upkeep.as_mut().poll(cx))).await,
                 std::task::Poll::Pending
-            ));
+            );
             assert_eq!(
                 sample_series(
                     &handle.render(),
@@ -433,10 +433,7 @@ mod controlled {
         s.fail();
         assert!(c.refresh().await.is_err());
         t.advance(30);
-        assert!(matches!(
-            c.key_for("old").await,
-            Err(AuthError::Unavailable { .. })
-        ));
+        std::assert_matches!(c.key_for("old").await, Err(AuthError::Unavailable { .. }));
     }
     #[tokio::test]
     async fn empty_successful_replacement_removes_old_keys() {
@@ -445,10 +442,7 @@ mod controlled {
         t.advance(1);
         *s.reply.lock().expect("source") = Ok(HashMap::new());
         c.refresh().await.expect("replacement");
-        assert!(matches!(
-            c.key_for("old").await,
-            Err(AuthError::UnknownKeyId)
-        ));
+        std::assert_matches!(c.key_for("old").await, Err(AuthError::UnknownKeyId));
     }
     #[tokio::test]
     async fn rotated_key_is_discovered_after_one_second() {
@@ -466,15 +460,15 @@ mod controlled {
         let cancel = tokio_util::sync::CancellationToken::new();
         let upkeep = c.maintain(cancel.clone());
         tokio::pin!(upkeep);
-        assert!(matches!(
+        std::assert_matches!(
             std::future::poll_fn(|cx| std::task::Poll::Ready(upkeep.as_mut().poll(cx))).await,
             std::task::Poll::Pending
-        ));
+        );
         t.advance(270);
-        assert!(matches!(
+        std::assert_matches!(
             std::future::poll_fn(|cx| std::task::Poll::Ready(upkeep.as_mut().poll(cx))).await,
             std::task::Poll::Pending
-        ));
+        );
         assert_eq!(s.calls.load(Ordering::SeqCst), 2);
         cancel.cancel();
         tokio::time::timeout(Duration::from_secs(1), upkeep)
@@ -716,10 +710,10 @@ mod tests {
         let cache = cache_for(&server, Duration::ZERO);
         cache.refresh().await.expect("first fetch");
         let after_first = server.request_count();
-        assert!(matches!(
+        std::assert_matches!(
             cache.key_for("key-a").await,
             Err(AuthError::Unavailable { .. })
-        ));
+        );
         assert_eq!(
             server.request_count(),
             after_first,

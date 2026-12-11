@@ -270,24 +270,24 @@ mod tests {
             "MTIzNDU2Nzg5MGFiY2RlZg==",
             "$QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
         );
-        assert!(matches!(
+        std::assert_matches!(
             hasher
                 .verify("any password".into(), Some(hostile.to_owned()))
                 .await,
             Err(LocalAdminError::InvalidCredentials)
-        ));
+        );
         // A plausible but non-production cost set is refused the same way.
         let other = concat!(
             "$argon2id$v=19$m=8192,t=2,p=1$",
             "MTIzNDU2Nzg5MGFiY2RlZg==",
             "$QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE="
         );
-        assert!(matches!(
+        std::assert_matches!(
             hasher
                 .verify("any password".into(), Some(other.to_owned()))
                 .await,
             Err(LocalAdminError::InvalidCredentials)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -302,12 +302,12 @@ mod tests {
             .try_acquire_owned()
             .expect("hold the running slot");
         let deadline = std::time::Instant::now();
-        assert!(matches!(
+        std::assert_matches!(
             hasher
                 .run_with_running_permit(deadline, |_permit| Ok(()))
                 .await,
             Err(LocalAdminError::Unavailable)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -327,20 +327,20 @@ mod tests {
             .try_acquire_owned()
             .expect("hold the only admission slot");
 
-        assert!(matches!(
+        std::assert_matches!(
             hasher
                 .verify("a sufficiently long passphrase".into(), Some(phc))
                 .await,
             Err(LocalAdminError::Unavailable)
-        ));
+        );
         // The dummy path for an unknown username is bounded by the same
         // deadline, so it cannot be used to spawn unbounded KDF work.
-        assert!(matches!(
+        std::assert_matches!(
             hasher
                 .verify("a sufficiently long passphrase".into(), None)
                 .await,
             Err(LocalAdminError::Unavailable)
-        ));
+        );
 
         drop(held);
         assert!(

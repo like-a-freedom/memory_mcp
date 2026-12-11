@@ -1833,9 +1833,8 @@ mod tests {
         let mut follower = Box::pin(pool.acquire_spec_with_limit(&tenant, 4));
         assert_pending_once(follower.as_mut()).await;
         harness.release_one();
-        let panicked = match leader.await {
-            Ok(_) => panic!("a panicking factory must fail the leader task"),
-            Err(error) => error,
+        let Err(panicked) = leader.await else {
+            panic!("a panicking factory must fail the leader task");
         };
         assert!(panicked.is_panic(), "the leader must report the panic");
         let followed = tokio::time::timeout(Duration::from_secs(1), follower)

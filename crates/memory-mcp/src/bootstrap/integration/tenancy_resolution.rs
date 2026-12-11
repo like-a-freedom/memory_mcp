@@ -215,44 +215,44 @@ mod tests {
     async fn a_ready_tenant_resolves_for_the_request_path() {
         let resolution = resolve_with(TenantStatus::Ready).await;
 
-        assert!(matches!(resolution, TenantResolution::Ready(_)));
+        std::assert_matches!(resolution, TenantResolution::Ready(_));
     }
 
     #[tokio::test]
     async fn a_reserved_tenant_resolves_as_reserved() {
         let resolution = resolve_with(TenantStatus::Reserved).await;
 
-        assert!(matches!(
+        std::assert_matches!(
             resolution,
             TenantResolution::Provisioning(TenantResolutionStatus::Reserved)
-        ));
+        );
     }
 
     #[tokio::test]
     async fn a_namespace_creating_tenant_resolves_as_namespace_creating() {
         let resolution = resolve_with(TenantStatus::NamespaceCreating).await;
 
-        assert!(matches!(
+        std::assert_matches!(
             resolution,
             TenantResolution::Provisioning(TenantResolutionStatus::NamespaceCreating)
-        ));
+        );
     }
 
     #[tokio::test]
     async fn a_migrating_tenant_resolves_as_migrating() {
         let resolution = resolve_with(TenantStatus::Migrating).await;
 
-        assert!(matches!(
+        std::assert_matches!(
             resolution,
             TenantResolution::Provisioning(TenantResolutionStatus::Migrating)
-        ));
+        );
     }
 
     #[tokio::test]
     async fn a_suspended_tenant_resolves_as_suspended() {
         let resolution = resolve_with(TenantStatus::Suspended).await;
 
-        assert!(matches!(resolution, TenantResolution::Suspended));
+        std::assert_matches!(resolution, TenantResolution::Suspended);
     }
 
     #[tokio::test]
@@ -295,10 +295,10 @@ mod tests {
 
         let observed = resolver.resolve_tenant("acc_missing").await;
 
-        assert!(matches!(
+        std::assert_matches!(
             observed.expect("resolution succeeds"),
             TenantResolution::NotFound
-        ));
+        );
     }
 
     #[tokio::test]
@@ -342,7 +342,7 @@ mod tests {
 
         let observed = resolver.resolve_tenant_for_maintenance("ten_missing").await;
 
-        assert!(matches!(observed, Err(MemoryError::NotFound(_))));
+        std::assert_matches!(observed, Err(MemoryError::NotFound(_)));
     }
 
     /// Resolve the account that owns a tenant in `status` on the request path.

@@ -1007,7 +1007,7 @@ mod tests {
             output[0].schema_ref,
             schema_ref(ClaimSchemaFamily::Attribute)
         );
-        assert!(matches!(&output[0].value, ClaimValue::Text(t) if t.as_str() == "180 cm"));
+        std::assert_matches!(&output[0].value, ClaimValue::Text(t) if t.as_str() == "180 cm");
         assert!(skips.is_empty());
     }
 
@@ -1131,7 +1131,7 @@ mod tests {
         schema.project(&input, &mut output, &mut skips).unwrap();
 
         assert_eq!(output.len(), 1);
-        assert!(matches!(&output[0].value, ClaimValue::Boolean(true)));
+        std::assert_matches!(&output[0].value, ClaimValue::Boolean(true));
     }
 
     // ── Key-value line parsing tests ──────────────────────────────────────────

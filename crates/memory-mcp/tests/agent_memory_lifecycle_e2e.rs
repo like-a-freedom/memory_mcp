@@ -127,8 +127,9 @@ async fn capture_ignored_event_creates_zero_durable_rows() {
         .expect("capture");
 
     let result = result.expect("lifecycle enabled");
-    assert!(
-        matches!(result, LifecycleCaptureResult::Ignored),
+    std::assert_matches!(
+        result,
+        LifecycleCaptureResult::Ignored,
         "status polling must be ignored with zero durable growth"
     );
 }
@@ -145,8 +146,9 @@ async fn capture_rejects_secret_like_content() {
         .expect("capture");
 
     let result = result.expect("lifecycle enabled");
-    assert!(
-        matches!(result, LifecycleCaptureResult::Rejected),
+    std::assert_matches!(
+        result,
+        LifecycleCaptureResult::Rejected,
         "secret-like content must be rejected"
     );
 }
@@ -305,10 +307,10 @@ async fn capture_and_recall_full_cycle() {
         .capture_lifecycle_event(&capture_event, &ctx)
         .await
         .expect("capture");
-    assert!(matches!(
+    std::assert_matches!(
         capture_result,
         Some(LifecycleCaptureResult::Accepted { .. })
-    ));
+    );
 
     // 2. Recall at a later session start for the same task.
     let recall_event = recall_event("task:full-cycle");
@@ -318,8 +320,9 @@ async fn capture_and_recall_full_cycle() {
         .expect("recall");
 
     let result = recall_result.expect("lifecycle enabled");
-    assert!(
-        matches!(result, LifecycleRecallResult::Recalled { .. }),
+    std::assert_matches!(
+        result,
+        LifecycleRecallResult::Recalled { .. },
         "first recall must perform"
     );
 }
@@ -423,8 +426,8 @@ async fn lifecycle_cli_rejects_legacy_scope_and_project_payloads() {
             },
         )
         .await;
-        assert!(
-            matches!(capture, Err(MemoryError::Validation(message)) if message.contains(legacy_field))
+        std::assert_matches!(
+            capture, Err(MemoryError::Validation(message)) if message.contains(legacy_field)
         );
 
         let recall = lifecycle_recall::run(
@@ -435,8 +438,8 @@ async fn lifecycle_cli_rejects_legacy_scope_and_project_payloads() {
             },
         )
         .await;
-        assert!(
-            matches!(recall, Err(MemoryError::Validation(message)) if message.contains(legacy_field))
+        std::assert_matches!(
+            recall, Err(MemoryError::Validation(message)) if message.contains(legacy_field)
         );
     }
 }

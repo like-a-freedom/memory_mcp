@@ -219,11 +219,11 @@ pub async fn run_reembed_mode(
 
     memory_service.shutdown_lifecycle_background_workers().await;
 
-    (outcome.exit_code() == 0).ok_or_else(|| {
+    Ok((outcome.exit_code() == 0).ok_or_else(|| {
         Box::new(std::io::Error::other(format!(
             "reembed exited with status: {outcome:?}"
         )))
-    })
+    })?)
 }
 
 /// Prints a compact human-readable summary to stdout after reembed completes.
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn cli_serve_subcommand() {
         let cli = Cli::parse_from(["memory_mcp", "serve"]);
-        assert!(matches!(cli.command, Some(Command::Serve)));
+        std::assert_matches!(cli.command, Some(Command::Serve));
     }
 
     #[test]
@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn cli_reembed_subcommand() {
         let cli = Cli::parse_from(["memory_mcp", "reembed"]);
-        assert!(matches!(cli.command, Some(Command::Reembed(_))));
+        std::assert_matches!(cli.command, Some(Command::Reembed(_)));
     }
 
     #[test]
@@ -342,13 +342,13 @@ mod tests {
             "--t-ref",
             "2026-06-30T10:00:00Z",
         ]);
-        assert!(matches!(cli.command, Some(Command::Ingest(_))));
+        std::assert_matches!(cli.command, Some(Command::Ingest(_)));
     }
 
     #[test]
     fn cli_extract_subcommand() {
         let cli = Cli::parse_from(["memory_mcp", "extract", "--episode-id", "ep:1"]);
-        assert!(matches!(cli.command, Some(Command::Extract(_))));
+        std::assert_matches!(cli.command, Some(Command::Extract(_)));
     }
 
     #[test]
@@ -363,7 +363,7 @@ mod tests {
             "--aliases",
             "Ali",
         ]);
-        assert!(matches!(cli.command, Some(Command::Resolve(_))));
+        std::assert_matches!(cli.command, Some(Command::Resolve(_)));
     }
 
     #[test]
@@ -378,7 +378,7 @@ mod tests {
             "--t-invalid",
             "2026-06-30T00:00:00Z",
         ]);
-        assert!(matches!(cli.command, Some(Command::Invalidate(_))));
+        std::assert_matches!(cli.command, Some(Command::Invalidate(_)));
     }
 
     #[test]
@@ -389,7 +389,7 @@ mod tests {
             "--context-items",
             r#"[{"fact_id":"f:1"}]"#,
         ]);
-        assert!(matches!(cli.command, Some(Command::Explain(_))));
+        std::assert_matches!(cli.command, Some(Command::Explain(_)));
     }
 
     #[test]
@@ -421,7 +421,7 @@ mod tests {
             "--context",
             "{\"origin\":{\"kind\":\"lifecycle_adapter\",\"adapter_id\":\"claude_code\",\"adapter_version\":\"1\",\"host_event\":\"post_tool_result\"}}",
         ]);
-        assert!(matches!(cli.command, Some(Command::LifecycleCapture(_))));
+        std::assert_matches!(cli.command, Some(Command::LifecycleCapture(_)));
     }
 
     #[test]
@@ -434,7 +434,7 @@ mod tests {
             "--context",
             "{\"origin\":{\"kind\":\"lifecycle_adapter\",\"adapter_id\":\"claude_code\",\"adapter_version\":\"1\",\"host_event\":\"session_start\"}}",
         ]);
-        assert!(matches!(cli.command, Some(Command::LifecycleRecall(_))));
+        std::assert_matches!(cli.command, Some(Command::LifecycleRecall(_)));
     }
 
     #[test]

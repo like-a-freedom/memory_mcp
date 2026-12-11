@@ -117,7 +117,9 @@ async fn a_refused_caller_never_reaches_retrieval() {
         .await
         .expect_err("a refused caller cannot recall");
 
-    assert!(matches!(&error, MemoryError::Validation(message) if message == "rate limit exceeded"));
+    std::assert_matches!(
+        &error, MemoryError::Validation(message) if message == "rate limit exceeded"
+    );
     assert!(
         port.recalls().is_empty(),
         "the retrieval pipeline must not run for a rate-limited caller"
@@ -156,7 +158,7 @@ async fn a_retrieval_failure_propagates_to_the_caller() {
     let error = recall_context(&Failing, &AllowAll, &command("who is ada"))
         .await
         .expect_err("a storage failure surfaces");
-    assert!(matches!(&error, MemoryError::Storage(_)));
+    std::assert_matches!(&error, MemoryError::Storage(_));
 }
 
 #[tokio::test]

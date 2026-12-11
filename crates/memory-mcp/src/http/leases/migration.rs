@@ -1287,8 +1287,9 @@ mod tests {
             no_faults(),
         )
         .await;
-        assert!(
-            matches!(result, Err(MemoryError::Unavailable(_))),
+        std::assert_matches!(
+            result,
+            Err(MemoryError::Unavailable(_)),
             "expected Unavailable for out-of-range schema, got: {result:?}"
         );
         // The tenant must remain in its original status;

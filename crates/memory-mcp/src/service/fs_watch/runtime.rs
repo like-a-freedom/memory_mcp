@@ -188,9 +188,8 @@ async fn discover_path(store: &InboxRevisionStoreClient, inbox: &Path, path: &Pa
         inbox: inbox.to_path_buf(),
     };
     let cancel = CancellationToken::new();
-    let outcome = match prepare_candidate(&config, path, None, &cancel).await {
-        Ok(outcome) => outcome,
-        Err(_) => return false,
+    let Ok(outcome) = prepare_candidate(&config, path, None, &cancel).await else {
+        return false;
     };
     let prepared = match outcome {
         CandidateOutcome::Ready(prepared) => prepared,
@@ -255,15 +254,13 @@ async fn run_startup_scan(
         if stop_discovery.is_cancelled() {
             return;
         }
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(_) => continue,
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            let file_type = match entry.file_type() {
-                Ok(file_type) => file_type,
-                Err(_) => continue,
+            let Ok(file_type) = entry.file_type() else {
+                continue;
             };
             if file_type.is_dir() {
                 if !file_type.is_symlink() {
@@ -546,16 +543,11 @@ impl FsWatchRuntime {
         let watcher_handle = self.watcher_handle;
         let scanner_handle = self.scanner_handle;
         let mut processor = self.processor;
-        let processor_handle = match processor.handle.take() {
-            Some(handle) => handle,
-            // The processor task is always spawned by `start`; a missing handle
-            // means shutdown raced construction and there is nothing to await.
-            None => {
-                return FsWatchShutdownOutcome {
-                    waited_secs: 0,
-                    lease_released: true,
-                };
-            }
+        let Some(processor_handle) = processor.handle.take() else {
+            return FsWatchShutdownOutcome {
+                waited_secs: 0,
+                lease_released: true,
+            };
         };
         let db_client = self.db_client;
         let namespace = self.namespace;

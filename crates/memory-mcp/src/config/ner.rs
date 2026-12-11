@@ -400,12 +400,12 @@ mod tests {
     fn empty_env_selects_lightweight_anno() {
         with_ner_env(&[], || {
             let config = NerConfig::from_env().expect("default config");
-            assert!(matches!(
+            std::assert_matches!(
                 config.extractor,
                 NerExtractorConfig::Anno {
                     max_input_bytes: DEFAULT_ANNO_MAX_INPUT_BYTES
                 }
-            ));
+            );
         });
     }
 
@@ -429,7 +429,7 @@ mod tests {
     fn unknown_selector_is_rejected() {
         with_ner_env(&[("NER_EXTRACTOR", Some("other/model"))], || {
             let err = NerConfig::from_env().expect_err("unknown selector must fail");
-            assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+            std::assert_matches!(err, MemoryError::ConfigInvalid(_));
         });
     }
 
@@ -457,10 +457,7 @@ mod tests {
     #[test]
     fn removed_variable_fails_even_when_empty() {
         with_ner_env(&[("NER_PROVIDER", Some(""))], || {
-            assert!(matches!(
-                NerConfig::from_env(),
-                Err(MemoryError::ConfigInvalid(_))
-            ));
+            std::assert_matches!(NerConfig::from_env(), Err(MemoryError::ConfigInvalid(_)));
         });
     }
 
@@ -475,7 +472,7 @@ mod tests {
                 || {
                     let err = NerConfig::from_env()
                         .expect_err("gliner settings must be rejected for anno/regex");
-                    assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+                    std::assert_matches!(err, MemoryError::ConfigInvalid(_));
                 },
             );
         }
@@ -491,7 +488,7 @@ mod tests {
             || {
                 let err =
                     NerConfig::from_env().expect_err("gliner batch size irrelevant for anno-onnx");
-                assert!(matches!(err, MemoryError::ConfigInvalid(_)));
+                std::assert_matches!(err, MemoryError::ConfigInvalid(_));
             },
         );
     }
@@ -522,10 +519,7 @@ mod tests {
                     ("NER_THRESHOLD", Some(raw)),
                 ],
                 || {
-                    assert!(matches!(
-                        NerConfig::from_env(),
-                        Err(MemoryError::ConfigInvalid(_))
-                    ));
+                    std::assert_matches!(NerConfig::from_env(), Err(MemoryError::ConfigInvalid(_)));
                 },
             );
         }
@@ -561,10 +555,7 @@ mod tests {
                     (var, Some("0")),
                 ],
                 || {
-                    assert!(matches!(
-                        NerConfig::from_env(),
-                        Err(MemoryError::ConfigInvalid(_))
-                    ));
+                    std::assert_matches!(NerConfig::from_env(), Err(MemoryError::ConfigInvalid(_)));
                 },
             );
         }
@@ -631,10 +622,7 @@ mod tests {
                 ("GLINER_DEVICE", Some("coreml")),
             ],
             || {
-                assert!(matches!(
-                    NerConfig::from_env(),
-                    Err(MemoryError::ConfigInvalid(_))
-                ));
+                std::assert_matches!(NerConfig::from_env(), Err(MemoryError::ConfigInvalid(_)));
             },
         );
     }

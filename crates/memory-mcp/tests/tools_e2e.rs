@@ -550,10 +550,10 @@ fn test_mcp_extract_task_lifecycle_over_stdio() {
         &cancellable_id,
         cancellable_poll_interval_ms,
     );
-    assert!(matches!(
+    std::assert_matches!(
         cancelled_status["result"]["status"].as_str(),
         Some("completed" | "failed" | "cancelled")
-    ));
+    );
     assert_eq!(
         cancelled_status["result"]["createdAt"],
         cancellable_created_at
@@ -706,12 +706,11 @@ async fn test_mcp_ingest_validation_error() {
         "t_ref": "2026-01-10T00:00:00Z"
     });
 
-    let err = match mcp
+    let Err(err) = mcp
         .ingest(Parameters(serde_json::from_value(ingest_params).unwrap()))
         .await
-    {
-        Ok(_) => panic!("expected ingest to fail validation"),
-        Err(err) => err,
+    else {
+        panic!("expected ingest to fail validation");
     };
     let message = err.to_string();
     assert!(message.contains("source_type"));
@@ -728,12 +727,11 @@ async fn test_mcp_extract_no_input_returns_invalid_params_error() {
         "text": null
     });
 
-    let err = match mcp
+    let Err(err) = mcp
         .extract(Parameters(serde_json::from_value(extract_params).unwrap()))
         .await
-    {
-        Ok(_) => panic!("expected extract to reject empty input"),
-        Err(err) => err,
+    else {
+        panic!("expected extract to reject empty input");
     };
 
     let message = err.to_string();
@@ -748,7 +746,7 @@ async fn test_mcp_extract_rejects_ambiguous_episode_and_content_input() {
     let service = common::make_service().await;
     let mcp = MemoryMcp::new(service);
 
-    let err = match mcp
+    let Err(err) = mcp
         .extract(Parameters(
             serde_json::from_value(serde_json::json!({
                 "episode_id": "episode:abc123",
@@ -757,9 +755,8 @@ async fn test_mcp_extract_rejects_ambiguous_episode_and_content_input() {
             .unwrap(),
         ))
         .await
-    {
-        Ok(_) => panic!("expected extract to reject ambiguous inputs"),
-        Err(err) => err,
+    else {
+        panic!("expected extract to reject ambiguous inputs");
     };
 
     let message = err.to_string();
@@ -779,12 +776,11 @@ async fn test_mcp_explain_rejects_legacy_object_aliases() {
     ])
     .unwrap();
     let explain_params = serde_json::json!({"context_items": context_items});
-    let err = match mcp
+    let Err(err) = mcp
         .explain(Parameters(serde_json::from_value(explain_params).unwrap()))
         .await
-    {
-        Ok(_) => panic!("expected explain to reject legacy aliases"),
-        Err(err) => err,
+    else {
+        panic!("expected explain to reject legacy aliases");
     };
 
     let message = err.to_string();
@@ -970,15 +966,14 @@ async fn extract_with_bare_hex_episode_id_returns_validation_error_not_not_found
     // 3. Call extract with the bare hex. Pre-fix: misleading "Episode not found".
     //    Post-fix: a clear Validation error that names the expected form.
     let extract_params = serde_json::json!({ "episode_id": bare_hex });
-    let err = match mcp
+    let Err(err) = mcp
         .extract(Parameters(serde_json::from_value(extract_params).unwrap()))
         .await
-    {
-        Ok(_) => panic!(
+    else {
+        panic!(
             "extract with bare hex must fail validation; got Ok. \
              The bug regression is back: bare hex '{bare_hex}' should be rejected."
-        ),
-        Err(err) => err,
+        );
     };
     let message = err.to_string();
     assert!(
@@ -1029,14 +1024,13 @@ async fn extract_with_a_foreign_table_prefix_names_the_expected_kind() {
 
     // The wrong-kind id: a real prefix, but the wrong table.
     let wrong_kind = format!("fact:{bare_hex}");
-    let err = match mcp
+    let Err(err) = mcp
         .extract(Parameters(
             serde_json::from_value(serde_json::json!({ "episode_id": &wrong_kind })).unwrap(),
         ))
         .await
-    {
-        Ok(_) => panic!("extract with a fact: id must fail validation; got Ok"),
-        Err(err) => err,
+    else {
+        panic!("extract with a fact: id must fail validation; got Ok");
     };
     let message = err.to_string();
 

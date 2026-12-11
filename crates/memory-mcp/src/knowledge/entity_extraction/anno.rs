@@ -570,11 +570,11 @@ mod tests {
             .await
             .expect_err("input over the explicit limit must be refused");
 
-        assert!(matches!(
+        std::assert_matches!(
             &error,
             MemoryError::Validation(message)
                 if message == "entity extraction input too large: provider=anno actual_bytes=9 max_bytes=8"
-        ));
+        );
         assert!(!error.to_string().contains(input));
     }
 
@@ -597,11 +597,11 @@ mod tests {
             .await
             .expect_err("five two-byte characters exceed an eight-byte limit");
 
-        assert!(matches!(
+        std::assert_matches!(
             error,
             MemoryError::Validation(message)
                 if message == "entity extraction input too large: provider=anno actual_bytes=10 max_bytes=8"
-        ));
+        );
     }
 
     #[tokio::test]
@@ -614,11 +614,11 @@ mod tests {
             .await
             .expect_err("oversized whitespace must be refused before empty-input handling");
 
-        assert!(matches!(
+        std::assert_matches!(
             error,
             MemoryError::Validation(message)
                 if message == "entity extraction input too large: provider=anno actual_bytes=9 max_bytes=8"
-        ));
+        );
     }
 
     #[tokio::test]
@@ -632,11 +632,11 @@ mod tests {
             .await
             .expect_err("labels path must enforce the extractor input limit");
 
-        assert!(matches!(
+        std::assert_matches!(
             error,
             MemoryError::Validation(message)
                 if message == "entity extraction input too large: provider=anno actual_bytes=9 max_bytes=8"
-        ));
+        );
     }
 
     #[tokio::test]

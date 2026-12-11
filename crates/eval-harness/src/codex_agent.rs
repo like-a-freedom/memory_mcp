@@ -1239,12 +1239,9 @@ impl Drop for TemporaryInputFilesGuard {
 fn stream_stdout(mut stdout: impl Read, sender: mpsc::SyncSender<StdoutMessage>, started: Instant) {
     let mut chunk = [0_u8; STDOUT_CHUNK_BYTES];
     loop {
-        let count = match stdout.read(&mut chunk) {
-            Ok(count) => count,
-            Err(_) => {
-                let _ = sender.send(StdoutMessage::Error);
-                return;
-            }
+        let Ok(count) = stdout.read(&mut chunk) else {
+            let _ = sender.send(StdoutMessage::Error);
+            return;
         };
         if count == 0 {
             let _ = sender.send(StdoutMessage::Eof(elapsed_millis(started)));
@@ -3042,7 +3039,7 @@ mod tests {
         assert!(
             arguments
                 .array_windows::<2>()
-                .any(|pair| pair == ["--sandbox", "read-only"])
+                .any(|pair| *pair == ["--sandbox", "read-only"])
         );
         assert!(!arguments.iter().any(|arg| arg == "--approve-for-me"));
         assert!(joined.contains(

@@ -284,7 +284,7 @@ fn remote_evidence_reports_unsupported_persisted_schema() {
     .expect("future schema fixture writes");
 
     let error = read(&path).expect_err("unsupported schema is invalid");
-    assert!(matches!(error, eval_harness::perf::PerfError::Schema(_)));
+    std::assert_matches!(error, eval_harness::perf::PerfError::Schema(_));
 }
 
 #[test]

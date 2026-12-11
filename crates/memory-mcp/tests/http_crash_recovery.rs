@@ -517,8 +517,9 @@ async fn outbox_recovery_after_first_mutation_transient() {
     .expect("mutation");
     let first =
         commit_tenant_mutation_with_event(&bound, mutation, event, &fault_injector_dyn).await;
-    assert!(
-        matches!(first, Err(MemoryError::Transient(_))),
+    std::assert_matches!(
+        first,
+        Err(MemoryError::Transient(_)),
         "first commit must return a transient, got: {first:?}"
     );
     let event2 = TenantChangeEvent {
@@ -786,8 +787,9 @@ async fn run_task_recovery(registry: RegistryHandle, name: &str, fault: FaultPoi
         extractor.clone(),
     )
     .await;
-    assert!(
-        matches!(first, Err(MemoryError::Transient(_))),
+    std::assert_matches!(
+        first,
+        Err(MemoryError::Transient(_)),
         "{name}: first call must return Transient, got {first:?}"
     );
     // For the `TaskClaimed` fault the task is left in

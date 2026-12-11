@@ -468,8 +468,9 @@ async fn an_unparseable_parameter_set_fails_the_tick() {
     )
     .await;
 
-    assert!(
-        matches!(observed, Err(MemoryError::Validation(_))),
+    std::assert_matches!(
+        observed,
+        Err(MemoryError::Validation(_)),
         "durable parameters that no longer decode are a server-side fault"
     );
 }
@@ -879,8 +880,9 @@ async fn renewing_a_superseded_lease_conflicts_and_leaves_the_row_untouched() {
         )
         .await;
 
-    assert!(
-        matches!(observed, Err(MemoryError::Conflict(_))),
+    std::assert_matches!(
+        observed,
+        Err(MemoryError::Conflict(_)),
         "a superseded lease must not be able to renew itself: {observed:?}"
     );
     let after = h

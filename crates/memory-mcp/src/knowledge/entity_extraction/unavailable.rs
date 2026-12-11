@@ -159,7 +159,7 @@ mod tests {
             .extract_candidates("Alice from Acme")
             .await
             .expect_err("must fail");
-        assert!(matches!(err, MemoryError::ModelNotReady(_)));
+        std::assert_matches!(err, MemoryError::ModelNotReady(_));
     }
 
     #[tokio::test]
@@ -170,7 +170,7 @@ mod tests {
             .extract_candidates_with_labels("Alice", &["fictional".into()])
             .await
             .expect_err("custom labels must also fail");
-        assert!(matches!(err, MemoryError::ModelNotReady(_)));
+        std::assert_matches!(err, MemoryError::ModelNotReady(_));
     }
 
     #[tokio::test]
@@ -182,6 +182,6 @@ mod tests {
             .extract_candidates_with_labels("Alice", &[])
             .await
             .expect_err("empty custom labels must also fail");
-        assert!(matches!(err, MemoryError::ModelNotReady(_)));
+        std::assert_matches!(err, MemoryError::ModelNotReady(_));
     }
 }

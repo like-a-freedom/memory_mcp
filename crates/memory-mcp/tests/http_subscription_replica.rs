@@ -97,7 +97,7 @@ async fn filter_validation_rejects_non_resource_fields() {
         .build();
     let err = ValidatedSubscriptionFilter::for_tenant("tenant_a", &unsupported)
         .expect_err("non-resource filter must be rejected");
-    assert!(matches!(err, memory_mcp::error::MemoryError::Validation(_)));
+    std::assert_matches!(err, memory_mcp::error::MemoryError::Validation(_));
 }
 
 #[tokio::test]
@@ -239,7 +239,7 @@ async fn authorization_expiry_rejects_live_session_filter() {
         .validate_filter(&filter)
         .await
         .expect_err("concrete session without a live row must be rejected");
-    assert!(matches!(err, memory_mcp::error::MemoryError::Auth(_)));
+    std::assert_matches!(err, memory_mcp::error::MemoryError::Auth(_));
 }
 
 #[tokio::test]
@@ -252,7 +252,7 @@ async fn cross_tenant_subscription_is_rejected() {
         h.writer.next_batch(0, &wrong).await.expect_err(
             "filter for another tenant must be rejected before any data leaves the store",
         );
-    assert!(matches!(err, memory_mcp::error::MemoryError::Auth(_)));
+    std::assert_matches!(err, memory_mcp::error::MemoryError::Auth(_));
 }
 
 #[tokio::test]

@@ -337,8 +337,9 @@ mod reconcile_tests {
             &stale,
         )
         .await;
-        assert!(
-            matches!(res, Err(MemoryError::Conflict(_))),
+        std::assert_matches!(
+            res,
+            Err(MemoryError::Conflict(_)),
             "stale generation must be rejected"
         );
     }

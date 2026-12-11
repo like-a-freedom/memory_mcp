@@ -17,25 +17,22 @@ use crate::memory::capabilities::deps::ExtractDeps;
 /// If the limit is reached, the task is skipped with a warning log
 /// (best-effort backpressure).
 pub(crate) fn spawn_triple_extraction(service: &ExtractDeps, fact_id: &str, content: &str) {
-    let permit = match service
+    let Ok(permit) = service
         .triple_extraction_semaphore
         .clone()
         .try_acquire_owned()
-    {
-        Ok(permit) => permit,
-        Err(_) => {
-            service.logger.log(
-                std::collections::HashMap::from([
-                    (
-                        "op".to_string(),
-                        json!("triple_extraction.skipped_concurrency_limit"),
-                    ),
-                    ("fact_id".to_string(), json!(fact_id)),
-                ]),
-                LogLevel::Warn,
-            );
-            return;
-        }
+    else {
+        service.logger.log(
+            std::collections::HashMap::from([
+                (
+                    "op".to_string(),
+                    json!("triple_extraction.skipped_concurrency_limit"),
+                ),
+                ("fact_id".to_string(), json!(fact_id)),
+            ]),
+            LogLevel::Warn,
+        );
+        return;
     };
 
     let extractor = service.triple_extractor.clone();
