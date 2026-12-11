@@ -319,4 +319,3 @@ class IntentReplayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(report['historical_strict_correct'], 1)
             self.assertTrue(report['accounting']['cohort']['complete'])
             self.assertEqual(report['full_history_activation'], 'NOT_ACTIVATED')
-

@@ -149,12 +149,9 @@ Required workspace clippy completed with zero warnings, and Cargo format and
 tracked diff whitespace checks passed. The lightweight Python suites were
 rerun after the model clients finished; their final output is retained.
 
-The [receipt bundle](../../evals/results/memory-quality-next-stage-2026-12-09/)
-contains old-attempt replay and hash-bound primary review, profile registration,
-both source captures, raw MCP receipts, model/engine preflight, new frozen
-workflow registrations, production admission and native temporal receipts.
-The source score uses the existing grader. Descriptive timing is available in
-the raw score; no end-to-end speedup or population accuracy is inferred.
+The raw receipt bundle was removed during repository cleanup. The source score
+used the existing grader. The results above do not establish end-to-end speedup
+or population accuracy.
 
 ## Subsequent alias-binding follow-up
 

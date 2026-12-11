@@ -72,12 +72,9 @@ snapshot and comparable configurations/windows. Independent-benefit C2 remains
 **NO_GO**. See the [stage closure](MEMORY_QUALITY_STAGE_CLOSURE_2026-12-09.md)
 for the missing inputs and prior attempts.
 
-The [repair receipts](../../evals/results/alias-binding-repair-2026-12-09/)
-contain the public checks, intended-profile capture and independent review. The
-[native diagnostic](../../evals/results/codex-native-workflow-v3-2026-12-09/)
-contains frozen plans, registration, all raw trials, replay audit and the
-hash-bound primary review. The [preceding diagnostic](CODEX_NATIVE_WORKFLOW_2026-12-09.md)
-is retained separately.
+The earlier raw repair receipts and native diagnostic were removed during
+repository cleanup. The [preceding diagnostic](CODEX_NATIVE_WORKFLOW_2026-12-09.md)
+and the later recovery evidence remain available.
 
 After model cleanup, the workflow/admission suite passed 101 tests and the
 source grader passed 11. The eval-harness suite passed 1002 tests with 28
