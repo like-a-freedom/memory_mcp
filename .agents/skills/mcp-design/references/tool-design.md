@@ -3,6 +3,8 @@
 ## Discoverability and names
 
 - Map representative user requests to tool candidates. Keep independent capabilities separate when their permissions, ownership, or discovery needs differ; group a deterministic sequence when doing so reduces calls without hiding needed choices.
+- Prefer typed discrete tools over a server-side code-execution or generic `call_tool` proxy. Putting code execution inside an MCP server forces nested escaping on Codemode hosts, prevents inner code from calling other servers, and weakens per-tool host approval. Use a stateful code tool only to wrap a widely known SDK for interactive sessions on hosts without harness-side code execution, when a sandbox enforces the security boundary.
+- Do not wrap recurring local batch work in MCP when a CLI or standalone script lets humans inspect, version, and replay the procedure without per-step inference.
 - Use specific verb–object names and a consistent vocabulary. Avoid synonyms that conceal meaningful differences. Check the MCP naming rules for the negotiated specification revision.
 - Choose prefixes based on how target hosts expose and aggregate tools. Avoid redundant prefixes when the host namespaces them; retain disambiguating prefixes when hosts flatten names or users already depend on them. Measure tool selection instead of assuming one naming convention fits every client.
 - A public rename can break clients, stored operation identities, audit records, and alerts. Inventory consumers and persisted identifiers; plan aliases or migration when needed. Keep idempotency identities stable across renames.
@@ -17,11 +19,14 @@
 ## Results and errors
 
 - Return the data needed for the next decision, with status, provenance, pagination, or guidance where useful. Follow the negotiated MCP result and error contract, particularly for task handles. Preserve existing response compatibility.
+- Return `structuredContent` backed by an `outputSchema` for tools whose outputs clients filter, aggregate, or pass to later calls. Programmatic and Codemode hosts consume JSON directly; prose-only replies force fragile text parsing.
+- Keep response shapes identical across empty, small, and maximum-size results. Agents often probe a few items to inspect the schema before running a batch script; switching fields or format by result size to save tokens breaks the batch script.
 - Make guidance specific to the returned result and refer only to available actions. Explain partial results and continuation semantics. Do not advertise unpopulated fields; when historical data is legitimately absent, distinguish unknown from empty according to the documented contract.
 - Give numeric results the denominator, time range, or freshness needed to interpret them. Do not add unrelated metadata to every result.
 
-## Writes and latency
+## Writes, concurrency, and latency
 
 - When offering preview and apply, perform the same relevant validation and conflict checks. Revalidate on apply because state may change after preview; bind approvals to the proposed action where needed.
 - For retryable writes with possible duplicate effects, use a stable idempotency key or equivalent guarantee. Document scope, retention, replay behavior, and conflicting reuse. Do not derive durable operation identity solely from a public tool name.
+- Design read and query tools for concurrent fan-out from programmatic hosts (for example, `Promise.all` or `Promise.allSettled`). Return clear per-call `isError` failures, avoid shared mutable session state across concurrent calls, and document rate or concurrency limits.
 - Measure representative and worst realistic inputs against the target client's deadline. Inspect query plans when needed; choose indexes for actual predicates and workloads rather than prescribing one database strategy. Log timing and bounded, non-sensitive metadata.
