@@ -719,45 +719,59 @@ fn install_with_addr(addr: SocketAddr) -> Result<(), MemoryError> {
 pub(crate) mod tests {
     use super::*;
 
-    /// Run `body` under the shared recorder lock and return what it produced.
-    ///
-    /// One recorder, one lock. `metrics::set_global_recorder` succeeds once per
-    /// process, so six tests each installing their own returned nothing on
-    /// every run but one, and which one won was a race. Taking the lock across
-    /// the body also stops two tests interleaving their metrics into one
-    /// exposition and reading each other's series.
-    ///
-    /// Generic in what the body returns so a test can take a reading on each
-    /// side of the work it does, which is what makes a counter assertion exact
-    /// without depending on what sibling tests have already recorded.
+    thread_local! {
+        static TEST_HANDLE: std::cell::RefCell<Option<metrics_exporter_prometheus::PrometheusHandle>> = const { std::cell::RefCell::new(None) };
+    }
+
+    /// Run on the current-thread test runtime with a recorder isolated from
+    /// unrelated tests that write to the process-global recorder.
     pub(crate) async fn exposed<F, Fut, T>(body: F) -> T
     where
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = T>,
     {
-        static LOCK: std::sync::OnceLock<
-            tokio::sync::Mutex<metrics_exporter_prometheus::PrometheusHandle>,
-        > = std::sync::OnceLock::new();
-        let handle = shared_test_handle().expect("prometheus enabled");
-        let lock = LOCK.get_or_init(|| tokio::sync::Mutex::new(handle));
-        let _guard = lock.lock().await;
-        body().await
+        let recorder = metrics_exporter_prometheus::PrometheusBuilder::new()
+            .set_bucket_duration(SUMMARY_BUCKET_DURATION)
+            .expect("SUMMARY_BUCKET_DURATION is non-zero")
+            .set_bucket_count(summary_buckets())
+            .build_recorder();
+        TEST_HANDLE.with(|handle| *handle.borrow_mut() = Some(recorder.handle()));
+        let _guard = metrics::set_default_local_recorder(&recorder);
+        describe_metrics();
+        record_build_info();
+        let result = body().await;
+        TEST_HANDLE.with(|handle| *handle.borrow_mut() = None);
+        result
     }
 
-    /// The exposition as it stands. Read it *inside* [`exposed`] when the test
-    /// also writes to the recorder — outside the lock, a sibling test can move
-    /// a counter between the two readings.
+    /// Read the isolated recorder installed by [`exposed`].
     pub(crate) fn render() -> String {
-        shared_test_handle().expect("prometheus enabled").render()
+        TEST_HANDLE.with(|handle| handle.borrow().as_ref().expect("inside exposed").render())
+    }
+
+    #[tokio::test]
+    async fn exposed_metrics_are_isolated_from_other_threads() {
+        shared_test_handle().expect("prometheus enabled");
+        let exposition = exposed(|| async {
+            metrics::gauge!("test_isolated_recorder_value").set(1.0);
+            std::thread::spawn(|| metrics::gauge!("test_isolated_recorder_value").set(2.0))
+                .join()
+                .expect("metric writer completes");
+            render()
+        })
+        .await;
+        assert_eq!(
+            sample_bare(&exposition, "test_isolated_recorder_value"),
+            Some(1.0)
+        );
     }
 
     /// The value of one labelled series, by metric name and the labels it must
     /// carry.
     ///
-    /// Filtering by the labels is not optional. The recorder is process-global, so
-    /// `memory_http_requests_total` carries a series per method-and-outcome
-    /// combination; taking the first match returns whichever one another test
-    /// happened to record first, and an assertion against it is a coin flip. The
+    /// Filtering by the labels is not optional. A recorder can carry a series
+    /// per method-and-outcome combination, so the first match need not be the
+    /// requested one. The
     /// metric name is also matched on a boundary — `foo` must not match `foo_bar` —
     /// so a sibling name cannot be read by accident.
     /// The value of a series that carries no labels at all.
@@ -963,9 +977,7 @@ pub(crate) mod tests {
     #[tokio::test]
     #[cfg(feature = "prometheus")]
     async fn operation_metrics_emit_expected_families() {
-        // Through `exposed`, so this holds the same lock as every other metric
-        // test. Reading the shared recorder directly while another test writes to
-        // it is a race, and the operation counts below would drift.
+        // The isolated recorder keeps concurrent operations from changing counts.
         let output = exposed(|| async {
             let mut metrics = OperationMetrics::new("ingest");
             metrics.record_result("episodes", 2);
@@ -1052,9 +1064,8 @@ pub(crate) mod tests {
     ///
     /// An empty store has never learned anything, which reads as absent —
     /// never as a zero that would claim knowledge landed at the epoch. The
-    /// shared recorder outlives any one test, so this asserts the restore is
-    /// a no-op (before and after readings agree) rather than absence, which
-    /// a sibling test's stamp would break.
+    /// The before-and-after readings must agree: a no-op must not create a
+    /// timestamp or change an existing one.
     #[tokio::test]
     async fn restoring_without_knowledge_leaves_the_clock_alone() {
         let (before, after) = exposed(|| async {
@@ -1777,7 +1788,7 @@ pub(crate) mod tests {
     #[tokio::test]
     #[cfg(feature = "prometheus")]
     async fn the_exposition_identifies_the_build_it_came_from() {
-        let exposition = render();
+        let exposition = shared_test_handle().expect("prometheus enabled").render();
 
         assert!(
             exposition.contains(&format!("# HELP {METRIC_BUILD_INFO} ")),
@@ -2039,10 +2050,7 @@ pub(crate) mod tests {
     #[tokio::test]
     #[cfg(feature = "prometheus")]
     async fn an_operation_that_returns_early_is_recorded_as_an_error() {
-        // Through `exposed`, so this takes the same lock as every other metric
-        // test. Writing to the shared recorder directly and then reading the
-        // counter as `1` is a race: another test's operation lands in the same
-        // exposition, and this failed on roughly one run in three.
+        // The isolated recorder makes the exact count independent of other tests.
         let exposition = exposed(|| async {
             // No `success()` call: this is what an early return looks like.
             let metrics = OperationMetrics::new("resolve");
