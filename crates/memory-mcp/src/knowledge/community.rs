@@ -85,8 +85,9 @@ pub(crate) fn parse_community_record(value: &Value) -> Option<CommunityRecord> {
     let member_entities = map
         .get("member_entities")
         .and_then(unwrap_array_value)
-        .map(|values| normalize_member_entities(values.iter().filter_map(string_from_value)))
-        .unwrap_or_default();
+        .map_or_default(|values| {
+            normalize_member_entities(values.iter().filter_map(string_from_value))
+        });
     let updated_at = map
         .get("updated_at")
         .and_then(string_from_value)

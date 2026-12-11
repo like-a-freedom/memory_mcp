@@ -182,8 +182,7 @@ async fn local_only_bootstraps_and_discloses_the_local_door() {
     let body = json_of(response).await;
     let methods: Vec<&str> = body["methods"]
         .as_array()
-        .map(|items| items.iter().filter_map(|item| item.as_str()).collect())
-        .unwrap_or_default();
+        .map_or_default(|items| items.iter().filter_map(|item| item.as_str()).collect());
     assert_eq!(
         methods,
         Shape::Local.expected_methods(),
@@ -210,8 +209,7 @@ async fn each_auth_shape_discloses_exactly_the_methods_it_enabled() {
         let body = json_of(response).await;
         let methods: Vec<&str> = body["methods"]
             .as_array()
-            .map(|items| items.iter().filter_map(|item| item.as_str()).collect())
-            .unwrap_or_default();
+            .map_or_default(|items| items.iter().filter_map(|item| item.as_str()).collect());
         assert_eq!(
             methods,
             shape.expected_methods(),

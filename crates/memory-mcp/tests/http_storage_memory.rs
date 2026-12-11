@@ -104,9 +104,7 @@ fn valid_run() -> Value {
 }
 
 fn seeded_rewrite_fact_ids() -> Vec<String> {
-    (0..205)
-        .map(|index| format!("fact:storage_memory_{index:04}"))
-        .collect::<Vec<_>>()
+    Vec::from_fn(205, |index| format!("fact:storage_memory_{index:04}"))
 }
 
 fn valid_complete_rewrite_evidence() -> Value {
@@ -345,28 +343,24 @@ fn retrieval_plateau_evidence(first_rss_kib: u64, last_rss_kib: u64) -> (Value, 
     run["case"]["workload"] = json!("wake_up");
     run["process"]["measurement_finished_ms"] = json!(60_000);
 
-    let requests = (0..120)
-        .map(|index| {
-            let phase = if index < 20 { "warmup" } else { "measured" };
-            let request_id = if index < 20 {
-                format!("warmup-{index}")
-            } else {
-                format!("lookup-{}", index - 20)
-            };
-            let started_ms = index * 100;
-            json!({
-                "request_id": request_id,
-                "outcome": "success",
-                "category": null,
-                "phase": phase,
-                "started_ms": started_ms,
-                "finished_ms": started_ms + 10
-            })
+    let requests = Vec::from_fn(120, |index| {
+        let phase = if index < 20 { "warmup" } else { "measured" };
+        let request_id = if index < 20 {
+            format!("warmup-{index}")
+        } else {
+            format!("lookup-{}", index - 20)
+        };
+        let started_ms = index * 100;
+        json!({
+            "request_id": request_id,
+            "outcome": "success",
+            "category": null,
+            "phase": phase,
+            "started_ms": started_ms,
+            "finished_ms": started_ms + 10
         })
-        .collect::<Vec<_>>();
-    let measured_ids = (0..100)
-        .map(|index| format!("lookup-{index}"))
-        .collect::<Vec<_>>();
+    });
+    let measured_ids = Vec::from_fn(100, |index| format!("lookup-{index}"));
     run["requests"] = json!(requests);
     run["db_reads"]["events"] = json!(
         measured_ids
@@ -492,16 +486,12 @@ fn cache_hits_do_not_close_miss_gate() {
     let mut run = valid_run();
     run["case"]["scenario"] = json!("retrieval_misses");
     run["case"]["workload"] = json!("lexical_fallback");
-    run["db_reads"]["events"] = json!(
-        (0..100)
-            .map(|index| json!({
-                "request_id": format!("lookup-{index}"),
-                "foreground": true,
-                "statement_kind": "SELECT",
-                "cache_hit": true
-            }))
-            .collect::<Vec<_>>()
-    );
+    run["db_reads"]["events"] = json!(Vec::from_fn(100, |index| json!({
+        "request_id": format!("lookup-{index}"),
+        "foreground": true,
+        "statement_kind": "SELECT",
+        "cache_hit": true
+    })));
 
     assert_rejected(run, VALID_SAMPLES, "cache-miss");
 }
@@ -651,26 +641,22 @@ fn cold_decay_rejects_a_partial_derived_claim_close() {
 fn concurrent_maintenance_requires_two_tenants_and_overlapping_requests() {
     let mut run = valid_run();
     run["case"]["scenario"] = json!("concurrent_maintenance");
-    run["requests"] = json!(
-        (0..8)
-            .map(|index| {
-                let tenant = if index < 4 { "tenant-a" } else { "tenant-b" };
-                let start = if index < 4 {
-                    index * 10
-                } else {
-                    100 + index * 10
-                };
-                json!({
-                    "request_id": format!("maintenance-{index}"),
-                    "outcome": "success",
-                    "category": null,
-                    "tenant_id": tenant,
-                    "started_ms": start,
-                    "finished_ms": start + 5
-                })
-            })
-            .collect::<Vec<_>>()
-    );
+    run["requests"] = json!(Vec::from_fn(8, |index| {
+        let tenant = if index < 4 { "tenant-a" } else { "tenant-b" };
+        let start = if index < 4 {
+            index * 10
+        } else {
+            100 + index * 10
+        };
+        json!({
+            "request_id": format!("maintenance-{index}"),
+            "outcome": "success",
+            "category": null,
+            "tenant_id": tenant,
+            "started_ms": start,
+            "finished_ms": start + 5
+        })
+    }));
 
     assert_rejected(run, VALID_SAMPLES, "concurrency");
 }
@@ -680,25 +666,21 @@ fn concurrent_maintenance_accepts_eight_successful_overlapping_requests_across_t
     let mut run = valid_run();
     run["case"]["scenario"] = json!("concurrent_maintenance");
     run["maintenance"] = json!({ "started_ms": 10, "finished_ms": 20 });
-    run["requests"] = json!(
-        (0..8)
-            .map(|index| {
-                let tenant = if index % 2 == 0 {
-                    "tenant-a"
-                } else {
-                    "tenant-b"
-                };
-                json!({
-                    "request_id": format!("maintenance-{index}"),
-                    "outcome": "success",
-                    "category": null,
-                    "tenant_id": tenant,
-                    "started_ms": index,
-                    "finished_ms": 100 + index
-                })
-            })
-            .collect::<Vec<_>>()
-    );
+    run["requests"] = json!(Vec::from_fn(8, |index| {
+        let tenant = if index % 2 == 0 {
+            "tenant-a"
+        } else {
+            "tenant-b"
+        };
+        json!({
+            "request_id": format!("maintenance-{index}"),
+            "outcome": "success",
+            "category": null,
+            "tenant_id": tenant,
+            "started_ms": index,
+            "finished_ms": 100 + index
+        })
+    }));
     let directory = write_evidence(&run, VALID_SAMPLES);
 
     let report = validate_http_memory_evidence(directory.path())
@@ -711,18 +693,14 @@ fn concurrent_maintenance_accepts_eight_successful_overlapping_requests_across_t
 fn concurrent_maintenance_rejects_missing_maintenance_interval_evidence() {
     let mut run = valid_run();
     run["case"]["scenario"] = json!("concurrent_maintenance");
-    run["requests"] = json!(
-        (0..8)
-            .map(|index| json!({
-                "request_id": format!("maintenance-{index}"),
-                "outcome": "success",
-                "category": null,
-                "tenant_id": if index % 2 == 0 { "tenant-a" } else { "tenant-b" },
-                "started_ms": index,
-                "finished_ms": 100 + index
-            }))
-            .collect::<Vec<_>>()
-    );
+    run["requests"] = json!(Vec::from_fn(8, |index| json!({
+        "request_id": format!("maintenance-{index}"),
+        "outcome": "success",
+        "category": null,
+        "tenant_id": if index % 2 == 0 { "tenant-a" } else { "tenant-b" },
+        "started_ms": index,
+        "finished_ms": 100 + index
+    })));
     let directory = write_evidence(&run, VALID_SAMPLES);
 
     let error = validate_http_memory_evidence(directory.path())
@@ -736,18 +714,14 @@ fn concurrent_maintenance_rejects_maintenance_outside_the_shared_request_window(
     let mut run = valid_run();
     run["case"]["scenario"] = json!("concurrent_maintenance");
     run["maintenance"] = json!({ "started_ms": 200, "finished_ms": 250 });
-    run["requests"] = json!(
-        (0..8)
-            .map(|index| json!({
-                "request_id": format!("maintenance-{index}"),
-                "outcome": "success",
-                "category": null,
-                "tenant_id": if index % 2 == 0 { "tenant-a" } else { "tenant-b" },
-                "started_ms": index,
-                "finished_ms": 100 + index
-            }))
-            .collect::<Vec<_>>()
-    );
+    run["requests"] = json!(Vec::from_fn(8, |index| json!({
+        "request_id": format!("maintenance-{index}"),
+        "outcome": "success",
+        "category": null,
+        "tenant_id": if index % 2 == 0 { "tenant-a" } else { "tenant-b" },
+        "started_ms": index,
+        "finished_ms": 100 + index
+    })));
 
     assert_rejected(run, VALID_SAMPLES, "concurrency");
 }
@@ -1531,25 +1505,17 @@ fn dashboard_workload_requires_http_composition() {
     run["image"]["app_features"] = json!(["mcp-apps", "fs-watch"]);
     run["process"]["binary_name"] = json!("memory_mcp");
     run["process"]["transport"] = json!("stdio_mcp");
-    run["requests"] = json!(
-        (0..100)
-            .map(|index| json!({
-                "request_id": format!("dashboard-{index}"),
-                "outcome": "success",
-                "category": null
-            }))
-            .collect::<Vec<_>>()
-    );
-    run["db_reads"]["events"] = json!(
-        (0..100)
-            .map(|index| json!({
-                "request_id": format!("dashboard-{index}"),
-                "foreground": true,
-                "statement_kind": "SELECT",
-                "cache_hit": false
-            }))
-            .collect::<Vec<_>>()
-    );
+    run["requests"] = json!(Vec::from_fn(100, |index| json!({
+        "request_id": format!("dashboard-{index}"),
+        "outcome": "success",
+        "category": null
+    })));
+    run["db_reads"]["events"] = json!(Vec::from_fn(100, |index| json!({
+        "request_id": format!("dashboard-{index}"),
+        "foreground": true,
+        "statement_kind": "SELECT",
+        "cache_hit": false
+    })));
 
     assert_rejected(run, VALID_SAMPLES, "manifest");
 }

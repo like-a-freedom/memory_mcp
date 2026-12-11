@@ -763,7 +763,10 @@ mod tests {
             let count = stream.read(&mut chunk).await.expect("read request");
             assert_ne!(count, 0, "request connection closed early");
             bytes.extend_from_slice(&chunk[..count]);
-            if let Some(index) = bytes.windows(4).position(|window| window == b"\r\n\r\n") {
+            if let Some(index) = bytes
+                .array_windows::<4>()
+                .position(|window| window == b"\r\n\r\n")
+            {
                 break index + 4;
             }
         };

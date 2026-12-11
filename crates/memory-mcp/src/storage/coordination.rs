@@ -41,13 +41,13 @@ pub(crate) async fn release(
             namespace,
         )
         .await?;
-    if rows.as_array().is_some_and(|rows| rows.len() == 1) {
-        Ok(())
-    } else {
-        Err(MemoryError::Unavailable(
-            "database coordination lock ownership changed; manual recovery is required".into(),
-        ))
-    }
+    rows.as_array()
+        .is_some_and(|rows| rows.len() == 1)
+        .ok_or_else(|| {
+            MemoryError::Unavailable(
+                "database coordination lock ownership changed; manual recovery is required".into(),
+            )
+        })
 }
 
 pub(crate) async fn recover(db: &dyn DbClient, namespace: &str) -> Result<(), MemoryError> {

@@ -196,9 +196,7 @@ async fn sse_response_carries_cache_control_no_cache() {
         .get("cache-control")
         .and_then(|v| v.to_str().ok());
     assert!(
-        cache_control
-            .map(|v| v.contains("no-cache"))
-            .unwrap_or(false),
+        cache_control.is_some_and(|v| v.contains("no-cache")),
         "SSE response must carry Cache-Control: no-cache"
     );
 }
@@ -328,7 +326,7 @@ async fn http_proxy_streaming_proxy_gate() {
         "X-Accel-Buffering: no must survive the proxy hop"
     );
     assert!(
-        cache.map(|v| v.contains("no-cache")).unwrap_or(false),
+        cache.is_some_and(|v| v.contains("no-cache")),
         "Cache-Control: no-cache must survive the proxy hop"
     );
     // The MCP method header echo (used for tracing) must also

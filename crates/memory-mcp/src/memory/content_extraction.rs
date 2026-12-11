@@ -145,10 +145,7 @@ async fn fetch_operator_url_content_for_resolved_url(
     let host = url
         .host_str()
         .ok_or_else(|| MemoryError::Validation("operator import URL has no host".into()))?;
-    let resolve_host = host
-        .strip_prefix('[')
-        .and_then(|host| host.strip_suffix(']'))
-        .unwrap_or(host);
+    let resolve_host = host.strip_circumfix('[', ']').unwrap_or(host);
     let client = reqwest::Client::builder()
         // A proxy resolves the target independently and would bypass our
         // validated, pinned destination addresses.
@@ -253,10 +250,7 @@ async fn validate_remote_url(
         .ok_or_else(|| MemoryError::Validation("operator import URL has no port".into()))?;
     // URL serialization retains brackets around IPv6 literals; socket IP
     // parsing expects the address without those URI delimiters.
-    let address_host = host
-        .strip_prefix('[')
-        .and_then(|host| host.strip_suffix(']'))
-        .unwrap_or(host);
+    let address_host = host.strip_circumfix('[', ']').unwrap_or(host);
     let addresses = if let Ok(ip) = address_host.parse::<IpAddr>() {
         vec![std::net::SocketAddr::new(ip, port)]
     } else {

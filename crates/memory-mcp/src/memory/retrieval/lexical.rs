@@ -35,7 +35,7 @@ pub(crate) async fn select_fact_records_for_query(
     service: &crate::memory::retrieval::RetrievalContext,
     params: FactQueryParams<'_>,
 ) -> Result<LexicalQueryResult, MemoryError> {
-    let query_terms = params.query_opt.map(search_query_terms).unwrap_or_default();
+    let query_terms = params.query_opt.map_or_default(search_query_terms);
     let candidate_limit = lexical_candidate_limit(params.limit);
 
     let initial = service
@@ -254,7 +254,7 @@ fn build_lexical_fallback_queries(query_terms: &[String]) -> Vec<String> {
 fn standalone_temporal_fallback_terms(query_terms: &[String]) -> HashSet<&str> {
     let mut terms = HashSet::new();
 
-    for window in query_terms.windows(3) {
+    for window in query_terms.array_windows::<3>() {
         let date = window.join(" ");
         if ["%B %d %Y", "%d %B %Y", "%Y %m %d"]
             .iter()
@@ -264,7 +264,7 @@ fn standalone_temporal_fallback_terms(query_terms: &[String]) -> HashSet<&str> {
         }
     }
 
-    for window in query_terms.windows(2) {
+    for window in query_terms.array_windows::<2>() {
         let [left, right] = window else {
             continue;
         };
@@ -845,14 +845,12 @@ fn lexical_ngram_overlap_for_terms(
     // of repeated source occurrences, exactly as membership in the old set did.
     let mut remaining = HashMap::new();
     for window in query_terms.windows(width) {
-        let key: [&str; 3] =
-            std::array::from_fn(|n| window.get(n).map(String::as_str).unwrap_or_default());
+        let key: [&str; 3] = std::array::from_fn(|n| window.get(n).map_or_default(String::as_str));
         *remaining.entry(key).or_default() += 1;
     }
     let mut score = 0;
     for window in content_terms.windows(width) {
-        let key: [&str; 3] =
-            std::array::from_fn(|n| window.get(n).map(AsRef::as_ref).unwrap_or_default());
+        let key: [&str; 3] = std::array::from_fn(|n| window.get(n).map_or_default(AsRef::as_ref));
         score += remaining.remove(&key).unwrap_or(0);
         if remaining.is_empty() {
             break;
@@ -1088,12 +1086,12 @@ mod tests {
         fn score(terms: &[String], query: &[String]) -> usize {
             let unigram = query.iter().filter(|term| terms.contains(term)).count();
             let bigram = query
-                .windows(2)
-                .filter(|q| terms.windows(2).any(|c| c == *q))
+                .array_windows::<2>()
+                .filter(|q| terms.array_windows::<2>().any(|c| c == *q))
                 .count();
             let trigram = query
-                .windows(3)
-                .filter(|q| terms.windows(3).any(|c| c == *q))
+                .array_windows::<3>()
+                .filter(|q| terms.array_windows::<3>().any(|c| c == *q))
                 .count();
             unigram + 2 * bigram + 3 * trigram
         }

@@ -766,21 +766,15 @@ fn state_path(account_id: &str, action: ClientStateAction) -> String {
 /// Takes only the status: a `204 No Content` has nothing to decode, so this
 /// helper cannot accidentally hand an empty body to a JSON parser.
 pub fn accept_no_content(status: u16) -> Result<(), AdminApiError> {
-    if (200..300).contains(&status) {
-        Ok(())
-    } else {
-        Err(AdminApiError::from_response(status, ""))
-    }
+    (200..300)
+        .contains(&status)
+        .ok_or_else(|| AdminApiError::from_response(status, ""))
 }
 
 /// Require one exact success status.
 ///
 pub fn accept_status(status: u16, expected: u16) -> Result<(), AdminApiError> {
-    if status == expected {
-        Ok(())
-    } else {
-        Err(AdminApiError::unexpected_status(status))
-    }
+    (status == expected).ok_or_else(|| AdminApiError::unexpected_status(status))
 }
 
 /// Decode a successful JSON response body.

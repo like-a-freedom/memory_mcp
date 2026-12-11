@@ -172,12 +172,12 @@ fn validate_evidence(evidence: &RemoteEvidence, side: &str) -> Result<(), PerfEr
                 || entry.quality_case_ids.iter().any(|id| id.trim().is_empty())
                 || entry
                     .quality_case_ids
-                    .windows(2)
+                    .array_windows::<2>()
                     .any(|pair| pair[0] >= pair[1])
         })
         || evidence
             .scenario_manifest
-            .windows(2)
+            .array_windows::<2>()
             .any(|pair| pair[0].scenario_id >= pair[1].scenario_id)
     {
         return invalid(format!(

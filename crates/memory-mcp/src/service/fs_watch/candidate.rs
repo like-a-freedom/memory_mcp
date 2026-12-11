@@ -117,8 +117,7 @@ fn normalized_relative_path(inbox: &Path, path: &Path) -> Result<String, MemoryE
 /// Returns `true` when the candidate's symlink metadata is a symlink.
 pub fn is_symlink(path: &Path) -> bool {
     path.symlink_metadata()
-        .map(|metadata| metadata.file_type().is_symlink())
-        .unwrap_or(false)
+        .is_some_and(|metadata| metadata.file_type().is_symlink())
 }
 
 /// Prepares a stable candidate for ingestion.

@@ -139,9 +139,7 @@ impl DbClient for ReembedBatchObserverDb {
                             .and_then(|map| map.get("quote"))
                             .and_then(Value::as_str)
                             .map(str::to_owned),
-                        columns: object
-                            .map(|map| map.keys().cloned().collect())
-                            .unwrap_or_default(),
+                        columns: object.map_or_default(|map| map.keys().cloned().collect()),
                     }
                 })
                 .collect();

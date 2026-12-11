@@ -353,9 +353,7 @@ pub(super) fn detect_query_flags(
     query_terms: &[String],
     cutoff: DateTime<Utc>,
 ) -> QueryFlags {
-    let normalized = raw_query_opt
-        .map(crate::shared::search::normalize_text)
-        .unwrap_or_default();
+    let normalized = raw_query_opt.map_or_default(crate::shared::search::normalize_text);
     let has_temporal_focus =
         raw_query_opt.is_some_and(|query| infer_temporal_window(query, cutoff).is_some());
     let has_timeline_hint = query_terms

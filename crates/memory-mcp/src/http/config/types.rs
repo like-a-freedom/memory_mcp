@@ -778,8 +778,7 @@ impl HttpConfig {
     pub fn browser_auth_methods(&self) -> Vec<BrowserAuthMethod> {
         self.browser_auth
             .as_ref()
-            .map(BrowserAuthMethods::enabled)
-            .unwrap_or_default()
+            .map_or_default(BrowserAuthMethods::enabled)
     }
 }
 

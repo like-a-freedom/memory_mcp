@@ -1031,7 +1031,6 @@ fn validate_snapshot_retry_diagnostic(
             && diagnostic.snapshot_cutoff_matches.is_none()
             && diagnostic.legacy_temporal_selector_matches.is_none()
             && diagnostic.preserved_selector_matches.is_none())
-        .then_some(())
         .ok_or_else(invalid);
     }
     if diagnostic.assessment == Assessment::NotRegistered {
@@ -2206,13 +2205,12 @@ impl PairedEvaluationReport {
                 )
             })?;
         let expected = evaluate_promotion(&self.comparison, criteria)?;
-        if self.promotion != expected {
-            return Err(EvalError::InvalidInput(
+        (self.promotion == expected).ok_or_else(|| {
+            EvalError::InvalidInput(
                 "paired report decision does not reproduce from its comparison and frozen plan"
                     .into(),
-            ));
-        }
-        Ok(())
+            )
+        })
     }
 }
 

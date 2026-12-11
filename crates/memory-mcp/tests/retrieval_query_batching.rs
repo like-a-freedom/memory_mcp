@@ -364,9 +364,7 @@ async fn episode_term_batches_are_limited_to_eight_groups_per_rpc() {
 async fn source_fact_reads_keep_independent_limits_in_batches_of_eight() {
     let memory = common::TestMemory::new(false).await;
     let now = Utc::now();
-    let episode_ids = (0..10)
-        .map(|index| format!("episode:source-batch-{index}"))
-        .collect::<Vec<_>>();
+    let episode_ids = Vec::from_fn(10, |index| format!("episode:source-batch-{index}"));
     for episode_id in &episode_ids {
         for fact_index in 0..3 {
             memory

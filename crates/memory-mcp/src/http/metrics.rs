@@ -208,11 +208,7 @@ pub async fn prometheus(
     [(axum::http::header::HeaderName, &'static str); 1],
     String,
 ) {
-    let body = state
-        .metrics_handle
-        .as_ref()
-        .map(|h| h.render())
-        .unwrap_or_default();
+    let body = state.metrics_handle.as_ref().map_or_default(|h| h.render());
     (
         axum::http::StatusCode::OK,
         [(

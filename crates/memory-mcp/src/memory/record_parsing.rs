@@ -43,14 +43,13 @@ pub fn episode_from_record(record: &serde_json::Map<String, Value>) -> Option<Ep
         policy_tags: record
             .get("policy_tags")
             .and_then(unwrap_array_value)
-            .map(|values| {
+            .map_or_default(|values| {
                 values
                     .iter()
                     .filter_map(json_string)
                     .map(String::from)
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
         source_lineage: record
             .get("source_lineage")
             .and_then(json_string)

@@ -130,12 +130,11 @@ impl PublicSyntheticTrace {
     }
 
     fn validate_schema<M: MemoryToolSession>(&self, memory: &M) -> Result<(), EvalError> {
-        if hash(memory.tool_schemas())? != self.identity.tool_schema_sha256 {
-            return Err(EvalError::InvalidInput(
+        (hash(memory.tool_schemas())? == self.identity.tool_schema_sha256).ok_or_else(|| {
+            EvalError::InvalidInput(
                 "synthetic trace tool schema differs from active product".into(),
-            ));
-        }
-        Ok(())
+            )
+        })
     }
 
     /// Execute the actual recorded arguments. Caller supplies an isolated product session.

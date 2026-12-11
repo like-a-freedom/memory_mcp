@@ -430,9 +430,7 @@ mod tests {
         )
         .expect("setup service");
 
-        let seed_ids: Vec<_> = (0..33)
-            .map(|index| format!("entity:seed_{index:02}"))
-            .collect();
+        let seed_ids: Vec<_> = Vec::from_fn(33, |index| format!("entity:seed_{index:02}"));
         for (entity_id, name) in seed_ids
             .iter()
             .map(|id| (id.as_str(), id.as_str()))

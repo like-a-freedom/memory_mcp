@@ -99,8 +99,7 @@ pub async fn ensure_model_cached_with_files(
                     match tokio::fs::copy(&downloaded_path, &target_path).await {
                         Ok(_) => {
                             let bytes = std::fs::metadata(&target_path)
-                                .map(|metadata| metadata.len())
-                                .unwrap_or_default();
+                                .map_or_default(|metadata| metadata.len());
                             log_message(
                                 logger,
                                 LogLevel::Info,

@@ -272,8 +272,7 @@ fn log_preflight_observation(
         PREFLIGHT_LOG_RATE_LIMITER.get_or_init(|| Mutex::new(PreflightLogRateLimiter::new()));
     let should_log = limiter
         .lock()
-        .map(|mut limiter| limiter.allow_at(slot, Instant::now()))
-        .unwrap_or(false);
+        .is_some_and(|mut limiter| limiter.allow_at(slot, Instant::now()));
     if should_log {
         emit_preflight_log(kind, observation, request_id);
     }

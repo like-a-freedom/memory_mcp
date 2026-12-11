@@ -235,7 +235,7 @@ pub(super) async fn persist_extraction_projection(
     // timestamp, and extractor selector, so each extraction run appends a
     // distinct row. The Active Namespace is process-bound and never part of
     // the projection identity.
-    let episode_key = episode_id.strip_prefix("episode:").unwrap_or(episode_id);
+    let episode_key = episode_id.trim_prefix("episode:");
     let projection_suffix = crate::shared::ids::hash_prefix(&format!(
         "{episode_id}|{}|{}",
         crate::shared::temporal::normalize_dt(ingested_at),

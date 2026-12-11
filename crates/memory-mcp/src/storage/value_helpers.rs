@@ -128,14 +128,13 @@ pub fn i64_field(map: &serde_json::Map<String, Value>, key: &str, default: i64) 
 pub fn str_array_field(map: &serde_json::Map<String, Value>, key: &str) -> Vec<String> {
     map.get(key)
         .and_then(unwrap_array_value)
-        .map(|values| {
+        .map_or_default(|values| {
             values
                 .iter()
                 .filter_map(json_string)
                 .map(String::from)
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Build a compact JSON representation of an edge record.

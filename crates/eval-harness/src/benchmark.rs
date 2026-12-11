@@ -17,9 +17,7 @@ impl NerBenchmarkFixture {
         Self {
             single_window: "Alice Smith from Acme Corp presented the quarterly revenue report showing $5.2M in ARR."
                 .into(),
-            multi_window: (0..10)
-                .map(|i| format!("Window {i}: Alice Smith from Acme Corp reported revenue milestone {i}."))
-                .collect::<Vec<_>>()
+            multi_window: Vec::from_fn(10, |i| format!("Window {i}: Alice Smith from Acme Corp reported revenue milestone {i}."))
                 .join(". "),
         }
     }

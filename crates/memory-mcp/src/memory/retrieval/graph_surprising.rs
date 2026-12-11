@@ -323,8 +323,7 @@ mod tests {
                     }
                     let node_id = vars
                         .as_ref()
-                        .map(crate::shared::record::bound_node_id)
-                        .unwrap_or_default();
+                        .map_or_default(crate::shared::record::bound_node_id);
                     let next_edge = if let Some(idx) = node_id.strip_prefix("entity:") {
                         json!({
                             "in": format!("entity:{idx}"),

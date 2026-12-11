@@ -394,9 +394,7 @@ fn evenly_spaced_order(row_count: usize) -> Vec<usize> {
             step = 1;
         }
     }
-    (0..row_count)
-        .map(|ordinal| ordinal * step % row_count)
-        .collect()
+    Vec::from_fn(row_count, |ordinal| ordinal * step % row_count)
 }
 
 fn greatest_common_divisor(mut left: usize, mut right: usize) -> usize {

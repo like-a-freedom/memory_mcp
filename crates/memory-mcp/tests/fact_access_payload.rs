@@ -108,9 +108,7 @@ async fn access_write_does_not_return_the_large_source_afterimage() {
 async fn characterize_write(label: &str, body_repetitions: usize, key_count: usize) {
     let (_, db) = common::make_service_with_client().await;
     let content = "Cobalt source observation. ".repeat(body_repetitions);
-    let keys = (0..key_count)
-        .map(|n| format!("cobalt-dimension-{n}"))
-        .collect::<Vec<_>>();
+    let keys = Vec::from_fn(key_count, |n| format!("cobalt-dimension-{n}"));
     let key_bytes = keys.iter().map(String::len).sum::<usize>();
     let id = "fact:cost_probe";
     db.create(id, json!({"fact_id":id,"fact_type":"note","content":content,"quote":"Cobalt source observation.","source_episode":"episode:cost_probe","t_valid":"2026-01-01T00:00:00Z","t_ingested":"2026-01-01T00:00:00Z","confidence":0.9,"index_keys":keys,"entity_links":[],"scope":"org","policy_tags":[],"access_count":4,"provenance":{"source":"manual"}}), "org", &["t_valid","t_ingested"]).await.unwrap();
@@ -359,9 +357,7 @@ mod isolation_prototype {
     }
 
     async fn compare_key_count(db: &Arc<SurrealDbClient>, first_sql: &str, key_count: usize) {
-        let keys = (0..key_count)
-            .map(|n| format!("cobalt-dimension-{n}"))
-            .collect::<Vec<_>>();
+        let keys = Vec::from_fn(key_count, |n| format!("cobalt-dimension-{n}"));
         let legacy = format!("legacy_{key_count}");
         let isolated = format!("isolated_{key_count}");
         let cold = format!("first_{key_count}");

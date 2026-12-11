@@ -338,17 +338,14 @@ fn require_json_content_type(parts: &Parts) -> Result<(), Rejection> {
         .and_then(|value| value.to_str().ok());
     let is_json = value
         .and_then(|value| value.split(';').next())
-        .map(|media| media.trim().eq_ignore_ascii_case("application/json"))
-        .unwrap_or(false);
-    if is_json {
-        Ok(())
-    } else {
-        Err(Rejection::new(
+        .is_some_and(|media| media.trim().eq_ignore_ascii_case("application/json"));
+    is_json.ok_or_else(|| {
+        Rejection::new(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             "unsupported_media_type",
             "Content-Type must be application/json",
-        ))
-    }
+        )
+    })
 }
 
 /// Exact allowed `Origin` on every state-changing local request.

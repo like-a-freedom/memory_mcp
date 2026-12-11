@@ -701,12 +701,9 @@ pub(crate) async fn verify_schema_readiness(
             "schema readiness failed in namespace `{namespace}`: missing field `kind` on table `tenant_task`"
         )));
     };
-    if !optional_field_type_matches(kind, "string") {
-        return Err(MemoryError::Storage(format!(
-            "schema readiness failed in namespace `{namespace}`: field `kind` on table `tenant_task` has an incompatible definition"
-        )));
-    }
-    Ok(())
+    optional_field_type_matches(kind, "string").ok_or_else(|| MemoryError::Storage(format!(
+        "schema readiness failed in namespace `{namespace}`: field `kind` on table `tenant_task` has an incompatible definition"
+    )))
 }
 
 fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &'static str)] {
@@ -807,8 +804,7 @@ fn required_field_type_matches(definition: &Value, expected_type: &str) -> bool 
         return true;
     }
     expected_type
-        .strip_prefix("option<")
-        .and_then(|inner| inner.strip_suffix('>'))
+        .strip_circumfix("option<", '>')
         .is_some_and(|inner| {
             declared == format!("none|{inner}") || declared == format!("{inner}|none")
         })
@@ -1648,9 +1644,7 @@ fn validate_applied_migration_compatibility(
 }
 
 fn is_tolerable_initial_schema_error(message: &str) -> bool {
-    let details = message
-        .strip_prefix("SurrealDB query statement errors:\n")
-        .unwrap_or(message);
+    let details = message.trim_prefix("SurrealDB query statement errors:\n");
 
     !details.is_empty()
         && details.lines().all(|line| {

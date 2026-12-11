@@ -1291,7 +1291,7 @@ fn validate_sample_coverage<'a>(
     composition: &ProcessComposition,
 ) -> Result<Vec<&'a MemorySample>, String> {
     if samples
-        .windows(2)
+        .array_windows::<2>()
         .any(|pair| pair[0].elapsed_ms >= pair[1].elapsed_ms)
     {
         return Err(invalid(
@@ -1337,8 +1337,7 @@ fn validate_sample_coverage<'a>(
     }
     let steady_start = application_samples
         .last()
-        .map(|sample| sample.elapsed_ms.saturating_sub(process.steady_window_ms))
-        .unwrap_or_default();
+        .map_or_default(|sample| sample.elapsed_ms.saturating_sub(process.steady_window_ms));
     if application_samples
         .iter()
         .filter(|sample| sample.elapsed_ms >= steady_start)
@@ -1863,9 +1862,9 @@ fn validate_concurrent_maintenance(evidence: &Evidence) -> Result<(), String> {
 }
 
 fn validate_rewrite_evidence(case: &MemoryCase, rewrite: &RewriteEvidence) -> Result<(), String> {
-    let expected_fact_ids = (0..REQUIRED_REWRITE_FACTS)
-        .map(|index| format!("fact:storage_memory_{index:04}"))
-        .collect::<Vec<_>>();
+    let expected_fact_ids = Vec::from_fn(REQUIRED_REWRITE_FACTS, |index| {
+        format!("fact:storage_memory_{index:04}")
+    });
     let mut source_fact_ids = rewrite.source_fact_ids.clone();
     let mut final_fact_ids = rewrite.final_fact_ids.clone();
     source_fact_ids.sort_unstable();

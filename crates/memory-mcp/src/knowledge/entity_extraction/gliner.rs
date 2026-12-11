@@ -871,8 +871,7 @@ impl GlinerLoader {
 
         let runtime_config = if config_path
             .file_name()
-            .map(|name| name == "gliner_config.json")
-            .unwrap_or(false)
+            .is_some_and(|name| name == "gliner_config.json")
         {
             parse_gliner_runtime_config(
                 &config_str,

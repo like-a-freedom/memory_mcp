@@ -116,10 +116,7 @@ fn structured_summary_section_heading(line: &str) -> Option<StructuredSummarySec
 
     let (heading_body, has_markdown_heading) = strip_markdown_heading_marker(body);
     let has_trailing_colon = body.ends_with(':');
-    let heading = heading_body
-        .strip_suffix(':')
-        .unwrap_or(heading_body)
-        .trim();
+    let heading = heading_body.trim_suffix(':').trim();
     if heading.is_empty() {
         return None;
     }

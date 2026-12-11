@@ -394,9 +394,9 @@ mod tests {
         }
 
         fn with_case_count(id: &str, count: usize) -> Self {
-            let expected_ids: Vec<_> = (0..count)
-                .map(|index| EvalCaseId::parse(format!("case-{index}")).unwrap())
-                .collect();
+            let expected_ids: Vec<_> = Vec::from_fn(count, |index| {
+                EvalCaseId::parse(format!("case-{index}")).unwrap()
+            });
             let outcomes = (0..count)
                 .map(|index| {
                     EvalCaseOutcome::new(

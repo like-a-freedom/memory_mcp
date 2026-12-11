@@ -290,8 +290,7 @@ mod tests {
                     let incoming = sql.contains("WHERE out =");
                     let node_id = vars
                         .as_ref()
-                        .map(crate::shared::record::bound_node_id)
-                        .unwrap_or_default();
+                        .map_or_default(crate::shared::record::bound_node_id);
                     let mk = |from_id: &str, relation: &str, to_id: &str| {
                         json!({
                             "edge_id": format!("edge:{from_id}:{relation}:{to_id}"),

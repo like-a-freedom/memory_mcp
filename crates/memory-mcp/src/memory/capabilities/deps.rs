@@ -158,13 +158,12 @@ impl ExtractDeps {
             let aliases = map
                 .get("aliases")
                 .and_then(serde_json::Value::as_array)
-                .map(|arr| {
+                .map_or_default(|arr| {
                     arr.iter()
                         .filter_map(serde_json::Value::as_str)
                         .map(str::to_string)
                         .collect()
-                })
-                .unwrap_or_default();
+                });
             result.entry(entity_id).or_insert((canonical, aliases));
         }
         Ok(result)

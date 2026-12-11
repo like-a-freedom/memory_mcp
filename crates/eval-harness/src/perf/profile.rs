@@ -148,7 +148,7 @@ fn validate(profile: &PerfProfile) -> Result<(), PerfError> {
                 spec.id.as_str()
             )));
         }
-        if spec.scales.windows(2).any(|w| w[0] >= w[1]) {
+        if spec.scales.array_windows::<2>().any(|w| w[0] >= w[1]) {
             return Err(PerfError::Validation(format!(
                 "scenario {}: scales must be strictly increasing",
                 spec.id.as_str()

@@ -196,11 +196,7 @@ fn try_parse_sentences(content: &str) -> Option<Vec<StructuralAssertion>> {
 fn extract_is_sentence(text: &str) -> Option<(String, String, String)> {
     // Match: "the X is Y" or "X is Y"
     let text = text.trim();
-    let after_the = if let Some(t) = text.strip_prefix("the ") {
-        t
-    } else {
-        text
-    };
+    let after_the = text.trim_prefix("the ");
 
     if let Some(pos) = after_the.find(" is ") {
         let subject = after_the[..pos].trim().to_string();

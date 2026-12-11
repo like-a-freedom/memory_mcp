@@ -99,15 +99,13 @@ fn require_env(key: &str) -> Result<String, MemoryError> {
 /// A comma-separated list, empty when unset. Mirrors the server's own reader so
 /// the CLI and the server agree on what "configured" means.
 fn parse_csv_env(key: &str) -> Vec<String> {
-    std::env::var(key)
-        .map(|raw| {
-            raw.split(',')
-                .map(str::trim)
-                .filter(|entry| !entry.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default()
+    std::env::var(key).map_or_default(|raw| {
+        raw.split(',')
+            .map(str::trim)
+            .filter(|entry| !entry.is_empty())
+            .map(str::to_string)
+            .collect()
+    })
 }
 
 fn parse_hex_32_env(key: &str) -> Result<[u8; 32], MemoryError> {

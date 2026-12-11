@@ -302,9 +302,7 @@ async fn batch_graph_lookup_keeps_all_rows_across_the_32_seed_boundary() {
     )
     .await;
     let store = KnowledgeGraphStore::new(db.clone(), "org");
-    let seed_ids: Vec<_> = (0..33)
-        .map(|index| format!("entity:batch_seed_{index:02}"))
-        .collect();
+    let seed_ids: Vec<_> = Vec::from_fn(33, |index| format!("entity:batch_seed_{index:02}"));
     for (index, seed_id) in seed_ids.iter().enumerate() {
         common::seed_entity(
             &db,
@@ -425,9 +423,7 @@ async fn batch_graph_lookup_uses_endpoint_indexes_with_many_unrelated_edges() {
 #[tokio::test]
 async fn graph_batches_do_not_rescan_the_global_valid_time_bitmap() {
     let (_, db) = common::make_service_with_client().await;
-    let ids = (0..32)
-        .map(|n| format!("entity:sparse{n:03}"))
-        .collect::<Vec<_>>();
+    let ids = Vec::from_fn(32, |n| format!("entity:sparse{n:03}"));
     let (sql, vars) = build_select_edge_neighbors_for_entities_query(&ids, "2026-05-01T00:00:00Z");
     let outer = db
         .query(&format!("EXPLAIN {sql}"), Some(vars.clone()), "org")

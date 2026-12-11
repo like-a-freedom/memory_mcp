@@ -67,7 +67,7 @@ fn sampler_writes_json_lines_for_a_live_child() {
     assert!(samples.len() >= 2);
     assert!(
         samples
-            .windows(2)
+            .array_windows::<2>()
             .all(|pair| { pair[0]["elapsed_ms"].as_u64() < pair[1]["elapsed_ms"].as_u64() })
     );
     for sample in samples {

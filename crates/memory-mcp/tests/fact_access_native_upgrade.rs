@@ -97,7 +97,7 @@ fn file_hashes(root: &Path) -> io::Result<BTreeMap<PathBuf, String>> {
 }
 
 async fn rollback_keys(db: &SurrealDbClient, after: Option<&str>) -> Vec<String> {
-    let range = after.map_or("", |_| "WHERE id > type::record('fact_access', $after)");
+    let range = after.map_or_default(|_| "WHERE id > type::record('fact_access', $after)");
     let query = format!(
         "SELECT id, record::id(id) AS fact_key FROM fact_access {range} ORDER BY id LIMIT 128"
     );

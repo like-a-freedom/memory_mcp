@@ -90,8 +90,8 @@ fn bench_retrieval(c: &mut Criterion) {
 fn bench_metrics(c: &mut Criterion) {
     use std::num::NonZeroUsize;
 
-    let observations: Vec<eval_harness::metrics::RetrievalObservation> = (0..100)
-        .map(|i| eval_harness::metrics::RetrievalObservation {
+    let observations: Vec<eval_harness::metrics::RetrievalObservation> =
+        Vec::from_fn(100, |i| eval_harness::metrics::RetrievalObservation {
             relevant_ids: [format!("relevant-{i}")].into_iter().collect(),
             ranked_ids: (0..20)
                 .map(|j| {
@@ -102,8 +102,7 @@ fn bench_metrics(c: &mut Criterion) {
                     }
                 })
                 .collect(),
-        })
-        .collect();
+        });
 
     c.bench_function("retrieval_metrics_100_cases", |b| {
         b.iter(|| {

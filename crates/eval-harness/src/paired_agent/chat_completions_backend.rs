@@ -555,7 +555,7 @@ impl RecallRegistration {
                 || serde_json::to_vec(args)?.len() > 4096
                 || input
                     .expected_source_events
-                    .windows(2)
+                    .array_windows::<2>()
                     .any(|pair| pair[0] == pair[1])
             {
                 return Err(invalid());

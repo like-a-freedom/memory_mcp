@@ -160,13 +160,9 @@ impl TenantRuntimeSlot {
         // sender dropped without a value is the cancellation signal, so
         // conflating the two would report every completed attempt as abandoned.
         if let Some(sender) = self.completion.take() {
-            let _ = sender.send(Some(if succeeded {
-                Ok(())
-            } else {
-                Err(MemoryError::Unavailable(
-                    "tenant runtime activation failed".into(),
-                ))
-            }));
+            let _ = sender.send(Some(succeeded.ok_or_else(|| {
+                MemoryError::Unavailable("tenant runtime activation failed".into())
+            })));
         }
         true
     }

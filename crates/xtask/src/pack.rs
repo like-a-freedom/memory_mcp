@@ -130,8 +130,7 @@ pub fn package(build_dir: &Path, target: &str, dist: &Path) -> Result<Vec<PathBu
     for entry in &build_entries {
         let name = entry
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         if !LIBRARY_PATTERNS
             .iter()
             .any(|pattern| matches_pattern(&name, pattern))
@@ -178,8 +177,7 @@ pub fn package(build_dir: &Path, target: &str, dist: &Path) -> Result<Vec<PathBu
     for artifact in &artifacts {
         let name = artifact
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         let sidecar = artifact.with_file_name(format!("{name}.sha256"));
         write_sha256(artifact, &sidecar)?;
     }
@@ -277,8 +275,7 @@ fn zip_archive(bundle: &Path, destination: &Path) -> Result<PathBuf> {
         }
         let name = entry
             .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
+            .map_or_default(|name| name.to_string_lossy().into_owned());
         zip.start_file(name, options)
             .map_err(|error| PackError::Bundle(format!("{destination:?}: {error}")))?;
         let bytes = fs::read(&entry).map_err(|e| (entry.clone(), e))?;
@@ -446,9 +443,8 @@ fn run_capture(
 fn mcp_handshake(cli: &Path, env: &BTreeMap<String, String>) -> Result<()> {
     let inbox = env
         .get("MEMORY_INGESTION_INBOX")
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    if !inbox.as_os_str().is_empty() {
+        .map_or_default(PathBuf::from);
+    if !inbox.is_empty() {
         fs::create_dir_all(&inbox).map_err(|e| (inbox.clone(), e))?;
     }
 

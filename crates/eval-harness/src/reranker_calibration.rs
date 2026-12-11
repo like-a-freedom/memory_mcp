@@ -87,7 +87,7 @@ pub fn fit_threshold(scores: &[(f64, bool)]) -> Result<OperatingPoint, EvalError
     let mut best: Option<OperatingPoint> = None;
     let mut floors = Vec::with_capacity(boundaries.len());
     floors.push(boundaries[0]);
-    for interval in boundaries.windows(2) {
+    for interval in boundaries.array_windows::<2>() {
         // Half first to avoid overflow for finite scores of either sign.
         let middle = interval[0] / 2.0 + interval[1] / 2.0;
         floors.push(if middle > interval[0] && middle <= interval[1] {

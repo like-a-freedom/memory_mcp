@@ -433,7 +433,7 @@ pub(super) fn explicit_query_subject(query: &str) -> Option<String> {
         // question. Keep standalone acronyms and all-caps queries ambiguous.
         let allow_uppercase = clause.chars().any(char::is_lowercase)
             && tokens
-                .windows(2)
+                .array_windows::<2>()
                 .any(|pair| pair.iter().all(|token| is_uppercase_subject_word(token)));
         let inferred = inferred_subject_terms_in_clause(clause, allow_uppercase);
         let proper = |token: &str| is_subject_word(token, allow_uppercase);
@@ -1547,7 +1547,7 @@ pub(super) fn content_asserts_acquisition(content: &str) -> bool {
                 .iter()
                 .any(|term| ACQUISITION_EVIDENCE_TERMS.contains(&term.as_str()))
                 || has_newly_owned_property_assertion(sentence, &sentence_terms)
-                || raw_terms.windows(2).any(|pair| {
+                || raw_terms.array_windows::<2>().any(|pair| {
                     matches!(pair[0].as_str(), "get" | "gets" | "got")
                         && matches!(
                             pair[1].as_str(),
@@ -1568,7 +1568,7 @@ pub(super) fn content_asserts_acquisition(content: &str) -> bool {
                                 | "another"
                         )
                 })
-                || raw_terms.windows(3).any(|triple| {
+                || raw_terms.array_windows::<3>().any(|triple| {
                     matches!(triple[0].as_str(), "get" | "gets" | "got")
                         && matches!(
                             triple[1].as_str(),
@@ -2120,8 +2120,7 @@ fn candidate_conflicts_with_query_reference(query: &QueryEvidence, content: &str
     let scope_terms = query
         .scope_reference
         .as_deref()
-        .map(search_query_terms)
-        .unwrap_or_default()
+        .map_or_default(search_query_terms)
         .into_iter()
         .filter(|term| !matches!(term.as_str(), "project" | "projects"))
         .collect::<Vec<_>>();
@@ -2321,7 +2320,7 @@ fn parse_calendar_period(raw: &str) -> Option<CalendarPeriod> {
         .map(str::to_lowercase)
         .filter(|token| token != "and")
         .collect::<Vec<_>>();
-    for window in tokens.windows(3) {
+    for window in tokens.array_windows::<3>() {
         let (Some(first_month), Some(second_month), Ok(year)) = (
             super::temporal::month_number(&window[0]),
             super::temporal::month_number(&window[1]),
@@ -2602,7 +2601,7 @@ fn sentence_refers_to_calendar_period(
         return false;
     }
     let relative_week = relative_week_period(&tokens, reference_date);
-    let has_unresolved_relative_period = tokens.windows(2).any(|pair| {
+    let has_unresolved_relative_period = tokens.array_windows::<2>().any(|pair| {
         matches!(pair[0].as_str(), "last" | "next" | "this")
             && matches!(
                 pair[1].as_str(),
@@ -2623,7 +2622,7 @@ fn sentence_refers_to_calendar_period(
     });
     if has_unresolved_relative_period
         || (relative_week.is_none()
-            && tokens.windows(2).any(|pair| {
+            && tokens.array_windows::<2>().any(|pair| {
                 matches!(pair[0].as_str(), "last" | "next" | "this") && pair[1] == "week"
             }))
     {
@@ -2656,7 +2655,7 @@ fn relative_week_period(
     use chrono::Duration;
 
     let qualifiers = tokens
-        .windows(2)
+        .array_windows::<2>()
         .filter(|pair| matches!(pair[0].as_str(), "last" | "this" | "next") && pair[1] == "week")
         .map(|pair| pair[0].as_str())
         .collect::<Vec<_>>();

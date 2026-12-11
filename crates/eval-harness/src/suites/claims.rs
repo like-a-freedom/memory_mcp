@@ -345,23 +345,15 @@ fn matches_persisted_relation_by_lineage(
     let setup_facts = lineage.get(&expected.setup_source_id);
     let source_facts = lineage.get(&expected.source_id);
 
-    let forward = setup_facts
-        .map(|f| f.contains(&actual.left_fact_id))
-        .unwrap_or(false)
-        && source_facts
-            .map(|f| f.contains(&actual.right_fact_id))
-            .unwrap_or(false);
+    let forward = setup_facts.is_some_and(|f| f.contains(&actual.left_fact_id))
+        && source_facts.is_some_and(|f| f.contains(&actual.right_fact_id));
     if forward {
         return true;
     }
 
     // Persisted relations are explicitly unordered; accept the reversed pair.
-    setup_facts
-        .map(|f| f.contains(&actual.right_fact_id))
-        .unwrap_or(false)
-        && source_facts
-            .map(|f| f.contains(&actual.left_fact_id))
-            .unwrap_or(false)
+    setup_facts.is_some_and(|f| f.contains(&actual.right_fact_id))
+        && source_facts.is_some_and(|f| f.contains(&actual.left_fact_id))
 }
 
 fn matches_expected_relation_by_lineage(
@@ -372,23 +364,15 @@ fn matches_expected_relation_by_lineage(
     let setup_facts = lineage.get(&expected.setup_source_id);
     let source_facts = lineage.get(&expected.source_id);
 
-    let setup_matches = setup_facts
-        .map(|f| f.contains(&actual.conflicting_fact_id))
-        .unwrap_or(false);
-    let source_matches = source_facts
-        .map(|f| f.contains(&actual.new_fact_id))
-        .unwrap_or(false);
+    let setup_matches = setup_facts.is_some_and(|f| f.contains(&actual.conflicting_fact_id));
+    let source_matches = source_facts.is_some_and(|f| f.contains(&actual.new_fact_id));
 
     if setup_matches && source_matches {
         return true;
     }
 
-    let setup_matches_rev = setup_facts
-        .map(|f| f.contains(&actual.new_fact_id))
-        .unwrap_or(false);
-    let source_matches_rev = source_facts
-        .map(|f| f.contains(&actual.conflicting_fact_id))
-        .unwrap_or(false);
+    let setup_matches_rev = setup_facts.is_some_and(|f| f.contains(&actual.new_fact_id));
+    let source_matches_rev = source_facts.is_some_and(|f| f.contains(&actual.conflicting_fact_id));
 
     setup_matches_rev && source_matches_rev
 }

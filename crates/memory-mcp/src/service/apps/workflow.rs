@@ -78,13 +78,11 @@ impl AppCommand {
     pub fn parse(app: &str, input: AppCommandInput) -> Result<Self, MemoryError> {
         let action = input.action.as_str();
         let require_app = |expected: &str| {
-            if app == expected {
-                Ok(())
-            } else {
-                Err(MemoryError::Validation(format!(
+            (app == expected).ok_or_else(|| {
+                MemoryError::Validation(format!(
                     "{action} is only supported for {expected} sessions"
-                )))
-            }
+                ))
+            })
         };
         let require_items = || {
             if input.item_ids.is_empty() {

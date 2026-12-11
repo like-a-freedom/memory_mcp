@@ -58,8 +58,7 @@ where
     let rationale_detail = (params.fallback_rationale_fn)(params.query_opt, params.cutoff);
     let query_terms = params
         .query_opt
-        .map(crate::shared::search::search_query_terms)
-        .unwrap_or_default();
+        .map_or_default(crate::shared::search::search_query_terms);
 
     episodes
         .into_iter()

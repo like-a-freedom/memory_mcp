@@ -717,14 +717,12 @@ impl SurrealDbClient {
     }
 
     fn ensure_active_namespace(&self, namespace: &str) -> Result<(), MemoryError> {
-        if namespace == self.active_namespace {
-            Ok(())
-        } else {
-            Err(MemoryError::ConfigInvalid(format!(
+        (namespace == self.active_namespace).ok_or_else(|| {
+            MemoryError::ConfigInvalid(format!(
                 "namespace `{namespace}` is not active; this process is bound to `{}`",
                 self.active_namespace
-            )))
-        }
+            ))
+        })
     }
 
     /// Records the selected database name for maintenance operations on an
@@ -974,7 +972,7 @@ impl V4MaintenancePort for SurrealDbClient {
             .ok_or_else(|| {
                 MemoryError::Storage("SurrealDB version operation returned no version".into())
             })?;
-        let raw = display.strip_prefix("SurrealDB ").unwrap_or(&display);
+        let raw = display.trim_prefix("SurrealDB ");
         parse_server_version(raw)
     }
 
@@ -1248,7 +1246,7 @@ fn index_info_matches(actual_definition: Option<&str>, index: ManagedIndex) -> b
             return false;
         };
         let tokens = tokenize_sql(definition);
-        let Some(dimension) = tokens.windows(2).find_map(|pair| {
+        let Some(dimension) = tokens.array_windows::<2>().find_map(|pair| {
             (pair[0] == "dimension")
                 .then(|| pair[1].parse::<usize>().ok())
                 .flatten()

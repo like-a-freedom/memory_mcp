@@ -311,7 +311,7 @@ pub(super) fn classify_entity_type(name: &str) -> &'static str {
 
     // Single-word CamelCase names are likely technologies/products
     // (e.g., "PostgreSQL", "OpenAI", "Kubernetes", "TensorFlow")
-    if name.chars().next().map(char::is_uppercase).unwrap_or(false)
+    if name.chars().next().is_some_and(char::is_uppercase)
         && name.chars().any(|c| c.is_uppercase())
         && !name.contains(' ')
     {

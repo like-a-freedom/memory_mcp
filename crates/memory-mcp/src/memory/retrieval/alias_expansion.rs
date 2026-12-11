@@ -191,16 +191,15 @@ pub(crate) async fn expand_query_with_aliases(
                     .map(crate::shared::search::normalize_text)
             })
             .unwrap_or_default();
-        let aliases: Vec<String> = obj
-            .get("aliases")
-            .and_then(Value::as_array)
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(Value::as_str)
-                    .map(String::from)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let aliases: Vec<String> =
+            obj.get("aliases")
+                .and_then(Value::as_array)
+                .map_or_default(|arr| {
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect()
+                });
         if !canonical_norm.is_empty() && !aliases.is_empty() {
             entity_aliases.entry(canonical_norm).or_insert(aliases);
         }

@@ -510,9 +510,7 @@ async fn map_view_preserves_hub_ranking_while_reducing_neighbor_reads() {
 #[tokio::test]
 async fn hub_edge_reads_chunk_candidate_ids_at_the_owner_limit() {
     let memory = common::TestMemory::new(false).await;
-    let ids = (0..33)
-        .map(|index| format!("entity:chunk-{index:02}"))
-        .collect::<Vec<_>>();
+    let ids = Vec::from_fn(33, |index| format!("entity:chunk-{index:02}"));
     for entity_id in &ids {
         common::seed_entity(
             &memory.db_client,
@@ -743,9 +741,7 @@ async fn batched_archival_signals_match_bitemporal_and_heat_checks() {
 #[tokio::test]
 async fn archival_signal_reads_chunk_episode_ids_at_sixty_four() {
     let memory = common::TestMemory::new(false).await;
-    let episode_ids = (0..65)
-        .map(|index| format!("episode:archive-chunk-{index:02}"))
-        .collect::<Vec<_>>();
+    let episode_ids = Vec::from_fn(65, |index| format!("episode:archive-chunk-{index:02}"));
     let calls = Arc::new(AtomicUsize::new(0));
     let counted_db = Arc::new(QueryCountingDb {
         inner: memory.db_client.clone(),

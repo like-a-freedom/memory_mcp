@@ -129,13 +129,12 @@ impl CorpusManifest {
     }
 
     pub fn validate_case_count(&self, actual: usize) -> Result<(), EvalError> {
-        if actual != self.case_count {
-            return Err(EvalError::InvalidInput(format!(
+        (actual == self.case_count).ok_or_else(|| {
+            EvalError::InvalidInput(format!(
                 "case count mismatch for {}: expected {}, got {}",
                 self.corpus_id, self.case_count, actual
-            )));
-        }
-        Ok(())
+            ))
+        })
     }
 
     pub fn validate_at(&self, root: &Path) -> Result<PreparedCorpus, EvalError> {

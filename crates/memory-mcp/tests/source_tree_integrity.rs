@@ -58,12 +58,10 @@ fn no_source_file_uses_a_path_attribute() {
     let offenders: Vec<String> = source_files(&src)
         .into_iter()
         .filter(|file| {
-            fs::read_to_string(file)
-                .map(|text| {
-                    let tokens = tokenize(&text).unwrap_or_default();
-                    has_path_attribute(&tokens)
-                })
-                .unwrap_or(false)
+            fs::read_to_string(file).is_some_and(|text| {
+                let tokens = tokenize(&text).unwrap_or_default();
+                has_path_attribute(&tokens)
+            })
         })
         .map(|file| file.display().to_string())
         .collect();
@@ -176,7 +174,7 @@ fn has_path_attribute(tokens: &[Token]) -> bool {
             && let Some(close) = matching_group(tokens, index + 1)
         {
             if tokens[index + 2..close]
-                .windows(2)
+                .array_windows::<2>()
                 .any(|pair| pair[0].text == "path" && pair[1].text == "=")
             {
                 return true;
@@ -192,7 +190,7 @@ fn has_path_attribute(tokens: &[Token]) -> bool {
 fn contains_module_generating_syntax(tokens: &[Token]) -> bool {
     tokens.iter().any(|token| token.text == "mod")
         || tokens
-            .windows(2)
+            .array_windows::<2>()
             .any(|pair| pair[0].text == "include" && pair[1].text == "!")
 }
 

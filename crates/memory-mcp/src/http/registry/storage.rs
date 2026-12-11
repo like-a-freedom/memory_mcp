@@ -1808,16 +1808,12 @@ impl ProvisioningStore for InMemoryStore {
             .find(|t| t.id == tenant_id)
             .ok_or_else(|| MemoryError::NotFound(format!("tenant {tenant_id}")))?;
         let now = chrono::Utc::now();
-        let stored_matches = t
-            .provisioning_lease
-            .as_ref()
-            .map(|stored| {
-                stored.owner_id == owner_id
-                    && stored.lease_id == lease_id
-                    && stored.fencing_generation == fencing_generation
-                    && stored.expires_at > now
-            })
-            .unwrap_or(false);
+        let stored_matches = t.provisioning_lease.as_ref().is_some_and(|stored| {
+            stored.owner_id == owner_id
+                && stored.lease_id == lease_id
+                && stored.fencing_generation == fencing_generation
+                && stored.expires_at > now
+        });
         if stored_matches {
             let stored = t.provisioning_lease.as_mut().expect("checked above");
             stored.heartbeat_at = heartbeat_at;
@@ -1857,8 +1853,7 @@ impl ProvisioningStore for InMemoryStore {
             let lease_active = t
                 .provisioning_lease
                 .as_ref()
-                .map(|l| l.expires_at > now)
-                .unwrap_or(false);
+                .is_some_and(|l| l.expires_at > now);
             if lease_active {
                 continue;
             }

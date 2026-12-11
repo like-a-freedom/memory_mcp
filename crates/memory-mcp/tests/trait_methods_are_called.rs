@@ -317,8 +317,7 @@ fn all_sources() -> BTreeSet<(String, String)> {
 }
 
 fn relative(path: &Path) -> String {
-    path.strip_prefix(Path::new(env!("CARGO_MANIFEST_DIR")))
-        .unwrap_or(path)
+    path.trim_prefix(Path::new(env!("CARGO_MANIFEST_DIR")))
         .display()
         .to_string()
 }
@@ -527,7 +526,7 @@ fn turbofish_calls_are_found_for_receiver_associated_and_qualified_paths() {
         let tokens = rust_source::tokenize(source).expect("tokenize turbofish call");
         assert!(
             tokens
-                .windows(2)
+                .array_windows::<2>()
                 .any(|pair| pair[0].text == ":" && pair[1].text == ":"),
             "the fixture uses the lexer's two-token `::` representation"
         );

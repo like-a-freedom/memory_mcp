@@ -3041,7 +3041,7 @@ mod tests {
         assert!(joined.contains("approvals_reviewer=\"auto_review\""));
         assert!(
             arguments
-                .windows(2)
+                .array_windows::<2>()
                 .any(|pair| pair == ["--sandbox", "read-only"])
         );
         assert!(!arguments.iter().any(|arg| arg == "--approve-for-me"));

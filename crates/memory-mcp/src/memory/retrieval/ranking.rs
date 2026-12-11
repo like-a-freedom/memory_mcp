@@ -210,9 +210,7 @@ pub(crate) fn build_ranked_context_facts(
     // still drives temporal/admission rules, first-person alignment and rationale.
     let lexical_query = query_opt.map(super::query_mode::lexical_search_surface);
     let lexical_query_opt = lexical_query.as_deref();
-    let lexical_query_terms = lexical_query_opt
-        .map(search_query_terms)
-        .unwrap_or_default();
+    let lexical_query_terms = lexical_query_opt.map_or_default(search_query_terms);
     // Borrow channel payloads only while building immutable features. Drop the
     // dictionary keys before consuming facts, without cloning long source text.
     let (lexical_features, graph_features, community_features, semantic_features) = {
@@ -2177,7 +2175,7 @@ mod tests {
     #[test]
     fn fused_candidates_keep_lexical_rank_before_the_candidate_cap() {
         let cutoff = fixed_temporal_cutoff();
-        let expected: Vec<_> = (0..32).map(|index| format!("fact:{index:02}")).collect();
+        let expected: Vec<_> = Vec::from_fn(32, |index| format!("fact:{index:02}"));
         let lexical_facts = expected
             .iter()
             .map(|id| {

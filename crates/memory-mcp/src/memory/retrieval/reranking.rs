@@ -599,7 +599,7 @@ fn programming_language_slot_supported(slot: &QuestionAnswerSlot, content: &str)
                 .map(str::to_ascii_lowercase)
                 .collect::<Vec<_>>();
             words
-                .windows(2)
+                .array_windows::<2>()
                 .any(|pair| pair == ["programming", "languages"])
                 && words
                     .iter()
@@ -1180,8 +1180,7 @@ fn source_context_query_overlap(query: &str, source_context: &str) -> usize {
         .map_or(source_context, |(_, content)| content);
     let speaker_terms = source_context
         .split_once(':')
-        .map(|(speaker, _)| crate::shared::search::search_query_terms(speaker))
-        .unwrap_or_default();
+        .map_or_default(|(speaker, _)| crate::shared::search::search_query_terms(speaker));
     for term in speaker_terms {
         query_terms.remove(&term);
     }

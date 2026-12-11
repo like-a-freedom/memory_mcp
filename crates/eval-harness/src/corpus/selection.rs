@@ -149,7 +149,7 @@ mod tests {
     use super::*;
 
     fn sample_ids(n: usize) -> Vec<String> {
-        (0..n).map(|i| format!("case-{i:03}")).collect()
+        Vec::from_fn(n, |i| format!("case-{i:03}"))
     }
 
     fn sample_strata(ids: &[String]) -> std::collections::BTreeMap<String, Vec<String>> {

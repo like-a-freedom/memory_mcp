@@ -211,8 +211,7 @@ impl EvalSuite for MemoryDecisionsSuite {
     fn fingerprint_metadata(&self) -> BTreeMap<String, String> {
         self.metadata
             .lock()
-            .map(|metadata| metadata.clone())
-            .unwrap_or_default()
+            .map_or_default(|metadata| metadata.clone())
     }
 
     async fn run(&self, context: &RunContext) -> Vec<EvalCaseOutcome> {
@@ -1513,15 +1512,13 @@ fn replay_case(input: ReplayCaseInput<'_>) -> ReplayCase {
         evidence_enabled_temporal_observation: evidence_enabled_temporal_observation
             .map(replay_observation),
         evidence_enabled_temporal_score: evidence_enabled_temporal_score.map(replay_score),
-        reason_codes: score
-            .map(|score| {
-                score
-                    .reason_codes
-                    .iter()
-                    .map(|reason| reason.as_str().to_string())
-                    .collect()
-            })
-            .unwrap_or_default(),
+        reason_codes: score.map_or_default(|score| {
+            score
+                .reason_codes
+                .iter()
+                .map(|reason| reason.as_str().to_string())
+                .collect()
+        }),
         receipt_path: receipt_path
             .file_name()
             .unwrap_or_default()

@@ -219,12 +219,11 @@ pub async fn run_reembed_mode(
 
     memory_service.shutdown_lifecycle_background_workers().await;
 
-    if outcome.exit_code() != 0 {
-        return Err(Box::new(std::io::Error::other(format!(
+    (outcome.exit_code() == 0).ok_or_else(|| {
+        Box::new(std::io::Error::other(format!(
             "reembed exited with status: {outcome:?}"
-        ))));
-    }
-    Ok(())
+        )))
+    })
 }
 
 /// Prints a compact human-readable summary to stdout after reembed completes.

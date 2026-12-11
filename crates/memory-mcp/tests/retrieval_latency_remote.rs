@@ -31,10 +31,7 @@ fn sdk_version() -> &'static str {
             if lines.next()? != r#"name = "surrealdb""# {
                 return None;
             }
-            lines
-                .next()?
-                .strip_prefix(r#"version = ""#)?
-                .strip_suffix('"')
+            lines.next()?.strip_circumfix(r#"version = ""#, '"')
         })
         .expect("locked SurrealDB SDK version")
 }
@@ -304,20 +301,18 @@ fn _is_loopback_literal(host: &str) -> bool {
 }
 
 fn fixture_facts(fact_count: usize, dimension: usize) -> Vec<serde_json::Value> {
-    (0..fact_count)
-        .map(|index| {
-            let suffix = format!("{index:04}");
-            let embedding = (0..dimension)
-                .map(|axis| (((index * 31 + axis * 17) % 101) as f32) / 100.0)
-                .collect::<Vec<_>>();
-            serde_json::json!({
-                "record_key": format!("triple-fixture-{suffix}"),
-                "fact_id": format!("fact:triple-fixture-{suffix}"),
-                "content": format!("synthetic triple fixture fact {suffix}"),
-                "embedding": embedding,
-            })
+    Vec::from_fn(fact_count, |index| {
+        let suffix = format!("{index:04}");
+        let embedding = Vec::from_fn(dimension, |axis| {
+            (((index * 31 + axis * 17) % 101) as f32) / 100.0
+        });
+        serde_json::json!({
+            "record_key": format!("triple-fixture-{suffix}"),
+            "fact_id": format!("fact:triple-fixture-{suffix}"),
+            "content": format!("synthetic triple fixture fact {suffix}"),
+            "embedding": embedding,
         })
-        .collect()
+    })
 }
 
 fn fixture_triples() -> Vec<serde_json::Value> {

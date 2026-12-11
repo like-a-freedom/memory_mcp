@@ -288,8 +288,7 @@ impl BackgroundTaskRunner {
         self.inner
             .state
             .lock()
-            .map(|state| state.tasks.contains_key(task_key))
-            .unwrap_or(false)
+            .is_some_and(|state| state.tasks.contains_key(task_key))
     }
 }
 

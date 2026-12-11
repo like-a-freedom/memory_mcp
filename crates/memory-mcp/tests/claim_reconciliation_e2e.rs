@@ -95,7 +95,7 @@ async fn fetch_claim_keys_for_episode(db_client: &Arc<SurrealDbClient>, ep: &str
         )
         .await
         .map(|v| serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default())
-        .map(|rows| {
+        .map_or_default(|rows| {
             rows.iter()
                 .filter_map(|r| {
                     r.get("comparison_key_hash")
@@ -103,7 +103,6 @@ async fn fetch_claim_keys_for_episode(db_client: &Arc<SurrealDbClient>, ep: &str
                 })
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 #[tokio::test]
@@ -533,12 +532,11 @@ async fn relation_outcomes_use_the_accepted_persisted_vocabulary() {
         .query("SELECT outcome FROM claim_relation", None, "org")
         .await
         .map(|v| serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default())
-        .map(|rows| {
+        .map_or_default(|rows| {
             rows.iter()
                 .filter_map(|r| r.get("outcome").and_then(|o| o.as_str().map(String::from)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     let accepted = [
         "duplicate",
@@ -687,14 +685,12 @@ async fn claims_prefer_explicit_episode_lineage_over_versioned_source_id() {
             .await
             .map(|v| {
                 serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default()
-            })
-            .map(|rows| {
+            }).is_some_and(|rows| {
                 rows.first()
                     .and_then(|r| r.get("cnt").and_then(|c| c.as_i64()))
                     .unwrap_or(0)
                     > 0
             })
-            .unwrap_or(false)
         }
     })
     .await;
@@ -706,16 +702,14 @@ async fn claims_prefer_explicit_episode_lineage_over_versioned_source_id() {
             "org",
         )
         .await
-        .map(|v| serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default())
-        .map(|rows| {
-            rows.iter()
-                .filter_map(|r| {
-                    r.get("source_lineage")
-                        .and_then(|s| s.as_str().map(String::from))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+        .map(|v| serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default()).map_or_default(|rows| {
+        rows.iter()
+            .filter_map(|r| {
+                r.get("source_lineage")
+                    .and_then(|s| s.as_str().map(String::from))
+            })
+            .collect()
+    });
 
     assert!(!lineages.is_empty(), "expected claims for both revisions");
     for lineage in &lineages {
@@ -758,15 +752,14 @@ async fn ordinary_episode_uses_source_id_as_claim_lineage_fallback() {
         )
         .await
         .map(|v| serde_json::from_value::<Vec<serde_json::Value>>(v).unwrap_or_default())
-        .map(|rows| {
+        .map_or_default(|rows| {
             rows.iter()
                 .filter_map(|r| {
                     r.get("source_lineage")
                         .and_then(|s| s.as_str().map(String::from))
                 })
                 .collect()
-        })
-        .unwrap_or_default();
+        });
 
     assert!(!lineages.is_empty(), "expected at least one claim");
     for lineage in &lineages {

@@ -206,7 +206,10 @@ async fn read_request(stream: &mut TcpStream) -> Result<(Vec<u8>, usize), String
     let mut request = Vec::new();
     let mut chunk = [0_u8; 4096];
     loop {
-        if let Some(header_end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
+        if let Some(header_end) = request
+            .array_windows::<4>()
+            .position(|window| window == b"\r\n\r\n")
+        {
             let headers = String::from_utf8_lossy(&request[..header_end]);
             let content_length = headers
                 .lines()
@@ -254,7 +257,7 @@ async fn spawn_embedding_endpoint(
                 continue;
             };
             let header_end = request
-                .windows(4)
+                .array_windows::<4>()
                 .position(|window| window == b"\r\n\r\n")
                 .expect("request headers are terminated");
             let headers = String::from_utf8_lossy(&request[..header_end]);

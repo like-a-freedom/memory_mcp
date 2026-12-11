@@ -50,12 +50,10 @@ struct RotaryCache {
 impl RotaryCache {
     fn new(head_dim: usize, rope_theta: f64, device: &Device) -> candle_core::Result<Self> {
         let half = head_dim / 2;
-        let values: Vec<f32> = (0..half)
-            .map(|index| {
-                let freq = rope_theta.powf((2 * index) as f64 / head_dim as f64);
-                freq.recip() as f32
-            })
-            .collect();
+        let values: Vec<f32> = Vec::from_fn(half, |index| {
+            let freq = rope_theta.powf((2 * index) as f64 / head_dim as f64);
+            freq.recip() as f32
+        });
         let inv_freq = Tensor::from_vec(values, (half,), device)?;
         Ok(Self {
             inv_freq,

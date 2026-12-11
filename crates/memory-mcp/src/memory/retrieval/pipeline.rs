@@ -83,9 +83,7 @@ pub(super) async fn assemble_revision_bounded_context(
     let search_surface = super::query_mode::lexical_search_surface(&request.query);
     let cleaned_query = crate::shared::search::preprocess_search_query(&search_surface);
     let query_opt = (!cleaned_query.is_empty()).then_some(cleaned_query.as_str());
-    let query_terms = query_opt
-        .map(crate::shared::search::search_query_terms)
-        .unwrap_or_default();
+    let query_terms = query_opt.map_or_default(crate::shared::search::search_query_terms);
     let budget = request.budget.clamp(1, 250);
     let (mut records, mut scan_truncated) = service
         .knowledge_store()
@@ -347,9 +345,7 @@ async fn historical_episode_fallback(
         .await?;
     let access = request.access.clone().unwrap_or_default();
     let mut episodes = super::filtering::filter_episodes_by_constraints(records, &access);
-    let query_terms = query
-        .map(crate::shared::search::search_query_terms)
-        .unwrap_or_default();
+    let query_terms = query.map_or_default(crate::shared::search::search_query_terms);
     episodes.retain(|episode| {
         super::admission::candidate_matches_explicit_query_subject(&request.query, &episode.content)
             && request

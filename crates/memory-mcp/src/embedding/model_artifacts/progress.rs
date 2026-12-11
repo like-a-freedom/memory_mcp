@@ -275,8 +275,7 @@ impl<S: ModelProgressSink> ModelProgressSink for ThrottledProgressSink<S> {
         let terminal = event.status == "completed" || event.status == "failed";
         let heartbeat_due = state
             .last_emitted_at
-            .map(|at| now.duration_since(at) >= HEARTBEAT_INTERVAL)
-            .unwrap_or(false);
+            .is_some_and(|at| now.duration_since(at) >= HEARTBEAT_INTERVAL);
         let line = serde_json::to_string(event).unwrap_or_default();
         let duplicate = state.last_line.as_deref() == Some(line.as_str());
 

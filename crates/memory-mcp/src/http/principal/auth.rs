@@ -66,7 +66,7 @@ impl RateLimiter {
 /// both the request-path verifier and the subscription revalidator
 /// (`is_current`).
 fn is_key_current(key: &ApiKey, now: DateTime<Utc>) -> bool {
-    key.status == ApiKeyStatus::Active && key.expires_at.map(|expiry| expiry > now).unwrap_or(true)
+    key.status == ApiKeyStatus::Active && key.expires_at.is_none_or(|expiry| expiry > now)
 }
 
 /// Verifies API-key credentials against the durable stores.

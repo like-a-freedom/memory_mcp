@@ -55,22 +55,20 @@ struct RequestResult {
 }
 
 fn build_tenants(count: usize) -> Vec<TestTenant> {
-    (0..count)
-        .map(|idx| {
-            // 8-4-4-4-12 hex with a fixed "4" in the version nibble so
-            // the key parses the same as the rest of the suite.
-            let uuid = format!(
-                "{:08x}-0000-4000-8000-{:012x}",
-                0x1000_0000u32.wrapping_add(idx as u32),
-                idx as u64
-            );
-            let secret = format!("loadsecret_{:04}_{:025}", idx, idx);
-            TestTenant::new(
-                format!("load_t{:03}", idx),
-                format!("mem_sk_ak_{uuid}_{secret}"),
-            )
-        })
-        .collect()
+    Vec::from_fn(count, |idx| {
+        // 8-4-4-4-12 hex with a fixed "4" in the version nibble so
+        // the key parses the same as the rest of the suite.
+        let uuid = format!(
+            "{:08x}-0000-4000-8000-{:012x}",
+            0x1000_0000u32.wrapping_add(idx as u32),
+            idx as u64
+        );
+        let secret = format!("loadsecret_{:04}_{:025}", idx, idx);
+        TestTenant::new(
+            format!("load_t{:03}", idx),
+            format!("mem_sk_ak_{uuid}_{secret}"),
+        )
+    })
 }
 
 fn marker_for(idx: usize) -> String {

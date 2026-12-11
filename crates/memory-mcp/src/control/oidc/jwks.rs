@@ -112,8 +112,7 @@ impl JwksCache {
                         failure.status,
                         cache
                             .next_attempt
-                            .map(|at| at.saturating_duration_since(self.clock.now()))
-                            .unwrap_or_default(),
+                            .map_or_default(|at| at.saturating_duration_since(self.clock.now())),
                     )
                 } else {
                     (
@@ -937,9 +936,7 @@ mod tests {
                 "Ed25519" => ("OKP", ED_X, None),
                 other => unreachable!("unhandled curve {other}"),
             };
-            let y_field = y
-                .map(|value| format!(r#","y":"{value}""#))
-                .unwrap_or_default();
+            let y_field = y.map_or_default(|value| format!(r#","y":"{value}""#));
             let body = format!(
                 r#"{{"keys":[{{"kid":"key-{alg}","kty":"{kty}","crv":"{crv}","x":"{x}"{y_field}}}]}}"#
             );

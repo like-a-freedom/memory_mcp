@@ -560,8 +560,7 @@ pub(crate) async fn collect_temporal_facts(
     let residual_query_terms = expansion
         .residual_query
         .as_deref()
-        .map(search_query_terms)
-        .unwrap_or_default();
+        .map_or_default(search_query_terms);
 
     if let Some(temporal_window) = infer_temporal_window(request.query, request.cutoff) {
         let records = service

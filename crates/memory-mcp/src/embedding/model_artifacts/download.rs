@@ -45,8 +45,7 @@ impl Clock for SystemClock {
     fn now_secs(&self) -> i64 {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|duration| duration.as_secs() as i64)
-            .unwrap_or_default()
+            .map_or_default(|duration| duration.as_secs() as i64)
     }
 }
 
@@ -148,13 +147,11 @@ impl RevisionResolver for HfRevisionResolver {
 
 /// Verifies a hex SHA-256 digest against an expected value.
 pub(crate) fn verify_checksum(actual: &str, expected: &str, path: &str) -> Result<(), MemoryError> {
-    if actual.eq_ignore_ascii_case(expected) {
-        Ok(())
-    } else {
-        Err(MemoryError::Validation(format!(
+    actual.eq_ignore_ascii_case(expected).ok_or_else(|| {
+        MemoryError::Validation(format!(
             "checksum mismatch for {path}: expected {expected}, got {actual}"
-        )))
-    }
+        ))
+    })
 }
 
 /// Streams files from `https://huggingface.co/{repo}/resolve/{revision}/{path}`

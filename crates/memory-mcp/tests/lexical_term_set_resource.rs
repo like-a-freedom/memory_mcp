@@ -176,9 +176,7 @@ async fn episode_fallback_reuses_lexical_features_with_bounded_allocations() {
 #[test]
 fn index_key_vocabulary_normalizes_repeated_words_once_across_distinct_keys() {
     record_term_set(&json!({"content":"Falcon M-42"}));
-    let keys = (0..2000)
-        .map(|n| format!("Falcon source M-42 carrier{n:04}"))
-        .collect::<Vec<_>>();
+    let keys = Vec::from_fn(2000, |n| format!("Falcon source M-42 carrier{n:04}"));
     let record = json!({"content":"Falcon", "index_keys":keys});
     let mut expected = ["falcon", "source", "42", "m42"]
         .map(str::to_owned)
@@ -199,9 +197,7 @@ fn index_key_vocabulary_normalizes_repeated_words_once_across_distinct_keys() {
 #[test]
 fn index_preprocessing_does_not_clone_unchanged_inputs() {
     record_term_set(&json!({"content":"AND OR NOT"}));
-    let keys = (0..2000)
-        .map(|n| format!("{}AND OR NOT", " ".repeat(n)))
-        .collect::<Vec<_>>();
+    let keys = Vec::from_fn(2000, |n| format!("{}AND OR NOT", " ".repeat(n)));
     let record = json!({"content":"AND OR NOT", "index_keys":keys});
     ALLOCATIONS.with(|counter| counter.set(Some(0)));
     let actual = record_term_set(&record);
@@ -254,9 +250,7 @@ async fn assert_index_vocabulary_read_variants(
     for n in 0..fact_count {
         let id = format!("fact:keyresource{n:02}");
         let content = format!("Falcon source deployment number {n}.");
-        let mut keys = (0..2000)
-            .map(|k| format!("Falcon source M-42 carrier{k:04}"))
-            .collect::<Vec<_>>();
+        let mut keys = Vec::from_fn(2000, |k| format!("Falcon source M-42 carrier{k:04}"));
         if distinct_lists {
             keys.push(format!("identity{n:02}"));
         }
@@ -397,9 +391,7 @@ async fn lexical_fact_projection_hydrates_each_winner_with_bounded_engine_alloca
     let (_, db) = common::make_service_with_client().await;
     for n in 0..2 {
         let id = format!("fact:hydration{n}");
-        let keys = (0..1000)
-            .map(|k| format!("Falcon source carrier{k:04}"))
-            .collect::<Vec<_>>();
+        let keys = Vec::from_fn(1000, |k| format!("Falcon source carrier{k:04}"));
         db.create(&id,json!({"fact_id":id,"fact_type":"observation","content":"Falcon source","quote":"literal quote",
             "source_episode":format!("episode:hydration{n}"),"t_valid":"2026-01-01T00:00:00Z","t_ingested":"2026-01-01T00:00:00Z",
             "confidence":0.9,"index_keys":keys,"scope":"org","policy_tags":[],"entity_links":[],"provenance":{"source":"manual"}}),
@@ -537,7 +529,7 @@ async fn lexical_union_does_not_copy_the_growing_accumulator_per_hit() {
             "org", &["t_valid","t_ingested"]).await.unwrap();
     }
     let store = KnowledgeStoreClient::new(db, "org");
-    let terms = (0..8).map(|n| format!("hydration{n}")).collect::<Vec<_>>();
+    let terms = Vec::from_fn(8, |n| format!("hydration{n}"));
     ALLOCATIONS.with(|counter| counter.set(Some(0)));
     let rows = store
         .select_lexical_fact_candidates("2026-05-01T00:00:00Z", &terms, 50, &[])
@@ -567,10 +559,7 @@ async fn public_repeated_ordered_words_share_normalized_scoring_tokens() {
 
 #[tokio::test]
 async fn public_mostly_unique_ordered_words_keep_the_same_resource_bound() {
-    let unique = (0..2000)
-        .map(|n| format!("carrier{n:05}"))
-        .collect::<Vec<_>>()
-        .join(" ");
+    let unique = Vec::from_fn(2000, |n| format!("carrier{n:05}")).join(" ");
     let source = format!("Falcon archive source deployment details {unique}");
     assert_source_read_with_bounded_allocations(&source, "Falcon archive source").await;
 }

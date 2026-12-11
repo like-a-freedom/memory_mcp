@@ -181,8 +181,7 @@ fn the_storage_platform_names_no_domain_table() {
                 None => &text[..],
             };
             let relative = path
-                .strip_prefix(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
-                .unwrap_or(&path)
+                .trim_prefix(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
                 .display()
                 .to_string();
             for (index, line) in text.lines().enumerate() {
@@ -342,7 +341,7 @@ fn every_temporal_field_list_names_only_real_columns() {
             let Some(rest) = line.strip_prefix("DEFINE FIELD ") else {
                 continue;
             };
-            let rest = rest.strip_prefix("OVERWRITE ").unwrap_or(rest);
+            let rest = rest.trim_prefix("OVERWRITE ");
             // `DEFINE FIELD <col> ON [TABLE] <table> TYPE …`
             let mut parts = rest.split_whitespace();
             let Some(column) = parts.next() else {

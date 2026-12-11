@@ -278,8 +278,7 @@ impl StdioSession {
         let sample = self
             .stderr_sample
             .lock()
-            .map(|bytes| bytes.clone())
-            .unwrap_or_default();
+            .map_or_default(|bytes| bytes.clone());
         String::from_utf8_lossy(&sample).into_owned()
     }
 

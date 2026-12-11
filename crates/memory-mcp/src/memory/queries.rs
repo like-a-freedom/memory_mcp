@@ -65,10 +65,10 @@ pub(crate) fn build_select_episode_candidate_batch_query(
     vars.insert("queries".into(), json!(queries));
     // At most eight borrowed predicates; a database closure would clone its
     // captured long normalized string for each partially matching term.
-    let predicates = (0..terms.len())
-        .map(|rank| format!("$normalized CONTAINS $queries[{rank}]"))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let predicates = Vec::from_fn(terms.len(), |rank| {
+        format!("$normalized CONTAINS $queries[{rank}]")
+    })
+    .join(", ");
     let pool = format!(
         "(SELECT id AS record, episode_id, t_ref, {{ LET $normalized = string::lowercase(content); RETURN IF $normalized CONTAINSALL $queries THEN array::repeat(true, array::len($queries)) ELSE IF $normalized CONTAINSANY $queries THEN [{predicates}] ELSE array::repeat(false, array::len($queries)) END; }} AS matched_terms FROM episode WHERE t_ref <= type::datetime($cutoff) AND (t_ingested IS NONE OR t_ingested <= type::datetime($cutoff)))"
     );

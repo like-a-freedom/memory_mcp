@@ -1035,12 +1035,9 @@ async fn execute_maintenance<P: V4MaintenancePort>(
     claim.current_index = None;
     claim.state = ClaimState::Completed;
     claim.updated_at_ms = now_ms();
-    if !port.save_claim(&claim.attempt_id, &claim).await? {
-        return Err(MemoryError::Unavailable(
-            "the maintenance result could not be durably recorded; the index outcome is ambiguous and readiness remains closed".into(),
-        ));
-    }
-    Ok(())
+    port.save_claim(&claim.attempt_id, &claim).await?.ok_or_else(|| MemoryError::Unavailable(
+        "the maintenance result could not be durably recorded; the index outcome is ambiguous and readiness remains closed".into(),
+    ))
 }
 
 enum IndexWaitFailure {
@@ -1133,13 +1130,14 @@ async fn persist_claim<P: V4MaintenancePort>(
     claim: &mut MaintenanceRecord,
 ) -> Result<(), MemoryError> {
     claim.updated_at_ms = now_ms();
-    if !port.save_claim(&claim.attempt_id, claim).await? {
-        return Err(MemoryError::Unavailable(
-            "maintenance claim ownership changed; refusing to submit or record further index work"
-                .into(),
-        ));
-    }
-    Ok(())
+    port.save_claim(&claim.attempt_id, claim)
+        .await?
+        .ok_or_else(|| {
+            MemoryError::Unavailable(
+        "maintenance claim ownership changed; refusing to submit or record further index work"
+            .into(),
+    )
+        })
 }
 
 async fn mark_claim_failed_before_catalog<P: V4MaintenancePort>(
@@ -1218,8 +1216,7 @@ pub(crate) fn new_attempt_id() -> String {
 fn now_ms() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_millis())
-        .unwrap_or_default()
+        .map_or_default(|duration| duration.as_millis())
 }
 
 fn role_name(role: DatabaseRole) -> &'static str {

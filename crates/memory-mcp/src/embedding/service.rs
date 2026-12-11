@@ -1067,9 +1067,7 @@ mod tests {
             None,
             Arc::new(BackgroundTaskRunner::new()),
         );
-        let docs = (0..1025)
-            .map(|i| format!("document-{i}"))
-            .collect::<Vec<_>>();
+        let docs = Vec::from_fn(1025, |i| format!("document-{i}"));
         service
             .rerank("query", &docs)
             .await
@@ -1091,9 +1089,7 @@ mod tests {
             None,
             Arc::new(BackgroundTaskRunner::new()),
         );
-        let docs = (0..1025)
-            .map(|i| format!("document-{i}"))
-            .collect::<Vec<_>>();
+        let docs = Vec::from_fn(1025, |i| format!("document-{i}"));
         service
             .rerank("query", &docs)
             .await

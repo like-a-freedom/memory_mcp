@@ -1086,12 +1086,11 @@ fn existing_failed_fact_ids(
         .and_then(Value::as_object)
         .and_then(|entry| entry.get("failed_fact_ids"))
         .and_then(Value::as_array)
-        .map(|arr| {
+        .map_or_default(|arr| {
             arr.iter()
                 .filter_map(|v| v.as_str().map(ToString::to_string))
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 // Clippy: 9 args is acceptable here — all params are cohesive parts of a single

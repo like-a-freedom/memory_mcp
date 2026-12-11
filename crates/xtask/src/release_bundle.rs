@@ -78,12 +78,8 @@ pub fn verify(directory: &Path, source: &str, run: &str, version: &str) -> Resul
     file_digest(&path)?;
     let actual: Value =
         serde_json::from_slice(&fs::read(path).map_err(refused)?).map_err(refused)?;
-    if actual != manifest(directory, source, run, version)? {
-        return Err(refused(
-            "artifact bytes, version, features or provenance changed",
-        ));
-    }
-    Ok(())
+    (actual == manifest(directory, source, run, version)?)
+        .ok_or_else(|| refused("artifact bytes, version, features or provenance changed"))
 }
 
 #[cfg(test)]

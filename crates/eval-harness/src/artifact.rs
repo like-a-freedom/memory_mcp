@@ -96,14 +96,13 @@ impl RunFingerprint {
         let device = std::env::var("MEMORY_MCP_DEVICE").ok();
         let enabled_features: Vec<String> = std::env::var("MEMORY_MCP_ENABLED_FEATURES")
             .ok()
-            .map(|raw| {
+            .map_or_default(|raw| {
                 raw.split(',')
                     .map(str::trim)
                     .filter(|feature| !feature.is_empty())
                     .map(str::to_string)
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let enabled_features_serialized = enabled_features.join(",");
         let rust_version = command_text("rustc", &["--version"], deadline)
             .unwrap_or_else(|| "unknown".to_string());

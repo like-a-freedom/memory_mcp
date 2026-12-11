@@ -99,10 +99,9 @@ pub(crate) async fn request_log(mut req: Request, next: Next) -> Response {
     let (credential_kind, tenant_fingerprint, inner_request_id) = {
         let ctx = response.extensions().get::<TenantLogContext>();
         (
-            ctx.map(|c| c.credential_kind.clone()).unwrap_or_default(),
-            ctx.map(|c| c.tenant_fingerprint.clone())
-                .unwrap_or_default(),
-            ctx.map(|c| c.request_id.clone()).unwrap_or_default(),
+            ctx.map_or_default(|c| c.credential_kind.clone()),
+            ctx.map_or_default(|c| c.tenant_fingerprint.clone()),
+            ctx.map_or_default(|c| c.request_id.clone()),
         )
     };
     let request_id = request_id.to_string();
@@ -286,7 +285,7 @@ fn route_label(matched: Option<&axum::extract::MatchedPath>) -> &'static str {
         // `{id}`, `{*rest}` and `:id` all name a parameter; none carries a
         // value into the label.
         let is_parameter =
-            (segment.starts_with('{') && segment.ends_with('}')) || segment.starts_with(':');
+            (segment.strip_circumfix('{', '}').is_some()) || segment.starts_with(':');
         normalized.push_str(if is_parameter {
             PARAMETER_SEGMENT
         } else {

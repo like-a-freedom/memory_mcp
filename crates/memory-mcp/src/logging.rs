@@ -1472,10 +1472,7 @@ pub mod capture {
         /// The lines written since this guard was installed.
         #[must_use]
         pub fn lines(&self) -> Vec<String> {
-            self.lines
-                .lock()
-                .map(|lines| lines.clone())
-                .unwrap_or_default()
+            self.lines.lock().map_or_default(|lines| lines.clone())
         }
 
         /// Forget the lines written so far, keeping the capture installed.

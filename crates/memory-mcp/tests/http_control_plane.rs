@@ -898,7 +898,7 @@ async fn no_authenticated_account_route_answers_an_internal_error() {
                 .header("content-type", "application/json");
         }
         let resp = req
-            .body(payload.map(|p| p.to_string()).unwrap_or_default())
+            .body(payload.map_or_default(|p| p.to_string()))
             .send()
             .await
             .unwrap_or_else(|error| panic!("{method} {path} could not be sent: {error}"));
@@ -954,8 +954,7 @@ async fn start_account_deletion_returns_one_time_token() {
     assert!(
         body["confirmation_token"]
             .as_str()
-            .map(|s| !s.is_empty())
-            .unwrap_or(false),
+            .is_some_and(|s| !s.is_empty()),
         "deletion response must include a confirmation_token: {body}"
     );
     assert!(

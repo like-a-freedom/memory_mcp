@@ -59,15 +59,13 @@ fn comparable_pair_set(
             "case": case.clone(),
         })
     };
-    let aa_pairs = (0..5)
-        .map(|index| {
-            json!({
-                "baseline": measurement("source-parent", 10.0, 1000),
-                "candidate": measurement("source-parent", 10.0, 1000),
-                "block_id": format!("aa-{index}"),
-            })
+    let aa_pairs = Vec::from_fn(5, |index| {
+        json!({
+            "baseline": measurement("source-parent", 10.0, 1000),
+            "candidate": measurement("source-parent", 10.0, 1000),
+            "block_id": format!("aa-{index}"),
         })
-        .collect::<Vec<_>>();
+    });
     let ab_pairs = ["AB", "BA", "AB", "BA", "AB"]
         .into_iter()
         .enumerate()
@@ -303,9 +301,9 @@ fn release_quality_artifact(git_commit: &str) -> Value {
         let exact_cases = suite["expected_coverage"]["exact_cases"]
             .as_u64()
             .expect("suite coverage") as usize;
-        let case_ids = (0..exact_cases)
-            .map(|index| format!("{suite_id}-fixture-{index:03}"))
-            .collect::<Vec<_>>();
+        let case_ids = Vec::from_fn(exact_cases, |index| {
+            format!("{suite_id}-fixture-{index:03}")
+        });
         let case_metrics = profile["gates"]
             .as_array()
             .expect("release gates")

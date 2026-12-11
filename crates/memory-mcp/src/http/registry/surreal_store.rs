@@ -570,8 +570,7 @@ fn record_id_value(value: &Value) -> Option<String> {
             .rsplit_once(':')
             .map_or_else(|| value.to_owned(), |(_, key)| key.to_owned());
         stripped
-            .strip_prefix('`')
-            .and_then(|s| s.strip_suffix('`'))
+            .strip_circumfix('`', '`')
             .map(str::to_owned)
             .unwrap_or(stripped)
     }
@@ -1518,7 +1517,7 @@ impl SurrealRegistryStore {
 impl V4MaintenancePort for SurrealRegistryStore {
     async fn server_version(&self) -> Result<ServerVersion, MemoryError> {
         let display = self.handle().server_version().await?;
-        let raw = display.strip_prefix("SurrealDB ").unwrap_or(&display);
+        let raw = display.trim_prefix("SurrealDB ");
         parse_server_version(raw)
     }
 
@@ -2643,15 +2642,10 @@ impl TenantStore for SurrealRegistryStore {
             Ok(_) => Ok(()),
             Err(error) => {
                 let classified = classify_deletion_error(error);
-                if self
-                    .find_tenant_by_id(tenant_id)
+                self.find_tenant_by_id(tenant_id)
                     .await?
                     .is_some_and(|current| current.status == TenantStatus::Purged)
-                {
-                    Ok(())
-                } else {
-                    Err(classified)
-                }
+                    .ok_or(classified)
             }
         }
     }

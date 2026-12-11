@@ -1111,13 +1111,9 @@ fn validate_response_format(response_format: &Value) -> Result<(), EvalError> {
                 .is_some_and(|name| !name.trim().is_empty());
             let has_schema = json_schema.get("schema").is_some_and(Value::is_object);
             let strict_is_boolean = json_schema.get("strict").is_none_or(Value::is_boolean);
-            if has_valid_name && has_schema && strict_is_boolean {
-                Ok(())
-            } else {
-                Err(EvalError::InvalidConfig(
-                    "JSON Schema response_format requires a nonempty name, object schema, and optional boolean strict flag".into(),
-                ))
-            }
+            (has_valid_name && has_schema && strict_is_boolean).ok_or_else(|| EvalError::InvalidConfig(
+                "JSON Schema response_format requires a nonempty name, object schema, and optional boolean strict flag".into(),
+            ))
         }
         _ => Err(EvalError::InvalidConfig(
             "Chat Completions response_format type must be json_object or json_schema".into(),
@@ -1321,10 +1317,7 @@ fn validate_final_answer(
                     .iter()
                     .all(|citation| citation.as_str().is_some_and(|id| !id.trim().is_empty()))
             });
-    if !valid {
-        return Err(NormalizedErrorClass::FinalAnswerSchemaMismatch);
-    }
-    Ok(())
+    valid.ok_or(NormalizedErrorClass::FinalAnswerSchemaMismatch)
 }
 
 fn response_usage(response: &Value) -> Option<(u64, u64)> {

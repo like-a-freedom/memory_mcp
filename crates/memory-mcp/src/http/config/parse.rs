@@ -240,12 +240,11 @@ pub(super) fn derive_base_path(public_base_url: &str) -> Result<String, MemoryEr
     }
     let path = rest
         .split_once('/')
-        .map(|(_, path)| format!("/{path}"))
-        .unwrap_or_default();
+        .map_or_default(|(_, path)| format!("/{path}"));
     // Strip at most ONE trailing slash: a single trailing slash is a
     // tolerated spelling of the same URL, but a second one is an empty
     // segment the grammar forbids (`https://host//`, `…/memory//`).
-    let base = path.strip_suffix('/').unwrap_or(&path).to_owned();
+    let base = path.trim_suffix('/').to_owned();
     if base.is_empty() {
         return Ok(String::new());
     }

@@ -172,20 +172,18 @@ fn bench_durable_revision_clock_contention(c: &mut Criterion) {
     });
     let timings = Arc::new(RevisionTimingSamples::default());
     database.set_eval_query_observer(timings.clone());
-    let services = (0..4)
-        .map(|_| {
-            Arc::new(
-                MemoryService::new(
-                    database.clone(),
-                    "main".to_string(),
-                    "error".to_string(),
-                    50,
-                    100,
-                )
-                .expect("create durable benchmark service"),
+    let services = Vec::from_fn(4, |_| {
+        Arc::new(
+            MemoryService::new(
+                database.clone(),
+                "main".to_string(),
+                "error".to_string(),
+                50,
+                100,
             )
-        })
-        .collect::<Vec<_>>();
+            .expect("create durable benchmark service"),
+        )
+    });
     let next_fact = AtomicUsize::new(0);
 
     c.bench_function("revision_clock_durable_surreal_kv_4_writers", |benchmark| {

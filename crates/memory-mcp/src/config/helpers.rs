@@ -114,7 +114,7 @@ pub(crate) fn default_user_data_dir() -> String {
 pub(crate) fn legacy_embedded_data_dir_from_exe(exe_path: Option<&Path>) -> Option<String> {
     exe_path
         .and_then(Path::parent)
-        .filter(|parent| !parent.as_os_str().is_empty())
+        .filter(|parent| !parent.is_empty())
         .map(|parent| {
             parent
                 .join("data")

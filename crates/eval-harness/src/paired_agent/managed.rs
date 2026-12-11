@@ -216,17 +216,14 @@ impl AgentManagedTaskManifest {
     /// selecting any particular agent provider or harness.
     pub fn validate_for_source_authority_workflow(&self) -> Result<(), EvalError> {
         self.validate_definition()?;
-        if self
-            .tasks
+        self.tasks
             .iter()
             .any(|task| !task.candidate_operator_imports.is_empty())
-        {
-            Ok(())
-        } else {
-            Err(EvalError::InvalidInput(
-                "source-authority workflow requires at least one operator-import task".into(),
-            ))
-        }
+            .ok_or_else(|| {
+                EvalError::InvalidInput(
+                    "source-authority workflow requires at least one operator-import task".into(),
+                )
+            })
     }
 
     pub fn fingerprints(&self) -> Result<AgentManagedManifestFingerprints, EvalError> {
@@ -1461,9 +1458,7 @@ fn memory_tool_name_matches(observed: &str, expected: &str) -> bool {
 }
 
 fn canonical_write_tool_name(observed: &str) -> String {
-    let unqualified = observed
-        .strip_prefix("memory_decisions/")
-        .unwrap_or(observed);
+    let unqualified = observed.trim_prefix("memory_decisions/");
     match unqualified {
         "ingest" | "extract" | "invalidate" => format!("memory_decisions/{unqualified}"),
         _ => observed.to_owned(),

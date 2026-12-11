@@ -239,11 +239,7 @@ pub fn session_token(key: &[u8; 32], fence: &AdminFence) -> LocalResult<String> 
 /// Verify a session CSRF token against the presented fence.
 pub fn verify_session_token(key: &[u8; 32], fence: &AdminFence, token: &str) -> LocalResult<()> {
     let expected = session_token(key, fence)?;
-    if constant_time_eq(expected.as_bytes(), token.as_bytes()) {
-        Ok(())
-    } else {
-        Err(LocalAdminError::Forbidden)
-    }
+    constant_time_eq(expected.as_bytes(), token.as_bytes()).ok_or(LocalAdminError::Forbidden)
 }
 
 /// Parse a single cookie value out of a `Cookie` header.
@@ -305,11 +301,10 @@ pub fn require_allowed_origin(
     if origin.contains(',') {
         return Err(LocalAdminError::Forbidden);
     }
-    if allowed_origins.iter().any(|allowed| allowed == origin) {
-        Ok(())
-    } else {
-        Err(LocalAdminError::Forbidden)
-    }
+    allowed_origins
+        .iter()
+        .any(|allowed| allowed == origin)
+        .ok_or(LocalAdminError::Forbidden)
 }
 
 #[cfg(test)]

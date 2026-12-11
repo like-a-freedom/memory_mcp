@@ -130,10 +130,7 @@ pub fn require_record_kind(record_id: &str, table: &str) -> Result<(), crate::er
     }
 
     super::queries::validate_record_id(record_id)?;
-    let actual = trimmed
-        .split_once(':')
-        .map(|(kind, _)| kind)
-        .unwrap_or_default();
+    let actual = trimmed.split_once(':').map_or_default(|(kind, _)| kind);
     if actual != table {
         return Err(crate::error::MemoryError::Validation(format!(
             "record_id has a table prefix that does not match this operation; \

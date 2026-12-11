@@ -406,9 +406,7 @@ async fn claim_based_contradiction_warnings(
         }
         // Find the current extracted fact to read its type.
         let current_fact = facts.iter().find(|f| f.fact_id == current_fact_id);
-        let fact_type = current_fact
-            .map(|f| f.fact_type.clone())
-            .unwrap_or_default();
+        let fact_type = current_fact.map_or_default(|f| f.fact_type.clone());
         // Load both fact records to read their content.
         let new_content = cached_fact_content(service, current_fact_id, &mut fact_contents).await;
         let counterpart_content =

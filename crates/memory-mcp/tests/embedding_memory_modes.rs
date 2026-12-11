@@ -614,9 +614,7 @@ async fn reembed_batch_does_not_read_old_vectors() {
         let quote = format!("Quoted projection payload {index:03}");
         let source_episode = format!("episode:reembed_projection_{index:03}");
         let now = Utc::now();
-        let index_keys = (0..24)
-            .map(|key| format!("projection-metadata-{index:03}-{key:02}"))
-            .collect::<Vec<_>>();
+        let index_keys = Vec::from_fn(24, |key| format!("projection-metadata-{index:03}-{key:02}"));
         DbClient::create(
             db.as_ref(),
             &fact_id,

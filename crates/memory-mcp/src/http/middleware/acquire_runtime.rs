@@ -159,8 +159,7 @@ pub async fn acquire_runtime(
     let request_id = resp
         .extensions()
         .get::<crate::http::logging::TenantLogContext>()
-        .map(|ctx| ctx.request_id.clone())
-        .unwrap_or_default();
+        .map_or_default(|ctx| ctx.request_id.clone());
     resp.extensions_mut()
         .insert(crate::http::logging::TenantLogContext {
             credential_kind: principal.credential_kind().to_string(),

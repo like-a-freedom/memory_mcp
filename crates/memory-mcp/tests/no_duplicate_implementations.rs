@@ -134,10 +134,7 @@ fn definitions(files: &[PathBuf], name: &str) -> Vec<String> {
 
 fn relative(path: &Path) -> String {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    path.strip_prefix(manifest)
-        .unwrap_or(path)
-        .display()
-        .to_string()
+    path.trim_prefix(manifest).display().to_string()
 }
 
 #[test]

@@ -357,12 +357,9 @@ fn verify_primary_launch(raw: &Value, primary_stage: &str) -> Result<(), EvalErr
     if primary_stage != "default" {
         expected["MEMORY_CLAIM_ROLLOUT_STAGE"] = primary_stage.into();
     }
-    if launch != &expected {
-        return Err(EvalError::InvalidInput(
-            "primary rollout launch differs from registration".into(),
-        ));
-    }
-    Ok(())
+    (launch == &expected).ok_or_else(|| {
+        EvalError::InvalidInput("primary rollout launch differs from registration".into())
+    })
 }
 
 fn verify_primary_score(raw: &Value, case: &super::receipts::ReplayCase) -> Result<(), EvalError> {

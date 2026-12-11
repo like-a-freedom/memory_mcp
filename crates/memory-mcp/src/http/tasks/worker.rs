@@ -840,8 +840,7 @@ impl DurableTaskStore {
         let fingerprint = self
             .load(&handle.task_id)
             .await?
-            .map(|task| task.fingerprint)
-            .unwrap_or_default();
+            .map_or_default(|task| task.fingerprint);
         let facts = result
             .get("result")
             .and_then(|value| value.get("facts"))

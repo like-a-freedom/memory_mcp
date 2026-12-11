@@ -432,7 +432,7 @@ mod tests {
             },
         );
         let store = FactAccessStore::new(Arc::new(db), NAMESPACE);
-        let keys = (0..65).map(|n| format!("heat_{n:02}")).collect::<Vec<_>>();
+        let keys = Vec::from_fn(65, |n| format!("heat_{n:02}"));
         let mut ids = keys
             .iter()
             .map(|key| format!("fact:{key}"))

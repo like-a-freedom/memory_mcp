@@ -555,9 +555,7 @@ mod tests {
 
     #[test]
     fn vocabulary_keeps_every_term_after_memoization_capacity_is_exhausted() {
-        let keys = (0..20_000)
-            .map(|n| format!("carrier{n:05}"))
-            .collect::<Vec<_>>();
+        let keys = Vec::from_fn(20_000, |n| format!("carrier{n:05}"));
         let actual = IndexTokenVocabulary::default().vocabulary(keys.iter().map(String::as_str));
         let expected = (0..20_000)
             .map(|n| format!("carrier{n:05}"))

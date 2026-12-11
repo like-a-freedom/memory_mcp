@@ -156,14 +156,12 @@ mod tests {
     /// reason.
     fn incompressible(len: usize) -> Vec<u8> {
         let mut state = 0x1234_5678u32;
-        (0..len)
-            .map(|_| {
-                state ^= state << 13;
-                state ^= state >> 17;
-                state ^= state << 5;
-                state as u8
-            })
-            .collect()
+        Vec::from_fn(len, |_| {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state as u8
+        })
     }
 
     #[test]

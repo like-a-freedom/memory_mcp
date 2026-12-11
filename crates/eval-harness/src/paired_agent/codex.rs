@@ -1096,12 +1096,9 @@ fn validate_managed_runtime(
     expected_codex_sha256: &str,
 ) -> Result<(), EvalError> {
     validate_product_binary(&config.memory_server_binary, expected_product_sha256)?;
-    if hash_file(&config.codex_binary)? != expected_codex_sha256 {
-        return Err(EvalError::InvalidConfig(
-            "Codex executable changed during the agent-managed trial".into(),
-        ));
-    }
-    Ok(())
+    (hash_file(&config.codex_binary)? == expected_codex_sha256).ok_or_else(|| {
+        EvalError::InvalidConfig("Codex executable changed during the agent-managed trial".into())
+    })
 }
 
 pub(crate) fn directory_size(path: &Path) -> Result<u64, EvalError> {

@@ -216,7 +216,7 @@ impl AgentMemoryStore {
             .query(sql, Some(serde_json::json!({"now": now, "limit": limit})))
             .await?;
         rows.as_array()
-            .map_or(&[][..], Vec::as_slice)
+            .map_or_default(Vec::as_slice)
             .iter()
             .cloned()
             .map(parse_event_projection_job)

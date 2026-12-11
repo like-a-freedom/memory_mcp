@@ -716,7 +716,11 @@ mod tests {
         // only invariant that holds for every build. The index assertions apply
         // to a build that embedded a real bundle, where `build.rs` has already
         // refused a bundle without a non-empty `index.html`.
-        assert!(ASSETS.windows(2).all(|pair| pair[0].path < pair[1].path));
+        assert!(
+            ASSETS
+                .array_windows::<2>()
+                .all(|pair| pair[0].path < pair[1].path)
+        );
         if ASSETS.is_empty() {
             return;
         }

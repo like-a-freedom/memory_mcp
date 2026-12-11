@@ -983,7 +983,7 @@ mod tests {
                     let n = socket.read(&mut buf).await.expect("read");
                     assert!(n > 0);
                     request.extend_from_slice(&buf[..n]);
-                    if let Some(i) = request.windows(4).position(|v| v == b"\r\n\r\n") {
+                    if let Some(i) = request.array_windows::<4>().position(|v| v == b"\r\n\r\n") {
                         let header = String::from_utf8_lossy(&request[..i]);
                         let length: usize = header
                             .lines()
@@ -999,7 +999,7 @@ mod tests {
                     }
                 }
                 let offset = request
-                    .windows(4)
+                    .array_windows::<4>()
                     .position(|v| v == b"\r\n\r\n")
                     .expect("headers")
                     + 4;

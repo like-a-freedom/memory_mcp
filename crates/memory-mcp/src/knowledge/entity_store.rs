@@ -343,7 +343,7 @@ mod tests {
         let aliases: Vec<Value> = record
             .get("aliases")
             .and_then(Value::as_array)
-            .map_or_else(Vec::new, |array| array.to_vec());
+            .map_or_default(|array| array.to_vec());
         assert!(aliases.contains(&json!("ali")));
         assert!(aliases.contains(&json!("alicia")));
     }

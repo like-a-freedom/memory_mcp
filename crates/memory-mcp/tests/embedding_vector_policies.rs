@@ -330,11 +330,7 @@ fn no_caller_outside_embedding_bypasses_the_generation_port() {
             if !path.extension().is_some_and(|ext| ext == "rs") {
                 continue;
             }
-            let relative = path
-                .strip_prefix(manifest)
-                .unwrap_or(&path)
-                .display()
-                .to_string();
+            let relative = path.trim_prefix(manifest).display().to_string();
             // `src/embedding/` is exempt, and the exemption is the point
             // rather than a loophole: the port's adapters live there, and the
             // input limit, the enabled check and the stage timer are all in

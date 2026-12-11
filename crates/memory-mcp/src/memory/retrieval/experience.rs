@@ -320,9 +320,7 @@ mod tests {
 
     #[test]
     fn expand_terms_scans_first_5_facts_only() {
-        let facts: Vec<_> = (0..20)
-            .map(|i| make_fact(&format!("common word is {i}"), vec![]))
-            .collect();
+        let facts: Vec<_> = Vec::from_fn(20, |i| make_fact(&format!("common word is {i}"), vec![]));
         let expanded = expand_experience_query_terms(&["unique".to_string()], &facts);
         assert!(expanded.contains(&"unique".to_string()));
     }

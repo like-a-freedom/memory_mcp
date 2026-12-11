@@ -72,7 +72,7 @@ impl DbClient for GraphFrontierDb {
             return Ok(
                 json!([{"fact_id":"fact:graphfrontier","fact_type":"observation","content":"Falcon deployment","quote":"Falcon deployment",
                 "source_episode":"episode:graphfrontier","t_valid":"2026-01-01T00:00:00Z","t_ingested":"2026-01-01T00:00:00Z",
-                "confidence":0.9,"index_keys":[],"entity_links":(0..129).map(|n|format!("entity:frontier{n:03}")).collect::<Vec<_>>(),
+                "confidence":0.9,"index_keys":[],"entity_links":Vec::from_fn(129, |n|format!("entity:frontier{n:03}")),
                 "scope":"org","policy_tags":[],"provenance":{"source":"manual"}}]),
             );
         }

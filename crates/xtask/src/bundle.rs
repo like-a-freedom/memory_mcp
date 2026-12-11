@@ -105,17 +105,16 @@ fn check_web_strip_profile_for(manifest: &str) -> Result<(), PackError> {
         ))
     })?;
 
-    if setting == STRIP_SYMBOLS {
-        return Err(PackError::Bundle(format!(
+    (setting != STRIP_SYMBOLS).ok_or_else(|| {
+        PackError::Bundle(format!(
             "[profile.wasm-release] sets strip = {STRIP_SYMBOLS}, which makes `dx \
              bundle` run `rust-objcopy --strip-all` on the console module before \
              wasm-bindgen. Since LLVM 23 that deletes the \
              `__wasm_bindgen_unstable` custom section wasm-bindgen requires, and \
              the build fails. Use strip = \"debuginfo\", which drops the DWARF and \
              keeps the custom sections."
-        )));
-    }
-    Ok(())
+        ))
+    })
 }
 
 /// The `strip` value of `[profile.wasm-release]`, or `None` when the manifest

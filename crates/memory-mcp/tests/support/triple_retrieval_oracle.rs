@@ -46,20 +46,18 @@ pub async fn seed_triple_fixture(
         ));
     }
 
-    let facts = (0..fact_count)
-        .map(|index| {
-            let suffix = format!("{index:04}");
-            let embedding = (0..dimension)
-                .map(|axis| (((index * 31 + axis * 17) % 101) as f32) / 100.0)
-                .collect::<Vec<_>>();
-            json!({
-                "record_key": format!("triple-fixture-{suffix}"),
-                "fact_id": format!("fact:triple-fixture-{suffix}"),
-                "content": format!("synthetic triple fixture fact {suffix}"),
-                "embedding": embedding,
-            })
+    let facts = Vec::from_fn(fact_count, |index| {
+        let suffix = format!("{index:04}");
+        let embedding = Vec::from_fn(dimension, |axis| {
+            (((index * 31 + axis * 17) % 101) as f32) / 100.0
+        });
+        json!({
+            "record_key": format!("triple-fixture-{suffix}"),
+            "fact_id": format!("fact:triple-fixture-{suffix}"),
+            "content": format!("synthetic triple fixture fact {suffix}"),
+            "embedding": embedding,
         })
-        .collect::<Vec<_>>();
+    });
 
     for batch in facts.chunks(FIXTURE_FACT_BATCH_SIZE) {
         db.query(
