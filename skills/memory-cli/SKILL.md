@@ -86,9 +86,22 @@ leave the operation `pending`.
 
 ## Workflow: one-shot recall
 
-1. Frame the query and time boundary.
-2. Run `memory_mcp assemble-context` and parse the complete JSON envelope.
-3. Run `memory_mcp explain` for every item used as evidence.
+1. Frame the query and time boundary. For attributes of a named subject,
+   search the supplied name or alias on its own first. Keep time selectors
+   on refinements.
+2. Run `memory_mcp assemble-context --query "<query>"` and parse the complete JSON envelope.
+3. Run `memory_mcp explain` for every item used as evidence. For `--context-items`,
+   pass one argv value containing a complete JSON array, for example
+   `[{"source_episode":"episode:…","fact_id":"fact:…"}]` with the actual IDs.
+   Add `quote` only to check a quotation. Start with the default source window.
+4. Report one short line per source: `value and unit (evidence kind) — source ID / episode`.
+   Read `provenance.evidence_kind` from the explanation. If it says
+   `source_only`, distinguish source inspection from the kind of item assembled.
+   A full citation window completes source inspection. Report quote verification
+   separately when relevant. For an alias, join on episode ID: the assembled
+   item's `provenance.resolved_subjects` binds the matched alias to the canonical
+   name in the source. For history append the actual valid time, known time,
+   revision and coverage once.
 
 *Completion:* all used claims have provenance; empty results and failures are
 reported explicitly; no capture/canonicalization command ran during recall.

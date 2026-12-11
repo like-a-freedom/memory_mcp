@@ -111,7 +111,8 @@ Use before consequential work when prior decisions or facts may matter, and
 whenever the user asks for remembered context.
 
 1. **Frame the question.** Set the query and the appropriate valid/knowledge
-   boundary when time matters. Preserve a returned snapshot for any refinement.
+   boundary when time matters. For attributes of a named subject, query the supplied
+   name or alias on its own first. Preserve the time selectors on refinements.
 
    *Completion:* the retrieval boundary is explicit.
 
@@ -123,9 +124,25 @@ whenever the user asks for remembered context.
 
 3. **Explain evidence used in the answer.** Call the qualified `explain` tool
    for every context item that will support a quotation or consequential claim.
+   Encode `context_items` once as an array string: use the observed
+   `source_episode` and `fact_id`, adding `quote` only for quote verification.
+   For example, encode `[{"source_episode":"episode:…","fact_id":"fact:…"}]`
+   with the actual IDs. Start with the default citation window. Use
+   `source_offset` with `source_limit_scalars` only for an explicit window.
+   Read the tool reference for continuation or quote flags; do not copy whole
+   context objects into the call.
 
    *Completion:* every used claim has source provenance, and the answer is no
    stronger than its evidence.
+
+   Report one short line per source: `value and unit (evidence kind) — source ID / episode`.
+   Read `provenance.evidence_kind` from the explanation. If it says
+   `source_only`, distinguish source inspection from the kind of item assembled.
+   A full citation window completes source inspection. Report quote verification
+   separately when relevant. For an alias, join on episode ID: the assembled
+   item's `provenance.resolved_subjects` binds the matched alias to the canonical
+   name in the source. For history append the actual valid time, known time,
+   revision and coverage once.
 
 Recall is a logical read: current assembly can durably update fact-access heat.
 It is not a guarantee of zero storage writes. End recall before starting capture.

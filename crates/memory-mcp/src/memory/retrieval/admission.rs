@@ -97,6 +97,10 @@ pub(super) struct QueryEvidence {
     pub(super) scope_reference: Option<String>,
     pub(super) intent: AdmissionIntent,
     pub(super) empty_query: bool,
+    /// A polar question requests evidence about one exact named reference,
+    /// including evidence that disproves the predicate in the question.
+    pub(super) verifies_named_reference: bool,
+    pub(super) measurement_subject: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,6 +177,30 @@ pub(super) fn build_query_evidence(
     let calendar_period = parse_calendar_period(&cleaned_query);
     let intent = classify_intent(raw, flags, !resolved_entity_ids.is_empty());
     let empty_query = raw.trim().is_empty();
+    let verifies_named_reference =
+        matches!(intent, AdmissionIntent::Content | AdmissionIntent::Entity)
+            && qualified_references.len() == 1
+            && query_clauses(raw).len() == 1
+            && explicit_query_subject(raw).is_some()
+            && raw.split_whitespace().next().is_some_and(|word| {
+                matches!(
+                    word.to_ascii_lowercase().as_str(),
+                    "do" | "does"
+                        | "did"
+                        | "is"
+                        | "are"
+                        | "was"
+                        | "were"
+                        | "has"
+                        | "have"
+                        | "had"
+                        | "can"
+                        | "could"
+                        | "will"
+                        | "would"
+                        | "should"
+                )
+            });
     let subject_terms = unique_terms(
         mentioned_names
             .iter()
@@ -214,7 +242,37 @@ pub(super) fn build_query_evidence(
         scope_reference,
         intent,
         empty_query,
+        verifies_named_reference,
+        measurement_subject: measurement_question_subject(raw),
     }
+}
+
+/// Identity binding supplies the subject only. Attribute support must come
+/// independently from the episode text under the existing admission policy.
+pub(super) fn bind_episode_query_subject(
+    query: &mut QueryEvidence,
+    binding: &super::alias_expansion::SubjectBinding,
+) {
+    let subject_terms = search_query_terms(&binding.matched_name);
+    let mut subject_references = extract_qualified_references(&binding.matched_name);
+    // Stored aliases are normalized to lowercase, while the raw query may
+    // identify the same numbered name through a capitalized prefix.
+    subject_references.push(collapse_identifier(&binding.matched_name));
+    query
+        .content_terms
+        .retain(|term| !subject_terms.contains(term));
+    query
+        .qualified_references
+        .retain(|reference| !subject_references.contains(reference));
+    query
+        .mandatory_reference_alternatives
+        .retain(|reference| !subject_references.contains(reference));
+    query.subject_terms = unique_terms(
+        subject_terms
+            .into_iter()
+            .chain(search_query_terms(&binding.canonical_name))
+            .collect(),
+    );
 }
 
 fn query_requests_shared_personal_relief(query: &str, subject_terms: &[String]) -> bool {
@@ -422,24 +480,101 @@ pub(super) fn candidate_matches_explicit_query_subject(query: &str, content: &st
     let Some(subject) = explicit_query_subject(query) else {
         return true;
     };
-    let subject = crate::knowledge::entity_resolution::normalize_entity_name(&subject);
+    candidate_matches_entity_names(&[&subject], content, false)
+}
+
+/// A stored binding supplies identity without capitalization-based inference.
+pub(super) fn candidate_matches_bound_query_subject(
+    binding: &super::alias_expansion::SubjectBinding,
+    content: &str,
+    linked: bool,
+) -> bool {
+    candidate_matches_entity_names(
+        &[&binding.canonical_name, &binding.matched_name],
+        content,
+        linked,
+    )
+}
+
+/// Keep a named subject's assertions and neutral continuations together. An
+/// explicitly named competing assertion starts a different source passage.
+/// Shared assertions remain source evidence for each mentioned subject.
+pub(super) fn episode_subject_evidence(
+    content: &str,
+    binding: &super::alias_expansion::SubjectBinding,
+    competing_ids: &[String],
+    entities: &HashMap<String, (String, Vec<String>)>,
+) -> String {
+    let target_names = [&binding.canonical_name, &binding.matched_name]
+        .map(|name| crate::knowledge::entity_resolution::normalize_entity_name(name));
+    let mut belongs_to_subject = true;
+    let mut clauses = Vec::new();
+    for clause in super::query_mode::query_clauses(content) {
+        let normalized = crate::knowledge::entity_resolution::normalize_entity_name(
+            clause.trim_start_matches(|c: char| !c.is_alphanumeric()),
+        );
+        let competing_rest = competing_ids
+            .iter()
+            .filter_map(|id| entities.get(id))
+            .flat_map(|(canonical, aliases)| std::iter::once(canonical).chain(aliases))
+            .filter(|name| !crate::knowledge::entity_extraction::is_personal_pronoun(name))
+            .find_map(|name| {
+                let name = crate::knowledge::entity_resolution::normalize_entity_name(name);
+                normalized
+                    .strip_prefix(&name)
+                    .filter(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+            });
+        let starts_with_target = |text: &str| {
+            target_names.iter().any(|name| {
+                text.strip_prefix(name)
+                    .is_some_and(|rest| rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
+            })
+        };
+        if let Some(rest) = competing_rest {
+            // A joint named subject precedes the predicate. A target mentioned
+            // later as an object does not establish a shared assertion.
+            let joint_subject = rest
+                .trim_start()
+                .strip_prefix("and ")
+                .or_else(|| rest.trim_start().strip_prefix("& "));
+            belongs_to_subject = joint_subject.is_some_and(starts_with_target);
+        } else if starts_with_target(&normalized) {
+            belongs_to_subject = true;
+        }
+        if belongs_to_subject {
+            clauses.push(clause);
+        }
+    }
+    clauses.join(". ")
+}
+
+fn candidate_matches_entity_names(names: &[&str], content: &str, linked: bool) -> bool {
     let fields = crate::knowledge::claims_policy::structural::explicit_schema_fields(content);
     if let Some(declared) = fields.get("subject") {
-        return crate::knowledge::entity_resolution::normalize_entity_name(declared) == subject;
+        let declared = crate::knowledge::entity_resolution::normalize_entity_name(declared);
+        return names.iter().any(|name| {
+            crate::knowledge::entity_resolution::normalize_entity_name(name) == declared
+        });
     }
-    let normalized = crate::knowledge::entity_resolution::normalize_entity_name(content);
+    if linked {
+        return true;
+    }
     let words = |s: &str| {
         s.split(|c: char| !c.is_alphanumeric())
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
             .collect::<Vec<_>>()
     };
-    let wanted = words(&subject);
+    let normalized = crate::knowledge::entity_resolution::normalize_entity_name(content);
     let available = words(&normalized);
-    !wanted.is_empty()
-        && available
-            .windows(wanted.len())
-            .any(|window| window == wanted)
+    names.iter().any(|name| {
+        let subject = crate::knowledge::entity_resolution::normalize_entity_name(name);
+        let wanted = words(&subject);
+        !wanted.is_empty()
+            && available
+                .windows(wanted.len())
+                .any(|window| window == wanted)
+    })
 }
 
 pub(super) fn candidate_matches_declared_query_subject(query: &str, content: &str) -> bool {
@@ -1009,6 +1144,14 @@ pub(super) fn episode_candidate_matches_query_subject(
     content: &str,
 ) -> bool {
     !speaker_conflicts_with_requested_subject(query, content)
+        && query.measurement_subject.as_deref().is_none_or(|subject| {
+            let content_words = search_query_terms(content);
+            let subject_words = search_query_terms(subject);
+            !subject_words.is_empty()
+                && content_words
+                    .windows(subject_words.len())
+                    .any(|words| words == subject_words)
+        })
         && (!query.requires_self_reported_relief || content_asserts_self_reported_relief(content))
 }
 
@@ -1715,8 +1858,13 @@ pub(super) fn episode_candidate_is_admitted_at_reference_time(
             .mandatory_reference_alternatives
             .iter()
             .any(|reference| candidate_references.contains(reference));
+        // Retrieval supplies evidence for verification; it must not require
+        // the source to repeat (or agree with) the question's predicate.
+        // The exact reference, source/access and temporal checks above remain
+        // mandatory. This does not declare the questioned claim true.
         return exact_reference_matches
-            && (query.content_terms.is_empty()
+            && (query.verifies_named_reference
+                || query.content_terms.is_empty()
                 || has_sufficient_content_support_for_text(query, content));
     }
 
@@ -2713,11 +2861,7 @@ fn extract_qualified_references(raw: &str) -> Vec<String> {
         if let Some(reference) = canonical_reference(word) {
             references.push(reference);
         }
-        if looks_like_reference_prefix(word)
-            && words
-                .get(index + 1)
-                .is_some_and(|next| next.chars().all(|character| character.is_ascii_digit()))
-        {
+        if looks_like_reference_prefix(word) && spaced_reference_number(&words, index).is_some() {
             references.push(format!("{}{}", collapse_identifier(word), words[index + 1]));
         }
     }
@@ -2778,10 +2922,7 @@ fn reference_component_terms(raw: &str) -> HashSet<String> {
                 }
             }
         }
-        if looks_like_reference_prefix(&cleaned)
-            && words
-                .get(index + 1)
-                .is_some_and(|next| next.chars().all(|character| character.is_ascii_digit()))
+        if looks_like_reference_prefix(&cleaned) && spaced_reference_number(&words, index).is_some()
         {
             terms.insert(cleaned.to_lowercase());
             terms.insert(words[index + 1].to_string());
@@ -2798,6 +2939,85 @@ fn reference_family(reference: &str) -> String {
         .chars()
         .take_while(|character| !character.is_ascii_digit())
         .collect()
+}
+
+/// A separated number followed by an SI unit is a proposed measurement,
+/// not part of a qualified identity. Keep the number in content terms so its
+/// value remains available for ranking and comparison. Both reference paths
+/// share this boundary; unit symbols and prefixes are case-sensitive.
+fn spaced_reference_number<S: AsRef<str>>(words: &[S], index: usize) -> Option<&str> {
+    let number = words.get(index + 1)?.as_ref();
+    if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let followed_by_unit = words
+        .get(index + 2)
+        .is_some_and(|word| is_si_unit_symbol(word.as_ref()));
+    (!followed_by_unit).then_some(number)
+}
+
+fn is_si_unit_symbol(word: &str) -> bool {
+    let symbol = word.trim_matches(|c: char| !c.is_alphanumeric() && c != 'µ');
+    ["mol", "cd", "m", "s", "g", "A", "K"].iter().any(|base| {
+        symbol.strip_suffix(base).is_some_and(|prefix| {
+            matches!(
+                prefix,
+                "" | "q"
+                    | "r"
+                    | "y"
+                    | "z"
+                    | "a"
+                    | "f"
+                    | "p"
+                    | "n"
+                    | "µ"
+                    | "u"
+                    | "m"
+                    | "c"
+                    | "d"
+                    | "da"
+                    | "h"
+                    | "k"
+                    | "M"
+                    | "G"
+                    | "T"
+                    | "P"
+                    | "E"
+                    | "Z"
+                    | "Y"
+                    | "R"
+                    | "Q"
+            )
+        })
+    })
+}
+
+/// Bounded German verb-first measurement question: verb + article + nominal
+/// subject + value + SI symbol. German capitalizes ordinary nouns too; the
+/// nominal subject anchors the requested object, without creating an entity or
+/// treating the proposed value as an identity. No noun/verb/name list is used.
+fn measurement_question_subject(raw: &str) -> Option<String> {
+    let words = raw.split_whitespace().collect::<Vec<_>>();
+    if !raw.trim_end().ends_with('?')
+        || words.len() < 5
+        || !matches!(
+            words[1].to_lowercase().as_str(),
+            "der" | "die" | "das" | "ein" | "eine"
+        )
+        || !is_si_unit_symbol(words.last()?)
+    {
+        return None;
+    }
+    let value_index = words.len() - 2;
+    if !words[value_index].parse::<f64>().ok()?.is_finite()
+        || !words[value_index - 1].starts_with(char::is_uppercase)
+        || !words[2..value_index]
+            .iter()
+            .all(|word| word.chars().all(char::is_alphabetic))
+    {
+        return None;
+    }
+    Some(words[1..value_index].join(" "))
 }
 
 fn looks_like_reference_prefix(word: &str) -> bool {

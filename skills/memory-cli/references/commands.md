@@ -81,8 +81,11 @@ statement/quote evidence; use the default when that evidence is needed, or expla
 the returned item separately. Claim rollout
 defaults to `evidence`; configured stages and unknown role/coverage still matter.
 
-For `--context-items`, JSON-encode selected assembly items whole, retaining
-top-level `source_episode`, `fact_id` and provenance. Time selectors belong to
+For `--context-items`, JSON-encode an array of minimal selections: returned
+`source_episode` and `fact_id` for a fact, or an episode-ID string for source
+inspection alone. Add `quote` only for an exact quote check. Do not regenerate
+content, ranking, rationale or provenance. Source-only selection does not verify
+a canonical fact. Time selectors belong to
 `assemble-context`, not `explain`; source `t_ref` is not a retrieval snapshot.
 
 `explain` accepts `--item-offset`, `--source-offset`, `--source-limit-scalars`
@@ -101,5 +104,9 @@ Keep fact identity separate from quote verification: `quote_verified=false`
 does not turn a `fact:…` into an episode fallback. Report fallback only when
 the returned item identifies it. In a historical final answer include the
 actual `context.snapshot` boundary; source `t_ref` cannot substitute for it.
+For an entity-linked episode fallback, `provenance.resolved_subjects` can show
+the matched query name and canonical name for an extracted entity in that
+episode. This identity link does not make the episode a canonical fact; inspect
+the source text and retain the fallback status.
 A partial response is not evidence that omitted content is absent. Assembly is
 a logical read and can persist fact-access heat.

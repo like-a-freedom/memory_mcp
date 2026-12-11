@@ -602,7 +602,7 @@ pub(super) async fn assemble_default_context(
     .await?;
     #[cfg(feature = "eval-support")]
     super::diagnostics::record_phase(trace, "channels.completed");
-    let (subject_ids, mentioned_names) = super::alias_expansion::resolve_entity_subject(
+    let subjects = super::alias_expansion::resolve_entity_subject(
         service,
         params.raw_query_opt.unwrap_or_default(),
     )
@@ -611,8 +611,8 @@ pub(super) async fn assemble_default_context(
     super::diagnostics::record_phase(trace, "subject.resolved");
     let mut query_evidence = super::admission::build_query_evidence(
         params.raw_query_opt,
-        subject_ids,
-        &mentioned_names,
+        subjects.bare_entity_ids.clone(),
+        &subjects.mentioned_names,
         params.query_flags,
     );
     if !query_evidence.resolved_entity_ids.is_empty()
@@ -623,7 +623,8 @@ pub(super) async fn assemble_default_context(
     if query_evidence.intent == super::admission::AdmissionIntent::Content {
         // A mentioned person's name identifies the subject, but does not
         // supply evidence for the attribute asked about that person.
-        let subject_terms = mentioned_names
+        let subject_terms = subjects
+            .mentioned_names
             .iter()
             .flat_map(|name| crate::shared::search::search_query_terms(name))
             .collect::<HashSet<_>>();
@@ -709,6 +710,7 @@ pub(super) async fn assemble_default_context(
         &params,
         ranked,
         current_query,
+        &subjects,
         #[cfg(feature = "eval-support")]
         trace,
     )
@@ -2114,6 +2116,7 @@ async fn select_context_facts(
     params: &DefaultContextParams<'_>,
     mut ranked_facts: Vec<RankedContextFact>,
     current_query: bool,
+    subjects: &super::alias_expansion::ResolvedQuerySubjects,
     #[cfg(feature = "eval-support")] trace: super::diagnostics::EvidenceRecorder<'_>,
 ) -> Result<SelectedContext, MemoryError> {
     let timeline_mode = params.resolved_view_mode == Some("timeline")
@@ -2128,6 +2131,7 @@ async fn select_context_facts(
             service,
             params,
             query,
+            subjects,
             #[cfg(feature = "eval-support")]
             trace,
         )

@@ -625,6 +625,9 @@ async fn attach_reconciliation(
 }
 
 #[cfg(test)]
+mod source_profile_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::config::DEFAULT_EMBEDDING_DIMENSION;

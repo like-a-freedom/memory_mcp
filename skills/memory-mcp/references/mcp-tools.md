@@ -74,10 +74,12 @@ zero-write storage operation.
 
 ## Bounded explain
 
-`context_items` is a JSON-array **string**. Forward each selected returned item
-whole, including its top-level `source_episode`, `fact_id` and provenance; wrap
-it in the array and JSON-encode once. A fact ID alone can omit the required
-source episode. Canonical source-ID strings are also accepted. The envelope is capped at 32 KiB; inspect `status`,
+`context_items` is a JSON-array **string**. For a fact, send only the returned
+`source_episode` and `fact_id`; add `quote` only when checking that exact quote.
+For source inspection alone, send the returned episode ID as an array string.
+Do not regenerate content, ranking, rationale or provenance already held by the
+server. A fact ID alone omits the required source episode. Source-only selection
+does not verify a canonical fact. The envelope is capped at 32 KiB; inspect `status`,
 `partial_reasons`, `next_offset` and item-level metadata even with `compact=false`.
 Use `item_offset` to select one submitted item. Source/provenance continuations
 require exactly one selected item. For an explicit source window pass
@@ -97,6 +99,10 @@ Keep fact identity separate from quote verification: `quote_verified=false`
 does not turn a `fact:…` into an episode fallback. Report fallback only when
 the returned item identifies it. In a historical final answer include the
 actual `context.snapshot` boundary; source `t_ref` cannot substitute for it.
+For an entity-linked episode fallback, `provenance.resolved_subjects` can show
+the matched query name and canonical name for an extracted entity in that
+episode. This identity link does not make the episode a canonical fact; inspect
+the source text and retain the fallback status.
 
 `resolve` is not a lookup. It calls resolve-or-create and can persist a new
 canonical entity or aliases. Keep it out of the recall SOP.

@@ -52,7 +52,10 @@ impl StdioMcpProcess {
             .env_remove("MEMORY_EVAL_NER_ARTIFACT_BASE_URL")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(Stdio::from(
+                std::fs::File::create(temp_dir.path().join("server.stderr.log"))
+                    .expect("create bounded-lifetime server diagnostics"),
+            ))
             .spawn()
             .expect("start stdio MCP server");
         let stdin = child.stdin.take().expect("server stdin");
@@ -143,6 +146,14 @@ impl StdioMcpProcess {
         self.notify("notifications/initialized", serde_json::json!({}));
     }
 
+    fn diagnostics(&self) -> String {
+        let log = std::fs::read_to_string(self._temp_dir.path().join("server.stderr.log"))
+            .unwrap_or_else(|error| format!("diagnostics unavailable: {error}"));
+        log.chars()
+            .skip(log.chars().count().saturating_sub(8_192))
+            .collect()
+    }
+
     fn wait_for_terminal_task(
         &mut self,
         request_id: &mut i64,
@@ -153,7 +164,8 @@ impl StdioMcpProcess {
         loop {
             assert!(
                 Instant::now() < deadline,
-                "task {task_id} did not complete before the E2E deadline"
+                "task {task_id} did not complete before the E2E deadline; server diagnostics: {}",
+                self.diagnostics()
             );
             let status = self.request(
                 *request_id,

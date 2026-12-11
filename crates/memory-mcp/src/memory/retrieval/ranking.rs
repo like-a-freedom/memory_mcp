@@ -560,7 +560,7 @@ pub(crate) fn default_episode_fallback_rationale(
         },
         |query| {
             format!(
-                "matched episode content query=\"{query}\" and active at {}",
+                "retrieved source episode for query=\"{query}\" and active at {}",
                 cutoff.date_naive()
             )
         },

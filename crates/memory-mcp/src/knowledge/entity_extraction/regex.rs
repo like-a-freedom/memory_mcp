@@ -69,7 +69,9 @@ impl EntityExtractor for RegexEntityExtractor {
         let candidates: HashSet<_> = self
             .name_regex
             .find_iter(content)
-            .map(|mat| mat.as_str().to_string())
+            .map(|mat| mat.as_str())
+            .filter(|candidate| !super::is_personal_pronoun(candidate))
+            .map(str::to_owned)
             .collect();
 
         let mut entities = candidates

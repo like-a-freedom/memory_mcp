@@ -164,6 +164,12 @@ fn evaluated_relation(rel: &ClaimRelation, namespace: &str) -> Option<EvaluatedR
     })
 }
 
+/// Observe Anno detections before admission and returned identity candidates
+/// from the same invocation. Eval-only; never emitted to production logs.
+pub fn observe_anno_candidates(content: &str) -> Result<serde_json::Value, MemoryError> {
+    crate::service::AnnoEntityExtractor::new()?.observe_candidates(content)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

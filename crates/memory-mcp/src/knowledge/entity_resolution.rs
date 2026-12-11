@@ -94,6 +94,13 @@ impl EntityResolver {
             .iter()
             .filter_map(|(id, name)| {
                 let candidate_normalized = normalize_entity_name(name);
+                // Numeric components are identity boundaries, not spelling
+                // errors: fuzzy similarity cannot merge Studio 54 with 55 or
+                // silently drop a number. Explicit exact aliases above remain
+                // authoritative and are not inferred by this heuristic.
+                if !numeric_components(&normalized).eq(numeric_components(&candidate_normalized)) {
+                    return None;
+                }
                 let score = normalized_levenshtein(&normalized, &candidate_normalized);
                 if score >= self.similarity_threshold {
                     Some((id.clone(), score))
@@ -118,6 +125,11 @@ impl EntityResolver {
         let entity_id = entity_service.create_entity(candidate).await?;
         Ok((entity_id, true))
     }
+}
+
+fn numeric_components(name: &str) -> impl Iterator<Item = &str> {
+    name.split(|c: char| !c.is_numeric())
+        .filter(|part| !part.is_empty())
 }
 
 /// Normalize an entity name for comparison.

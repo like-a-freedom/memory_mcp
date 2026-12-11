@@ -652,6 +652,7 @@ pub(super) async fn collect_episode_fallback_items(
     service: &RetrievalContext,
     params: &DefaultContextParams<'_>,
     query: &str,
+    subjects: &super::alias_expansion::ResolvedQuerySubjects,
     #[cfg(feature = "eval-support")] trace: super::diagnostics::EvidenceRecorder<'_>,
 ) -> Result<Vec<AssembledContextItem>, MemoryError> {
     let response_budget = params.budget.max(1) as usize;
@@ -660,18 +661,165 @@ pub(super) async fn collect_episode_fallback_items(
         service.embedding_provider.reranking_signature().is_some(),
     );
     let candidate_limit = candidate_budget.min(i32::MAX as usize) as i32;
-    let episode_records = super::lexical::select_episode_records_for_query(
+    let raw_query = params.raw_query_opt.unwrap_or(query);
+    let explicit_subject = super::admission::explicit_query_subject(raw_query)
+        .map(|name| crate::shared::search::normalize_text(&name));
+    let mentioned_ids = subjects
+        .bindings
+        .iter()
+        .map(|binding| &binding.entity_id)
+        .collect::<HashSet<_>>();
+    let scoped_binding = if subjects.bare_entity_ids.is_empty()
+        && mentioned_ids.len() == 1
+        && super::query_mode::query_clauses(raw_query).len() == 1
+    {
+        subjects
+            .bindings
+            .iter()
+            .filter(|binding| {
+                let name = crate::shared::search::normalize_text(&binding.matched_name);
+                explicit_subject.as_ref().map_or_else(
+                    || {
+                        super::alias_expansion::normalized_subject(raw_query)
+                            .strip_prefix(&name)
+                            .is_some_and(|rest| rest.starts_with(' '))
+                    },
+                    |subject| *subject == name,
+                )
+            })
+            .max_by_key(|binding| binding.matched_name.len())
+    } else {
+        None
+    };
+    let mut query_evidence =
+        build_query_evidence(Some(raw_query), Vec::new(), &[], params.query_flags);
+    if let Some(binding) = scoped_binding {
+        super::admission::bind_episode_query_subject(&mut query_evidence, binding);
+    }
+    // A proposed measurement is not a hard identity anchor for candidate
+    // search. Fetch the requested subject so a different recorded value can
+    // correct the premise; admission below still sees the complete query.
+    let candidate_query = query_evidence
+        .measurement_subject
+        .as_deref()
+        .unwrap_or(query);
+    let mut episode_records = super::lexical::select_episode_records_for_query(
         service,
         params.cutoff_iso,
-        Some(query),
+        Some(candidate_query),
         candidate_limit,
     )
     .await?;
 
+    // A bare subject permits membership recall. An attribute query may fetch
+    // the same linked sources, but still needs independent content support.
+    let scoped_entity_ids = scoped_binding.map(|binding| vec![binding.entity_id.clone()]);
+    let linked_records = service
+        .episode_context_store()
+        .select_episodes_by_extracted_entities(
+            scoped_entity_ids
+                .as_deref()
+                .unwrap_or(&subjects.bare_entity_ids),
+            params.cutoff_iso,
+            candidate_limit,
+        )
+        .await?;
+    let competing_entities_by_episode: HashMap<String, Vec<String>> = scoped_binding
+        .into_iter()
+        .flat_map(|binding| {
+            linked_records
+                .iter()
+                .filter(|row| filtering::episode_record_allowed(&row.episode, params.access))
+                .filter_map(move |row| {
+                    let competitors = row
+                        .extracted_entity_ids
+                        .iter()
+                        .filter(|id| **id != binding.entity_id)
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    if competitors.is_empty() {
+                        return None;
+                    }
+                    Some((
+                        row.episode.get("episode_id")?.as_str()?.to_owned(),
+                        competitors,
+                    ))
+                })
+        })
+        .collect();
+    let source_entity_ids = competing_entities_by_episode
+        .values()
+        .flatten()
+        .cloned()
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let source_entities = service
+        .graph_store
+        .select_entities_by_ids(&source_entity_ids)
+        .await?
+        .into_iter()
+        .filter_map(|row| {
+            let id = row.get("entity_id")?.as_str()?.to_owned();
+            let canonical = row.get("canonical_name")?.as_str()?.to_owned();
+            let aliases = row
+                .get("aliases")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_owned)
+                .collect();
+            Some((id, (canonical, aliases)))
+        })
+        .collect();
+    let normalized_subject = super::alias_expansion::normalized_subject(raw_query);
+    let bindings: HashMap<_, _> = subjects
+        .bindings
+        .iter()
+        .filter(|binding| {
+            scoped_binding.map_or_else(
+                || {
+                    crate::shared::search::normalize_text(&binding.matched_name)
+                        == normalized_subject
+                },
+                |selected| {
+                    binding.entity_id == selected.entity_id
+                        && binding.matched_name == selected.matched_name
+                },
+            )
+        })
+        .map(|binding| (binding.entity_id.clone(), binding))
+        .collect();
+    let linked: HashMap<String, Vec<String>> = linked_records
+        .iter()
+        .filter_map(|row| {
+            Some((
+                row.episode.get("episode_id")?.as_str()?.to_owned(),
+                row.matched_entity_ids.clone(),
+            ))
+        })
+        .collect();
+    let linked_episode_ids = linked.keys().cloned().collect::<HashSet<_>>();
+    let mut seen = episode_records
+        .iter()
+        .filter_map(|row| row.get("episode_id").and_then(serde_json::Value::as_str))
+        .map(str::to_owned)
+        .collect::<HashSet<_>>();
+    episode_records.extend(
+        linked_records
+            .into_iter()
+            .map(|row| row.episode)
+            .filter(|row| {
+                row.get("episode_id")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|id| seen.insert(id.to_owned()))
+            }),
+    );
+
     #[cfg(feature = "eval-support")]
     super::diagnostics::record_candidates(trace, "episodes.fetched", &episode_records);
     let query_terms = crate::shared::search::search_query_terms(query);
-    let raw_query = params.raw_query_opt.unwrap_or(query);
     // A producer-declared conversation turn can locate an answer in its
     // neighborhood without independently asserting it. Use normalized terms
     // for that candidate pool, retaining every substantive follow-up clause.
@@ -679,34 +827,81 @@ pub(super) async fn collect_episode_fallback_items(
     let semantic_query = crate::shared::search::preprocess_search_query(
         &super::query_mode::evidence_query_surface(raw_query),
     );
-    let context_evidence =
+    let unbound_context_evidence =
         build_query_evidence(Some(&semantic_query), Vec::new(), &[], params.query_flags);
-    let query_evidence = build_query_evidence(Some(raw_query), Vec::new(), &[], params.query_flags);
+    let mut context_evidence = unbound_context_evidence.clone();
+    if let Some(binding) = scoped_binding {
+        super::admission::bind_episode_query_subject(&mut context_evidence, binding);
+    }
     let reranker_available = service.embedding_provider.reranking_signature().is_some();
     let mut episodes = filtering::filter_episodes_by_constraints(episode_records, params.access);
     episodes.retain(|episode| {
-        let query_evidence = if episode.source_context.is_some() {
+        // A matching question in a declared conversation locates an adjacent
+        // answer. Its asker need not be the requested subject. Keep the
+        // existing lexical/reference admission for this anchor; the source
+        // answer resolver checks the answer's speaker and provenance later.
+        let matching_source_question = scoped_binding.is_some()
+            && episode.source_context.is_some()
+            && super::reranking::source_question_matches_query(
+                &episode.content,
+                raw_query,
+                &query_evidence.subject_terms,
+            );
+        let query_evidence = if matching_source_question {
+            &unbound_context_evidence
+        } else if episode.source_context.is_some() {
             &context_evidence
         } else {
             &query_evidence
         };
-        // Episode fallback bypasses fact reconciliation, so preserve the
-        // declared-subject boundary for structured records. Free-form
-        // conversation turns keep the discourse-neighborhood policy below.
-        super::admission::candidate_matches_declared_query_subject(raw_query, &episode.content)
-            && if reranker_available {
-                super::admission::episode_candidate_is_rerankable_at_reference_time(
-                    query_evidence,
-                    &episode.content,
-                    Some(episode.t_ref),
-                )
-            } else {
-                episode_candidate_is_admitted_at_reference_time(
-                    query_evidence,
-                    &episode.content,
-                    Some(episode.t_ref),
-                )
+        let linked_subject = linked_episode_ids.contains(&episode.episode_id);
+        if let Some(binding) = scoped_binding {
+            if !super::admission::candidate_matches_bound_query_subject(
+                binding,
+                &episode.content,
+                linked_subject,
+            ) {
+                return false;
             }
+        } else {
+            if linked_subject {
+                return true;
+            }
+            if !super::admission::candidate_matches_declared_query_subject(
+                raw_query,
+                &episode.content,
+            ) {
+                return false;
+            }
+        }
+        let scoped_content = scoped_binding
+            .filter(|_| !matching_source_question)
+            .and_then(|binding| {
+                competing_entities_by_episode
+                    .get(&episode.episode_id)
+                    .map(|ids| {
+                        super::admission::episode_subject_evidence(
+                            &episode.content,
+                            binding,
+                            ids,
+                            &source_entities,
+                        )
+                    })
+            });
+        let content = scoped_content.as_deref().unwrap_or(&episode.content);
+        if reranker_available {
+            super::admission::episode_candidate_is_rerankable_at_reference_time(
+                query_evidence,
+                content,
+                Some(episode.t_ref),
+            )
+        } else {
+            episode_candidate_is_admitted_at_reference_time(
+                query_evidence,
+                content,
+                Some(episode.t_ref),
+            )
+        }
     });
 
     let episodes = super::lexical::rank_episodes_by_query(episodes, &query_terms, 0);
@@ -724,6 +919,16 @@ pub(super) async fn collect_episode_fallback_items(
         budget: candidate_limit,
         fallback_rationale_fn: default_episode_fallback_rationale,
     });
+    for item in &mut items {
+        if linked_episode_ids.contains(&item.source_episode) {
+            let ids = &linked[&item.source_episode];
+            item.provenance["extracted_entity_ids"] = serde_json::json!(ids);
+            let resolved: Vec<_> = ids.iter().filter_map(|id| bindings.get(id)).collect();
+            if !resolved.is_empty() {
+                item.provenance["resolved_subjects"] = serde_json::json!(resolved);
+            }
+        }
+    }
     let labels = super::query_mode::control_query_labels(
         &super::query_mode::lexical_search_surface(raw_query),
     );

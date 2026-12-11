@@ -133,18 +133,11 @@ fn bounded_response(
         explanations.len()
     };
     let end = start + explanations.len();
+    let guidance = "Cite the value, source ID, episode and provenance.evidence_kind. A complete citation window covers the original source. Check quote_verified separately.";
     let mut response = if compact && params.item_offset.is_none() {
-        ToolResponse::complete_list_compact(
-            json!([]),
-            total,
-            "Use these citations in the final response.",
-        )
+        ToolResponse::complete_list_compact(json!([]), total, guidance)
     } else {
-        ToolResponse::complete_list(
-            json!([]),
-            total,
-            "Use these citations in the final response.",
-        )
+        ToolResponse::complete_list(json!([]), total, guidance)
     };
     if end < total {
         mark_omitted(&mut response, total, end, false);

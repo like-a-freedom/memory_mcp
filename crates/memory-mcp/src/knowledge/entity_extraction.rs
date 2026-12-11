@@ -28,6 +28,52 @@ pub(crate) use unavailable::UnavailableEntityExtractor;
 
 mod unavailable;
 
+/// Personal pronouns describe discourse references rather than named entities.
+/// Preserve all-caps spellings, which can explicitly identify named acronyms.
+pub(crate) fn is_personal_pronoun(name: &str) -> bool {
+    if name.chars().filter(|c| c.is_alphabetic()).count() > 1
+        && name
+            .chars()
+            .filter(|c| c.is_alphabetic())
+            .all(char::is_uppercase)
+    {
+        return false;
+    }
+    matches!(
+        name.to_ascii_lowercase().as_str(),
+        "i" | "me"
+            | "my"
+            | "mine"
+            | "myself"
+            | "you"
+            | "your"
+            | "yours"
+            | "yourself"
+            | "yourselves"
+            | "he"
+            | "him"
+            | "his"
+            | "himself"
+            | "she"
+            | "her"
+            | "hers"
+            | "herself"
+            | "it"
+            | "its"
+            | "itself"
+            | "we"
+            | "us"
+            | "our"
+            | "ours"
+            | "ourselves"
+            | "they"
+            | "them"
+            | "their"
+            | "theirs"
+            | "themselves"
+    )
+}
+
 /// How an entity extractor must be scheduled by the episode pipeline.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NerScheduling {
@@ -347,6 +393,22 @@ mod tests {
         assert_eq!(candidates[0].canonical_name, "Acme Inc");
         assert_eq!(candidates[1].canonical_name, "Alice Smith");
         assert_eq!(candidates[2].canonical_name, "Bob Jones");
+    }
+
+    #[tokio::test]
+    async fn regex_entity_extractor_keeps_names_without_creating_pronoun_identities() {
+        let candidates = RegexEntityExtractor::new()
+            .unwrap()
+            .extract_candidates(
+                "Alice Stone runs a lab. She writes. They deploy. Her notes use OpenAI and OUR.",
+            )
+            .await
+            .unwrap();
+        let names = candidates
+            .into_iter()
+            .map(|candidate| candidate.canonical_name)
+            .collect::<Vec<_>>();
+        assert_eq!(names, ["Alice Stone", "OUR", "OpenAI"]);
     }
 
     #[tokio::test]

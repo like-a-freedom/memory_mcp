@@ -166,6 +166,8 @@ mod tests {
             scope_reference: None,
             intent,
             empty_query: false,
+            verifies_named_reference: false,
+            measurement_subject: None,
         }
     }
 

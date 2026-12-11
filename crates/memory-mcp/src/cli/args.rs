@@ -136,8 +136,8 @@ pub struct InvalidateArgs {
 
 #[derive(Debug, Args, Default)]
 pub struct ExplainArgs {
-    /// JSON array of context items as returned by `assemble-context`
-    /// Example: '[{"fact_id":"fact:abc","score":0.85}]'
+    /// JSON array of selections from `assemble-context`. Copy the returned IDs.
+    /// Example: '[{"source_episode":"episode:abc","fact_id":"fact:def"}]'
     #[arg(long)]
     pub context_items: String,
     /// Select one context item by its zero-based index.
@@ -146,7 +146,7 @@ pub struct ExplainArgs {
     /// Zero-based Unicode scalar offset into the selected source.
     #[arg(long)]
     pub source_offset: Option<usize>,
-    /// Maximum Unicode scalars for an explicit source read.
+    /// Maximum Unicode scalars for an explicit source read (at most 8000, requires --source-offset).
     #[arg(long)]
     pub source_limit_scalars: Option<usize>,
     /// Zero-based provenance continuation offset.

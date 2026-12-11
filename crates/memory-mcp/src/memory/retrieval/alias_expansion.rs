@@ -6,12 +6,7 @@ use serde_json::Value;
 
 use super::query_mode::query_phrase_candidates;
 
-/// Resolve only the entire subject of a bare/profile query. Attribute words
-/// must remain part of the subject, so a partial entity match cannot broaden it.
-pub(super) async fn resolve_entity_subject(
-    service: &crate::memory::retrieval::RetrievalContext,
-    query: &str,
-) -> Result<(Vec<String>, Vec<String>), crate::MemoryError> {
+pub(super) fn normalized_subject(query: &str) -> String {
     let query_surface = super::query_mode::evidence_query_surface(query);
     let query = query_surface.as_ref();
     let lowered = query.trim().to_lowercase();
@@ -25,9 +20,37 @@ pub(super) async fn resolve_entity_subject(
     .find_map(|prefix| lowered.strip_prefix(prefix))
     .unwrap_or(&lowered)
     .trim_matches(|c: char| !c.is_alphanumeric());
-    let normalized = crate::shared::search::normalize_text(subject);
+    crate::shared::search::normalize_text(subject)
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct SubjectBinding {
+    pub(super) entity_id: String,
+    pub(super) canonical_name: String,
+    pub(super) matched_name: String,
+}
+
+pub(super) struct ResolvedQuerySubjects {
+    pub(super) bare_entity_ids: Vec<String>,
+    pub(super) mentioned_names: Vec<String>,
+    pub(super) bindings: Vec<SubjectBinding>,
+}
+
+/// Resolve exact declared names mentioned by the query. Only an entire
+/// bare/profile subject enters the membership-only recall channel.
+pub(super) async fn resolve_entity_subject(
+    service: &crate::memory::retrieval::RetrievalContext,
+    query: &str,
+) -> Result<ResolvedQuerySubjects, crate::MemoryError> {
+    let normalized = normalized_subject(query);
+    let query_surface = super::query_mode::evidence_query_surface(query);
+    let query = query_surface.as_ref();
     if normalized.is_empty() {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(ResolvedQuerySubjects {
+            bare_entity_ids: Vec::new(),
+            mentioned_names: Vec::new(),
+            bindings: Vec::new(),
+        });
     }
     let mut lookup_names = query_phrase_candidates(query)
         .into_iter()
@@ -56,6 +79,7 @@ pub(super) async fn resolve_entity_subject(
         .await?;
     let mut subjects = Vec::new();
     let mut mentioned = Vec::new();
+    let mut bindings = Vec::new();
     for row in rows {
         let Some(object) = row.as_object() else {
             continue;
@@ -80,18 +104,29 @@ pub(super) async fn resolve_entity_subject(
         {
             subjects.push(id.to_owned());
         }
-        mentioned.extend(
-            names
-                .into_iter()
-                .filter(|name| lookup_names.contains(&crate::shared::search::normalize_text(name)))
-                .map(str::to_owned),
-        );
+        for name in names
+            .into_iter()
+            .filter(|name| lookup_names.contains(&crate::shared::search::normalize_text(name)))
+        {
+            mentioned.push(name.to_owned());
+            if let Some(id) = object.get("entity_id").and_then(Value::as_str) {
+                bindings.push(SubjectBinding {
+                    entity_id: id.to_owned(),
+                    canonical_name: canonical.to_owned(),
+                    matched_name: name.to_owned(),
+                });
+            }
+        }
     }
     subjects.sort();
     subjects.dedup();
     mentioned.sort();
     mentioned.dedup();
-    Ok((subjects, mentioned))
+    Ok(ResolvedQuerySubjects {
+        bare_entity_ids: subjects,
+        mentioned_names: mentioned,
+        bindings,
+    })
 }
 
 /// Expands a search query with entity aliases for broader recall.

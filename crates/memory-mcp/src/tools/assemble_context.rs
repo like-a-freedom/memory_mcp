@@ -15,7 +15,7 @@ use crate::tools::response::ToolResponse;
 
 fn context_guidance(has_items: bool) -> &'static str {
     if has_items {
-        "Call explain if you need provenance-ready citations for selected items."
+        "To inspect sources, pass explain a JSON array string with source_episode and fact_id from each selected item."
     } else {
         "No sufficient matching context was found. Refine the query or verify primary sources."
     }

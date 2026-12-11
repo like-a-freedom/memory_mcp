@@ -291,6 +291,15 @@ impl ExplanationService {
             } else {
                 None
             };
+            // A fact can enrich only its own selected source. Keep the lookup
+            // cache independent of this item's source selection.
+            let fact_record = fact_record.filter(|record| {
+                record
+                    .get("source_episode")
+                    .and_then(string_from_value)
+                    .as_deref()
+                    == Some(item.source_episode.as_str())
+            });
             let entity_links = fact_record
                 .as_ref()
                 .and_then(|record| {
@@ -371,7 +380,26 @@ impl ExplanationService {
 
             // Build provenance for the explain response: merge episode-level
             // info with the fact's structured provenance (ingestion_method, etc.).
+            let fact_source = resolved_item
+                .fact_record
+                .as_ref()
+                .and_then(|record| record.get("source_episode"))
+                .and_then(string_from_value);
+            let evidence_kind = if fact_source.as_deref() == Some(episode.episode_id.as_str()) {
+                "canonical_fact"
+            } else if resolved_item
+                .item
+                .fact_id
+                .as_deref()
+                .and_then(|id| id.strip_prefix("episode_fallback:"))
+                == Some(episode.episode_id.as_str())
+            {
+                "episode_fallback"
+            } else {
+                "source_only"
+            };
             let mut explain_provenance = json!({
+                "evidence_kind": evidence_kind,
                 "source_episode": episode.episode_id,
                 "source_type": episode.source_type,
                 "source_id": episode.source_id,

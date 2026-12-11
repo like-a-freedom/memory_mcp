@@ -25,6 +25,12 @@ use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
 const SOURCE_CONTEXT_ANCHOR_LIMIT: usize = 50;
+pub(crate) struct EntityLinkedEpisode {
+    pub(crate) episode: Value,
+    pub(crate) matched_entity_ids: Vec<String>,
+    pub(crate) extracted_entity_ids: Vec<String>,
+}
+
 pub(crate) const SOURCE_CONTEXT_RADIUS: i64 = 4;
 const SOURCE_CONTEXT_EPISODE_LIMIT: i64 =
     (SOURCE_CONTEXT_ANCHOR_LIMIT * (SOURCE_CONTEXT_RADIUS as usize * 2 + 1)) as i64;
@@ -78,6 +84,75 @@ impl EpisodeContextStore {
         let (sql, vars) =
             crate::memory::queries::build_select_episodes_by_content_query(cutoff, query, limit);
         self.db.query_rows(&sql, Some(vars)).await
+    }
+
+    /// Bounded source evidence from the latest visible extraction of each
+    /// episode. Membership is not a canonical fact or a current-state claim.
+    pub(crate) async fn select_episodes_by_extracted_entities(
+        &self,
+        entity_ids: &[String],
+        cutoff: &str,
+        limit: i32,
+    ) -> Result<Vec<EntityLinkedEpisode>, MemoryError> {
+        if entity_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let projections = self
+            .db
+            .query_rows(
+                "SELECT episode_id, entity_ids, id, t_ingested FROM entity_extraction_projection WHERE \
+             entity_ids CONTAINSANY $entities AND t_ingested <= type::datetime($cutoff) \
+             AND id = (SELECT id, t_ingested FROM entity_extraction_projection \
+                 WHERE episode_id = $parent.episode_id AND t_ingested <= type::datetime($cutoff) \
+                 ORDER BY t_ingested DESC, id DESC LIMIT 1)[0].id \
+             ORDER BY t_ingested DESC, id DESC LIMIT $limit",
+                Some(json!({"entities":entity_ids,"cutoff":cutoff,"limit":limit})),
+            )
+            .await?;
+        let episode_ids = projections
+            .iter()
+            .filter_map(|row| row.get("episode_id"))
+            .cloned()
+            .collect::<Vec<_>>();
+        if episode_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let episodes = self
+            .db
+            .query_rows(
+                "SELECT * FROM episode WHERE episode_id IN $episodes \
+             AND t_ref <= type::datetime($cutoff) \
+             AND (t_ingested IS NONE OR t_ingested <= type::datetime($cutoff)) \
+             ORDER BY t_ref DESC, episode_id ASC LIMIT $limit",
+                Some(json!({"episodes":episode_ids,"cutoff":cutoff,"limit":limit})),
+            )
+            .await?;
+        Ok(episodes
+            .into_iter()
+            .map(|episode| {
+                let id = episode.get("episode_id").and_then(Value::as_str);
+                let extracted_entity_ids: Vec<String> = projections
+                    .iter()
+                    .find(|row| row.get("episode_id").and_then(Value::as_str) == id)
+                    .and_then(|row| row.get("entity_ids"))
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
+                let matched_entity_ids = extracted_entity_ids
+                    .iter()
+                    .filter(|id| entity_ids.contains(id))
+                    .cloned()
+                    .collect();
+                EntityLinkedEpisode {
+                    episode,
+                    matched_entity_ids,
+                    extracted_entity_ids,
+                }
+            })
+            .collect())
     }
 
     /// Selects committed episode content at an exact knowledge revision.
