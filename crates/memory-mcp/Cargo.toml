@@ -32,6 +32,7 @@ metrics.workspace = true
 metrics-exporter-prometheus = { workspace = true, optional = true }
 argon2 = { version = "0.6", optional = true }
 oauth2 = { workspace = true, optional = true }
+# Anno 0.15 pins this exact ONNX Runtime release.
 ort = { version = "=2.0.0-rc.12", features = ["ndarray"] }
 mimalloc = { workspace = true, optional = true }
 notify = { workspace = true, optional = true }
