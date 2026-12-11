@@ -120,7 +120,7 @@ async fn external_deadline_drops_workers_and_preserves_case_progress() {
         .to_vec();
     let suite = ExternalRetrievalSuite::new(cases)
         .with_worker_policy(WorkerPolicy {
-            context_workers: std::num::NonZeroUsize::new(1).unwrap(),
+            context_workers: std::num::NonZeroUsize::MIN,
         })
         .with_case_evaluator(Arc::new(ExternalEvaluator {
             dropped: dropped.clone(),

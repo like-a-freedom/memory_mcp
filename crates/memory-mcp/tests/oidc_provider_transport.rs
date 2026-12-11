@@ -135,13 +135,13 @@ async fn exchange_retry_hint(header: &str) -> Duration {
 }
 #[tokio::test]
 async fn numeric_retry_after_is_capped() {
-    assert_eq!(exchange_retry_hint("900").await, Duration::from_secs(300));
+    assert_eq!(exchange_retry_hint("900").await, Duration::from_mins(5));
 }
 #[tokio::test]
 async fn date_retry_after_is_honored() {
     let date = (chrono::Utc::now() + chrono::Duration::seconds(180)).to_rfc2822();
     let hint = exchange_retry_hint(&date).await;
-    assert!((Duration::from_secs(170)..=Duration::from_secs(180)).contains(&hint));
+    assert!((Duration::from_secs(170)..=Duration::from_mins(3)).contains(&hint));
 }
 #[tokio::test]
 async fn malformed_retry_after_uses_bounded_fallback() {

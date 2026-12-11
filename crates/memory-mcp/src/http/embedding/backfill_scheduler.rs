@@ -551,13 +551,13 @@ mod tests {
         assert!(
             schedule.due(
                 MaintenanceJob::EmbeddingBackfill,
-                t0 + Duration::from_secs(60)
+                t0 + Duration::from_mins(1)
             ),
             "a run at the boundary opens the gate again"
         );
         schedule.record_attempt_started(
             MaintenanceJob::EmbeddingBackfill,
-            t0 + Duration::from_secs(60),
+            t0 + Duration::from_mins(1),
         );
         assert!(
             !schedule.due(

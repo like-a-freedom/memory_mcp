@@ -48,7 +48,7 @@ pub struct WorkerPolicy {
 impl Default for WorkerPolicy {
     fn default() -> Self {
         Self {
-            context_workers: NonZeroUsize::new(3).unwrap(),
+            context_workers: const { NonZeroUsize::new(3).unwrap() },
         }
     }
 }

@@ -9,7 +9,7 @@ use crate::MemoryError;
 ///
 /// This is the single definition: `operations` reads it rather than
 /// declaring its own copy, so the two cannot drift apart.
-pub const RECENT_AUTH_MAX_AGE: Duration = Duration::from_secs(600);
+pub const RECENT_AUTH_MAX_AGE: Duration = Duration::from_mins(10);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnlinkIdentityCommand {

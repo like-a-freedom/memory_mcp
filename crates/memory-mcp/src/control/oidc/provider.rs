@@ -109,7 +109,7 @@ pub(crate) fn retry_after(value: &str, now: chrono::DateTime<chrono::Utc>) -> Op
     }
     let date = chrono::DateTime::parse_from_rfc2822(value).ok()?;
     let delta = date.signed_duration_since(now).to_std().ok()?;
-    (!delta.is_zero()).then_some(delta.min(Duration::from_secs(300)))
+    (!delta.is_zero()).then_some(delta.min(Duration::from_mins(5)))
 }
 pub(crate) async fn response(
     request: reqwest::RequestBuilder,

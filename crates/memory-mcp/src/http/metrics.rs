@@ -254,7 +254,7 @@ mod tests {
         let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
             .await
             .unwrap();
-        assert!(std::str::from_utf8(&body).is_ok());
+        assert!(str::from_utf8(&body).is_ok());
     }
 
     /// A served request reaches the exposition.

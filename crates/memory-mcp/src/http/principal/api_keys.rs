@@ -134,7 +134,7 @@ mod tests {
         let raw = "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_secret_with_underscores_and_32_plus_chars";
         let key = ApiKeyCredential::parse(raw).unwrap();
         assert_eq!(
-            std::str::from_utf8(key.secret()).unwrap(),
+            str::from_utf8(key.secret()).unwrap(),
             "secret_with_underscores_and_32_plus_chars"
         );
     }

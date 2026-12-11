@@ -211,7 +211,7 @@ pub async fn prepare_model(
     };
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(600))
+        .timeout(Duration::from_mins(10))
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             // Hugging Face uses signed HTTPS CDN URLs. Do not constrain their query parameters.
             let url = attempt.url();

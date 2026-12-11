@@ -29,7 +29,7 @@ use crate::suites::memory_decisions::stdio::{StdioSession, configure_embedded_me
 
 const MAX_CODEX_JSONL_BYTES: usize = 1_048_576;
 const MAX_OPERATOR_CLI_OUTPUT_BYTES: usize = 1_048_576;
-const OPERATOR_CLI_TIMEOUT: Duration = Duration::from_secs(120);
+const OPERATOR_CLI_TIMEOUT: Duration = Duration::from_mins(2);
 
 #[derive(Clone)]
 pub struct CodexArmRuntime {

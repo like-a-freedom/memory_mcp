@@ -18,7 +18,7 @@ impl Default for BackgroundEmbeddingLimits {
             max_admitted_tasks: 8,
             max_running_tasks: 1,
             max_retained_bytes: 262_144,
-            total_timeout: Duration::from_secs(60),
+            total_timeout: Duration::from_mins(1),
         }
     }
 }
@@ -470,7 +470,7 @@ mod tests {
                 max_admitted_tasks: 8,
                 max_running_tasks: 1,
                 max_retained_bytes: 262_144,
-                total_timeout: Duration::from_secs(60),
+                total_timeout: Duration::from_mins(1),
             }
         );
     }

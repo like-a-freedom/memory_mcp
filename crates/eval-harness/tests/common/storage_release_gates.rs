@@ -935,7 +935,7 @@ pub fn compare_quality_artifacts(
     release_profile: &std::path::Path,
 ) -> Result<ReleaseGateVerdict, Box<dyn std::error::Error + Send + Sync>> {
     let profile_bytes = std::fs::read(release_profile)?;
-    let profile_text = std::str::from_utf8(&profile_bytes)?;
+    let profile_text = str::from_utf8(&profile_bytes)?;
     let profile = match ProfileManifest::parse(profile_text) {
         Ok(profile) => profile,
         Err(_) => {

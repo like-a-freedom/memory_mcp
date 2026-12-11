@@ -12,7 +12,7 @@ use super::error::ApiError;
 use super::session::ControlPlaneSession;
 
 /// Default max age for recent auth: 10 minutes.
-pub const DEFAULT_REAUTH_MAX_AGE: Duration = Duration::from_secs(600);
+pub const DEFAULT_REAUTH_MAX_AGE: Duration = Duration::from_mins(10);
 
 /// Require that the session was authenticated within `max_age`.
 /// Returns `Err(ReauthRequired)` if the session is stale.
@@ -61,6 +61,6 @@ mod tests {
     #[test]
     fn recent_auth_custom_window() {
         let session = make_session(3);
-        assert!(require_recent_auth(&session, Duration::from_secs(120)).is_err());
+        assert!(require_recent_auth(&session, Duration::from_mins(2)).is_err());
     }
 }

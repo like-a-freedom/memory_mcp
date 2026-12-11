@@ -107,8 +107,11 @@ fn bench_metrics(c: &mut Criterion) {
 
     c.bench_function("retrieval_metrics_100_cases", |b| {
         b.iter(|| {
-            eval_harness::metrics::retrieval_metrics(&observations, NonZeroUsize::new(5).unwrap())
-                .unwrap();
+            eval_harness::metrics::retrieval_metrics(
+                &observations,
+                const { NonZeroUsize::new(5).unwrap() },
+            )
+            .unwrap();
         });
     });
 }

@@ -80,8 +80,8 @@ impl MaintenanceJob {
             | Self::PhysicalCleanup
             | Self::UsageReconcile
             | Self::RegistryNamespaceAudit
-            | Self::EmbeddingBackfill => Duration::from_secs(60),
-            Self::RegistryRateBucketCleanup => Duration::from_secs(300),
+            | Self::EmbeddingBackfill => Duration::from_mins(1),
+            Self::RegistryRateBucketCleanup => Duration::from_mins(5),
         }
     }
 

@@ -19,7 +19,7 @@ use surrealdb::opt::auth::Root;
 const SURREALDB_IMAGE: &str =
     "surrealdb/surrealdb@sha256:408eb8e5c9436670525e2bc2634b1e50ba74ce1b447eaf0094c35f73b67f9cb6";
 const SURREALDB_CONTAINER_PORT: &str = "8000/tcp";
-const CHILD_TIMEOUT: Duration = Duration::from_secs(120);
+const CHILD_TIMEOUT: Duration = Duration::from_mins(2);
 const REPORT_TIMEOUT: Duration = Duration::from_secs(30);
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 const ALLOCATION_QUERY_PAGE_ROWS: usize = 300;

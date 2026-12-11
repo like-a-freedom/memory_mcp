@@ -244,7 +244,7 @@ async fn spawn_embedding_endpoint(
     let observed_requests = requests.clone();
     let server = tokio::spawn(async move {
         loop {
-            let Ok((mut stream, _)) = timeout(Duration::from_secs(120), listener.accept())
+            let Ok((mut stream, _)) = timeout(Duration::from_mins(2), listener.accept())
                 .await
                 .expect("bounded wait for local provider request")
             else {
@@ -314,7 +314,7 @@ fn run_bounded_child(mut command: Command) -> Output {
     let status = loop {
         match child.try_wait() {
             Ok(Some(status)) => break status,
-            Ok(None) if started.elapsed() < Duration::from_secs(120) => {
+            Ok(None) if started.elapsed() < Duration::from_mins(2) => {
                 std::thread::park_timeout(Duration::from_millis(25));
             }
             Ok(None) => {

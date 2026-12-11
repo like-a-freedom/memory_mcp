@@ -9,7 +9,7 @@ fn cache(p: &OidcProviderFixture) -> JwksCache {
     JwksCache::from_parts(
         reqwest::Client::new(),
         format!("{}/jwks", p.issuer()),
-        Duration::from_secs(300),
+        Duration::from_mins(5),
     )
 }
 #[tokio::test]

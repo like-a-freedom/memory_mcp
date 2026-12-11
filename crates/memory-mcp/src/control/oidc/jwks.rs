@@ -355,7 +355,7 @@ mod controlled {
         let source = Source::new();
         let clock = Clock::new();
         (
-            JwksCache::from_source(source.clone(), clock.clone(), Duration::from_secs(300)),
+            JwksCache::from_source(source.clone(), clock.clone(), Duration::from_mins(5)),
             source,
             clock,
         )
@@ -387,7 +387,7 @@ mod controlled {
             *s.reply.lock().expect("source") = Err(super::super::provider::ProviderFailure {
                 kind: super::super::provider::ProviderFailureKind::Http,
                 status: Some(503),
-                retry_after: Some(Duration::from_secs(300)),
+                retry_after: Some(Duration::from_mins(5)),
             });
             t.advance(270);
             assert!(matches!(
@@ -663,7 +663,7 @@ mod tests {
         let cache = JwksCache::from_parts(
             reqwest::Client::new(),
             "http://127.0.0.1:1/jwks".to_string(),
-            Duration::from_secs(300),
+            Duration::from_mins(5),
         );
 
         let observed = cache.find_key("key-a").expect("cache read");
@@ -674,7 +674,7 @@ mod tests {
     #[tokio::test]
     async fn key_for_fetches_and_returns_the_key() {
         let server = StubJwksServer::serving(200, rsa_document("key-a", Some("RS256")));
-        let cache = cache_for(&server, Duration::from_secs(300));
+        let cache = cache_for(&server, Duration::from_mins(5));
 
         let observed = cache.key_for("key-a").await;
 
@@ -684,7 +684,7 @@ mod tests {
     #[tokio::test]
     async fn key_for_errors_on_an_unknown_key_id() {
         let server = StubJwksServer::serving(200, rsa_document("key-a", Some("RS256")));
-        let cache = cache_for(&server, Duration::from_secs(300));
+        let cache = cache_for(&server, Duration::from_mins(5));
 
         let observed = cache.key_for("key-z").await;
 
@@ -697,7 +697,7 @@ mod tests {
     #[tokio::test]
     async fn key_for_serves_a_second_lookup_from_the_cache() {
         let server = StubJwksServer::serving(200, rsa_document("key-a", Some("RS256")));
-        let cache = cache_for(&server, Duration::from_secs(300));
+        let cache = cache_for(&server, Duration::from_mins(5));
         cache.key_for("key-a").await.expect("first lookup");
         let after_first = server.request_count();
 

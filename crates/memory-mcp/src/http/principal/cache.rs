@@ -22,7 +22,7 @@ use lru::LruCache;
 use crate::http::registry::models::{Account, KeyedVerifier};
 use crate::http::sync::recover_lock;
 
-const POSITIVE_TTL: Duration = Duration::from_secs(60);
+const POSITIVE_TTL: Duration = Duration::from_mins(1);
 const NEGATIVE_TTL: Duration = Duration::from_secs(5);
 
 pub struct CachedPrincipal {

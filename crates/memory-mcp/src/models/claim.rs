@@ -1148,7 +1148,7 @@ mod tests {
     fn comparison_key_rejects_empty_name() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("".to_string(), "value".to_string());
@@ -1159,7 +1159,7 @@ mod tests {
     fn comparison_key_rejects_empty_value() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("key".to_string(), "".to_string());
@@ -1170,7 +1170,7 @@ mod tests {
     fn comparison_key_rejects_empty_components() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         assert!(ComparisonKey::new(schema, BTreeMap::new()).is_err());
     }
@@ -1281,7 +1281,7 @@ mod tests {
     fn unresolved_subject_cannot_construct_comparable_slot() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("dim".to_string(), "height".to_string());
@@ -1306,7 +1306,7 @@ mod tests {
     fn build_claim_produces_deterministic_id() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("dim".to_string(), "height".to_string());
@@ -1389,7 +1389,7 @@ mod tests {
     fn build_claim_carries_source_span_from_draft() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("dim".to_string(), "height".to_string());
@@ -1445,7 +1445,7 @@ mod tests {
     fn build_claim_source_span_does_not_affect_claim_id() {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("dim".to_string(), "height".to_string());

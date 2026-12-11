@@ -1897,7 +1897,7 @@ async fn cmd_prepare_corpus(
         ) -> Result<Vec<u8>, eval_harness::EvalError> {
             let client = reqwest::Client::builder()
                 .connect_timeout(std::time::Duration::from_secs(15))
-                .timeout(std::time::Duration::from_secs(180))
+                .timeout(std::time::Duration::from_mins(3))
                 .build()
                 .map_err(|e| eval_harness::EvalError::Suite(format!("build fetch client: {e}")))?;
             let response = client

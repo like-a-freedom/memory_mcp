@@ -106,7 +106,7 @@ impl OidcClient {
             jwks: JwksCache::from_parts(
                 http.clone(),
                 endpoint("jwks_uri")?,
-                std::time::Duration::from_secs(300),
+                std::time::Duration::from_mins(5),
             ),
             http: http.clone(),
             diagnostics: std::sync::Arc::new(super::diagnostics::ProviderDiagnostics::default()),
@@ -449,7 +449,7 @@ mod tests {
             jwks: JwksCache::from_parts(
                 reqwest::Client::new(),
                 "https://idp.example.com/jwks".into(),
-                std::time::Duration::from_secs(300),
+                std::time::Duration::from_mins(5),
             ),
         }
     }

@@ -262,7 +262,7 @@ fn run_profile(root: &Path, binary: &Path, output: &Path, name: &str, profile: &
         }
     }
     let mut child = ChildGuard(cmd.spawn().expect("start deterministic rollout profile"));
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(900);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_mins(15);
     let status = loop {
         if let Some(status) = child.0.try_wait().expect("poll profile child") {
             break status;

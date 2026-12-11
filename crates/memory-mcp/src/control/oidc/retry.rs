@@ -38,7 +38,7 @@ pub(crate) fn retry_delay(attempt: u32, sample: u64, failure: &ProviderFailure) 
         failure
             .retry_after
             .unwrap_or_default()
-            .min(Duration::from_secs(300))
+            .min(Duration::from_mins(5))
     } else {
         Duration::ZERO
     };
@@ -72,19 +72,19 @@ mod tests {
     #[test]
     fn retry_after_delta_is_capped() {
         let mut f = failure(503);
-        f.retry_after = Some(Duration::from_secs(900));
-        assert_eq!(retry_delay(0, 0, &f), Duration::from_secs(300));
+        f.retry_after = Some(Duration::from_mins(15));
+        assert_eq!(retry_delay(0, 0, &f), Duration::from_mins(5));
     }
     #[test]
     fn invalid_metadata_retries_after_60_seconds() {
         assert_eq!(
             retry_delay(0, 0, &ProviderFailure::invalid()),
-            Duration::from_secs(60)
+            Duration::from_mins(1)
         );
     }
     #[test]
     fn proactive_refresh_is_early() {
-        assert_eq!(refresh_age(0), Duration::from_secs(240));
+        assert_eq!(refresh_age(0), Duration::from_mins(4));
         assert_eq!(refresh_age(30), Duration::from_secs(270));
     }
 }

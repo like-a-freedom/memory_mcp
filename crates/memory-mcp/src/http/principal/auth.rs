@@ -375,12 +375,12 @@ mod tests {
             Arc::new(TouchFails { key }),
             Arc::new(PrincipalCache::new(8)),
             pepper.to_vec(),
-            Arc::new(RateLimiter::new(4, Duration::from_secs(60), 100)),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
         let sink = crate::logging::capture::install();
         let raw = format!(
             "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_{}",
-            std::str::from_utf8(secret).unwrap()
+            str::from_utf8(secret).unwrap()
         );
 
         let decision = crate::logging::capture::with_level("debug", || async {
@@ -410,7 +410,7 @@ mod tests {
         let credential = "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_Ab3defghij0123456789Ab3defghij0123456789";
         // The limiter allows an unseen key once, so prime it — the second
         // attempt within the window is the one refused.
-        let limiter = Arc::new(RateLimiter::new(4, Duration::from_secs(60), 1));
+        let limiter = Arc::new(RateLimiter::new(4, Duration::from_mins(1), 1));
         assert!(limiter.allow("ak_01234567-89ab-4cde-8f01-23456789abcd"));
         let auth = Authenticator::new(
             Arc::new(InMemoryStore::default()),
@@ -444,7 +444,7 @@ mod tests {
             Arc::new(InMemoryStore::default()),
             Arc::new(PrincipalCache::new(8)),
             b"pepper".to_vec(),
-            Arc::new(RateLimiter::new(4, Duration::from_secs(60), 100)),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
         let sink = crate::logging::capture::install();
 
@@ -476,7 +476,7 @@ mod tests {
 
     #[tokio::test]
     async fn rate_limiter_keys_are_independent() {
-        let limiter = RateLimiter::new(4, Duration::from_secs(60), 1);
+        let limiter = RateLimiter::new(4, Duration::from_mins(1), 1);
         assert!(limiter.allow("ak_1"));
         assert!(!limiter.allow("ak_1"));
         assert!(limiter.allow("ak_2"));
@@ -494,7 +494,7 @@ mod tests {
             stores.api_keys(),
             Arc::new(PrincipalCache::new(8)),
             b"p".to_vec(),
-            Arc::new(RateLimiter::new(4, Duration::from_secs(60), 100)),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
         let d = auth.authenticate_bearer("not-a-key").await;
         assert!(matches!(d, AuthDecision::NotApplicable));
@@ -531,11 +531,11 @@ mod tests {
             stores.api_keys(),
             Arc::new(PrincipalCache::new(8)),
             pepper.to_vec(),
-            Arc::new(RateLimiter::new(4, Duration::from_secs(60), 100)),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
         let raw = format!(
             "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_{}",
-            std::str::from_utf8(secret).unwrap()
+            str::from_utf8(secret).unwrap()
         );
         let d = auth.authenticate_bearer(&raw).await;
         match d {
@@ -577,11 +577,11 @@ mod tests {
             stores.api_keys(),
             Arc::new(PrincipalCache::new(8)),
             pepper.to_vec(),
-            Arc::new(RateLimiter::new(4, Duration::from_secs(60), 100)),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
         let raw = format!(
             "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_{}",
-            std::str::from_utf8(wrong_secret).unwrap()
+            str::from_utf8(wrong_secret).unwrap()
         );
         let d = auth.authenticate_bearer(&raw).await;
         assert!(matches!(d, AuthDecision::Deny));
@@ -629,9 +629,9 @@ mod tests {
             stores.api_keys(),
             cache.clone(),
             pepper.to_vec(),
-            Arc::new(RateLimiter::new(4, Duration::from_secs(60), 100)),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
         );
-        let raw = format!("mem_sk_{key_id}_{}", std::str::from_utf8(secret).unwrap());
+        let raw = format!("mem_sk_{key_id}_{}", str::from_utf8(secret).unwrap());
 
         // Seed the cache with the wrong Account for this key id, using the
         // real verifier so only the ownership rule can reject the request.

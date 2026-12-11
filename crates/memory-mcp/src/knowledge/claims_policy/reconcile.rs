@@ -453,7 +453,7 @@ mod tests {
     ) -> Claim {
         let schema = ClaimSchemaRef {
             family: ClaimSchemaFamily::Attribute,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         };
         let mut components = BTreeMap::new();
         components.insert("dim".to_string(), "test".to_string());

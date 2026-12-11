@@ -171,7 +171,7 @@ mod tests {
         Arc<BackgroundTaskRunner>,
         RegistryHandle,
     ) {
-        harness_with_idle_ttl(capacity, Duration::from_secs(60)).await
+        harness_with_idle_ttl(capacity, Duration::from_mins(1)).await
     }
 
     async fn harness_with_idle_ttl(

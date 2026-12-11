@@ -65,7 +65,7 @@ async fn skipped_jobs_do_not_count_as_executed() {
     ));
     assert!(schedule.due(
         MaintenanceJob::PhysicalCleanup,
-        started + Duration::from_secs(60)
+        started + Duration::from_mins(1)
     ));
 }
 
@@ -81,7 +81,7 @@ fn task_recovery_stays_fast_while_physical_cleanup_stays_slow() {
     );
     assert_eq!(
         MaintenanceJob::PhysicalCleanup.cadence(),
-        Duration::from_secs(60)
+        Duration::from_mins(1)
     );
 }
 

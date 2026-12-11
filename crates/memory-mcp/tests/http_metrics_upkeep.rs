@@ -60,7 +60,7 @@ async fn upkeep_refreshes_summary_without_scrape() {
     );
     assert_eq!(
         SUMMARY_BUCKET_DURATION * summary_buckets().get(),
-        Duration::from_secs(300),
+        Duration::from_mins(5),
         "five 60-second buckets make a five-minute rolling summary window"
     );
     assert_eq!(

@@ -142,7 +142,7 @@ pub(super) fn validate(cfg: &HttpConfig) -> Result<(), MemoryError> {
                 .into(),
         ));
     }
-    if cfg.subscription_auth_recheck > Duration::from_secs(60) {
+    if cfg.subscription_auth_recheck > Duration::from_mins(1) {
         return Err(MemoryError::ConfigInvalid(
             "subscription authorization recheck must be no more than 60 seconds".into(),
         ));

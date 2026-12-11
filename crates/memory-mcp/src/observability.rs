@@ -456,7 +456,7 @@ pub fn install() -> Result<(), MemoryError> {
 /// to `_bucket` exposition process-wide and cost every duration metric its
 /// quantile series.
 #[cfg(feature = "prometheus")]
-pub const SUMMARY_BUCKET_DURATION: std::time::Duration = std::time::Duration::from_secs(60);
+pub const SUMMARY_BUCKET_DURATION: std::time::Duration = std::time::Duration::from_mins(1);
 
 /// Number of rolling buckets in each summary's quantile window.
 ///
@@ -465,7 +465,7 @@ pub const SUMMARY_BUCKET_DURATION: std::time::Duration = std::time::Duration::fr
 /// call inlines to the same thing.
 #[cfg(feature = "prometheus")]
 pub fn summary_buckets() -> std::num::NonZeroU32 {
-    std::num::NonZeroU32::new(5).expect("5 is non-zero")
+    const { std::num::NonZeroU32::new(5).expect("5 is non-zero") }
 }
 
 /// A quantile can only be as old as the window the recorder was given, so the
@@ -487,7 +487,7 @@ pub fn summary_buckets() -> std::num::NonZeroU32 {
 fn summary_bucket_duration_and_count_make_the_claimed_five_minute_window() {
     assert_eq!(
         SUMMARY_BUCKET_DURATION,
-        std::time::Duration::from_secs(60),
+        std::time::Duration::from_mins(1),
         "each summary bucket rolls out after one minute"
     );
     assert_eq!(
@@ -497,7 +497,7 @@ fn summary_bucket_duration_and_count_make_the_claimed_five_minute_window() {
     );
     assert_eq!(
         SUMMARY_BUCKET_DURATION * summary_buckets().get(),
-        std::time::Duration::from_secs(300),
+        std::time::Duration::from_mins(5),
         "bucket duration is multiplied by bucket count exactly once"
     );
 }

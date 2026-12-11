@@ -338,21 +338,21 @@ mod tests {
     #[test]
     fn recall_at_five_ignores_a_hit_at_rank_six() {
         let obs = observation(&["expected"], &["a", "b", "c", "d", "e", "expected"]);
-        let metrics = retrieval_metrics(&[obs], NonZeroUsize::new(5).unwrap()).unwrap();
+        let metrics = retrieval_metrics(&[obs], const { NonZeroUsize::new(5).unwrap() }).unwrap();
         assert_eq!(metrics.recall_at_k, 0.0);
     }
 
     #[test]
     fn recall_at_five_counts_hit_at_rank_one() {
         let obs = observation(&["expected"], &["expected", "a", "b", "c", "d"]);
-        let metrics = retrieval_metrics(&[obs], NonZeroUsize::new(5).unwrap()).unwrap();
+        let metrics = retrieval_metrics(&[obs], const { NonZeroUsize::new(5).unwrap() }).unwrap();
         assert!((metrics.recall_at_k - 1.0).abs() < f64::EPSILON);
     }
 
     #[test]
     fn mrr_uses_first_relevant_rank_in_full_ranking() {
         let obs = observation(&["expected"], &["noise", "noise", "expected"]);
-        let metrics = retrieval_metrics(&[obs], NonZeroUsize::new(5).unwrap()).unwrap();
+        let metrics = retrieval_metrics(&[obs], const { NonZeroUsize::new(5).unwrap() }).unwrap();
         assert!((metrics.mrr - 1.0 / 3.0).abs() < 1e-10);
     }
 
@@ -360,25 +360,26 @@ mod tests {
     fn top_1_hit_rate_counts_first_position_only() {
         let obs1 = observation(&["a"], &["a", "b"]);
         let obs2 = observation(&["b"], &["x", "b"]);
-        let metrics = retrieval_metrics(&[obs1, obs2], NonZeroUsize::new(5).unwrap()).unwrap();
+        let metrics =
+            retrieval_metrics(&[obs1, obs2], const { NonZeroUsize::new(5).unwrap() }).unwrap();
         assert!((metrics.top_1_hit_rate - 0.5).abs() < f64::EPSILON);
     }
 
     #[test]
     fn empty_metric_input_is_invalid() {
-        assert!(retrieval_metrics(&[], NonZeroUsize::new(5).unwrap()).is_err());
+        assert!(retrieval_metrics(&[], const { NonZeroUsize::new(5).unwrap() }).is_err());
     }
 
     #[test]
     fn case_with_no_relevant_ids_is_invalid() {
         let obs = observation(&[], &["a", "b"]);
-        assert!(retrieval_metrics(&[obs], NonZeroUsize::new(5).unwrap()).is_err());
+        assert!(retrieval_metrics(&[obs], const { NonZeroUsize::new(5).unwrap() }).is_err());
     }
 
     #[test]
     fn partial_recall_at_k() {
         let obs = observation(&["a", "b"], &["a", "x", "x", "x", "x"]);
-        let metrics = retrieval_metrics(&[obs], NonZeroUsize::new(5).unwrap()).unwrap();
+        let metrics = retrieval_metrics(&[obs], const { NonZeroUsize::new(5).unwrap() }).unwrap();
         assert!((metrics.recall_at_k - 0.5).abs() < 1e-10);
     }
 

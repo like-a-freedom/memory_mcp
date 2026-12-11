@@ -17,7 +17,7 @@ use crate::storage::client::SurrealDbClient;
 
 const PRODUCTION_CAPACITY: usize = 32;
 const PRODUCTION_METADATA_BYTES: usize = 1024 * 1024;
-const PRODUCTION_IDLE_TTL: Duration = Duration::from_secs(300);
+const PRODUCTION_IDLE_TTL: Duration = Duration::from_mins(5);
 const SLOT_ACCOUNTING_OVERHEAD: usize = 192;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -956,7 +956,7 @@ mod tests {
         let factory = Arc::new(factory);
         let pool = MaintenanceClients::with_factory_for_test(
             factory.clone(),
-            config(1, 4096, Duration::from_secs(300)),
+            config(1, 4096, Duration::from_mins(5)),
         );
         let acquire = tokio::spawn({
             let pool = pool.clone();
@@ -987,7 +987,7 @@ mod tests {
         let factory = Arc::new(factory);
         let pool = MaintenanceClients::with_factory_for_test(
             factory.clone(),
-            config(1, 4096, Duration::from_secs(300)),
+            config(1, 4096, Duration::from_mins(5)),
         );
 
         assert!(
@@ -1011,7 +1011,7 @@ mod tests {
     async fn active_leases_pin_sessions_when_capacity_is_full() {
         let pool = MaintenanceClients::with_engine_for_test(
             test_engine().await,
-            config(1, 4096, Duration::from_secs(300)),
+            config(1, 4096, Duration::from_mins(5)),
         );
         let first = pool
             .acquire(key("tns_pinned", "memory"))
@@ -1035,7 +1035,7 @@ mod tests {
         let factory = Arc::new(ControlledFactory::new(test_engine().await));
         let pool = MaintenanceClients::with_factory_for_test(
             factory.clone(),
-            config(1, 4096, Duration::from_secs(300)),
+            config(1, 4096, Duration::from_mins(5)),
         );
         let first = pool
             .acquire(key("tns_evict_first", "memory"))
@@ -1085,7 +1085,7 @@ mod tests {
         });
         let pool = MaintenanceClients::with_factory_for_test(
             factory.clone(),
-            config(2, 4096, Duration::from_secs(300)),
+            config(2, 4096, Duration::from_mins(5)),
         );
         let identity = key("tns_session_failure", "memory");
         let first = pool
@@ -1122,7 +1122,7 @@ mod tests {
         });
         let pool = MaintenanceClients::with_factory_for_test(
             factory.clone(),
-            config(2, 4096, Duration::from_secs(300)),
+            config(2, 4096, Duration::from_mins(5)),
         );
         let identity = key("tns_stale_session", "memory");
         let first = pool
@@ -1166,7 +1166,7 @@ mod tests {
     async fn shutdown_closes_admission_drops_idle_and_drains_active_leases() {
         let pool = MaintenanceClients::with_engine_for_test(
             test_engine().await,
-            config(2, 4096, Duration::from_secs(300)),
+            config(2, 4096, Duration::from_mins(5)),
         );
         let active = pool
             .acquire(key("tns_shutdown_active", "memory"))
@@ -1199,7 +1199,7 @@ mod tests {
     async fn metadata_budget_refuses_a_binding_before_reserving_a_slot() {
         let pool = MaintenanceClients::with_engine_for_test(
             test_engine().await,
-            config(32, 1, Duration::from_secs(300)),
+            config(32, 1, Duration::from_mins(5)),
         );
 
         let observed = pool.acquire(key("tns_metadata_budget", "memory")).await;

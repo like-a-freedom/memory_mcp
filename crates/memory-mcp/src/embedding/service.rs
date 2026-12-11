@@ -1204,8 +1204,8 @@ mod tests {
 
     fn make_query_cache() -> Arc<Mutex<QueryEmbeddingCacheState>> {
         Arc::new(Mutex::new(QueryEmbeddingCacheState::new(
-            std::num::NonZeroUsize::new(8).unwrap(),
-            std::num::NonZeroUsize::new(2 * 1024 * 1024).unwrap(),
+            const { std::num::NonZeroUsize::new(8).unwrap() },
+            const { std::num::NonZeroUsize::new(2 * 1024 * 1024).unwrap() },
             crate::embedding::runtime::query_embedding_cache_ttl(),
         )))
     }
@@ -1226,8 +1226,8 @@ mod tests {
     ) -> EmbeddingService {
         let context_cache = Arc::new(RwLock::new(
             crate::platform::context_cache::ContextCacheState::new(
-                std::num::NonZeroUsize::new(8).unwrap(),
-                std::num::NonZeroUsize::new(16 * 1024 * 1024).unwrap(),
+                const { std::num::NonZeroUsize::new(8).unwrap() },
+                const { std::num::NonZeroUsize::new(16 * 1024 * 1024).unwrap() },
             ),
         ));
         let query_embedding_cache = make_query_cache();

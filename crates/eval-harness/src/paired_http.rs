@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::EvalError;
 use crate::paired_agent::{SeedEpisode, SeedMemoryOutput};
 
-const HTTP_STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
+const HTTP_STARTUP_TIMEOUT: Duration = Duration::from_mins(2);
 const HTTP_READINESS_TIMEOUT: Duration = Duration::from_secs(10);
 const HTTP_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const HTTP_API_KEY: &str = "memoryeval";

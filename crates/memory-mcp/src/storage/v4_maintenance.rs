@@ -1210,7 +1210,7 @@ pub(crate) fn new_attempt_id() -> String {
     let timestamp = now_ms();
     let process_id = std::process::id();
     let nonce = HASHER
-        .get_or_init(std::collections::hash_map::RandomState::new)
+        .get_or_init(std::hash::RandomState::new)
         .hash_one((process_id, timestamp, sequence));
     format!("{process_id}-{timestamp}-{sequence}-{nonce:016x}")
 }
@@ -1653,10 +1653,7 @@ mod tests {
 
     #[test]
     fn maintenance_timeout_honours_an_explicit_override() {
-        assert_eq!(
-            rebuild_timeout_from(Some("2700")),
-            Duration::from_secs(2700)
-        );
+        assert_eq!(rebuild_timeout_from(Some("2700")), Duration::from_mins(45));
         for invalid in [Some("0"), Some("soon"), Some(" "), None] {
             assert_eq!(
                 rebuild_timeout_from(invalid),

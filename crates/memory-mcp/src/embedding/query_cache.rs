@@ -150,7 +150,7 @@ mod tests {
 
     fn cache(max_bytes: usize) -> QueryEmbeddingCacheState {
         QueryEmbeddingCacheState::new(
-            NonZeroUsize::new(8).expect("nonzero entry cap"),
+            const { NonZeroUsize::new(8).expect("nonzero entry cap") },
             NonZeroUsize::new(max_bytes).expect("nonzero byte cap"),
             Duration::from_secs(5),
         )
@@ -301,8 +301,8 @@ mod tests {
         let start = Instant::now();
         assert!(start.checked_add(Duration::MAX).is_none());
         let mut cache = QueryEmbeddingCacheState::new(
-            NonZeroUsize::new(8).expect("nonzero entry cap"),
-            NonZeroUsize::new(4_096).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(8).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(4_096).expect("nonzero byte cap") },
             Duration::MAX,
         );
 

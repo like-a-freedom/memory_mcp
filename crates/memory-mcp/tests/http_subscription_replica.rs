@@ -417,7 +417,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         .with_tenant_id("tenant_subscription")
         .with_durable_subscriptions(subscription_store.clone())
         .with_subscription_authorization(principal, authenticator.clone())
-        .with_subscription_limits(4, Duration::from_secs(60));
+        .with_subscription_limits(4, Duration::from_mins(1));
     drop(operation);
     let filter = rmcp::model::SubscriptionFilter::builder()
         .resource_subscription("ui://memory/apps/graph")
@@ -466,7 +466,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     let first_data = first_frame
         .into_data()
         .expect("the first SSE response is a data frame");
-    let ack = std::str::from_utf8(&first_data).expect("ack frame is UTF-8");
+    let ack = str::from_utf8(&first_data).expect("ack frame is UTF-8");
     let ack_json: Value = serde_json::from_str(
         ack.strip_prefix("data: ")
             .expect("ack frame uses SSE data framing")

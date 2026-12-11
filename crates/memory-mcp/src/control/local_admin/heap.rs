@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
-use std::os::raw::{c_char, c_int, c_void};
+use core::ffi::{c_char, c_int, c_void};
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 unsafe extern "C" {
@@ -69,7 +69,7 @@ pub(crate) fn malloc_info_text() -> Option<String> {
             }
             return None;
         }
-        let text = std::str::from_utf8(std::slice::from_raw_parts(buffer.cast::<u8>(), length))
+        let text = str::from_utf8(std::slice::from_raw_parts(buffer.cast::<u8>(), length))
             .map(str::to_owned)
             .ok();
         free(buffer.cast());

@@ -984,7 +984,7 @@ mod tests {
     fn schema_ref(family: ClaimSchemaFamily) -> ClaimSchemaRef {
         ClaimSchemaRef {
             family,
-            version: std::num::NonZeroU16::new(1).unwrap(),
+            version: std::num::NonZeroU16::MIN,
         }
     }
 

@@ -27,7 +27,7 @@ pub(crate) const MAX_PROCESSOR_ATTEMPTS: u32 = 3;
 /// Base exponential delay for processor retries.
 pub(crate) const PROCESSOR_RETRY_BASE_MS: u64 = 750;
 /// Per-attempt timeout for a single ingest+extract cycle.
-pub(crate) const PROCESSOR_ATTEMPT_TIMEOUT: Duration = Duration::from_secs(120);
+pub(crate) const PROCESSOR_ATTEMPT_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// Outcome of processing one claimed revision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

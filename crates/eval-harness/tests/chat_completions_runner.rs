@@ -1132,7 +1132,7 @@ fn local_chat_completions_smoke_executes_a_public_memory_tool() {
                 tool_calls: 2,
                 turns: 3,
                 output_tokens: 512,
-                wall_time: std::time::Duration::from_secs(240),
+                wall_time: std::time::Duration::from_mins(4),
             },
         )
         .expect("local server returns a normalized observation");

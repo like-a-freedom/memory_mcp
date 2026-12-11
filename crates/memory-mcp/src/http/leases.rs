@@ -106,7 +106,7 @@ mod heartbeat_tests {
 
         let result = await_body_or_lease_loss(
             async {
-                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                tokio::time::sleep(std::time::Duration::from_mins(1)).await;
                 Ok::<_, MemoryError>(42)
             },
             &mut lost_rx,

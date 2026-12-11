@@ -81,7 +81,7 @@ impl Default for ReadySchemaUpgradeCache {
     fn default() -> Self {
         Self {
             entries: Mutex::new(LruCache::new(
-                NonZeroUsize::new(256).expect("ready schema cache capacity is nonzero"),
+                const { NonZeroUsize::new(256).expect("ready schema cache capacity is nonzero") },
             )),
         }
     }
@@ -459,7 +459,7 @@ impl TenantRuntime {
         #[cfg(feature = "streamable-http")]
         let bound_db = {
             let injector = options.fault_injector.clone();
-            let mut owned = Arc::try_unwrap(bound_db).unwrap_or_else(|arc| (*arc).clone());
+            let mut owned = Arc::unwrap_or_clone(bound_db);
             owned.set_fault_injector(injector);
             Arc::new(owned)
         };
@@ -1026,8 +1026,8 @@ mod tests {
             "error",
         ));
         let limits = crate::config::CacheLimits {
-            context_bytes: std::num::NonZeroUsize::new(1).unwrap(),
-            query_bytes: std::num::NonZeroUsize::new(1).unwrap(),
+            context_bytes: std::num::NonZeroUsize::MIN,
+            query_bytes: std::num::NonZeroUsize::MIN,
         };
         let runtime = TenantRuntime::from_bound_client_with_runtime_options(
             &tenant("ten_cache", "tenant_cache"),

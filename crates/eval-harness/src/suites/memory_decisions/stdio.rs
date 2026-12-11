@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use crate::EvalError;
 
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
-const CALL_TIMEOUT: Duration = Duration::from_secs(120);
+const STARTUP_TIMEOUT: Duration = Duration::from_mins(2);
+const CALL_TIMEOUT: Duration = Duration::from_mins(2);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_STDOUT_LINE_BYTES: usize = 1_048_576;
 const MAX_STDERR_SAMPLE_BYTES: usize = 32_768;

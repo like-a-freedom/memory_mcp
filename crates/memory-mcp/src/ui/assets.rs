@@ -56,7 +56,7 @@ const HEAD_TAG: &str = "<head>";
 /// so the WASM's runtime base resolution reads the deployed base. `base` is
 /// the validated mount base (`""` = origin root).
 pub(crate) fn stamp_index_html(raw: &[u8], base: &str) -> Result<Vec<u8>, MemoryError> {
-    let html = std::str::from_utf8(raw).map_err(|_| {
+    let html = str::from_utf8(raw).map_err(|_| {
         MemoryError::ConfigInvalid("the embedded ui index.html is not valid UTF-8".to_string())
     })?;
     if !base.is_empty() && !html.contains(BASE_PATH_SENTINEL) {
@@ -179,7 +179,7 @@ fn stamped_entries(assets: &[Asset], base: &str) -> Result<Option<StampedAssets>
             entries.push((asset.path, stamp_index_html(asset.body, base)?));
             continue;
         }
-        let Ok(text) = std::str::from_utf8(asset.body) else {
+        let Ok(text) = str::from_utf8(asset.body) else {
             continue;
         };
         if text.contains(BASE_PATH_SENTINEL) {

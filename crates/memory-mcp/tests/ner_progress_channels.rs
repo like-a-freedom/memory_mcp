@@ -157,7 +157,7 @@ fn stdio_mcp_stdout_stays_json_rpc_while_stderr_carries_progress() {
         stdin.flush().expect("flush MCP request");
         loop {
             let line = responses
-                .recv_timeout(Duration::from_secs(120))
+                .recv_timeout(Duration::from_mins(2))
                 .unwrap_or_else(|error| panic!("timed out waiting for MCP response {id}: {error}"));
             let value: serde_json::Value =
                 serde_json::from_str(&line).expect("stdout line must be valid JSON-RPC");

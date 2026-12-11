@@ -309,8 +309,8 @@ mod tests {
     #[test]
     fn byte_cap_evicts_before_entry_cap() {
         let mut cache = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(1_300).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(1_300).expect("nonzero byte cap") },
         );
         let first_key = key("first");
         let second_key = key("second");
@@ -346,8 +346,8 @@ mod tests {
     #[test]
     fn oversized_replacement_removes_old_entry_and_bypasses_candidate() {
         let mut cache = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(1_300).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(1_300).expect("nonzero byte cap") },
         );
         let cache_key = key("replace");
         let generation = match cache.lookup(&cache_key) {
@@ -382,8 +382,8 @@ mod tests {
     fn nested_provenance_and_reconciliation_capacities_are_accounted() {
         let cache_key = key("nested");
         let mut simple = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(16_384).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
         let generation = match simple.lookup(&cache_key) {
             ContextCacheLookup::Miss(generation) => generation,
@@ -410,8 +410,8 @@ mod tests {
             }],
         });
         let mut detailed = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(16_384).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
         let generation = match detailed.lookup(&cache_key) {
             ContextCacheLookup::Miss(generation) => generation,
@@ -431,8 +431,8 @@ mod tests {
         let large_key = key(&"q".repeat(512));
         let small_item = item(8);
         let mut small = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(16_384).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
         let generation = match small.lookup(&small_key) {
             ContextCacheLookup::Miss(generation) => generation,
@@ -443,8 +443,8 @@ mod tests {
             CacheInsertOutcome::Stored
         );
         let mut large = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(16_384).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(16_384).expect("nonzero byte cap") },
         );
         let generation = match large.lookup(&large_key) {
             ContextCacheLookup::Miss(generation) => generation,
@@ -461,8 +461,8 @@ mod tests {
     #[test]
     fn replacement_updates_accounted_weight_instead_of_accumulating_old_weight() {
         let mut cache = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(5_000).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(5_000).expect("nonzero byte cap") },
         );
         let cache_key = key("replace");
         let generation = match cache.lookup(&cache_key) {
@@ -491,8 +491,8 @@ mod tests {
     #[test]
     fn oversized_entry_is_not_retained() {
         let mut cache = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(1_300).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(1_300).expect("nonzero byte cap") },
         );
         let cache_key = key("oversized");
         let generation = match cache.lookup(&cache_key) {
@@ -515,8 +515,8 @@ mod tests {
     #[test]
     fn clear_releases_accounted_bytes_and_fences_prior_misses() {
         let mut cache = ContextCacheState::new(
-            NonZeroUsize::new(10).expect("nonzero entry cap"),
-            NonZeroUsize::new(5_000).expect("nonzero byte cap"),
+            const { NonZeroUsize::new(10).expect("nonzero entry cap") },
+            const { NonZeroUsize::new(5_000).expect("nonzero byte cap") },
         );
         let cache_key = key("stale");
         let old_generation = match cache.lookup(&cache_key) {

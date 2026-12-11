@@ -346,6 +346,6 @@ mod tests {
     fn a_fresh_revision_timer_reports_a_non_negative_elapsed() {
         let timer = RevisionTimer::start();
 
-        assert!(timer.elapsed() < std::time::Duration::from_secs(60));
+        assert!(timer.elapsed() < std::time::Duration::from_mins(1));
     }
 }

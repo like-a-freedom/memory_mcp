@@ -997,7 +997,7 @@ async fn a_blocked_pass_keeps_its_fence_through_the_heartbeat() {
             tokio::task::yield_now().await;
         }
     };
-    let renewed = tokio::time::timeout(std::time::Duration::from_secs(60), settled)
+    let renewed = tokio::time::timeout(std::time::Duration::from_mins(1), settled)
         .await
         .expect("the heartbeat must renew the lease while the pass is blocked");
     assert_eq!(

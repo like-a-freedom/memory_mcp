@@ -39,7 +39,7 @@ impl Mirror {
                 let mut request = [0u8; 4096];
                 let count = socket.read(&mut request).expect("request");
                 assert!(count > 0);
-                let raw = std::str::from_utf8(&request[..count]).expect("HTTP request");
+                let raw = str::from_utf8(&request[..count]).expect("HTTP request");
                 let requested = raw.split_whitespace().nth(1).expect("request path");
                 if !allowed.is_empty() && !allowed.iter().any(|path| path == requested) {
                     socket.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").expect("reject wrong immutable source");

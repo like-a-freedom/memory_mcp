@@ -20,7 +20,7 @@ async fn pool(capacity: usize) -> MaintenanceClients {
         MaintenanceClientPoolConfig {
             capacity,
             max_metadata_bytes: 1024 * 1024,
-            idle_ttl: Duration::from_secs(300),
+            idle_ttl: Duration::from_mins(5),
         },
     )
 }
@@ -298,7 +298,7 @@ async fn remote_wire_idle_ticks_reuse_one_bound_session() {
         MaintenanceClientPoolConfig {
             capacity: 32,
             max_metadata_bytes: 1024 * 1024,
-            idle_ttl: Duration::from_secs(300),
+            idle_ttl: Duration::from_mins(5),
         },
     );
     let binding = MaintenanceClientKey {
@@ -332,7 +332,7 @@ async fn remote_wire_concurrent_acquires_are_single_flight() {
         MaintenanceClientPoolConfig {
             capacity: 32,
             max_metadata_bytes: 1024 * 1024,
-            idle_ttl: Duration::from_secs(300),
+            idle_ttl: Duration::from_mins(5),
         },
     ));
     let gate = Arc::new(tokio::sync::Barrier::new(33));
@@ -371,7 +371,7 @@ async fn remote_wire_concurrent_distinct_bindings_stay_within_capacity() {
         MaintenanceClientPoolConfig {
             capacity: 32,
             max_metadata_bytes: 1024 * 1024,
-            idle_ttl: Duration::from_secs(300),
+            idle_ttl: Duration::from_mins(5),
         },
     ));
     let gate = Arc::new(tokio::sync::Barrier::new(33));
@@ -421,7 +421,7 @@ async fn remote_wire_churn_stays_within_session_and_metadata_budgets() {
         MaintenanceClientPoolConfig {
             capacity: 32,
             max_metadata_bytes: 1024 * 1024,
-            idle_ttl: Duration::from_secs(300),
+            idle_ttl: Duration::from_mins(5),
         },
     );
 

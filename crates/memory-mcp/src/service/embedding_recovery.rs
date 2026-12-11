@@ -754,9 +754,9 @@ mod tests {
     fn recovery_backoff_is_15_seconds_then_doubles_and_caps() {
         assert_eq!(recovery_backoff(1), Duration::from_secs(15));
         assert_eq!(recovery_backoff(2), Duration::from_secs(30));
-        assert_eq!(recovery_backoff(3), Duration::from_secs(60));
-        assert_eq!(recovery_backoff(6), Duration::from_secs(300));
-        assert_eq!(recovery_backoff(20), Duration::from_secs(300));
+        assert_eq!(recovery_backoff(3), Duration::from_mins(1));
+        assert_eq!(recovery_backoff(6), Duration::from_mins(5));
+        assert_eq!(recovery_backoff(20), Duration::from_mins(5));
     }
 
     #[tokio::test]
