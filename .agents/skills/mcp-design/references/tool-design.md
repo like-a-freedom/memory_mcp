@@ -16,6 +16,16 @@
 - Use simple schemas, including arrays or nested objects when relationships require them. Specify bounds and unknown-field behavior. Avoid changing accepted inputs without a compatibility plan.
 - Align runtime validation with the schema. Document distinctions between similarly named fields and ensure any shared filter and result vocabulary is consistent.
 
+## Annotations
+
+- Set supported annotations to match observable effects: `readOnlyHint` for operations without changes, `destructiveHint` for destructive updates, `idempotentHint` when repeating the same arguments adds no further effect, and `openWorldHint` for interaction with external entities. A read-only tool can still expose sensitive data; an idempotent write can still require approval.
+- Treat annotations as client hints. Enforce authorization and validation on the server; verify that target clients interpret the annotations as expected.
+
+## Implementation boundaries
+
+- Keep business operations independent of transport so stdio and HTTP adapters share the same validation and authorization rules.
+- Check the installed SDK version and its documentation before choosing registration or transport APIs. Preserve the project's language and dependencies unless migration is in scope.
+
 ## Results and errors
 
 - Return the data needed for the next decision, with status, provenance, pagination, or guidance where useful. Follow the negotiated MCP result and error contract, particularly for task handles. Preserve existing response compatibility.
