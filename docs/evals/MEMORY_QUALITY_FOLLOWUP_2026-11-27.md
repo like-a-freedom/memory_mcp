@@ -1,8 +1,23 @@
 # Качество памяти: проверка и доработки 27 ноября 2026
 
+V21 compact JSON reader qualifies24/24 pilot and unchanged68/68, with no previous49 loss; value/source/proof68/68 and136/136 successful calls. Original seven histories retain extended semantic/value/source/proof/presentation7/7; original exact-query strict remains4/7. All21calls succeed,0faults/missing/retries. Actual full7 binder prompt91549→73917tokens (-19.26%), exceeding the preregistered15% reduction; total97396→79764tokens. Outer266.898→284.328s: no latency non-regression or general speedup established. Portable476tests/11skipped/0failure,optimized62/62; independent replay/artifact checks pass. Broader goal remains incomplete: extraction historical typed16/20,names18/20, fresh autonomous qualification, D2 attested matched production comparison/inventory and independent benefit. B6 is complete; historical C1/C2 cycles are complete, C2 closed NO_GO. Details: SOURCE_BINDING_QUALIFICATION_2026-11-29.md. Dated older sections retain historical results.
+
+## Исторический этап —27-Nov2026
+
 Продолжение [отчёта 26 ноября](MEMORY_QUALITY_REPAIRS_2026-11-26.md) и [плана](../superpowers/plans/2026-11-26-post-release-memory-quality.md). Полная выбранная история восстановлена; потеря922 исправлена и source gate7/7 пройден. Исторические динамические проверки навыков завершились FAIL; новая малая v4-проверка текущих навыков прошла6/6, без общей квалификации агента. Согласованная миграция реализована, конечные captures и проверка завершены. Новая source-range квалификация завершилась FAIL16/40 strict (35/40 значения,39/40 привязка,17/40 покрытие доказательств); прежние graph19/24 и навыки8/32 сохранены. Новая конечная44-trial проверка завершена:37 ответов,20 полных passes, current10/22; квалификация FAIL. Исходные оценки не заменены. Есть подтверждённые исправления, но общей пользы памяти и устранения всех ошибок эти результаты не доказывают. Новые исследовательские и модельные captures — только native Apple Silicon, без удалённого inference и LM Studio server. Штатные детерминированные release-CI gates сохраняют свою ранее согласованную платформенную матрицу. Детерминированные проверки и адаптеры не требуют MLX или конкретного сервера модели.
 
-## Последняя конечная проверка
+## Актуальный статус на 28 ноября
+
+Последний v2-кандидат отклонён: strict51/68, значения61/68, source/proof66/68; original56=45/56 против49/56,8 потерянных/4 новых успеха. Процесс555.032с, учёт68/68 вызовов полный, inference faults0. SOURCE/node путаница в этом capture не повторилась; остаются2 fenced-JSON,1 traversal,5 relation и9 target-role-only несовпадений (значения/доказательства верны). Последнюю категорию нужно проверить на семантическую избыточность эталона отдельно; исходные оценки неизменны. [Отчёт v2](../../evals/longmemeval_v2/results/2026-11-28-navigation-labels-workflow/README.md). Full7 NOT_ACTIVATED, C2 NO_GO.
+
+
+Предыдущий v1 navigation-workflow кандидат отклонён: strict31/68, значения43/68, source/proof64/68; исходные56=25/56 против прежних49/56,24 потерянных успеха. Все68 вызовов учтены,4 ошибки исполнения, медиана запроса9.902с и p95=14.398с. В32 неуспешных случаях модель смешала SOURCE handle и имя узла. Это измеренная ошибка интерфейса выбора, а не повод ослабить эталон или повторять прежний вариант до успеха. [Конечный разбор](../../evals/longmemeval_v2/results/2026-11-28-navigation-workflow/README.md). Full7 NOT_ACTIVATED, C2 NO_GO.
+
+Extraction v8 после review: typed15/20→16/20; TP8→9, FP5→4, FN4→3. Raw20 неизменны;13 кандидатов,13 resolved,13 точных собственных episode links. Все16 прежних наблюдений неизменны. Production NER109 pass/1 ignored,26 целевых контрактов и workspace clippy проходят. Native37 прошёл37/37, invalid0, все шесть прежних порогов1.0;201221мс на suite,203.893с на процесс. Это раскрытая development-выборка, не независимое доказательство общей пользы памяти.
+
+Ниже сохранены предыдущие конечные результаты: они не подменяют последнюю неуспешную проверку.
+
+## Предыдущая конечная проверка
 
 Whole-item reader:72/72 вызова за319 с,0 transport faults/retries. Корректная привязка и покрытие доказательств56/56; значение и строгий итог49/56 (**87,5%**, gate FAIL). Shared40: strict16→35 и proof17→40 при value35→35; одна value-регрессия и один выигрыш, сравнение непарное во времени. Fresh16: range strict10/16, whole strict14/16 при value14/16 у обоих; один выигрыш и одна регрессия. Full7 не активирован,0 вызовов. [Решение и воспроизводимый replay](../../evals/longmemeval_v2/results/2026-11-27-source-item-qualification/README.md).
 
@@ -127,7 +142,7 @@ Graph baseline на этих40 дал35/40 значений и32/40 истори
 
 ## Порядок цикла и условия остановки
 
-Пункты1–2 ниже реализованы в [source-bound плане](../superpowers/plans/2026-11-27-source-bound-reader.md); их captures сохранены. Workflow v4 current6/6 прошёл малую development-проверку, reader49/56 не прошёл. Не выполнять эти пункты повторно как незавершённую работу. Следующие реализации — уточнение неоднозначных scope-задач и новый независимый extraction-эталон; ускорение — только после измерения неизменяемой стадии. Reader inference остановлен по gate; новая raw-only доставка пока не квалифицирована. Пункты3–5 остаются условными следующими исследованиями, а не разрешением повторять старые captures до успеха.
+Пункты1–2 ниже реализованы в [source-bound плане](../superpowers/plans/2026-11-27-source-bound-reader.md); их captures сохранены. Workflow v4 current6/6 прошёл малую development-проверку, reader49/56 не прошёл. Не выполнять эти пункты повторно как незавершённую работу. Следующие реализации — уточнение неоднозначных scope-задач и новый независимый extraction-эталон; ускорение — только после измерения неизменяемой стадии. Reader inference остановлен по gate; последующая raw-only проверка отклонена (обновление28-Nov ниже). Пункты3–5 остаются условными следующими исследованиями, а не разрешением повторять старые captures до успеха.
 
 ### Исторический порядок уже выполненного source-bound цикла
 
@@ -218,3 +233,281 @@ Raw stage traces и большой store сохранены локально с 
 Текущий `extract_entities` сначала вызывает выбранный NER, затем добавляет только ограниченный grammatical subject, затем выполняет scalar admission и resolve. `grammatical_subject_candidate` срабатывает лишь на explicit subject или на единственный поддерживаемый reporting marker; предложения `3M manufactures adhesives.` и `Studio 54 reopened.` таких markers не содержат. Это объясняет отсутствие grammar fallback по исходникам, но ещё не устанавливает, выдавал ли NER кандидата и на какой границе он исчез. Старый capture сохраняет только конечные entities/facts/links, поэтому приписывать все FN admission было бы неверно.
 
 Следующий вертикальный TDD-срез: через существующий public extraction seam сохранить наблюдаемые candidate receipts выбранного provider и конечные identity/source links для новых alphanumeric и common-noun противоположных примеров. Зафиксировать exhaustive span/role oracle и canonical-name policy до outputs. Затем исправлять только установленную границу; не добавлять `manufactures`/`reopened` или названия брендов как whitelist ради этих четырёх раскрытых предложений. Для observational capture отдельно нужны bounded startup/calls и запись каждого terminal до следующего случая: нынешний ignored16-case probe пишет общий JSON после цикла, поэтому его файл не доказывает сохранение частичного прогресса при аварии процесса. Старые16/16 completed и P.75/R.667 остаются прежними измерениями; это ограничение будущей диагностики, а не обнаруженный пропуск в их denominator.
+
+## 28 ноября: фактическая NER-граница измерена
+
+[Stage diagnosis](../../evals/results/entity-stage-diagnosis-2026-11-28/README.md):16/16 raw/admitted и16/16 resolved terminals,0 faults; конечные predictions16/16 совпали с историческим capture. У3M/Studio54 raw detections пусты; Das Paket/Project Cedar приходят какPER и сохраняются после resolve. Следовательно, эти пропуски не установлены как потери admission/resolve. Наблюдатель прошёл RED→GREEN и public output parity;109 NER regressions passed,1 ignored,2 observer contracts passed, required workspace clippy/fmt passed. Это диагностика без улучшения метрик; reader49/56 и C2NO_GO неизменны. Продолжение: [план исправления](../superpowers/plans/2026-11-28-reader-extraction-repair.md).
+
+## 28 ноября: первый admission-фикс и критическое ревью
+
+[Closed storage-quantity repair](../../evals/results/entity-quantity-admission-2026-11-28/README.md): новый20-case development baseline имеетTP10/FP5/FN2, кандидатTP10/FP4/FN2; precision.667→.714, recall.833→.833, exact15→16/20. Предыдущие16 predictions неизменны. Измерено устранениеMB false identity в закрытой числовой quantity; missing3M/Studio54 и типизация не исправлены. Противоположные company/staff/previous-sentence/previous-field случаи прошли6/6; observer2/2,NER109 passed/1 ignored, extraction contract7 passed/1 ignored, fingerprint projection и manual identity preservation прошли.
+
+Один свежий review:0 Critical/1 Important; один исправляющий проход ограничил quantity текущей строкой и исключил trailing-dot sentence prefix. Исходный KB/NASA reproducer сливал имена уже в NER, поэтому actual admission RED подтверждён на корректном KB supplier контроле. Повторные deterministic captures20/16 сохранили name outputs. Required workspace clippy/fmt прошли. Fingerprintv4 создаёт новые projections, не перезаписывает старые. Actual native source preparation запущен отдельно; retrieval no-regression пока не подтверждён. Полная цель остаётся открытой: [completion matrix](MEMORY_QUALITY_GOAL_AUDIT_2026-11-28.md).
+
+
+## Обновление28-Nov: v4 совместим, две альтернативы отклонены
+
+Фактическая source-only подготовка с Anno identity-admission v4 сохранила все37 per-case инвентарей и927 фактов с привязками к эпизодам. Active r30 обновлён из нового readback; прежние запросы, источники, gold, бюджеты и шесть порогов1.0 сохранены. Native retrieval37/37, все шесть метрик1.0,230.146s с cargo startup. Подготовка134.418s; каждый процесс имел отдельный внешний600s предел. Это подтверждает отсутствие регрессий на данном development-профиле, без заявления об общем ускорении.
+
+| Проверка | Прежний результат | Новый результат | Решение |
+|---|---:|---:|---|
+| Storage-quantity admission, prospective20, exact имена |15/20|16/20|Узкое исправление; TP10/FP5/FN2→10/4/2, old16 неизменны|
+| Локальный GLiNER, те же20, exact имена до resolve |16/20 Anno v4|11/20 GLiNER|Default не менять; исправление3M/Studio54 сопровождается новыми потерями/FP|
+| GLiNER, original16, exact имена до resolve |12/16 Anno v4|10/16 GLiNER|Компонент не квалифицирован как замена|
+| Reader whole-item с навигацией → raw-only, strict/value |49/56|41/56|FAIL:3 gains,11 losses; не принимать|
+| Reader source binding / proof |56/56|56/56|Доставка источника исправна; семантическое использование остаётся слабым|
+
+GLiNER выполнен один раз,36/36 завершений,0 faults/retries,19.480s включая cargo startup. Имена и пары имя/тип посчитаны отдельно. Его public candidates не равны raw model spans или конечным resolve-результатам. Type-эталон primary-authored; venue/business против place требует дополнительного уточнения, старый label не менялся. Union двух providers не обоснован: вместе с находками он добавит ложные идентичности.
+
+Raw reader: один task capture56/56,0 request faults/retries; перед ним один sandbox/Metal startup fault с0 task calls, сохранён отдельно. Standalone MLX offline использовал кешированные веса, без LM Studio service/remote inference. Owned runtime остановлен. Median/p95 запросов3.387/5.778s против прежних2.945/6.824s — описательно: прогоны непарные по времени, native retrieval выполнялся одновременно, отличаются prompts/cache. Общее221.521s нельзя сравнивать с прежним319.323s на72 calls как ускорение. Нельзя приписать эффект одному графу: вместе с навигацией менялись explanatory instructions. Полный7-case reader не активирован; C2 NO_GO.
+
+Новый scope-review:0 Critical/2 Important. Model-free replay сначала требовал локальные веса; исправлено, отсутствие чтений model-файлов и неизменность всех метрик проверены. Для reader выявлен cooperative deadline вместо внешнего whole-process watchdog; архив и qualification явно помечены, hard-bound гарантия не заявляется. Перед любым следующим native capture нужны RED→GREEN проверки внешнего watchdog на зависании validation/startup и освобождении owned descendants. Watchdog затем реализован и проверен на синтетических lifecycle-контролях (см. followup ниже); будущий coordinator должен соблюдать контракт наследуемой process group. Пересчёт завершённых56 ответов от этого не меняется. Связь каждого terminal с зарегистрированными question/variant проверена.
+
+Актуальные receipts и model-free replay: `evals/results/entity-quantity-admission-2026-11-28/`, `evals/results/entity-contextual-backend-2026-11-28/`, `evals/longmemeval_v2/results/2026-11-28-raw-item-qualification/`. Required workspace clippy, fmt и15 целевых contract-тестов проходят (один отдельный observation-test ignored). Старые ошибки и неуспешные альтернативы сохранены. Общий план не закрыт: далее точные source-scope/naming контракты и исправления владельцев стадий, новые coordinator запускаются только под проверенным watchdog; C1/C2/C3/D2 и historical inventory остаются в полной матрице.
+
+
+Watchdog followup28-Nov: implemented `evals/longmemeval_v2/process_deadline.py` through public CLI RED→GREEN. Blocked validation and surviving owned runtime were reproduced; the inherited POSIX group is now killed on deadline and normal coordinator exit, with bounded5s child-reap grace and preserved nonzero exit. Four lifecycle controls and98 affected reader/transport/lifecycle controls pass, without models. Receipts: `evals/longmemeval_v2/results/2026-11-28-raw-item-qualification/watchdog-fix/`. This does not change the archived capture's cooperative-only execution or its FAIL grade. A future newly registered coordinator must run all validation/startup/capture inside this watchdog and keep descendants in the inherited group; detached/external processes are excluded. No new model call is authorized by these tests alone.
+
+
+28-Nov source-role review: corrected public repeat-mention reproducer `The project named Larch is approved, and Larch met Mira Bennett.` observed RED (person instead of project), then GREEN after retaining explicit declaration provenance during same-name candidate merging. The reviewer’s original two-sentence example passed because actual NER emitted only the first Larch; that observation is retained rather than misreported as RED. Role4/observer3/quantity6 pass. Post-review actual20 raw/admitted predictions and resolved name/types equal the pre-review v5 capture, every link points to its own episode. End-to-end typed exactness12/20→13/20 is an exposed, primary-authored development result, not independent qualification. Initial v5 native source-only readback equals all37/927 r30 fact/episode multisets; active r31 was copied from that readback, gold/cases/floors unchanged. Post-review native preparation exactly matches the initial v5 inventory and metadata; r31 now binds the final readback. Final post-review native retrieval passed37/37, invalid0, six unchanged1.0 floors,246.695s including cargo under600s external bound. Early native run is retained as pre-review evidence only. Required post-review workspace clippy passes. No new MCP surface, dependencies or migrations.
+
+Final source-role qualification receipt: `evals/results/entity-source-role-2026-11-28/current-qualification.json`. Model-free replay verifies actual20 raw ranges, candidate/resolve parity, exact durable links and typed12/20→13/20; unchanged case gold matches HEAD. After review: production NER109 pass/1 ignored;13 targeted contracts;92 reader/source/watchdog controls. Owned Rust formatting passes. A later workspace fmt check flags unrelated concurrent `service/reembed.rs` edits, left untouched; the earlier passing clippy does not qualify arbitrary later edits. Reader-traversal-v1 has12 prospective primary-authored controls and a validated source-proof registration,0 model calls, no acceptance claim. Full goal remains open.
+
+### 28 ноября: регистрация исправленного reader и граница extraction
+
+Семь замечаний final review исправлены одним проходом; исходная регистрация
+сохранена как rejected-before-inference. Новый reader использует наблюдаемое
+дерево исходника и owned stdin/stdout вместо HTTP-runtime. 139 детерминированных
+контролей прошли; все504 старых сообщения и полные старые оценки35/40+14/16
+совпали. Исправленный development-набор68 заморожен до capture: требуется68/68,
+порядок/кратность2/2, нулевые потери прежних49 успехов, полные source/proof
+связи и безошибочный учёт запросов. Прогон только локальный Apple Silicon,
+без LM Studio service, с внешним1800s пределом. Пока нет terminal и replay,
+результат неизвестен; это не подтверждение улучшения памяти или допуска C2.
+Артефакты: `evals/longmemeval_v2/results/2026-11-28-source-tree-qualification/`.
+
+Дополнительно пересчитаны фактические стадии20 extraction-проб:20 raw NER
+детекций до admission →14 кандидатов →те же14 resolved identities. Из12
+эталонных упоминаний10 имеют точный raw span и допущенное имя,6 — правильную
+финальную пару имя/тип. Все расхождения семи случаев начинаются до resolve;
+привязки всех20 случаев к собственным эпизодам сохранены. Это локализует
+следующее исправление в detection/boundary/role/admission, не в identity resolve.
+Разметка primary-authored, включая ограничение venue/company; новые числа не
+являются независимым подтверждением качества. Проверяемый разбор:
+`evals/results/entity-source-role-2026-11-28/remaining-stage-errors.json`.
+
+
+28-Nov observed-tree terminal result: one owned-stdio native Apple Silicon capture completed68/68, faults0, source/proof68/68, ordered controls2/2. Strict53/68: old shared40=28/40, fresh16=13/16, new traversal12=12/12. Original56 regressed49/56→41/56, with10 lost successes and2 gains. Candidate REJECTED under the unchanged gate; full-history7 NOT_ACTIVATED and C2 NO_GO. Median request5.063s, nearest-rank p95=17.942s; backend/cache/prompt differences prevent a causal acceleration claim. Captured cleanup_seconds measured a redundant close, not shutdown latency: do not use it as timing evidence. Public controlled orchestration reproduced this instrumentation bug and now measures actual context exit (10s controlled clock); archived capture and pins remain unchanged. Evidence: evals/longmemeval_v2/results/2026-11-28-source-tree-qualification/{comparison,failure-analysis}.json.
+
+
+Final source-declaration v7 receipt: evals/results/entity-source-declarations-2026-11-28/current-qualification.json. Actual20 typed13→15; legacy16 names unchanged. Offline native source-only preparation preserves all37/927 inventories, active r32 binds actual v7 metadata; source/cases/gold unchanged. Native retrieval37/37, invalid0, six unchanged1.0 floors,206234ms suite duration. Production NER109 pass/1 ignored, targeted21 pass, portable reader140 pass, required workspace clippy and owned Rust formatting pass. Optimized-Python model-free replay verifies actual schedules, current raw ranges, candidate/resolve parity and exact own-episode links; old legacy baseline did not record raw ranges. Scope is exposed development qualification, not independent memory-benefit confirmation. Reader FAIL, full-history NOT_ACTIVATED, C2 NO_GO; detection/type and agent workflow debts remain open.
+
+
+28-Nov continuation: v3 instruction repairs role-defined successor semantics. One failure-enriched12-call native pilot completed: strict4→11/12, value/source/proof12/12, zero faults, no lost prior passes. Remaining role:null versuslink error is a verified overspecified item-task annotation. Old pilot remainsFAIL; corrected-annotation replay12/12 is explicitly post-hoc calibration. New separate target-role annotations for8/68 tasks retain all answer/proof labels and other60 intents. Full68 candidate is frozen and running locally under1800s watchdog; no qualification/full7/C2 success claimed yet. See full-goal audit and navigation-relations-{pilot,qualification} artifacts. Added NER confidence observation proves a global cutoff would remove valid Das Gupta together with false Das Gerät (both0.6); no threshold change, raw/admission/resolve unchanged20→13→13. Required workspace clippy and152 portable reader controls pass.
+
+### V3 terminal qualification and next bounded repair
+
+The sole full68 source-query-relations-v3 qualification is FAIL46/68, value66/68, source/proof67/68, ordered2/2. Old56=37/56;15 prior successes lost. Twenty outcomes have correct value/proof but wrong intent; one relation returns the wrong value, one operation/anchor envelope is invalid. Inference0 faults, all68 journals complete, worker reaped. Outer612.142s; request median8.923s,p95=11.642s. Prompt plus annotation changes differ from v2, so this is not a causal prompt comparison. Artifacts and model-free archived replay: evals/longmemeval_v2/results/2026-11-28-navigation-relations-qualification. Full7 NOT_ACTIVATED; C2 NO_GO.
+
+A separate zero-call full7 applicability inventory establishes anonymous scopes/incomplete main regions. First opt-in anonymous-scope slice is RED→GREEN with5 durable controls and76 affected tests passing; fresh independent scoped review finds0 Critical/Important/Minor. Existing defaults and closure/all-occurrence conflicts unchanged. Bounded region/disambiguation and reader intent selection remain open; no further model repetition is justified by this syntax slice. NER confidence diagnosis preserves20raw→13admitted→13resolved→13own links and rejects a global cutoff because valid Das Gupta and false Das Gerät both score0.6; no algorithm gain is claimed.
+
+### Explicit source regions and second contextual NER diagnosis
+
+Source-only observed-region capability now supports empty accessible scope labels, exact positive member context and unique inclusive child bounds. Public RED→GREEN tests establish local closure without treating a clipped whole page as complete. Fresh review Important malformed-row discriminator loss was reproduced/fixed once.96 affected portable tests pass;179 actual old default query results unchanged. Literal authored queries now reproduce7/7 frozen full-history structural outputs and were independently source-reviewed, including duplicate directory lists and nine customer actions. This is model-free component feasibility, not participant accuracy/full7 activation; failed v3 and C2 NO_GO remain unchanged. Artifacts: evals/longmemeval_v2/results/2026-11-28-full-history-navigation-applicability.
+
+Existing local LFM2-GLiNER native CPU provider comparison completes36/36,0faults,11.272s. Versus current Anno v8, role20 exact names18→16 and typed16→15; legacy names12→11. Name precision improves on role20 but recall falls91.7%→66.7%, with seven lost correct identity occurrences across cohorts. REJECT_DEFAULT_REPLACEMENT; no provider/default/threshold change. Fresh review Minor typed-only gate omission fixed via optimized public CLI RED→GREEN under user all-defects instruction; actual predictions/metrics unchanged. Source/candidate evidence only, no raw-span, resolve, independent quality or speed gain. Artifact: evals/results/entity-lfm2-component-2026-11-28. Required workspace clippy and owned Rust formatting pass.
+
+
+### 28-Nov intent-first source pilot
+
+Registered two-phase reader v5 completed once locally on native Apple Silicon:
+strict9/12,value11/12,source/proof12/12,ordered2/2,24 requests,0 faults.
+Outer231.066s, request-sum case median18.148s/p9525.411s;17856 prompt/2487
+completion tokens. Frozen replay agrees normally/optimized and metrics rederive
+exactly. Four gains/two losses versus exposed nonreasoning7/12; no causal
+improvement/speedup or independent memory benefit established. Three residual
+failures are traversal mismatches, including two coincidentally correct values.
+FAIL/full7 NOT_ACTIVATED/C2 NO_GO. Next intervention must preserve semantic
+traversal before source binding, with nested-node counterfactuals and no weakened
+no-loss gates. Original extraction20 remains typed16/20,names18/20; external
+D2/B6 inputs are still outstanding. Evidence:
+`evals/longmemeval_v2/results/2026-11-28-intent-first-source-pilot/README.md`.
+
+
+### 28-Nov traversal/selection separation terminal
+
+Semantic traversal is now bound before source exposure. Public counterfactuals
+separate literal children,semantic list members and recursive descendants.
+Controlled original3 replay3/3; actual bounded v7 model capture also strictly
+passes all3. Preserve unchanged old gold and wrong-query-with-correct-value fails.
+Overall candidate remains rejected8/12,value/source/proof11/12,ordered2/2.
+Compared with v5:three gains,four losses (three next-versus-adjacent choices and
+one malformed array).23 successful requests,one conditional binder absent;
+resource/accounting acceptance fails. Outer110.070s,no retries/no remote inference.
+Earlier v6 failed2/12 after a selector timeout and9closed-worker refusals;
+retain that separate failure.400 portable tests,11skipped,0failures;27focused
+optimized checks; independent scoped review no blockers. Old archives replay
+identically. Full68/full7 remain NOT_ACTIVATED,C2 NO_GO; no general memory-benefit
+or no-regression claim. See evals/longmemeval_v2/results/2026-11-28-bounded-intent-source-pilot.
+
+
+### V8 explicit selector and full68 terminal (28-Nov)
+
+The finite58-choice selector and explicit immediate-versus-skipping vocabulary
+fix all four targeted v7 failures in the sole successful local pilot:12/12 strict,
+source/proof12/12,ordered2/2,24 successful calls,0faults. An earlier infrastructure
+launch failed before any completed model reply because MLX performs terminal-EOS
+lookahead; its failed capture remains retained. Public EOS RED→GREEN and exact
+unchanged-packet recovery preconditions are archived separately.
+
+Full68 is now TERMINAL REJECTED: strict/value61/68,source/proof68/68,ordered2/2;
+136/136 actual requests successful,zero missing/faults/retries,worker reaped.
+Four original49 successes lost. Outer521.451s,request median2.951s/p957.479s;
+85577 prompt/4767completion tokens. Normal/optimized archived replay agrees.
+No full7/C1/C2 activation and no independent benefit or causal acceleration claim.
+Evidence:evals/longmemeval_v2/results/2026-11-28-explicit-selector-qualification.
+
+Seven failures have explicit owners: one source representation mapping error,
+two direct-answer sentence/value formatting errors,two ignored among-links
+comparison universes,one wrong bound container,one missed recursive traversal.
+The representation error has public direct-list/opaque-member RED→GREEN; mixed
+representations and malformed rows retain refusal; no expected answer/query input.
+Generic instructions now clarify qualified-order precedence,recursive traversal,
+containing scopes and minimal direct values. Their model effect is unverified.
+409 portable tests/11skipped/0fail plus focused malformed-row control pass;
+independent scoped review114tests/0blockers. No new Rust changes/check claims.
+
+A distinct fixed19-case pilot (previous12 plus all7 full68 failures) is RUNNING,
+acceptance SHA2563c92483e0ea0a11b767925693ddec7940213539e6270258bbd9e2f89032986a7.
+Same model/schema256+256,shared60s,outer600s,zero retries,unchanged truth.
+Require19/19 strict/source/proof,ordered2/2,complete38 calls before considering
+another full68. Full-goal extraction role20typed16/20,names18/20,C1/C2 and external
+D2/B6 inputs remain open; this reader slice cannot close them.
+
+
+### Fixed19 follow-up terminal:18/19 FAIL; no activation
+
+The source-layout adapter repair has controlled archived68 replay61→62,zero lost
+prior61 successes,zero new model calls. Plain-list members preserve direct order;
+wrapped rows retain row order; mixed representations refuse rather than select
+one convenient occurrence. This is component evidence, not model qualification.
+
+Sole registered native19 pilot TERMINAL: strict18/19,value/source/proof19/19,
+ordered2/2,38/38 actual requests successful,zero faults/missing/retries,worker
+reaped. Outer161.517s,request median3.013s/p957.928s,28172prompt/1283completion
+tokens. Normal/optimized frozen replay identical. All7 preceding full68 failures
+strictly pass; one previous pilot success is lost:range-count incorrectly chooses
+descendants. Its correct numeric value does not rescue the wrong intent. Candidate
+REJECTED; no new full68/full7/C1/C2. Evidence:
+evals/longmemeval_v2/results/2026-11-28-member-layout-selector-pilot.
+
+Remaining implementation/acceptance sequence:
+1. Establish an unambiguous generic distinction between default shallow semantic
+   membership,literal children and explicit recursive depth-first traversal.
+   Keep source-free semantic choice separate from source-only representation.
+   Do not override choices from questions,task IDs,expected answers or gold.
+2. Preserve count-with-correct-value/wrong-traversal refusal and nested recursive
+   positives through public execute/classify/capture/replay seams. Review the
+   contract before a distinct registration; do not retry either failed candidate.
+3. Only a complete fixed19 strict/source/proof/ordered pass with zero faults admits
+   full68. Full68 still requires all68,original49 no-loss and complete136 requests.
+4. Only then evaluate frozen full7,including requested final format/count wording
+   and false-premise refusal,then agent workflow/C1; keep C2 NO_GO until qualified.
+5. Extraction role20typed16/20,names18/20 and external D2/B6 inputs remain open.
+
+No overall completion/no-regression/independent-benefit claim. These are observed
+residual failures,not missing credentials or transport/LM Studio dependencies.
+
+
+### 29-Nov V9 pilot PASS19/19; full68RUNNING
+
+V9 exposes explicit traversal names without changing58 canonical meanings. Public
+new-wire RED→GREEN,411portable tests/11skipped/0fail plus2addedfocusedcontrols;
+independent50-test/exhaustive58-choice review,0blockers. Canonical oracle unchanged.
+One startup failed before any model call because old temporary environment lost
+pyvenv.cfg/mlx_lm; retained0/19scheduledoutcomes,38missingrequests,notmodelaccuracy.
+A separately registered recovery copies all packet/module/model bytes and budgets,
+restores knownPython3.15.2/MLX0.32.4/MLX-LM0.32.2,and records all44packages. Full old
+transitive equality unavailable; no causal/environment-isolated comparison claim.
+
+Actual recovery PASS19/19 strict/value/source/proof,ordered2/2,38/38calls successful,
+zero faults/missing/retries,worker reaped. Outer160.815s,requestmedian2.989s/p957.862s,
+28342prompt/1330completiontokens. Normal/optimized archived replay agrees. Both
+ordinary shallow count and explicit recursive traversal pass; all12 originalpilot
+and all7 added failures pass. Pilot alone still cannot activate full7/C1/C2.
+Evidence:evals/longmemeval_v2/results/2026-11-29-explicit-traversal-env-recovery.
+
+Full68V9 preregistered and RUNNING,acceptanceSHA256
+7179e1348fac5a8d24586148a2866adf88d74f1b1c4420b432a2b5bda8a46bde.
+Same passing-pilotruntime/model/environment,unchanged68source/questions/gold,
+original49no-loss,136requests,shared60s/case,original1800souter,0retries.
+Preflight68/twoordered/0modelcalls passes. No result or no-regression inferred yet.
+Evidence:evals/longmemeval_v2/results/2026-11-29-explicit-traversal-qualification.
+Original extraction/C1/C2/D2/B6 obligations remain separately open.
+
+
+### 29-Nov final terminal and remaining gate ownership
+
+Full68V9 finished once: strict64/68,value/source/proof68/68,ordered2/2,136/136
+successful requests,0missing/faults/retries,worker reaped. Four original49 successes
+lost:item-v3-neighbor,item-v3-repeated-groups,item-v3-repeated-anchor,item-v3-clipped.
+All four select next_button instead of adjacent_button; correct returned values do
+not qualify incorrect intent. Outer558.848s,requestmedian3.504s/p957.322s;
+93868prompt/4948completiontokens. Normal/optimized archived replay identical.
+All seven preceding v8full68 failures now pass,but four regressions invalidate
+promotion. Do not call value68/68 a reader pass or repeat this candidate untilgreen.
+Evidence:evals/longmemeval_v2/results/2026-11-29-explicit-traversal-qualification.
+
+A separate evaluator false positive is now repaired prospectively: actual raw
+selection must match complete registered semantic_selections when present,even if
+literalchildren and semanticmembers resolve to the same canonicalchildren/answer.
+Public RED→GREEN;validpositive/incompleteannotationrefusal;416portabletests,
+11skipped,0fail;independent87focusedtests/12malformedadversaries,0blockers.
+Missing metadata is None,explicitly unmeasured rather than a false semantic pass.
+No answer/query gold reaches execution; old archives/grades unchanged. Evidence:
+evals/longmemeval_v2/results/2026-11-29-raw-semantic-selection-repair.
+
+Full7 source-only preparation independently verifies30items/9quotes,prospective
+37query variants with reviewed same-parent aliases. Original exactspan5/7 and
+alternative sufficiency7/7 remain distinct. It is not a participant score. Full7
+original-task completion additionally requires an actual observed generic
+presentation phase(boxed/comma-list/English-word),conjunctive source/proof and raw
+selection acceptance,complete phase schedules and shared finite deadlines.
+Evidence:evals/longmemeval_v2/results/2026-11-29-full-history-registration-audit.
+
+Remaining work in order,without more tuning of these failed registrations:
+1. Reconsider the reader's semantic-selection boundary as a distinct participant
+   capability. Four explicit immediate-button requests are still interpreted as
+   filtered next-button search. Do not patch memory retrieval,inject expected
+   operators,add task-ID rules or weaken strict intent to hide this reader error.
+   Any materially different participant/protocol requires a source-free contract,
+   counterfactuals covering immediate-target-role versus explicit among-role order
+   and shallow versus recursive membership,both positive and negative,then a fresh
+   preregistered local qualification. A chosen model's correct semantics cannot be
+   guaranteed by finite JSON grammar or by the19/19pilot.
+2. Implement/verify original-task presentation as an observed general phase,not
+   evaluator-generated answers:question+executedvalue/sources only,no gold;exact
+   response binding,21scheduledcalls for7three-phase cases,shared60s/case,finite
+   outerwatchdog,0retries. Controlled tests must reject correct guesses after wrong
+   queries,UNKNOWN-as-refusal,missingboxes,extra/reorderedlistmembers,numericcount
+   where words were requested,and reused/failed/truncated renderer replies.
+3. Only a genuinely passing complete68/no-loss gate plus these public workflow
+   controls admits full7. Then qualify fresh C1 autonomous families before C2
+   independent pilot/power/confirmation. C2 remains NO_GO; no positive benefit
+   result is assumed or promised.
+4. Extraction's original20 remains typed16/20,names18/20. Review ambiguous source
+   roles/reference scoring eligibility before more candidate changes;preserve raw
+   candidates,admission,resolve,own-source links and no-loss controls separately.
+5. D2/B6 still need approved retained old-data clone and matched deployed-version
+   identities/windows. Do not invent production metrics or replace real old data
+   with synthetic fixtures. Existing authorization does not supply these inputs.
+
+Whole goal/plan NOT COMPLETE. No commit/release or new Rust changes in this slice.
+No additional native capture is admitted from the failed68 result. All measured
+inference in this continuation was local Apple Silicon; no LM Studio service.
+
+
+###29-Nov retained-data scope correction
+Original B6 reproduction/recovery-design task is complete, evidenced by historical-legacy-evidence-2026-11-24/receipt.json and the checked historical-memory implementation plan. Retained local corpus data/eval-snapshots/full-history-2026-11-27/store exists (six files,5565804153recorded bytes,stat-only verified). Production D2 observation was collected on25Nov; attested matched comparison and production historical-row inventory remain separate unchecked tasks. Earlier blanket references to missing D2/B6 inputs conflate these obligations. See corrected full-goal matrix; do not ask the user to find previously catalogued artifacts.
+
+V14 terminal: full68PASS68/68 without losses; original7FAIL4/7 both original/extended truth,source7/7,proof5/7,21/21successful requests. V15 replaces reconstructed optional scope fields with observed source-derived region IDs; deterministic qualification/review underway, no model score yet. Historical v14 artifacts remain sealed.

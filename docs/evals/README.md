@@ -2,6 +2,47 @@
 
 Release recovery: [2.0.2](RELEASE_2_0_2.md). Previous native qualification and evidence limits: [2.0.0](RELEASE_2_0_0.md).
 
+## LongMemEval-V2
+
+The [pinned adapter and scoring contract](../../evals/longmemeval_v2/README.md)
+defines the external benchmark. A [replay of archived Small web answers](../../evals/results/longmemeval-protocol-and-provenance-2026-12-10/scorer-replay.json)
+reproduced all four deterministic grades, including two correct answers.
+The other three selected cases require a model judge. The Codex CLI results
+below measure use of the shipped skills under their own task budgets.
+
+## Source-backed memory regression slice
+
+The [final product verification](../../evals/results/alias-attribute-attribution-2026-12-10/final/verification.json)
+records 24/24 source-delivery, 8/8 temporal and 4/4 source-authority cases.
+It also records the public alias and shared-source checks, the dialogue
+regression, and the complete Rust and adapter test results.
+
+The [10 December product verification](../../evals/results/longmemeval-protocol-and-provenance-2026-12-10/verification.json)
+records 24/24 source-delivery, 8/8 temporal and 4/4 source-authority cases
+on the binary with the corrected `explain` fact-to-episode binding.
+
+[Current results and limits](MEMORY_SOURCE_OUTCOMES_2026-11-29.md): public ingest/extract/recall and resolve, without a model server or API key. Run `cargo test -p eval-harness --test memory_source_recall --locked` and `python3 -m unittest discover -s evals/memory_outcomes -p 'test_*.py'`. The [portable replay grader](../../evals/memory_outcomes/README.md) scores source evidence independently of NER labels. This slice supplements the existing full gate; it does not replace autonomous-answer or independent-benefit qualification.
+
+## Autonomous workflow cost qualification
+
+The [Codex CLI recovery capture](ALIAS_BINDING_FOLLOWUP_2026-12-09.md#codex-cli-after-the-source-binding-repair)
+delivered 24/24 answers. The current skills passed 6/6 regression and 2/6
+fresh conditions under the registered operation, semantic and word limits.
+
+[Codex CLI verification of alias retrieval (10 December 2026)](ALIAS_BINDING_FOLLOWUP_2026-12-09.md#codex-cli-verification-of-alias-retrieval)
+records 3/6 current regression and 1/6 current fresh passes. Source delivery
+passed 24/24 on the same binary. Five current conditions expired with Codex connection errors.
+
+[Reader and host repairs (10 December 2026)](ALIAS_BINDING_FOLLOWUP_2026-12-09.md#reader-and-host-repairs--10-december-2026)
+records the native reader's 5/6 regression and 0/6 fresh outcome, including
+the five current fresh conditions that expired during provider connection errors.
+
+[Codex CLI native workflow diagnostic (9 December 2026)](CODEX_NATIVE_WORKFLOW_2026-12-09.md):
+24 completed conditions; native-tool compatibility established, task gate failed.
+The original inference limits remain unqualified.
+
+[Compact explain, completion and fresh source-world qualification](MEMORY_WORKFLOW_COST_2026-11-29.md): minimal public source selections, streamed cancellation controls and prospective local Apple Silicon evaluation. Read the terminal status before claiming autonomous success; deterministic fixture feasibility is reported separately.
+
 ## Fast deterministic development
 
 The current regression route uses one primary capture per registered case and
@@ -87,8 +128,10 @@ empirical question requires it.
 
 ## Current memory-quality evidence
 
+Use the [9 December bounded-stage record](MEMORY_QUALITY_STAGE_CLOSURE_2026-12-09.md) for the latest execution status and profile evidence. Earlier reader and benchmark scores below keep their original scope.
+
 The [November27–28 follow-up](MEMORY_QUALITY_FOLLOWUP_2026-11-27.md)
-is the current consolidated interpretation. Restored source histories and the
+records the historical consolidated interpretation. Restored source histories and the
 native temporal/retrieval gates are verified; the whole-item reader development
 gate remains49/56 strict FAIL with conditional full7 inference not activated.
 The first source-action v4 development capture qualifies current6/6 versus
@@ -526,3 +569,5 @@ on the maintainer's local machine, and dated artifacts are archived under
 [`evals/perf/results/`](../../evals/perf/results/). Commands, the host-tag
 policy, artifact layout, and the baseline-update ritual are documented in
 [`docs/performance/PERF_HARNESS.md`](../performance/PERF_HARNESS.md).
+
+- [Entity-linked reads and autonomous development gate (29 November 2026)](MEMORY_ENTITY_LINKS_2026-11-29.md).

@@ -71,6 +71,11 @@ rust-project.json
 # Benchmarking
 /criterion/
 /crates/memory-mcp/tests/fixtures/evals/full/
+# Local evaluation captures are generated per run. Tracked fixtures and
+# explicitly retained evidence remain available for reproducible checks.
+/evals/results/*/
+/evals/longmemeval_v2/results/*/
+/evals/paired/*-20[0-9][0-9]-*/
 
 # Large raw dataset files (downloaded by scripts/convert_external_evals.py)
 # These are full upstream benchmarks — use MEMORY_MCP_EVAL_SAMPLE_PCT to limit at runtime.

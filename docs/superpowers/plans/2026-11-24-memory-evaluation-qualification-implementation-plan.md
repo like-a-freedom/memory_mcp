@@ -1,5 +1,11 @@
 # Memory Evaluation Qualification Implementation Plan
 
+The [bounded stage record](../../evals/MEMORY_QUALITY_STAGE_CLOSURE_2026-12-09.md)
+contains the original qualification verdict. On 10 December, the
+[Codex CLI diagnostic](../../evals/ALIAS_BINDING_FOLLOWUP_2026-12-09.md#codex-cli-verification-of-alias-retrieval)
+passed 3/6 current regression and 1/6 current fresh conditions. D2 remains
+unmeasured and C2 remains NO_GO.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Establish one fast native acceptance route and distinguish scripted memory correctness, real workflow reliability, resource cost and confirmatory evidence.

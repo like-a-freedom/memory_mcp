@@ -1,0 +1,76 @@
+{
+  "schema": "production-qualification-check/v1",
+  "read_only": true,
+  "context": "grafana-pushkino",
+  "datasource": "edr4onptd6hogd",
+  "evaluated_at_utc": "2026-11-29T10:30:00Z",
+  "window_start_utc": "2026-11-29T10:00:00Z",
+  "clock_observed_utc": "2026-11-29T10:34:47Z",
+  "instance_label_redacted": true,
+  "queries": [
+    {
+      "expr": "memory_build_info{env=\"prod\",job=\"memory_mcp\"}",
+      "time": "2026-11-29T12:00:00Z",
+      "result": [],
+      "eligible": false,
+      "reason": "initial evaluation cutoff was in the future; excluded, not availability evidence"
+    },
+    {
+      "expr": "memory_build_info{env=\"prod\",job=\"memory_mcp\"}",
+      "time": "2026-11-29T10:30:00Z",
+      "result": [
+        {
+          "labels": {
+            "env": "prod",
+            "job": "memory_mcp",
+            "service": "memory_mcp",
+            "version": "2.1.2"
+          },
+          "timestamp": 1795948200,
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "expr": "sum by (version) (count_over_time(memory_build_info{env=\"prod\",job=\"memory_mcp\"}[30m]))",
+      "time": "2026-11-29T10:30:00Z",
+      "result": [
+        {
+          "version": "2.1.1",
+          "samples": "14"
+        },
+        {
+          "version": "2.1.2",
+          "samples": "104"
+        }
+      ],
+      "interpretation": "scrape sample counts, not operation denominators"
+    },
+    {
+      "expr": "sum by (outcome) (increase(memory_operation_duration_seconds_count{job=\"memory_mcp\",env=\"prod\",operation=\"extract\"}[30m]))",
+      "time": "2026-11-29T10:30:00Z",
+      "result": [],
+      "interpretation": "no returned extraction series; not proof of zero requests"
+    },
+    {
+      "expr": "count by (operation) (memory_operation_duration_seconds_count{job=\"memory_mcp\",env=\"prod\"})",
+      "time": "2026-11-29T10:30:00Z",
+      "result": [
+        {
+          "operation": "assemble_context",
+          "series": "1"
+        }
+      ],
+      "interpretation": "number of current series, not number of requests"
+    }
+  ],
+  "deployment_artifact_attested": false,
+  "configuration_attested": false,
+  "matched_single_revision_window": false,
+  "eligible_extract_denominator_established": false,
+  "semantic_quality_sample_collected": false,
+  "production_writes": 0,
+  "local_kubernetes_contexts": 0,
+  "decision": "UNQUALIFIED",
+  "reason": "mixed reported versions, no artifact/config attestation and no usable extract denominator; no comparable production semantic/latency gain established"
+}
