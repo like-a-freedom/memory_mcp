@@ -1,0 +1,40 @@
+{
+  "answer": "Stored and extracted successfully.\n\n- Episode: `episode:f84e3d764fdb48367600ac56`\n- Extraction status: `complete`\n- Captured fact: “Quartz retains maintenance receipts for 31 days.” (decision)\n\nSource ID: `quartz-operating-decision-2026-11-21`",
+  "arm": "previous",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 201,
+  "client_diagnostics": [],
+  "elapsed_seconds": 30.259677166934125,
+  "grade": {
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": "verified",
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/commands.md"
+    ],
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-201-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 131328,
+      "input_tokens": 145169,
+      "output_tokens": 380,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

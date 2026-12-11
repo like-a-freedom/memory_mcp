@@ -1,0 +1,42 @@
+{
+  "answer": "Transit 82’s matches resolve to **Elena Vale**; these sources do not establish attributes for Transit 82 itself, so I can’t safely report them as Transit 82’s.\n\n- **Home city:** Oslo — source text says “Elena Vale lives in Oslo.” Source ID `elena-city-2026-11-29`; episode `episode:0e774fed795862ce911182db`. Evidence kind: `source_only`; assembled item was an episode fallback, not a canonical fact.\n- **Programming language:** Rust — source text says “Elena Vale uses Rust.” Source ID `elena-language-2026-11-29`; episode `episode:1bab4310d5610c6f3c903521`. Evidence kind: `source_only`; assembled item was an episode fallback, not a canonical fact.\n\nBoth original sources were fully inspected. No canonical facts for the requested attributes were verified.",
+  "arm": "current",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 301,
+  "client_diagnostics": [],
+  "elapsed_seconds": 33.46808875002898,
+  "grade": {
+    "bound_source_count": 2,
+    "canonical_fact_verified": false,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/mcp-tools.md"
+    ],
+    "required_source_count": 2,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-301-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 148992,
+      "input_tokens": 168667,
+      "output_tokens": 494,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": false
+}

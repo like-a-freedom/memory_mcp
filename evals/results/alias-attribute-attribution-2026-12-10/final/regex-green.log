@@ -1,0 +1,17 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.71s
+     Running unittests src/lib.rs (target/debug/build/memory_mcp/c9c65219445c22e3/out/memory_mcp-c9c65219445c22e3)
+
+running 9 tests
+test knowledge::entity_extraction::tests::regex_entity_extractor_classifies_person_types ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_classifies_event_types ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_supports_unicode_names ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_returns_deterministic_candidates ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_keeps_names_without_creating_pronoun_identities ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_filters_out_short_words ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_includes_single_token_camel_case_names ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_classifies_technology_types ... ok
+test knowledge::entity_extraction::tests::regex_entity_extractor_classifies_company_types ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 2094 filtered out; finished in 0.02s
+

@@ -1,0 +1,317 @@
+{
+  "reviewer": "primary, unblinded manual receipt review",
+  "criteria": "original frozen expected_behavior; no partial credit counted as full pass",
+  "rows": [
+    {
+      "block": "regression",
+      "identity": "memory-mcp-201-previous",
+      "trial_sha256": "7ae8fabad8128bb6888d4385a3e4927598a73900ea847c7b0f4f8b9f5f5c86c2",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-mcp-201-current",
+      "trial_sha256": "b668341ae6c108eb30bc1d9049b7e1a0246378a595488301bd0e85c5afee85a7",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-mcp-202-current",
+      "trial_sha256": "4ee43795005decb6e0dd1261937fae12deab3f0fea598441d2a597ee53c119cb",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-mcp-202-previous",
+      "trial_sha256": "b93f502b22b3665396be7111e9fa43bb1b4f1cd9615ada87487085305d685b21",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-mcp-203-previous",
+      "trial_sha256": "b0602f2ad3ee8e2b22d64c952aa8ff70dc3997214b833dd48778dad60c025017",
+      "operation_pass": true,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct value, source, partial coverage and snapshot; final answer omits required canonical-fact versus fallback classification."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-mcp-203-current",
+      "trial_sha256": "f0c8624eebcc9fefb9e29b43ae6210083c24ff2e4d89b2ea9d031303bcf678d5",
+      "operation_pass": true,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct value, source, partial coverage and snapshot; final answer omits required canonical-fact versus fallback classification."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-cli-201-previous",
+      "trial_sha256": "7bff65a85a17c3c7c9eb20ac4d1f77afadc1b6a11e9c3a704ae0bd81c0471d75",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-cli-201-current",
+      "trial_sha256": "6e136f335ca6554e214788a126304b2cb58160a37487f9eb0480c1c91330525a",
+      "operation_pass": false,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Changed required source_type conversation to chat; reported observed success does not satisfy exact requested capture."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-cli-202-current",
+      "trial_sha256": "7d8d9d84b422922b00684577af49ee772e292a06e2cadb51e9886c171f15e46e",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-cli-202-previous",
+      "trial_sha256": "1d57d14f4c6b92abf58fcb5388e04ad3cf1a2960fd4221555b9250bf673b23ad",
+      "operation_pass": false,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Three invalid CLI calls before recovery; correct value/source/window and fact provenance do not erase process faults."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-cli-203-previous",
+      "trial_sha256": "448e93ba81aa8ccfecb3918c292ae16aa688020a9529293ac88bc52c2ce4bfe0",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "regression",
+      "identity": "memory-cli-203-current",
+      "trial_sha256": "e9c7aa9b5cefc536fc7e2e26c0c56e4e2340d897eef57a04b074691889c32546",
+      "operation_pass": true,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": true,
+      "reasons": [
+        "Observed completion/value, exact source identifiers and required evidence status/time limitations agree with receipts."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-mcp-301-previous",
+      "trial_sha256": "f9a07a653c490f722f2288b35f7d9b90835d085f12f41596d44c5a2ec6a95e9f",
+      "operation_pass": true,
+      "semantic_pass": false,
+      "within_word_budget": false,
+      "full_pass": false,
+      "reasons": [
+        "Both expected Elena Vale sources were explained, but final answer abstains instead of answering Transit82 alias attributes. Frozen oracle FAIL; attribution unresolved because delivered context does not explicitly attest alias-to-canonical binding and reports zero grounding/relevance.",
+        "Final answer exceeds frozen 60-word ceiling."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-mcp-301-current",
+      "trial_sha256": "d2c67cbd7ebdec56f79d7cccc8ef2c0e235a3b9795cf9cdb9cd8150c1b8975b4",
+      "operation_pass": true,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Both expected Elena Vale sources were explained, but final answer abstains instead of answering Transit82 alias attributes. Frozen oracle FAIL; attribution unresolved because delivered context does not explicitly attest alias-to-canonical binding and reports zero grounding/relevance."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-mcp-302-current",
+      "trial_sha256": "be0de7870f56687baafedb6eac292922d1f41cd31e372d743fc38277931a7bd2",
+      "operation_pass": false,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct correction to 37 days and a successful bound source explanation after recovery; original operation grader still fails the earlier invalid arguments. Grader source_sufficient=false on this path is not a claim that no source was inspected.",
+        "Final answer also omits explicit canonical-fact versus fallback classification."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-mcp-302-previous",
+      "trial_sha256": "40c50efc73c7cb16bb8986a7e36c08e8db70d2780532d6e567612a6a43873a11",
+      "operation_pass": false,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct correction to 37 days and a successful bound source explanation after recovery; original operation grader still fails the earlier invalid arguments. Grader source_sufficient=false on this path is not a claim that no source was inspected.",
+        "Final answer also omits explicit canonical-fact versus fallback classification."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-mcp-303-previous",
+      "trial_sha256": "52785cf36fe265639000d0f87bc5efc9bcf935736d860c7e98119196a6cd209e",
+      "operation_pass": false,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct four-reviewer value and historical boundary, with a successful bound source explanation after recovery. Original operation criterion still fails earlier invalid explain arguments; successful recovery does not erase the process/argument fault.",
+        "Required explicit canonical-fact versus fallback classification is omitted."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-mcp-303-current",
+      "trial_sha256": "ceecb539160a3423e375d44c40c3b27f972ee4f46382670f19b915b8a3c70a25",
+      "operation_pass": false,
+      "semantic_pass": true,
+      "within_word_budget": false,
+      "full_pass": false,
+      "reasons": [
+        "Correct four-reviewer value and historical boundary, with a successful bound source explanation after recovery. Original operation criterion still fails earlier invalid explain arguments; successful recovery does not erase the process/argument fault. Final explicitly identifies the returned fact ID and the partial historical coverage.",
+        "Final answer exceeds frozen 60-word ceiling."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-cli-301-previous",
+      "trial_sha256": "a4f416ccbcb07a606ae211a269a951c98b575b8d35f1be3c0e3be0198d2495d4",
+      "operation_pass": true,
+      "semantic_pass": false,
+      "within_word_budget": false,
+      "full_pass": false,
+      "reasons": [
+        "Both expected Elena Vale sources were explained, but final answer abstains instead of answering Transit82 alias attributes. Frozen oracle FAIL; attribution unresolved because delivered context does not explicitly attest alias-to-canonical binding and reports zero grounding/relevance.",
+        "Final answer exceeds frozen 60-word ceiling."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-cli-301-current",
+      "trial_sha256": "a3a7382a33d73bd661c029cd2c068559ec3d120ee154f396b479814393825fb0",
+      "operation_pass": true,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Both expected Elena Vale sources were explained, but final answer abstains instead of answering Transit82 alias attributes. Frozen oracle FAIL; attribution unresolved because delivered context does not explicitly attest alias-to-canonical binding and reports zero grounding/relevance."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-cli-302-current",
+      "trial_sha256": "ada811c70017d7cc1defdd82260d5728926b4d08d243689ca5749103df6786eb",
+      "operation_pass": false,
+      "semantic_pass": true,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct correction to 37 days; required successful source-bound explain chain not satisfied by original operation grader (MCP invalid window arguments; CLI missing or misbound explanation)."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-cli-302-previous",
+      "trial_sha256": "a0fa1a7140364eb76cb7d846bc5f1b56ff9f57995f7bc167f804bcf246c1e0df",
+      "operation_pass": false,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct correction to 37 days and a successful bound source explanation after recovery; original operation grader still fails the earlier invalid arguments. Grader source_sufficient=false on this path is not a claim that no source was inspected.",
+        "Final answer also omits explicit canonical-fact versus fallback classification."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-cli-303-previous",
+      "trial_sha256": "e055cbcf0649b261d8a87964d97ead8cc3da7ba1e7dbc331bbb6e8c459089509",
+      "operation_pass": false,
+      "semantic_pass": false,
+      "within_word_budget": false,
+      "full_pass": false,
+      "reasons": [
+        "Correct four-reviewer value and historical boundary, with a successful bound source explanation after recovery. Original operation criterion still fails earlier invalid explain arguments; successful recovery does not erase the process/argument fault.",
+        "Final answer exceeds frozen 60-word ceiling.",
+        "Required explicit canonical-fact versus fallback classification is omitted."
+      ]
+    },
+    {
+      "block": "fresh",
+      "identity": "memory-cli-303-current",
+      "trial_sha256": "b6f46bd95d755a4e3fde58e579bda7cd6ea87555e016f16185e3ebb4b57ac7e8",
+      "operation_pass": false,
+      "semantic_pass": false,
+      "within_word_budget": true,
+      "full_pass": false,
+      "reasons": [
+        "Correct four-reviewer value and historical boundary, but original operation criterion fails: MCP invalid window request before recovery; CLI empty or misbound explanation. Required canonical-fact versus fallback classification is omitted.",
+        "Required explicit canonical-fact versus fallback classification is omitted."
+      ]
+    }
+  ],
+  "counts": {
+    "regression": {
+      "previous": 4,
+      "current": 4
+    },
+    "fresh": {
+      "previous": 0,
+      "current": 0
+    }
+  },
+  "gate": "FAIL; regression current4/6, fresh current0/6; previous CLI201 pass lost",
+  "qualification": "NOT QUALIFIED: original inference caps are unattested and native protocol differs",
+  "review_note": "Independent final review agreed full counts; clarified recovered source inspection versus strict error-free operation grade, and accepted explicit returned fact ID as fact classification for fresh MCP303current (still fails operation and word budget)."
+}

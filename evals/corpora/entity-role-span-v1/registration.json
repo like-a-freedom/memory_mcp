@@ -1,0 +1,16 @@
+{
+  "schema": "entity-role-development-registration/v1",
+  "scheduled": 20,
+  "created_before_predictions": true,
+  "label_trust": "primary author reviewed synthetic development",
+  "inputs": {
+    "cases.json": "4ecceaeb87ad1d1f15904d75c9ae6ee44302161056c330b574c54b958a57e455",
+    "README.md": "c49a72851f1c87efbefede889da54df59422a553891cb9b640697e6137c5e196"
+  },
+  "limits": {
+    "ner_wait_seconds": 10,
+    "end_to_end_seconds": 20,
+    "whole_process_seconds": 180
+  },
+  "decision": "diagnose role/detection failures; no confirmation or default-backend promotion"
+}

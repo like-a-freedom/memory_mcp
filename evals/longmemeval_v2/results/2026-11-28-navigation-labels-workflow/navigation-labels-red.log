@@ -1,0 +1,15 @@
+E
+======================================================================
+ERROR: test_a_node_label_and_item_reference_have_distinct_roles (evals.longmemeval_v2.test_navigation_labels.NavigationLabelsTests.test_a_node_label_and_item_reference_have_distinct_roles)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/test_navigation_labels.py", line 27, in test_a_node_label_and_item_reference_have_distinct_roles
+    prompt = protocol_messages(row, VARIANT)
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/reader_protocol.py", line 271, in protocol_messages
+    raise ValueError('unregistered protocol variant')
+ValueError: unregistered protocol variant
+
+----------------------------------------------------------------------
+Ran 1 test in 0.008s
+
+FAILED (errors=1)

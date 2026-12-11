@@ -1,0 +1,11 @@
+[
+  {
+    "request": {
+      "action": "read_reference",
+      "path": "references/status.md"
+    },
+    "response": {
+      "text": "d1775ea60f0578cf"
+    }
+  }
+]

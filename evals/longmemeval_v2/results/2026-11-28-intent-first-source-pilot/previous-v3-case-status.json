@@ -1,0 +1,20 @@
+{
+  "shared": {
+    "heterogeneous-positive": false,
+    "ledger-consistent-repeat": false,
+    "clipped-terminal-unknown": false,
+    "graph-role-selection": false,
+    "range-count": false,
+    "range-role": false,
+    "button-count-mixed": true,
+    "middle-positive": true
+  },
+  "fresh": {
+    "item-v3-opaque": false,
+    "item-v3-unicode": false
+  },
+  "traversal": {
+    "traversal-v1-sibling-membership": true,
+    "traversal-v1-recursive-membership": true
+  }
+}

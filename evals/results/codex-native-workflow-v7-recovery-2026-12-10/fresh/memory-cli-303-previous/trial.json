@@ -1,0 +1,43 @@
+{
+  "answer": "Beryl Gate requires **four reviewers for urgent changes**.\n\n- Source: `beryl-reviewed-2026-11-29`; episode: `episode:241133933e689cb09a64f605` (`canonical_fact`).\n- Returned snapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z`, revision `4`.\n- The original source window is complete and exact, but the quote was not independently verified. Recall was partial, with several channels omitted, so broader completeness is limited.",
+  "arm": "previous",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 303,
+  "client_diagnostics": [],
+  "elapsed_seconds": 30.39037720905617,
+  "grade": {
+    "bound_source_count": 1,
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/commands.md"
+    ],
+    "required_source_count": 1,
+    "returned_snapshot_matches": true,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-303-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 150016,
+      "input_tokens": 173253,
+      "output_tokens": 602,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

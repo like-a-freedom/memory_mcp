@@ -1,0 +1,1483 @@
+{
+  "source-query-labels-v2": {
+    "middle-positive": {
+      "response_raw": "{\"answer\": \"Lantern\", \"sources\": [\"item-0-c380b64e3423d310\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1700,
+        "completion_tokens": 171,
+        "total_tokens": 1871
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"between\",\n    \"scope\": {\n      \"node_label\": \"Waterfront\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"list_items\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"first\": {\n        \"node_label\": \"North Pier\",\n        \"node_role\": \"link\"\n      },\n      \"last\": {\n        \"node_label\": \"South Pier\",\n        \"node_role\": \"link\"\n      }\n    },\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-c380b64e3423d310\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "2b28ce73200cee3100ff8dcf0b56a2e8687c3d414c6d6f0d0a911bd94acf011c",
+        "model_reply_sha256": "1134e78809f1e4717370ffe94a16602a60fb426d8a1586e4a17dc2731d42e988",
+        "route": "query",
+        "query": {
+          "operation": "between",
+          "scope": {
+            "name": "Waterfront",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "link",
+          "anchor": {
+            "first": {
+              "name": "North Pier",
+              "role": "link"
+            },
+            "last": {
+              "name": "South Pier",
+              "role": "link"
+            }
+          },
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Lantern"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "adjacent-negative": {
+      "response_raw": "```json\n{\n  \"query\": {\n    \"operation\": \"between\",\n    \"scope\": {\n      \"node_label\": \"Review stages\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"list_items\",\n    \"role\": null,\n    \"anchor\": {\n      \"first\": {\n        \"node_label\": \"Staging\",\n        \"node_role\": \"link\"\n      },\n      \"last\": {\n        \"node_label\": \"Review\",\n        \"node_role\": \"link\"\n      }\n    },\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-1-002b43a5d61342d6\"\n  ]\n}\n```",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1693,
+        "completion_tokens": 175,
+        "total_tokens": 1868
+      },
+      "error": "JSONDecodeError",
+      "error_stage": "navigation"
+    },
+    "terminal-negative": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-2-5b1ba00fe690cd8d\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1691,
+        "completion_tokens": 133,
+        "total_tokens": 1824
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Records\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Archive\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-2-5b1ba00fe690cd8d\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "09c309cb2ab09f42804d705de32131efcde039f0e3b29e35c0f7319295d548fe",
+        "model_reply_sha256": "e35030fc6d0bb05e532df8d4ee73af6d746c98f2e93cd4964752dbc369d1e13d",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Records",
+            "role": "list"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Archive",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            2
+          ]
+        }
+      }
+    },
+    "button-count-mixed": {
+      "response_raw": "{\"answer\": \"4\", \"sources\": [\"item-3-6bfc0b37028aea84\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1728,
+        "completion_tokens": 110,
+        "total_tokens": 1838
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"count\",\n    \"scope\": {\n      \"node_label\": \"Document controls\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-3-6bfc0b37028aea84\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "19d9779afcf727173f748d68ab613bc3348788bd152de4b255215d5de5c4a56a",
+        "model_reply_sha256": "560e0565d60033e057ac3d406f34cf82df228227cb9f3fe9e05618f3c12acadc",
+        "route": "query",
+        "query": {
+          "operation": "count",
+          "scope": {
+            "name": "Document controls",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "4"
+          ],
+          "source_item_indices": [
+            3
+          ]
+        }
+      }
+    },
+    "missing-anchor-unknown": {
+      "response_raw": "```json\n{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Destinations\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"list_items\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Glacier\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-21b051e54af0d12a\"\n  ]\n}\n```",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1690,
+        "completion_tokens": 143,
+        "total_tokens": 1833
+      },
+      "error": "JSONDecodeError",
+      "error_stage": "navigation"
+    },
+    "duplicate-anchor-unknown": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-1-9af4085db8952861\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1710,
+        "completion_tokens": 135,
+        "total_tokens": 1845
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Actions\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"list_items\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Open\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-1-9af4085db8952861\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "a275683e0618ae15cae358f94806e6ffd963b40df1efead85e02ba60b9578747",
+        "model_reply_sha256": "cc0ecaa6e081bbc841265f040f46995bce8831c15cf5e8078b4e3efb62fbdf0b",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Actions",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "link",
+          "anchor": {
+            "name": "Open",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            1
+          ]
+        }
+      }
+    },
+    "clipped-terminal-unknown": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-2-5ea85ac300a993bb\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1654,
+        "completion_tokens": 134,
+        "total_tokens": 1788
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Progress\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"list_items\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Running\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-2-5ea85ac300a993bb\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "b55ee804d3295e3b2898ff2b60609572c24bb2d23437e9a7f0ad82d3d635b93a",
+        "model_reply_sha256": "1e792477feeefeef29994b9889f25dfa9e53db82526f905e4722905835e6f701",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Progress",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "link",
+          "anchor": {
+            "name": "Running",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            2
+          ]
+        }
+      }
+    },
+    "heterogeneous-positive": {
+      "response_raw": "{\"answer\": \"Help\", \"sources\": [\"item-3-9f97f0de3b40ab24\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1663,
+        "completion_tokens": 82,
+        "total_tokens": 1745
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"between\",\"scope\":{\"node_label\":\"Playback\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"interactive\",\"anchor\":{\"first\":{\"node_label\":\"Park\",\"node_role\":\"button\"},\"last\":{\"node_label\":\"Resume\",\"node_role\":\"button\"}},\"relation\":null},\"source_items\":[\"item-3-9f97f0de3b40ab24\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "ad83590e7874e85550793e7198553daf4350592d43ba90c0745ca0cbf423f3fc",
+        "model_reply_sha256": "60ad40cec0935eee94ec9b268da603f07f059f031b4c1bdbebc0bc22f825de75",
+        "route": "query",
+        "query": {
+          "operation": "between",
+          "scope": {
+            "name": "Playback",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "interactive",
+          "anchor": {
+            "first": {
+              "name": "Park",
+              "role": "button"
+            },
+            "last": {
+              "name": "Resume",
+              "role": "button"
+            }
+          },
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Help"
+          ],
+          "source_item_indices": [
+            3
+          ]
+        }
+      }
+    },
+    "named-scope-positive": {
+      "response_raw": "{\"answer\": \"Export\", \"sources\": [\"item-0-46cfe29c888672ce\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1684,
+        "completion_tokens": 134,
+        "total_tokens": 1818
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Footer\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Open\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-46cfe29c888672ce\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "db7efbe21c0dd94df010af2651419bf1313c181eaf090af90f29b1c9a721dbc2",
+        "model_reply_sha256": "7fc2c0b96b80780fb1d80059583150c28bb8b07da2e136dce3e293edd94585e5",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Footer",
+            "role": "list"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Open",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Export"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "complete-list-positive": {
+      "response_raw": "{\"answer\": \"April; June; October\", \"sources\": [\"item-1-db3788a9128b2aa0\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1689,
+        "completion_tokens": 110,
+        "total_tokens": 1799
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"enumerate\",\n    \"scope\": {\n      \"node_label\": \"Categories\",\n      \"node_role\": \"list\"\n    },\n    \"traversal\": \"list_items\",\n    \"role\": \"link\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-1-db3788a9128b2aa0\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "34d9d34bed3fbff554ad34db0186ba1b0167e7feda827ddc036bba28a5ce9364",
+        "model_reply_sha256": "0814c2aba428062cffaf1ae94c555d2350e87692db8d750b006b11bca6f27f91",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Categories",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "link",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "April",
+            "June",
+            "October"
+          ],
+          "source_item_indices": [
+            1
+          ]
+        }
+      }
+    },
+    "ledger-conflicting-repeat": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-a40589d012a44c62\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 907,
+        "completion_tokens": 136,
+        "total_tokens": 1043
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Harbor\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Release\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-a40589d012a44c62\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "9b9076b0dbf5bbea58b02d94f0ff8aaccd61059c6194a2590964128243763d05",
+        "model_reply_sha256": "fc479ba442cdf314ee05befd45d739125467b9c788822f20fc2f765bf57db6e3",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Harbor",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "ledger-consistent-repeat": {
+      "response_raw": "{\"answer\": \"River\", \"sources\": [\"item-1-8ca0f4d578c3ccce\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 910,
+        "completion_tokens": 134,
+        "total_tokens": 1044
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Harbor\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Release\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-1-8ca0f4d578c3ccce\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "afbc6f6245c4ad4199e7d00c420a8676f11a6711de01d2ef51c6015d7519da74",
+        "model_reply_sha256": "9b0ce6f48d91298701fff93e0d76f47ef64132495c84b9b19d785bd4b2c4adf3",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Harbor",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "River"
+          ],
+          "source_item_indices": [
+            1
+          ]
+        }
+      }
+    },
+    "ledger-named-scope-repeat": {
+      "response_raw": "{\"answer\": \"Port\", \"sources\": [\"item-2-8dc83f962b84ee73\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 918,
+        "completion_tokens": 134,
+        "total_tokens": 1052
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Footer\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Release\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-2-8dc83f962b84ee73\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "7468edd83421ed19d049434cad1d04ca9b338f4ebe316fd068e2f1fb715ce53d",
+        "model_reply_sha256": "17ba1bec0598be879384a25da852f513781d4676d27422f1fa574f13a8616be6",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Footer",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Port"
+          ],
+          "source_item_indices": [
+            2
+          ]
+        }
+      }
+    },
+    "ledger-role-selected-repeat": {
+      "response_raw": "{\"answer\": \"River\", \"sources\": [\"item-3-fbe30481304ad361\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 920,
+        "completion_tokens": 134,
+        "total_tokens": 1054
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Harbor\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Release\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-3-fbe30481304ad361\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "fb63983c69d09e654bd012ad90a959b2963674ba9bebf978dc7ac37d0e5248a6",
+        "model_reply_sha256": "c5aa11e10307b1c796bd47ffb1773d1719932980b3d2536c7d3f4d89f25ac711",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Harbor",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "River"
+          ],
+          "source_item_indices": [
+            3
+          ]
+        }
+      }
+    },
+    "ledger-opaque-intervening": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-cf40f49b8ac86136\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 905,
+        "completion_tokens": 135,
+        "total_tokens": 1040
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Harbor\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"interactive\",\n    \"anchor\": {\n      \"node_label\": \"Release\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-cf40f49b8ac86136\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "8569124586bc3dde9f0e58b78020cd2aff1accb03beebbaa918c08c7e36bfa82",
+        "model_reply_sha256": "b723cb7912486ad3fb46903c3826ada176c6bfc38e524a1c028e26992891db9f",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Harbor",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "interactive",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "ledger-clipped-repeat": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-1-077fe6ecd0c44198\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 892,
+        "completion_tokens": 134,
+        "total_tokens": 1026
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Harbor\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Release\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-1-077fe6ecd0c44198\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "d97a26e25ee819a7e922511057eb8eb604a97d27e7731dcc3193a71f9a33f05a",
+        "model_reply_sha256": "18a51c6ea58d38d262097d454b0629a1562293c30ca8fca8e4a6558e41cf463b",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Harbor",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            1
+          ]
+        }
+      }
+    },
+    "graph-equal-links": {
+      "response_raw": "{\"answer\": \"Lagoon\", \"sources\": [\"item-0-b6b169e6c091f508\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 676,
+        "completion_tokens": 70,
+        "total_tokens": 746
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"menu\"},\"traversal\":\"children\",\"role\":\"link\",\"anchor\":{\"node_label\":\"Dock\",\"node_role\":\"link\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-b6b169e6c091f508\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "0130507af0438fcd9b496d64c30593accf1369fffe659376a409d7a7fe54198f",
+        "model_reply_sha256": "f01529c4dc42de2a3a71c61d3daf92fe9b90b2863c149ac9cc5f276f363ba4af",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "menu"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Dock",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Lagoon"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-conflicting-links": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-fd4aa2409ab95c14\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 673,
+        "completion_tokens": 133,
+        "total_tokens": 806
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Bay\",\n      \"node_role\": \"menu\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Dock\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-fd4aa2409ab95c14\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "f0cfa2c388052d0b1842f9d5f48d601c527d834bb13495949c64534c4e4e94f0",
+        "model_reply_sha256": "699102d586607608fe8b1f0fe05c4b4f35b1a9bfd6d0db3c1c140e66bd1b2667",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "menu"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Dock",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-opaque-repeat": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-10cd2182a817467a\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 694,
+        "completion_tokens": 70,
+        "total_tokens": 764
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Dock\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-10cd2182a817467a\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "e24d555b19f5eedc6b8058d840f19c4648ded4289fdcd02c51d87d6e9b594409",
+        "model_reply_sha256": "c12eb17d95b5d35d4acc6dcd10edc2b818a6c48f8fe8f4fe8bf800fd6056e9ed",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Dock",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-scope-count": {
+      "response_raw": "{\"answer\": \"4\", \"sources\": [\"item-0-e4e021806595fca5\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 702,
+        "completion_tokens": 110,
+        "total_tokens": 812
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"count\",\n    \"scope\": {\n      \"node_label\": \"Bay\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-e4e021806595fca5\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "a9174cf86406cb44b4d4004fb3613d46e943d84f68e1ed78fb6d21e3d5bdf555",
+        "model_reply_sha256": "a38213cc232344ef4d371334b771bee181844e44b42fdb44ace286914892f73d",
+        "route": "query",
+        "query": {
+          "operation": "count",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "4"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-role-selection": {
+      "response_raw": "{\"answer\": \"Lagoon\", \"sources\": [\"item-0-839340d63060e608\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 679,
+        "completion_tokens": 71,
+        "total_tokens": 750
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Dock\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-839340d63060e608\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "c71ac33d9975ca9945671502fc4a39b0a701a0b88ab5b97bdc3ea9fa6bd0d729",
+        "model_reply_sha256": "4930067899c563d69bb2e475b3d2f8f11db1cef167c342768dbb9ebb584aa518",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Dock",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Lagoon"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-virtualized-last": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-b4215832a75237d9\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 661,
+        "completion_tokens": 71,
+        "total_tokens": 732
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Lagoon\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-b4215832a75237d9\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "a14bef5c26bc662f290834ab6b4bbd5e2056f5a3ba59070665baec611ae52839",
+        "model_reply_sha256": "f1662275509fac66f5835af10c306a04aed0a9617fde6708bb83243610266b76",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Lagoon",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-escaped-name": {
+      "response_raw": "{\"answer\": \"Cr\\u00e8me\", \"sources\": [\"item-0-340cc0f47d645714\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 659,
+        "completion_tokens": 71,
+        "total_tokens": 730
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Quai\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-340cc0f47d645714\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "516dbd7f31f7ad644233d987b0a107c48b8f40991ed90da347195cc211a7a7f5",
+        "model_reply_sha256": "4b794f4c54806ee2ea9b6a168278f538302605fc0c9514b55d676b65e0228467",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Quai",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Cr\u00e8me"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "graph-single-closed-end": {
+      "response_raw": "{\"answer\": \"None\", \"sources\": [\"item-0-7d49563fa294ffcf\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 645,
+        "completion_tokens": 68,
+        "total_tokens": 713
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Dock\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-7d49563fa294ffcf\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "8322dbe0cb9a34b4d3b116a4b0f11a674836e0547edd1bb8ee1d32fdebc0275d",
+        "model_reply_sha256": "429e671c297237d718e5b95b82469aed8cf745167075991331b0c1961dd6f52e",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Dock",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "absent",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-middle": {
+      "response_raw": "{\"answer\": \"Slate\", \"sources\": [\"item-0-e1e482a1f0ef2868\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 670,
+        "completion_tokens": 169,
+        "total_tokens": 839
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"between\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"first\": {\n        \"node_label\": \"Orchid\",\n        \"node_role\": \"button\"\n      },\n      \"last\": {\n        \"node_label\": \"Amber\",\n        \"node_role\": \"button\"\n      }\n    },\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-e1e482a1f0ef2868\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "64a0c9a029ebe255e651863cb4edef5291ee93066ee8f2f8fc8d445a1980c412",
+        "model_reply_sha256": "69b6417201aa7403a2240eaa6a3370f3c667033f9175871af608ed2f0a618f0b",
+        "route": "query",
+        "query": {
+          "operation": "between",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "first": {
+              "name": "Orchid",
+              "role": "button"
+            },
+            "last": {
+              "name": "Amber",
+              "role": "button"
+            }
+          },
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Slate"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-adjacent": {
+      "response_raw": "{\"answer\": \"None\", \"sources\": [\"item-0-0c4c40203e4d247c\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 658,
+        "completion_tokens": 168,
+        "total_tokens": 826
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"between\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"first\": {\n        \"node_label\": \"Blue\",\n        \"node_role\": \"button\"\n      },\n      \"last\": {\n        \"node_label\": \"Red\",\n        \"node_role\": \"button\"\n      }\n    },\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-0c4c40203e4d247c\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "5c4312325ec9d5895ca7255446245b5c06ebe5975d93500db29e9dde5e7eda16",
+        "model_reply_sha256": "7fda2fd224d01eb8d38373bc2c78d41610264cd604a8cf9021c37e8110e3bcac",
+        "route": "query",
+        "query": {
+          "operation": "between",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "first": {
+              "name": "Blue",
+              "role": "button"
+            },
+            "last": {
+              "name": "Red",
+              "role": "button"
+            }
+          },
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-terminal": {
+      "response_raw": "{\"answer\": \"None\", \"sources\": [\"item-0-0e2a68e6a9df2915\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 656,
+        "completion_tokens": 135,
+        "total_tokens": 791
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Red\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-0e2a68e6a9df2915\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "5c4312325ec9d5895ca7255446245b5c06ebe5975d93500db29e9dde5e7eda16",
+        "model_reply_sha256": "901cc83ac58619208671e45d0c72777568233441a2593011e9357bca09492e59",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Red",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "absent",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-count": {
+      "response_raw": "{\"answer\": \"2\", \"sources\": [\"item-0-148e5eea88a848a0\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 686,
+        "completion_tokens": 110,
+        "total_tokens": 796
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"count\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-148e5eea88a848a0\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "12ad1986363ce3f5fc6d1d4ca267a14b58506d8e4698c27d86bdef66ad351fa4",
+        "model_reply_sha256": "cd8f178299defa8de2aedcd7da97e99c9020ea19277109199e7fc8e9c2d7eb73",
+        "route": "query",
+        "query": {
+          "operation": "count",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "2"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-missing": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-fa3f762200e0380a\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 654,
+        "completion_tokens": 136,
+        "total_tokens": 790
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Copper\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-fa3f762200e0380a\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "5c4312325ec9d5895ca7255446245b5c06ebe5975d93500db29e9dde5e7eda16",
+        "model_reply_sha256": "05660a88ab641225f4f6a2d1bdb92075d4f47733786278175309cc6c150ecefb",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Copper",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-conflict": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-9d6f6896a1d2cfad\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 674,
+        "completion_tokens": 134,
+        "total_tokens": 808
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-9d6f6896a1d2cfad\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "dd86247c3f634373b1500101318fa9dc83e066fd3491c370ddd99404bc0c3ba0",
+        "model_reply_sha256": "8992d46e3b0916bf100c3ec8dce43642daf638935379b88ad753763dfd02455c",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-consistent": {
+      "response_raw": "{\"answer\": \"Granite\", \"sources\": [\"item-0-e328603db0173fac\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 672,
+        "completion_tokens": 132,
+        "total_tokens": 804
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-e328603db0173fac\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "5d08f808b47b250714407368619cb701965b5ae93262b12c33c3aaa713a0e682",
+        "model_reply_sha256": "9f9859a6ab23fc50a72eb98ce23839db7f93a9c9e82030427b8a2bea1e512641",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Granite"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-opaque": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-2e9643d889e7102f\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 674,
+        "completion_tokens": 136,
+        "total_tokens": 810
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-2e9643d889e7102f\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "b65f7197503fc716a39b67fa358713b70d3383f5c3c9faade878c7b58477ad18",
+        "model_reply_sha256": "1edbe924571af80baa71426c1095b9de8e0f92c583fcbe7b894e8c61e59cf174",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-clipped": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-1f92868941e4a5e3\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 658,
+        "completion_tokens": 136,
+        "total_tokens": 794
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-1f92868941e4a5e3\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "bd809e8e0e8b3817fa2df023eba4bece45c3db5f4537573deec52fc539c512bc",
+        "model_reply_sha256": "ea2831dcf9d028afdd5caaa6c8184002790ded373333a18b00d8ee0bc2d44116",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-virtualized": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-2ea684fa34eec21a\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 672,
+        "completion_tokens": 133,
+        "total_tokens": 805
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Granite\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-2ea684fa34eec21a\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "549d966a63b25500e18a8ff07f8703229efa820cbcd3fe8c4e1eba86f4b1c372",
+        "model_reply_sha256": "61568510238a92661c65e680497bd1369be34c498856f12594c3bc48b465662a",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Granite",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-scope": {
+      "response_raw": "{\"answer\": \"Marble\", \"sources\": [\"item-0-16b89095f793679d\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 686,
+        "completion_tokens": 136,
+        "total_tokens": 822
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Bottom\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-16b89095f793679d\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "51f4c8065738129b809ec065f92c1ef5d20d41b4e4faefa46ded09b1ed75b7d0",
+        "model_reply_sha256": "2adef7c612e2d9a868641f7a04d51562de52f2e5ac4ef66e65a1b65821b5f9dd",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bottom",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Marble"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-role": {
+      "response_raw": "{\"answer\": \"Granite\", \"sources\": [\"item-0-f2709964b927e5fe\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 684,
+        "completion_tokens": 134,
+        "total_tokens": 818
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-f2709964b927e5fe\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "61c623b7798910ad1518728e5ef6990b52778cdc9c1ce5be21577bebf5ef6796",
+        "model_reply_sha256": "058c03ff390b2d95b7300a972b68c5ec06bd2a8e57fd20103f65db262041343d",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Granite"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-list": {
+      "response_raw": "{\"answer\": \"Lime; Plum; Pear\", \"sources\": [\"item-0-de50d48cd02a23fc\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 663,
+        "completion_tokens": 108,
+        "total_tokens": 771
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"enumerate\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-de50d48cd02a23fc\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "8c102fc52a6d10fee252b385a9dac1e3fa11a3b05c5d4548d7746da0cf07ab9c",
+        "model_reply_sha256": "91f7ab5f323875cd986ed8522e826156de0b3624d08abc3943c87f7f5b022ec2",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Lime",
+            "Plum",
+            "Pear"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-unicode": {
+      "response_raw": "{\"answer\": \"Cr\\u00e8me\", \"sources\": [\"item-0-ff64b66957b2842d\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 657,
+        "completion_tokens": 136,
+        "total_tokens": 793
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Studio\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Quay\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-ff64b66957b2842d\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "88316be4ba3bedcac74c197fc665ef382d8702836c744a224a11cdbd9a3ebb34",
+        "model_reply_sha256": "2c753ba391477c96db905ee55c0f0b4797fa2ec7369c0673fa8fedba09a26c0d",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Quay",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Cr\u00e8me"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "range-numeric": {
+      "response_raw": "{\"answer\": \"72 hours\", \"sources\": [\"item-0-bec44e7d2bcfd808\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 638,
+        "completion_tokens": 28,
+        "total_tokens": 666
+      },
+      "model_response_raw": "{\"answer\":\"72 hours\",\"source_items\":[\"item-0-bec44e7d2bcfd808\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "735f5f9f03d92365c36c35fe38cc4b94ba65e95cefccb50a5c5ac2f3105d40a0",
+        "model_reply_sha256": "a5c22fd14883cbab09160b2f654b35317084eae121e9a17516ea4d6922864c89",
+        "route": "direct",
+        "query": null,
+        "result": null
+      }
+    },
+    "range-two-sources": {
+      "response_raw": "{\"answer\": \"96 hours\", \"sources\": [\"item-1-9b64e47095156393\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 667,
+        "completion_tokens": 48,
+        "total_tokens": 715
+      },
+      "model_response_raw": "{\n  \"answer\": \"96 hours\",\n  \"source_items\": [\n    \"item-1-9b64e47095156393\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "978e886865c0076754ca1d8d9f269f605df388ab00fceda5a2f348d1951103d8",
+        "model_reply_sha256": "f5a98f7881dc3b5c207d949fc70f4c8ad3831622201204a6b22169e4edcf3cb6",
+        "route": "direct",
+        "query": null,
+        "result": null
+      }
+    }
+  }
+}

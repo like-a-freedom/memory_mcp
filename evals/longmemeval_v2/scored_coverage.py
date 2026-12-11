@@ -12,6 +12,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from .inference_attempts import ACTIVE_CALL, AttemptRecorder, observed_sdk_clients
+from .upstream_identity import verify_upstream
 
 
 def failure_status(role, error):
@@ -150,16 +151,23 @@ def write_coverage(case_ids, failures, output, elapsed, duration):
             case_id = row["question_id"]
             if case_id not in case_ids or case_id in native:
                 raise ValueError("native per-question output does not match the selected cohort")
-            native[case_id] = row["score"]
+            value = row["score"]
+            if type(value) not in (int, float) or value not in (0, 1):
+                raise ValueError(f"native score for {case_id} must be numeric zero or one")
+            native[case_id] = value
 
     metrics = output / "aggregated_metrics.json"
-    verified = None
+    aggregate_status = "unavailable"
     if metrics.is_file():
         overall = json.loads(metrics.read_text(encoding="utf-8"))["overall"]
+        count = overall["count_all_questions"]
+        mean = overall["overall_full_set"]
         verified = (
-            bool(native) and overall["count_all_questions"] == len(native)
-            and math.isclose(overall["overall_full_set"], sum(native.values()) / len(native))
+            bool(native) and set(native) == set(case_ids)
+            and type(count) is int and count == len(native)
+            and type(mean) in (int, float) and math.isclose(mean, sum(native.values()) / len(native))
         )
+        aggregate_status = "verified" if verified else "invalid"
 
     cases = {
         case: failures[case][0] if case in failures else ("scored" if case in native else "unscored")
@@ -167,20 +175,20 @@ def write_coverage(case_ids, failures, output, elapsed, duration):
     }
     covered = [case for case, status in cases.items() if status == "scored"]
     report = {
-        "schema": "memory-mcp-longmemeval-v2-score-coverage/v1",
+        "schema": "memory-mcp-longmemeval-v2-score-coverage/v2",
         "selected_case_count": len(case_ids),
         "native_scored_case_count": len(native),
         "covered_case_count": len(covered),
         "coverage_adjusted_success_rate": sum(native[case] for case in covered) / len(case_ids),
-        "official_metrics_status": "emitted" if metrics.is_file() else "unavailable",
-        "official_overall_recomputed_matches": verified,
+        "selected_cohort_aggregate_status": aggregate_status,
+        "official_metrics_status": "unavailable",
         "elapsed_seconds": round(elapsed, 3),
         "stage_seconds": {stage: round(value, 3) for stage, value in duration.items()},
         "cases": cases,
         "failures": failures,
     }
     (output / "score-coverage.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    if verified is False:
+    if aggregate_status == "invalid":
         raise ValueError("native aggregate does not match the case-level scores")
     return cases
 
@@ -197,6 +205,8 @@ def main():
     os.environ.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
     from evaluation import harness
     from .memory_mcp_backend import MemoryMcpBackend  # registers with upstream
+
+    upstream_identity = verify_upstream(harness)
 
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("questions", "haystack", "trajectories", "memory-state", "output"):
@@ -224,6 +234,9 @@ def main():
     if build["build_status"] != "saved" or any(mapping[case] != build["ordered_haystack_ids"] for case in case_ids):
         raise ValueError("cohort haystack does not match the saved build")
     args.output.mkdir()
+    (args.output / 'upstream-identity.json').write_text(
+        json.dumps(upstream_identity, indent=2) + '\n', encoding='utf-8',
+    )
     attempts = AttemptRecorder(args.output, max_retries=args.inference_max_retries,
                                timeout_seconds=args.inference_timeout_seconds)
     argv = [

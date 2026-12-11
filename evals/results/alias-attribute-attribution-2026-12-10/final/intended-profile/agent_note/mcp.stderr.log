@@ -1,0 +1,150 @@
+2026-12-11T19:38:36.955067Z  INFO  op=main.startup  mode=serve  pid=58077
+2026-12-11T19:38:36.955198Z  INFO  op=config.default_applied  variable=SURREALDB_DB_NAME
+2026-12-11T19:38:36.955219Z  INFO  op=config.default_applied  variable=SURREALDB_NAMESPACE
+2026-12-11T19:38:36.955232Z  INFO  op=config.default_applied  variable=SURREALDB_EMBEDDED
+2026-12-11T19:38:36.955244Z  INFO  op=config.default_applied  variable=SURREALDB_USERNAME
+2026-12-11T19:38:36.955256Z  INFO  op=config.default_applied  variable=SURREALDB_PASSWORD
+2026-12-11T19:38:36.955278Z  INFO  op=main.config  data_dir=/Users/solovey/Documents/dev/memory_mcp/target/intended-source-bgm_0c93/data  db_mode=embedded  namespace=main  query_log_retention_days=90  query_logging_enabled=false
+2026-12-11T19:38:37.068449Z  INFO  op=main.versions  client_version=2.1.4  surrealdb_server_version="SurrealDB 4.0.1"
+2026-12-11T19:38:43.925646Z  INFO  op=schema.init  namespace=main
+2026-12-11T19:38:43.947180Z  INFO  op=embedding.startup_decision  decision="BootstrapReadyNamespace { active_signature: 'embsig:b88d713a71be619fce22bcb30efe3d1cc9623afff9e6a8ae7107ba9e620b9b17' }"  namespace=main  target_signature=embsig:b88d713a71be619fce22bcb30efe3d1cc9623afff9e6a8ae7107ba9e620b9b17
+2026-12-11T19:38:44.302612Z  INFO  op=embedding.bootstrap_ready_written  namespace=main  target_signature=embsig:b88d713a71be619fce22bcb30efe3d1cc9623afff9e6a8ae7107ba9e620b9b17
+2026-12-11T19:38:44.311771Z  INFO  op=lifecycle.projection.start
+2026-12-11T19:38:44.312511Z  INFO  op=main.serve_starting
+2026-12-11T19:38:44.312719Z  INFO  op=main.running
+2026-12-11T19:38:44.361982Z  INFO  op=ingest.start  req=req_0001  args.content_len=26  result={}
+2026-12-11T19:38:44.377805Z  INFO  op=ingest  req=req_0001  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.377868Z  INFO  op=ingest.done  req=req_0001  duration_ms=15  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.417185Z  INFO  op=extract.start  req=req_0002  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.417556Z  INFO  op=extract.from_episode.start  req=req_0002  args={}  result={}
+2026-12-11T19:38:44.434180Z  INFO  op=extract.from_episode.done  req=req_0002  duration_ms=16  args={}  result.content_chars=26  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.434671Z  INFO  op=extract  req=req_0002  duration_ms=17  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=26  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.434825Z  INFO  op=extract.done  req=req_0002  duration_ms=17  args={}  result.content_chars=26  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.471757Z  INFO  op=ingest.start  req=req_0003  args.content_len=19  result={}
+2026-12-11T19:38:44.478754Z  INFO  op=ingest  req=req_0003  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.478811Z  INFO  op=ingest.done  req=req_0003  duration_ms=7  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.515037Z  INFO  op=extract.start  req=req_0004  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.515379Z  INFO  op=extract.from_episode.start  req=req_0004  args={}  result={}
+2026-12-11T19:38:44.520894Z  INFO  op=extract.from_episode.done  req=req_0004  duration_ms=5  args={}  result.content_chars=19  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.521260Z  INFO  op=extract  req=req_0004  duration_ms=6  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=19  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.521376Z  INFO  op=extract.done  req=req_0004  duration_ms=6  args={}  result.content_chars=19  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.558341Z  INFO  op=ingest.start  req=req_0005  args.content_len=39  result={}
+2026-12-11T19:38:44.565773Z  INFO  op=ingest  req=req_0005  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.565831Z  INFO  op=ingest.done  req=req_0005  duration_ms=7  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.601864Z  INFO  op=extract.start  req=req_0006  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.602173Z  INFO  op=extract.from_episode.start  req=req_0006  args={}  result={}
+2026-12-11T19:38:44.627731Z  INFO  op=extract.from_episode.done  req=req_0006  duration_ms=25  args={}  result.content_chars=39  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.628018Z  INFO  op=extract  req=req_0006  duration_ms=26  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=39  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.628148Z  INFO  op=extract.done  req=req_0006  duration_ms=26  args={}  result.content_chars=39  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.666426Z  INFO  op=ingest.start  req=req_0007  args.content_len=23  result={}
+2026-12-11T19:38:44.672469Z  INFO  op=ingest  req=req_0007  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.672516Z  INFO  op=ingest.done  req=req_0007  duration_ms=6  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.709733Z  INFO  op=extract.start  req=req_0008  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.710038Z  INFO  op=extract.from_episode.start  req=req_0008  args={}  result={}
+2026-12-11T19:38:44.726697Z  INFO  op=extract.from_episode.done  req=req_0008  duration_ms=16  args={}  result.content_chars=22  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.727008Z  INFO  op=extract  req=req_0008  duration_ms=17  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=22  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.727142Z  INFO  op=extract.done  req=req_0008  duration_ms=17  args={}  result.content_chars=22  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.765183Z  INFO  op=ingest.start  req=req_0009  args.content_len=31  result={}
+2026-12-11T19:38:44.771664Z  INFO  op=ingest  req=req_0009  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.771718Z  INFO  op=ingest.done  req=req_0009  duration_ms=6  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.808496Z  INFO  op=extract.start  req=req_0010  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.808875Z  INFO  op=extract.from_episode.start  req=req_0010  args={}  result={}
+2026-12-11T19:38:44.813769Z  INFO  op=extract.from_episode.done  req=req_0010  duration_ms=4  args={}  result.content_chars=31  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.814113Z  INFO  op=extract  req=req_0010  duration_ms=5  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=31  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.814236Z  INFO  op=extract.done  req=req_0010  duration_ms=5  args={}  result.content_chars=31  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.851137Z  INFO  op=ingest.start  req=req_0011  args.content_len=17  result={}
+2026-12-11T19:38:44.857861Z  INFO  op=ingest  req=req_0011  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.857916Z  INFO  op=ingest.done  req=req_0011  duration_ms=6  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.895086Z  INFO  op=extract.start  req=req_0012  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.895410Z  INFO  op=extract.from_episode.start  req=req_0012  args={}  result={}
+2026-12-11T19:38:44.900817Z  INFO  op=extract.from_episode.done  req=req_0012  duration_ms=5  args={}  result.content_chars=17  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.901149Z  INFO  op=extract  req=req_0012  duration_ms=5  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=17  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.901271Z  INFO  op=extract.done  req=req_0012  duration_ms=6  args={}  result.content_chars=17  result.entities=0  result.facts=0  result.links=0  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.937151Z  INFO  op=ingest.start  req=req_0013  args.content_len=37  result={}
+2026-12-11T19:38:44.942897Z  INFO  op=ingest  req=req_0013  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:44.942946Z  INFO  op=ingest.done  req=req_0013  duration_ms=5  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:44.979615Z  INFO  op=extract.start  req=req_0014  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:44.979904Z  INFO  op=extract.from_episode.start  req=req_0014  args={}  result={}
+2026-12-11T19:38:44.991661Z  INFO  op=extract.from_episode.done  req=req_0014  duration_ms=11  args={}  result.content_chars=37  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.991959Z  INFO  op=extract  req=req_0014  duration_ms=12  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=37  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:44.992080Z  INFO  op=extract.done  req=req_0014  duration_ms=12  args={}  result.content_chars=37  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:45.028389Z  INFO  op=ingest.start  req=req_0015  args.content_len=22  result={}
+2026-12-11T19:38:45.034808Z  INFO  op=ingest  req=req_0015  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.content_mode=literal  result.episode_id=[redacted]
+2026-12-11T19:38:45.034865Z  INFO  op=ingest.done  req=req_0015  duration_ms=6  args={}  result.episode_id=[redacted]
+2026-12-11T19:38:45.070887Z  INFO  op=extract.start  req=req_0016  args.has_content=[redacted]  args.has_episode_id=[redacted]  result={}
+2026-12-11T19:38:45.071214Z  INFO  op=extract.from_episode.start  req=req_0016  args={}  result={}
+2026-12-11T19:38:45.088491Z  INFO  op=extract.from_episode.done  req=req_0016  duration_ms=17  args={}  result.content_chars=22  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:45.088803Z  INFO  op=extract  req=req_0016  duration_ms=17  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args={}  result.content_chars=22  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:45.088935Z  INFO  op=extract.done  req=req_0016  duration_ms=18  args={}  result.content_chars=22  result.entities=1  result.facts=0  result.links=1  result.note_fallback_used=false  result.source_type=[redacted]  result.structured_line_fact_count=0  result.warnings=0
+2026-12-11T19:38:45.125400Z  INFO  op=assemble_context.start  req=req_0017  args.query_chars=2  result={}
+2026-12-11T19:38:45.125458Z  INFO  op=assemble_context.start  req=req_0017  args.budget=1  args.query_chars=2  result={}
+2026-12-11T19:38:45.157785Z  INFO  op=assemble_context.done  req=req_0017  duration_ms=32  args={}  result.count=1
+2026-12-11T19:38:45.193509Z  INFO  op=explain.start  req=req_0018  args.count=1  result={}
+2026-12-11T19:38:45.193804Z  INFO  op=explain  req=req_0018  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.193841Z  INFO  op=explain.done  req=req_0018  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.229371Z  INFO  op=assemble_context.start  req=req_0019  args.query_chars=9  result={}
+2026-12-11T19:38:45.229419Z  INFO  op=assemble_context.start  req=req_0019  args.budget=1  args.query_chars=9  result={}
+2026-12-11T19:38:45.262896Z  INFO  op=assemble_context.done  req=req_0019  duration_ms=33  args={}  result.count=1
+2026-12-11T19:38:45.298019Z  INFO  op=explain.start  req=req_0020  args.count=1  result={}
+2026-12-11T19:38:45.298331Z  INFO  op=explain  req=req_0020  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.298381Z  INFO  op=explain.done  req=req_0020  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.332967Z  INFO  op=assemble_context.start  req=req_0021  args.query_chars=9  result={}
+2026-12-11T19:38:45.333031Z  INFO  op=assemble_context.start  req=req_0021  args.budget=1  args.query_chars=9  result={}
+2026-12-11T19:38:45.368041Z  INFO  op=assemble_context.done  req=req_0021  duration_ms=35  args={}  result.count=1
+2026-12-11T19:38:45.401767Z  INFO  op=explain.start  req=req_0022  args.count=1  result={}
+2026-12-11T19:38:45.402063Z  INFO  op=explain  req=req_0022  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.402099Z  INFO  op=explain.done  req=req_0022  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.438613Z  INFO  op=assemble_context.start  req=req_0023  args.query_chars=9  result={}
+2026-12-11T19:38:45.438678Z  INFO  op=assemble_context.start  req=req_0023  args.budget=1  args.query_chars=9  result={}
+2026-12-11T19:38:45.474180Z  INFO  op=assemble_context.done  req=req_0023  duration_ms=35  args={}  result.count=1
+2026-12-11T19:38:45.509978Z  INFO  op=explain.start  req=req_0024  args.count=1  result={}
+2026-12-11T19:38:45.510323Z  INFO  op=explain  req=req_0024  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.510364Z  INFO  op=explain.done  req=req_0024  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.545702Z  INFO  op=assemble_context.start  req=req_0025  args.query_chars=25  result={}
+2026-12-11T19:38:45.545756Z  INFO  op=assemble_context.start  req=req_0025  args.budget=1  args.query_chars=25  result={}
+2026-12-11T19:38:45.580014Z  INFO  op=assemble_context.done  req=req_0025  duration_ms=34  args={}  result.count=1
+2026-12-11T19:38:45.615831Z  INFO  op=explain.start  req=req_0026  args.count=1  result={}
+2026-12-11T19:38:45.616128Z  INFO  op=explain  req=req_0026  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.616165Z  INFO  op=explain.done  req=req_0026  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.652405Z  INFO  op=assemble_context.start  req=req_0027  args.query_chars=21  result={}
+2026-12-11T19:38:45.652471Z  INFO  op=assemble_context.start  req=req_0027  args.budget=1  args.query_chars=21  result={}
+2026-12-11T19:38:45.690133Z  INFO  op=assemble_context.done  req=req_0027  duration_ms=37  args={}  result.count=1
+2026-12-11T19:38:45.727172Z  INFO  op=explain.start  req=req_0028  args.count=1  result={}
+2026-12-11T19:38:45.727449Z  INFO  op=explain  req=req_0028  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.727490Z  INFO  op=explain.done  req=req_0028  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.763451Z  INFO  op=assemble_context.start  req=req_0029  args.query_chars=31  result={}
+2026-12-11T19:38:45.763502Z  INFO  op=assemble_context.start  req=req_0029  args.budget=1  args.query_chars=31  result={}
+2026-12-11T19:38:45.807570Z  INFO  op=assemble_context.done  req=req_0029  duration_ms=44  args={}  result.count=1
+2026-12-11T19:38:45.844239Z  INFO  op=explain.start  req=req_0030  args.count=1  result={}
+2026-12-11T19:38:45.844510Z  INFO  op=explain  req=req_0030  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.844545Z  INFO  op=explain.done  req=req_0030  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:45.880325Z  INFO  op=assemble_context.start  req=req_0031  args.query_chars=25  result={}
+2026-12-11T19:38:45.880381Z  INFO  op=assemble_context.start  req=req_0031  args.budget=1  args.query_chars=25  result={}
+2026-12-11T19:38:45.931983Z  INFO  op=assemble_context.done  req=req_0031  duration_ms=51  args={}  result.count=1
+2026-12-11T19:38:45.968100Z  INFO  op=explain.start  req=req_0032  args.count=1  result={}
+2026-12-11T19:38:45.968411Z  INFO  op=explain  req=req_0032  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:45.968451Z  INFO  op=explain.done  req=req_0032  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:46.003339Z  INFO  op=assemble_context.start  req=req_0033  args.query_chars=26  result={}
+2026-12-11T19:38:46.003392Z  INFO  op=assemble_context.start  req=req_0033  args.budget=1  args.query_chars=26  result={}
+2026-12-11T19:38:46.040220Z  INFO  op=assemble_context.done  req=req_0033  duration_ms=36  args={}  result.count=1
+2026-12-11T19:38:46.075358Z  INFO  op=explain.start  req=req_0034  args.count=1  result={}
+2026-12-11T19:38:46.075631Z  INFO  op=explain  req=req_0034  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:46.075668Z  INFO  op=explain.done  req=req_0034  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:46.110203Z  INFO  op=assemble_context.start  req=req_0035  args.query_chars=20  result={}
+2026-12-11T19:38:46.110268Z  INFO  op=assemble_context.start  req=req_0035  args.budget=1  args.query_chars=20  result={}
+2026-12-11T19:38:46.147231Z  INFO  op=assemble_context.done  req=req_0035  duration_ms=37  args={}  result.count=1
+2026-12-11T19:38:46.183663Z  INFO  op=explain.start  req=req_0036  args.count=1  result={}
+2026-12-11T19:38:46.183942Z  INFO  op=explain  req=req_0036  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:46.183978Z  INFO  op=explain.done  req=req_0036  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:46.219633Z  INFO  op=assemble_context.start  req=req_0037  args.query_chars=20  result={}
+2026-12-11T19:38:46.219699Z  INFO  op=assemble_context.start  req=req_0037  args.budget=1  args.query_chars=20  result={}
+2026-12-11T19:38:46.260107Z  INFO  op=assemble_context.done  req=req_0037  duration_ms=40  args={}  result.count=1
+2026-12-11T19:38:46.298607Z  INFO  op=explain.start  req=req_0038  args.count=1  result={}
+2026-12-11T19:38:46.298917Z  INFO  op=explain  req=req_0038  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:46.298959Z  INFO  op=explain.done  req=req_0038  duration_ms=0  args={}  result.count=1
+2026-12-11T19:38:46.335957Z  INFO  op=assemble_context.start  req=req_0039  args.query_chars=22  result={}
+2026-12-11T19:38:46.336012Z  INFO  op=assemble_context.start  req=req_0039  args.budget=1  args.query_chars=22  result={}
+2026-12-11T19:38:46.384741Z  INFO  op=assemble_context.done  req=req_0039  duration_ms=48  args={}  result.count=1
+2026-12-11T19:38:46.430910Z  INFO  op=explain.start  req=req_0040  args.count=1  result={}
+2026-12-11T19:38:46.431340Z  INFO  op=explain  req=req_0040  access.allowed_tags=null  access.caller_id=null  access.content_type=null  access.session_vars=null  access.transport=null  args.count=1  result.count=1
+2026-12-11T19:38:46.431438Z  INFO  op=explain.done  req=req_0040  duration_ms=0  args={}  result.count=1

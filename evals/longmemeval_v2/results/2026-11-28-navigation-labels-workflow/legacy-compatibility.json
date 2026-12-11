@@ -1,0 +1,7 @@
+{
+  "rows": 56,
+  "archived_variants": 11,
+  "prompts_unchanged": 616,
+  "archived_acceptance_sha256": "fa43ed2595f03ec075f35aad79e82d3786b713074bf626e109572c178d52f479",
+  "scope": "all archived v1 and earlier prompts unchanged; v2 is a distinct opt-in variant"
+}

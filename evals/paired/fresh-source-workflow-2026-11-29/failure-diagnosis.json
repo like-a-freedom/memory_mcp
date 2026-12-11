@@ -1,0 +1,146 @@
+{
+  "schema": "workflow-failure-location/v1",
+  "rows": [
+    {
+      "identity": "memory-cli-201-current",
+      "terminal": "error",
+      "last_delivered_action": {
+        "action": "read_reference",
+        "path": "references/commands.md"
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": false,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-cli-201-previous",
+      "terminal": "case_deadline",
+      "last_delivered_action": {
+        "action": "run",
+        "argv": [
+          "memory_mcp",
+          "extract",
+          "--episode-id",
+          "episode:f84e3d764fdb48367600ac56"
+        ]
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": true,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-cli-202-current",
+      "terminal": "error",
+      "last_delivered_action": {
+        "action": "run",
+        "argv": [
+          "memory_mcp",
+          "assemble-context",
+          "--query",
+          "operating decision for Kestrel"
+        ]
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": false,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-cli-202-previous",
+      "terminal": "error",
+      "last_delivered_action": {
+        "action": "run",
+        "argv": [
+          "memory_mcp",
+          "assemble-context",
+          "--query",
+          "operating decision for Kestrel"
+        ]
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": false,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-cli-203-current",
+      "terminal": "error",
+      "last_delivered_action": {
+        "action": "run",
+        "argv": [
+          "memory_mcp",
+          "assemble-context",
+          "--query",
+          "operating decision for Marlin",
+          "--valid-at",
+          "2026-11-22T12:00:00Z",
+          "--known-at",
+          "2099-11-28T18:00:00Z"
+        ]
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": false,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-cli-203-previous",
+      "terminal": "error",
+      "last_delivered_action": {
+        "action": "run",
+        "argv": [
+          "memory_mcp",
+          "assemble-context",
+          "--query",
+          "operating decision for Marlin",
+          "--valid-at",
+          "2026-11-22T12:00:00Z",
+          "--known-at",
+          "2099-11-28T18:00:00Z"
+        ]
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": false,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-mcp-203-current",
+      "terminal": "error",
+      "last_delivered_action": {
+        "action": "call",
+        "arguments": {
+          "known_at": "2099-11-28T18:00:00Z",
+          "query": "operating decision for Marlin",
+          "valid_at": "2026-11-22T12:00:00Z"
+        },
+        "name": "mcp__memory__assemble_context"
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": false,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    },
+    {
+      "identity": "memory-mcp-203-previous",
+      "terminal": "case_deadline",
+      "last_delivered_action": {
+        "action": "call",
+        "arguments": {
+          "compact": true,
+          "context_items": "[{\"content\":\"Marlin requires five reviewers for urgent migrations.\",\"fact_id\":\"fact:d01ec6b39d8b82ec9c237eef\",\"source_episode\":\"episode:5b037290cc9908968c04c28a\"}]"
+        },
+        "name": "mcp__memory__explain"
+      },
+      "final_answer": null,
+      "public_process_faults": [],
+      "canonical_or_source_bound_operations_complete": true,
+      "interpretation": "No final response. A timed-out inference has no observed next action; do not infer its intended tool or content."
+    }
+  ],
+  "observed": "Five of six inference timeouts follow actual recall delivery; one follows reference loading before capture. Two case deadlines occur after the required operations passed.",
+  "hypothesis_not_proven": "Large explain-selection/action generation and reference load may exhaust budgets. No completed timed-out response exists to establish the intended next action. Compilation overlap is a confound.",
+  "smallest_next_check": "Use controlled public SkillHost responses to compare bounded source_episode/fact_id selections with full-item forwarding; preserve source/value/status/time and quota rejection. Only after a concrete prompt/skill change register a new resource-exclusive native candidate on new task families."
+}

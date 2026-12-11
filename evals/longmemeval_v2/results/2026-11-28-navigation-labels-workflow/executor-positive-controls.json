@@ -1,0 +1,347 @@
+{
+  "scheduled": 68,
+  "passed": 68,
+  "scope": "oracle-assisted feasibility only; no participant/model calls, not independent evidence",
+  "cases": [
+    {
+      "cohort": "shared40",
+      "id": "middle-positive",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "adjacent-negative",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "terminal-negative",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "button-count-mixed",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "missing-anchor-unknown",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "duplicate-anchor-unknown",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "clipped-terminal-unknown",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "heterogeneous-positive",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "named-scope-positive",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "complete-list-positive",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "ledger-conflicting-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "ledger-consistent-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "ledger-named-scope-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "ledger-role-selected-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "ledger-opaque-intervening",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "ledger-clipped-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-equal-links",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-conflicting-links",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-opaque-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-scope-count",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-role-selection",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-virtualized-last",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-escaped-name",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "graph-single-closed-end",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-middle",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-adjacent",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-terminal",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-count",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-missing",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-conflict",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-consistent",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-opaque",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-clipped",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-virtualized",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-scope",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-role",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-list",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-unicode",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-numeric",
+      "completed_correct": true
+    },
+    {
+      "cohort": "shared40",
+      "id": "range-two-sources",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-neighbor",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-last",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-list",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-nested",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-repeated-groups",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-repeated-anchor",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-role",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-opaque",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-clipped",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-unit",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-source-choice",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-unicode",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-escaped",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-data-instruction",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-single-last",
+      "completed_correct": true
+    },
+    {
+      "cohort": "fresh16",
+      "id": "item-v3-time-source",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-immediate-node",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-filtered-sibling",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-recursive-button",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-sibling-membership",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-recursive-membership",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-closed-end",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-clipped-end",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-consistent-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-conflicting-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-unresolved-repeat",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-opaque-recursion",
+      "completed_correct": true
+    },
+    {
+      "cohort": "traversal12",
+      "id": "traversal-v1-role-filter",
+      "completed_correct": true
+    }
+  ]
+}

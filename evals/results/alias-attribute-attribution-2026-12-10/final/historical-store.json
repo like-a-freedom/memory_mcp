@@ -1,0 +1,38 @@
+{
+  "writer_sha256": "1686832d32d38172ffe2484424c4fc86410a03bf594c85a12e1b808286f0acc1",
+  "reader_sha256": "c65ea86f1b54a67e04bb8d2506696cf4b0ab5298a5208fa08e1f51fb7a4cc78c",
+  "before": {
+    "entity": "entity:f1939b2df68165f628e954bf",
+    "inputs": [
+      {
+        "source": "lab-note",
+        "episode": "episode:26e84548adedc924fb02eafe",
+        "text": "Mara Hale runs a lab. She tracks solar power output.",
+        "entities": [
+          {
+            "entity_id": "entity:f1939b2df68165f628e954bf",
+            "type": "person",
+            "canonical_name": "Mara Hale"
+          },
+          {
+            "entity_id": "entity:b09d2f49f6fe4860c7f816e2",
+            "type": "technology",
+            "canonical_name": "She"
+          }
+        ],
+        "facts": 0
+      }
+    ],
+    "queries": {
+      "Observer 47 solar power": []
+    }
+  },
+  "after": [
+    {
+      "episode": "episode:26e84548adedc924fb02eafe",
+      "source": "lab-note"
+    }
+  ],
+  "reextraction": false,
+  "passed": true
+}

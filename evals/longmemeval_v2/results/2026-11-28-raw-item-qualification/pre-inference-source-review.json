@@ -1,0 +1,11 @@
+{
+  "schema": "source-review/v1",
+  "reviewer": "primary implementer; not independent",
+  "acceptance_sha256": "b483ce876143b9ebc5ed37f0d808963d41708fc49a823a2fd81a97b407b19ffe",
+  "sources_and_gold_unchanged": true,
+  "prior_source_review": "evals/longmemeval_v2/results/2026-11-27-source-item-qualification/fresh16/source-review.json",
+  "prior_source_review_sha256": "f5eb747a8c521e89188572715548e935221789031996e60fae873b3fa920f303",
+  "source_audit": "evals/longmemeval_v2/results/2026-11-28-reader-source-diagnosis/source-audit.json",
+  "known_ambiguity_retained": true,
+  "accepted_for_development_protocol_comparison_only": true
+}

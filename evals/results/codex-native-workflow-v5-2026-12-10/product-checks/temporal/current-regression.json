@@ -1,0 +1,24 @@
+{
+  "baseline": "/Users/solovey/Documents/dev/memory_mcp/evals/paired/current-contract-baseline-2026-11-26/receipts/index.json",
+  "candidate": "/Users/solovey/Documents/dev/memory_mcp/evals/results/codex-native-workflow-v5-2026-12-10/product-checks/temporal/current/index.json",
+  "corpus": "/Users/solovey/Documents/dev/memory_mcp/evals/corpora/memory-decisions-v10",
+  "error": "evaluation input is invalid: current regression captures have incompatible identities or coverage",
+  "execution_status": "invalid",
+  "grader_identity": {
+    "binary_sha256": "db64f4caa975c27df5a34f06680e9f1560a8448f32560cb03a63b8c9f9d7fd36",
+    "comparison_sha256": "a02149e8e7e4dd32ec102f57473c21e8b2e1818a535f0a13e3816c18835a3055",
+    "normalizer_sha256": "9a87982dde02730ae6839515df78297687ea5a4469537fec3bf04b31619c5caf",
+    "protocol": "memory-current-regression/v1",
+    "registration_sha256": "43e47143a979285bf68777ba20837e8c03b8b7f4192e15548ed5a42dcef7ed01",
+    "scorer_sha256": "1f08b96f8b79fc26ac88c76402b3ce06d3b57c8400629bf3c447ff76a326752f",
+    "verification_sha256": "8eaf1070074e49adbed5fdc439e19b58730d6b16304d989c77dae29131671878"
+  },
+  "inputs": {
+    "baseline": "/Users/solovey/Documents/dev/memory_mcp/evals/paired/current-contract-baseline-2026-11-26/receipts/index.json",
+    "baseline_index_sha256": "665c7a9799df8b95d4e3728ad4b2497abfe60b20f3deb97b2b2aef770028e903",
+    "candidate": "/Users/solovey/Documents/dev/memory_mcp/evals/results/codex-native-workflow-v5-2026-12-10/product-checks/temporal/current/index.json",
+    "candidate_index_sha256": "49054224dabfe1bf6568ade23c0762792ad7469eb4b807c7bd1992f1a5fc19d2",
+    "corpus": "/Users/solovey/Documents/dev/memory_mcp/evals/corpora/memory-decisions-v10"
+  },
+  "schema_version": "memory-current-regression/v1"
+}

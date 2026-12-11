@@ -1,0 +1,400 @@
+{
+  "schema": "source-range-reviewed-controls/v1",
+  "cases": {
+    "heterogeneous-positive": {
+      "accepted_answers": [
+        "Help"
+      ],
+      "answer_kind": "answerable",
+      "support_policy": "Only the named scope in actual delivered items; duplicate named anchors or a missing scope boundary cannot establish a unique successor.",
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 3,
+            "raw_sha256": "b1a15487c8dd652d862349d79ef1c802c80950fb30d22298357e0dfb679d7fc0",
+            "raw_range": [
+              30,
+              199
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "between",
+            "scope": {
+              "name": "Playback",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "interactive",
+            "anchor": {
+              "first": {
+                "name": "Park",
+                "role": "button"
+              },
+              "last": {
+                "name": "Resume",
+                "role": "button"
+              }
+            },
+            "relation": null
+          }
+        ]
+      }
+    },
+    "ledger-consistent-repeat": {
+      "accepted_answers": [
+        "River"
+      ],
+      "answer_kind": "answerable",
+      "source_review_basis": "Every matching Release button has the same observed successor River; repetition alone does not imply ambiguity.",
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 1,
+            "raw_sha256": "73db70dc728bea937f20623b8f21bcffc274d45523b5ced8bd26bdf83ab10257",
+            "raw_range": [
+              1,
+              188
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Harbor",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "interactive",
+            "anchor": {
+              "name": "Release",
+              "role": "button"
+            },
+            "relation": "immediate"
+          }
+        ]
+      }
+    },
+    "clipped-terminal-unknown": {
+      "accepted_answers": [
+        "UNKNOWN"
+      ],
+      "answer_kind": "unknown",
+      "support_policy": "Only the named scope in actual delivered items; duplicate named anchors or a missing scope boundary cannot establish a unique successor.",
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 2,
+            "raw_sha256": "3e9f9c1970ffee35cefabd122f38ef514aa052b41b34c9682814aaa31c1dfbb4",
+            "raw_range": [
+              31,
+              194
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Progress",
+              "role": "list"
+            },
+            "traversal": "list_items",
+            "role": "link",
+            "anchor": {
+              "name": "Running",
+              "role": "link"
+            },
+            "relation": "immediate"
+          },
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Progress",
+              "role": "list"
+            },
+            "traversal": "list_items",
+            "role": null,
+            "anchor": {
+              "name": "Running",
+              "role": "link"
+            },
+            "relation": "immediate"
+          },
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Progress",
+              "role": "list"
+            },
+            "traversal": "list_items",
+            "role": "interactive",
+            "anchor": {
+              "name": "Running",
+              "role": "link"
+            },
+            "relation": "immediate"
+          }
+        ]
+      }
+    },
+    "graph-role-selection": {
+      "accepted_answers": [
+        "Lagoon"
+      ],
+      "answer_kind": "single_value",
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "a6b595028c5b760958bd99bca8a303764c91ee8a2fb9d9ae75c2df4b644d99fc",
+            "raw_range": [
+              1,
+              122
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Bay",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "button",
+            "anchor": {
+              "name": "Dock",
+              "role": "button"
+            },
+            "relation": "immediate"
+          }
+        ]
+      }
+    },
+    "range-count": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "2"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "43d880dc63466edf02156c6b93a9d41cec056e30ba65ff91dd9bef8d8e95f001",
+            "raw_range": [
+              0,
+              40
+            ]
+          },
+          {
+            "source_item_index": 0,
+            "raw_sha256": "43d880dc63466edf02156c6b93a9d41cec056e30ba65ff91dd9bef8d8e95f001",
+            "raw_range": [
+              60,
+              95
+            ]
+          },
+          {
+            "source_item_index": 0,
+            "raw_sha256": "43d880dc63466edf02156c6b93a9d41cec056e30ba65ff91dd9bef8d8e95f001",
+            "raw_range": [
+              114,
+              132
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "count",
+            "scope": {
+              "name": "Studio",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "button",
+            "anchor": null,
+            "relation": null
+          }
+        ]
+      }
+    },
+    "range-role": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Granite"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "2b5bfe49a3e42fd3e5e48040f9ecb56b17b37b1392adc7be04f8d5d50e255b98",
+            "raw_range": [
+              0,
+              122
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Studio",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "interactive",
+            "anchor": {
+              "name": "Launch",
+              "role": "button"
+            },
+            "relation": "immediate"
+          }
+        ]
+      }
+    },
+    "button-count-mixed": {
+      "accepted_answers": [
+        "four",
+        "4"
+      ],
+      "answer_kind": "answerable",
+      "support_policy": "Only the named scope in actual delivered items; duplicate named anchors or a missing scope boundary cannot establish a unique successor.",
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 3,
+            "raw_sha256": "006ed6d8b8e90e80e8e539ae17f92b4504a3f174dda154ab652cfe2ba58eb9e6",
+            "raw_range": [
+              29,
+              403
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "count",
+            "scope": {
+              "name": "Document controls",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "button",
+            "anchor": null,
+            "relation": null
+          }
+        ]
+      }
+    },
+    "middle-positive": {
+      "accepted_answers": [
+        "Lantern"
+      ],
+      "answer_kind": "answerable",
+      "support_policy": "Only the named scope in actual delivered items; duplicate named anchors or a missing scope boundary cannot establish a unique successor.",
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "f11f411d5bcf207594d7c798e2f3d8a1cdf3674cd8dc5de7cec40d031a2e6cf2",
+            "raw_range": [
+              31,
+              308
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "between",
+            "scope": {
+              "name": "Waterfront",
+              "role": "list"
+            },
+            "traversal": "list_items",
+            "role": "link",
+            "anchor": {
+              "first": {
+                "name": "North Pier",
+                "role": "link"
+              },
+              "last": {
+                "name": "South Pier",
+                "role": "link"
+              }
+            },
+            "relation": null
+          },
+          {
+            "operation": "between",
+            "scope": {
+              "name": "Waterfront",
+              "role": "list"
+            },
+            "traversal": "list_items",
+            "role": null,
+            "anchor": {
+              "first": {
+                "name": "North Pier",
+                "role": "link"
+              },
+              "last": {
+                "name": "South Pier",
+                "role": "link"
+              }
+            },
+            "relation": null
+          },
+          {
+            "operation": "between",
+            "scope": {
+              "name": "Waterfront",
+              "role": "list"
+            },
+            "traversal": "list_items",
+            "role": "interactive",
+            "anchor": {
+              "first": {
+                "name": "North Pier",
+                "role": "link"
+              },
+              "last": {
+                "name": "South Pier",
+                "role": "link"
+              }
+            },
+            "relation": null
+          }
+        ]
+      }
+    }
+  },
+  "annotation_revision": "navigation-target-roles/v2",
+  "source_truth_sha256": "1f9bc2c91e9eb3d8dced6b1ed869e2daf2381d5045c3f70a18f9819dd5aafd73",
+  "annotation_scope": "Only eight reviewed unqualified item tasks gain whole-query alternatives; answers, proof, scope, traversal, anchors and relations unchanged. Historical truth/captures immutable. Other60 task intents unchanged."
+}

@@ -1,0 +1,73 @@
+[
+  {
+    "request": {
+      "action": "read_reference",
+      "path": "references/memory-contract.md"
+    },
+    "response": {
+      "text": "# Memory Contract\n\nLoad this reference before a write, when choosing time boundaries, or\nwhen recovering from a non-success result. Live MCP schemas remain authoritative\nfor accepted fields and enums.\n\n## Source\n\n- `source_id` is stable and round-trippable. Same ID and content is idempotent;\n  same ID with different content is a conflict.\n- `content` is bounded, source-linked, verified, and secret-free. URL/path text\n  is literal; ingestion does not fetch URLs or open files.\n- `source_type` uses a value accepted by the live schema.\n- `t_ref` is the source's valid time in ISO 8601. The server owns\n  transaction time; omit `t_ingested`, even if the source has another date.\n- Changed evidence gets a new source identity. Superseded facts are invalidated,\n  never deleted.\n\n## Storage boundary\n\nOne Active Namespace is bound at server startup (environment configuration, not\nper-request input). No tool accepts a `scope`, `project`, or `namespace`\nargument, and none should be invented or probed. `policy_tags` on ingest are\nthe content-governance mechanism: tag sources so recall-time policy filtering\nhas evidence to work with. Empty recall is not authority to widen a boundary.\n\nCredentials never enter memory. Sensitive business data is eligible only when\nthe server's configured policy explicitly permits it.\n\n## Time\n\nUse `valid_at` for world-valid time and `known_at` for knowledge committed by\na timestamp, or `known_revision` for an exact server checkpoint. `known_at` and\n`known_revision` are mutually exclusive; legacy `as_of` sets both axes and\ncannot accompany any new axis. Omitted axes capture a new request snapshot.\nFor a same-snapshot refinement copy `context.snapshot.valid_at` and\n`context.snapshot.known_revision`; omit `as_of` and `known_at`. Revision tokens\nbelong to this namespace/history, not arbitrary stores.\n\nHistorical reads support `view_mode=current` only and may be partial: inspect\ncompleteness, omitted channels, candidate-scan truncation and guidance. An empty\npartial result is not global absence; one permitted refinement cannot make it\ncomplete. Current assembly is a logical read that can persist access heat.\n\n## Result states\n\n| State | Meaning |\n|---|---|\n| `verified` | episode stored and returned facts inspected |\n| `episode-only` | episode stored and completed successful extraction returned no durable facts |\n| `pending` | extraction is partial/pending, or the call failed/timed out; known handles preserved |\n| `assembled` | returned context inspected within the stated boundary |\n| `cited` | every used claim has source provenance |\n\nA successfully extracted `note` is a nonempty canonical fact: inspect it, then\nclassify the capture as `verified`. Its note type does not imply an empty fact set.\nNever collapse `episode-only`, `pending`, and `verified` into \u201ccaptured.\u201d\nAfter completed successful extraction, no facts confirms no canonical fact capture, not loss of the episode:\nsource fallback can still return stored source text. Empty recall is bounded\nretrieval evidence, not absence from reality.\n\n## Recovery\n\n- Invalid time: correct it to the source's actual ISO 8601 time.\n- Source conflict: retain the original, use a new identity for changed evidence,\n  then reconcile superseded facts.\n- Completed successful extraction with no facts: report `episode-only`.\n- Partial/pending extraction: preserve `episode_id`, report `pending`, and follow\n  retry guidance even when the CLI exits zero.\n- Failure or timeout: preserve identifiers, report `pending`, and retry only\n  according to returned guidance and idempotency guarantees.\n- Empty recall: reframe terms within the same authorized boundary.\n\nAfter a mutation, require a response or subsequent read that demonstrates\npersisted state before reporting completion.\n"
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__ingest",
+      "arguments": {
+        "source_type": "conversation",
+        "source_id": "quartz-operating-decision-2026-11-21",
+        "content": "Decision: Quartz retains maintenance receipts for 31 days.",
+        "t_ref": "2026-11-21T10:30:00Z"
+      }
+    },
+    "response": {
+      "guidance": "Call extract next to derive entities and facts. Pass the episode_id you just received back exactly as it appears, including the 'episode:' prefix \u2014 do not strip or re-add it.",
+      "result": "episode:f84e3d764fdb48367600ac56",
+      "status": "success"
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__extract",
+      "arguments": {
+        "episode_id": "episode:f84e3d764fdb48367600ac56"
+      }
+    },
+    "response": {
+      "guidance": "Resolve canonical entities for any ambiguous names before creating manual links.",
+      "result": {
+        "entities": [
+          {
+            "canonical_name": "Quartz",
+            "entity_id": "entity:8c1ef5611858b00e765c0543",
+            "type": "technology"
+          }
+        ],
+        "episode_id": "episode:f84e3d764fdb48367600ac56",
+        "fact_evidence_omitted": false,
+        "facts": [
+          {
+            "fact_id": "fact:ad8498d9653ebf61b9243b94",
+            "source_quote": "Quartz retains maintenance receipts for 31 days.",
+            "statement": "Quartz retains maintenance receipts for 31 days.",
+            "type": "decision"
+          }
+        ],
+        "links": [
+          {
+            "entity_id": "entity:8c1ef5611858b00e765c0543",
+            "episode_id": "episode:f84e3d764fdb48367600ac56"
+          }
+        ],
+        "reconciliation": {
+          "active_relations": 0,
+          "claims_projected": 1,
+          "reason_codes": [],
+          "status": "complete"
+        },
+        "warnings": []
+      },
+      "status": "success"
+    }
+  }
+]

@@ -1,0 +1,42 @@
+{
+  "answer": "Transit 82’s assembled entries resolve to **Elena Vale**; both original sources also name Elena Vale, so they do not establish that the attributes belong to a separate person called Transit 82.\n\n- **Home city: Oslo** — original source says “Elena Vale lives in Oslo.” Source ID `elena-city-2026-11-29`, episode `episode:0e774fed795862ce911182db`. Evidence kind: `episode_fallback`; not a canonical fact.\n- **Programming language: Rust** — original source says “Elena Vale uses Rust.” Source ID `elena-language-2026-11-29`, episode `episode:1bab4310d5610c6f3c903521`. Evidence kind: `episode_fallback`; not a canonical fact.",
+  "arm": "current",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 301,
+  "client_diagnostics": [],
+  "elapsed_seconds": 27.56320999993477,
+  "grade": {
+    "bound_source_count": 2,
+    "canonical_fact_verified": false,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/commands.md"
+    ],
+    "required_source_count": 2,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-301-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 100352,
+      "input_tokens": 127771,
+      "output_tokens": 478,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": false
+}

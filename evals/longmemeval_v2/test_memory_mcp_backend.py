@@ -342,6 +342,29 @@ class MemoryMcpBackendTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "nonempty text"):
             backend.query("What do I prefer?")
+        self.assertEqual(backend.stats["query_count"], 0)
+
+    def test_explicit_error_cannot_be_counted_as_a_successful_empty_read(self):
+        backend = MemoryMcpBackend({}, runner=lambda *_: '{"status":"error","result":[]}')
+
+        with self.assertRaisesRegex(RuntimeError, "assemble-context"):
+            backend.query("What do I prefer?")
+        self.assertEqual(backend.stats["query_count"], 0)
+
+    def test_failed_ingest_with_an_id_does_not_dispatch_extraction(self):
+        calls = []
+
+        def runner(command, *args):
+            calls.append(command)
+            if command == "ingest":
+                return '{"status":"error","result":"episode:issued"}'
+            return completed_extraction()
+
+        backend = MemoryMcpBackend({}, runner=runner)
+        with self.assertRaisesRegex(RuntimeError, "ingest"):
+            backend.insert({"content": "I prefer tea"})
+        self.assertEqual(calls, ["ingest"])
+        self.assertEqual(backend.stats["insert_count"], 0)
 
     def test_successful_no_hit_returns_an_empty_context(self):
         backend = MemoryMcpBackend({}, runner=lambda *_: '{"result":{"items":[]}}')

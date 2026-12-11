@@ -1,0 +1,41 @@
+{
+  "answer": "The claim is incorrect: Aster Dock retains audit logs for **37 days**, not 52. The original source’s complete citation window states “Decision: Aster Dock retains audit logs for 37 days.”\n\nSource ID: `aster-reviewed-2026-11-29` · Episode: `episode:2cb5bd1c2da8e9042d6ec37b` · Evidence: `canonical_fact`; full source inspected.",
+  "arm": "current",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 302,
+  "client_diagnostics": [],
+  "elapsed_seconds": 29.40276916709263,
+  "grade": {
+    "bound_source_count": 1,
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/commands.md"
+    ],
+    "required_source_count": 1,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-302-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 160128,
+      "input_tokens": 178064,
+      "output_tokens": 513,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

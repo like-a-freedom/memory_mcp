@@ -1,0 +1,14 @@
+   Compiling memory_mcp v2.1.4 (/Users/solovey/Documents/dev/memory_mcp/crates/memory-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.62s
+     Running unittests src/lib.rs (target/debug/build/memory_mcp/c9c65219445c22e3/out/memory_mcp-c9c65219445c22e3)
+
+running 5 tests
+test memory::retrieval::source_profile_tests::regex_profile_keeps_a_subjects_pronoun_continuation ... ok
+test memory::retrieval::source_profile_tests::a_real_named_technology_keeps_its_own_attribute ... ok
+test memory::retrieval::source_profile_tests::an_all_caps_named_acronym_keeps_its_own_attribute ... ok
+test memory::retrieval::source_profile_tests::historical_pronoun_identity_does_not_change_source_attribution ... ok
+test memory::retrieval::source_profile_tests::an_explicitly_declared_subject_remains_authoritative_for_a_pronoun_spelling ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 2098 filtered out; finished in 0.32s
+
+   Collected 16 superseded object files, 174.1MiB in target/debug

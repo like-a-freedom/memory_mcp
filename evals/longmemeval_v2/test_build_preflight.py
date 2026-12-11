@@ -12,6 +12,25 @@ from evals.longmemeval_v2.memory_mcp_backend import MemoryMcpBackend
 
 
 class BuildPreflightTests(unittest.TestCase):
+    def test_unpinned_harness_is_refused_before_building_or_creating_output(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            harness = ModuleType('evaluation.harness')
+            harness.__file__ = str(root / 'evaluation' / 'harness.py')
+            harness.all_haystacks_shared = lambda *_: True
+            harness.load_haystack_mapping = lambda _: {'q': ['trajectory']}
+            harness.load_questions = lambda _: [{'id': 'q'}]
+            harness.validate_question_and_haystack_ids = lambda *_: None
+            harness.main = lambda: self.fail('unpinned harness executed')
+            with patch.dict(sys.modules, {'evaluation.harness': harness}):
+                with self.assertRaisesRegex(ValueError, 'upstream'):
+                    run_shared_build(
+                        domain='web', questions=root/'questions', haystack=root/'haystack',
+                        trajectories=root/'trajectories', binary=Path(sys.executable),
+                        output=root/'build',
+                    )
+            self.assertFalse((root / 'build').exists())
+
     def build(self, root, main):
         harness = ModuleType('evaluation.harness')
         harness.all_haystacks_shared = lambda *_: True
@@ -19,7 +38,11 @@ class BuildPreflightTests(unittest.TestCase):
         harness.load_questions = lambda _: [{'id': 'q'}]
         harness.validate_question_and_haystack_ids = lambda *_: None
         harness.main = main
-        with patch.dict(sys.modules, {'evaluation.harness': harness}):
+        with (
+            patch.dict(sys.modules, {'evaluation.harness': harness}),
+            patch('evals.longmemeval_v2.build_preflight.verify_upstream',
+                  return_value={'commit': 'controlled-unit-test'}),
+        ):
             return run_shared_build(domain='web', questions=root/'questions', haystack=root/'haystack',
                                     trajectories=root/'trajectories', binary=Path(sys.executable), output=root/'build')
 

@@ -176,6 +176,59 @@ class CaptureReadbackTests(unittest.TestCase):
 
 
 class ExecutionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_executor_queue_wait_cannot_start_a_tool_after_case_expiry(self):
+        import asyncio
+        from types import SimpleNamespace
+        from evals.paired.skill_workflow import play
+
+        clock = [0.0]
+        calls = []
+        host = SkillHost('memory-mcp', {}, {
+            'mcp__memory__ingest': lambda arguments: calls.append(arguments) or {'status': 'success'},
+        })
+
+        async def timely_reply(messages, deadline):
+            return {'choices': [{'message': {'content': json.dumps({
+                'action': 'call', 'name': 'mcp__memory__ingest',
+                'arguments': {'source_type': 'document', 'source_id': 'queued', 'content': 'Queued mutation'},
+            })}, 'finish_reason': 'stop'}]}
+
+        to_thread = asyncio.to_thread
+
+        async def queued_worker(callback, *args):
+            clock[0] = 2.0
+            return await to_thread(callback, *args)
+
+        with patch('evals.paired.skill_workflow.time', SimpleNamespace(monotonic=lambda: clock[0])), patch(
+                'evals.paired.skill_workflow.asyncio.to_thread', queued_worker):
+            result = await play([], host, timely_reply, started=0.0, deadline=1.0)
+
+        self.assertEqual(result['terminal'], 'case_deadline')
+        self.assertEqual(calls, [], 'executor queue delay must not authorize a later mutation')
+
+    async def test_reply_after_case_deadline_cannot_start_a_mutating_tool(self):
+        from types import SimpleNamespace
+        from evals.paired.skill_workflow import play
+
+        clock = [0.0]
+        calls = []
+        host = SkillHost('memory-mcp', {}, {
+            'mcp__memory__ingest': lambda arguments: calls.append(arguments) or {'status': 'success'},
+        })
+
+        async def late_reply(messages, deadline):
+            clock[0] = 2.0
+            return {'choices': [{'message': {'content': json.dumps({
+                'action': 'call', 'name': 'mcp__memory__ingest',
+                'arguments': {'source_type': 'document', 'source_id': 'late', 'content': 'Late mutation'},
+            })}, 'finish_reason': 'stop'}]}
+
+        with patch('evals.paired.skill_workflow.time', SimpleNamespace(monotonic=lambda: clock[0])):
+            result = await play([], host, late_reply, started=0.0, deadline=1.0)
+
+        self.assertEqual(result['terminal'], 'case_deadline')
+        self.assertEqual(calls, [], 'expired inference must not authorize a later mutation')
+
     async def test_stated_command_without_call_never_counts_as_capture(self):
         from evals.paired.skill_workflow import grade_observed, play
 
@@ -286,6 +339,26 @@ class ControlledSourceTests(unittest.TestCase):
 
 
 class FrozenExecutionTests(unittest.TestCase):
+    def test_new_registration_uses_the_sixty_second_case_budget(self):
+        from evals.paired.skill_workflow import freeze, verify_plan
+
+        with TemporaryDirectory() as work:
+            plan = freeze(Path(work) / 'freeze', Path(sys.executable),
+                          'http://127.0.0.1:9/v1', 'fixture-model', profile='portable')
+            verify_plan(plan)
+            self.assertEqual(plan['budget']['case_seconds'], 60)
+
+    def test_mutating_a_frozen_plan_cannot_redefine_the_registered_budget(self):
+        from evals.paired import skill_workflow
+
+        # Keep this deliberately hostile mutation isolated from other tests.
+        with patch.object(skill_workflow, 'BUDGET', dict(skill_workflow.BUDGET)), TemporaryDirectory() as work:
+            plan = skill_workflow.freeze(Path(work) / 'freeze', Path(sys.executable),
+                                         'http://127.0.0.1:9/v1', 'fixture-model', profile='portable')
+            plan['budget']['case_seconds'] = 9999
+            with self.assertRaisesRegex(ValueError, 'budget'):
+                skill_workflow.verify_plan(plan)
+
     def test_portable_plan_detects_changed_stdio_binding(self):
         from evals.paired.skill_workflow import freeze, verify_plan
         with TemporaryDirectory() as work:

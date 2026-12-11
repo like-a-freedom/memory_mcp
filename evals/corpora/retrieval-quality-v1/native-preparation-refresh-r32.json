@@ -1,0 +1,17 @@
+{
+  "schema": "native-preparation-refresh/v1",
+  "old_active_sha256": "2ba5b2df8ecab9c9e727f20118873b787b45cd11d022236fb8db7234021eabbc",
+  "new_active_sha256": "47d2a606421528e8aa19c9b9dd7b46ee774010d44717e7c2ea883b3f4d34f752",
+  "case_definitions_sha256": "fdf4dd889930335841b0091ff9fe8612ee31edc4aeb7b89a65106bc804e4a1e0",
+  "cases": 37,
+  "facts": 927,
+  "exact_case_fact_multisets_unchanged": true,
+  "metadata_changes": {
+    "extractor_fingerprint": [
+      "anno|identity-admission=v5",
+      "anno|identity-admission=v7"
+    ]
+  },
+  "actual_process_receipt": "evals/results/entity-source-declarations-2026-11-28/preparation-terminal.json",
+  "accuracy_claim": null
+}

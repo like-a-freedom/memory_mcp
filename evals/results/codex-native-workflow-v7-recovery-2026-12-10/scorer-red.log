@@ -1,0 +1,23 @@
+FF.
+======================================================================
+FAIL: test_explicit_source_only_evidence_does_not_verify_echoed_canonical_fact (evals.paired.test_skill_source_actions.SourceActionTests.test_explicit_source_only_evidence_does_not_verify_echoed_canonical_fact)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/paired/test_skill_source_actions.py", line 292, in test_explicit_source_only_evidence_does_not_verify_echoed_canonical_fact
+    self.assertFalse(grade['canonical_fact_verified'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_explicit_fallback_evidence_does_not_verify_echoed_canonical_fact (evals.paired.test_skill_source_actions.SourceActionTests.test_explicit_fallback_evidence_does_not_verify_echoed_canonical_fact)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/paired/test_skill_source_actions.py", line 307, in test_explicit_fallback_evidence_does_not_verify_echoed_canonical_fact
+    self.assertFalse(grade['canonical_fact_verified'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=2)

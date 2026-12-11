@@ -450,3 +450,134 @@ class SourceGraphProtocolTests(unittest.TestCase):
             plan=json.loads((root/'run/registration.json').read_text())
             self.assertEqual(plan['variant_treatments'][self.variant],
                              ['source_graph','typed_source_locations','quote_channel_separation','reasoning_instruction'])
+
+
+class SourceTreeProtocolTests(unittest.TestCase):
+    variant = 'source-item-tree-final-first'
+
+    def test_single_navigation_child_has_observed_closing_boundary(self):
+        raw = "[1] navigation 'Queue'\n  [2] link 'Ready'\n[3] heading 'Outside'\n"
+        row = {'question_id': 'tree-single', 'question_text': 'Which link follows Ready?',
+               'memory_context': [{'type': 'text', 'value': raw}]}
+        messages = protocol_messages(row, self.variant)
+        tree = json.loads(messages[1]['content'].split('\n', 1)[1])[0]['tree']
+        self.assertEqual(tree['nodes'], [
+            {'line': 1, 'parent_line': None, 'role': 'navigation', 'name': 'Queue',
+             'closing_line': 3, 'raw_range': [0, 22]},
+            {'line': 2, 'parent_line': 1, 'role': 'link', 'name': 'Ready',
+             'closing_line': 3, 'raw_range': [25, 41]},
+            {'line': 3, 'parent_line': None, 'role': 'heading', 'name': 'Outside',
+             'closing_line': None, 'raw_range': [42, 63]},
+        ])
+        self.assertEqual(tree['unparsed_lines'], [])
+        self.assertIn(raw, messages[-1]['content'])
+
+    def test_nested_node_and_same_level_link_keep_distinct_parents(self):
+        raw = ("[1] navigation 'Rail'\n  [2] link 'Board'\n  [3] group 'History'\n"
+               "    [4] link 'Older'\n  [5] link 'Archive'\n[6] heading 'End'\n")
+        source, = project_sources([{'type': 'text', 'value': raw}], source_tree=True)
+        self.assertEqual([(node['name'], node['parent_line']) for node in source['tree']['nodes']],
+                         [('Rail', None), ('Board', 1), ('History', 1), ('Older', 3),
+                          ('Archive', 1), ('End', None)])
+
+    def test_clipped_node_is_unparsed_and_does_not_prove_end(self):
+        raw = "[1] toolbar 'Queue'\n  [2] button 'Go'\n  [3] button 'Cli"
+        source, = project_sources([{'type': 'text', 'value': raw}], source_tree=True)
+        self.assertEqual(source['tree']['unparsed_lines'], [3])
+        self.assertEqual([node['closing_line'] for node in source['tree']['nodes']], [None, None])
+
+    def test_unrecognized_gap_does_not_create_a_closing_boundary(self):
+        raw = "[1] toolbar 'Queue'\n  [2] button 'Go'\nunparsed boundary\n[3] heading 'End'\n"
+        source, = project_sources([{'type': 'text', 'value': raw}], source_tree=True)
+        self.assertEqual(source['tree']['unparsed_lines'], [3])
+        self.assertEqual(source['tree']['nodes'][0]['closing_line'], None)
+        self.assertEqual(source['tree']['nodes'][-1]['parent_line'], None)
+
+    def test_tree_raw_location_is_exact_for_escaped_supplementary_unicode(self):
+        raw = r"[1] navigation 'Rail'\n\t[2] link '\ud83d\ude80 Cr\u00e8me'\n[3] heading 'End'\n"
+        source, = project_sources([{'type': 'text', 'value': raw}], source_tree=True)
+        node = source['tree']['nodes'][1]
+        self.assertEqual(node['name'], '🚀 Crème')
+        start, end = node['raw_range']
+        self.assertEqual(raw[start:end], r"[2] link '\ud83d\ude80 Cr\u00e8me'")
+
+    def test_tree_annotation_does_not_depend_on_question_or_expected_answer(self):
+        raw = "[1] toolbar 'Queue'\n  [2] button 'Go'\n[3] heading 'End'\n"
+        first = {'question_id': 'tree-question', 'question_text': 'Which button?',
+                 'memory_context': [{'type': 'text', 'value': raw}]}
+        second = {**first, 'question_text': 'How many links?'}
+        self.assertEqual(protocol_messages(first, self.variant)[1],
+                         protocol_messages(second, self.variant)[1])
+
+    def test_freeze_binds_tree_projection_and_whole_item_catalog(self):
+        raw = "[1] navigation 'Rail'\n  [2] link 'Board'\n[3] heading 'End'\n"
+        row = {'question_id': 'tree-freeze', 'question_text': 'Which link?', 'prompt_messages': [],
+               'memory_context': [{'type': 'text', 'value': raw}]}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'rows.jsonl').write_text(json.dumps(row)+'\n')
+            source, = project_sources(row['memory_context'])
+            truth = {'cases': {'tree-freeze': {'answer_kind': 'single_value', 'accepted_answers': ['Board'],
+                'evidence_alternatives': [[{'source_item_index': 0, 'raw_sha256': source['raw_sha256'],
+                                          'raw_range': [0, len(raw)]}]]}}}
+            (root/'truth.json').write_text(json.dumps(truth))
+            freeze(root/'run', root/'rows.jsonl', root/'truth.json', 'offline',
+                   'http://127.0.0.1:1234/v1', variants=[self.variant])
+            plan = json.loads((root/'run'/'registration.json').read_text())
+            self.assertIn('observed_source_tree', plan['variant_treatments'][self.variant])
+            projection = json.loads((root/'run'/'projection.json').read_text())
+            self.assertIn('tree', projection['tree-freeze'][0])
+            self.assertTrue(plan['item_reference_catalog_sha256'])
+            catalog = json.loads((root/'run'/'item-reference-catalog.json').read_text())
+            handle, = catalog['tree-freeze']
+            correct = {'response_raw': json.dumps({'answer': 'Board', 'sources': [handle]}),
+                       'finish_reason': 'stop'}
+            wrong = {**correct, 'response_raw': json.dumps({'answer': 'Other', 'sources': [handle]})}
+            self.assertTrue(classify(row, truth['cases']['tree-freeze'], correct, self.variant)['completed_correct'])
+            self.assertFalse(classify(row, truth['cases']['tree-freeze'], wrong, self.variant)['completed_correct'])
+
+    def test_unterminated_quoted_node_does_not_close_observed_scope(self):
+        raw = "[1] toolbar 'Main'\n  [2] button 'Go'\n[3] heading 'Unfinished\n"
+        source, = project_sources([{'type': 'text', 'value': raw}], source_tree=True)
+        self.assertEqual(source['tree']['unparsed_lines'], [3])
+        self.assertEqual([node['closing_line'] for node in source['tree']['nodes']], [None, None])
+
+    def test_role_only_group_retains_its_child_parent(self):
+        raw = "[1] toolbar 'Main'\n  [2] group\n    [3] button 'Inspect'\n[4] heading 'End'\n"
+        source, = project_sources([{'type': 'text', 'value': raw}], source_tree=True)
+        self.assertEqual(source['tree']['unparsed_lines'], [])
+        self.assertEqual([(n['role'], n['parent_line']) for n in source['tree']['nodes']],
+                         [('toolbar', None), ('group', 1), ('button', 2), ('heading', None)])
+
+
+class OwnedStdioReaderIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_registered_stdio_completion_is_graded_without_http_client(self):
+        from unittest.mock import patch
+        from evals.longmemeval_v2.reader_protocol import capture
+        raw = "[1] navigation 'Rail'\n  [2] link 'Board'\n[3] heading 'End'\n"
+        row = {'question_id': 'stdio-reader', 'question_text': 'Which link?', 'prompt_messages': [],
+               'memory_context': [{'type': 'text', 'value': raw}]}
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'rows.jsonl').write_text(json.dumps(row)+'\n')
+            source, = project_sources(row['memory_context'])
+            (root/'truth.json').write_text(json.dumps({'cases': {'stdio-reader': {
+                'answer_kind': 'single_value', 'accepted_answers': ['Board'],
+                'evidence_alternatives': [[{'source_item_index': 0, 'raw_sha256': source['raw_sha256'],
+                                          'raw_range': [0, len(raw)]}]]}}}))
+            freeze(root/'run', root/'rows.jsonl', root/'truth.json', 'controlled-worker', None,
+                   variants=['source-item-tree-final-first'], transport='owned-stdio')
+            catalog = json.loads((root/'run'/'item-reference-catalog.json').read_text())
+            handle, = catalog['stdio-reader']
+
+            async def completion(**request):
+                self.assertEqual(request['model'], 'controlled-worker')
+                self.assertEqual(request['max_completion_tokens'], 256)
+                return {'choices': [{'message': {'content': json.dumps({'answer': 'Board', 'sources': [handle]})},
+                                     'finish_reason': 'stop'}]}
+
+            with patch('evals.longmemeval_v2.reader_protocol.local_async_client',
+                       side_effect=AssertionError('HTTP must not be opened')):
+                await capture(root/'run', completion=completion)
+            report = json.loads((root/'run'/'report.json').read_text())
+            self.assertEqual(report['variants']['source-item-tree-final-first']['completed_correct'], 1)

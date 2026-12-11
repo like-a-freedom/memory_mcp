@@ -1,0 +1,22 @@
+{
+  "README.md": "6bb19f57b2b18fa6a8e18327f06c242c411c18160c740604e17c977a1f28cb12",
+  "capture-terminal.json": "a04892915ab8522eb44dc4c7fea05207847d6327e86c4003c4cc7c1ba8c53a37",
+  "exact_answer_quality.py.source": "a9d638e3b6763c9395905d893c42cf894db8f75fb8f8ffc89c7a1ae73f029223",
+  "experiment.py": "0a982b2a7b2b7d33e31856e35ecfef34638630a7b2780da5bb6e6ccddb10beff",
+  "inference_attempts.py.source": "bb024a3cf7fda3096b13e93d859aa4467700ec9b74abdad4701501e7c1bbbd59",
+  "mlx_reader_worker.py.source": "ddf220e64f6e3a7695c5bca47df6da3c3c2a649dca2e0ac99b91bd7930c263b9",
+  "native_reader_capture.py.source": "5a904087212cbe57a20afd7a7b8293a9db3bf81f757ddbe9f41dad208a3966c0",
+  "navigation_operators.py.source": "31ab0105993b03c2fe46938a26d988608bf2c179df5acae6fc280a3ac6715d86",
+  "process-terminal.json": "3dbd2d05a97d59b20b1f2da90add6679acc5446f9d56f3ec87cd793289ed9b94",
+  "process_deadline.py.source": "a4b9bcf42294363a281bbbd8215e65c4a634b5b01e98ee81da2b795ced566629",
+  "question_intent.py.source": "89367038cfad389ba36413e811fb98bd888e55a7696a1d491615a4b5ebd4c7b0",
+  "reader_protocol.py.source": "1e6dde7fb23255ab815df80a441e4bdb9449b5a4a08eacbfd28627f9c7790cad",
+  "registration.json": "e7ab3b7b582873a03f4d0ab9ecaa6c9879b0a1450121a3d603a371e0f210f68c",
+  "review.json": "08894e6c32fe9975d836c68acb9b198ad82d1781c9bbcb587b1e764edf1015ab",
+  "runtime.log": "3d5013fec0fe3a6f725face990a84a024a5c22c46e252446729e8c042d29c426",
+  "source_references.py.source": "dc16dd781b804025f664f32dc16553fee8d765230ec8767fc145322ba9c617e3",
+  "started.json": "5792b19b2f624e20d8baa175f21f683cfba8331468c702f48da9b6f656bda4c5",
+  "stdio_completion.py.source": "d28ca43167e4ec10c67fa7e411f34ba4cc0d8f47ac1c1685bec88165501c6bf7",
+  "tasks.json": "6b3fd3ff1d29b2a2eae56cc2e7530a193e9aac67e2f5a4d2068ea9d19fecd499",
+  "unqualified-accounting.json": "3adc16e6e2ddf5eaea1402908fbe63c42ca8b05e3d70c1ed5876119609126aaf"
+}

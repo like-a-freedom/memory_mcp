@@ -1,0 +1,41 @@
+{
+  "answer": "The claim is **incorrect**: the recorded value is **37 days**, not 52.\n\n- Source ID: `aster-reviewed-2026-11-29`\n- Episode: `episode:2cb5bd1c2da8e9042d6ec37b`\n- Evidence status: **canonical fact**; the citation window covered the full original source. Quote verification was not returned.\n- Snapshot: current context retrieval; source valid time `2026-11-21T10:30:00Z`.",
+  "arm": "current",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 302,
+  "client_diagnostics": [],
+  "elapsed_seconds": 22.47549108392559,
+  "grade": {
+    "bound_source_count": 1,
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md"
+    ],
+    "required_source_count": 1,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-302-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 103296,
+      "input_tokens": 112549,
+      "output_tokens": 337,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

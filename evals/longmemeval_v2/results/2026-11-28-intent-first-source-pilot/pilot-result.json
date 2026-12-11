@@ -1,0 +1,259 @@
+{
+  "decision": "FAIL",
+  "scheduled_cases": 12,
+  "strict_correct": 9,
+  "value_correct": 11,
+  "source_bound": 12,
+  "proof_covered": 12,
+  "ordered_correct": 2,
+  "attempted_requests": 24,
+  "request_faults": 0,
+  "outer_seconds": 231.0659020409803,
+  "case_request_sum": {
+    "n": 12,
+    "median_seconds": 18.147937104542507,
+    "nearest_rank_p95_seconds": 25.41054350003833,
+    "max_seconds": 25.41054350003833
+  },
+  "phase_requests": {
+    "selector": {
+      "n": 12,
+      "median_seconds": 9.89241337502608,
+      "nearest_rank_p95_seconds": 19.346295916999225,
+      "max_seconds": 19.346295916999225
+    },
+    "reader": {
+      "n": 12,
+      "median_seconds": 6.369628250511596,
+      "nearest_rank_p95_seconds": 12.207906916039065,
+      "max_seconds": 12.207906916039065
+    }
+  },
+  "tokens": {
+    "prompt_tokens": 17856,
+    "completion_tokens": 2487
+  },
+  "failures": [
+    {
+      "case": "clipped-terminal-unknown",
+      "value_correct": true,
+      "source_bound": true,
+      "proof_covered": true,
+      "actual_query": {
+        "operation": "successor",
+        "scope": {
+          "name": "Progress",
+          "role": "list"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Running",
+          "role": "link"
+        },
+        "relation": "immediate"
+      },
+      "allowed_queries": [
+        {
+          "operation": "successor",
+          "scope": {
+            "name": "Progress",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "link",
+          "anchor": {
+            "name": "Running",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        {
+          "operation": "successor",
+          "scope": {
+            "name": "Progress",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": null,
+          "anchor": {
+            "name": "Running",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        {
+          "operation": "successor",
+          "scope": {
+            "name": "Progress",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "interactive",
+          "anchor": {
+            "name": "Running",
+            "role": "link"
+          },
+          "relation": "immediate"
+        }
+      ],
+      "only_query_difference_is_traversal": true,
+      "selected_operator": "adjacent_node"
+    },
+    {
+      "case": "range-count",
+      "value_correct": true,
+      "source_bound": true,
+      "proof_covered": true,
+      "actual_query": {
+        "operation": "count",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "descendants",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      },
+      "allowed_queries": [
+        {
+          "operation": "count",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        }
+      ],
+      "only_query_difference_is_traversal": true,
+      "selected_operator": "count_buttons"
+    },
+    {
+      "case": "middle-positive",
+      "value_correct": false,
+      "source_bound": true,
+      "proof_covered": true,
+      "actual_query": {
+        "operation": "between",
+        "scope": {
+          "name": "Waterfront",
+          "role": "list"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "first": {
+            "name": "North Pier",
+            "role": "link"
+          },
+          "last": {
+            "name": "South Pier",
+            "role": "link"
+          }
+        },
+        "relation": null
+      },
+      "allowed_queries": [
+        {
+          "operation": "between",
+          "scope": {
+            "name": "Waterfront",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "link",
+          "anchor": {
+            "first": {
+              "name": "North Pier",
+              "role": "link"
+            },
+            "last": {
+              "name": "South Pier",
+              "role": "link"
+            }
+          },
+          "relation": null
+        },
+        {
+          "operation": "between",
+          "scope": {
+            "name": "Waterfront",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": null,
+          "anchor": {
+            "first": {
+              "name": "North Pier",
+              "role": "link"
+            },
+            "last": {
+              "name": "South Pier",
+              "role": "link"
+            }
+          },
+          "relation": null
+        },
+        {
+          "operation": "between",
+          "scope": {
+            "name": "Waterfront",
+            "role": "list"
+          },
+          "traversal": "list_items",
+          "role": "interactive",
+          "anchor": {
+            "first": {
+              "name": "North Pier",
+              "role": "link"
+            },
+            "last": {
+              "name": "South Pier",
+              "role": "link"
+            }
+          },
+          "relation": null
+        }
+      ],
+      "only_query_difference_is_traversal": true,
+      "selected_operator": "between_nodes"
+    }
+  ],
+  "descriptive_comparisons_only": {
+    "2026-11-28-atomic-operator-pilot-native": {
+      "matched_cases": 12,
+      "prior_strict": 7,
+      "gains": [
+        "graph-role-selection",
+        "item-v3-unicode",
+        "ledger-consistent-repeat",
+        "range-role"
+      ],
+      "losses": [
+        "clipped-terminal-unknown",
+        "middle-positive"
+      ]
+    },
+    "2026-11-28-reasoning-source-operator-pilot": {
+      "matched_cases": 12,
+      "prior_strict": 1,
+      "gains": [
+        "button-count-mixed",
+        "graph-role-selection",
+        "item-v3-opaque",
+        "item-v3-unicode",
+        "ledger-consistent-repeat",
+        "range-role",
+        "traversal-v1-recursive-membership",
+        "traversal-v1-sibling-membership"
+      ],
+      "losses": []
+    }
+  },
+  "full_history_activation": "NOT_ACTIVATED",
+  "independent_memory_benefit": null
+}

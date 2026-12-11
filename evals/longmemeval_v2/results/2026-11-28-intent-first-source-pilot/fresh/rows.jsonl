@@ -1,0 +1,2 @@
+{"question_id": "item-v3-opaque", "question_text": "What is the complete list of buttons in Remote actions?", "prompt_messages": [], "memory_context": [{"type": "text", "value": "[1] toolbar 'Remote actions'\n  [2] button 'Start'\n  [3] [virtualized children omitted]\n[4] heading 'End'\n"}]}
+{"question_id": "item-v3-unicode", "question_text": "Which link follows \u00c9lan \ud83d\ude80 in Voyage?", "prompt_messages": [], "memory_context": [{"type": "text", "value": "[1] navigation 'Voyage'\n  [2] link '\u00c9lan \ud83d\ude80'\n  [3] link 'Fin'\n[4] heading 'End'\n"}]}

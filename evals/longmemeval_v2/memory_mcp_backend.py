@@ -179,6 +179,8 @@ class MemoryMcpBackend(Memory):
             )
             payload = formation_payload(output, step)
             status = payload.get("status")
+            if "status" in payload and status != "success":
+                raise FormationResponseError(step, "ingest did not return success")
             result = payload.get("result")
             issued = payload.get("episode_id")
             if issued is None and isinstance(result, str):
@@ -236,10 +238,9 @@ class MemoryMcpBackend(Memory):
             "assemble-context",
             "--query", query,
         )
-        with self._store_lock:
-            self._query_count += 1
-            self._query_time_secs += time.monotonic() - start
         payload = json.loads(result)
+        if not isinstance(payload, dict) or payload.get("status", "success") != "success":
+            raise RuntimeError("assemble-context did not return a successful response")
         nested = payload.get("result")
         items = payload.get("items")
         if items is None and isinstance(nested, dict):
@@ -254,6 +255,9 @@ class MemoryMcpBackend(Memory):
             if not isinstance(text, str) or not text.strip():
                 raise RuntimeError("assemble-context item must contain nonempty text")
             context.append({"type": "text", "value": text})
+        with self._store_lock:
+            self._query_count += 1
+            self._query_time_secs += time.monotonic() - start
         return context
 
     @property

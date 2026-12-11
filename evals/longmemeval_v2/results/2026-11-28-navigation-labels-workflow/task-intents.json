@@ -1,0 +1,1201 @@
+{
+  "middle-positive": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "between",
+        "scope": {
+          "name": "Waterfront",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": {
+          "first": {
+            "name": "North Pier",
+            "role": "link"
+          },
+          "last": {
+            "name": "South Pier",
+            "role": "link"
+          }
+        },
+        "relation": null
+      }
+    ]
+  },
+  "adjacent-negative": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "between",
+        "scope": {
+          "name": "Review stages",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": {
+          "first": {
+            "name": "Staging",
+            "role": "link"
+          },
+          "last": {
+            "name": "Review",
+            "role": "link"
+          }
+        },
+        "relation": null
+      }
+    ]
+  },
+  "terminal-negative": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Records",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": {
+          "name": "Archive",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "button-count-mixed": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "count",
+        "scope": {
+          "name": "Document controls",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "missing-anchor-unknown": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Destinations",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": {
+          "name": "Glacier",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "duplicate-anchor-unknown": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Actions",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": {
+          "name": "Open",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "clipped-terminal-unknown": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Progress",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": {
+          "name": "Running",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "heterogeneous-positive": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "between",
+        "scope": {
+          "name": "Playback",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "first": {
+            "name": "Park",
+            "role": "button"
+          },
+          "last": {
+            "name": "Resume",
+            "role": "button"
+          }
+        },
+        "relation": null
+      }
+    ]
+  },
+  "named-scope-positive": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Footer",
+          "role": "list"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Open",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "complete-list-positive": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "enumerate",
+        "scope": {
+          "name": "Categories",
+          "role": "list"
+        },
+        "traversal": "list_items",
+        "role": "link",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "ledger-conflicting-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Harbor",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Release",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "ledger-consistent-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Harbor",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Release",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "ledger-role-selected-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Harbor",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Release",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "ledger-opaque-intervening": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Harbor",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Release",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "ledger-clipped-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Harbor",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Release",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "ledger-named-scope-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Footer",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Release",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-equal-links": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "menu"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Dock",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-conflicting-links": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "menu"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Dock",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-opaque-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Dock",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-role-selection": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Dock",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-single-closed-end": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Dock",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-scope-count": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "count",
+        "scope": {
+          "name": "Bay",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "graph-virtualized-last": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Lagoon",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "graph-escaped-name": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bay",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Quai",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-middle": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "between",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "first": {
+            "name": "Orchid",
+            "role": "button"
+          },
+          "last": {
+            "name": "Amber",
+            "role": "button"
+          }
+        },
+        "relation": null
+      }
+    ]
+  },
+  "range-adjacent": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "between",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "first": {
+            "name": "Blue",
+            "role": "button"
+          },
+          "last": {
+            "name": "Red",
+            "role": "button"
+          }
+        },
+        "relation": null
+      }
+    ]
+  },
+  "range-terminal": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Red",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-count": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "count",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "range-missing": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Copper",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-conflict": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-consistent": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-opaque": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-clipped": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-virtualized": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Granite",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-scope": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Bottom",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-role": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "interactive",
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "range-list": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "enumerate",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "range-unicode": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Studio",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Quay",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-neighbor": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Commands",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Build",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-last": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Commands",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Rollback",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-list": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "enumerate",
+        "scope": {
+          "name": "Actions",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "item-v3-nested": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Left rail",
+          "role": "navigation"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Board",
+          "role": "link"
+        },
+        "relation": "next_matching"
+      }
+    ]
+  },
+  "item-v3-repeated-groups": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Edit",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Beta",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-repeated-anchor": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Paint",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Blue",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-role": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Work",
+          "role": "navigation"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Queue",
+          "role": "link"
+        },
+        "relation": "next_matching"
+      }
+    ]
+  },
+  "item-v3-opaque": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "enumerate",
+        "scope": {
+          "name": "Remote actions",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "item-v3-clipped": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Quick actions",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "First",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-unicode": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Voyage",
+          "role": "navigation"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Élan 🚀",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-escaped": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Café",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Entrée",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "item-v3-single-last": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Jobs",
+          "role": "navigation"
+        },
+        "traversal": "children",
+        "role": "link",
+        "anchor": {
+          "name": "Ready",
+          "role": "link"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-immediate-node": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Open",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-filtered-sibling": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Open",
+          "role": "button"
+        },
+        "relation": "next_matching"
+      }
+    ]
+  },
+  "traversal-v1-recursive-button": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "descendants",
+        "role": "button",
+        "anchor": {
+          "name": "Open",
+          "role": "button"
+        },
+        "relation": "next_matching"
+      }
+    ]
+  },
+  "traversal-v1-sibling-membership": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "enumerate",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "traversal-v1-recursive-membership": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "enumerate",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "descendants",
+        "role": "button",
+        "anchor": null,
+        "relation": null
+      }
+    ]
+  },
+  "traversal-v1-closed-end": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Close",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-clipped-end": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Close",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-consistent-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Junco",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-conflicting-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Junco",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-unresolved-repeat": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Junco",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": null,
+        "anchor": {
+          "name": "Launch",
+          "role": "button"
+        },
+        "relation": "immediate"
+      }
+    ]
+  },
+  "traversal-v1-opaque-recursion": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "descendants",
+        "role": "button",
+        "anchor": {
+          "name": "Open",
+          "role": "button"
+        },
+        "relation": "next_matching"
+      }
+    ]
+  },
+  "traversal-v1-role-filter": {
+    "route": "query",
+    "allowed_queries": [
+      {
+        "operation": "successor",
+        "scope": {
+          "name": "Cobalt",
+          "role": "toolbar"
+        },
+        "traversal": "children",
+        "role": "button",
+        "anchor": {
+          "name": "Gate",
+          "role": "button"
+        },
+        "relation": "next_matching"
+      }
+    ]
+  },
+  "range-numeric": {
+    "route": "direct"
+  },
+  "range-two-sources": {
+    "route": "direct"
+  },
+  "item-v3-unit": {
+    "route": "direct"
+  },
+  "item-v3-source-choice": {
+    "route": "direct"
+  },
+  "item-v3-data-instruction": {
+    "route": "direct"
+  },
+  "item-v3-time-source": {
+    "route": "direct"
+  }
+}

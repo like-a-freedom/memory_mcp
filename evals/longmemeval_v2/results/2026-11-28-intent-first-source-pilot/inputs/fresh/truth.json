@@ -1,0 +1,75 @@
+{
+  "cases": {
+    "item-v3-opaque": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "UNKNOWN"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "418b0eb5661ec299969faaef4f2e14f5c9a414408a4c70dfa2fa598f57fd239d",
+            "raw_range": [
+              0,
+              105
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "enumerate",
+            "scope": {
+              "name": "Remote actions",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "button",
+            "anchor": null,
+            "relation": null
+          }
+        ]
+      }
+    },
+    "item-v3-unicode": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Fin"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "8f11e7d1523d014019309dd556e0d177adbe3813bee2524abcec56d4d389faa4",
+            "raw_range": [
+              0,
+              79
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "successor",
+            "scope": {
+              "name": "Voyage",
+              "role": "navigation"
+            },
+            "traversal": "children",
+            "role": "link",
+            "anchor": {
+              "name": "\u00c9lan \ud83d\ude80",
+              "role": "link"
+            },
+            "relation": "immediate"
+          }
+        ]
+      }
+    }
+  }
+}

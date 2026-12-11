@@ -1,0 +1,115 @@
+{
+  "source-query-intent-v5": {
+    "traversal-v1-sibling-membership": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output JSON object with operator only. User asks: \"List all buttons that are immediate children of Cobalt, in source order. Exclude descendants of groups.\" Need select operator. We need parse semantics. They want list all buttons that are immediate children of Cobalt, source order, exclude descendants of groups. This is enumeration of buttons? It asks list all buttons. Operator enumerate_buttons likely. Need consider \"immediate children of Cobalt\" and exclude descendants of groups. It's a structural query enumerating buttons. The operator set includes enumerate_buttons. Need return {\"operator\":\"enumerate_buttons\"}. Ensure no other keys. Final only JSON.\n</think>\n\n{\"operator\":\"enumerate_buttons\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 418,
+          "completion_tokens": 146,
+          "total_tokens": 564
+        }
+      },
+      "response_raw": "{\"answer\": \"Open; Close\", \"sources\": [\"item-0-242e92a09960bc6d\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 728,
+        "completion_tokens": 55,
+        "total_tokens": 783
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"enumerate_buttons\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"anchor\":null},\"source_items\":[\"item-0-242e92a09960bc6d\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "3fd31fd1c4f46161e1419e837373518090726c27b492f84bd4c49f5c7ade6ae1",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Open",
+            "Close"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "enumerate_buttons",
+        "question_sha256": "87ad665b487b96a4e90ddd1d9397831d9dd53e4ae1e4b685f40659c3f1dafa5f",
+        "selector_reply_sha256": "2c02e6ca84511b35933bbe280fa91d0f34cf4c2377c71e274fdedac03faf032b",
+        "binder_reply_sha256": "3fd31fd1c4f46161e1419e837373518090726c27b492f84bd4c49f5c7ade6ae1"
+      }
+    },
+    "traversal-v1-recursive-membership": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output JSON object with operator only. User asks: \"List all buttons within Cobalt in depth-first source order, including buttons inside nested groups.\" Need select operator. It asks list all buttons within Cobalt, depth-first source order, including nested groups. This is enumeration of buttons. Operator enumerate_buttons likely. Need ensure no other keys. Return {\"operator\":\"enumerate_buttons\"}.\n</think>\n\n{\"operator\":\"enumerate_buttons\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 416,
+          "completion_tokens": 94,
+          "total_tokens": 510
+        }
+      },
+      "response_raw": "{\"answer\": \"Open; Inspect; Close\", \"sources\": [\"item-0-c3c68ed9040bf24f\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 724,
+        "completion_tokens": 54,
+        "total_tokens": 778
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"enumerate_buttons\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"descendants\",\"anchor\":null},\"source_items\":[\"item-0-c3c68ed9040bf24f\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "f7c0524ab672c784aa695f547be9af0acd3ee6daf611805ab5008128e8f97d17",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "descendants",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Open",
+            "Inspect",
+            "Close"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "enumerate_buttons",
+        "question_sha256": "6926adb5cc731c4d1443901a1857aa3e4b5fc479e33e7c4ff51d5e5577d92814",
+        "selector_reply_sha256": "04a5d2ad23b29615e94dc80aac412b96862f54ede048607d0c629cfe79dd8d87",
+        "binder_reply_sha256": "f7c0524ab672c784aa695f547be9af0acd3ee6daf611805ab5008128e8f97d17"
+      }
+    }
+  }
+}

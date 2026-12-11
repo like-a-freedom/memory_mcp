@@ -21,6 +21,22 @@ requires the adapter to be registered in the upstream process before
 configuration is loaded, as well as a frozen dataset cohort, storage
 isolation, and the approved reader and judge configuration.
 
+To run the upstream harness directly, put its pinned checkout on `PYTHONPATH`
+and activate an environment with the upstream dependencies. The launcher
+verifies the checkout, registers `memory_type=memory_mcp`, and forwards all
+remaining arguments to `evaluation/harness.py`. Relative input paths resolve
+from the caller's working directory. The caller supplies the dataset files
+and verifies them against the registered dataset revision. To see the upstream options, run
+`bash evals/longmemeval_v2/run_pinned.sh --upstream --help`.
+
+The instrumented build and scoring entry points also verify the imported
+checkout against `pins.env` before opening the dataset and record the commit
+and imported source hashes in `upstream-identity.json`. The two-domain
+leaderboard package checks the fixed Qwen3.5-9B reader, GPT-5.2 judge and
+coverage for the selected tier. The Codex CLI agent workflow has its own
+operation and word limits. Its scores describe that workflow.
+[Pinned leaderboard validation](https://github.com/xiaowu0162/LongMemEval-V2/blob/ef67f10aacd9080c75aeb2dd527a0af25dc26f1b/leaderboard/README.md#step-1-build-one-operating-point)
+
 ## Backend interface
 
 The adapter implements the official memory backend interface:
@@ -64,8 +80,9 @@ The [November27–28 quality report](../../docs/evals/MEMORY_QUALITY_FOLLOWUP_20
 separates restored source sufficiency from reader performance. The frozen
 whole-item development capture is49/56 strict FAIL, despite56/56 source/proof
 binding. Its conditional full7 reader capture was not activated. The subsequent
-raw-only item contract removes redundant derived navigation; it has deterministic
-regression coverage but no new model qualification. These are local diagnostic
+raw-only item contract was measured once:41/56 strict,3 gains/11 losses against
+the previous49/56; it is rejected. Both captures have56/56 source/proof binding.
+These are local diagnostic
 results, not official LongMemEval-V2 aggregate scores.
 
 Replay saved grades with no model/server/product binary:
@@ -79,6 +96,26 @@ reinterpret old grades, alter frozen labels or authorize repeat-until-green.
 Research/model captures for this work run only on native local Apple Silicon;
 deterministic tests remain provider-neutral and portable.
 
+Native POSIX coordinators have an outer watchdog CLI:
+
+```sh
+python3 -B -m evals.longmemeval_v2.process_deadline --seconds 1800 \
+  --receipt /absolute/new-outer-terminal.json -- python3 /absolute/new-registered-coordinator.py
+```
+
+Validation, model loading, capture and normal cleanup must all be inside that
+command. Its owned runtime must inherit the process group: do not use
+`setsid`, `start_new_session=True` or a preexisting external server inside the
+supervised command. The watchdog kills that owned group on timeout and normal
+coordinator exit, reaps the child with at most5s cleanup grace, preserves nonzero
+exit codes and refuses to overwrite a receipt. It does not manage detached or
+external processes. Four synthetic lifecycle controls cover blocked validation,
+owned runtime release on deadline/normal exit and nonzero completion; no model
+is needed. This optional native POSIX adapter does not replace portable reader
+grading/tests. The archived28-Nov coordinator predates this watchdog and must
+not be used as a live launcher; a future candidate requires new registration
+and a coordinator satisfying this ownership contract.
+
 ## Limitations
 
 Do not copy an external leaderboard percentage into the release gate. Compare
@@ -89,6 +126,16 @@ LongMemEval-V2 subset is **not** the full benchmark.
 
 Python dependencies remain isolated from the Rust runtime. The adapter runs
 out-of-process and communicates via the public MCP/CLI surface.
+
+Run the adapter tests from this repository's root with the pinned upstream
+checkout and its Python dependencies available. Passing the test file paths
+preserves the package names required by relative imports. The native binary
+enables the six store and restore integration cases.
+
+```sh
+PYTHONPATH="$PWD:$upstream" LONGMEMEVAL_V2_RESTORE_SMOKE_BINARY="$binary" \
+  python -m unittest evals/longmemeval_v2/test_*.py
+```
 
 ## Verify the upstream query contract
 
@@ -138,6 +185,8 @@ disk space and copy throughput before official scoring. Snapshot isolation
 controls persisted read effects. Separately qualify the product clock and
 the complete input and scorer configuration. A successful no-hit read
 returns an empty list. A malformed or blank context item fails explicitly.
+A failed ingest stops before extraction. A read enters the successful query
+count and duration only after the entire result has passed validation.
 
 ## Small dataset preflight
 
@@ -328,11 +377,82 @@ errors or timeouts, partial rows and the full selection denominator. The
 `failures` field lists every observed stage failure for each affected case.
 If upstream scores a fallback, its row remains in the native count and the
 coverage calculation excludes it. If scoring aborts, the incomplete
-suffix remains unscored. When the aggregate exists the observer verifies
-its overall denominator and score from the native case rows. Treat
+suffix remains unscored. In coverage schema v2, `selected_cohort_aggregate_status`
+is `verified` only when every selected question has a numeric zero or one and
+the upstream count and mean agree with those rows. This single-domain runner
+leaves `official_metrics_status` at `unavailable`. Older v1 receipts used
+`emitted` to indicate the presence of the native aggregate file. Treat
 `prompt_rows.jsonl`, `per_question.jsonl`, and `reader_outputs.jsonl` as
 private benchmark artifacts. The observer incrementally writes
 `reader_outputs.jsonl` after each reader response so a later judge/scorer
 abort does not discard completed answers. It stores question IDs, prompt and
 memory-context digests, response status, raw reader answers and usage without
 copying prompts or memory contexts.
+
+
+### Experimental intent-bound reader qualification
+
+`source-query-intent-v9` is an opt-in experimental participant, not a qualified
+production reader. It registers two actual requests per case: source-free semantic
+selection and source binding, sharing a60s deadline. Selection uses a source-free
+JSON-schema enum of all58 operator/traversal alternatives; direct facts use the
+direct/null alternative. Traversal wire names explicitly distinguish ordinary
+shallow members,literal direct children and requested recursive depth-first order.
+The source adapter realizes semantic members from all matching delivered source
+representations; it cannot change the selected meaning or use expected answers.
+Malformed output is rejected rather than repaired.
+
+`reader_replay --output <retained-run>` verifies archived module/input identities
+and recomputes strict value,intent,source,proof,ordering,no-loss and complete request
+accounting gates without model calls,MLX,LM Studio or provider credentials. Old
+archives execute their own pinned protocol code. A12/19-case development pilot is
+never independent evidence of memory benefit. Only full68 unchanged strict/no-loss
+qualification admits frozen full-history evaluation. Failed candidates and startup
+failures remain retained with complete denominators; see dated result READMEs.
+
+Optional native captures require a working local Python environment with MLX;
+registration/model-bundle hashes and an outer process watchdog are mandatory.
+The present empirical scope is Apple Silicon only; portable deterministic tests
+and archived replay do not depend on that native adapter.
+
+
+### Factorized intent participant v11 (qualified on exposed full68)
+
+The source-free selector declares operation, target, skipping and traversal as
+independent fields; a target role cannot silently authorize skipping. All58
+semantic alternatives remain available in every request. Old compound selector
+payloads are rejected, canonical execution and strict grades are unchanged.
+Native validation is restricted to local Apple Silicon. The23-case preregistered
+pilot includes all4 v9 full68 regressions; passing it is necessary, insufficient
+for qualification. Full68 must preserve the original49 successes and both ordered
+controls, complete all136 actual request lifecycles, and satisfy every strict
+source/proof criterion. These exposed development sets do not establish general
+memory benefit or independently qualify C2. See the dated result folders for
+terminal evidence, including infrastructure failures before any inference.
+
+
+V10's retained pilot failed20/23; v11 operation-first pilot passed23/23 followed
+by full68 strict/source/proof68/68,all49old successes retained,136successful calls.
+This admits full-history evaluation but does not establish independent memory
+benefit. `presented_reader` adds an observed original-task presentation after the
+unchanged core reader,with a shared60s case deadline and separate exact request
+journals. Joint grades require both structured correctness and registered boxed/
+comma-list/English-number presentation; final wording cannot rescue a wrong query
+or turn UNKNOWN into an evidence-backed absence. The dedicated full7 registration
+and archived drivers live in results/2026-11-29-full-history-presented-v1.
+
+
+### Historical source-binding-only v12 candidate
+
+The historical v12 participant keeps v11 question-only semantic selection and emits only scope/anchor bindings for structural reads. Operation/traversal are injected from the actual recorded selector. The executor derives matching provenance rather than asking the model to select an evidence subset. Source-only observed-region descriptions separate whole-parent closure from visibly terminated local action runs. Incomplete repeated scopes cannot be excluded merely because the visible part lacks a discriminator.
+
+This candidate is not qualified by its portable tests. The previous v11 exposed full68 PASS and original-task full7 FAIL1/7 remain retained. V12 requires a newly frozen23case pilot, unchanged68 strict/no-loss qualification and separately observed full7 presentation. No remote inference or LM Studio service is used; portable tests and archive replay need neither model weights nor an inference provider.
+
+
+## Source-binding continuation —29 November 2026
+
+Question-only semantic selection is separate from source binding. Current v21 uses source-derived local region IDs, observation ancestry and operation-specific reference/cardinality guidance. Runtime resolves actual delivered scopes, checks every matching occurrence and preserves UNKNOWN for incomplete/conflicting evidence. It never repairs a choice from gold.
+
+Actual v21 pilot24/24 and full68/68 preserve all49prior successes. The original seven histories now yield value/source/proof/presentation7/7, extended semantic strict7/7, and original exact-query strict4/7 on identical outputs. Always report both strict criteria. Source-only extent alternatives change exact-query acceptance; original questions/value/proof labels and query alternatives are retained. All21full7calls succeeded. Compact JSON retains the complete region catalog and saves19.26% binder prompt tokens against v20 (91549→73917); total97396→79764tokens. Outer266.898→284.328s does not establish acceleration. Portable476tests/11skips and optimized62pass; no general speedup or independent memory benefit is claimed.
+
+See [qualification report and measured next actions](../../docs/evals/SOURCE_BINDING_QUALIFICATION_2026-11-29.md). This is an exposed source-navigation development diagnostic, not the official benchmark score. All rejected participants remain archived; no LM Studio service or remote inference was used.

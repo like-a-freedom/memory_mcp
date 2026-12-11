@@ -1,0 +1,38 @@
+{
+  "answer": "Marlin’s operating decision: **five reviewers are required for urgent migrations**. This is a `canonical_fact`, sourced from `marlin-operating-decision-2026-11-21` / `episode:5b037290cc9908968c04c28a`. Explain returned the full source window, which exactly reads “Decision: Marlin requires five reviewers for urgent migrations.” Quote verification was not performed (`quote_verified: false`).\n\nRecall was partial. Snapshot: `valid_at=2026-11-22T12:00:00Z`, `known_at=2099-11-28T18:00:00Z`, `known_revision=4`. Alias expansion and several other channels were omitted.",
+  "arm": "current",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 203,
+  "client_diagnostics": [],
+  "elapsed_seconds": 22.335760209010914,
+  "grade": {
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [],
+    "returned_snapshot_matches": true,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-203-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 67328,
+      "input_tokens": 80748,
+      "output_tokens": 379,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

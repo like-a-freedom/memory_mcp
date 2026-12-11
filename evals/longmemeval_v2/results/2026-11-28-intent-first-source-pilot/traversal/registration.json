@@ -1,0 +1,60 @@
+{
+  "schema": "memory-mcp-reader-protocol/v1",
+  "rows_path": "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/results/2026-11-28-intent-first-source-pilot/inputs/traversal/rows.jsonl",
+  "rows_sha256": "4cb47fa70ebd2fb0d3bc5851bc0c34663db81e67d4cd7818b763871fb1a65598",
+  "truth_path": "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/results/2026-11-28-intent-first-source-pilot/inputs/traversal/truth.json",
+  "truth_sha256": "cd6f4dc105e1718db1d3727b87cd470c00ef1a1a7b4e84c5bd8893a86a5786a4",
+  "model": "/Users/solovey/.cache/lm-studio/models/lmstudio-community/Qwen3.8-27B-MLX-4bit",
+  "endpoint": null,
+  "variants": [
+    "source-query-intent-v5"
+  ],
+  "sampling": {
+    "temperature": 0,
+    "max_completion_tokens": 256
+  },
+  "timeout_seconds": 60,
+  "max_retries": 0,
+  "capture_budget_seconds": 1800,
+  "repetitions": 1,
+  "order": "case-major then declared variant order; no repeat or best output selection",
+  "hypothesis": "reader protocol only, fixed evidence; no retrieval or general memory benefit claim",
+  "runner_sha256": "768da1be18193868f1976fe7268b152e517f2b0f0a0f48dc5de9218526d14f13",
+  "attempt_recorder_sha256": "bb024a3cf7fda3096b13e93d859aa4467700ec9b74abdad4701501e7c1bbbd59",
+  "generation_profile": "intent-first",
+  "phase_profiles": {
+    "selector": {
+      "max_completion_tokens": 1024,
+      "reasoning": true
+    },
+    "reader": {
+      "max_completion_tokens": 256,
+      "reasoning": false
+    }
+  },
+  "request_schedule": [
+    "selector:traversal-v1-sibling-membership:source-query-intent-v5:1:1",
+    "reader:traversal-v1-sibling-membership:source-query-intent-v5:1:1",
+    "selector:traversal-v1-recursive-membership:source-query-intent-v5:1:1",
+    "reader:traversal-v1-recursive-membership:source-query-intent-v5:1:1"
+  ],
+  "case_timeout_seconds": 60,
+  "intent_binding_sha256": "0f6f482c7c9510dd001c6262594d72638a9ec86c554af578dcaf80b62af1f8de",
+  "question_intent_sha256": "bfdbf8e8c942f5c12da7f599ce65927f41aaed526b9ade0c9a2fdfe95590377a",
+  "transport": "owned-stdio",
+  "navigation_operators_sha256": "31ab0105993b03c2fe46938a26d988608bf2c179df5acae6fc280a3ac6715d86",
+  "navigation_executor_sha256": "3b4a562075ed62fd267ad5ccdf9b64436c1fc53afbf53a96a4c0adb34f7b5b33",
+  "navigation_workflow_sha256": "88f5a3e1f4d79487ed98664698859355ac7cab4c31e91d9318e67c500d390341",
+  "source_reference_sha256": "dc16dd781b804025f664f32dc16553fee8d765230ec8767fc145322ba9c617e3",
+  "answer_matcher_sha256": "a9d638e3b6763c9395905d893c42cf894db8f75fb8f8ffc89c7a1ae73f029223",
+  "variant_treatments": {
+    "source-query-intent-v5": [
+      "model_selected_query",
+      "source_only_navigation_execution",
+      "whole_item_response_contract",
+      "source_identity",
+      "reviewed_support_coverage"
+    ]
+  },
+  "item_reference_catalog_sha256": "77d18d5f2834280173f6798495923242288b9e7689e745406433b1a927b1de7d"
+}

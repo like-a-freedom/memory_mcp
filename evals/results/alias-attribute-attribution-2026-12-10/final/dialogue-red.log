@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.78s
+     Running tests/conversation_neighborhood.rs (target/debug/build/memory_mcp/cf105525f5c0af6a/out/conversation_neighborhood-cf105525f5c0af6a)
+
+running 1 test
+test named_subject_source_question_recovers_its_adjacent_answer ... FAILED
+
+failures:
+
+---- named_subject_source_question_recovers_its_adjacent_answer stdout ----
+
+thread 'named_subject_source_question_recovers_its_adjacent_answer' (25159158) panicked at crates/memory-mcp/tests/conversation_neighborhood.rs:194:5:
+the named-subject source question should retain its adjacent answer: []
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    named_subject_source_question_recovers_its_adjacent_answer
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 35 filtered out; finished in 0.46s
+
+error: test failed, to rerun pass `-p memory_mcp --test conversation_neighborhood`

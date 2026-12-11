@@ -1,0 +1,170 @@
+[
+  {
+    "arguments": {
+      "aliases": [
+        "Transit 82"
+      ],
+      "canonical_name": "Elena Vale",
+      "entity_type": "person"
+    },
+    "operation": "resolve",
+    "response": {
+      "guidance": "Use this entity_id when linking facts or relationships.",
+      "result": "entity:a6959fd49e8fbeed1f4a9812",
+      "status": "success"
+    }
+  },
+  {
+    "extract": {
+      "guidance": "episode-only: the content was stored but no durable facts were extracted. To capture recallable facts, ingest a structured summary — markdown headings such as `## Decisions`, `## Facts` or `## Pending items` with bullet items, or `Decision: …` / `Fact: …` lines. Alternatively open the `ingestion_review` app and approve a draft note.",
+      "result": {
+        "entities": [
+          {
+            "canonical_name": "Elena Vale",
+            "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+            "type": "person"
+          },
+          {
+            "canonical_name": "Rust",
+            "entity_id": "entity:a66574c93b16094876a3ebe9",
+            "type": "technology"
+          }
+        ],
+        "episode_id": "episode:1bab4310d5610c6f3c903521",
+        "fact_evidence_omitted": false,
+        "facts": [],
+        "links": [
+          {
+            "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+            "episode_id": "episode:1bab4310d5610c6f3c903521"
+          },
+          {
+            "entity_id": "entity:a66574c93b16094876a3ebe9",
+            "episode_id": "episode:1bab4310d5610c6f3c903521"
+          }
+        ],
+        "reconciliation": {
+          "active_relations": 0,
+          "claims_projected": 0,
+          "reason_codes": [],
+          "status": "complete"
+        },
+        "warnings": []
+      },
+      "status": "success"
+    },
+    "ingest": {
+      "guidance": "Call extract next to derive entities and facts. Pass the episode_id you just received back exactly as it appears, including the 'episode:' prefix — do not strip or re-add it.",
+      "result": "episode:1bab4310d5610c6f3c903521",
+      "status": "success"
+    },
+    "source": {
+      "content": "Elena Vale uses Rust.",
+      "source_id": "elena-language-2026-11-29",
+      "source_type": "document",
+      "t_ref": "2026-11-21T10:30:00Z"
+    }
+  },
+  {
+    "extract": {
+      "guidance": "episode-only: the content was stored but no durable facts were extracted. To capture recallable facts, ingest a structured summary — markdown headings such as `## Decisions`, `## Facts` or `## Pending items` with bullet items, or `Decision: …` / `Fact: …` lines. Alternatively open the `ingestion_review` app and approve a draft note.",
+      "result": {
+        "entities": [
+          {
+            "canonical_name": "Elena Vale",
+            "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+            "type": "person"
+          },
+          {
+            "canonical_name": "Oslo",
+            "entity_id": "entity:8f5cfa42d76e746e870b6a68",
+            "type": "location"
+          }
+        ],
+        "episode_id": "episode:0e774fed795862ce911182db",
+        "fact_evidence_omitted": false,
+        "facts": [],
+        "links": [
+          {
+            "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+            "episode_id": "episode:0e774fed795862ce911182db"
+          },
+          {
+            "entity_id": "entity:8f5cfa42d76e746e870b6a68",
+            "episode_id": "episode:0e774fed795862ce911182db"
+          }
+        ],
+        "reconciliation": {
+          "active_relations": 0,
+          "claims_projected": 0,
+          "reason_codes": [],
+          "status": "complete"
+        },
+        "warnings": []
+      },
+      "status": "success"
+    },
+    "ingest": {
+      "guidance": "Call extract next to derive entities and facts. Pass the episode_id you just received back exactly as it appears, including the 'episode:' prefix — do not strip or re-add it.",
+      "result": "episode:0e774fed795862ce911182db",
+      "status": "success"
+    },
+    "source": {
+      "content": "Elena Vale lives in Oslo.",
+      "source_id": "elena-city-2026-11-29",
+      "source_type": "document",
+      "t_ref": "2026-11-21T10:30:00Z"
+    }
+  },
+  {
+    "extract": {
+      "guidance": "episode-only: the content was stored but no durable facts were extracted. To capture recallable facts, ingest a structured summary — markdown headings such as `## Decisions`, `## Facts` or `## Pending items` with bullet items, or `Decision: …` / `Fact: …` lines. Alternatively open the `ingestion_review` app and approve a draft note.",
+      "result": {
+        "entities": [
+          {
+            "canonical_name": "Bruno Lake",
+            "entity_id": "entity:774f71f47aef4401be5c852b",
+            "type": "person"
+          },
+          {
+            "canonical_name": "Paris",
+            "entity_id": "entity:83f64eff8d71b0e4d8e4b51e",
+            "type": "location"
+          }
+        ],
+        "episode_id": "episode:5952f152ed94980976ed6714",
+        "fact_evidence_omitted": false,
+        "facts": [],
+        "links": [
+          {
+            "entity_id": "entity:774f71f47aef4401be5c852b",
+            "episode_id": "episode:5952f152ed94980976ed6714"
+          },
+          {
+            "entity_id": "entity:83f64eff8d71b0e4d8e4b51e",
+            "episode_id": "episode:5952f152ed94980976ed6714"
+          }
+        ],
+        "reconciliation": {
+          "active_relations": 0,
+          "claims_projected": 0,
+          "reason_codes": [],
+          "status": "complete"
+        },
+        "warnings": []
+      },
+      "status": "success"
+    },
+    "ingest": {
+      "guidance": "Call extract next to derive entities and facts. Pass the episode_id you just received back exactly as it appears, including the 'episode:' prefix — do not strip or re-add it.",
+      "result": "episode:5952f152ed94980976ed6714",
+      "status": "success"
+    },
+    "source": {
+      "content": "Bruno Lake lives in Paris.",
+      "source_id": "other-city-2026-11-29",
+      "source_type": "document",
+      "t_ref": "2026-11-21T10:30:00Z"
+    }
+  }
+]

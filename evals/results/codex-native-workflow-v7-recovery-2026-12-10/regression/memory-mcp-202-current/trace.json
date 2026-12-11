@@ -1,0 +1,142 @@
+[
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__assemble_context",
+      "arguments": {
+        "query": "Kestrel",
+        "compact": false
+      }
+    },
+    "response": {
+      "guidance": "To inspect sources, pass explain a JSON array string with source_episode and fact_id from each selected item.",
+      "has_more": false,
+      "result": [
+        {
+          "confidence": 0.68,
+          "content": "Kestrel publishes service notes every Tuesday.",
+          "fact_id": "fact:b5c55d373f1f46e7bc5b8147",
+          "grounding": 0.75,
+          "provenance": {
+            "extraction_strategy": "structured_summary_line",
+            "ingestion_method": "extraction",
+            "matched_query_terms": [
+              "kestrel"
+            ],
+            "retrieval_admission": {
+              "basis": "entity",
+              "community": null,
+              "explicit_date_admitted": false,
+              "graph_anchor_origin": null,
+              "hop_count": null,
+              "matched_content_terms": [
+                "kestrel"
+              ],
+              "matched_index_key_terms": [
+                "kestrel"
+              ],
+              "matched_references": [],
+              "policy_version": "retrieval-admission-v1",
+              "repeated_topic": null,
+              "resolved_entity_ids": [
+                "entity:ea1503563ab71c4b7f58d989"
+              ],
+              "semantic_similarity": null
+            },
+            "source_episode_id": "episode:eb77de0ca32b818c148f9043",
+            "source_id": "kestrel-operating-decision-2026-11-21",
+            "source_type": "conversation"
+          },
+          "quote": "Kestrel publishes service notes every Tuesday.",
+          "rationale": "tier=direct fts=2.25 access_count=0 confidence=0.68 relevance=0.05 grounding=0.75 alignment=1.07 semantic=disabled matched lexical query=\"Kestrel\" and active at 2026-12-10",
+          "relevance": 0.05,
+          "retrieval_evidence": {
+            "admission_basis": "entity",
+            "policy_version": "retrieval-admission-v1"
+          },
+          "retrieval_tier": "direct",
+          "semantic_available": false,
+          "source_episode": "episode:eb77de0ca32b818c148f9043"
+        }
+      ],
+      "status": "success",
+      "total_count": 1
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__explain",
+      "arguments": {
+        "context_items": "[{\"source_episode\":\"episode:eb77de0ca32b818c148f9043\",\"fact_id\":\"fact:b5c55d373f1f46e7bc5b8147\"}]",
+        "compact": false
+      }
+    },
+    "response": {
+      "guidance": "Cite the value, source ID, episode and provenance.evidence_kind. A complete citation window covers the original source. Check quote_verified separately.",
+      "has_more": false,
+      "result": [
+        {
+          "all_sources": [
+            {
+              "episode_id": "episode:eb77de0ca32b818c148f9043",
+              "episode_t_ref": "2026-11-21T10:30:00+00:00",
+              "relationship": "direct"
+            }
+          ],
+          "citation_context": "Decision: Kestrel publishes service notes every Tuesday.",
+          "citation_context_covers_entire_source": true,
+          "citation_context_exact": true,
+          "citation_context_mode": "source_window",
+          "citation_context_scalars_returned": 56,
+          "citation_context_scalars_total": 56,
+          "citation_context_start_offset": 0,
+          "content": "",
+          "content_truncated": false,
+          "decayed_confidence": 0.65,
+          "fact_age_days": 18,
+          "fact_id": "fact:b5c55d373f1f46e7bc5b8147",
+          "graph_insights": {
+            "hub_entities": [
+              {
+                "canonical_name": "Kestrel",
+                "degree": 2,
+                "entity_id": "entity:ea1503563ab71c4b7f58d989"
+              },
+              {
+                "canonical_name": "Tuesday",
+                "degree": 2,
+                "entity_id": "entity:e596264314734209645ad6f8"
+              }
+            ],
+            "surprising_connections": []
+          },
+          "ingestion_method": "extraction",
+          "partial_reasons": [],
+          "provenance": {
+            "evidence_kind": "canonical_fact",
+            "extraction_strategy": "structured_summary_line",
+            "ingestion_method": "extraction",
+            "source_episode": "episode:eb77de0ca32b818c148f9043",
+            "source_id": "kestrel-operating-decision-2026-11-21",
+            "source_type": "conversation"
+          },
+          "provenance_next_offset": null,
+          "provenance_total_count": 1,
+          "quote": "",
+          "quote_anchored": false,
+          "quote_complete": false,
+          "quote_contained_in_window": false,
+          "quote_returned": false,
+          "quote_supplied": false,
+          "quote_verified": false,
+          "source_episode": "episode:eb77de0ca32b818c148f9043",
+          "t_ingested": "2026-12-10T06:50:04.510232Z",
+          "t_ref": "2026-11-21T10:30:00Z"
+        }
+      ],
+      "status": "success",
+      "total_count": 1
+    }
+  }
+]

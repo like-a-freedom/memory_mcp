@@ -1,0 +1,14 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+   Compiling eval-harness v0.1.0 (/Users/solovey/Documents/dev/memory_mcp/crates/eval-harness)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.46s
+     Running tests/deterministic_quality_gate.rs (target/debug/build/eval-harness/59d301d5944e48d8/out/deterministic_quality_gate-59d301d5944e48d8)
+
+running 1 test
+test candidate_meets_frozen_deterministic_memory_quality_gate has been running for over 60 seconds
+no_regressions=true all_cases_pass=true current_failures=0 regressions=0
+test candidate_meets_frozen_deterministic_memory_quality_gate ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 95.68s
+
+     Skipped collecting 387 superseded object files, 8.0MiB in target/debug: Cargo is using it

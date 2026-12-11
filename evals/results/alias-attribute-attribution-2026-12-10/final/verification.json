@@ -1,0 +1,130 @@
+{
+  "binary_sha256": "c65ea86f1b54a67e04bb8d2506696cf4b0ab5298a5208fa08e1f51fb7a4cc78c",
+  "cli_query_checks": {
+    "separate": {
+      "Observer 47": true,
+      "Mara Hale solar power": true,
+      "Observer 47 solar power": true,
+      "Observer 47 battery capacity": true,
+      "Mara Hale battery capacity": true,
+      "observer 47 solar power": true,
+      "mara hale battery capacity": true
+    },
+    "shared": {
+      "Observer 47 solar power": true,
+      "Observer 47 battery capacity": true
+    },
+    "continuation": {
+      "Observer 47 solar power": true
+    },
+    "mention": {
+      "Observer 47 battery capacity": true
+    },
+    "joint": {
+      "Observer 47 solar power": true
+    }
+  },
+  "source_delivery": {
+    "passed": 24,
+    "foreign": 0,
+    "invalid": 0,
+    "report": "intended-profile/score.json"
+  },
+  "temporal_recall": {
+    "counts": {
+      "failed": 0,
+      "invalid": 0,
+      "passed": 8,
+      "unobserved": 0
+    },
+    "report": "temporal/current-regression.json"
+  },
+  "source_authority": {
+    "passed": 4,
+    "report": "authority/run.json"
+  },
+  "cargo_test": {
+    "memory-tests": {
+      "passed": 2906,
+      "failed": 0,
+      "ignored": 51
+    },
+    "eval-harness-tests": {
+      "passed": 1020,
+      "failed": 0,
+      "ignored": 28
+    }
+  },
+  "workspace_clippy": "passed",
+  "cargo_fmt_check": "passed",
+  "git_diff_check": "passed",
+  "native_codex": {
+    "binary_sha256": "7b8ca18c7ae27a3444b22cd72e0ac8dc89170c4c31c3c8bedf1ffc69fbc767bf",
+    "model": "gpt-6-luna",
+    "counts": {
+      "regression": {
+        "previous": {
+          "scheduled": 6,
+          "delivered": 6,
+          "semantic_pass": 6,
+          "full_pass": 5
+        },
+        "current": {
+          "scheduled": 6,
+          "delivered": 6,
+          "semantic_pass": 6,
+          "full_pass": 6
+        }
+      },
+      "fresh": {
+        "previous": {
+          "scheduled": 6,
+          "delivered": 6,
+          "semantic_pass": 4,
+          "full_pass": 3
+        },
+        "current": {
+          "scheduled": 6,
+          "delivered": 6,
+          "semantic_pass": 5,
+          "full_pass": 2
+        }
+      }
+    },
+    "report": "../../codex-native-workflow-v7-recovery-2026-12-10/primary-review.json",
+    "verdict": "FAIL",
+    "review_sha256": "1453760f34daf9284fe5f0a5115f6bbde144453e75453850e0f4cb748a6da81d"
+  },
+  "official_longmemeval_v2_score": null,
+  "longmemeval_v2_adapter": {
+    "passed": 489,
+    "skipped": 0,
+    "native_restore_cases": 6,
+    "report": "longmemeval-adapter.log"
+  },
+  "upstream_query_privacy": {
+    "passed": 7,
+    "report": "upstream-query-privacy.log"
+  },
+  "historical_store": {
+    "prior_extraction_read_without_reprocessing": true,
+    "report": "historical-store.json"
+  },
+  "source_recall_rust_cases_in_eval_harness": 37,
+  "observed_codex_query_replay": {
+    "calls": 4,
+    "identical_sources_and_status": true,
+    "new_reader_calls": 0,
+    "report": "observed-query-replay.json"
+  },
+  "source-grader": {
+    "passed": 11,
+    "report": "source-grader.log"
+  },
+  "workflow-tests": {
+    "passed": 192,
+    "report": "workflow-tests.log"
+  },
+  "subject_profile_cases_in_memory_mcp": 5,
+  "conversation_neighborhood_cases_in_memory_mcp": 36
+}

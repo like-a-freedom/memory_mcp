@@ -1,0 +1,20 @@
+{
+  "shared40": {
+    "rows_sha256": "97c8e2d39a7b032072671f7cfda616667231a9b5923d6cafa14d60a86b4ee039",
+    "original_truth_sha256": "550625493c99472429ffd724690664eb24795df85621374336664e590afd732f",
+    "all_original_truth_fields_equal": true,
+    "additional_field": "navigation_intent"
+  },
+  "fresh16": {
+    "rows_sha256": "d7e63b89557e98d8135ccc87185bb6d15fadd5ae05a2ab18989341c957ea25c9",
+    "original_truth_sha256": "a66442eca94fb94349e0544fa4dfd3e2ae0c4d0d1919d2af67c155efffe84cb4",
+    "all_original_truth_fields_equal": true,
+    "additional_field": "navigation_intent"
+  },
+  "traversal12": {
+    "rows_sha256": "bbe25b84482ec82884baee933e4b1df72ba9de92710cde39160156d76e5382dd",
+    "original_truth_sha256": "086a97aa1745e4d9150b8e7881fad57845cce94d3fce6846557e6bdf0bfc061b",
+    "all_original_truth_fields_equal": true,
+    "additional_field": "navigation_intent"
+  }
+}

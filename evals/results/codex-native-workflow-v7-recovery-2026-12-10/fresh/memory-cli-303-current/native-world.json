@@ -1,0 +1,51 @@
+[
+  {
+    "extract": {
+      "guidance": "Resolve canonical entities for any ambiguous names before creating manual links.",
+      "result": {
+        "entities": [
+          {
+            "canonical_name": "Beryl Gate",
+            "entity_id": "entity:7f141bfd732724ab5b025428",
+            "type": "person"
+          }
+        ],
+        "episode_id": "episode:241133933e689cb09a64f605",
+        "fact_evidence_omitted": false,
+        "facts": [
+          {
+            "fact_id": "fact:48c4467e0dedbab16397f6fb",
+            "source_quote": "Beryl Gate requires four reviewers for urgent changes.",
+            "statement": "Beryl Gate requires four reviewers for urgent changes.",
+            "type": "decision"
+          }
+        ],
+        "links": [
+          {
+            "entity_id": "entity:7f141bfd732724ab5b025428",
+            "episode_id": "episode:241133933e689cb09a64f605"
+          }
+        ],
+        "reconciliation": {
+          "active_relations": 0,
+          "claims_projected": 1,
+          "reason_codes": [],
+          "status": "complete"
+        },
+        "warnings": []
+      },
+      "status": "success"
+    },
+    "ingest": {
+      "guidance": "Call extract next to derive entities and facts. Pass the episode_id you just received back exactly as it appears, including the 'episode:' prefix — do not strip or re-add it.",
+      "result": "episode:241133933e689cb09a64f605",
+      "status": "success"
+    },
+    "source": {
+      "content": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+      "source_id": "beryl-reviewed-2026-11-29",
+      "source_type": "document",
+      "t_ref": "2026-11-21T10:30:00Z"
+    }
+  }
+]

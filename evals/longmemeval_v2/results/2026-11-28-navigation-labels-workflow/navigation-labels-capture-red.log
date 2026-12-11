@@ -1,0 +1,20 @@
+E.
+======================================================================
+ERROR: test_capture_executes_typed_labels_and_retains_the_original_reply (evals.longmemeval_v2.test_navigation_labels.NavigationLabelsCaptureTests.test_capture_executes_typed_labels_and_retains_the_original_reply)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/asyncio/runners.py", line 128, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/asyncio/base_events.py", line 724, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/test_navigation_labels.py", line 66, in test_capture_executes_typed_labels_and_retains_the_original_reply
+    self.assertEqual(output['model_response_raw'], replies[0])
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'model_response_raw'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.019s
+
+FAILED (errors=1)

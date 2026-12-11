@@ -1,0 +1,8 @@
+{
+  "outcome": "not_started",
+  "elapsed_seconds": 7.665462374978233,
+  "scheduled": 56,
+  "owned_runtime_stopped": true,
+  "returncode": 1,
+  "missing_outputs": "fail in fixed denominator; no retry"
+}

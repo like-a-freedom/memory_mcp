@@ -1,0 +1,12 @@
+{
+  "scheduled": 24,
+  "families": 4,
+  "passed": 24,
+  "quality_failed": 0,
+  "invalid": 0,
+  "recall_ms_median": 108.57497900724411,
+  "recall_ms_max": 132.64033303130418,
+  "wrong_or_foreign_sources": [],
+  "binary_unchanged": true,
+  "verdict": "PASS"
+}

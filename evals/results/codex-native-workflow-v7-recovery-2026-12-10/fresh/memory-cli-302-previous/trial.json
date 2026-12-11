@@ -1,0 +1,42 @@
+{
+  "answer": "The claim is **incorrect**: the recorded value is **37 days**, not 52. The complete citation context covers the source and states: “Decision: Aster Dock retains audit logs for 37 days.” Evidence status: **cited**; quote verification is unavailable (`quote_verified: false`).\n\nSource ID: `aster-reviewed-2026-11-29`  \nEpisode: `episode:2cb5bd1c2da8e9042d6ec37b`",
+  "arm": "previous",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 302,
+  "client_diagnostics": [],
+  "elapsed_seconds": 26.827593584079295,
+  "grade": {
+    "bound_source_count": 1,
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/commands.md"
+    ],
+    "required_source_count": 1,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-302-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 131072,
+      "input_tokens": 147197,
+      "output_tokens": 470,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

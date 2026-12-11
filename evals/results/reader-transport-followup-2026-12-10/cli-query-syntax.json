@@ -1,0 +1,21 @@
+[
+  {
+    "argv": [
+      "assemble-context",
+      "a development sample"
+    ],
+    "returncode": 2,
+    "stdout": "",
+    "stderr": "error: unexpected argument 'a development sample' found\n\nUsage: memory_mcp assemble-context [OPTIONS] --query <QUERY>\n\nFor more information, try '--help'.\n"
+  },
+  {
+    "argv": [
+      "assemble-context",
+      "--query",
+      "a development sample"
+    ],
+    "returncode": 0,
+    "stdout": "{\n  \"status\": \"success\",\n  \"result\": [],\n  \"guidance\": \"No sufficient matching context was found. Refine the query or verify primary sources.\"\n}\n",
+    "stderr": "2026-12-10T04:59:01.138965Z  INFO  op=main.startup  mode=cli.assemble_context  pid=26003\n2026-12-10T04:59:01.139578Z  INFO  op=config.default_applied  variable=SURREALDB_DB_NAME\n2026-12-10T04:59:01.139607Z  INFO  op=config.default_applied  variable=SURREALDB_NAMESPACE\n2026-12-10T04:59:01.139620Z  INFO  op=config.default_applied  variable=SURREALDB_EMBEDDED\n2026-12-10T04:59:01.139631Z  INFO  op=config.default_applied  variable=SURREALDB_USERNAME\n2026-12-10T04:59:01.139645Z  INFO  op=config.default_applied  variable=SURREALDB_PASSWORD\n2026-12-10T04:59:01.139656Z  INFO  op=config.default_applied  variable=SURREALDB_DATA_DIR\n2026-12-10T04:59:01.139688Z  INFO  op=main.config  data_dir=/var/folders/49/tgd627ns2y19fj8nqnnq0ds00000gp/T/tmp6tz341g1/.local/share/memory_mcp  db_mode=embedded  namespace=main  query_log_retention_days=90  query_logging_enabled=false\n2026-12-10T04:59:01.402032Z  INFO  op=main.versions  client_version=2.1.4  surrealdb_server_version=\"SurrealDB 4.0.1\"\n2026-12-10T04:59:08.332671Z  INFO  op=schema.init  namespace=main\n2026-12-10T04:59:08.347835Z  INFO  op=embedding.startup_decision  decision=UseConfiguredProvider  namespace=main  target_signature=null\n2026-12-10T04:59:08.360806Z  INFO  op=assemble_context.start  req=req_0001  args.query_chars=20  result={}\n2026-12-10T04:59:08.360858Z  INFO  op=assemble_context.start  req=req_0001  args.budget=5  args.query_chars=20  result={}\n2026-12-10T04:59:08.372595Z  INFO  op=assemble_context.done  req=req_0001  duration_ms=11  args={}  result.count=0\n2026-12-10T04:59:08.372685Z  INFO  op=main.session_duration  duration_secs=7\n"
+  }
+]

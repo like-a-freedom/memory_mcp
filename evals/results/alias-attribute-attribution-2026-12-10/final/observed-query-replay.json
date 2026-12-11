@@ -1,0 +1,60 @@
+{
+  "binary_sha256": "c65ea86f1b54a67e04bb8d2506696cf4b0ab5298a5208fa08e1f51fb7a4cc78c",
+  "new_reader_calls": 0,
+  "queries": [
+    {
+      "arm": "previous",
+      "arguments": {
+        "query": "Transit 82 recorded programming language and home city, with original source IDs and episodes",
+        "compact": false,
+        "budget": 10
+      },
+      "original_status": "success",
+      "original_sources": [],
+      "status": "success",
+      "sources": []
+    },
+    {
+      "arm": "previous",
+      "arguments": {
+        "query": "Transit 82 programming language",
+        "compact": false,
+        "budget": 10
+      },
+      "original_status": "success",
+      "original_sources": [],
+      "status": "success",
+      "sources": []
+    },
+    {
+      "arm": "current",
+      "arguments": {
+        "query": "Transit 82",
+        "compact": false,
+        "budget": 10
+      },
+      "original_status": "success",
+      "original_sources": [
+        "elena-city-2026-11-29",
+        "elena-language-2026-11-29"
+      ],
+      "status": "success",
+      "sources": [
+        "elena-city-2026-11-29",
+        "elena-language-2026-11-29"
+      ]
+    },
+    {
+      "arm": "current",
+      "arguments": {
+        "query": "Transit 82 programming language",
+        "compact": false,
+        "budget": 10
+      },
+      "original_status": "success",
+      "original_sources": [],
+      "status": "success",
+      "sources": []
+    }
+  ]
+}

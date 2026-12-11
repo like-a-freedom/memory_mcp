@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 201, in _run_module_as_main
+  File "<frozen runpy>", line 87, in _run_code
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/mlx_reader_worker.py", line 77, in <module>
+    main()
+    ~~~~^^
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/mlx_reader_worker.py", line 50, in main
+    from mlx_lm import load, stream_generate
+  File "/private/tmp/memory-mcp-lme-postb5-venv/lib/python3.15/site-packages/mlx_lm/__init__.py", line 9, in <module>
+    from .convert import convert
+  File "/private/tmp/memory-mcp-lme-postb5-venv/lib/python3.15/site-packages/mlx_lm/convert.py", line 7, in <module>
+    import mlx.core as mx
+ImportError: [metal::load_device] No Metal device available. This typically occurs in headless, sandboxed, or virtualized macOS sessions where the GPU is not accessible.

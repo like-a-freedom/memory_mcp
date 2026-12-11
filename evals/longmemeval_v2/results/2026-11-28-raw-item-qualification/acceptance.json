@@ -1,0 +1,20 @@
+{
+  "schema": "raw-item-development-acceptance/v1",
+  "registrations": {
+    "shared40": "93997f80e9155015b5b6fcd775d876ed6a26ad336e491190fecac029fd12a70a",
+    "fresh16": "7af4298aab124f522c293fd8df4e689e95abc2e40505427697b851caec3b272b"
+  },
+  "scheduled": 56,
+  "global_budget_seconds": 1800,
+  "all_strict_required": 56,
+  "no_loss_against_previous_correct": true,
+  "previous_reports": {
+    "shared40": "ec4cd0a2f66640872d77ef982c79ab042efbf2081f03a26adbbfcaf293bf484e",
+    "fresh16": "eacd134141ddf62068b41613d7cfa0e4102224d0c3406309253e71afaa4d0eac"
+  },
+  "max_retries": 0,
+  "scope": "one raw-only delivery development comparison, fixed exposed sources and old gold, not independent benefit",
+  "latency_scope": "descriptive; native retrieval may overlap, no isolated latency claim",
+  "ambiguous_old_case": "graph-opaque-repeat retains original UNKNOWN label and score; scope ambiguity is not claimed as a proven memory defect",
+  "full_history_activation": "only after strict56/56 with no lost pass; otherwise zero new full-history calls"
+}

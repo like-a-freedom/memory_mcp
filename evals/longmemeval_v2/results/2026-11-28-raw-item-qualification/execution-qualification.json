@@ -1,0 +1,17 @@
+{
+  "schema": "raw-reader-execution-qualification/v1",
+  "capture_semantic_gate": "FAIL41/56",
+  "hard_whole_process_watchdog": "NOT_IMPLEMENTED_IN_ARCHIVED_COORDINATOR",
+  "budget_enforcement": "cooperative capture deadline; synchronous hash/startup lack outer watchdog",
+  "observed_startup_through_cleanup_seconds": 221.52123925002525,
+  "owned_runtime_stopped": true,
+  "runtime_launches": 2,
+  "startup_failures": 1,
+  "task_requests_in_failed_startup": 0,
+  "reader_requests": 56,
+  "reader_request_faults": 0,
+  "future_activation": "current raw candidate remains FAIL. New candidates require a newly registered coordinator with inherited owned process group under the outer watchdog; archived coordinator is not approved.",
+  "review_fix_receipt": "evals/results/entity-contextual-backend-2026-11-28/review-fix-verification.json",
+  "future_watchdog_implementation": "evals/longmemeval_v2/process_deadline.py",
+  "future_watchdog_controls": "4 pass;98 affected reader/transport/lifecycle controls pass; no model/server required"
+}

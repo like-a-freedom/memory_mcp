@@ -1,0 +1,47 @@
+{
+  "schema": "native-preparation-refresh/v1",
+  "old_active_sha256": "37bf27d49d2070ccb464a3b80e9abc53d64d3c681f68994973383cdf06baa458",
+  "case_definitions_sha256": "fdf4dd889930335841b0091ff9fe8612ee31edc4aeb7b89a65106bc804e4a1e0",
+  "cases": 37,
+  "facts": 927,
+  "exact_case_fact_multisets_unchanged": true,
+  "metadata_changes": {
+    "extractor_fingerprint": [
+      "anno|identity-admission=v3",
+      "anno|identity-admission=v4"
+    ]
+  },
+  "inventory_sha256": "25fbe4d015e0f986c09741798e0933ba3587f095f2e37c92d42031d7bf506c74",
+  "source_sha256": "e9fe9d7f35281572730e722dbb22daba8ade19b6cb9f6a4f2c9f4f83f47d110c",
+  "source_preparation_command": {
+    "exit_code": 0,
+    "elapsed_seconds": 134.4182973339921,
+    "command": [
+      "cargo",
+      "run",
+      "-p",
+      "eval-harness",
+      "--bin",
+      "memory-eval",
+      "--locked",
+      "--",
+      "prepare-retrieval-quality",
+      "--sources",
+      "evals/corpora/retrieval-quality-v1/sources.json",
+      "--output",
+      "/Users/solovey/Documents/dev/memory_mcp/evals/results/entity-quantity-admission-2026-11-28/native-preparation-v4.json"
+    ],
+    "model_env": {
+      "EMBEDDINGS_ENABLED": "true",
+      "EMBEDDINGS_PROVIDER": "local-candle",
+      "EMBEDDINGS_MODEL": "intfloat/multilingual-e5-small",
+      "EMBEDDINGS_MODEL_DIR": "/Users/solovey/Documents/dev/memory_mcp/target/eval-models/intfloat--multilingual-e5-small/614241f622f53c4eeff9890bdc4f31cfecc418b3",
+      "RETRIEVAL_RERANKER_MODEL_DIR": "/Users/solovey/Documents/dev/memory_mcp/target/eval-models/cross-encoder--mmarco-mMiniLMv2-L12-H384-v1/1427fd652930e4ba29e8149678df786c240d8825",
+      "RETRIEVAL_RERANKER_ADMISSION_FLOOR": "0",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence"
+    },
+    "whole_process_limit_seconds": 600
+  },
+  "accuracy_claim": null,
+  "new_active_sha256": "4d55ec0b08c01331de6b6a97d07978b0ef1ad95ed854fd9ca2fe0f6896f8bc8b"
+}

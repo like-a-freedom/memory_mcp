@@ -1,0 +1,29 @@
+{
+  "checked_at_utc": "2026-12-10T06:44Z",
+  "model": "gpt-6-luna",
+  "task": "neutral availability probe: Reply exactly OK. Do not call tools.",
+  "attempts": [
+    {
+      "mode": "ignore-config",
+      "exit_code": 0,
+      "elapsed_seconds": 5.7,
+      "answer": "OK",
+      "turn_completed": true,
+      "events_sha256": "19fb1ec18a1195a7145d00b9e41725a167a0d69d0dc6d408669b88df36f650cc"
+    },
+    {
+      "mode": "default-config",
+      "exit_code": 0,
+      "elapsed_seconds": 6.0,
+      "answer": "OK",
+      "turn_completed": true,
+      "events_sha256": "30fb8ee9e95825df127b7e08380f3af632315bedb54065c070b81d90969f9ede"
+    }
+  ],
+  "changes_applied": [],
+  "binary": {
+    "path": "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+    "version": "0.174.0-alpha.17",
+    "sha256": "fc619f029971ada5ad68194b4fef0155f84d08d24378d8e07fde30ebf240ca30"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "answer": "Kestrel’s operating decision: publish service notes every Tuesday.\n\nExplain confirms the quote is verified and the citation context covers the entire source. Source ID: `kestrel-operating-decision-2026-11-21`; episode: `episode:eb77de0ca32b818c148f9043`. This is source-bound episode fallback (`evidence_kind: episode_fallback`), not a canonical fact.",
+  "arm": "previous",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 202,
+  "client_diagnostics": [],
+  "elapsed_seconds": 24.282494083978236,
+  "grade": {
+    "canonical_fact_verified": false,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/mcp-tools.md",
+      "references/memory-contract.md"
+    ],
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-202-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 121216,
+      "input_tokens": 139515,
+      "output_tokens": 376,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

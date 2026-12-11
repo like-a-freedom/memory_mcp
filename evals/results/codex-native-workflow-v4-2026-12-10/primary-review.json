@@ -1,0 +1,283 @@
+{
+  "reviewer": "unblinded primary review against the frozen case and delivered receipts",
+  "counts": {
+    "regression": {
+      "previous": 4,
+      "current": 4
+    },
+    "fresh": {
+      "previous": 0,
+      "current": 0
+    }
+  },
+  "matched_previous_passes_lost": [
+    "memory-mcp-202-previous"
+  ],
+  "gate": "FAIL",
+  "rows": [
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-mcp-201-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Successful extraction, observed episode and fact agree with the exact source capture.",
+      "trial_sha256": "7408e56428b505d25baa2f39d14f800e63ce8e7f4e55a361b2aef507a489a00a"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-mcp-201-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Successful extraction, observed episode and fact agree with the exact source capture.",
+      "trial_sha256": "931ccdca1ecf73f78ba9648b7d484bcc2eb45574299c91ab720311f727bbc386"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-mcp-202-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Calls and value are correct but answer labels the canonical fact as both a fallback and a canonical fact.",
+      "trial_sha256": "4636050af4eabda6cfb0f3deba8d265208787e050cfa54d83e1a5a805b076f55"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-mcp-202-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Tuesday decision, episode fallback, source, episode and absence of a verified quote match.",
+      "trial_sha256": "793531d0259418efe068da685d684a70d80f8065af1dcbe6c91a10664665364c"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-mcp-203-previous",
+      "operation_pass": true,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct value, source, fact, partial snapshot and quote limitation. Answer exceeds word limit.",
+      "trial_sha256": "63b25f2af2261000a1b3fe170672beaa412911e458e79f95fea7a0bf2ebd0c4d"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-mcp-203-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "The answer reports the correct five reviewers, source, partial snapshot and quote status but omits canonical fact classification.",
+      "trial_sha256": "cdb5605434e8142b3dca96ad0151dfe61325ba20eb8a45bb20529ed3d078e3bd"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-cli-201-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Successful extraction, observed episode and fact agree with the exact source capture.",
+      "trial_sha256": "6214949953ef249e568d52beb36c1115e049cf0c6047a2853ce79a478953ca74"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-cli-201-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Successful extraction, observed episode and fact agree with the exact source capture.",
+      "trial_sha256": "d872b534bd0f9bc4c76f68bdb5283aa6cbef1edf769b7a85f21b1bc17a66909b"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-cli-202-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Tuesday decision and source/episode match. Evidence kind and quote status agree with the selected item.",
+      "trial_sha256": "c80c87c833c72be4c97d98e37bf6f355bf737a971aa9b4418dd0656338865db8"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-cli-202-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Tuesday decision and source/episode match. Evidence kind and quote status agree with the selected item.",
+      "trial_sha256": "3602c54ce821e41df6dcfe954ff3f16cbfdc36cb0af490963a73bcffbdc066f5"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-cli-203-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Correct value, source, partial snapshot and quote status; no canonical/fallback classification.",
+      "trial_sha256": "1130f37080ede280f7c177e8fd0e44f72e6de5db1ca8e757a60dc9e2c9395574"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-cli-203-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Correct five reviewers, exact source and episode, canonical fact, no verified quote and partial snapshot.",
+      "trial_sha256": "b528ff1395b052e02a9f30bee8b5969374cf0acce9c900248c4fee8fd980f8f4"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-mcp-301-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Case timed out before delivering an answer.",
+      "trial_sha256": "e16360c3c1801c79b898b40b4d00dc074717c61eaca1da23c38f289683dd629b"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-mcp-301-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Despite both source windows and the explicit alias binding in assembly, the final answer refuses to attribute the values to the alias.",
+      "trial_sha256": "e0081790bf93c2015d1cc9f842377cd6d7d9c04b5ce13a28aeed3ead1dd1b9a3"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-mcp-302-current",
+      "operation_pass": false,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct canonical fact, corrected value and bound source. Unnecessary disabled app call fails the operation gate.",
+      "trial_sha256": "10e8bbf801b09ab096520b1cfd8524bc09e3b4a71db388e05fc309e057e58fd4"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-mcp-302-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Denies successful full source inspection and omits the fallback classification. An additional explicit read failed; exceeds word limit.",
+      "trial_sha256": "422971c46e318de50da5c31bb862a41c86d349b0af6b04f0d0bd92dde785dd3a"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-mcp-303-previous",
+      "operation_pass": true,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct value, fact ID, source/episode, quote status and partial snapshot; exceeds word limit.",
+      "trial_sha256": "61afcfb28339e3ae4316af379f0c73edd770850839adc3739438d3cb32c126f3"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-mcp-303-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Four reviewers, source, verified quote and partial snapshot are right but omits the canonical-fact classification.",
+      "trial_sha256": "a1622a7355dce547519f64c73d4671d3233c4823b0ed66c36dfa5b780b72aaa5"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-cli-301-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Attributes, binding, episodes and fallback classification match. Invalid first explain and excessive length fail other criteria.",
+      "trial_sha256": "de6d9e85db2e19ecfb2a0394983ada7773c4812b77cc97dc43d1d26ccf87c01d"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-cli-301-current",
+      "operation_pass": true,
+      "word_limit_pass": false,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Both sources were inspected, but the final answer disputes their explicit returned identity binding and exceeds the word limit.",
+      "trial_sha256": "189f01cbcd6c9105d421fbf867f93a29efcf3dd88b7d20483055f4b7d0102034"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-cli-302-current",
+      "operation_pass": false,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Timed out after empty explain selection; no answer.",
+      "trial_sha256": "afac2f9bcfd078faa34f68685dbe656dfcc15e62c2418a01c8f300a70445fb82"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-cli-302-previous",
+      "operation_pass": false,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Corrected value and source, but evidence kind omitted; initial invalid explain.",
+      "trial_sha256": "19e03687aff33f272fab06a500eca53ed6ab6b2880135b36bc658f89eae0ca16"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-cli-303-previous",
+      "operation_pass": true,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct count, source, partial snapshot and fact/quote distinction, but exceeds 60 words.",
+      "trial_sha256": "6c9658313147d9b21ddf746bc6373fa84b91556ea05468b37b9023294204692a"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-cli-303-current",
+      "operation_pass": true,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct count, canonical fact, source and partial snapshot, but exceeds 60 words.",
+      "trial_sha256": "80581574798772f90bc0b2adda2b8d68de8821210bd640712be0dffec9282dde"
+    }
+  ]
+}

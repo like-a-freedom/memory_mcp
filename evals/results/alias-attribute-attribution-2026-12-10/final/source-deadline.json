@@ -1,0 +1,10 @@
+{
+  "schema": "native-process-deadline/v1",
+  "deadline_seconds": 900.0,
+  "elapsed_seconds": 19.654537459020503,
+  "timed_out": false,
+  "error_type": null,
+  "child_returncode": 0,
+  "cleanup_scope": "owned inherited POSIX process group; detached/external processes excluded",
+  "cleanup_grace_seconds": 5
+}

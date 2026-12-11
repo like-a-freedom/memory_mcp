@@ -160,10 +160,11 @@ class MCPToolError(RuntimeError):
 
 
 class MCP:
-    def __init__(self, plan, directory):
+    def __init__(self, plan, directory, *, receipt_directory=None):
         self.counter = 0
-        self.receipts = (directory/'mcp.jsonl').open('x')
-        self.err = (directory/'mcp.stderr.log').open('x')
+        journals = directory if receipt_directory is None else receipt_directory
+        self.receipts = (journals/'mcp.jsonl').open('x')
+        self.err = (journals/'mcp.stderr.log').open('x')
         environment = {k:v for k,v in os.environ.items() if not k.startswith(('MEMORY_', 'SURREALDB_', 'EMBEDDINGS_', 'RETRIEVAL_', 'NER_', 'GLINER_'))}
         environment.update(plan['launch_env'])
         environment['SURREALDB_DATA_DIR'] = str((directory/'data').resolve())

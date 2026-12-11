@@ -1,0 +1,15 @@
+F
+======================================================================
+FAIL: test_blocked_validation_is_stopped_before_capture (evals.longmemeval_v2.test_process_deadline.ProcessDeadlineTest.test_blocked_validation_is_stopped_before_capture)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/test_process_deadline.py", line 26, in test_blocked_validation_is_stopped_before_capture
+    self.assertEqual(result.returncode, 124, result.stderr)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 1 != 124 : /opt/homebrew/opt/python@3.15/bin/python3.15: No module named evals.longmemeval_v2.process_deadline
+
+
+----------------------------------------------------------------------
+Ran 1 test in 0.040s
+
+FAILED (failures=1)

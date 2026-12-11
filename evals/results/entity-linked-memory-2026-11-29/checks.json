@@ -1,0 +1,48 @@
+{
+  "full_harness": {
+    "exit_code": 0,
+    "passed": 996,
+    "failed": 0,
+    "ignored": 28,
+    "log": "harness-final.log"
+  },
+  "required_workspace_clippy": {
+    "exit_code": 0,
+    "log": "clippy-final.log"
+  },
+  "fmt": {
+    "exit_code": 0,
+    "log": "fmt.log"
+  },
+  "public_regressions": {
+    "passed": 13,
+    "log": "public-regressions-final.log"
+  },
+  "portable_grader": {
+    "passed": 11,
+    "optimized_passed": 11
+  },
+  "portable_workflow": {
+    "passed": 79
+  },
+  "production": {
+    "exit_code": 0,
+    "passed": 2897,
+    "failed": 0,
+    "ignored": 51,
+    "log": "production-final.log",
+    "execution": "native macOS outside filesystem sandbox for FSEvents"
+  },
+  "failed_attempts": [
+    "alias-red.log",
+    "harness-rejected-concurrent.log",
+    "rejected-test-invocation.log"
+  ],
+  "native_scope": "Darwin arm64; no remote inference or LM Studio service",
+  "frozen_journal_replay": {
+    "normal_vs_optimized": "identical",
+    "scheduled": 24,
+    "passed": 24,
+    "invalid": 0
+  }
+}

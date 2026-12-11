@@ -1,0 +1,35 @@
+E
+======================================================================
+ERROR: test_exited_coordinator_releases_its_owned_runtime (evals.longmemeval_v2.test_process_deadline.ProcessDeadlineTest.test_exited_coordinator_releases_its_owned_runtime)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/test_process_deadline.py", line 52, in test_exited_coordinator_releases_its_owned_runtime
+    result, receipt = self.invoke(program)
+                      ~~~~~~~~~~~^^^^^^^^^
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/test_process_deadline.py", line 19, in invoke
+    result = subprocess.run(
+        [sys.executable, '-B', '-m', 'evals.longmemeval_v2.process_deadline',
+         '--seconds', '1', '--receipt', str(receipt), '--', sys.executable, '-c', program],
+        capture_output=True, text=True, timeout=6,
+    )
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 671, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 1395, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 2424, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr,
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        skip_check_and_raise=True)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.2/Frameworks/Python.framework/Versions/3.15/lib/python3.15/subprocess.py", line 1434, in _check_timeout
+    raise TimeoutExpired(
+    ...<2 lines>...
+            stderr=b''.join(stderr_seq) if stderr_seq else None)
+subprocess.TimeoutExpired: Command '['/opt/homebrew/opt/python@3.15/bin/python3.15', '-B', '-m', 'evals.longmemeval_v2.process_deadline', '--seconds', '1', '--receipt', '/var/folders/49/tgd627ns2y19fj8nqnnq0ds00000gp/T/tmp7gb6a6qq/receipt.json', '--', '/opt/homebrew/opt/python@3.15/bin/python3.15', '-c', 'import os, subprocess, sys\nr,w=os.pipe()\nchild=subprocess.Popen([sys.executable,\'-c\',\n    \'import os,signal,sys; os.write(int(sys.argv[1]),b"ready"); signal.pause()\',str(w)],pass_fds=(w,))\nos.close(w)\nassert os.read(r,5)==b\'ready\'\nprint(\'owned-pid:\'+str(child.pid),flush=True)\n']' timed out after 6 seconds
+
+----------------------------------------------------------------------
+Ran 1 test in 6.009s
+
+FAILED (errors=1)

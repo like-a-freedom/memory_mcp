@@ -1,0 +1,14 @@
+F
+======================================================================
+FAIL: test_changed_typed_navigation_reply_fails_attempt_accounting (evals.longmemeval_v2.test_attempt_audit.AttemptAuditTests.test_changed_typed_navigation_reply_fails_attempt_accounting)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/test_attempt_audit.py", line 47, in test_changed_typed_navigation_reply_fails_attempt_accounting
+    self.assertFalse(result['complete'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 1 test in 0.104s
+
+FAILED (failures=1)

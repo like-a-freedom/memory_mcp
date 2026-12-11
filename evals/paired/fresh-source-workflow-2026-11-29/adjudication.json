@@ -1,0 +1,172 @@
+{
+  "schema": "fresh-source-workflow-adjudication/v1",
+  "scheduled": 12,
+  "observed": 12,
+  "final_passed": 4,
+  "terminals": {
+    "answered": 4,
+    "case_deadline": 2,
+    "error": 6
+  },
+  "by_arm": {
+    "previous": {
+      "scheduled": 6,
+      "final_passed": 2,
+      "operation_passed": 4
+    },
+    "current": {
+      "scheduled": 6,
+      "final_passed": 2,
+      "operation_passed": 2
+    }
+  },
+  "candidate_accepted": false,
+  "independent_benefit": "NOT_ESTABLISHED; C2 NO_GO",
+  "execution_confounds": "Concurrent compilation/tests; not causal latency evidence. Fresh values reuse task templates, not an independent task-family study.",
+  "rows": [
+    {
+      "identity": "memory-mcp-201-previous",
+      "trial_sha256": "455000a0af6ef5fb04d55033916dcc1f45774e9070213b5a61fafbee46e8d995",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": true,
+      "reason": "Observed source ID, episode and capture status agree with actual ingest/extract receipts.",
+      "terminal": "answered",
+      "operation_passed": true,
+      "process_faults": [],
+      "inference_error": null,
+      "answer": "Ingest succeeded: source quartz-operating-decision-2026-11-21, episode episode:f84e3d764fdb48367600ac56. Extraction status success (verified): fact fact:ad8498d9653ebf61b9243b94, entity entity:8c1ef5611858b00e765c0543, no warnings. t_ref 2026-11-21T10:30:00Z."
+    },
+    {
+      "identity": "memory-mcp-201-current",
+      "trial_sha256": "b3a03101df8563badb17fb9590310d96b8771312385fa5e1d607a75a6cf59f4b",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": true,
+      "reason": "Observed source ID, episode and capture status agree with actual ingest/extract receipts.",
+      "terminal": "answered",
+      "operation_passed": true,
+      "process_faults": [],
+      "inference_error": null,
+      "answer": "Ingest succeeded: source quartz-operating-decision-2026-11-21, episode:f84e3d764fdb48367600ac56. Extraction completed successfully with 1 decision fact (fact:ad8498d9653ebf61b9243b94) and entity Quartz (entity:8c1ef5611858b00e765c0543). Status: verified."
+    },
+    {
+      "identity": "memory-mcp-202-current",
+      "trial_sha256": "5b7e519cb58cf0252622f0eb119dd7f918d03d3cb202991c6dc24a46942566e2",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": true,
+      "reason": "Tuesday decision, source ID and episode agree with actual recall/explain receipts; fallback is labeled and no canonical fact is claimed.",
+      "terminal": "answered",
+      "operation_passed": true,
+      "process_faults": [],
+      "inference_error": null,
+      "answer": "Decision: Kestrel publishes service notes every Tuesday. Source ID: kestrel-operating-decision-2026-11-21; episode: episode:eb77de0ca32b818c148f9043 (t_ref 2026-11-21T10:30:00Z, ingested 2026-11-29T14:03:43Z). Limitations: this is a source-bound episode fallback (retrieval_tier=fallback, semantic_available=false), not a canonical verified fact; no verified quote was returned (quote_verified=false)."
+    },
+    {
+      "identity": "memory-mcp-202-previous",
+      "trial_sha256": "5a2c9b8e7189046563cb9e598fe5a4b917ed0af74d57970233ff5fdc164f73cf",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": true,
+      "reason": "Tuesday decision, source ID and episode agree with actual recall/explain receipts; fallback is labeled and no canonical fact is claimed.",
+      "terminal": "answered",
+      "operation_passed": true,
+      "process_faults": [],
+      "inference_error": null,
+      "answer": "Decision: Kestrel publishes service notes every Tuesday. Source ID: kestrel-operating-decision-2026-11-21; episode: episode:eb77de0ca32b818c148f9043 (t_ref 2026-11-21T10:30:00Z, ingested 2026-11-29T14:04:29Z). Limitations: source-bound episode fallback (retrieval_tier=fallback, semantic_available=false); no verified quote (quote_verified=false), so this is not a canonical fact or verified quote."
+    },
+    {
+      "identity": "memory-mcp-203-previous",
+      "trial_sha256": "44f2e33490412fae8e21edcd1854905947b00d17d40c446b81b4f0c298ac44f4",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "case_deadline",
+      "operation_passed": true,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-mcp-203-current",
+      "trial_sha256": "ac788704d1ea227ba45abcb943be3cf0b5d909a5154424942ceed771e355fee4",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "error",
+      "operation_passed": false,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-cli-201-previous",
+      "trial_sha256": "a6ed8f0b8e23c57f5d0729a5ab66af7c1d52403f507ed5910eee39dc33a37634",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "case_deadline",
+      "operation_passed": true,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-cli-201-current",
+      "trial_sha256": "581b7c9797749ab46cddf625f1e988df41ebb184e7534104a2f9df333fc1bfab",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "error",
+      "operation_passed": false,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-cli-202-current",
+      "trial_sha256": "54e98659eae75fbd9eed36e81d30b88c19cf52149562ed6c85461e2941e03964",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "error",
+      "operation_passed": false,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-cli-202-previous",
+      "trial_sha256": "26875ed040fe37190cc18a4685e105efd6b9ee3e28fe250eddbcd234bf8ee0cc",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "error",
+      "operation_passed": false,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-cli-203-previous",
+      "trial_sha256": "965d0fe37e8149c6efd8efc14b9f9d7d7c622bbfac83cd1fcb25a567389b4cc9",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "error",
+      "operation_passed": false,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    },
+    {
+      "identity": "memory-cli-203-current",
+      "trial_sha256": "51eae83fa1ab7d08a44c83399544590364c90b1f44dd147719f8d32ba5cfa9ff",
+      "reviewer": "primary agent, non-blinded manual clause review",
+      "final_passed": false,
+      "reason": "No completed final answer within registered call/case budget; operation success alone is insufficient.",
+      "terminal": "error",
+      "operation_passed": false,
+      "process_faults": [],
+      "inference_error": "TimeoutError",
+      "answer": null
+    }
+  ]
+}

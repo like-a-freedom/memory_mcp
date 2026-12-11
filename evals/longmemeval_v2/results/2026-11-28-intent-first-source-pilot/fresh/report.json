@@ -1,0 +1,79 @@
+{
+  "schema": "memory-mcp-reader-protocol-result/v1",
+  "elapsed_seconds": 38.935798040998634,
+  "variants": {
+    "source-query-intent-v5": {
+      "selected": 2,
+      "completed_correct": 2,
+      "value_correct": 2,
+      "format_valid": 2,
+      "quote_exact": 0,
+      "false_premise_selected": 0,
+      "false_premise_correct": 0,
+      "unobserved": 0,
+      "errors": 0,
+      "cases": {
+        "item-v3-opaque": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "418b0eb5661ec299969faaef4f2e14f5c9a414408a4c70dfa2fa598f57fd239d",
+              "raw_range": [
+                0,
+                105
+              ],
+              "quote": "[1] toolbar 'Remote actions'\n  [2] button 'Start'\n  [3] [virtualized children omitted]\n[4] heading 'End'\n"
+            }
+          ],
+          "answer": "UNKNOWN",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "item-v3-unicode": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "8f11e7d1523d014019309dd556e0d177adbe3813bee2524abcec56d4d389faa4",
+              "raw_range": [
+                0,
+                79
+              ],
+              "quote": "[1] navigation 'Voyage'\n  [2] link '\u00c9lan \ud83d\ude80'\n  [3] link 'Fin'\n[4] heading 'End'\n"
+            }
+          ],
+          "answer": "Fin",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        }
+      },
+      "source_bound": 2,
+      "proof_covered": 2
+    }
+  }
+}

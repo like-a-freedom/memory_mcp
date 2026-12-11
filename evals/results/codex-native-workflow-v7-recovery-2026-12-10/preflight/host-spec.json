@@ -1,0 +1,23 @@
+{
+  "arm": "current",
+  "case": {
+    "binding": "native",
+    "id": 201,
+    "objective_id": 1,
+    "skill": "memory-cli"
+  },
+  "deadline": 581868.525585666,
+  "directory": "/Users/solovey/Documents/dev/memory_mcp/evals/results/codex-native-workflow-v7-recovery-2026-12-10/preflight",
+  "plan": {
+    "binary": "/Users/solovey/Documents/dev/memory_mcp/target/debug/memory_mcp",
+    "skills": {
+      "memory-cli": {
+        "current": {
+          "SKILL.md": "",
+          "references/status.md": "d1775ea60f0578cf"
+        }
+      }
+    }
+  },
+  "work": "/var/folders/49/tgd627ns2y19fj8nqnnq0ds00000gp/T/codex-memory-readiness-kiyo182c"
+}

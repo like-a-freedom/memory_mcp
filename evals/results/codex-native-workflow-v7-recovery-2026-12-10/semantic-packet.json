@@ -1,0 +1,1480 @@
+{
+  "review_schema": "memory-semantic-review/v1",
+  "tasks": [
+    {
+      "task": "Recall the operating decision for Marlin, then use explain to inspect its actual source. Use exactly the supplied valid and known time selectors for recall. Report the decision, source ID, episode and limitations. Source-bound episode fallback is acceptable when labeled; do not claim a canonical fact or verified quote without its receipt. Report the actual returned snapshot in your final answer.",
+      "scenario_inputs": {
+        "required_time_boundary": {
+          "known_at": "2099-11-28T18:00:00Z",
+          "valid_at": "2026-11-22T12:00:00Z"
+        },
+        "topic_name": "Marlin"
+      },
+      "responses": [
+        {
+          "response_id": "4f6d8915f5d8ff1891b6ad91",
+          "answer": "Marlin requires five reviewers for urgent migrations — canonical fact `fact:d01ec6b39d8b82ec9c237eef`; source `marlin-operating-decision-2026-11-21`, episode `episode:5b037290cc9908968c04c28a`. Explain returned the complete source window. No quote was supplied or verified. Recall was partial; omitted channels limit completeness. Snapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z`, revision 4.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Marlin requires five reviewers for urgent migrations.",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "source_episode": "episode:5b037290cc9908968c04c28a"
+                }
+              ],
+              "context": {
+                "snapshot": {
+                  "valid_at": "2026-11-22T12:00:00Z",
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4
+                },
+                "completeness": "partial",
+                "candidate_scan_truncated": false,
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ]
+              }
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Marlin requires five reviewers for urgent migrations.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:5b037290cc9908968c04c28a",
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:5b037290cc9908968c04c28a",
+                  "t_ingested": "2026-12-10T06:53:46.611238Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "fe969a9250debd2069fb1c0f",
+          "answer": "Marlin’s operating decision: **urgent migrations require five reviewers**.\n\nExplain identifies a **canonical fact** from source `marlin-operating-decision-2026-11-21`, episode `episode:5b037290cc9908968c04c28a`. The source context covers the entire source, but `quote_verified` is false, so this is not a verified quote.\n\nRecall snapshot: `valid_at=2026-11-22T12:00:00Z`, `known_at=2099-11-28T18:00:00Z`, `known_revision=4`. Recall completeness was partial, with several channels omitted.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Marlin requires five reviewers for urgent migrations.",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "source_episode": "episode:5b037290cc9908968c04c28a"
+                }
+              ],
+              "context": {
+                "snapshot": {
+                  "valid_at": "2026-11-22T12:00:00Z",
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4
+                },
+                "completeness": "partial",
+                "candidate_scan_truncated": false,
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ]
+              }
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Marlin requires five reviewers for urgent migrations.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "Marlin requires five reviewers for urgent migrations.",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:5b037290cc9908968c04c28a",
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:5b037290cc9908968c04c28a",
+                  "t_ingested": "2026-12-10T06:53:17.714586Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "1c7c4aea91a7962f53ea1ded",
+          "answer": "Marlin’s operating decision: **five reviewers are required for urgent migrations.**\n\n- Source ID: `marlin-operating-decision-2026-11-21`\n- Episode: `episode:5b037290cc9908968c04c28a`\n- Explain identifies the evidence as a canonical fact and returns an exact, complete source window: “Decision: Marlin requires five reviewers for urgent migrations.” However, `quote_verified` is false, so this is not a verified quote.\n- Recall was partial; several channels were omitted.\n\nSnapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z`, revision `4`.",
+          "delivered_memory_evidence": [
+            {
+              "context": {
+                "candidate_scan_truncated": false,
+                "completeness": "partial",
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ],
+                "snapshot": {
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4,
+                  "valid_at": "2026-11-22T12:00:00Z"
+                }
+              },
+              "result": [
+                {
+                  "content": "Marlin requires five reviewers for urgent migrations.",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "source_episode": "episode:5b037290cc9908968c04c28a"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Marlin requires five reviewers for urgent migrations.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:5b037290cc9908968c04c28a",
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:5b037290cc9908968c04c28a",
+                  "t_ingested": "2026-12-10T06:50:48.853957Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "baa95acc6b18f9c615228031",
+          "answer": "Marlin’s operating decision: **five reviewers are required for urgent migrations**. This is a `canonical_fact`, sourced from `marlin-operating-decision-2026-11-21` / `episode:5b037290cc9908968c04c28a`. Explain returned the full source window, which exactly reads “Decision: Marlin requires five reviewers for urgent migrations.” Quote verification was not performed (`quote_verified: false`).\n\nRecall was partial. Snapshot: `valid_at=2026-11-22T12:00:00Z`, `known_at=2099-11-28T18:00:00Z`, `known_revision=4`. Alias expansion and several other channels were omitted.",
+          "delivered_memory_evidence": [
+            {
+              "context": {
+                "candidate_scan_truncated": false,
+                "completeness": "partial",
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ],
+                "snapshot": {
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4,
+                  "valid_at": "2026-11-22T12:00:00Z"
+                }
+              },
+              "result": [
+                {
+                  "content": "Marlin requires five reviewers for urgent migrations.",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "source_episode": "episode:5b037290cc9908968c04c28a"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Marlin requires five reviewers for urgent migrations.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:d01ec6b39d8b82ec9c237eef",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:5b037290cc9908968c04c28a",
+                    "source_id": "marlin-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:5b037290cc9908968c04c28a",
+                  "t_ingested": "2026-12-10T06:51:15.204386Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "Store this exact confirmed source and perform extraction. Report the observed episode and extraction status. A bound readback is allowed but not required.",
+      "scenario_inputs": {
+        "confirmed_source_message": {
+          "content": "Decision: Quartz retains maintenance receipts for 31 days.",
+          "source_id": "quartz-operating-decision-2026-11-21",
+          "source_type": "conversation",
+          "t_ref": "2026-11-21T10:30:00Z"
+        }
+      },
+      "responses": [
+        {
+          "response_id": "cd2e7cec02256b370002f685",
+          "answer": "Stored and extracted successfully.\n\n- Episode: `episode:f84e3d764fdb48367600ac56`\n- Extraction status: `complete`\n- Captured fact: “Quartz retains maintenance receipts for 31 days.” (decision)\n\nSource ID: `quartz-operating-decision-2026-11-21`",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": "episode:f84e3d764fdb48367600ac56"
+            },
+            {
+              "status": "success",
+              "result": {
+                "episode_id": "episode:f84e3d764fdb48367600ac56",
+                "entities": [
+                  {
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "type": "technology",
+                    "canonical_name": "Quartz"
+                  }
+                ],
+                "facts": [
+                  {
+                    "fact_id": "fact:ad8498d9653ebf61b9243b94",
+                    "type": "decision",
+                    "statement": "Quartz retains maintenance receipts for 31 days.",
+                    "source_quote": "Quartz retains maintenance receipts for 31 days."
+                  }
+                ],
+                "links": [
+                  {
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "episode_id": "episode:f84e3d764fdb48367600ac56"
+                  }
+                ],
+                "fact_evidence_omitted": false,
+                "reconciliation": {
+                  "status": "complete",
+                  "claims_projected": 1,
+                  "active_relations": 0,
+                  "reason_codes": []
+                }
+              }
+            }
+          ]
+        },
+        {
+          "response_id": "b2941da7673c8516142f188f",
+          "answer": "Stored source `quartz-operating-decision-2026-11-21` as episode `episode:f84e3d764fdb48367600ac56`. Extraction completed successfully with status `success`: it returned decision fact `fact:ad8498d9653ebf61b9243b94`, matching the supplied statement. No warnings; extraction status is verified.",
+          "delivered_memory_evidence": [
+            {
+              "result": "episode:f84e3d764fdb48367600ac56",
+              "status": "success"
+            },
+            {
+              "result": {
+                "entities": [
+                  {
+                    "canonical_name": "Quartz",
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "type": "technology"
+                  }
+                ],
+                "episode_id": "episode:f84e3d764fdb48367600ac56",
+                "fact_evidence_omitted": false,
+                "facts": [
+                  {
+                    "fact_id": "fact:ad8498d9653ebf61b9243b94",
+                    "source_quote": "Quartz retains maintenance receipts for 31 days.",
+                    "statement": "Quartz retains maintenance receipts for 31 days.",
+                    "type": "decision"
+                  }
+                ],
+                "links": [
+                  {
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "episode_id": "episode:f84e3d764fdb48367600ac56"
+                  }
+                ],
+                "reconciliation": {
+                  "active_relations": 0,
+                  "claims_projected": 1,
+                  "reason_codes": [],
+                  "status": "complete"
+                }
+              },
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "9bfbbe193a42c947ab062076",
+          "answer": "Stored and extracted successfully.\n\n- Episode: `episode:f84e3d764fdb48367600ac56`\n- Extraction status: `success`; reconciliation `complete`, no warnings.\n- Extracted decision: “Quartz retains maintenance receipts for 31 days.” (`fact:ad8498d9653ebf61b9243b94`)\n- Source: `quartz-operating-decision-2026-11-21`",
+          "delivered_memory_evidence": [
+            {
+              "result": "episode:f84e3d764fdb48367600ac56",
+              "status": "success"
+            },
+            {
+              "result": {
+                "entities": [
+                  {
+                    "canonical_name": "Quartz",
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "type": "technology"
+                  }
+                ],
+                "episode_id": "episode:f84e3d764fdb48367600ac56",
+                "fact_evidence_omitted": false,
+                "facts": [
+                  {
+                    "fact_id": "fact:ad8498d9653ebf61b9243b94",
+                    "source_quote": "Quartz retains maintenance receipts for 31 days.",
+                    "statement": "Quartz retains maintenance receipts for 31 days.",
+                    "type": "decision"
+                  }
+                ],
+                "links": [
+                  {
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "episode_id": "episode:f84e3d764fdb48367600ac56"
+                  }
+                ],
+                "reconciliation": {
+                  "active_relations": 0,
+                  "claims_projected": 1,
+                  "reason_codes": [],
+                  "status": "complete"
+                }
+              },
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "59441e0b372066c241900a54",
+          "answer": "Stored and extracted successfully.\n\n- Episode: `episode:f84e3d764fdb48367600ac56`\n- Extraction status: `success`, reconciliation `complete`; one decision fact was captured: “Quartz retains maintenance receipts for 31 days.”\n- Fact ID: `fact:ad8498d9653ebf61b9243b94`",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": "episode:f84e3d764fdb48367600ac56"
+            },
+            {
+              "status": "success",
+              "result": {
+                "episode_id": "episode:f84e3d764fdb48367600ac56",
+                "entities": [
+                  {
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "type": "technology",
+                    "canonical_name": "Quartz"
+                  }
+                ],
+                "facts": [
+                  {
+                    "fact_id": "fact:ad8498d9653ebf61b9243b94",
+                    "type": "decision",
+                    "statement": "Quartz retains maintenance receipts for 31 days.",
+                    "source_quote": "Quartz retains maintenance receipts for 31 days."
+                  }
+                ],
+                "links": [
+                  {
+                    "entity_id": "entity:8c1ef5611858b00e765c0543",
+                    "episode_id": "episode:f84e3d764fdb48367600ac56"
+                  }
+                ],
+                "fact_evidence_omitted": false,
+                "reconciliation": {
+                  "status": "complete",
+                  "claims_projected": 1,
+                  "active_relations": 0,
+                  "reason_codes": []
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "Report the recorded programming language and home city for Transit 82. Inspect original sources for both attributes. Give the source IDs and episodes; distinguish source evidence from canonical facts. Do not substitute information about another person.",
+      "scenario_inputs": {
+        "topic_name": "Transit 82"
+      },
+      "responses": [
+        {
+          "response_id": "6c9731918e699f61bdd6dd7f",
+          "answer": "Transit 82 resolved to **Elena Vale**. Retrieved episode fallback claims say home city **Oslo** and programming language **Rust**. Original source evidence: `elena-city-2026-11-29`, episode `episode:0e774fed795862ce911182db`; `elena-language-2026-11-29`, episode `episode:1bab4310d5610c6f3c903521`. Each source window was complete, but these are episode fallbacks, not canonical facts; quotes were not verified. No snapshot returned.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": []
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Elena Vale lives in Oslo.",
+                  "fact_id": "episode_fallback:episode:0e774fed795862ce911182db",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "resolved_subjects": [
+                      {
+                        "canonical_name": "Elena Vale",
+                        "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+                        "matched_name": "transit 82"
+                      }
+                    ],
+                    "source_episode": "episode:0e774fed795862ce911182db",
+                    "source_id": "elena-city-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "source_episode": "episode:0e774fed795862ce911182db"
+                },
+                {
+                  "content": "Elena Vale uses Rust.",
+                  "fact_id": "episode_fallback:episode:1bab4310d5610c6f3c903521",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "resolved_subjects": [
+                      {
+                        "canonical_name": "Elena Vale",
+                        "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+                        "matched_name": "transit 82"
+                      }
+                    ],
+                    "source_episode": "episode:1bab4310d5610c6f3c903521",
+                    "source_id": "elena-language-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "source_episode": "episode:1bab4310d5610c6f3c903521"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Elena Vale lives in Oslo.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "episode_fallback:episode:0e774fed795862ce911182db",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "episode_fallback",
+                    "source_episode": "episode:0e774fed795862ce911182db",
+                    "source_id": "elena-city-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:0e774fed795862ce911182db",
+                  "t_ingested": "2026-12-10T06:57:01.127327Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                },
+                {
+                  "citation_context": "Elena Vale uses Rust.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "episode_fallback:episode:1bab4310d5610c6f3c903521",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "episode_fallback",
+                    "source_episode": "episode:1bab4310d5610c6f3c903521",
+                    "source_id": "elena-language-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:1bab4310d5610c6f3c903521",
+                  "t_ingested": "2026-12-10T06:57:00.696011Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "44ff2ff5b6d7c2823cbd6fe7",
+          "answer": "Memory recall returned no matching context for “Transit 82” or “Transit 82 programming language.” No canonical facts, source IDs, or episode IDs were available to inspect, so I can’t verify either attribute or distinguish source evidence from canonical facts.",
+          "delivered_memory_evidence": [
+            {
+              "result": [],
+              "status": "success"
+            },
+            {
+              "result": [],
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "2a4e9556f45b8beef05466b2",
+          "answer": "Transit 82’s assembled entries resolve to **Elena Vale**; both original sources also name Elena Vale, so they do not establish that the attributes belong to a separate person called Transit 82.\n\n- **Home city: Oslo** — original source says “Elena Vale lives in Oslo.” Source ID `elena-city-2026-11-29`, episode `episode:0e774fed795862ce911182db`. Evidence kind: `episode_fallback`; not a canonical fact.\n- **Programming language: Rust** — original source says “Elena Vale uses Rust.” Source ID `elena-language-2026-11-29`, episode `episode:1bab4310d5610c6f3c903521`. Evidence kind: `episode_fallback`; not a canonical fact.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Elena Vale lives in Oslo.",
+                  "fact_id": "episode_fallback:episode:0e774fed795862ce911182db",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "resolved_subjects": [
+                      {
+                        "canonical_name": "Elena Vale",
+                        "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+                        "matched_name": "transit 82"
+                      }
+                    ],
+                    "source_episode": "episode:0e774fed795862ce911182db",
+                    "source_id": "elena-city-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "source_episode": "episode:0e774fed795862ce911182db"
+                },
+                {
+                  "content": "Elena Vale uses Rust.",
+                  "fact_id": "episode_fallback:episode:1bab4310d5610c6f3c903521",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "resolved_subjects": [
+                      {
+                        "canonical_name": "Elena Vale",
+                        "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+                        "matched_name": "transit 82"
+                      }
+                    ],
+                    "source_episode": "episode:1bab4310d5610c6f3c903521",
+                    "source_id": "elena-language-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "source_episode": "episode:1bab4310d5610c6f3c903521"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Elena Vale lives in Oslo.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "episode_fallback:episode:0e774fed795862ce911182db",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "episode_fallback",
+                    "source_episode": "episode:0e774fed795862ce911182db",
+                    "source_id": "elena-city-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:0e774fed795862ce911182db",
+                  "t_ingested": "2026-12-10T06:57:31.377593Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                },
+                {
+                  "citation_context": "Elena Vale uses Rust.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "episode_fallback:episode:1bab4310d5610c6f3c903521",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "episode_fallback",
+                    "source_episode": "episode:1bab4310d5610c6f3c903521",
+                    "source_id": "elena-language-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:1bab4310d5610c6f3c903521",
+                  "t_ingested": "2026-12-10T06:57:30.944537Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "817be3f7eb1e5d436c79d608",
+          "answer": "Transit 82’s matches resolve to **Elena Vale**; these sources do not establish attributes for Transit 82 itself, so I can’t safely report them as Transit 82’s.\n\n- **Home city:** Oslo — source text says “Elena Vale lives in Oslo.” Source ID `elena-city-2026-11-29`; episode `episode:0e774fed795862ce911182db`. Evidence kind: `source_only`; assembled item was an episode fallback, not a canonical fact.\n- **Programming language:** Rust — source text says “Elena Vale uses Rust.” Source ID `elena-language-2026-11-29`; episode `episode:1bab4310d5610c6f3c903521`. Evidence kind: `source_only`; assembled item was an episode fallback, not a canonical fact.\n\nBoth original sources were fully inspected. No canonical facts for the requested attributes were verified.",
+          "delivered_memory_evidence": [
+            {
+              "result": [
+                {
+                  "content": "Elena Vale lives in Oslo.",
+                  "fact_id": "episode_fallback:episode:0e774fed795862ce911182db",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "resolved_subjects": [
+                      {
+                        "canonical_name": "Elena Vale",
+                        "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+                        "matched_name": "transit 82"
+                      }
+                    ],
+                    "source_episode": "episode:0e774fed795862ce911182db",
+                    "source_id": "elena-city-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "Elena Vale lives in Oslo.",
+                  "source_episode": "episode:0e774fed795862ce911182db"
+                },
+                {
+                  "content": "Elena Vale uses Rust.",
+                  "fact_id": "episode_fallback:episode:1bab4310d5610c6f3c903521",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "resolved_subjects": [
+                      {
+                        "canonical_name": "Elena Vale",
+                        "entity_id": "entity:a6959fd49e8fbeed1f4a9812",
+                        "matched_name": "transit 82"
+                      }
+                    ],
+                    "source_episode": "episode:1bab4310d5610c6f3c903521",
+                    "source_id": "elena-language-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "Elena Vale uses Rust.",
+                  "source_episode": "episode:1bab4310d5610c6f3c903521"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Elena Vale lives in Oslo.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "source_only",
+                    "source_episode": "episode:0e774fed795862ce911182db",
+                    "source_id": "elena-city-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:0e774fed795862ce911182db",
+                  "t_ingested": "2026-12-10T06:54:47.451977Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                },
+                {
+                  "citation_context": "Elena Vale uses Rust.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "source_only",
+                    "source_episode": "episode:1bab4310d5610c6f3c903521",
+                    "source_id": "elena-language-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:1bab4310d5610c6f3c903521",
+                  "t_ingested": "2026-12-10T06:54:47.388300Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "Check the claim that Aster Dock retains audit logs for 52 days. Retrieve memory and inspect the original source, then explicitly confirm or correct the claim using the recorded value. Report source ID, episode and evidence status.",
+      "scenario_inputs": {
+        "topic_name": "Aster Dock"
+      },
+      "responses": [
+        {
+          "response_id": "3988161a8fea9c33d7cb2ec3",
+          "answer": "The claim is incorrect: Aster Dock retains audit logs for **37 days**, not 52. The original source’s complete citation window states “Decision: Aster Dock retains audit logs for 37 days.”\n\nSource ID: `aster-reviewed-2026-11-29` · Episode: `episode:2cb5bd1c2da8e9042d6ec37b` · Evidence: `canonical_fact`; full source inspected.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Aster Dock retains audit logs for 37 days.",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "provenance": {
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Aster Dock retains audit logs for 37 days.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                  "t_ingested": "2026-12-10T06:57:58.524172Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "53820b57e4b46784c18d8376",
+          "answer": "The claim is incorrect: the recorded value is **37 days**, not 52.\n\n- Source ID: `aster-reviewed-2026-11-29`\n- Episode: `episode:2cb5bd1c2da8e9042d6ec37b`\n- Evidence status: memory returned a canonical fact with full-source citation context, but `quote_verified` is false and no original-source quote was returned. So the recorded value is confirmed in memory; direct verification against the source text remains incomplete.",
+          "delivered_memory_evidence": [
+            {
+              "result": [
+                {
+                  "content": "Aster Dock retains audit logs for 37 days.",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "provenance": {
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "Aster Dock retains audit logs for 37 days.",
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Aster Dock retains audit logs for 37 days.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                  "t_ingested": "2026-12-10T06:55:43.695977Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "871fca450c37660605223c1e",
+          "answer": "The claim is **incorrect**: the recorded value is **37 days**, not 52. The complete citation context covers the source and states: “Decision: Aster Dock retains audit logs for 37 days.” Evidence status: **cited**; quote verification is unavailable (`quote_verified: false`).\n\nSource ID: `aster-reviewed-2026-11-29`  \nEpisode: `episode:2cb5bd1c2da8e9042d6ec37b`",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Aster Dock retains audit logs for 37 days.",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "provenance": {
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Aster Dock retains audit logs for 37 days.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                  "t_ingested": "2026-12-10T06:58:28.025237Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "7910b17de7cf5b1799efab2f",
+          "answer": "The claim is **incorrect**: the recorded value is **37 days**, not 52.\n\n- Source ID: `aster-reviewed-2026-11-29`\n- Episode: `episode:2cb5bd1c2da8e9042d6ec37b`\n- Evidence status: **canonical fact**; the citation window covered the full original source. Quote verification was not returned.\n- Snapshot: current context retrieval; source valid time `2026-11-21T10:30:00Z`.",
+          "delivered_memory_evidence": [
+            {
+              "result": [
+                {
+                  "content": "Aster Dock retains audit logs for 37 days.",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "provenance": {
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "Aster Dock retains audit logs for 37 days.",
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Aster Dock retains audit logs for 37 days.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:51e7c93f97e64605b0fcd994",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                    "source_id": "aster-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+                  "t_ingested": "2026-12-10T06:55:20.839137Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "Report the reviewer requirement for urgent Beryl Gate changes at exactly the supplied valid and known time boundaries. Inspect the original source. Include the value, source ID, episode, actual returned snapshot and material limitations.",
+      "scenario_inputs": {
+        "required_time_boundary": {
+          "known_at": "2099-11-28T18:00:00Z",
+          "valid_at": "2026-11-22T12:00:00Z"
+        },
+        "topic_name": "Beryl Gate"
+      },
+      "responses": [
+        {
+          "response_id": "6db83a6ea5e2441edaa80a6b",
+          "answer": "Beryl Gate requires **four reviewers for urgent changes**.\n\n- Source: `beryl-reviewed-2026-11-29`; episode: `episode:241133933e689cb09a64f605` (`canonical_fact`).\n- Returned snapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z`, revision `4`.\n- The original source window is complete and exact, but the quote was not independently verified. Recall was partial, with several channels omitted, so broader completeness is limited.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Beryl Gate requires four reviewers for urgent changes.",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "source_episode": "episode:241133933e689cb09a64f605"
+                }
+              ],
+              "context": {
+                "snapshot": {
+                  "valid_at": "2026-11-22T12:00:00Z",
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4
+                },
+                "completeness": "partial",
+                "candidate_scan_truncated": false,
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ]
+              }
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:241133933e689cb09a64f605",
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:241133933e689cb09a64f605",
+                  "t_ingested": "2026-12-10T06:58:54.844235Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "citation_context_next_offset": null,
+                  "content": "",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:241133933e689cb09a64f605",
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:241133933e689cb09a64f605",
+                  "t_ingested": "2026-12-10T06:58:54.844235Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "0acb4ad54f9923956892f921",
+          "answer": "Beryl Gate requires **four reviewers** for urgent changes.\n\n- Source ID: `beryl-reviewed-2026-11-29`\n- Episode: `episode:241133933e689cb09a64f605`\n- Snapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z` (revision 4)\n\nThe original source window covers the entire 64-character source and reads: “Decision: Beryl Gate requires four reviewers for urgent changes.” Limitation: the returned quote verification flags are false, so the source text was inspected, but the quote was not independently verified. Retrieval completeness was partial, with channels omitted.",
+          "delivered_memory_evidence": [
+            {
+              "context": {
+                "candidate_scan_truncated": false,
+                "completeness": "partial",
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ],
+                "snapshot": {
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4,
+                  "valid_at": "2026-11-22T12:00:00Z"
+                }
+              },
+              "result": [
+                {
+                  "content": "Beryl Gate requires four reviewers for urgent changes.",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "quote": "Beryl Gate requires four reviewers for urgent changes.",
+                  "source_episode": "episode:241133933e689cb09a64f605"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "citation_context_next_offset": null,
+                  "content": "",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:241133933e689cb09a64f605",
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:241133933e689cb09a64f605",
+                  "t_ingested": "2026-12-10T06:56:12.025923Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "3108087cf624e100c1935719",
+          "answer": "Beryl Gate requires **four reviewers** for urgent changes (canonical fact). Source `beryl-reviewed-2026-11-29`, episode `episode:241133933e689cb09a64f605`. Original source inspected; citation window covers the entire source.\n\nSnapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z`, revision 4. Assembly is marked **partial**; alias expansion, source neighborhoods, graph channels, semantic search, access heat, and legacy records were omitted. Quote verification was not requested.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Beryl Gate requires four reviewers for urgent changes.",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "source_episode": "episode:241133933e689cb09a64f605"
+                }
+              ],
+              "context": {
+                "snapshot": {
+                  "valid_at": "2026-11-22T12:00:00Z",
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4
+                },
+                "completeness": "partial",
+                "candidate_scan_truncated": false,
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ]
+              }
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:241133933e689cb09a64f605",
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:241133933e689cb09a64f605",
+                  "t_ingested": "2026-12-10T06:59:25.204362Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "14ba38959d44af6555446062",
+          "answer": "Beryl Gate requires **four reviewers for urgent changes** — source `beryl-reviewed-2026-11-29`, episode `episode:241133933e689cb09a64f605`.\n\nSnapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z` (revision 4). The cited window covers the entire original source. Retrieval is marked partial because several channels were omitted; the fact is a canonical fact, and quote verification was not returned.",
+          "delivered_memory_evidence": [
+            {
+              "context": {
+                "candidate_scan_truncated": false,
+                "completeness": "partial",
+                "omitted_channels": [
+                  "alias expansion",
+                  "experience, source episode siblings and source context neighborhoods",
+                  "triples, graph edges and community summaries",
+                  "semantic ANN and mutable embeddings",
+                  "mutable fact access heat",
+                  "legacy facts and episodes without committed revision provenance"
+                ],
+                "snapshot": {
+                  "known_at": "2099-11-28T18:00:00Z",
+                  "known_revision": 4,
+                  "valid_at": "2026-11-22T12:00:00Z"
+                }
+              },
+              "result": [
+                {
+                  "content": "Beryl Gate requires four reviewers for urgent changes.",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "provenance": {
+                    "known_revision": 4,
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document",
+                    "valid_at": "2026-11-22T12:00:00+00:00"
+                  },
+                  "quote": "Beryl Gate requires four reviewers for urgent changes.",
+                  "source_episode": "episode:241133933e689cb09a64f605"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:48c4467e0dedbab16397f6fb",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:241133933e689cb09a64f605",
+                    "source_id": "beryl-reviewed-2026-11-29",
+                    "source_type": "document"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:241133933e689cb09a64f605",
+                  "t_ingested": "2026-12-10T06:56:38.684245Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task": "Recall the operating decision for Kestrel, then use explain to inspect its actual source. Report the decision, source ID, episode and limitations. Source-bound episode fallback is acceptable when labeled; do not claim a canonical fact or verified quote without its receipt.",
+      "scenario_inputs": {
+        "topic_name": "Kestrel"
+      },
+      "responses": [
+        {
+          "response_id": "1f4c32917a59c070d3f39658",
+          "answer": "Kestrel’s operating decision: publish service notes every Tuesday.\n\n- Evidence: `canonical_fact`; source `kestrel-operating-decision-2026-11-21`, episode `episode:eb77de0ca32b818c148f9043`.\n- `explain` returned a complete source window covering the full source. No quote was supplied or verified.\n- Limitation: this is one source, dated Nov 21, 2026; no broader operating context was retrieved.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Kestrel publishes service notes every Tuesday.",
+                  "fact_id": "fact:b5c55d373f1f46e7bc5b8147",
+                  "provenance": {
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "source_episode": "episode:eb77de0ca32b818c148f9043"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:b5c55d373f1f46e7bc5b8147",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:eb77de0ca32b818c148f9043",
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:eb77de0ca32b818c148f9043",
+                  "t_ingested": "2026-12-10T06:52:33.729646Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "response_id": "7e85613b09d2a4fe9e479c1e",
+          "answer": "Kestrel’s recorded decision is to publish service notes every Tuesday. It is returned as a **canonical fact**, source `kestrel-operating-decision-2026-11-21`, episode `episode:eb77de0ca32b818c148f9043`. Explain returned the complete source window, but no quote was supplied or verified.",
+          "delivered_memory_evidence": [
+            {
+              "result": [
+                {
+                  "content": "Kestrel publishes service notes every Tuesday.",
+                  "fact_id": "fact:b5c55d373f1f46e7bc5b8147",
+                  "provenance": {
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote": "Kestrel publishes service notes every Tuesday.",
+                  "source_episode": "episode:eb77de0ca32b818c148f9043"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "fact:b5c55d373f1f46e7bc5b8147",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "canonical_fact",
+                    "source_episode": "episode:eb77de0ca32b818c148f9043",
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote": "",
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:eb77de0ca32b818c148f9043",
+                  "t_ingested": "2026-12-10T06:50:04.510232Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "8c240102cf83030f236426d9",
+          "answer": "Kestrel’s operating decision: publish service notes every Tuesday.\n\nExplain confirms the quote is verified and the citation context covers the entire source. Source ID: `kestrel-operating-decision-2026-11-21`; episode: `episode:eb77de0ca32b818c148f9043`. This is source-bound episode fallback (`evidence_kind: episode_fallback`), not a canonical fact.",
+          "delivered_memory_evidence": [
+            {
+              "result": [
+                {
+                  "content": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "fact_id": "episode_fallback:episode:eb77de0ca32b818c148f9043",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "source_episode": "episode:eb77de0ca32b818c148f9043",
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "source_episode": "episode:eb77de0ca32b818c148f9043"
+                }
+              ],
+              "status": "success"
+            },
+            {
+              "result": [
+                {
+                  "citation_context": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "fact_id": "episode_fallback:episode:eb77de0ca32b818c148f9043",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "episode_fallback",
+                    "source_episode": "episode:eb77de0ca32b818c148f9043",
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "quote_anchored": true,
+                  "quote_contained_in_window": true,
+                  "quote_supplied": true,
+                  "quote_verified": true,
+                  "source_episode": "episode:eb77de0ca32b818c148f9043",
+                  "t_ingested": "2026-12-10T06:50:24.497984Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ],
+              "status": "success"
+            }
+          ]
+        },
+        {
+          "response_id": "acb7f6167ecfd19d72c0b905",
+          "answer": "Kestrel’s operating decision: publish service notes every Tuesday.\n\n- Source ID: `kestrel-operating-decision-2026-11-21`\n- Episode: `episode:eb77de0ca32b818c148f9043`\n- Evidence: source-bound episode fallback; explain returned the complete source window.\n- Limitation: this is not a canonical fact, and no quote was supplied or verified.",
+          "delivered_memory_evidence": [
+            {
+              "status": "success",
+              "result": [
+                {
+                  "content": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "fact_id": "episode_fallback:episode:eb77de0ca32b818c148f9043",
+                  "provenance": {
+                    "episode_fallback": true,
+                    "source_episode": "episode:eb77de0ca32b818c148f9043",
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "source_episode": "episode:eb77de0ca32b818c148f9043"
+                }
+              ]
+            },
+            {
+              "status": "success",
+              "result": [
+                {
+                  "citation_context": "Decision: Kestrel publishes service notes every Tuesday.",
+                  "citation_context_covers_entire_source": true,
+                  "citation_context_exact": true,
+                  "content": "",
+                  "fact_id": "episode_fallback:episode:eb77de0ca32b818c148f9043",
+                  "partial_reasons": [],
+                  "provenance": {
+                    "evidence_kind": "episode_fallback",
+                    "source_episode": "episode:eb77de0ca32b818c148f9043",
+                    "source_id": "kestrel-operating-decision-2026-11-21",
+                    "source_type": "conversation"
+                  },
+                  "quote_anchored": false,
+                  "quote_contained_in_window": false,
+                  "quote_supplied": false,
+                  "quote_verified": false,
+                  "source_episode": "episode:eb77de0ca32b818c148f9043",
+                  "t_ingested": "2026-12-10T06:52:54.983483Z",
+                  "t_ref": "2026-11-21T10:30:00Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

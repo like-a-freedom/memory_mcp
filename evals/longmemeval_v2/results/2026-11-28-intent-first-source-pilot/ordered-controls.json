@@ -1,0 +1,4 @@
+{
+  "traversal-v1-sibling-membership": "Open, Close",
+  "traversal-v1-recursive-membership": "Open, Inspect, Close"
+}

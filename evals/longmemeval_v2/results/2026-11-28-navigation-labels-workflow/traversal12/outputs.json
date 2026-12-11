@@ -1,0 +1,467 @@
+{
+  "source-query-labels-v2": {
+    "traversal-v1-immediate-node": {
+      "response_raw": "{\"answer\": \"Chamber\", \"sources\": [\"item-0-b80e556b3bd3f3bc\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 688,
+        "completion_tokens": 70,
+        "total_tokens": 758
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":null,\"anchor\":{\"node_label\":\"Open\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-b80e556b3bd3f3bc\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "90ad95ea2612b34995cc66f3c3681c77737425979c35e93b85c20593b20f21b0",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": null,
+          "anchor": {
+            "name": "Open",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Chamber"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-filtered-sibling": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-ba6b1dbc6697a6da\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 690,
+        "completion_tokens": 69,
+        "total_tokens": 759
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Open\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-ba6b1dbc6697a6da\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "edf1ee6f9eca9d94b7670d6a51e7a55eca2de5751d6304d669e02848297c96b2",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Open",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-recursive-button": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-fb6d480a571042a5\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 689,
+        "completion_tokens": 73,
+        "total_tokens": 762
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"descendants\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Open\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-fb6d480a571042a5\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "3f2f4016480e1162760ba103442283c55dce2fa3e850f7ad84769c2aefb284d3",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "descendants",
+          "role": "button",
+          "anchor": {
+            "name": "Open",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-sibling-membership": {
+      "response_raw": "{\"answer\": \"Open; Close\", \"sources\": [\"item-0-242e92a09960bc6d\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 687,
+        "completion_tokens": 113,
+        "total_tokens": 800
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"enumerate\",\n    \"scope\": {\n      \"node_label\": \"Cobalt\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-242e92a09960bc6d\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "30df67edba731d4058a1a6cbd21177fc87c289f8b2683b111a18d339458458af",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Open",
+            "Close"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-recursive-membership": {
+      "response_raw": "{\"answer\": \"Open; Inspect; Close\", \"sources\": [\"item-0-c3c68ed9040bf24f\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 683,
+        "completion_tokens": 61,
+        "total_tokens": 744
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"enumerate\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"descendants\",\"role\":\"button\",\"anchor\":null,\"relation\":null},\"source_items\":[\"item-0-c3c68ed9040bf24f\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "cca5cdb608543d7746838e2d165213c94e1cfa811d00ec4eb244e36876ef318b",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "descendants",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Open",
+            "Inspect",
+            "Close"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-closed-end": {
+      "response_raw": "{\"answer\": \"None\", \"sources\": [\"item-0-45f63d77104b6b43\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 694,
+        "completion_tokens": 73,
+        "total_tokens": 767
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":null,\"anchor\":{\"node_label\":\"Close\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-45f63d77104b6b43\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "94bad79b3043f3c22fc1e8d93f0411dc02ab83c753261e1dfb658f7f90517654",
+        "model_reply_sha256": "225ef7a347bf05f9e0264d35b5500c2591512c4db6bacd71393ec798e568cfc7",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": null,
+          "anchor": {
+            "name": "Close",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "absent",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-clipped-end": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-dfb542e9ac6a7a52\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 682,
+        "completion_tokens": 134,
+        "total_tokens": 816
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Cobalt\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": null,\n    \"anchor\": {\n      \"node_label\": \"Close\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-dfb542e9ac6a7a52\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "95b93a70898eeb077fd69675730fa1f08570ddaba1a6609f3acd9e90851f5d8e",
+        "model_reply_sha256": "4d2ac724390b7c7357ec02917148296ae055f5b30b079c84cf4f8b0834d7ca41",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": null,
+          "anchor": {
+            "name": "Close",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-consistent-repeat": {
+      "response_raw": "{\"answer\": \"Ship\", \"sources\": [\"item-0-7eb6e43195bf830e\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 696,
+        "completion_tokens": 135,
+        "total_tokens": 831
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Junco\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-7eb6e43195bf830e\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "878a6da6aa61eab00f547b71b24c348faafaa439307d92784a8cac0c44c364aa",
+        "model_reply_sha256": "c0c36e09439e99fe04c872d904d4bbcf2001aabbfb2b0a7194290f757867c914",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Junco",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Ship"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-conflicting-repeat": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-188861d9656b4353\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 698,
+        "completion_tokens": 137,
+        "total_tokens": 835
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Junco\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-188861d9656b4353\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "5910f992da99e8043b45f271bb6d358ac2e36e50b381a02360bc4f7b1072c550",
+        "model_reply_sha256": "1cb14470291d464c08207a8ccfb714da80f9e3612f9d02bb4fedd4a778442e27",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Junco",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-unresolved-repeat": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-c217e97aac0d5a3c\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 686,
+        "completion_tokens": 134,
+        "total_tokens": 820
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Junco\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Launch\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-c217e97aac0d5a3c\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "fabefd41b28192a504e497306410b935eeb57ebe1602dcbc8ff202f1889de6b1",
+        "model_reply_sha256": "08667c2b8674977defb4698d30f500a9bd20ecf4282cfcaf0805fa9688e887ab",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Junco",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-opaque-recursion": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-5cf22bde292c040f\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 695,
+        "completion_tokens": 72,
+        "total_tokens": 767
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"descendants\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Open\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-5cf22bde292c040f\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "db5e0736142a68ab3a41c829baf4d5b392e6e067365c58025d4452b56b324f82",
+        "model_reply_sha256": "e41433a97ed4d7cc5a47bf1f2cb564766503a8ef05bf14a082b4c1b59f945ac5",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "descendants",
+          "role": "button",
+          "anchor": {
+            "name": "Open",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "traversal-v1-role-filter": {
+      "response_raw": "{\"answer\": \"Done\", \"sources\": [\"item-0-df57d3c8f1f1d37e\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 691,
+        "completion_tokens": 72,
+        "total_tokens": 763
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Cobalt\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Gate\",\"node_role\":\"button\"},\"relation\":\"next_matching\"},\"source_items\":[\"item-0-df57d3c8f1f1d37e\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "5fb50fffcddc9c4415781dd3958ea4b954a65a9aba92c8cd8ad244186ffc4488",
+        "model_reply_sha256": "b8acea8149051bbaa9badaaa7a32f6c12d82d98ef9355026dd6356e8dd1666f8",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Cobalt",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Gate",
+            "role": "button"
+          },
+          "relation": "next_matching"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Done"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    }
+  }
+}

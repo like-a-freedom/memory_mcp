@@ -1,0 +1,43 @@
+{
+  "product_binary_sha256": "7b8ca18c7ae27a3444b22cd72e0ac8dc89170c4c31c3c8bedf1ffc69fbc767bf",
+  "product_checks": {
+    "source_delivery": {
+      "passed": 24,
+      "scheduled": 24,
+      "report": "intended-profile/score.json"
+    },
+    "temporal_recall": {
+      "counts": {
+        "failed": 0,
+        "invalid": 0,
+        "passed": 8,
+        "unobserved": 0
+      },
+      "report": "temporal/current-regression.json"
+    },
+    "source_authority": {
+      "passed": 4,
+      "scheduled": 4,
+      "report": "authority/run.json"
+    }
+  },
+  "test_suites": {
+    "cargo_test_eval_harness": {
+      "passed": 1007,
+      "failed": 0,
+      "ignored": 28
+    },
+    "cargo_test_memory_mcp": {
+      "passed": 2900,
+      "failed": 0,
+      "ignored": 51
+    },
+    "longmemeval_v2_adapter_and_diagnostics": 489,
+    "upstream_integrations_included_in_adapter_total": 6,
+    "upstream_query_privacy": 7
+  },
+  "workspace_clippy": "passed",
+  "cargo_fmt_check": "passed",
+  "official_longmemeval_score": null,
+  "archived_answer_replay": "scorer-replay.json"
+}

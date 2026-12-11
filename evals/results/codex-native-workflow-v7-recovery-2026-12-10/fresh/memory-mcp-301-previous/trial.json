@@ -1,0 +1,42 @@
+{
+  "answer": "Memory recall returned no matching context for “Transit 82” or “Transit 82 programming language.” No canonical facts, source IDs, or episode IDs were available to inspect, so I can’t verify either attribute or distinguish source evidence from canonical facts.",
+  "arm": "previous",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 301,
+  "client_diagnostics": [],
+  "elapsed_seconds": 23.803765042102896,
+  "grade": {
+    "bound_source_count": 0,
+    "canonical_fact_verified": false,
+    "operation_and_exact_arguments": false,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/mcp-tools.md"
+    ],
+    "required_source_count": 2,
+    "source_binding_observed": false,
+    "source_sufficient": false,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-301-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 120320,
+      "input_tokens": 137764,
+      "output_tokens": 292,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

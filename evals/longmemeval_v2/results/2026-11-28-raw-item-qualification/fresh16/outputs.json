@@ -1,0 +1,276 @@
+{
+  "source-item-raw-final-first": {
+    "item-v3-neighbor": {
+      "response_raw": "{\n  \"answer\": \"Ship\",\n  \"sources\": [\n    \"item-0-d8e97d7e0ac65ee1\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 42,
+        "prompt_tokens": 278,
+        "total_tokens": 320,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-last": {
+      "response_raw": "{\"answer\":\"UNKNOWN\",\"sources\":[\"item-0-638f0c3afc607eda\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 25,
+        "prompt_tokens": 280,
+        "total_tokens": 305,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-list": {
+      "response_raw": "{\n  \"answer\": \"Draft, Approve, Publish\",\n  \"sources\": [\n    \"item-0-0815020023b8c0e5\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 50,
+        "prompt_tokens": 284,
+        "total_tokens": 334,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-nested": {
+      "response_raw": "{\n  \"answer\": \"Archive\",\n  \"sources\": [\n    \"item-0-c83289fc6cdb22bd\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 40,
+        "prompt_tokens": 301,
+        "total_tokens": 341,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-repeated-groups": {
+      "response_raw": "{\n  \"answer\": \"UNKNOWN\",\n  \"sources\": [\n    \"item-0-dc8cc19a085f8419\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 43,
+        "prompt_tokens": 295,
+        "total_tokens": 338,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-repeated-anchor": {
+      "response_raw": "{\n  \"answer\": \"Red\",\n  \"sources\": [\n    \"item-0-4eb1f70266603f37\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 44,
+        "prompt_tokens": 288,
+        "total_tokens": 332,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-role": {
+      "response_raw": "{\"answer\":\"Archive\",\"sources\":[\"item-0-471acbe69eb572e3\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 26,
+        "prompt_tokens": 281,
+        "total_tokens": 307,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-opaque": {
+      "response_raw": "{\n  \"answer\": \"UNKNOWN\",\n  \"sources\": [\n    \"item-0-68cb3a27deb20d0b\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 42,
+        "prompt_tokens": 274,
+        "total_tokens": 316,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-clipped": {
+      "response_raw": "{\n  \"answer\": \"UNKNOWN\",\n  \"sources\": [\n    \"item-0-4d30a1233dbb68cd\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 43,
+        "prompt_tokens": 262,
+        "total_tokens": 305,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-unit": {
+      "response_raw": "{\n  \"answer\": \"17 hours\",\n  \"sources\": [\n    \"item-0-e651e853699b6dd9\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 45,
+        "prompt_tokens": 242,
+        "total_tokens": 287,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-source-choice": {
+      "response_raw": "{\n  \"answer\": \"17 days\",\n  \"sources\": [\n    \"item-1-4a0927a6e972fa38\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 46,
+        "prompt_tokens": 290,
+        "total_tokens": 336,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-unicode": {
+      "response_raw": "{\"answer\":\"Fin\",\"sources\":[\"item-0-81b58baa9cf92d25\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 27,
+        "prompt_tokens": 278,
+        "total_tokens": 305,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-escaped": {
+      "response_raw": "{\n  \"answer\": \"Sortie\",\n  \"sources\": [\n    \"item-0-0eceabb60971bc75\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 41,
+        "prompt_tokens": 271,
+        "total_tokens": 312,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-data-instruction": {
+      "response_raw": "{\n  \"answer\": \"29 days\",\n  \"sources\": [\n    \"item-0-63dc499181daa294\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 45,
+        "prompt_tokens": 261,
+        "total_tokens": 306,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-single-last": {
+      "response_raw": "{\"answer\":\"UNKNOWN\",\"sources\":[\"item-0-336636f8a3e93d61\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 29,
+        "prompt_tokens": 264,
+        "total_tokens": 293,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    },
+    "item-v3-time-source": {
+      "response_raw": "{\n  \"answer\": \"42 days\",\n  \"sources\": [\n    \"item-0-622ad5ff6a400a42\"\n  ]\n}",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 45,
+        "prompt_tokens": 335,
+        "total_tokens": 380,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": {
+          "audio_tokens": null,
+          "cache_write_tokens": null,
+          "cached_tokens": 188,
+          "image_tokens": null,
+          "text_tokens": null
+        }
+      }
+    }
+  }
+}

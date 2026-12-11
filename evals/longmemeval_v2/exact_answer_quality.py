@@ -27,6 +27,17 @@ def _phrase_set(value):
     }
 
 
+def exact_phrase_sequence_match(prediction, reference):
+    """Supplemental ordered-list contract; preserve order and multiplicity.
+
+    This uses the existing comma/semicolon phrase grammar and normalization.
+    It does not change the historical unordered phrase-set grader.
+    """
+    predicted = [_normalize_phrase(part) for part in re.split(r",|;", prediction or "")]
+    expected = [_normalize_phrase(part) for part in re.split(r",|;", reference or "")]
+    return bool(all(predicted) and all(expected) and predicted == expected)
+
+
 def exact_phrase_set_match(prediction, reference):
     """Return true only when both nonempty normalized phrase sets are equal."""
     predicted = _phrase_set(prediction)

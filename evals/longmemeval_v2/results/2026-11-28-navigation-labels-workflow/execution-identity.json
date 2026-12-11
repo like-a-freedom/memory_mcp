@@ -1,0 +1,25 @@
+{
+  "model_bundle_sha256": "b58150a1b264367efb3346e56eeeeb681aa71d99ba574002cdc6a0b6ae62d772",
+  "all_model_files_rehashed": 13,
+  "architecture": "arm64",
+  "python": "3.15.2 (main, Oct 25 2026, 16:57:51) [Clang 21.0.0 (clang-2100.3.34.2)]",
+  "packages": {
+    "mlx": "0.32.4",
+    "mlx-lm": "0.32.2"
+  },
+  "command": [
+    "/private/tmp/memory-mcp-lme-postb5-venv/bin/python",
+    "-B",
+    "-m",
+    "evals.longmemeval_v2.mlx_reader_worker",
+    "--model",
+    "/Users/solovey/.cache/lm-studio/models/lmstudio-community/Qwen3.8-27B-MLX-4bit"
+  ],
+  "owned_worker_pid": 3636,
+  "owned_worker_pgid": 3400,
+  "coordinator_pgid": 3400,
+  "scheduled": 68,
+  "validation_seconds": 5.940704290987924,
+  "startup_seconds": 3.867322249978315,
+  "scope": "offline native Apple Silicon; owned pipes, no LM Studio or remote inference"
+}

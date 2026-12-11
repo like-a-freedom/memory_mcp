@@ -1,0 +1,35 @@
+{
+  "schema": "reasoning-operator-diagnostic/v1",
+  "enable_thinking": true,
+  "reasoning_protocol": "prompt-opens-think; exactly-one-generated-close/v1",
+  "scheduled": 12,
+  "tasks_sha256": "6b3fd3ff1d29b2a2eae56cc2e7530a193e9aac67e2f5a4d2068ea9d19fecd499",
+  "archives": {
+    "exact_answer_quality.py": "a9d638e3b6763c9395905d893c42cf894db8f75fb8f8ffc89c7a1ae73f029223",
+    "source_references.py": "dc16dd781b804025f664f32dc16553fee8d765230ec8767fc145322ba9c617e3",
+    "navigation_operators.py": "31ab0105993b03c2fe46938a26d988608bf2c179df5acae6fc280a3ac6715d86",
+    "question_intent.py": "89367038cfad389ba36413e811fb98bd888e55a7696a1d491615a4b5ebd4c7b0",
+    "inference_attempts.py": "bb024a3cf7fda3096b13e93d859aa4467700ec9b74abdad4701501e7c1bbbd59",
+    "stdio_completion.py": "d28ca43167e4ec10c67fa7e411f34ba4cc0d8f47ac1c1685bec88165501c6bf7",
+    "mlx_reader_worker.py": "ddf220e64f6e3a7695c5bca47df6da3c3c2a649dca2e0ac99b91bd7930c263b9",
+    "process_deadline.py": "a4b9bcf42294363a281bbbd8215e65c4a634b5b01e98ee81da2b795ced566629",
+    "native_reader_capture.py": "5a904087212cbe57a20afd7a7b8293a9db3bf81f757ddbe9f41dad208a3966c0",
+    "reader_protocol.py": "1e6dde7fb23255ab815df80a441e4bdb9449b5a4a08eacbfd28627f9c7790cad"
+  },
+  "driver_sha256": "0a982b2a7b2b7d33e31856e35ecfef34638630a7b2780da5bb6e6ccddb10beff",
+  "model_bundle_sha256": "b58150a1b264367efb3346e56eeeeb681aa71d99ba574002cdc6a0b6ae62d772",
+  "versions": {
+    "python": "3.15.2",
+    "mlx": "0.32.4",
+    "mlx-lm": "0.32.2"
+  },
+  "temperature": 0,
+  "max_completion_tokens": 1024,
+  "per_request_seconds": 60,
+  "max_retries": 0,
+  "outer_deadline_seconds": 600,
+  "cleanup_grace_seconds": 5,
+  "required_correct": 12,
+  "source_capture_acceptance_sha256": "f6d8d2b3477d00ec31d55140349b404989e88e40e5b8291dc245bad7ce09a85e",
+  "scope": "Exposed12 identical question/prompt/gold controls; reasoning-enabled1024-token profile versus historical nonreasoning256. No source/query binding/answer/proof/C1/C2 qualification, causal speed or population accuracy claim."
+}

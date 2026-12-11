@@ -1,0 +1,208 @@
+"""Read-only structural navigation over delivered source items, never eval truth."""
+import re
+
+from .reader_protocol import INTERACTIVE_ROLES, PARTIAL_GROUP_HINT, project_sources
+from .source_references import validate_scalar_text
+
+
+POSITION_HINT = re.compile(r"\b(?:aria[-_])?(?:posinset|setsize)\s*[:=]", re.IGNORECASE)
+
+
+def _matches_role(node, role):
+    return role is None or (node['role'] in INTERACTIVE_ROLES if role == 'interactive'
+                            else node['role'] == role)
+
+def _attributes(line, node):
+    if node['name'] is not None:
+        # The projection already parsed the full source name; quoted text is data.
+        return line[line.index("'") + len(node['name']) + 2:]
+    return line.partition(', ')[2]
+
+
+def _possibly_matches_scope(line, selector):
+    header = re.match(r"^[ \t]*(?:\[\d+\] )?([A-Za-z][A-Za-z0-9]*)(.*)$", line)
+    if not header or header[1] != selector['role']:
+        return False
+    remainder = header[2].lstrip()
+    label = "'" + selector['name'] + "'"
+    return label.startswith(remainder) or remainder.startswith(label)
+
+
+def navigate(delivered_items, query, *, include_observations=False, anonymous_scopes=False):
+    """Evaluate a whole-scope query; missing evidence cannot establish absence."""
+    return _navigate(delivered_items, query, include_observations=include_observations,
+                     anonymous_scopes=anonymous_scopes)
+
+
+def navigate_regions(delivered_items, query):
+    """Evaluate an explicitly identified observed region, not global absence."""
+    scope = query.get('scope') if isinstance(query, dict) else None
+    if not isinstance(scope, dict) or set(scope) != {'name', 'role', 'contains', 'bounds'}:
+        raise ValueError('explicit region scope required')
+    member = scope['contains']
+    if member is not None and not _valid_selector(member):
+        raise ValueError('exact observed member required')
+    bounds = scope['bounds']
+    if bounds is not None and (
+            query.get('traversal') != 'children' or not isinstance(bounds, dict)
+            or set(bounds) != {'first', 'last'}
+            or not all(_valid_selector(boundary) for boundary in bounds.values())):
+        raise ValueError('unique exact child bounds required')
+    canonical = {**query, 'scope': {'name': scope['name'], 'role': scope['role']}}
+    return _navigate(delivered_items, canonical, anonymous_scopes=True, member=member, bounds=bounds)
+
+
+def _valid_selector(selector, *, anonymous=False):
+    return (isinstance(selector, dict) and set(selector) == {'name', 'role'}
+            and isinstance(selector['role'], str) and bool(selector['role'])
+            and isinstance(selector['name'], str) and (bool(selector['name']) or anonymous))
+
+
+def _navigate(delivered_items, query, *, include_observations=False,
+              anonymous_scopes=False, member=None, bounds=None):
+    if (not isinstance(query, dict)
+            or set(query) != {'operation', 'scope', 'traversal', 'role', 'anchor', 'relation'}
+            or query['operation'] not in ('successor', 'enumerate', 'count', 'between')
+            or query['traversal'] not in ('children', 'descendants', 'list_items')
+            or (query['role'] is not None and (not isinstance(query['role'], str) or not query['role']))):
+        raise ValueError('unsupported navigation query')
+    if query['operation'] == 'successor':
+        if query['relation'] not in ('immediate', 'next_matching'):
+            raise ValueError('unsupported successor relation')
+        selectors = (query['scope'], query['anchor'])
+    elif query['operation'] == 'between':
+        if (query['relation'] is not None or not isinstance(query['anchor'], dict)
+                or set(query['anchor']) != {'first', 'last'}):
+            raise ValueError('between requires two ordered boundaries')
+        selectors = (query['scope'], query['anchor']['first'], query['anchor']['last'])
+    else:
+        if query['anchor'] is not None or query['relation'] is not None:
+            raise ValueError('enumeration has no anchor or successor relation')
+        selectors = (query['scope'],)
+    for index, selector in enumerate(selectors):
+        if not _valid_selector(selector, anonymous=anonymous_scopes and index == 0):
+            raise ValueError('exact source name and role required')
+    if query['traversal'] == 'list_items' and query['scope']['role'] != 'list':
+        raise ValueError('list-item traversal requires a list scope')
+    outcomes, indices = [], []
+    sources = project_sources(delivered_items, source_tree=True)
+    validate_scalar_text(sources)
+    for source in sources:
+        nodes = source['tree']['nodes']
+        lines = source['text'].splitlines()
+        if any(_possibly_matches_scope(lines[number - 1], query['scope'])
+               for number in source['tree']['unparsed_lines']):
+            outcomes.append(('unknown', ()))
+            indices.append(source['source_item_index'])
+        for scope in nodes:
+            if scope['name'] != query['scope']['name'] or scope['role'] != query['scope']['role']:
+                continue
+            children = [n for n in nodes if n['parent_line'] == scope['line']]
+            traversal = children
+            rows_complete = True
+            if query['traversal'] == 'descendants':
+                descendant_lines = {scope['line']}
+                traversal = []
+                for node in nodes:
+                    if node['parent_line'] in descendant_lines:
+                        descendant_lines.add(node['line'])
+                        traversal.append(node)
+            member_nodes = traversal
+            if query['traversal'] == 'list_items':
+                traversal, member_nodes = [], []
+                for row in children:
+                    row_children = [n for n in nodes if n['parent_line'] == row['line']]
+                    # A malformed row must not hide an observed action that
+                    # identifies an unresolved matching region.
+                    member_nodes.extend(n for n in [row, *row_children]
+                                        if n['role'] in INTERACTIVE_ROLES)
+                    if (row['role'] != 'listitem' or len(row_children) != 1
+                            or row_children[0]['role'] not in INTERACTIVE_ROLES):
+                        rows_complete = False
+                        continue
+                    traversal.append(row_children[0])
+            if member is not None and not any(
+                    n['name'] == member['name'] and n['role'] == member['role'] for n in member_nodes):
+                continue
+            indices.append(source['source_item_index'])
+            bounded = False
+            if bounds is not None:
+                positions = [[i for i, node in enumerate(traversal)
+                              if node['name'] == boundary['name'] and node['role'] == boundary['role']]
+                             for boundary in (bounds['first'], bounds['last'])]
+                if (any(len(matches) != 1 for matches in positions)
+                        or positions[0][0] > positions[1][0]):
+                    outcomes.append(('unknown', ()))
+                    continue
+                traversal = traversal[positions[0][0]:positions[1][0] + 1]
+                bounded = True
+            peers = [n for n in traversal if _matches_role(n, query['role'])]
+            relevant = [scope]
+            if bounded:
+                relevant += traversal
+            elif query['traversal'] == 'descendants':
+                relevant += traversal
+            elif query['traversal'] == 'list_items':
+                relevant += [*children, *traversal]
+            complete = ((scope['closing_line'] is not None or bounded) and rows_complete
+                        and not any(PARTIAL_GROUP_HINT.search(_attributes(lines[n['line'] - 1], n)) for n in relevant))
+            if bounded and any(traversal[0]['line'] < line < traversal[-1]['line']
+                               for line in source['tree']['unparsed_lines']):
+                complete = False
+            if query['traversal'] == 'children' and any(
+                    POSITION_HINT.search(_attributes(lines[n['line'] - 1], n)) for n in children):
+                complete = False
+            sibling_indents = {}
+            for node in [*children, *traversal]:
+                sibling_indents.setdefault(node['parent_line'], set()).add(
+                    re.match(r'[ \t]*', lines[node['line'] - 1])[0])
+            if any(len(indents) > 1 for indents in sibling_indents.values()):
+                complete = False
+            if not complete:
+                outcomes.append(('unknown', ()))
+                continue
+            if query['operation'] in ('enumerate', 'count'):
+                values = ((str(len(peers)),) if query['operation'] == 'count'
+                          else tuple(n['name'] for n in peers))
+                outcomes.append(('known', values)
+                                if query['operation'] == 'count' or all(n['name'] is not None for n in peers)
+                                else ('unknown', ()))
+                continue
+            if query['operation'] == 'between':
+                first, last = query['anchor']['first'], query['anchor']['last']
+                starts = [i for i, n in enumerate(traversal)
+                          if n['name'] == first['name'] and n['role'] == first['role']]
+                ends = [i for i, n in enumerate(traversal)
+                        if n['name'] == last['name'] and n['role'] == last['role']]
+                if not starts or not ends or any(a >= b for a in starts for b in ends):
+                    outcomes.append(('unknown', ()))
+                else:
+                    for a in starts:
+                        for b in ends:
+                            inside = [n for n in traversal[a + 1:b]
+                                      if _matches_role(n, query['role'])]
+                            outcomes.append(('known', tuple(n['name'] for n in inside))
+                                            if all(n['name'] is not None for n in inside)
+                                            else ('unknown', ()))
+                continue
+            if not any(n['name'] == query['anchor']['name'] and n['role'] == query['anchor']['role']
+                       for n in traversal):
+                outcomes.append(('unknown', ()))
+            for index, node in enumerate(traversal):
+                if node['name'] != query['anchor']['name'] or node['role'] != query['anchor']['role']:
+                    continue
+                remaining = traversal[index + 1:]
+                if query['relation'] == 'next_matching':
+                    remaining = [n for n in remaining if _matches_role(n, query['role'])]
+                if not remaining:
+                    outcomes.append(('absent', ()))
+                elif (remaining[0]['name'] is None
+                      or not _matches_role(remaining[0], query['role'])):
+                    outcomes.append(('unknown', ()))
+                else:
+                    outcomes.append(('known', (remaining[0]['name'],)))
+    state, values = outcomes[0] if outcomes and len(set(outcomes)) == 1 else ('unknown', ())
+    result = {'state': state, 'values': list(values), 'source_item_indices': sorted(set(indices))}
+    if include_observations:
+        result['observations'] = [{'state': s, 'values': list(v)} for s, v in outcomes]
+    return result

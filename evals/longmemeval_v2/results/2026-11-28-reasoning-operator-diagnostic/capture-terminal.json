@@ -1,0 +1,10 @@
+{
+  "elapsed_seconds": 6.193785500014201,
+  "error_type": "ValueError",
+  "shutdown_requested": false,
+  "owned_runtime_stopped": true,
+  "cleanup_error": null,
+  "returncode": 1,
+  "cleanup_seconds": null,
+  "captured_outputs": 0
+}

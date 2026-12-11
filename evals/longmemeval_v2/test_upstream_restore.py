@@ -1,6 +1,8 @@
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -38,6 +40,33 @@ def build_shared_memory(root, questions, content, *, haystack=None, formation_me
     "requires pinned upstream checkout on PYTHONPATH and a native product binary",
 )
 class UpstreamRestoreTests(unittest.TestCase):
+    def test_pinned_launcher_registers_backend_and_forwards_upstream_arguments(self):
+        project = Path(__file__).resolve().parents[2]
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, value in {
+                "questions": [{"id": "q", "question": "Which drink?", "question_type": "static-environment",
+                               "answer": "tea", "eval_function": "norm_phrase_set_match"}],
+                "haystack": {"q": ["history"]},
+                "trajectories": [{"id": "history", "content": "I prefer tea."}],
+                "config": {"memory_type": "memory_mcp", "memory_params": {
+                    "binary": os.environ["LONGMEMEVAL_V2_RESTORE_SMOKE_BINARY"],
+                    "db_path": str(root / "store")}},
+            }.items():
+                (root / f"{name}.json").write_text(json.dumps(value))
+            output = root / "run"
+            environment = dict(os.environ, PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
+            run = subprocess.run([
+                "bash", str(project / "evals/longmemeval_v2/run_pinned.sh"), "--upstream",
+                "--domain", "web", "--questions-path", "questions.json",
+                "--haystack-path", "haystack.json", "--trajectories-path", "trajectories.json",
+                "--memory-config-path", "config.json", "--output-dir", "run",
+                "--save-memory", "--skip-evaluation",
+            ], cwd=root, capture_output=True, text=True, timeout=120, env=environment)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertTrue((output / "memory_state/store").is_dir())
+            self.assertFalse((output / "aggregated_metrics.json").exists())
+
     def test_saved_store_reopens_after_original_store_moves(self):
         from memory_modules.memory import load_memory
 

@@ -1,0 +1,79 @@
+{
+  "schema": "memory-mcp-reader-protocol-result/v1",
+  "elapsed_seconds": 31.830272583989426,
+  "variants": {
+    "source-query-intent-v5": {
+      "selected": 2,
+      "completed_correct": 2,
+      "value_correct": 2,
+      "format_valid": 2,
+      "quote_exact": 0,
+      "false_premise_selected": 0,
+      "false_premise_correct": 0,
+      "unobserved": 0,
+      "errors": 0,
+      "cases": {
+        "traversal-v1-sibling-membership": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+              "raw_range": [
+                0,
+                131
+              ],
+              "quote": "[1] toolbar 'Cobalt'\n  [2] button 'Open'\n  [3] group 'Chamber'\n    [4] button 'Inspect'\n  [5] button 'Close'\n[6] heading 'Outside'\n"
+            }
+          ],
+          "answer": "Open; Close",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "traversal-v1-recursive-membership": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+              "raw_range": [
+                0,
+                131
+              ],
+              "quote": "[1] toolbar 'Cobalt'\n  [2] button 'Open'\n  [3] group 'Chamber'\n    [4] button 'Inspect'\n  [5] button 'Close'\n[6] heading 'Outside'\n"
+            }
+          ],
+          "answer": "Open; Inspect; Close",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        }
+      },
+      "source_bound": 2,
+      "proof_covered": 2
+    }
+  }
+}

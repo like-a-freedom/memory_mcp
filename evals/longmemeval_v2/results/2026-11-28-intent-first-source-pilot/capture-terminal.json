@@ -1,0 +1,50 @@
+{
+  "outcome": "completed",
+  "stage": "accounting",
+  "error_type": null,
+  "elapsed_seconds": 230.73597754101502,
+  "validation_seconds": 6.5159017909900285,
+  "startup_seconds": 5.817926791962236,
+  "capture_seconds": 218.04338070802623,
+  "cleanup_seconds": 0.30121975002111867,
+  "attempted_requests": 24,
+  "accounting": {
+    "shared": {
+      "scheduled": 16,
+      "started": 16,
+      "terminal": 16,
+      "pending": [],
+      "orphaned": [],
+      "missing": [],
+      "failed": [],
+      "faults": [],
+      "complete": true
+    },
+    "fresh": {
+      "scheduled": 4,
+      "started": 4,
+      "terminal": 4,
+      "pending": [],
+      "orphaned": [],
+      "missing": [],
+      "failed": [],
+      "faults": [],
+      "complete": true
+    },
+    "traversal": {
+      "scheduled": 4,
+      "started": 4,
+      "terminal": 4,
+      "pending": [],
+      "orphaned": [],
+      "missing": [],
+      "failed": [],
+      "faults": [],
+      "complete": true
+    }
+  },
+  "owned_runtime_stopped": true,
+  "returncode": -15,
+  "cleanup_error": null,
+  "cleanup_scope": "owned worker reaped here; inherited descendants bounded by outer watchdog"
+}

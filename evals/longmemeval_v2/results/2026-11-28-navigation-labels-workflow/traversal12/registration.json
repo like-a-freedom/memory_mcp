@@ -1,0 +1,40 @@
+{
+  "schema": "memory-mcp-reader-protocol/v1",
+  "rows_path": "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/results/2026-11-28-navigation-labels-workflow/inputs/traversal12/rows.jsonl",
+  "rows_sha256": "bbe25b84482ec82884baee933e4b1df72ba9de92710cde39160156d76e5382dd",
+  "truth_path": "/Users/solovey/Documents/dev/memory_mcp/evals/longmemeval_v2/results/2026-11-28-navigation-labels-workflow/inputs/traversal12/truth.json",
+  "truth_sha256": "b2b8eb736ede9711ee46c72ddb1ea903f8619b0776dd7199acebaabd489dcb13",
+  "model": "/Users/solovey/.cache/lm-studio/models/lmstudio-community/Qwen3.8-27B-MLX-4bit",
+  "endpoint": null,
+  "variants": [
+    "source-query-labels-v2"
+  ],
+  "sampling": {
+    "temperature": 0,
+    "max_completion_tokens": 256
+  },
+  "timeout_seconds": 60,
+  "max_retries": 0,
+  "capture_budget_seconds": 1800,
+  "repetitions": 1,
+  "order": "case-major then declared variant order; no repeat or best output selection",
+  "hypothesis": "reader protocol only, fixed evidence; no retrieval or general memory benefit claim",
+  "runner_sha256": "121d66380c9c9a617de866be357d088a0619b7edcbbcecbc8921bdb04a6fe14b",
+  "attempt_recorder_sha256": "bb024a3cf7fda3096b13e93d859aa4467700ec9b74abdad4701501e7c1bbbd59",
+  "transport": "owned-stdio",
+  "navigation_executor_sha256": "8c4cf0e0417fefb95d39ed683432bd4ab523863ded3a3780fee833a13c7e44a3",
+  "navigation_workflow_sha256": "edcc15e5fed31efc7ec750fc1776267eb3913ea147c9937ca5dcaa2ca9d96653",
+  "source_reference_sha256": "dc16dd781b804025f664f32dc16553fee8d765230ec8767fc145322ba9c617e3",
+  "answer_matcher_sha256": "a9d638e3b6763c9395905d893c42cf894db8f75fb8f8ffc89c7a1ae73f029223",
+  "variant_treatments": {
+    "source-query-labels-v2": [
+      "model_selected_query",
+      "source_only_navigation_execution",
+      "whole_item_response_contract",
+      "source_identity",
+      "reviewed_support_coverage",
+      "distinct_item_and_node_identity_fields"
+    ]
+  },
+  "item_reference_catalog_sha256": "23657535617f67314272d3cf10370acd16440593cb2a0f22233212b5165417ca"
+}

@@ -1,0 +1,14 @@
+{
+  "schema": "memory-identity-outcome/v1",
+  "purpose": "Measure source-backed recall after public ingest and extract; labels and identity inventories are diagnostics, not outcome gates",
+  "platform": "local Apple Silicon; no model server, remote inference or model download",
+  "profile": "MemoryService public constructor: shipped Anno, disabled embeddings, evidence claims; no direct DB seeding",
+  "source_types": ["document", "agent_note"],
+  "budget": 500,
+  "queries": ["3M", "Studio 54", "Arcade 62", "Das Gerät"],
+  "sources": ["3M manufactures adhesives.", "Studio 54 reopened.", "The venue Arcade 62 reopened yesterday.", "Das Gerät wiegt 17 kg."],
+  "distractors": ["8M requests completed in 20 ms.", "Studio 55 closed.", "The venue Arcade 63 closed yesterday.", "Das Gupta wiegt 19 kg."],
+  "primary_success": "One returned item preserves the complete task evidence from its own ingested source episode, including the exact number/name/value; a different entity label or retrieval path is permitted",
+  "limitations": "Exposed synthetic development probes, not population accuracy or independent agent benefit. Exact original sentence as a contained quote is sufficient evidence for these short literal tasks; no final reader answer is measured.",
+  "fault_policy": "Every scheduled probe retained. Bounded public calls, outer deadline, no retry. Missing output is invalid, never a negative-case success."
+}

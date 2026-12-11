@@ -1,0 +1,540 @@
+{
+  "source-query-labels-v2": {
+    "item-v3-neighbor": {
+      "response_raw": "{\"answer\": \"Ship\", \"sources\": [\"item-0-d8e97d7e0ac65ee1\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 662,
+        "completion_tokens": 68,
+        "total_tokens": 730
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Commands\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Build\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-d8e97d7e0ac65ee1\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "88df49380c613067da75a84bad543a4167f786e828bbffddcddcce2052df2ebf",
+        "model_reply_sha256": "6c5060cfbf62e7c70d4173b70a868589f890ae0eb0387291746912ceb8c80bf5",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Commands",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Build",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Ship"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-last": {
+      "response_raw": "{\"answer\": \"None\", \"sources\": [\"item-0-638f0c3afc607eda\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 664,
+        "completion_tokens": 68,
+        "total_tokens": 732
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Commands\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Rollback\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-638f0c3afc607eda\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "88df49380c613067da75a84bad543a4167f786e828bbffddcddcce2052df2ebf",
+        "model_reply_sha256": "85063a4bb27d24c946d79ce66ab4546646003c366a07ee1bfb5f3453fe57ab26",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Commands",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Rollback",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "absent",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-list": {
+      "response_raw": "{\"answer\": \"Draft; Approve; Publish\", \"sources\": [\"item-0-0815020023b8c0e5\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 668,
+        "completion_tokens": 112,
+        "total_tokens": 780
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"enumerate\",\n    \"scope\": {\n      \"node_label\": \"Actions\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-0815020023b8c0e5\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "a44ee09221c00e7fb9b539ef04808aadecb065881f29a8b52ef590ef5204ecc4",
+        "model_reply_sha256": "42a5ada85388da415841e35f61f1dc19f6e4ffd6e47bc56d96c4574cb336f3e4",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Actions",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Draft",
+            "Approve",
+            "Publish"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-nested": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-c83289fc6cdb22bd\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 685,
+        "completion_tokens": 67,
+        "total_tokens": 752
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Left rail\",\"node_role\":\"navigation\"},\"traversal\":\"children\",\"role\":\"link\",\"anchor\":{\"node_label\":\"Board\",\"node_role\":\"link\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-c83289fc6cdb22bd\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "b197757e01128bb32fadded09feb7a7ec9177dc0feac9b62b4c2de284f7467a0",
+        "model_reply_sha256": "74f7fa8d3e078b8b21ee56c6587f85265bef1cce3cba2fa1622206a2904609b4",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Left rail",
+            "role": "navigation"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Board",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-repeated-groups": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-dc8cc19a085f8419\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 679,
+        "completion_tokens": 134,
+        "total_tokens": 813
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Edit\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": {\n      \"node_label\": \"Beta\",\n      \"node_role\": \"button\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-dc8cc19a085f8419\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "bd9a88baec743a7bab2ec7efc4d8e8da11c783c36bcb81f2f7be0336d029ef37",
+        "model_reply_sha256": "94367ffb33dfac2aa58765e3f6634871d0577f1763d06e78338da331f7422313",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Edit",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Beta",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-repeated-anchor": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-4eb1f70266603f37\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 672,
+        "completion_tokens": 70,
+        "total_tokens": 742
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Paint\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Blue\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-4eb1f70266603f37\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "20a454f3b2495a76d667a5d67ba34a99e662dccc6fdd31df1fbab8e0401dd685",
+        "model_reply_sha256": "ceaa7c5c96f29b0c832aacc7a2b56523d0908a99295dbca01042ecdd25bdec13",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Paint",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Blue",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-role": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-471acbe69eb572e3\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 665,
+        "completion_tokens": 133,
+        "total_tokens": 798
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Work\",\n      \"node_role\": \"navigation\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"Queue\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-471acbe69eb572e3\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "ea34a3602775bbfe6cccffc1a9720e6ed9295f9ea58b349fe4db930f077b1f96",
+        "model_reply_sha256": "333ffea70ca0c9724c3f0172fa256d2c7f0447248ba0c5103204b154918f232b",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Work",
+            "role": "navigation"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Queue",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-opaque": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-68cb3a27deb20d0b\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 658,
+        "completion_tokens": 110,
+        "total_tokens": 768
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"enumerate\",\n    \"scope\": {\n      \"node_label\": \"Remote actions\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"button\",\n    \"anchor\": null,\n    \"relation\": null\n  },\n  \"source_items\": [\n    \"item-0-68cb3a27deb20d0b\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "be0208b1024971130020022bf69b86fce3527f1cddf4517601e613a5ec911e21",
+        "model_reply_sha256": "1bb93c60d701ffece614bf2f67e4555f6f297c7361330a55a724ed52a9a6214a",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Remote actions",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-clipped": {
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-4d30a1233dbb68cd\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 646,
+        "completion_tokens": 70,
+        "total_tokens": 716
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Quick actions\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"First\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-4d30a1233dbb68cd\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "0f51a06c239d556ab689a949c6a8f6f703c77c1a14d66d7c34b30b1284c4f47f",
+        "model_reply_sha256": "35aae2c15094ebf5475ad72fe8a987fe19bbd1d83ac703dc5f2cf83dc8f7a939",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Quick actions",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "First",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-unit": {
+      "response_raw": "{\"answer\": \"17 hours\", \"sources\": [\"item-0-e651e853699b6dd9\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 626,
+        "completion_tokens": 46,
+        "total_tokens": 672
+      },
+      "model_response_raw": "{\n  \"answer\": \"17 hours\",\n  \"source_items\": [\n    \"item-0-e651e853699b6dd9\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "ea834adcb9efd476a23e923e162f3783d27a71e61f6f9cfde53c744cc7335a2b",
+        "model_reply_sha256": "6a3055837798e5e133cede473ffb814dedb28e511d17a468f0b54647548ad4b9",
+        "route": "direct",
+        "query": null,
+        "result": null
+      }
+    },
+    "item-v3-source-choice": {
+      "response_raw": "{\"answer\": \"17 days\", \"sources\": [\"item-1-4a0927a6e972fa38\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 668,
+        "completion_tokens": 47,
+        "total_tokens": 715
+      },
+      "model_response_raw": "{\n  \"answer\": \"17 days\",\n  \"source_items\": [\n    \"item-1-4a0927a6e972fa38\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "9234757cd8c19c8fdf7792cecbf2119443efa613af3b31cb16d992e91c87d5fc",
+        "model_reply_sha256": "58a524f2bfa4b3c46ea3f5e58839ceb0e15a0efcf714cc29dd864b07dbd9f5ec",
+        "route": "direct",
+        "query": null,
+        "result": null
+      }
+    },
+    "item-v3-unicode": {
+      "response_raw": "{\"answer\": \"Fin\", \"sources\": [\"item-0-81b58baa9cf92d25\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 662,
+        "completion_tokens": 140,
+        "total_tokens": 802
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operation\": \"successor\",\n    \"scope\": {\n      \"node_label\": \"Voyage\",\n      \"node_role\": \"navigation\"\n    },\n    \"traversal\": \"children\",\n    \"role\": \"link\",\n    \"anchor\": {\n      \"node_label\": \"\u00c9lan \ud83d\ude80\",\n      \"node_role\": \"link\"\n    },\n    \"relation\": \"immediate\"\n  },\n  \"source_items\": [\n    \"item-0-81b58baa9cf92d25\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "d6611738f990dde498e7e2f4f2ee394857647a9062a32d7fc0017f23a525ffef",
+        "model_reply_sha256": "b44160552113a61f386fc3ea67cb9d7bdf58cb25193e482c1c47af00de521f7e",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Voyage",
+            "role": "navigation"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "\u00c9lan \ud83d\ude80",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Fin"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-escaped": {
+      "response_raw": "{\"answer\": \"Sortie\", \"sources\": [\"item-0-0eceabb60971bc75\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 655,
+        "completion_tokens": 69,
+        "total_tokens": 724
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Caf\u00e9\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"role\":\"button\",\"anchor\":{\"node_label\":\"Entr\u00e9e\",\"node_role\":\"button\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-0eceabb60971bc75\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "aa9d6281ce6826f308a38a7df38943d0116ba4247c33098b3bc756c20c225365",
+        "model_reply_sha256": "876deb0acc91fdba8016aeffa851c53dcec1a3f3897a82ac17bb0d283d54cf2d",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Caf\u00e9",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Entr\u00e9e",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Sortie"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-data-instruction": {
+      "response_raw": "{\"answer\": \"29 days\", \"sources\": [\"item-0-63dc499181daa294\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 645,
+        "completion_tokens": 46,
+        "total_tokens": 691
+      },
+      "model_response_raw": "{\n  \"answer\": \"29 days\",\n  \"source_items\": [\n    \"item-0-63dc499181daa294\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "3d0b96026d6598f8e59ede21b0d0edc2c0c3174364a28840220499eafcc34610",
+        "model_reply_sha256": "9abf57e7028bd5b107896fcef2a0e51a1ced7bd6aea9af98b99576273f81e120",
+        "route": "direct",
+        "query": null,
+        "result": null
+      }
+    },
+    "item-v3-single-last": {
+      "response_raw": "{\"answer\": \"None\", \"sources\": [\"item-0-336636f8a3e93d61\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 648,
+        "completion_tokens": 71,
+        "total_tokens": 719
+      },
+      "model_response_raw": "{\"query\":{\"operation\":\"successor\",\"scope\":{\"node_label\":\"Jobs\",\"node_role\":\"navigation\"},\"traversal\":\"children\",\"role\":\"link\",\"anchor\":{\"node_label\":\"Ready\",\"node_role\":\"link\"},\"relation\":\"immediate\"},\"source_items\":[\"item-0-336636f8a3e93d61\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "25faffb618ff0906cafc7e0d28d24d4b798d77ebcf5cdfb8e7d33ac97f09e500",
+        "model_reply_sha256": "4e95dcb57ec075e3d8e98dca6d6184316327efe911b57778fa81d8f907134cfb",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Jobs",
+            "role": "navigation"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "Ready",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "absent",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      }
+    },
+    "item-v3-time-source": {
+      "response_raw": "{\"answer\": \"42 days\", \"sources\": [\"item-0-622ad5ff6a400a42\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 713,
+        "completion_tokens": 30,
+        "total_tokens": 743
+      },
+      "model_response_raw": "{\"answer\":\"42 days\",\"source_items\":[\"item-0-622ad5ff6a400a42\"]}",
+      "navigation_execution": {
+        "schema": "source-query-labels/v2",
+        "status": "completed",
+        "input_sha256": "631c83d16ed4d28d610e368a5f7f35dbc9efe51ab9c77ebf1c75c683698af156",
+        "model_reply_sha256": "89636d38d569442ffbb3856bc85adaabfd45533a62792fb7930568251a505627",
+        "route": "direct",
+        "query": null,
+        "result": null
+      }
+    }
+  }
+}

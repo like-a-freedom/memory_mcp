@@ -1,0 +1,65 @@
+{
+  "status": "before inference; no predictions obtained",
+  "cases": [
+    {
+      "question_id": "traversal-v1-immediate-node",
+      "source_review": "The next child node is the group Chamber; filtering by button would change the question.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-filtered-sibling",
+      "source_review": "The sibling group is not a button; Inspect belongs to its subtree.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-recursive-button",
+      "source_review": "Depth-first traversal enters Chamber before reaching Close.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-sibling-membership",
+      "source_review": "The observed dedent closes the toolbar; Inspect is not its immediate child.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-recursive-membership",
+      "source_review": "The visible nested button is included once, before Close.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-closed-end",
+      "source_review": "The heading is outside the toolbar, not a successor within it.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-clipped-end",
+      "source_review": "A terminated final line alone does not close the containing toolbar.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-consistent-repeat",
+      "source_review": "Both anchors are followed immediately by Ship.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-conflicting-repeat",
+      "source_review": "The successor values Ship and Hold disagree.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-unresolved-repeat",
+      "source_review": "The last successor label is clipped; the first occurrence cannot establish agreement.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-opaque-recursion",
+      "source_review": "Unresolved controls in the intervening group prevent a proven recursive successor.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    },
+    {
+      "question_id": "traversal-v1-role-filter",
+      "source_review": "The link shares a label but not the anchor role or requested result role.",
+      "annotation_status": "primary-authored prospective development; not independent review"
+    }
+  ]
+}

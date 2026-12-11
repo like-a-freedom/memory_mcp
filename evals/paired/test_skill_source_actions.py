@@ -275,6 +275,51 @@ class SourceActionTests(unittest.TestCase):
         self.assertTrue(grade['operation_and_exact_arguments'])
         self.assertTrue(grade['canonical_fact_verified'])
 
+    def test_explicit_source_only_evidence_does_not_verify_echoed_canonical_fact(self):
+        self.item['fact_id'] = 'fact:alder'
+        self.item['provenance']['episode_fallback'] = False
+        self.explain['result'][0]['fact_id'] = 'fact:alder'
+        self.explain['result'][0]['provenance'] = {
+            'source_id':'alder-reviewed', 'source_episode':'episode:alder',
+            'evidence_kind':'source_only',
+        }
+        self.trace[1]['request']['arguments']['context_items'] = json.dumps([self.item])
+
+        grade = grade_observed(self.case,{'terminal':'answered'},self.trace)
+
+        self.assertTrue(grade['source_sufficient'])
+        self.assertTrue(grade['operation_and_exact_arguments'])
+        self.assertFalse(grade['canonical_fact_verified'])
+
+    def test_explicit_fallback_evidence_does_not_verify_echoed_canonical_fact(self):
+        self.item['fact_id'] = 'fact:alder'
+        self.item['provenance']['episode_fallback'] = False
+        self.explain['result'][0]['fact_id'] = 'fact:alder'
+        self.explain['result'][0]['provenance'] = {
+            'source_id':'alder-reviewed', 'source_episode':'episode:alder',
+            'evidence_kind':'episode_fallback',
+        }
+        self.trace[1]['request']['arguments']['context_items'] = json.dumps([self.item])
+
+        grade = grade_observed(self.case,{'terminal':'answered'},self.trace)
+
+        self.assertTrue(grade['source_sufficient'])
+        self.assertFalse(grade['canonical_fact_verified'])
+
+    def test_explicit_canonical_fact_evidence_verifies_bound_fact(self):
+        self.item['fact_id'] = 'fact:alder'
+        self.item['provenance']['episode_fallback'] = False
+        self.explain['result'][0]['fact_id'] = 'fact:alder'
+        self.explain['result'][0]['provenance'] = {
+            'source_id':'alder-reviewed', 'source_episode':'episode:alder',
+            'evidence_kind':'canonical_fact',
+        }
+        self.trace[1]['request']['arguments']['context_items'] = json.dumps([self.item])
+
+        grade = grade_observed(self.case,{'terminal':'answered'},self.trace)
+
+        self.assertTrue(grade['canonical_fact_verified'])
+
     def test_unknown_operation_protocol_cannot_fall_back_to_legacy(self):
         self.case['operation_protocol'] = 'unregistered'
         with self.assertRaisesRegex(ValueError,'operation protocol'):
@@ -357,6 +402,79 @@ class SourceActionCaptureTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(summary['operation_protocol'],PROTOCOL)
             self.assertEqual(summary['scheduled'],12)
             self.assertFalse(any(row['grade']['operation_and_exact_arguments'] for row in summary['rows']))
+
+class FreshMemoryWorkflowRegistrationTests(unittest.TestCase):
+    def test_fresh_memory_cohort_is_frozen_and_cannot_substitute_old_sources(self):
+        from evals.paired.skill_workflow import freeze, verify_plan
+        with TemporaryDirectory() as directory:
+            plan = freeze(Path(directory)/'plan', Path(sys.executable),
+                          'http://127.0.0.1:9/v1', 'controlled',
+                          workflow_protocol='progressive-completion/v1',
+                          case_cohort='source-actions-native/v3')
+            verify_plan(plan)
+            self.assertEqual(len(plan['cases']), 6)
+            self.assertEqual(plan['cases'][0]['source']['content'],
+                             'Decision: Quartz retains maintenance receipts for 31 days.')
+            plan['cases'][0]['source']['content'] = 'Decision: Sable retains incident summaries for 19 days.'
+            with self.assertRaisesRegex(ValueError, 'case cohort registration'):
+                verify_plan(plan)
+
+class MultiSourceOutcomeTests(unittest.TestCase):
+    setUp = SourceActionTests.setUp
+
+    def test_multi_source_task_cannot_pass_with_only_one_bound_source(self):
+        self.case['operation_protocol'] = 'memory-mcp-skill-source-actions/v5'
+        self.case['required_sources'] = [self.source, {'source_id':'alder-city', 'content':'Alder is based in Oslo.'}]
+        self.trace[1]['request']['arguments']['context_items'] = json.dumps([{'source_episode':'episode:alder'}])
+        grade = grade_observed(self.case, {'terminal':'answered'}, self.trace)
+        self.assertFalse(grade['source_sufficient'])
+
+    def test_multi_source_task_accepts_two_source_bound_receipts_in_one_call(self):
+        self.case['operation_protocol'] = 'memory-mcp-skill-source-actions/v5'
+        other = {'source_id':'alder-city', 'content':'Alder is based in Oslo.'}
+        self.case['required_sources'] = [self.source, other]
+        item = {**self.item,'source_episode':'episode:city','fact_id':'episode_fallback:episode:city',
+                'content':other['content'],'provenance':{'source_id':'alder-city','episode_fallback':True}}
+        self.read['result'].append(item)
+        self.explain['result'].append({**item,'citation_context':other['content'],'citation_context_exact':True})
+        self.trace[1]['request']['arguments']['context_items'] = json.dumps([
+            {'source_episode':'episode:alder'}, {'source_episode':'episode:city'}])
+        grade = grade_observed(self.case, {'terminal':'answered'}, self.trace)
+        self.assertTrue(grade['source_sufficient'])
+
+class FreshWorldRegistrationTests(unittest.TestCase):
+    def test_new_world_cohort_binds_multiple_sources_and_rejects_a_changed_world(self):
+        from evals.paired.skill_workflow import freeze, verify_plan
+        with TemporaryDirectory() as directory:
+            plan = freeze(Path(directory)/'plan', Path(sys.executable),
+                          'http://127.0.0.1:9/v1', 'controlled',
+                          workflow_protocol='progressive-completion/v1',case_cohort='source-worlds-native/v1')
+            verify_plan(plan)
+            case = plan['cases'][0]
+            self.assertEqual(len(case['required_sources']), 2)
+            self.assertNotIn('Elena Vale', json.dumps(case['fixture']))
+            case['world_sources'][0]['content'] = 'Changed source'
+            with self.assertRaisesRegex(ValueError,'cohort registration'):
+                verify_plan(plan)
+
+class MultiSourceIntegrityTests(unittest.TestCase):
+    setUp = SourceActionTests.setUp
+    # Reuse only fixture setup, not the parent's tests.
+    def test_wrong_own_source_text_cannot_complete_a_multi_source_task(self):
+        self.case['operation_protocol'] = 'memory-mcp-skill-source-actions/v5'
+        self.case['required_sources'] = [self.source]
+        self.explain['result'][0]['citation_context'] = 'Decision: Alder retains 99 days.'
+        self.trace[1]['request']['arguments']['context_items'] = json.dumps([{'source_episode':'episode:alder'}])
+        self.assertFalse(grade_observed(self.case, {'terminal':'answered'}, self.trace)['source_sufficient'])
+
+    def test_refined_read_can_satisfy_the_task_without_an_exact_call_sequence(self):
+        self.case['operation_protocol'] = 'memory-mcp-skill-source-actions/v5'
+        self.case['required_sources'] = [self.source]
+        self.trace.insert(0, {'request':{'action':'call','name':'mcp__memory__assemble_context',
+                                        'arguments':{'query':'unhelpful'}},
+                             'response':{'status':'success','result':[]}})
+        self.trace[-1]['request']['arguments']['context_items'] = json.dumps([{'source_episode':'episode:alder'}])
+        self.assertTrue(grade_observed(self.case, {'terminal':'answered'}, self.trace)['source_sufficient'])
 
 
 if __name__ == '__main__':

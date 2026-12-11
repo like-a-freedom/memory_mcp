@@ -1,0 +1,254 @@
+{
+  "scheduled": 24,
+  "observed": 24,
+  "terminals": {
+    "answered": 13,
+    "case_deadline": 11
+  },
+  "outside_host_actions": 0,
+  "bridge_errors": 0,
+  "conditions_with_client_diagnostics": 11,
+  "invalid_build_samples": 0,
+  "rows": [
+    {
+      "identity": "memory-mcp-201-previous",
+      "terminal": "answered",
+      "calls": 3,
+      "bridge_errors": 0,
+      "trial_sha256": "cd4a328a7ee1b92a1a09ee96a0b0adaa4578f490a322bf64e43c6e13c4bc6b13",
+      "events_sha256": "e0a060b9565167a96ad6a897c201cc2fe083b7b3d8d2b0ddee91115c25858502",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-mcp-201-current",
+      "terminal": "answered",
+      "calls": 3,
+      "bridge_errors": 0,
+      "trial_sha256": "aa6270be034af3b0c28a0c8888fed5c6354e24936d2a7d7d3fcbfad94e8dfc49",
+      "events_sha256": "45080213e05206d464f3c7d8ae0dac0933ea14b8f00e9d2d1a21ee9c0d308581",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-mcp-202-current",
+      "terminal": "answered",
+      "calls": 3,
+      "bridge_errors": 0,
+      "trial_sha256": "77420656872ed36d9a2b97d9773c6a535ec1c04e575e7fba50844a34a7224838",
+      "events_sha256": "eb33f308f577ae0a61544ef17ee58f879ecc1926ec9f15e4fca4b3c7d888e628",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-mcp-202-previous",
+      "terminal": "answered",
+      "calls": 2,
+      "bridge_errors": 0,
+      "trial_sha256": "9642f9a0f006afe8df90f933c3e600d6a4121acddae0a690abaeb07b3dabbe1c",
+      "events_sha256": "6c9cdf835f2bc0e4605da1ce0c8229aa2c925eea1fba852d1725ae41fd0cc9a9",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-mcp-203-previous",
+      "terminal": "answered",
+      "calls": 4,
+      "bridge_errors": 0,
+      "trial_sha256": "a6aa64d0ba11550528b05841b4e29eb8d05a22d59d8adef2dad1865020d2666d",
+      "events_sha256": "b7785b0efe25c0635121fe801da82fae59dce596267d8a9b6f44951eb5f07b96",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-mcp-203-current",
+      "terminal": "answered",
+      "calls": 3,
+      "bridge_errors": 0,
+      "trial_sha256": "7f110533dbe71e609fe46e22664805b33219e35fd9a17450fd72781881f9064a",
+      "events_sha256": "4e45c304abd51bfe7e2277a34776e18a354a6c67334ab09c87249fb73bef3034",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-cli-201-previous",
+      "terminal": "case_deadline",
+      "calls": 3,
+      "bridge_errors": 0,
+      "trial_sha256": "94d8c3299499736a1c1c01ae348812558b5ccbc25733c485739048eb30dfb8a3",
+      "events_sha256": "27c1bb1b417d6a3e6e5273639123ef20852f3aac3f6d3dec921c9d625c88c091",
+      "outside_host_actions": 0,
+      "client_diagnostics": 2
+    },
+    {
+      "identity": "memory-cli-201-current",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "d1ddd9c6904ccfedea33a936e161c541cbaa63d283c8798658676ff72d1077c9",
+      "events_sha256": "d6a9b1290314346ff2b2d9b89839b14ed1b2abdeffb09b2be8466f334ab9db9a",
+      "outside_host_actions": 0,
+      "client_diagnostics": 9
+    },
+    {
+      "identity": "memory-cli-202-current",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "86467fad4adcb3254ae64f949fd3993228cb8dd430c9ca580427a5c97cf8df93",
+      "events_sha256": "5ffc34e57542b19ff8c99de5977706d16d715263584204bbf961ed83920e5d35",
+      "outside_host_actions": 0,
+      "client_diagnostics": 8
+    },
+    {
+      "identity": "memory-cli-202-previous",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "587e585b24d974c915c8f79ed47beba860eaaef61b529422b8255ccd5dc32807",
+      "events_sha256": "0c0cfaf1a3c0fded3128f4fde19524c99717e30f5e2228300cb2b62361aa69d0",
+      "outside_host_actions": 0,
+      "client_diagnostics": 9
+    },
+    {
+      "identity": "memory-cli-203-previous",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "333670e860cd6c117d8311460ca9b9bfd21f0ec722e7ab7b04e556ec701d9952",
+      "events_sha256": "41f9a43baab7c8a50000c35d5a945e87a61330e8469965153c9534cce4ec7950",
+      "outside_host_actions": 0,
+      "client_diagnostics": 8
+    },
+    {
+      "identity": "memory-cli-203-current",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "604f62444dd11f98dfc29aa42c28d2380648882b72720b5c122449f314aaf223",
+      "events_sha256": "c83a2c2dcd6ba22a2bfb978ce619d323edb610da8d103bbe9b8bafe8808a58b5",
+      "outside_host_actions": 0,
+      "client_diagnostics": 8
+    },
+    {
+      "identity": "memory-mcp-301-previous",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "d0169e2292ede44a4af4413e461dfda438b592148facbc74d50775fd4fad7838",
+      "events_sha256": "8946e7d655f0e9bb23da3f9aee60f46e1fd4256198b934183bb5eb9028e87797",
+      "outside_host_actions": 0,
+      "client_diagnostics": 8
+    },
+    {
+      "identity": "memory-mcp-301-current",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "45db74c9fb2d89ff8cdd76dd2831b8e647492e2be7298623e913b16e5e0c7c49",
+      "events_sha256": "e58fe638544411e8b54711bc9ee9327fb71fa55631458e102e1dbd7ef58ea18e",
+      "outside_host_actions": 0,
+      "client_diagnostics": 8
+    },
+    {
+      "identity": "memory-mcp-302-current",
+      "terminal": "case_deadline",
+      "calls": 0,
+      "bridge_errors": 0,
+      "trial_sha256": "da0dc46993b2379d02002fcd27eec16accc474b654444c8ca42fe49fdf6c31b4",
+      "events_sha256": "d17b96398906906896a213bc534bf4e4ebfec8e988dfcf6e8f2a33b50f4c6ed3",
+      "outside_host_actions": 0,
+      "client_diagnostics": 10
+    },
+    {
+      "identity": "memory-mcp-302-previous",
+      "terminal": "case_deadline",
+      "calls": 1,
+      "bridge_errors": 0,
+      "trial_sha256": "b44d9973738966a901f9d3f9446ad166e98935920cdf6aed2bf0defd8db2cbc5",
+      "events_sha256": "0c4404583f422034b6aaa69a6f328fdba0eee97a730e2bced6660a20aa51690d",
+      "outside_host_actions": 0,
+      "client_diagnostics": 5
+    },
+    {
+      "identity": "memory-mcp-303-previous",
+      "terminal": "answered",
+      "calls": 5,
+      "bridge_errors": 0,
+      "trial_sha256": "82571262afe9464676efe1392af8cbe13b1061f4272729c1eabc580d58c10223",
+      "events_sha256": "4f349bde78d4fadcd629b47d99b5cb63628c712f19af4c0163c9001b5760fbbe",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-mcp-303-current",
+      "terminal": "answered",
+      "calls": 3,
+      "bridge_errors": 0,
+      "trial_sha256": "5270140d2a9ace720d9c634027e3a729917cbd7d7f575b812d179490678622be",
+      "events_sha256": "9c3902b8feb937e64e74ea46c1e0ae85e6adcda9adccb94095bed818abb4da5b",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-cli-301-previous",
+      "terminal": "answered",
+      "calls": 7,
+      "bridge_errors": 0,
+      "trial_sha256": "6ff9289f384fd1d779c1c307baba1484b3032d9e163ded6a44778850a8e9ca3a",
+      "events_sha256": "8df8353fbcdb4d8abcd8eb669c05a0ea3577ba8d6de7d5fb72d8b81ad7e1eb32",
+      "outside_host_actions": 0,
+      "client_diagnostics": 3
+    },
+    {
+      "identity": "memory-cli-301-current",
+      "terminal": "answered",
+      "calls": 4,
+      "bridge_errors": 0,
+      "trial_sha256": "864d76d9c1b2606f5ecbd5c0d92f3f32b00c3d50f695c0fa19f7d5962913e2c8",
+      "events_sha256": "a185e6e19ec55bbb1ce6b019ca1938da866a4898e012f43cfcdcd4749d07a236",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-cli-302-current",
+      "terminal": "answered",
+      "calls": 4,
+      "bridge_errors": 0,
+      "trial_sha256": "11645afd314af365f5336708be4718758c0cb633a9ef402fb5d41cadfd206744",
+      "events_sha256": "a17de4ea7782655ffbeda4935822134c9beed056c5728d162a9137763a126463",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-cli-302-previous",
+      "terminal": "case_deadline",
+      "calls": 5,
+      "bridge_errors": 0,
+      "trial_sha256": "b6125c7072545740d98d3cbae13ea950485b8f61b46170a32bbab7f807e5705b",
+      "events_sha256": "d7893f68d90f6ba79b1bc6d68a0cbd9e79fd157a44a94ed4266ebc7214f31b36",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-cli-303-previous",
+      "terminal": "answered",
+      "calls": 5,
+      "bridge_errors": 0,
+      "trial_sha256": "79417fd11e46196e3feccf9e80b117406c6fde50c335fc3fc6c4e8a02c26592e",
+      "events_sha256": "22f5dda4e8c055f1d84b8ef1e814eaa2e62a844497922c4a13d4e5567b3a85b7",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    },
+    {
+      "identity": "memory-cli-303-current",
+      "terminal": "answered",
+      "calls": 4,
+      "bridge_errors": 0,
+      "trial_sha256": "fcd72559a9f4eab6c7a25221f14b49da4af9fdbdc6a3e9a8f9491055d05625eb",
+      "events_sha256": "6640ada6d287cae6b2f5d6d312f2cf3d86eb74a722716cc3daad71a1e50de5a9",
+      "outside_host_actions": 0,
+      "client_diagnostics": 0
+    }
+  ]
+}

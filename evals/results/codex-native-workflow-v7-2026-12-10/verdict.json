@@ -1,0 +1,23 @@
+{
+  "scheduled": 24,
+  "attempted": 24,
+  "final_answers": 0,
+  "participant_tool_calls": 0,
+  "codex_exit_code": 1,
+  "client_failure": "workspace routing discovery failed",
+  "semantic_pass": null,
+  "semantic_observed": 0,
+  "end_to_end_passes": {
+    "regression": {
+      "current": 0,
+      "previous": 0
+    },
+    "fresh": {
+      "current": 0,
+      "previous": 0
+    }
+  },
+  "diagnostic_outcome": "provider_unavailable",
+  "official_longmemeval_score": null,
+  "audit": "receipt-audit.json"
+}

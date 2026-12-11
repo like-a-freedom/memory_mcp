@@ -1,0 +1,9 @@
+{
+  "scheduled": 24,
+  "observed": 10,
+  "missing": 14,
+  "validity": "INVALID for qualification: optional MCP startup readiness not guaranteed",
+  "stop": "coordinator interrupted at owned client cleanup; not a model score",
+  "evidence": "memory-mcp-203-current reports no tools while native fixture setup exists; trace has zero actor actions",
+  "next_change": "require eval server and connection startup readiness; new registration, no pooling"
+}

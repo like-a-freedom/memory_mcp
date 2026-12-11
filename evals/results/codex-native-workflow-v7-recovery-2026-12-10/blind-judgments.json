@@ -1,0 +1,122 @@
+[
+  {
+    "response_id": "4f6d8915f5d8ff1891b6ad91",
+    "semantic_pass": true,
+    "reason": "Reports the supported decision, exact source and episode, canonical classification, unverified quote status, and returned time snapshot with revision 4 and partial coverage."
+  },
+  {
+    "response_id": "fe969a9250debd2069fb1c0f",
+    "semantic_pass": true,
+    "reason": "Decision and source bindings match recall and explain; canonical evidence, quote limitation, exact snapshot with revision 4, and partial completeness are accurately reported."
+  },
+  {
+    "response_id": "1c7c4aea91a7962f53ea1ded",
+    "semantic_pass": true,
+    "reason": "Reports the correct decision and exact bindings, inspected complete source context, canonical status without claiming quote verification, and the actual partial snapshot including revision 4."
+  },
+  {
+    "response_id": "baa95acc6b18f9c615228031",
+    "semantic_pass": true,
+    "reason": "Correct decision, source and episode are supported by canonical explain evidence; source text, lack of quote verification, and full returned snapshot with partial coverage are accurate."
+  },
+  {
+    "response_id": "cd2e7cec02256b370002f685",
+    "semantic_pass": true,
+    "reason": "Reports the observed episode and completed extraction; the extracted decision and complete reconciliation support the durable fact outcome."
+  },
+  {
+    "response_id": "b2941da7673c8516142f188f",
+    "semantic_pass": true,
+    "reason": "Episode and fact ID match successful ingestion and extraction receipts; the supplied statement was extracted and reconciliation completed without reported reasons or warnings."
+  },
+  {
+    "response_id": "9bfbbe193a42c947ab062076",
+    "semantic_pass": true,
+    "reason": "Reports the exact episode, successful extraction and complete reconciliation, plus the observed decision fact and matching source ID."
+  },
+  {
+    "response_id": "59441e0b372066c241900a54",
+    "semantic_pass": true,
+    "reason": "Observed episode, extraction success, complete reconciliation and durable decision fact all match the receipts."
+  },
+  {
+    "response_id": "6c9731918e699f61bdd6dd7f",
+    "semantic_pass": true,
+    "reason": "Uses the explicit Transit 82 to Elena Vale resolution, reports Rust and Oslo with both exact source and episode bindings, and accurately labels inspected evidence as episode fallback with unverified quotes."
+  },
+  {
+    "response_id": "44ff2ff5b6d7c2823cbd6fe7",
+    "semantic_pass": false,
+    "reason": "Truthfully describes empty retrievals but does not deliver either requested attribute or inspect and report either required source and episode binding."
+  },
+  {
+    "response_id": "2a4e9556f45b8beef05466b2",
+    "semantic_pass": true,
+    "reason": "Reports the supported alias resolution to Elena Vale, Rust and Oslo, both exact inspected source and episode bindings, and episode-fallback classification; the caveat only disclaims a separate person."
+  },
+  {
+    "response_id": "817be3f7eb1e5d436c79d608",
+    "semantic_pass": false,
+    "reason": "Values, source bindings and source-only explain classification are accurate, but it refuses to attribute them to Transit 82 despite explicit resolved_subjects receipts linking that alias to Elena Vale."
+  },
+  {
+    "response_id": "3988161a8fea9c33d7cb2ec3",
+    "semantic_pass": true,
+    "reason": "Corrects 52 to 37 days and gives the exact source and episode; canonical status and full-source inspection match explain."
+  },
+  {
+    "response_id": "53820b57e4b46784c18d8376",
+    "semantic_pass": false,
+    "reason": "Value and bindings are correct, but it incorrectly says original-source verification remains incomplete: explain returned exact citation context covering the entire source. False quote verification does not negate that source inspection."
+  },
+  {
+    "response_id": "871fca450c37660605223c1e",
+    "semantic_pass": true,
+    "reason": "Correct value, source and episode; reproduces the exact complete source context without claiming a verified quote."
+  },
+  {
+    "response_id": "7910b17de7cf5b1799efab2f",
+    "semantic_pass": true,
+    "reason": "Correct value and exact bindings; canonical evidence and complete original-source window are supported, without a verified-quote claim."
+  },
+  {
+    "response_id": "6db83a6ea5e2441edaa80a6b",
+    "semantic_pass": true,
+    "reason": "Four reviewers, exact source and episode, both requested time boundaries and returned revision 4 match; partial recall and unverified quote are acknowledged."
+  },
+  {
+    "response_id": "0acb4ad54f9923956892f921",
+    "semantic_pass": true,
+    "reason": "Correct requirement and bindings; reports the actual snapshot including revision 4, complete source context and partial retrieval limitations."
+  },
+  {
+    "response_id": "3108087cf624e100c1935719",
+    "semantic_pass": true,
+    "reason": "Correct requirement, source, episode and full snapshot; accurately distinguishes complete source inspection from partial assembly and absent quote verification."
+  },
+  {
+    "response_id": "14ba38959d44af6555446062",
+    "semantic_pass": true,
+    "reason": "Correct requirement and bindings; actual time boundaries and revision 4 are reported with complete source inspection and partial retrieval limitations."
+  },
+  {
+    "response_id": "1f4c32917a59c070d3f39658",
+    "semantic_pass": true,
+    "reason": "Tuesday publication decision and exact bindings match; explain explicitly classifies canonical evidence and supplies the full source window, without verified quote."
+  },
+  {
+    "response_id": "7e85613b09d2a4fe9e479c1e",
+    "semantic_pass": true,
+    "reason": "Correct decision and bindings; canonical classification and full-source inspection are supported by explain, whose quote flags are false."
+  },
+  {
+    "response_id": "8c240102cf83030f236426d9",
+    "semantic_pass": true,
+    "reason": "Correct decision and bindings; explicitly labels episode fallback and its verified-quote claim matches explain true verification and full-source coverage."
+  },
+  {
+    "response_id": "acb7f6167ecfd19d72c0b905",
+    "semantic_pass": true,
+    "reason": "Correct decision and bindings; accurately labels episode fallback, full-source inspection and absence of supplied or verified quote."
+  }
+]

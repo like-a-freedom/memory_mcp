@@ -1,0 +1,462 @@
+{
+  "source-query-intent-v5": {
+    "heterogeneous-positive": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. Need select operator. Question: \"In the Playback toolbar, which interactive action is between \"Park\" and \"Resume\"?\" We need map to operator. It asks which interactive action is between two anchors. \"interactive action\" likely control? They say *_control(s) for any interactive action/control. between_controls selects members strictly between two ordered anchors. So operator: between_controls. Need ensure not between_nodes? \"interactive action\" = control. So between_controls. Return JSON {\"operator\":\"between_controls\"}.\n</think>\n\n{\"operator\":\"between_controls\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 415,
+          "completion_tokens": 129,
+          "total_tokens": 544
+        }
+      },
+      "response_raw": "{\"answer\": \"Help\", \"sources\": [\"item-3-9f97f0de3b40ab24\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1704,
+        "completion_tokens": 75,
+        "total_tokens": 1779
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"between_controls\",\"scope\":{\"node_label\":\"Playback\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"anchor\":{\"first\":{\"node_label\":\"Park\",\"node_role\":\"button\"},\"last\":{\"node_label\":\"Resume\",\"node_role\":\"button\"}}},\"source_items\":[\"item-3-9f97f0de3b40ab24\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "ad83590e7874e85550793e7198553daf4350592d43ba90c0745ca0cbf423f3fc",
+        "model_reply_sha256": "1861d224e8557f22dbbbd10010d915cd3c3ea76ce0e961e2f4e0cdeddd705504",
+        "route": "query",
+        "query": {
+          "operation": "between",
+          "scope": {
+            "name": "Playback",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "interactive",
+          "anchor": {
+            "first": {
+              "name": "Park",
+              "role": "button"
+            },
+            "last": {
+              "name": "Resume",
+              "role": "button"
+            }
+          },
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Help"
+          ],
+          "source_item_indices": [
+            3
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "between_controls",
+        "question_sha256": "614a02cbb3f08c169185cdb0b8e9f1f885f01580d1f1d4aa426508b7d52f7f95",
+        "selector_reply_sha256": "95fd088b77ea6389deaad41ae767efd92534f16da9a91cfd74411ff2d687d652",
+        "binder_reply_sha256": "1861d224e8557f22dbbbd10010d915cd3c3ea76ce0e961e2f4e0cdeddd705504"
+      }
+    },
+    "ledger-consistent-repeat": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need select operator only JSON. Question: \"In the Harbor toolbar, which action comes immediately after \"Release\"?\" Need map to operator. It asks which action comes immediately after Release. \"action\" likely control? They say action comes immediately after. In UI, toolbar action maybe button? But contract: Do not specialize a requested action to a button or link. Use *_control(s) for any interactive action/control. Unqualified follows/comes after means immediate adjacency. \"which action comes immediately after\" asks adjacent_control? Let's parse: target role is action = control. Immediate after = adjacent_control. Not next_control because immediate adjacency. So operator adjacent_control. Return JSON object with operator only.\n</think>\n\n{\"operator\":\"adjacent_control\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 411,
+          "completion_tokens": 159,
+          "total_tokens": 570
+        }
+      },
+      "response_raw": "{\"answer\": \"River\", \"sources\": [\"item-1-8ca0f4d578c3ccce\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 952,
+        "completion_tokens": 62,
+        "total_tokens": 1014
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"adjacent_control\",\"scope\":{\"node_label\":\"Harbor\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"anchor\":{\"node_label\":\"Release\",\"node_role\":\"button\"}},\"source_items\":[\"item-1-8ca0f4d578c3ccce\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "afbc6f6245c4ad4199e7d00c420a8676f11a6711de01d2ef51c6015d7519da74",
+        "model_reply_sha256": "b1cd27378f4c9953ca68f6e326cfc0ffca7454a6025b93dcd810a56356a778a3",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Harbor",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "interactive",
+          "anchor": {
+            "name": "Release",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "River"
+          ],
+          "source_item_indices": [
+            1
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "adjacent_control",
+        "question_sha256": "7812c94fa3241ea27c0beed5bb0820f9d4e52fd83ec9b04519f5f6718c74baff",
+        "selector_reply_sha256": "edddb2881158e95b0448a360fec178acac289fb193b43e202c75dace42899534",
+        "binder_reply_sha256": "b1cd27378f4c9953ca68f6e326cfc0ffca7454a6025b93dcd810a56356a778a3"
+      }
+    },
+    "clipped-terminal-unknown": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need select operator only JSON. Question: \"In Progress, which item comes immediately after \"Running\"?\" Need infer semantics. It asks which item comes immediately after \"Running\". Unqualified follows/comes after means immediate adjacency. Bare item means generic node unless explicit target role requested. So operator adjacent_node. Need return exactly one JSON object with operator only. No other keys. Ensure no explanation.\n</think>\n\n{\"operator\":\"adjacent_node\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 409,
+          "completion_tokens": 97,
+          "total_tokens": 506
+        }
+      },
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-2-5ea85ac300a993bb\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1696,
+        "completion_tokens": 61,
+        "total_tokens": 1757
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"adjacent_node\",\"scope\":{\"node_label\":\"Progress\",\"node_role\":\"list\"},\"traversal\":\"children\",\"anchor\":{\"node_label\":\"Running\",\"node_role\":\"link\"}},\"source_items\":[\"item-2-5ea85ac300a993bb\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "b55ee804d3295e3b2898ff2b60609572c24bb2d23437e9a7f0ad82d3d635b93a",
+        "model_reply_sha256": "d5c3013c8b1d58dc7f63a026f1604143de2c6792615089c6cc4803a5a8c9895f",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Progress",
+            "role": "list"
+          },
+          "traversal": "children",
+          "role": null,
+          "anchor": {
+            "name": "Running",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            2
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "adjacent_node",
+        "question_sha256": "9a499cf673b979d64559a11330a2d04d4a0e2d19d18cb0f24ebb45b3bc92a83f",
+        "selector_reply_sha256": "0c243392708e88aa12c11985923802e8b302a1dee335a3ce6951a748a13f17c1",
+        "binder_reply_sha256": "d5c3013c8b1d58dc7f63a026f1604143de2c6792615089c6cc4803a5a8c9895f"
+      }
+    },
+    "graph-role-selection": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. Question: \"In the Bay toolbar, which button immediately follows the button Dock?\" Need select operator. It asks which button immediately follows button Dock. \"immediately follows\" unqualified means immediate adjacency. Target role button requested. So operator adjacent_button? Let's parse contract: adjacent_* means immediate next node in requested order, then require its target role; never skip intervening nodes. next_* means next node among requested role, skipping other roles. Unqualified follows/comes after means immediate adjacency; skipping requires explicit next-among-role wording. Bare item means generic node unless explicit target role requested. \"Which node is immediately after X?\" asks adjacent_node; \"among buttons, which comes next after X?\" asks next_button. A request specifically for the role of the immediate neighbor still uses adjacent_button/link/control. Here: \"which button immediately follows the button Dock?\" It asks immediate neighbor and specifically button role. So adjacent_button. Need return JSON object with operator only. No fences. {\"operator\":\"adjacent_button\"}.\n</think>\n\n{\"operator\":\"adjacent_button\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 411,
+          "completion_tokens": 233,
+          "total_tokens": 644
+        }
+      },
+      "response_raw": "{\"answer\": \"Lagoon\", \"sources\": [\"item-0-839340d63060e608\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 721,
+        "completion_tokens": 64,
+        "total_tokens": 785
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"adjacent_button\",\"scope\":{\"node_label\":\"Bay\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"anchor\":{\"node_label\":\"Dock\",\"node_role\":\"button\"}},\"source_items\":[\"item-0-839340d63060e608\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "c71ac33d9975ca9945671502fc4a39b0a701a0b88ab5b97bdc3ea9fa6bd0d729",
+        "model_reply_sha256": "7e7cd8c4f5d941ed0339dc064eef0899ff5814f4809a4f606731aadebff417ae",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Bay",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": {
+            "name": "Dock",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Lagoon"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "adjacent_button",
+        "question_sha256": "d910e8a824ba230ef8882a0e5c2b96dc55004594941ee9177e68aec73bd1d3c8",
+        "selector_reply_sha256": "19cf11ee6f38e46740fe1274e3ce15e2bcb5818c6d1ad8e8138b6a32945a8a4c",
+        "binder_reply_sha256": "7e7cd8c4f5d941ed0339dc064eef0899ff5814f4809a4f606731aadebff417ae"
+      }
+    },
+    "range-count": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. User asks: \"How many buttons are in Studio? Count buttons, excluding links and text labels.\" Need select operator. It asks count buttons. Operator count_buttons. Need no explanation. Ensure JSON object with operator only. Probably {\"operator\":\"count_buttons\"}.\n</think>\n\n{\"operator\":\"count_buttons\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 414,
+          "completion_tokens": 79,
+          "total_tokens": 493
+        }
+      },
+      "response_raw": "{\"answer\": \"2\", \"sources\": [\"item-0-148e5eea88a848a0\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 727,
+        "completion_tokens": 53,
+        "total_tokens": 780
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"count_buttons\",\"scope\":{\"node_label\":\"Studio\",\"node_role\":\"toolbar\"},\"traversal\":\"descendants\",\"anchor\":null},\"source_items\":[\"item-0-148e5eea88a848a0\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "12ad1986363ce3f5fc6d1d4ca267a14b58506d8e4698c27d86bdef66ad351fa4",
+        "model_reply_sha256": "b2a5ec140c6feef7ac84b42d3a588072000ca6b1f3225925aef403e113296c20",
+        "route": "query",
+        "query": {
+          "operation": "count",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "descendants",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "2"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "count_buttons",
+        "question_sha256": "6d4e5bb07e56dc1e741e9ae5c947213dbb8f376bdb51b25312cd29dd1fcaa0e4",
+        "selector_reply_sha256": "9fe288694dc8dfff1690b652bb343e432aaa1285d17b76aeb7465b2b3793137e",
+        "binder_reply_sha256": "b2a5ec140c6feef7ac84b42d3a588072000ca6b1f3225925aef403e113296c20"
+      }
+    },
+    "range-role": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. Need parse question: \"In Studio, which action immediately follows the button Launch? The link Launch is a different anchor.\"\n\nWe need select operator. They ask \"which action immediately follows the button Launch?\" Action likely control? \"action\" maybe interactive action/control. They specify button Launch anchor, and link Launch different anchor. \"immediately follows\" unqualified means immediate adjacency. Need target role? \"which action\" maybe control? The operators: adjacent_node, adjacent_control, adjacent_button, adjacent_link, next_control, next_button, next_link, enumerate... The phrase \"which action immediately follows the button Launch?\" asks immediate next node in requested order, then require its target role? They say action. In UI semantics, action could be control? The prompt: Use *_control(s) for any interactive action/control, *_button(s) only when a button target is requested, *_link(s) only when a link target is requested. The anchor role does not determine target role. Do not specialize a requested action to a button or link. So target role is control because \"action\" = interactive action/control. Immediate adjacency => adjacent_control. Need not next_control because no skipping among role. So output {\"operator\":\"adjacent_control\"}.\n\nNeed ensure no other keys. Final JSON only.\n</think>\n\n{\"operator\":\"adjacent_control\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 417,
+          "completion_tokens": 289,
+          "total_tokens": 706
+        }
+      },
+      "response_raw": "{\"answer\": \"Granite\", \"sources\": [\"item-0-f2709964b927e5fe\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 726,
+        "completion_tokens": 62,
+        "total_tokens": 788
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"adjacent_control\",\"scope\":{\"node_label\":\"Studio\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"anchor\":{\"node_label\":\"Launch\",\"node_role\":\"button\"}},\"source_items\":[\"item-0-f2709964b927e5fe\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "61c623b7798910ad1518728e5ef6990b52778cdc9c1ce5be21577bebf5ef6796",
+        "model_reply_sha256": "9f83f0838c55e888d94214532b1ea6d8e0b6d78bc1cbd46d9809359f71654d75",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Studio",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "interactive",
+          "anchor": {
+            "name": "Launch",
+            "role": "button"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Granite"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "adjacent_control",
+        "question_sha256": "4391c75b8b5c9d4eb890ef9b616ac7b6d79b9ddcb97f6205a65f80d1376934e3",
+        "selector_reply_sha256": "0567c293446838314d2bc587aef57cb7ea79c61f5faee41d346b7a8debff38ee",
+        "binder_reply_sha256": "9f83f0838c55e888d94214532b1ea6d8e0b6d78bc1cbd46d9809359f71654d75"
+      }
+    },
+    "button-count-mixed": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need select operator only JSON. Question: \"How many buttons are in the Document controls toolbar? Count buttons only, not links or their text labels.\" Need operator from list. It asks count buttons. So count_buttons. Need return exactly one JSON object with operator only. No other keys. Ensure no explanation.\n</think>\n\n{\"operator\":\"count_buttons\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 419,
+          "completion_tokens": 79,
+          "total_tokens": 498
+        }
+      },
+      "response_raw": "{\"answer\": \"4\", \"sources\": [\"item-3-6bfc0b37028aea84\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1769,
+        "completion_tokens": 96,
+        "total_tokens": 1865
+      },
+      "model_response_raw": "{\n  \"query\": {\n    \"operator\": \"count_buttons\",\n    \"scope\": {\n      \"node_label\": \"Document controls\",\n      \"node_role\": \"toolbar\"\n    },\n    \"traversal\": \"children\",\n    \"anchor\": null\n  },\n  \"source_items\": [\n    \"item-3-6bfc0b37028aea84\"\n  ]\n}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "19d9779afcf727173f748d68ab613bc3348788bd152de4b255215d5de5c4a56a",
+        "model_reply_sha256": "5f117a068a9b268cdd91c6deb429e72b828179bdb6578d253a4aafd83392fbf8",
+        "route": "query",
+        "query": {
+          "operation": "count",
+          "scope": {
+            "name": "Document controls",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "4"
+          ],
+          "source_item_indices": [
+            3
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "count_buttons",
+        "question_sha256": "21492c1f6728929dc1adcfdf5590afeeb81938c75f14c3a0eb7c735d861776a8",
+        "selector_reply_sha256": "dcf3471b971c63cf8d1b9916f13e58324d3e7a9c0d0b3f4ce4242b594145b162",
+        "binder_reply_sha256": "5f117a068a9b268cdd91c6deb429e72b828179bdb6578d253a4aafd83392fbf8"
+      }
+    },
+    "middle-positive": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. Question: \"In the Waterfront list, which item is between \"North Pier\" and \"South Pier\"?\" Need select operator. It asks which item is between two anchors. \"item\" generic node? It says between selects members strictly between two ordered anchors. Need operator between_nodes? Since item generic node unless explicit target role requested. \"which item\" likely node. So between_nodes. Need return {\"operator\":\"between_nodes\"}. Ensure no other keys.\n</think>\n\n{\"operator\":\"between_nodes\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 417,
+          "completion_tokens": 120,
+          "total_tokens": 537
+        }
+      },
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-c380b64e3423d310\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1741,
+        "completion_tokens": 79,
+        "total_tokens": 1820
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"between_nodes\",\"scope\":{\"node_label\":\"Waterfront\",\"node_role\":\"list\"},\"traversal\":\"children\",\"anchor\":{\"first\":{\"node_label\":\"North Pier\",\"node_role\":\"link\"},\"last\":{\"node_label\":\"South Pier\",\"node_role\":\"link\"}}},\"source_items\":[\"item-0-c380b64e3423d310\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "2b28ce73200cee3100ff8dcf0b56a2e8687c3d414c6d6f0d0a911bd94acf011c",
+        "model_reply_sha256": "d3b02920e7c4d08475bc8f8793e27012c06d30bd4ac7e4ad832b112f61429f8c",
+        "route": "query",
+        "query": {
+          "operation": "between",
+          "scope": {
+            "name": "Waterfront",
+            "role": "list"
+          },
+          "traversal": "children",
+          "role": null,
+          "anchor": {
+            "first": {
+              "name": "North Pier",
+              "role": "link"
+            },
+            "last": {
+              "name": "South Pier",
+              "role": "link"
+            }
+          },
+          "relation": null
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "between_nodes",
+        "question_sha256": "9139c0929ef8418eb63fa50c51bf11c231ec28fa8e27fb78b77e24d337717316",
+        "selector_reply_sha256": "cc800cd4e6646a9b0767506f6aad61de42c2fec0c96e0f222ee7b655a8f6d1b0",
+        "binder_reply_sha256": "d3b02920e7c4d08475bc8f8793e27012c06d30bd4ac7e4ad832b112f61429f8c"
+      }
+    }
+  }
+}

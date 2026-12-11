@@ -3,15 +3,14 @@
 #
 # Usage: ./run_pinned.sh --smoke-only
 #        ./run_pinned.sh --integration-smoke BINARY
+#        ./run_pinned.sh --upstream [evaluation/harness.py arguments]
 #
-# This script stages the LongMemEval-V2 adapter. The network/dataset-backed
-# run is separate and records the exact command, revisions, reader, budget,
-# coverage, and result.
+# Smoke modes run fixtures. --upstream registers the adapter and forwards
+# the supplied arguments to the pinned evaluation harness.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "${SCRIPT_DIR}/../.."
 
 # Source pinned revisions.
 source "${SCRIPT_DIR}/pins.env"
@@ -23,15 +22,27 @@ test -f "${SCRIPT_DIR}/profile.json" || {
 
 echo "=== LongMemEval-V2 Pinned Adapter ==="
 echo "Repository commit: ${LONGMEMEVAL_V2_REPO_COMMIT}"
-echo "HF dataset revision: ${LONGMEMEVAL_V2_HF_REVISION}"
+echo "Reference HF dataset revision: ${LONGMEMEVAL_V2_HF_REVISION}"
 echo "Evaluation profile: ${SCRIPT_DIR}/profile.json"
 echo ""
 
 case "${1:-}" in
+    --upstream)
+        shift
+        export PYTHONPATH="${SCRIPT_DIR}/../..${PYTHONPATH:+:${PYTHONPATH}}"
+        exec python3 -B -c '
+from evaluation import harness
+from evals.longmemeval_v2.upstream_identity import verify_upstream
+verify_upstream(harness)
+from evals.longmemeval_v2 import memory_mcp_backend  # register with the verified harness
+harness.main()
+' "$@"
+        ;;
     --smoke-only)
         python3 "${SCRIPT_DIR}/memory_mcp_backend.py" --smoke-test
         ;;
     --integration-smoke)
+        cd "${SCRIPT_DIR}/../.."
         python3 "${SCRIPT_DIR}/memory_mcp_backend.py" --smoke-test
         if [[ -z "${2:-}" ]]; then
             echo "usage error: --integration-smoke requires a binary path" >&2
@@ -52,7 +63,7 @@ print("LongMemEval-V2 integration smoke: PASS")
 PY
         ;;
     *)
-        echo "no benchmark executed: pass --smoke-only or --integration-smoke BINARY" >&2
+        echo "choose --upstream, --smoke-only or --integration-smoke BINARY" >&2
         echo "the official upstream launcher and pinned dataset are required for a leaderboard result" >&2
         exit 2
         ;;

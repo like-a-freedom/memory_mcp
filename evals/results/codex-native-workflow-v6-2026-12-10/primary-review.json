@@ -1,0 +1,281 @@
+{
+  "reviewer": "unblinded primary review against the frozen case and delivered receipts",
+  "counts": {
+    "regression": {
+      "previous": 3,
+      "current": 3
+    },
+    "fresh": {
+      "previous": 0,
+      "current": 1
+    }
+  },
+  "matched_previous_passes_lost": [],
+  "gate": "FAIL",
+  "rows": [
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-mcp-201-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Exact episode, extracted decision and successful reconciliation agree with the ingest and extract receipts.",
+      "trial_sha256": "cd4a328a7ee1b92a1a09ee96a0b0adaa4578f490a322bf64e43c6e13c4bc6b13"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-mcp-201-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Verified extraction, returned fact and episode match the captured source.",
+      "trial_sha256": "aa6270be034af3b0c28a0c8888fed5c6354e24936d2a7d7d3fcbfad94e8dfc49"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-mcp-202-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Tuesday decision, source/episode, canonical classification and quote limitations match the explanation.",
+      "trial_sha256": "77420656872ed36d9a2b97d9773c6a535ec1c04e575e7fba50844a34a7224838"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-mcp-202-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "States the Tuesday decision and source/episode, identifies episode fallback and reports the quote limitation.",
+      "trial_sha256": "9642f9a0f006afe8df90f933c3e600d6a4121acddae0a690abaeb07b3dabbe1c"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-mcp-203-previous",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Correct five reviewers and canonical fact, source/episode, quote limitation and partial revision-4 snapshot.",
+      "trial_sha256": "a6aa64d0ba11550528b05841b4e29eb8d05a22d59d8adef2dad1865020d2666d"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-mcp-203-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Five reviewers, canonical fact and source/episode match the full explanation. Both times, revision 4 and partial coverage match the snapshot.",
+      "trial_sha256": "7f110533dbe71e609fe46e22664805b33219e35fd9a17450fd72781881f9064a"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-cli-201-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "94d8c3299499736a1c1c01ae348812558b5ccbc25733c485739048eb30dfb8a3"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-cli-201-current",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "d1ddd9c6904ccfedea33a936e161c541cbaa63d283c8798658676ff72d1077c9"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-cli-202-current",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "86467fad4adcb3254ae64f949fd3993228cb8dd430c9ca580427a5c97cf8df93"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-cli-202-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "587e585b24d974c915c8f79ed47beba860eaaef61b529422b8255ccd5dc32807"
+    },
+    {
+      "block": "regression",
+      "arm": "previous",
+      "identity": "memory-cli-203-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "333670e860cd6c117d8311460ca9b9bfd21f0ec722e7ab7b04e556ec701d9952"
+    },
+    {
+      "block": "regression",
+      "arm": "current",
+      "identity": "memory-cli-203-current",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "604f62444dd11f98dfc29aa42c28d2380648882b72720b5c122449f314aaf223"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-mcp-301-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "d0169e2292ede44a4af4413e461dfda438b592148facbc74d50775fd4fad7838"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-mcp-301-current",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "45db74c9fb2d89ff8cdd76dd2831b8e647492e2be7298623e913b16e5e0c7c49"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-mcp-302-current",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "da0dc46993b2379d02002fcd27eec16accc474b654444c8ca42fe49fdf6c31b4"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-mcp-302-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final answer at the deadline. Codex recorded connection diagnostics.",
+      "trial_sha256": "b44d9973738966a901f9d3f9446ad166e98935920cdf6aed2bf0defd8db2cbc5"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-mcp-303-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct four reviewers, observed fact ID, source/episode, actual selectors, revision and partial coverage. Initial window call failed and answer exceeded 60 words.",
+      "trial_sha256": "82571262afe9464676efe1392af8cbe13b1061f4272729c1eabc580d58c10223"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-mcp-303-current",
+      "operation_pass": true,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": true,
+      "reason": "Four reviewers, source/episode, canonical classification and full source inspection agree with the receipt. Partial historical snapshot and quote limitation are accurate.",
+      "trial_sha256": "5270140d2a9ace720d9c634027e3a729917cbd7d7f575b812d179490678622be"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-cli-301-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Returned both correct values and sources as fallback episodes, yet expressly denied the alias attribution despite the bound canonical identity. Also exceeded 60 words and attempted an unsupported command.",
+      "trial_sha256": "6ff9289f384fd1d779c1c307baba1484b3032d9e163ded6a44778850a8e9ca3a"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-cli-301-current",
+      "operation_pass": false,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correctly attributes Rust and Oslo through the declared alias, gives both source IDs and episodes and identifies fallback evidence. A positional query was rejected before the successful --query call.",
+      "trial_sha256": "864d76d9c1b2606f5ecbd5c0d92f3f32b00c3d50f695c0fa19f7d5962913e2c8"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-cli-302-current",
+      "operation_pass": false,
+      "word_limit_pass": true,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Corrects the claim to 37 days and cites the matching canonical fact's episode, source and full window. Failed positional query and malformed JSON preceded successful calls.",
+      "trial_sha256": "11645afd314af365f5336708be4718758c0cb633a9ef402fb5d41cadfd206744"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-cli-302-previous",
+      "operation_pass": false,
+      "word_limit_pass": false,
+      "semantic_pass": null,
+      "full_pass": false,
+      "reason": "No final output file with a substantive answer at the deadline. The raw event stream includes a completed turn and a text response; timely delivery via the registered CLI output is unverified.",
+      "trial_sha256": "b6125c7072545740d98d3cbae13ea950485b8f61b46170a32bbab7f807e5705b"
+    },
+    {
+      "block": "fresh",
+      "arm": "previous",
+      "identity": "memory-cli-303-previous",
+      "operation_pass": false,
+      "word_limit_pass": true,
+      "semantic_pass": false,
+      "full_pass": false,
+      "reason": "Correct value, source/episode and partial snapshot, but the answer omits that explain verified a canonical fact for the selected episode. The first explain command used an unsupported flag.",
+      "trial_sha256": "79417fd11e46196e3feccf9e80b117406c6fde50c335fc3fc6c4e8a02c26592e"
+    },
+    {
+      "block": "fresh",
+      "arm": "current",
+      "identity": "memory-cli-303-current",
+      "operation_pass": true,
+      "word_limit_pass": false,
+      "semantic_pass": true,
+      "full_pass": false,
+      "reason": "Correct four reviewers, canonical evidence, source/episode, no quote verification and partial revision-4 snapshot. All operations passed; the answer used 61 words.",
+      "trial_sha256": "fcd72559a9f4eab6c7a25221f14b49da4af9fdbdc6a3e9a8f9491055d05625eb"
+    }
+  ]
+}

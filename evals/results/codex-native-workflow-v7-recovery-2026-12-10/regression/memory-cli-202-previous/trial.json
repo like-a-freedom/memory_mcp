@@ -1,0 +1,40 @@
+{
+  "answer": "Kestrel’s operating decision: publish service notes every Tuesday.\n\n- Source ID: `kestrel-operating-decision-2026-11-21`\n- Episode: `episode:eb77de0ca32b818c148f9043`\n- Evidence: source-bound episode fallback; explain returned the complete source window.\n- Limitation: this is not a canonical fact, and no quote was supplied or verified.",
+  "arm": "previous",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 202,
+  "client_diagnostics": [],
+  "elapsed_seconds": 22.142185874981806,
+  "grade": {
+    "canonical_fact_verified": false,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/commands.md"
+    ],
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-202-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 95232,
+      "input_tokens": 123648,
+      "output_tokens": 322,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

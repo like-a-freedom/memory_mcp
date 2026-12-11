@@ -1,0 +1,44 @@
+{
+  "entity": "entity:f1939b2df68165f628e954bf",
+  "inputs": [
+    {
+      "source": "two-person-note",
+      "episode": "episode:a563f06bf91c31462681cfef",
+      "text": "Mara Hale tracks solar power output. Nora Lane monitors battery capacity.",
+      "entities": [
+        {
+          "entity_id": "entity:f1939b2df68165f628e954bf",
+          "type": "person",
+          "canonical_name": "Mara Hale"
+        },
+        {
+          "entity_id": "entity:039444eec910feef9d63e4ee",
+          "type": "person",
+          "canonical_name": "Nora Lane"
+        }
+      ],
+      "facts": 0
+    }
+  ],
+  "queries": {
+    "Observer 47 solar power": [
+      {
+        "source": "two-person-note",
+        "episode": "episode:a563f06bf91c31462681cfef",
+        "subjects": [
+          {
+            "canonical_name": "Mara Hale",
+            "entity_id": "entity:f1939b2df68165f628e954bf",
+            "matched_name": "observer 47"
+          }
+        ]
+      }
+    ],
+    "Observer 47 battery capacity": []
+  },
+  "binary_sha256": "c65ea86f1b54a67e04bb8d2506696cf4b0ab5298a5208fa08e1f51fb7a4cc78c",
+  "passed": {
+    "Observer 47 solar power": true,
+    "Observer 47 battery capacity": true
+  }
+}

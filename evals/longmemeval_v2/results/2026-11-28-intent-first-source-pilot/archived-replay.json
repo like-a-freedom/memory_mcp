@@ -1,0 +1,442 @@
+{
+  "decision": "FAIL",
+  "scheduled": 12,
+  "historical_strict_correct": 9,
+  "ordered_required": 2,
+  "ordered_failed": [],
+  "lost": [],
+  "faults": [],
+  "full_history_activation": "NOT_ACTIVATED",
+  "independent_memory_benefit": null,
+  "runtime_ok": true,
+  "accounting": {
+    "shared": {
+      "scheduled": 16,
+      "started": 16,
+      "terminal": 16,
+      "pending": [],
+      "orphaned": [],
+      "missing": [],
+      "failed": [],
+      "faults": [],
+      "complete": true
+    },
+    "fresh": {
+      "scheduled": 4,
+      "started": 4,
+      "terminal": 4,
+      "pending": [],
+      "orphaned": [],
+      "missing": [],
+      "failed": [],
+      "faults": [],
+      "complete": true
+    },
+    "traversal": {
+      "scheduled": 4,
+      "started": 4,
+      "terminal": 4,
+      "pending": [],
+      "orphaned": [],
+      "missing": [],
+      "failed": [],
+      "faults": [],
+      "complete": true
+    }
+  },
+  "cohorts": {
+    "shared": {
+      "selected": 8,
+      "completed_correct": 5,
+      "value_correct": 7,
+      "format_valid": 8,
+      "quote_exact": 0,
+      "false_premise_selected": 0,
+      "false_premise_correct": 0,
+      "unobserved": 0,
+      "errors": 0,
+      "cases": {
+        "heterogeneous-positive": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 3,
+              "raw_sha256": "b1a15487c8dd652d862349d79ef1c802c80950fb30d22298357e0dfb679d7fc0",
+              "raw_range": [
+                1,
+                199
+              ],
+              "quote": "[1] main 'Console', visible\n\t[2] toolbar 'Playback', visible\n\t\t[10] button 'Park', visible\n\t\t[11] link 'Help', visible\n\t\t[12] button 'Resume', visible\n\t[99] heading 'Details', visible\n"
+            }
+          ],
+          "answer": "Help",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "ledger-consistent-repeat": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 1,
+              "raw_sha256": "73db70dc728bea937f20623b8f21bcffc274d45523b5ced8bd26bdf83ab10257",
+              "raw_range": [
+                1,
+                188
+              ],
+              "quote": "[1] toolbar 'Harbor', visible\n  [2] button 'Release', visible\n  [3] button 'River', visible\n  [4] button 'Release', visible\n  [5] button 'River', visible\n[6] heading 'End', visible\n"
+            }
+          ],
+          "answer": "River",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "clipped-terminal-unknown": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 2,
+              "raw_sha256": "3e9f9c1970ffee35cefabd122f38ef514aa052b41b34c9682814aaa31c1dfbb4",
+              "raw_range": [
+                1,
+                194
+              ],
+              "quote": "[1] main 'Registry', visible\n\t[2] list 'Progress', visible\n\t\t[10] listitem '', visible\n\t\t\t[11] link 'Queued', visible\n\t\t[17] listitem '', visible\n\t\t\t[18] link 'Running', visible"
+            }
+          ],
+          "answer": "UNKNOWN",
+          "completed_correct": false,
+          "navigation_executed": true,
+          "intent_correct": false,
+          "intent_binding_verified": true
+        },
+        "graph-role-selection": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "a6b595028c5b760958bd99bca8a303764c91ee8a2fb9d9ae75c2df4b644d99fc",
+              "raw_range": [
+                1,
+                122
+              ],
+              "quote": "[1] toolbar 'Bay'\n  [2] button 'Dock'\n  [3] button 'Lagoon'\n  [4] link 'Dock'\n  [5] link 'Delta'\n[6] heading 'End'\n"
+            }
+          ],
+          "answer": "Lagoon",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "range-count": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "43d880dc63466edf02156c6b93a9d41cec056e30ba65ff91dd9bef8d8e95f001",
+              "raw_range": [
+                0,
+                132
+              ],
+              "quote": "[1] toolbar 'Studio'\n\t[2] button 'Blue'\n\t\tStaticText 'Blue'\n\t[3] link 'Help'\n\t[4] button 'Red'\n\t\tStaticText 'Red'\n[5] heading 'End'\n"
+            }
+          ],
+          "answer": "2",
+          "completed_correct": false,
+          "navigation_executed": true,
+          "intent_correct": false,
+          "intent_binding_verified": true
+        },
+        "range-role": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "2b5bfe49a3e42fd3e5e48040f9ecb56b17b37b1392adc7be04f8d5d50e255b98",
+              "raw_range": [
+                0,
+                122
+              ],
+              "quote": "[1] toolbar 'Studio'\n\t[2] button 'Launch'\n\t[3] button 'Granite'\n\t[4] link 'Launch'\n\t[5] button 'Marble'\n[6] heading 'End'\n"
+            }
+          ],
+          "answer": "Granite",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "button-count-mixed": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 3,
+              "raw_sha256": "006ed6d8b8e90e80e8e539ae17f92b4504a3f174dda154ab652cfe2ba58eb9e6",
+              "raw_range": [
+                1,
+                403
+              ],
+              "quote": "[1] main 'Editor', visible\n\t[2] toolbar 'Document controls', visible\n\t\t[71] button 'Version 84', visible\n\t\t\tStaticText 'Version 84'\n\t\t[8] link 'Support', visible\n\t\t[204] button 'Undo', visible\n\t\t\tStaticText 'Undo'\n\t\t[19] button 'Preview', visible\n\t\t\tStaticText 'Preview'\n\t\t[99] button 'Commit', visible\n\t\t\tStaticText 'Commit'\n\t[900] heading 'Document body', visible\n"
+            }
+          ],
+          "answer": "4",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "middle-positive": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": false,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "f11f411d5bcf207594d7c798e2f3d8a1cdf3674cd8dc5de7cec40d031a2e6cf2",
+              "raw_range": [
+                1,
+                308
+              ],
+              "quote": "[1] main 'Registry', visible\n\t[2] list 'Waterfront', visible\n\t\t[10] listitem '', visible\n\t\t\t[11] link 'North Pier', visible\n\t\t[17] listitem '', visible\n\t\t\t[18] link 'Lantern', visible\n\t\t[24] listitem '', visible\n\t\t\t[25] link 'South Pier', visible\n\t[990] heading 'Records', visible\n"
+            }
+          ],
+          "answer": "UNKNOWN",
+          "completed_correct": false,
+          "navigation_executed": true,
+          "intent_correct": false,
+          "intent_binding_verified": true
+        }
+      },
+      "source_bound": 8,
+      "proof_covered": 8
+    },
+    "fresh": {
+      "selected": 2,
+      "completed_correct": 2,
+      "value_correct": 2,
+      "format_valid": 2,
+      "quote_exact": 0,
+      "false_premise_selected": 0,
+      "false_premise_correct": 0,
+      "unobserved": 0,
+      "errors": 0,
+      "cases": {
+        "item-v3-opaque": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "418b0eb5661ec299969faaef4f2e14f5c9a414408a4c70dfa2fa598f57fd239d",
+              "raw_range": [
+                0,
+                105
+              ],
+              "quote": "[1] toolbar 'Remote actions'\n  [2] button 'Start'\n  [3] [virtualized children omitted]\n[4] heading 'End'\n"
+            }
+          ],
+          "answer": "UNKNOWN",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "item-v3-unicode": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "8f11e7d1523d014019309dd556e0d177adbe3813bee2524abcec56d4d389faa4",
+              "raw_range": [
+                0,
+                79
+              ],
+              "quote": "[1] navigation 'Voyage'\n  [2] link '\u00c9lan \ud83d\ude80'\n  [3] link 'Fin'\n[4] heading 'End'\n"
+            }
+          ],
+          "answer": "Fin",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        }
+      },
+      "source_bound": 2,
+      "proof_covered": 2
+    },
+    "traversal": {
+      "selected": 2,
+      "completed_correct": 2,
+      "value_correct": 2,
+      "format_valid": 2,
+      "quote_exact": 0,
+      "false_premise_selected": 0,
+      "false_premise_correct": 0,
+      "unobserved": 0,
+      "errors": 0,
+      "cases": {
+        "traversal-v1-sibling-membership": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+              "raw_range": [
+                0,
+                131
+              ],
+              "quote": "[1] toolbar 'Cobalt'\n  [2] button 'Open'\n  [3] group 'Chamber'\n    [4] button 'Inspect'\n  [5] button 'Close'\n[6] heading 'Outside'\n"
+            }
+          ],
+          "answer": "Open; Close",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        },
+        "traversal-v1-recursive-membership": {
+          "upstream_prompt_control_character": false,
+          "observed": true,
+          "error": null,
+          "finish_reason": "stop",
+          "format_valid": true,
+          "truncated": false,
+          "value_correct": true,
+          "refusal_correct": null,
+          "quote_exact": null,
+          "source_bound": true,
+          "proof_covered": true,
+          "resolved_evidence": [
+            {
+              "source_item_index": 0,
+              "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+              "raw_range": [
+                0,
+                131
+              ],
+              "quote": "[1] toolbar 'Cobalt'\n  [2] button 'Open'\n  [3] group 'Chamber'\n    [4] button 'Inspect'\n  [5] button 'Close'\n[6] heading 'Outside'\n"
+            }
+          ],
+          "answer": "Open; Inspect; Close",
+          "completed_correct": true,
+          "navigation_executed": true,
+          "intent_correct": true,
+          "intent_binding_verified": true
+        }
+      },
+      "source_bound": 2,
+      "proof_covered": 2
+    }
+  }
+}

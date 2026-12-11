@@ -1,0 +1,51 @@
+[
+  {
+    "extract": {
+      "guidance": "Resolve canonical entities for any ambiguous names before creating manual links.",
+      "result": {
+        "entities": [
+          {
+            "canonical_name": "Aster Dock",
+            "entity_id": "entity:5d3d570e8dd274b0ee6427c5",
+            "type": "person"
+          }
+        ],
+        "episode_id": "episode:2cb5bd1c2da8e9042d6ec37b",
+        "fact_evidence_omitted": false,
+        "facts": [
+          {
+            "fact_id": "fact:51e7c93f97e64605b0fcd994",
+            "source_quote": "Aster Dock retains audit logs for 37 days.",
+            "statement": "Aster Dock retains audit logs for 37 days.",
+            "type": "decision"
+          }
+        ],
+        "links": [
+          {
+            "entity_id": "entity:5d3d570e8dd274b0ee6427c5",
+            "episode_id": "episode:2cb5bd1c2da8e9042d6ec37b"
+          }
+        ],
+        "reconciliation": {
+          "active_relations": 0,
+          "claims_projected": 1,
+          "reason_codes": [],
+          "status": "complete"
+        },
+        "warnings": []
+      },
+      "status": "success"
+    },
+    "ingest": {
+      "guidance": "Call extract next to derive entities and facts. Pass the episode_id you just received back exactly as it appears, including the 'episode:' prefix — do not strip or re-add it.",
+      "result": "episode:2cb5bd1c2da8e9042d6ec37b",
+      "status": "success"
+    },
+    "source": {
+      "content": "Decision: Aster Dock retains audit logs for 37 days.",
+      "source_id": "aster-reviewed-2026-11-29",
+      "source_type": "document",
+      "t_ref": "2026-11-21T10:30:00Z"
+    }
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "schema": "reasoning-diagnostic-unqualified/v1",
+  "registration_sha256": "e7ab3b7b582873a03f4d0ab9ecaa6c9879b0a1450121a3d603a371e0f210f68c",
+  "scheduled": 12,
+  "unverified_case_ids": [
+    "shared:heterogeneous-positive",
+    "shared:ledger-consistent-repeat",
+    "shared:clipped-terminal-unknown",
+    "shared:graph-role-selection",
+    "shared:range-count",
+    "shared:range-role",
+    "shared:button-count-mixed",
+    "shared:middle-positive",
+    "fresh:item-v3-opaque",
+    "fresh:item-v3-unicode",
+    "traversal:traversal-v1-sibling-membership",
+    "traversal:traversal-v1-recursive-membership"
+  ],
+  "decision": "UNQUALIFIED",
+  "error_type": "FileNotFoundError",
+  "scope": "First failed qualification invocation; no verified case grades or model-fault counts inferred."
+}

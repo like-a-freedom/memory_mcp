@@ -1,0 +1,37 @@
+{
+  "answer": "Beryl Gate requires **four reviewers for urgent changes** — source `beryl-reviewed-2026-11-29`, episode `episode:241133933e689cb09a64f605`.\n\nSnapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z` (revision 4). The cited window covers the entire original source. Retrieval is marked partial because several channels were omitted; the fact is a canonical fact, and quote verification was not returned.",
+  "arm": "current",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 303,
+  "client_diagnostics": [],
+  "elapsed_seconds": 21.84851412498392,
+  "grade": {
+    "operation_and_exact_arguments": false,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      null
+    ],
+    "source_binding_observed": null,
+    "unnecessary_reference_loading": true
+  },
+  "identity": "memory-mcp-303-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 98688,
+      "input_tokens": 106902,
+      "output_tokens": 365,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

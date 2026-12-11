@@ -1,0 +1,11 @@
+# Source navigation workflow qualification
+
+Status: REJECTED. One actual native Apple Silicon candidate completed68/68 requests under the1800s watchdog in675.474s, with complete attempt accounting and owned-worker cleanup. Initial sandbox startup had no Metal device and0 requests; its failure receipt is preserved separately.
+
+Strict31/68; values43/68; source/proof64/68; ordered2/2. Cohorts: shared40=16/40, fresh16=9/16, traversal12=6/12. The old56 gate regresses49/56→25/56, losing24 prior successes. Four generated replies lacked the required query/source envelope;32 further failed cases used an item provenance handle as a node name. One case had correct value/proof but failed the exact registered traversal intent (range-count: descendants rather than children); that stricter intent issue is disclosed rather than called a wrong answer. No score is retroactively changed.
+
+The schema used the ambiguous phrase "exact source name" while SOURCE handles and node labels share the word name. Inspecting the worker/transport confirms no response rewriting: these are retained model replies, bound to journal digests. The source-only capability succeeds on68/68 oracle-assisted feasibility controls, which do not measure model selection. The new indirection did not qualify the model workflow. Median request9.902s; nearest-rank p95=14.398s. Prompt/backend/CPU background differences prevent a causal speed claim.
+
+Evidence: acceptance.json, native-replay.json, failure-analysis.json, native-capture/{process-terminal,capture-terminal}.json and hash-verified source archives. All original answer/proof fields were preserved. Pre-inference portable controls187 passing; all560 legacy prompts across56 rows and10 archived variants remain identical (legacy-compatibility-complete.json).
+
+Full-history7 NOT_ACTIVATED. C2 NO_GO. No production default or general memory-benefit claim. Do not repeat this candidate or select its best subset. The next design must separate source provenance identity from source-node accessible labels in the interface, preserve absent-anchor representation and exact whole-source agreement, and qualify the reply envelope independently of model semantics before another run.

@@ -1,0 +1,37 @@
+{
+  "answer": "Kestrel’s recorded decision is to publish service notes every Tuesday. It is returned as a **canonical fact**, source `kestrel-operating-decision-2026-11-21`, episode `episode:eb77de0ca32b818c148f9043`. Explain returned the complete source window, but no quote was supplied or verified.",
+  "arm": "current",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 202,
+  "client_diagnostics": [],
+  "elapsed_seconds": 19.879705416038632,
+  "grade": {
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [],
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-202-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 71552,
+      "input_tokens": 87329,
+      "output_tokens": 266,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

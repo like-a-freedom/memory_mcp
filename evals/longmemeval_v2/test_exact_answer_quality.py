@@ -77,3 +77,22 @@ class ExactPhraseSetMatchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExactPhraseSequenceMatchTests(unittest.TestCase):
+    def test_rejects_reversed_membership_when_order_is_requested(self):
+        from evals.longmemeval_v2.exact_answer_quality import exact_phrase_sequence_match
+        self.assertFalse(exact_phrase_sequence_match('Close, Open', 'Open, Close'))
+
+    def test_accepts_requested_order_with_existing_normalization(self):
+        from evals.longmemeval_v2.exact_answer_quality import exact_phrase_sequence_match
+        self.assertTrue(exact_phrase_sequence_match('OPEN; Inspect, Close.', 'Open, Inspect, Close'))
+
+    def test_rejects_lost_or_added_repeated_occurrence(self):
+        from evals.longmemeval_v2.exact_answer_quality import exact_phrase_sequence_match
+        self.assertFalse(exact_phrase_sequence_match('Open, Close', 'Open, Open, Close'))
+        self.assertFalse(exact_phrase_sequence_match('Open, Open, Close', 'Open, Close'))
+
+    def test_rejects_empty_membership(self):
+        from evals.longmemeval_v2.exact_answer_quality import exact_phrase_sequence_match
+        self.assertFalse(exact_phrase_sequence_match('', ''))

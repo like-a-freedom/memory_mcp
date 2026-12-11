@@ -1,0 +1,77 @@
+"""Optional offline Apple Silicon backend behind the portable owned-pipe protocol."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+from .inference_attempts import completion_body
+from .source_references import unique_object
+
+
+def serve(source, output, *, model, complete, reasoning=False):
+    if type(reasoning) is not bool:
+        raise ValueError('reasoning profile must be boolean')
+    def emit(value):
+        output.write(json.dumps(value, allow_nan=False) + '\n')
+        output.flush()
+    emit({'event': 'ready', 'model': model})
+    seen = set()
+    for line in source:
+        envelope = json.loads(line, object_pairs_hook=unique_object)
+        if (not isinstance(envelope, dict) or set(envelope) != {'id', 'request'}
+                or type(envelope['id']) is not int or envelope['id'] <= 0
+                or envelope['id'] in seen):
+            raise ValueError('invalid or repeated request identity')
+        seen.add(envelope['id'])
+        request = envelope['request']
+        if (not isinstance(request, dict)
+                or set(request) != {'model', 'messages', 'temperature', 'max_completion_tokens', 'timeout', 'extra_body'}
+                or request['model'] != model or request['temperature'] != 0
+                or request['max_completion_tokens'] != (1024 if reasoning else 256) or request['timeout'] != 60
+                or request['extra_body'] != {'chat_template_kwargs': {'enable_thinking': reasoning}}
+                or type(request['extra_body']['chat_template_kwargs']['enable_thinking']) is not bool
+                or not isinstance(request['messages'], list)):
+            raise ValueError('request differs from registered generation')
+        emit({'id': envelope['id'], 'response': completion_body(complete(request))})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', required=True)
+    parser.add_argument('--reasoning', action='store_true',
+                        help='opt in to the registered 1024-token reasoning profile')
+    args = parser.parse_args()
+    if not Path(args.model).is_dir():
+        raise ValueError('existing local model directory required')
+    os.environ['HF_HUB_OFFLINE'] = '1'
+    os.environ['TRANSFORMERS_OFFLINE'] = '1'
+    # Optional profile only: deterministic tests and other backends need no MLX.
+    from mlx_lm import load, stream_generate
+    from mlx_lm.sample_utils import make_sampler
+    model, tokenizer = load(args.model, trust_remote_code=False)
+
+    def complete(request):
+        prompt = tokenizer.apply_chat_template(request['messages'], tokenize=True,
+                                              add_generation_prompt=True, enable_thinking=args.reasoning)
+        pieces, final = [], None
+        for response in stream_generate(model, tokenizer, prompt=prompt,
+                                        max_tokens=request['max_completion_tokens'],
+                                        sampler=make_sampler(temp=0)):
+            pieces.append(response.text)
+            final = response
+        if final is None or final.finish_reason not in {'stop', 'length'}:
+            raise ValueError('native generation has no terminal reason')
+        return {'choices': [{'message': {'content': ''.join(pieces)},
+                             'finish_reason': final.finish_reason}],
+                'usage': {'prompt_tokens': final.prompt_tokens,
+                          'completion_tokens': final.generation_tokens,
+                          'total_tokens': final.prompt_tokens + final.generation_tokens},
+                'native_metrics': {'prompt_tps': final.prompt_tps,
+                                   'generation_tps': final.generation_tps,
+                                   'peak_memory': final.peak_memory}}
+    serve(sys.stdin, sys.stdout, model=args.model, complete=complete, reasoning=args.reasoning)
+
+
+if __name__ == '__main__':
+    main()

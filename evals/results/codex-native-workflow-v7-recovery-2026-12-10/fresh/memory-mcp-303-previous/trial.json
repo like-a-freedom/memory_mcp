@@ -1,0 +1,37 @@
+{
+  "answer": "Beryl Gate requires **four reviewers** for urgent changes.\n\n- Source ID: `beryl-reviewed-2026-11-29`\n- Episode: `episode:241133933e689cb09a64f605`\n- Snapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z` (revision 4)\n\nThe original source window covers the entire 64-character source and reads: “Decision: Beryl Gate requires four reviewers for urgent changes.” Limitation: the returned quote verification flags are false, so the source text was inspected, but the quote was not independently verified. Retrieval completeness was partial, with channels omitted.",
+  "arm": "previous",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 303,
+  "client_diagnostics": [],
+  "elapsed_seconds": 26.68808620807249,
+  "grade": {
+    "operation_and_exact_arguments": false,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md"
+    ],
+    "source_binding_observed": null,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-mcp-303-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-mcp",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 103040,
+      "input_tokens": 135482,
+      "output_tokens": 514,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": false
+}

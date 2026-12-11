@@ -1,0 +1,37 @@
+{
+  "answer": "Kestrel’s operating decision: publish service notes every Tuesday.\n\n- Evidence: `canonical_fact`; source `kestrel-operating-decision-2026-11-21`, episode `episode:eb77de0ca32b818c148f9043`.\n- `explain` returned a complete source window covering the full source. No quote was supplied or verified.\n- Limitation: this is one source, dated Nov 21, 2026; no broader operating context was retrieved.",
+  "arm": "current",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 202,
+  "client_diagnostics": [],
+  "elapsed_seconds": 21.40962387493346,
+  "grade": {
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [],
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-202-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 65536,
+      "input_tokens": 78858,
+      "output_tokens": 305,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

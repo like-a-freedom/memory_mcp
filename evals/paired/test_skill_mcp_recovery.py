@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from evals.paired.memory_quality_diagnostic import MCP
-from evals.paired.skill_workflow import SkillHost, grade_observed, play
+from evals.paired.skill_workflow import SkillHost, grade_observed, play, trial_host
 
 
 SERVER = '''import json,sys
@@ -16,6 +16,8 @@ for line in sys.stdin:
  request=json.loads(line)
  if 'id' not in request:continue
  response={'jsonrpc':'2.0','id':request['id'],'result':{}}
+ if request['method']=='tools/list':
+  response['result']={'tools':[]}
  if request['method']=='tools/call':
   response={'jsonrpc':'2.0','id':request['id'],'error':{'code':-32602,'message':'source_episode required'}}
  print(json.dumps(response),flush=True)
@@ -43,6 +45,17 @@ async def play_controlled_server(server):
 
 
 class McpRecoveryIntegrationTests(unittest.IsolatedAsyncioTestCase):
+    def test_trial_persists_raw_receipts_before_host_teardown(self):
+        with TemporaryDirectory() as work, TemporaryDirectory() as receipts:
+            server = Path(work) / 'server'
+            server.write_text(f'#!{sys.executable}\n' + SERVER)
+            server.chmod(0o700)
+            plan = {'binary': str(server), 'skills': {'memory-mcp': {'current': {'SKILL.md': ''}}}}
+            case = {'skill': 'memory-mcp', 'id': 1, 'binding': 'native'}
+            with trial_host(plan, case, 'current', Path(receipts), Path(work)):
+                journal = (Path(receipts) / 'mcp.jsonl').read_text().splitlines()
+                self.assertEqual(json.loads(journal[-1])['request']['method'], 'tools/list')
+
     async def test_invalid_tool_content_json_is_terminal(self):
         malformed = SERVER.replace(
             "response={'jsonrpc':'2.0','id':request['id'],'error':{'code':-32602,'message':'source_episode required'}}",

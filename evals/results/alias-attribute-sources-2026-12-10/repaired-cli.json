@@ -1,0 +1,98 @@
+{
+  "entity": "entity:f1939b2df68165f628e954bf",
+  "inputs": [
+    {
+      "source": "mara-energy",
+      "episode": "episode:e6b3c3bba4ba3ae6dd0be3bd",
+      "text": "Mara Hale tracks solar power output.",
+      "entities": [
+        {
+          "entity_id": "entity:f1939b2df68165f628e954bf",
+          "type": "person",
+          "canonical_name": "Mara Hale"
+        }
+      ],
+      "facts": 0
+    },
+    {
+      "source": "nora-storage",
+      "episode": "episode:f29670be40d82ef4d17f8bdd",
+      "text": "Nora Lane monitors battery capacity.",
+      "entities": [
+        {
+          "entity_id": "entity:039444eec910feef9d63e4ee",
+          "type": "person",
+          "canonical_name": "Nora Lane"
+        }
+      ],
+      "facts": 0
+    }
+  ],
+  "queries": {
+    "Observer 47": [
+      {
+        "source": "mara-energy",
+        "episode": "episode:e6b3c3bba4ba3ae6dd0be3bd",
+        "subjects": [
+          {
+            "canonical_name": "Mara Hale",
+            "entity_id": "entity:f1939b2df68165f628e954bf",
+            "matched_name": "observer 47"
+          }
+        ]
+      }
+    ],
+    "Mara Hale solar power": [
+      {
+        "source": "mara-energy",
+        "episode": "episode:e6b3c3bba4ba3ae6dd0be3bd",
+        "subjects": [
+          {
+            "canonical_name": "Mara Hale",
+            "entity_id": "entity:f1939b2df68165f628e954bf",
+            "matched_name": "Mara Hale"
+          }
+        ]
+      }
+    ],
+    "Observer 47 solar power": [
+      {
+        "source": "mara-energy",
+        "episode": "episode:e6b3c3bba4ba3ae6dd0be3bd",
+        "subjects": [
+          {
+            "canonical_name": "Mara Hale",
+            "entity_id": "entity:f1939b2df68165f628e954bf",
+            "matched_name": "observer 47"
+          }
+        ]
+      }
+    ],
+    "Observer 47 battery capacity": [],
+    "Mara Hale battery capacity": [],
+    "observer 47 solar power": [
+      {
+        "source": "mara-energy",
+        "episode": "episode:e6b3c3bba4ba3ae6dd0be3bd",
+        "subjects": [
+          {
+            "canonical_name": "Mara Hale",
+            "entity_id": "entity:f1939b2df68165f628e954bf",
+            "matched_name": "observer 47"
+          }
+        ]
+      }
+    ],
+    "mara hale battery capacity": []
+  },
+  "binary_sha256": "1ab1f5fa13fb355753005fd486832310738a80101cc9e8806ac2863843a203be",
+  "passed": {
+    "Observer 47": true,
+    "Mara Hale solar power": true,
+    "Observer 47 solar power": true,
+    "Observer 47 battery capacity": true,
+    "Mara Hale battery capacity": true,
+    "observer 47 solar power": true,
+    "mara hale battery capacity": true
+  }
+}

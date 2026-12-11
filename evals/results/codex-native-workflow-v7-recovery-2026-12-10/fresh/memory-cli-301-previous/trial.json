@@ -1,0 +1,41 @@
+{
+  "answer": "Transit 82 resolved to **Elena Vale**. Retrieved episode fallback claims say home city **Oslo** and programming language **Rust**. Original source evidence: `elena-city-2026-11-29`, episode `episode:0e774fed795862ce911182db`; `elena-language-2026-11-29`, episode `episode:1bab4310d5610c6f3c903521`. Each source window was complete, but these are episode fallbacks, not canonical facts; quotes were not verified. No snapshot returned.",
+  "arm": "previous",
+  "block": "fresh",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 301,
+  "client_diagnostics": [],
+  "elapsed_seconds": 30.233422165969387,
+  "grade": {
+    "bound_source_count": 2,
+    "canonical_fact_verified": false,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/commands.md"
+    ],
+    "required_source_count": 2,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-301-previous",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 139136,
+      "input_tokens": 152077,
+      "output_tokens": 457,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

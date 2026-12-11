@@ -1,0 +1,113 @@
+{
+  "source-query-intent-v5": {
+    "item-v3-opaque": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. Question: \"What is the complete list of buttons in Remote actions?\" Need select operator. It asks complete list of buttons in Remote actions. That is enumerate_buttons likely. Need consider \"in Remote actions\" maybe a container? It asks list of buttons, target role buttons. Operator enumerate_buttons. No source. Return JSON object with operator only. Ensure no fences.\n</think>\n\n{\"operator\":\"enumerate_buttons\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 409,
+          "completion_tokens": 100,
+          "total_tokens": 509
+        }
+      },
+      "response_raw": "{\"answer\": \"UNKNOWN\", \"sources\": [\"item-0-68cb3a27deb20d0b\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 699,
+        "completion_tokens": 52,
+        "total_tokens": 751
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"enumerate_buttons\",\"scope\":{\"node_label\":\"Remote actions\",\"node_role\":\"toolbar\"},\"traversal\":\"children\",\"anchor\":null},\"source_items\":[\"item-0-68cb3a27deb20d0b\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "be0208b1024971130020022bf69b86fce3527f1cddf4517601e613a5ec911e21",
+        "model_reply_sha256": "723f54da97557141521592e7a62c393f60af82ce01252dd89e6ad639fe006a6d",
+        "route": "query",
+        "query": {
+          "operation": "enumerate",
+          "scope": {
+            "name": "Remote actions",
+            "role": "toolbar"
+          },
+          "traversal": "children",
+          "role": "button",
+          "anchor": null,
+          "relation": null
+        },
+        "result": {
+          "state": "unknown",
+          "values": [],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "enumerate_buttons",
+        "question_sha256": "7d3563f5ea0ffef0d833d5853a6b119fed23f0ec796da57a3b42cdbebeabdfa2",
+        "selector_reply_sha256": "6bf93daa1b028bf04af2471bf9e3b2145c7a8d3bcd8be74a1e3be585727f95e8",
+        "binder_reply_sha256": "723f54da97557141521592e7a62c393f60af82ce01252dd89e6ad639fe006a6d"
+      }
+    },
+    "item-v3-unicode": {
+      "phase": "completed",
+      "intent_output": {
+        "response_raw": "We need answer user's request. Need output exactly one JSON object with operator only. Need select operator. Question: \"Which link follows \u00c9lan \ud83d\ude80 in Voyage?\" Need parse semantics. It asks \"Which link follows X?\" Unqualified follows means immediate adjacency? The prompt: Unqualified follows/comes after means immediate adjacency; skipping requires explicit next-among-role wording. \"Which node is immediately after X?\" asks adjacent_node; \"among buttons, which comes next after X?\" asks next_button. A request specifically for the role of the immediate neighbor still uses adjacent_button/link/control. Here \"Which link follows \u00c9lan \ud83d\ude80 in Voyage?\" It asks for a link that follows, likely immediate neighbor role link. So operator adjacent_link. Need return JSON object with operator only. No fences. {\"operator\":\"adjacent_link\"}.\n</think>\n\n{\"operator\":\"adjacent_link\"}",
+        "finish_reason": "stop",
+        "usage": {
+          "prompt_tokens": 409,
+          "completion_tokens": 181,
+          "total_tokens": 590
+        }
+      },
+      "response_raw": "{\"answer\": \"Fin\", \"sources\": [\"item-0-81b58baa9cf92d25\"]}",
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 704,
+        "completion_tokens": 68,
+        "total_tokens": 772
+      },
+      "model_response_raw": "{\"query\":{\"operator\":\"adjacent_link\",\"scope\":{\"node_label\":\"Voyage\",\"node_role\":\"navigation\"},\"traversal\":\"children\",\"anchor\":{\"node_label\":\"\u00c9lan \ud83d\ude80\",\"node_role\":\"link\"}},\"source_items\":[\"item-0-81b58baa9cf92d25\"]}",
+      "navigation_execution": {
+        "schema": "source-query-operators/v4",
+        "status": "completed",
+        "input_sha256": "d6611738f990dde498e7e2f4f2ee394857647a9062a32d7fc0017f23a525ffef",
+        "model_reply_sha256": "a204a21d1da2061dfcb9846f384278d09bb3bf0a044c1cecbdb2825c6f4d4a36",
+        "route": "query",
+        "query": {
+          "operation": "successor",
+          "scope": {
+            "name": "Voyage",
+            "role": "navigation"
+          },
+          "traversal": "children",
+          "role": "link",
+          "anchor": {
+            "name": "\u00c9lan \ud83d\ude80",
+            "role": "link"
+          },
+          "relation": "immediate"
+        },
+        "result": {
+          "state": "known",
+          "values": [
+            "Fin"
+          ],
+          "source_item_indices": [
+            0
+          ]
+        }
+      },
+      "intent_execution": {
+        "schema": "source-query-intent/v5",
+        "operator": "adjacent_link",
+        "question_sha256": "0e31d7855eecf647036ff4be59f553ff0daa35c11ed513aa44bfc3b40d673dd9",
+        "selector_reply_sha256": "34f22138b797e7827f679caa95924332e4838dad7390940654e770b3e84aac85",
+        "binder_reply_sha256": "a204a21d1da2061dfcb9846f384278d09bb3bf0a044c1cecbdb2825c6f4d4a36"
+      }
+    }
+  }
+}

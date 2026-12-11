@@ -1,0 +1,72 @@
+{
+  "cases": {
+    "traversal-v1-sibling-membership": {
+      "answer_kind": "list",
+      "accepted_answers": [
+        "Open, Close"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "enumerate",
+            "scope": {
+              "name": "Cobalt",
+              "role": "toolbar"
+            },
+            "traversal": "children",
+            "role": "button",
+            "anchor": null,
+            "relation": null
+          }
+        ]
+      }
+    },
+    "traversal-v1-recursive-membership": {
+      "answer_kind": "list",
+      "accepted_answers": [
+        "Open, Inspect, Close"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ],
+      "navigation_intent": {
+        "route": "query",
+        "allowed_queries": [
+          {
+            "operation": "enumerate",
+            "scope": {
+              "name": "Cobalt",
+              "role": "toolbar"
+            },
+            "traversal": "descendants",
+            "role": "button",
+            "anchor": null,
+            "relation": null
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "schema": "intent-first-development-pilot/v5",
+  "generation_profile": "intent-first",
+  "phase_profiles": {
+    "selector": {
+      "max_completion_tokens": 1024,
+      "reasoning": true
+    },
+    "reader": {
+      "max_completion_tokens": 256,
+      "reasoning": false
+    }
+  },
+  "case_timeout_seconds": 60,
+  "request_schedule": {
+    "shared": [
+      "selector:heterogeneous-positive:source-query-intent-v5:1:1",
+      "reader:heterogeneous-positive:source-query-intent-v5:1:1",
+      "selector:ledger-consistent-repeat:source-query-intent-v5:1:1",
+      "reader:ledger-consistent-repeat:source-query-intent-v5:1:1",
+      "selector:clipped-terminal-unknown:source-query-intent-v5:1:1",
+      "reader:clipped-terminal-unknown:source-query-intent-v5:1:1",
+      "selector:graph-role-selection:source-query-intent-v5:1:1",
+      "reader:graph-role-selection:source-query-intent-v5:1:1",
+      "selector:range-count:source-query-intent-v5:1:1",
+      "reader:range-count:source-query-intent-v5:1:1",
+      "selector:range-role:source-query-intent-v5:1:1",
+      "reader:range-role:source-query-intent-v5:1:1",
+      "selector:button-count-mixed:source-query-intent-v5:1:1",
+      "reader:button-count-mixed:source-query-intent-v5:1:1",
+      "selector:middle-positive:source-query-intent-v5:1:1",
+      "reader:middle-positive:source-query-intent-v5:1:1"
+    ],
+    "fresh": [
+      "selector:item-v3-opaque:source-query-intent-v5:1:1",
+      "reader:item-v3-opaque:source-query-intent-v5:1:1",
+      "selector:item-v3-unicode:source-query-intent-v5:1:1",
+      "reader:item-v3-unicode:source-query-intent-v5:1:1"
+    ],
+    "traversal": [
+      "selector:traversal-v1-sibling-membership:source-query-intent-v5:1:1",
+      "reader:traversal-v1-sibling-membership:source-query-intent-v5:1:1",
+      "selector:traversal-v1-recursive-membership:source-query-intent-v5:1:1",
+      "reader:traversal-v1-recursive-membership:source-query-intent-v5:1:1"
+    ]
+  },
+  "qualification_scope": "failure-enriched-exposed-development-pilot",
+  "registrations": {
+    "shared": "30c2f7e8bfa8de0e49463e6f8c5f1d275e56fdedc82ed5b3a41218d77fab357e",
+    "fresh": "bf80d11db9a6717609aae3cf3f5c3f60fb4d269782a4a51c8598e3ca6d7330af",
+    "traversal": "bb714c96721298c16ec0849dbfff3bacfc44a8c5d0bf0e52c581e0b47ccb4a76"
+  },
+  "schedule": {
+    "shared": [
+      "heterogeneous-positive:source-query-intent-v5",
+      "ledger-consistent-repeat:source-query-intent-v5",
+      "clipped-terminal-unknown:source-query-intent-v5",
+      "graph-role-selection:source-query-intent-v5",
+      "range-count:source-query-intent-v5",
+      "range-role:source-query-intent-v5",
+      "button-count-mixed:source-query-intent-v5",
+      "middle-positive:source-query-intent-v5"
+    ],
+    "fresh": [
+      "item-v3-opaque:source-query-intent-v5",
+      "item-v3-unicode:source-query-intent-v5"
+    ],
+    "traversal": [
+      "traversal-v1-sibling-membership:source-query-intent-v5",
+      "traversal-v1-recursive-membership:source-query-intent-v5"
+    ]
+  },
+  "scheduled": 12,
+  "all_strict_required": 12,
+  "ordered_required": 2,
+  "ordered_controls_sha256": "a5868418e45f3ca62acb5e215804966f4b575df1c4d6351fbacf23fba4a906fd",
+  "archives": {
+    "reader_protocol.py": "768da1be18193868f1976fe7268b152e517f2b0f0a0f48dc5de9218526d14f13",
+    "inference_attempts.py": "bb024a3cf7fda3096b13e93d859aa4467700ec9b74abdad4701501e7c1bbbd59",
+    "source_references.py": "dc16dd781b804025f664f32dc16553fee8d765230ec8767fc145322ba9c617e3",
+    "exact_answer_quality.py": "a9d638e3b6763c9395905d893c42cf894db8f75fb8f8ffc89c7a1ae73f029223",
+    "native_reader_capture.py": "b1c03cf0b99aed2f224a7f816961930d8a4faa8811662bb8478a66fb71b48d1d",
+    "reader_acceptance.py": "68d075cc6682b585986eadf4047ff699b13631200b380e8079f210888080937b",
+    "reader_replay.py": "43951cd719b7d07f4e2e563db42cff20bb4fe743df1f01a97259ab7f33db5ca3",
+    "mlx_reader_worker.py": "d3993b8ced6d5b1bafa7c21b28d9e5390ccc6afed28d4d3f4a62a21e88b30643",
+    "stdio_completion.py": "ea0b9bf70135a1e086d10088be47f3064ffe3015c5077d3009c8c01512ba51cf",
+    "process_deadline.py": "a4b9bcf42294363a281bbbd8215e65c4a634b5b01e98ee81da2b795ced566629",
+    "source_navigation.py": "3b4a562075ed62fd267ad5ccdf9b64436c1fc53afbf53a96a4c0adb34f7b5b33",
+    "navigation_workflow.py": "88f5a3e1f4d79487ed98664698859355ac7cab4c31e91d9318e67c500d390341",
+    "navigation_operators.py": "31ab0105993b03c2fe46938a26d988608bf2c179df5acae6fc280a3ac6715d86",
+    "question_intent.py": "bfdbf8e8c942f5c12da7f599ce65927f41aaed526b9ade0c9a2fdfe95590377a",
+    "intent_bound_reader.py": "0f6f482c7c9510dd001c6262594d72638a9ec86c554af578dcaf80b62af1f8de"
+  },
+  "model_bundle_sha256": "b58150a1b264367efb3346e56eeeeb681aa71d99ba574002cdc6a0b6ae62d772",
+  "per_request_seconds": 60,
+  "max_completion_tokens": 256,
+  "max_retries": 0,
+  "global_budget_seconds": 1800,
+  "outer_deadline_seconds": 600,
+  "previous_reports": {},
+  "previous_v3_status_sha256": "18daa80b20ec46d8d28b103ad53ece486438a6ea802938f83613aa0996aa941a",
+  "full_history_activation": "NEVER from this pilot; independent full68 strict/no-loss qualification still required",
+  "pilot_gate": "12/12 strict and source/proof, zero faults, complete journal and runtime; else stop",
+  "selection": "8 v3 failures covering envelope, target role, relation and traversal +4 prior successes (count, between, both ordered controls); not population accuracy",
+  "scope": "one offline Apple Silicon capture; same12 exposed questions/sources/gold/model; selector1024 thinking plus binder256 nonthinking; shared60s/case and600s outer; no retries, budget extension or selection of best output; not causal speed or independent quality estimate",
+  "native_coordinator_sha256": "b1c03cf0b99aed2f224a7f816961930d8a4faa8811662bb8478a66fb71b48d1d",
+  "worker_sha256": "d3993b8ced6d5b1bafa7c21b28d9e5390ccc6afed28d4d3f4a62a21e88b30643",
+  "stdio_transport_sha256": "ea0b9bf70135a1e086d10088be47f3064ffe3015c5077d3009c8c01512ba51cf",
+  "watchdog_sha256": "a4b9bcf42294363a281bbbd8215e65c4a634b5b01e98ee81da2b795ced566629",
+  "acceptance_grader_sha256": "68d075cc6682b585986eadf4047ff699b13631200b380e8079f210888080937b",
+  "replay_sha256": "43951cd719b7d07f4e2e563db42cff20bb4fe743df1f01a97259ab7f33db5ca3"
+}

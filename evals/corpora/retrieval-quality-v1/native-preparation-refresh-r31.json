@@ -1,0 +1,20 @@
+{
+  "schema": "native-preparation-refresh/v1",
+  "old_active_sha256": "4d55ec0b08c01331de6b6a97d07978b0ef1ad95ed854fd9ca2fe0f6896f8bc8b",
+  "new_active_sha256": "2ba5b2df8ecab9c9e727f20118873b787b45cd11d022236fb8db7234021eabbc",
+  "case_definitions_sha256": "0c494a217f22a0ada8c1bee706b2be7ea2d55db15bed2371c0ca2f9c3ad014f9",
+  "cases": 37,
+  "facts": 927,
+  "exact_case_fact_multisets_unchanged": true,
+  "metadata_changes": {
+    "extractor_fingerprint": [
+      "anno|identity-admission=v4",
+      "anno|identity-admission=v5"
+    ]
+  },
+  "inventory_sha256": "4d2344dc9328fe2a46e3495fdcd66470522cad733e0aa2b5fd77b3ba1876989f",
+  "source_sha256": "e9fe9d7f35281572730e722dbb22daba8ade19b6cb9f6a4f2c9f4f83f47d110c",
+  "actual_process_receipt": "evals/results/entity-source-role-2026-11-28/native-postreview-preparation-terminal.json",
+  "accuracy_claim": null,
+  "postreview_inventory_matches_prereview": true
+}

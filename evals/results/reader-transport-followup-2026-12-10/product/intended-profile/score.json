@@ -1,0 +1,230 @@
+{
+  "scheduled": 24,
+  "families": 4,
+  "passed": 24,
+  "quality_failed": 0,
+  "invalid": 0,
+  "recall_ms_median": 98.34137494908646,
+  "recall_ms_max": 114.37683296389878,
+  "outcomes": [
+    {
+      "source_type": "document",
+      "query_index": 0,
+      "query": "3M",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 1,
+      "query": "Studio 54",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 2,
+      "query": "Arcade 62",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 3,
+      "query": "Das Ger\u00e4t",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 4,
+      "query": "What does 3M manufacture?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 5,
+      "query": "Did Studio 54 reopen?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 6,
+      "query": "Did Arcade 62 reopen yesterday?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 7,
+      "query": "Wie viel wiegt das Ger\u00e4t?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 8,
+      "query": "Does 3M manufacture paint?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 9,
+      "query": "Is Studio 54 closed?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 10,
+      "query": "Is Arcade 62 closed?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "document",
+      "query_index": 11,
+      "query": "Wiegt das Ger\u00e4t 19 kg?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 0,
+      "query": "3M",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 1,
+      "query": "Studio 54",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 2,
+      "query": "Arcade 62",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 3,
+      "query": "Das Ger\u00e4t",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 4,
+      "query": "What does 3M manufacture?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 5,
+      "query": "Did Studio 54 reopen?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 6,
+      "query": "Did Arcade 62 reopen yesterday?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 7,
+      "query": "Wie viel wiegt das Ger\u00e4t?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 8,
+      "query": "Does 3M manufacture paint?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 9,
+      "query": "Is Studio 54 closed?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 10,
+      "query": "Is Arcade 62 closed?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    },
+    {
+      "source_type": "agent_note",
+      "query_index": 11,
+      "query": "Wiegt das Ger\u00e4t 19 kg?",
+      "status": "passed",
+      "required_evidence": true,
+      "all_quotes_grounded": true,
+      "returned_items": 1
+    }
+  ],
+  "wrong_or_foreign_sources": [],
+  "binary_unchanged": true,
+  "verdict": "PASS"
+}

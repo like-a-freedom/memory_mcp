@@ -1,0 +1,220 @@
+{
+  "cases": {
+    "traversal-v1-immediate-node": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Chamber"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-filtered-sibling": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Close"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-recursive-button": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Inspect"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-sibling-membership": {
+      "answer_kind": "list",
+      "accepted_answers": [
+        "Open, Close"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-recursive-membership": {
+      "answer_kind": "list",
+      "accepted_answers": [
+        "Open, Inspect, Close"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-closed-end": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "None"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "900d19cc52cf801a09bfeae24b56f8dac429ef656f03a1e2a756f4786e5bf223",
+            "raw_range": [
+              0,
+              131
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-clipped-end": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "UNKNOWN"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "bb3e7330c65278dca8e2c21f943083180d9db5d9f9345b7c52c6762d0d32dab0",
+            "raw_range": [
+              0,
+              109
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-consistent-repeat": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Ship"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "0d96a67d0d71f663c8dbb327e2bb6cb06513e4459925a1d87b1cc4f5990f8087",
+            "raw_range": [
+              0,
+              126
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-conflicting-repeat": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "UNKNOWN"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "5c49f83bc6c374d9b875d4460e56a626e52eeec89e544a80a6adbf1be9c72e05",
+            "raw_range": [
+              0,
+              126
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-unresolved-repeat": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "UNKNOWN"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "2e45ff878e2eb609e414dea6cb30398c0534f2172f7c7424c0296f60d8f9c639",
+            "raw_range": [
+              0,
+              101
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-opaque-recursion": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "UNKNOWN"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "d1de072f2fe260f65127a6a53881986d20cfc6236545519754e97cdb5cb30da3",
+            "raw_range": [
+              0,
+              161
+            ]
+          }
+        ]
+      ]
+    },
+    "traversal-v1-role-filter": {
+      "answer_kind": "single_value",
+      "accepted_answers": [
+        "Done"
+      ],
+      "evidence_alternatives": [
+        [
+          {
+            "source_item_index": 0,
+            "raw_sha256": "415fa6d9d230bc994d711fe1e1d0bac92cd6c2f7ab7bdd6ad339eae516fcabc2",
+            "raw_range": [
+              0,
+              101
+            ]
+          }
+        ]
+      ]
+    }
+  }
+}

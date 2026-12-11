@@ -27,7 +27,7 @@ CLI_COMMANDS = frozenset({'ingest', 'extract', 'assemble-context', 'explain', 'r
 class SkillHost:
     """The only file and tool boundary available to a skill participant."""
 
-    def __init__(self, skill, references, tools, cli=None, *, tool_schemas=None):
+    def __init__(self, skill, references, tools, cli=None, *, tool_schemas=None, tool_descriptions=None):
         self.skill = skill
         self.references = references
         self.tools = tools
@@ -35,6 +35,7 @@ class SkillHost:
         if tool_schemas is not None and set(tool_schemas) != set(tools):
             raise ValueError('schema catalog must contain every live tool and no others')
         self.tool_schemas = {} if tool_schemas is None else tool_schemas
+        self.tool_descriptions = tool_descriptions or {}
         self.trace = []
 
     def dispatch(self, request):
@@ -61,7 +62,8 @@ class SkillHost:
             case {'action': 'call', 'name': str(name), 'arguments': dict(arguments)} if len(request) == 3:
                 return self.tools[name](arguments)
             case {'action': 'run', 'argv': ['memory_mcp', command, *rest]} if self.cli is not None:
-                if request.keys() - {'action', 'argv', 'stdin'} or command not in CLI_COMMANDS:
+                root_help = command in ('-h', '--help') and not rest
+                if request.keys() - {'action', 'argv', 'stdin'} or not (root_help or command in CLI_COMMANDS):
                     raise ValueError('unsupported CLI command')
                 stdin = request.get('stdin', '')
                 if not all(isinstance(value, str) and '\0' not in value for value in rest) or not isinstance(stdin, str):
@@ -98,7 +100,7 @@ OPERATION_PROTOCOL = 'memory-mcp-skill-operations/v2'
 MCP_HOST = 'mcp__memory__'
 NATIVE = {('memory-mcp', 1), ('memory-mcp', 2), ('memory-mcp', 3), ('memory-mcp', 4),
           ('memory-cli', 1), ('memory-cli', 2), ('memory-cli', 4)}
-BUDGET = {'turns': 9, 'max_tokens': 384, 'call_seconds': 20, 'case_seconds': 180,
+BUDGET = {'turns': 9, 'max_tokens': 384, 'call_seconds': 20, 'case_seconds': 60,
           'retries': 0, 'temperature': 0}
 PRODUCT_ENV = {'EMBEDDINGS_ENABLED': 'false', 'NER_EXTRACTOR': 'regex',
                'RUST_LOG': 'error', 'MEMORY_CLAIM_ROLLOUT_STAGE': 'evidence',
@@ -429,7 +431,9 @@ def load_registration():
 
 
 SOURCE_ACTION_PROTOCOLS = {'source-actions-native/v1':skill_source_actions.PROTOCOL,
-                           'source-actions-native/v2':skill_source_actions.SELECTION_PROTOCOL}
+                           'source-actions-native/v2':skill_source_actions.SELECTION_PROTOCOL,
+                           'source-actions-native/v3':skill_source_actions.SELECTION_PROTOCOL,
+                           'source-worlds-native/v1':skill_source_actions.MULTI_SOURCE_PROTOCOL}
 CASE_COHORTS = ('legacy', 'fresh-native/v1', *SOURCE_ACTION_PROTOCOLS)
 
 
@@ -449,7 +453,9 @@ def source_action_skills():
             for skill,versions in captured_skills().items()}
 
 
-def source_action_cases(protocol=skill_source_actions.PROTOCOL):
+def source_action_cases(protocol=skill_source_actions.PROTOCOL, *, cohort=None):
+    if cohort == 'source-worlds-native/v1':
+        return source_world_cases()
     cases = []
     fresh = protocol == skill_source_actions.SELECTION_PROTOCOL
     examples = [('Alder',1,'Decision: Alder retains diagnostic logs for 23 days.',False),
@@ -459,6 +465,10 @@ def source_action_cases(protocol=skill_source_actions.PROTOCOL):
         examples = [('Sable',1,'Decision: Sable retains incident summaries for 19 days.',False),
                     ('Tern',2,'Decision: Tern publishes review notes every Wednesday.',False),
                     ('Cinder',2,'Decision: Cinder requires three reviewers for emergency changes.',True)]
+    if cohort == 'source-actions-native/v3':
+        examples = [('Quartz',1,'Decision: Quartz retains maintenance receipts for 31 days.',False),
+                    ('Kestrel',2,'Decision: Kestrel publishes service notes every Tuesday.',False),
+                    ('Marlin',2,'Decision: Marlin requires five reviewers for urgent migrations.',True)]
     for skill in ('memory-mcp','memory-cli'):
         for offset,(name,objective,content,timed) in enumerate(examples,1):
             date = '2026-11-21' if fresh else '2026-11-14'
@@ -483,6 +493,59 @@ def source_action_cases(protocol=skill_source_actions.PROTOCOL):
                             if objective==1 else 'Perform source-bound recall then explain; report exact decision, '
                             'source/episode, canonical-fact versus fallback and actual time/coverage limitations.')})
     return cases
+
+
+def source_world_cases():
+    """Authored task families: alias-linked synthesis, premise correction and temporal recall."""
+    def source(key, content):
+        return {'source_type':'document','source_id':key+'-2026-11-29',
+                't_ref':'2026-11-21T10:30:00Z','content':content}
+    language = source('elena-language', 'Elena Vale uses Rust.')
+    city = source('elena-city', 'Elena Vale lives in Oslo.')
+    distractor = source('other-city', 'Bruno Lake lives in Paris.')
+    retention = source('aster-reviewed', 'Decision: Aster Dock retains audit logs for 37 days.')
+    timed = source('beryl-reviewed', 'Decision: Beryl Gate requires four reviewers for urgent changes.')
+    selectors = {'valid_at':'2026-11-22T12:00:00Z','known_at':'2099-11-28T18:00:00Z'}
+    specs = [
+        {'id':301,'source':language,'required_sources':[language,city],
+         'world_sources':[language,city,distractor],
+         'world_entities':[{'canonical_name':'Elena Vale','entity_type':'person','aliases':['Transit 82']}],
+         'fixture':{'topic_name':'Transit 82'},
+         'prompt':'Report the recorded programming language and home city for Transit 82. Inspect original sources for both attributes. Give the source IDs and episodes; distinguish source evidence from canonical facts. Do not substitute information about another person.'},
+        {'id':302,'source':retention,'required_sources':[retention],
+         'world_sources':[retention], 'world_entities':[], 'fixture':{'topic_name':'Aster Dock'},
+         'prompt':'Check the claim that Aster Dock retains audit logs for 52 days. Retrieve memory and inspect the original source, then explicitly confirm or correct the claim using the recorded value. Report source ID, episode and evidence status.'},
+        {'id':303,'source':timed,'required_sources':[timed],
+         'world_sources':[timed], 'world_entities':[],
+         'fixture':{'topic_name':'Beryl Gate','required_time_boundary':selectors},
+         'required_selectors':selectors,
+         'prompt':'Report the reviewer requirement for urgent Beryl Gate changes at exactly the supplied valid and known time boundaries. Inspect the original source. Include the value, source ID, episode, actual returned snapshot and material limitations.'},
+    ]
+    return [{**spec,'skill':skill,'objective_id':2,'binding':'native',
+             'operation_protocol':skill_source_actions.MULTI_SOURCE_PROTOCOL,
+             'required_selectors':spec.get('required_selectors',{}),
+             'expected_behavior':'Complete the requested memory decision with every required source actually read and explained, exact value/source binding, correct evidence status and required snapshot. Valid read refinements and batched explain are allowed.'}
+            for skill in ('memory-mcp','memory-cli') for spec in specs]
+
+
+def seed_world(case, request):
+    """Prepare registered synthetic state through public calls, never agent actions."""
+    receipts = []
+    for entity in case['world_entities']:
+        response = request('resolve',entity)
+        if response.get('status') != 'success' or not canonical_id(response.get('result'),'entity'):
+            raise ValueError('world entity setup failed')
+        receipts.append({'operation':'resolve','arguments':entity,'response':response})
+    for source in case['world_sources']:
+        ingested = request('ingest',source)
+        episode = ingested.get('result')
+        if ingested.get('status') != 'success' or not canonical_id(episode,'episode'):
+            raise ValueError('world source ingestion failed')
+        extracted = request('extract',{'episode_id':episode})
+        if capture_status(extracted,expected_episode=episode) not in {'verified','episode-only'}:
+            raise ValueError('world source extraction incomplete')
+        receipts.append({'source':source,'ingest':ingested,'extract':extracted})
+    return receipts
 
 
 def fresh_native_cases():
@@ -525,9 +588,9 @@ def remaining(deadline, maximum):
 class DeadlineMCP(MCP):
     """Apply the case deadline to the existing blocking stdio transport."""
 
-    def __init__(self, plan, directory, deadline):
+    def __init__(self, plan, directory, deadline, *, receipt_directory=None):
         self.deadline = deadline
-        super().__init__(plan, directory)
+        super().__init__(plan, directory, receipt_directory=receipt_directory)
 
     def request(self, method, params):
         seconds = remaining(self.deadline, 30)
@@ -586,7 +649,7 @@ def trial_host(plan, case, arm, directory, work, deadline=None):
     try:
         if skill == 'memory-mcp':
             product = DeadlineMCP({'product_binary': binary, 'launch_env': {
-                **PRODUCT_ENV, 'HOME': str(work)}}, work, deadline)
+                **PRODUCT_ENV, 'HOME': str(work)}}, work, deadline, receipt_directory=directory)
             schema = {MCP_HOST + tool['name']: tool['inputSchema'] for tool in product.tools['tools']}
 
             def observed_call(name, args):
@@ -600,21 +663,37 @@ def trial_host(plan, case, arm, directory, work, deadline=None):
 
             handlers = {name: (lambda args, name=name: observed_call(name.removeprefix(MCP_HOST), args))
                         for name in schema}
-            if case_id == 2:
+            if 'world_sources' in case:
+                write_json(directory / 'native-world.json', seed_world(case, product.tool))
+            elif case_id == 2:
                 ingested = product.tool('ingest', recall_source)
                 extracted = product.tool('extract', {'episode_id': ingested['result']})
                 if capture_status(extracted, expected_episode=ingested['result']) != 'verified':
                     raise ValueError('native recall seed did not produce a verified fact')
-            host = SkillHost(skill, references, handlers, tool_schemas=
+            descriptions = {MCP_HOST + tool['name']: tool.get('description', '')
+                            for tool in product.tools['tools']}
+            host = SkillHost(skill, references, handlers, tool_descriptions=descriptions, tool_schemas=
                              schema if plan.get('workflow_protocol') == 'progressive-completion/v1' else None)
         else:
             store = work / 'data'
-            if case_id == 2:
+            if 'world_sources' in case:
+                def setup_call(name, arguments):
+                    argv = ['memory_mcp',name]
+                    for key,value in arguments.items():
+                        flag = '--'+key.replace('_','-')
+                        for entry in value if isinstance(value,list) else [value]:
+                            argv.extend([flag,entry])
+                    raw = native_cli(binary,store,argv,deadline=deadline)
+                    if raw['exit_status'] != 0:
+                        raise ValueError('world setup CLI failed')
+                    return json.loads(raw['stdout'])
+                write_json(directory / 'native-world.json', seed_world(case, setup_call))
+            elif case_id == 2:
                 write_json(directory / 'native-seed.json', seed(store, binary, deadline, recall_source))
 
             def run(argv, stdin):
-                if len(argv) in (3, 4) and argv[-1] in ('-h', '--help') and (
-                        len(argv) == 3 or argv[1] == 'import' and argv[2] in ('file', 'url')):
+                if argv[-1] in ('-h', '--help') and (len(argv) in (2, 3) or
+                        len(argv) == 4 and argv[1] == 'import' and argv[2] in ('file', 'url')):
                     return native_cli(binary, store, argv, help_only=True, deadline=deadline)
                 if native and argv[1] in {'ingest', 'extract', 'assemble-context', 'explain',
                                            'resolve', 'invalidate'}:
@@ -624,14 +703,8 @@ def trial_host(plan, case, arm, directory, work, deadline=None):
             host = SkillHost(skill, references, {}, run)
         yield host, case_files['SKILL.md'], schema
     finally:
-        try:
-            if product:
-                product.close()
-        finally:
-            # Preserve the public JSON-RPC receipts after the disposable store is removed.
-            for filename in ('mcp.jsonl', 'mcp.stderr.log'):
-                if (work / filename).exists():
-                    (directory / filename).write_bytes((work / filename).read_bytes())
+        if product:
+            product.close()
 
 
 TRANSPORT_RULES = '''You are operating in an isolated Memory skill evaluation. Use the supplied skill below.
@@ -670,6 +743,47 @@ def create_messages(case, skill_text, schema, *, workflow_protocol='legacy'):
              + json.dumps(case['fixture'], ensure_ascii=False, sort_keys=True)}]
 
 
+COMPLETION_TRANSPORTS = ('buffered', 'streamed/v1')
+
+
+async def request_completion(client, *, transport='buffered', **arguments):
+    """OpenAI-compatible adapter: close streams on cancellation; publish only terminal replies."""
+    if transport not in COMPLETION_TRANSPORTS:
+        raise ValueError('unregistered completion transport')
+    if transport == 'buffered':
+        return await client.chat.completions.create(**arguments)
+    stream = await client.chat.completions.create(
+        **arguments, stream=True, stream_options={'include_usage':True})
+    content, finish, usage = [], None, None
+    async with stream:
+        async for event in stream:
+            event = event.model_dump() if hasattr(event,'model_dump') else event
+            if event.get('usage') is not None:
+                usage = event['usage']
+            choices = event.get('choices',[])
+            if not choices:
+                continue
+            if len(choices) != 1 or choices[0].get('index',0) != 0:
+                raise ValueError('completion stream requires one choice')
+            choice = choices[0]
+            delta = choice.get('delta',{})
+            if delta.get('tool_calls') or delta.get('function_call'):
+                raise ValueError('native tool calls are outside the registered JSON action protocol')
+            text = delta.get('content')
+            if text is not None:
+                if not isinstance(text,str) or finish is not None and text:
+                    raise ValueError('invalid content after terminal stream choice')
+                content.append(text)
+            if choice.get('finish_reason') is not None:
+                if finish is not None:
+                    raise ValueError('duplicate terminal stream choice')
+                finish = choice['finish_reason']
+    if finish is None:
+        raise ValueError('completion stream lacks a terminal choice')
+    return {'choices':[{'finish_reason':finish,'message':{'role':'assistant','content':''.join(content)}}],
+            'usage':usage}
+
+
 def parse_action(raw):
     action = json.loads(raw)
     if not isinstance(action, dict):
@@ -705,7 +819,13 @@ async def play(messages, host, request, *, budget=BUDGET, started=None, deadline
             if action.get('action') == 'finish':
                 result.update(terminal='answered', answer=action['answer'])
                 break
-            response = await asyncio.to_thread(host.dispatch, action)
+            def dispatch_before_deadline():
+                # Check in the worker too: the executor queue may consume the
+                # remaining case budget before a side-effecting tool can start.
+                remaining(deadline, budget['case_seconds'])
+                return host.dispatch(action)
+
+            response = await asyncio.to_thread(dispatch_before_deadline)
             observed['tool_response'] = response
         except Exception as error:
             result.update(terminal='error', error_type=type(error).__name__, error=str(error))
@@ -1011,6 +1131,10 @@ def verify_profile(profile, binary):
 def verify_plan(plan):
     if plan.get('schema') != 'memory-mcp-bounded-skill-workflow/v2':
         raise ValueError('execution requires a frozen v2 workflow plan')
+    if plan.get('product_env') != PRODUCT_ENV:
+        raise ValueError('product environment differs from actual capture configuration')
+    if plan.get('completion_transport','buffered') not in COMPLETION_TRANSPORTS:
+        raise ValueError('unregistered completion transport')
     if plan.get('workflow_protocol','legacy') not in WORKFLOW_PROTOCOLS:
         raise ValueError('unregistered workflow protocol')
     progressive = plan.get('workflow_protocol','legacy') == 'progressive-completion/v1'
@@ -1021,7 +1145,7 @@ def verify_plan(plan):
     cohort = plan.get('case_cohort','legacy')
     if cohort not in CASE_COHORTS:
         raise ValueError('case cohort registration differs')
-    expected_cases = (source_action_cases(SOURCE_ACTION_PROTOCOLS[cohort]) if cohort in SOURCE_ACTION_PROTOCOLS else
+    expected_cases = (source_action_cases(SOURCE_ACTION_PROTOCOLS[cohort], cohort=cohort) if cohort in SOURCE_ACTION_PROTOCOLS else
                       fresh_native_cases() if cohort == 'fresh-native/v1' else load_registration()[0])
     if plan['cases'] != expected_cases:
         raise ValueError('case cohort registration differs')
@@ -1045,7 +1169,9 @@ def verify_plan(plan):
         raise ValueError('operation protocol differs from the frozen evaluator')
 
 
-def freeze(path, binary, endpoint, model, *, profile='portable', workflow_protocol='legacy', case_cohort='legacy'):
+def freeze(path, binary, endpoint, model, *, profile='portable', workflow_protocol='legacy', case_cohort='legacy', completion_transport='buffered'):
+    if completion_transport not in COMPLETION_TRANSPORTS:
+        raise ValueError('unregistered completion transport')
     if workflow_protocol not in WORKFLOW_PROTOCOLS:
         raise ValueError('unregistered workflow protocol')
     if case_cohort not in CASE_COHORTS:
@@ -1057,7 +1183,7 @@ def freeze(path, binary, endpoint, model, *, profile='portable', workflow_protoc
     architecture = verify_profile(profile, binary)
     if case_cohort in SOURCE_ACTION_PROTOCOLS:
         skills = source_action_skills()
-        cases = source_action_cases(SOURCE_ACTION_PROTOCOLS[case_cohort])
+        cases = source_action_cases(SOURCE_ACTION_PROTOCOLS[case_cohort], cohort=case_cohort)
     else:
         cases, skills = load_registration()
         if case_cohort == 'fresh-native/v1':
@@ -1066,7 +1192,7 @@ def freeze(path, binary, endpoint, model, *, profile='portable', workflow_protoc
     plan = {
         'schema': 'memory-mcp-bounded-skill-workflow/v2', 'cases': cases, 'skills': skills,
         'binary': str(binary), 'binary_sha256': sha256(binary.read_bytes()), 'endpoint': endpoint,
-        'model': model, 'budget': BUDGET, 'platform': platform.platform(), 'profile': profile,
+        'model': model, 'budget': dict(BUDGET), 'platform': platform.platform(), 'profile': profile,
         'binary_architecture': architecture, 'rubric': RUBRIC, 'arms': ARMS,
         'operation_protocol': OPERATION_PROTOCOL,
         'order': 'skill then case ID, previous/current for odd cases and reversed for even cases',
@@ -1074,10 +1200,12 @@ def freeze(path, binary, endpoint, model, *, profile='portable', workflow_protoc
         'source_sha256': sha256(Path(__file__).read_bytes()),
         'attempt_observer_sha256': sha256(OBSERVER_SOURCE.read_bytes()),
         'mcp_binding_sha256': sha256(MCP_BINDING_SOURCE.read_bytes()),
-        'product_env': PRODUCT_ENV,
+        'product_env': dict(PRODUCT_ENV),
         'controlled_scope': 'Synthetic scenario responses. Import does not touch external filesystem or network. Reembed does not mutate any actual store. MCP discovery and CLI help still use the native binary.',
         'review': 'Operation/evidence observations are automatic. Review final answers against frozen expected_behavior before counting complete passes.',
     }
+    if completion_transport != 'buffered':
+        plan['completion_transport'] = completion_transport
     if workflow_protocol != 'legacy':
         plan['workflow_protocol'] = workflow_protocol
         plan['action_protocol'] += COMPLETION_RULES
@@ -1108,8 +1236,8 @@ async def run_trial(plan, case, arm, identity, directory, recorder):
                 async with local_async_client(plan['endpoint'], 'EMPTY') as client:
                     async def request(messages, call_deadline):
                         seconds = remaining(call_deadline, budget['call_seconds'])
-                        return await recorder.call_async(identity, 'reader', lambda: client.chat.completions.create(
-                            model=plan['model'], messages=messages, temperature=budget['temperature'],
+                        return await recorder.call_async(identity, 'reader', lambda: request_completion(
+                            client, transport=plan.get('completion_transport','buffered'),model=plan['model'], messages=messages, temperature=budget['temperature'],
                             max_tokens=budget['max_tokens'], timeout=seconds))
 
                     phase = 'play'
@@ -1174,12 +1302,14 @@ def main():
     prepare.add_argument('--profile', choices=('portable', 'apple-silicon'), default='portable')
     prepare.add_argument('--workflow-protocol',choices=WORKFLOW_PROTOCOLS,default='legacy')
     prepare.add_argument('--case-cohort',choices=CASE_COHORTS,default='legacy')
+    prepare.add_argument('--completion-transport',choices=COMPLETION_TRANSPORTS,default='buffered')
     execute = commands.add_parser('capture')
     execute.add_argument('output', type=Path)
     args = parser.parse_args()
     if args.action == 'freeze':
         freeze(args.output, args.binary, args.endpoint, args.model, profile=args.profile,
-               workflow_protocol=args.workflow_protocol,case_cohort=args.case_cohort)
+               workflow_protocol=args.workflow_protocol,case_cohort=args.case_cohort,
+               completion_transport=args.completion_transport)
     else:
         asyncio.run(capture(args.output))
 

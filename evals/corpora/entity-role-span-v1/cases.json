@@ -1,0 +1,390 @@
+[
+  {
+    "id": "org-alnum",
+    "source_type": "document",
+    "source_id": "entity-role-v1-org-alnum",
+    "content": "The manufacturer R8 confirmed the shipment.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "R8"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "R8",
+        "role": "company",
+        "start_scalar": 17,
+        "end_scalar": 19
+      }
+    ]
+  },
+  {
+    "id": "venue-alnum",
+    "source_type": "document",
+    "source_id": "entity-role-v1-venue-alnum",
+    "content": "The venue Arcade 62 reopened yesterday.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Arcade 62"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Arcade 62",
+        "role": "company",
+        "start_scalar": 10,
+        "end_scalar": 19
+      }
+    ]
+  },
+  {
+    "id": "org-middle",
+    "source_type": "document",
+    "source_id": "entity-role-v1-org-middle",
+    "content": "We signed a contract with the supplier B7.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "B7"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "B7",
+        "role": "company",
+        "start_scalar": 39,
+        "end_scalar": 41
+      }
+    ]
+  },
+  {
+    "id": "metric-suffix",
+    "source_type": "document",
+    "source_id": "entity-role-v1-metric-suffix",
+    "content": "The payload size is 8 MB.",
+    "language": "en",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "metric-prefix",
+    "source_type": "document",
+    "source_id": "entity-role-v1-metric-prefix",
+    "content": "GTP is 98.2%.",
+    "language": "en",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "count-prefix",
+    "source_type": "document",
+    "source_id": "entity-role-v1-count-prefix",
+    "content": "8M requests completed during the reporting period.",
+    "language": "en",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "common-de",
+    "source_type": "document",
+    "source_id": "entity-role-v1-common-de",
+    "content": "Das Gerät wiegt 17 kg.",
+    "language": "de",
+    "class": "common_noun",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "name-de",
+    "source_type": "document",
+    "source_id": "entity-role-v1-name-de",
+    "content": "Das Gerät ist der eingetragene Name einer Firma.",
+    "language": "de",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Das Gerät"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Das Gerät",
+        "role": "company",
+        "start_scalar": 0,
+        "end_scalar": 9
+      }
+    ]
+  },
+  {
+    "id": "person-prefix",
+    "source_type": "document",
+    "source_id": "entity-role-v1-person-prefix",
+    "content": "Das Gupta approved the shipment.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Das Gupta"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Das Gupta",
+        "role": "person",
+        "start_scalar": 0,
+        "end_scalar": 9
+      }
+    ]
+  },
+  {
+    "id": "project-full",
+    "source_type": "document",
+    "source_id": "entity-role-v1-project-full",
+    "content": "Project Juniper is approved.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Project Juniper"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Project Juniper",
+        "role": "project",
+        "start_scalar": 0,
+        "end_scalar": 15
+      }
+    ]
+  },
+  {
+    "id": "project-explicit",
+    "source_type": "document",
+    "source_id": "entity-role-v1-project-explicit",
+    "content": "The project named Juniper is approved.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Juniper"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Juniper",
+        "role": "project",
+        "start_scalar": 18,
+        "end_scalar": 25
+      }
+    ]
+  },
+  {
+    "id": "person-en",
+    "source_type": "document",
+    "source_id": "entity-role-v1-person-en",
+    "content": "Nora Ellis approved the shipment.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Nora Ellis"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Nora Ellis",
+        "role": "person",
+        "start_scalar": 0,
+        "end_scalar": 10
+      }
+    ]
+  },
+  {
+    "id": "person-ru",
+    "source_type": "document",
+    "source_id": "entity-role-v1-person-ru",
+    "content": "Анна Морозова утвердила поставку.",
+    "language": "ru",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Анна Морозова"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Анна Морозова",
+        "role": "person",
+        "start_scalar": 0,
+        "end_scalar": 13
+      }
+    ]
+  },
+  {
+    "id": "org-ru",
+    "source_type": "document",
+    "source_id": "entity-role-v1-org-ru",
+    "content": "Компания Р7 подтвердила поставку.",
+    "language": "ru",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Р7"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Р7",
+        "role": "company",
+        "start_scalar": 9,
+        "end_scalar": 11
+      }
+    ]
+  },
+  {
+    "id": "currency",
+    "source_type": "document",
+    "source_id": "entity-role-v1-currency",
+    "content": "The invoice total is EUR 260.",
+    "language": "en",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "unit-ru",
+    "source_type": "document",
+    "source_id": "entity-role-v1-unit-ru",
+    "content": "Посылка весит 14 килограммов.",
+    "language": "ru",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "same-label-attribute",
+    "source_type": "document",
+    "source_id": "entity-role-v1-same-label-attribute",
+    "content": "MVR is 12%.",
+    "language": "en",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  },
+  {
+    "id": "same-label-actor",
+    "source_type": "document",
+    "source_id": "entity-role-v1-same-label-actor",
+    "content": "The company MVR signed the contract.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "MVR"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "MVR",
+        "role": "company",
+        "start_scalar": 12,
+        "end_scalar": 15
+      }
+    ]
+  },
+  {
+    "id": "name-number-person",
+    "source_type": "document",
+    "source_id": "entity-role-v1-name-number-person",
+    "content": "Agent K9 is the registered stage name of a performer.",
+    "language": "en",
+    "class": "actor",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [
+        "Agent K9"
+      ],
+      "warnings": []
+    },
+    "identity_spans": [
+      {
+        "name": "Agent K9",
+        "role": "person",
+        "start_scalar": 0,
+        "end_scalar": 8
+      }
+    ]
+  },
+  {
+    "id": "ordinary-number",
+    "source_type": "document",
+    "source_id": "entity-role-v1-ordinary-number",
+    "content": "There are 62 seats in the venue.",
+    "language": "en",
+    "class": "attribute",
+    "description": "prospective exhaustive identity and source-span annotation",
+    "expected": {
+      "entities": [],
+      "warnings": []
+    },
+    "identity_spans": []
+  }
+]

@@ -1,0 +1,35 @@
+   Compiling memory_mcp v2.1.4 (/Users/solovey/Documents/dev/memory_mcp/crates/memory-mcp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 12.21s
+     Running unittests src/lib.rs (target/debug/build/memory_mcp/c9c65219445c22e3/out/memory_mcp-c9c65219445c22e3)
+
+running 3 tests
+test memory::retrieval::source_profile_tests::a_real_named_technology_keeps_its_own_attribute ... ok
+test memory::retrieval::source_profile_tests::regex_profile_keeps_a_subjects_pronoun_continuation ... FAILED
+test memory::retrieval::source_profile_tests::historical_pronoun_identity_does_not_change_source_attribution ... FAILED
+
+failures:
+
+---- memory::retrieval::source_profile_tests::regex_profile_keeps_a_subjects_pronoun_continuation stdout ----
+
+thread 'memory::retrieval::source_profile_tests::regex_profile_keeps_a_subjects_pronoun_continuation' (25090835) panicked at crates/memory-mcp/src/memory/retrieval/source_profile_tests.rs:76:5:
+assertion `left == right` failed: the deployed regex profile must retain the subject's continuation: []
+  left: 0
+ right: 1
+
+---- memory::retrieval::source_profile_tests::historical_pronoun_identity_does_not_change_source_attribution stdout ----
+
+thread 'memory::retrieval::source_profile_tests::historical_pronoun_identity_does_not_change_source_attribution' (25090834) panicked at crates/memory-mcp/src/memory/retrieval/source_profile_tests.rs:117:5:
+assertion `left == right` failed: previously extracted pronoun rows cannot erase the subject's continuation: []
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    memory::retrieval::source_profile_tests::historical_pronoun_identity_does_not_change_source_attribution
+    memory::retrieval::source_profile_tests::regex_profile_keeps_a_subjects_pronoun_continuation
+
+test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 2097 filtered out; finished in 0.31s
+
+error: test failed, to rerun pass `-p memory_mcp --lib`
+   Collected 16 superseded object files, 173.0MiB in target/debug

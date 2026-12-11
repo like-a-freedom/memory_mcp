@@ -4,7 +4,8 @@ from datetime import datetime
 
 PROTOCOL = 'memory-mcp-skill-source-actions/v3'
 SELECTION_PROTOCOL = 'memory-mcp-skill-source-actions/v4'
-PROTOCOLS = (PROTOCOL, SELECTION_PROTOCOL)
+MULTI_SOURCE_PROTOCOL = 'memory-mcp-skill-source-actions/v5'
+PROTOCOLS = (PROTOCOL, SELECTION_PROTOCOL, MULTI_SOURCE_PROTOCOL)
 
 
 def _episode(selection):
@@ -34,6 +35,8 @@ def _selected(item, selection):
 
 
 def grade_recall(case, calls, observations):
+    if case['operation_protocol'] == MULTI_SOURCE_PROTOCOL:
+        return grade_multi_source(case, calls, observations)
     observations.update(source_sufficient=False,canonical_fact_verified=False)
     if [name for name,_,_ in calls] != ['assemble_context','explain']:
         return observations
@@ -92,9 +95,44 @@ def grade_recall(case, calls, observations):
         except (KeyError,TypeError,ValueError):
             snapshot_matches = False
         observations['returned_snapshot_matches'] = snapshot_matches
+    # Older receipts omit evidence_kind; an explicit classification takes
+    # precedence over a fact ID echoed from the caller's selection.
     observations.update(source_binding_observed=bool(bound),source_sufficient=bool(bound),
                         canonical_fact_verified=bool(bound and canonical
-                            and any(item.get('fact_id') == fact for item in bound_items)),
+                            and any(item.get('fact_id') == fact
+                                    and item.get('provenance',{}).get('evidence_kind','canonical_fact') == 'canonical_fact'
+                                    for item in bound_items)),
                         operation_and_exact_arguments=bool(bound and snapshot_matches
                             and all(recall_args.get(key) == value for key,value in required.items())))
+    return observations
+
+
+def grade_multi_source(case, calls, observations):
+    """All registered sources must be actually read and explained; no forced trajectory."""
+    sources = case.get('required_sources', [case['source']])
+    observations.update(source_sufficient=False, canonical_fact_verified=False,
+                        source_binding_observed=False)
+    if (not sources or observations['process_faults']
+            or any(name not in {'assemble_context','explain'} for name,_,_ in calls)):
+        return observations
+    readbacks = []
+    reads = []
+    for call in calls:
+        if call[0] == 'assemble_context':
+            reads.append(call)
+        else:
+            readbacks.extend((read,call) for read in reads)
+    grades = []
+    for source in sources:
+        checks = [grade_recall({**case,'source':source,'operation_protocol':SELECTION_PROTOCOL},
+                              pair,{**observations}) for pair in readbacks]
+        grades.append(next((check for check in checks if check['operation_and_exact_arguments']), None))
+    bound = all(grade is not None for grade in grades)
+    observations.update(operation_and_exact_arguments=bound, source_sufficient=bound,
+                        source_binding_observed=bound,
+                        canonical_fact_verified=bound and all(grade['canonical_fact_verified'] for grade in grades),
+                        bound_source_count=sum(grade is not None for grade in grades),
+                        required_source_count=len(sources))
+    if case.get('required_selectors'):
+        observations['returned_snapshot_matches'] = bound
     return observations

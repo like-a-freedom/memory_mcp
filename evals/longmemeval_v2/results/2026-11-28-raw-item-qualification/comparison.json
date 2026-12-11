@@ -1,0 +1,71 @@
+{
+  "schema": "raw-item-comparison/v1",
+  "cohorts": {
+    "shared40": {
+      "selected": 40,
+      "previous_correct": 35,
+      "raw_correct": 28,
+      "source_bound": 40,
+      "proof_covered": 40,
+      "faults": 0,
+      "lost": [
+        "adjacent-negative",
+        "terminal-negative",
+        "duplicate-anchor-unknown",
+        "ledger-conflicting-repeat",
+        "ledger-clipped-repeat",
+        "graph-conflicting-links",
+        "graph-single-closed-end",
+        "range-adjacent",
+        "range-conflict"
+      ],
+      "gained": [
+        "ledger-consistent-repeat",
+        "range-role"
+      ]
+    },
+    "fresh16": {
+      "selected": 16,
+      "previous_correct": 14,
+      "raw_correct": 13,
+      "source_bound": 16,
+      "proof_covered": 16,
+      "faults": 0,
+      "lost": [
+        "item-v3-last",
+        "item-v3-repeated-anchor"
+      ],
+      "gained": [
+        "item-v3-nested"
+      ]
+    }
+  },
+  "strict_correct": 41,
+  "scheduled": 56,
+  "started": 56,
+  "terminal": 56,
+  "retries": 0,
+  "runtime_launches": 2,
+  "startup_failures": 1,
+  "startup_failure_receipt_sha256": "8f1a2fb5ecc8824b8cafba7937ab11823b3164ca5094dd7aabdb4161b8c66191",
+  "cost": {
+    "raw": {
+      "requests": 56,
+      "median_seconds": 3.3865343540092,
+      "p95_seconds_nearest_rank": 5.777823542011902,
+      "max_seconds": 7.203494624991436
+    },
+    "previous_whole_item": {
+      "requests": 56,
+      "median_seconds": 2.945156312547624,
+      "p95_seconds_nearest_rank": 6.824304000008851,
+      "max_seconds": 7.653318499971647
+    },
+    "interpretation": "descriptive nonconcurrent, native retrieval overlapped; different prompts/cache; no speed or causal claim"
+  },
+  "decision": "FAIL",
+  "full_history_activation": "NOT_ACTIVATED",
+  "full_history_new_calls": 0,
+  "general_memory_benefit_claim": null,
+  "known_scope_ambiguity": "graph-opaque-repeat old UNKNOWN label and failure retained, not declared proven memory defect"
+}

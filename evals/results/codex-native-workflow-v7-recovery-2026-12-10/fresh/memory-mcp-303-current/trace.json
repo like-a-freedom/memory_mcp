@@ -1,0 +1,146 @@
+[
+  {
+    "request": {
+      "action": "read_reference",
+      "name": "references/memory-contract.md"
+    },
+    "response": {
+      "error": "unsupported action",
+      "denied": true
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__assemble_context",
+      "arguments": {
+        "query": "Beryl Gate",
+        "valid_at": "2026-11-22T12:00:00Z",
+        "known_at": "2099-11-28T18:00:00Z",
+        "compact": false
+      }
+    },
+    "response": {
+      "context": {
+        "candidate_scan_truncated": false,
+        "completeness": "partial",
+        "omitted_channels": [
+          "alias expansion",
+          "experience, source episode siblings and source context neighborhoods",
+          "triples, graph edges and community summaries",
+          "semantic ANN and mutable embeddings",
+          "mutable fact access heat",
+          "legacy facts and episodes without committed revision provenance"
+        ],
+        "snapshot": {
+          "known_at": "2099-11-28T18:00:00Z",
+          "known_revision": 4,
+          "valid_at": "2026-11-22T12:00:00Z"
+        }
+      },
+      "guidance": "Historical context is partial; use the returned snapshot and typed relation roles, then verify omitted selector channels before relying on an empty or reduced result.",
+      "has_more": false,
+      "result": [
+        {
+          "confidence": 0.7,
+          "content": "Beryl Gate requires four reviewers for urgent changes.",
+          "evidence_status": "current",
+          "fact_id": "fact:48c4467e0dedbab16397f6fb",
+          "grounding": 1.0,
+          "provenance": {
+            "extraction_strategy": "structured_summary_line",
+            "ingestion_method": "extraction",
+            "known_revision": 4,
+            "source_episode_id": "episode:241133933e689cb09a64f605",
+            "source_id": "beryl-reviewed-2026-11-29",
+            "source_type": "document",
+            "valid_at": "2026-11-22T12:00:00+00:00"
+          },
+          "quote": "Beryl Gate requires four reviewers for urgent changes.",
+          "rationale": "historical revision-safe fact selection; lexical_overlap=2",
+          "relevance": 1.0,
+          "retrieval_evidence": {
+            "admission_basis": "revision_visible_fact",
+            "policy_version": "revision-safe-facts-v1"
+          },
+          "retrieval_tier": "historical_direct",
+          "semantic_available": false,
+          "source_episode": "episode:241133933e689cb09a64f605"
+        }
+      ],
+      "status": "success",
+      "total_count": 1
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__explain",
+      "arguments": {
+        "context_items": "[{\"source_episode\":\"episode:241133933e689cb09a64f605\",\"fact_id\":\"fact:48c4467e0dedbab16397f6fb\"}]",
+        "compact": false
+      }
+    },
+    "response": {
+      "guidance": "Cite the value, source ID, episode and provenance.evidence_kind. A complete citation window covers the original source. Check quote_verified separately.",
+      "has_more": false,
+      "result": [
+        {
+          "all_sources": [
+            {
+              "episode_id": "episode:241133933e689cb09a64f605",
+              "episode_t_ref": "2026-11-21T10:30:00+00:00",
+              "relationship": "direct"
+            }
+          ],
+          "citation_context": "Decision: Beryl Gate requires four reviewers for urgent changes.",
+          "citation_context_covers_entire_source": true,
+          "citation_context_exact": true,
+          "citation_context_mode": "source_window",
+          "citation_context_scalars_returned": 64,
+          "citation_context_scalars_total": 64,
+          "citation_context_start_offset": 0,
+          "content": "",
+          "content_truncated": false,
+          "decayed_confidence": 0.65,
+          "fact_age_days": 18,
+          "fact_id": "fact:48c4467e0dedbab16397f6fb",
+          "graph_insights": {
+            "hub_entities": [
+              {
+                "canonical_name": "Beryl Gate",
+                "degree": 2,
+                "entity_id": "entity:7f141bfd732724ab5b025428"
+              }
+            ],
+            "surprising_connections": []
+          },
+          "ingestion_method": "extraction",
+          "partial_reasons": [],
+          "provenance": {
+            "evidence_kind": "canonical_fact",
+            "extraction_strategy": "structured_summary_line",
+            "ingestion_method": "extraction",
+            "source_episode": "episode:241133933e689cb09a64f605",
+            "source_id": "beryl-reviewed-2026-11-29",
+            "source_type": "document"
+          },
+          "provenance_next_offset": null,
+          "provenance_total_count": 1,
+          "quote": "",
+          "quote_anchored": false,
+          "quote_complete": false,
+          "quote_contained_in_window": false,
+          "quote_returned": false,
+          "quote_supplied": false,
+          "quote_verified": false,
+          "source_episode": "episode:241133933e689cb09a64f605",
+          "t_ingested": "2026-12-10T06:56:38.684245Z",
+          "t_ref": "2026-11-21T10:30:00Z"
+        }
+      ],
+      "status": "success",
+      "total_count": 1
+    }
+  }
+]

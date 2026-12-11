@@ -7,6 +7,7 @@ from subprocess import CalledProcessError, TimeoutExpired
 import sys
 
 from .memory_mcp_backend import FORMATION_METHODS, WHOLE_TRAJECTORY, FormationResponseError, MemoryMcpBackend
+from .upstream_identity import verify_upstream
 
 
 def run_shared_build(
@@ -20,6 +21,7 @@ def run_shared_build(
         main,
         validate_question_and_haystack_ids,
     )
+    upstream_identity = verify_upstream(sys.modules['evaluation.harness'])
 
     if formation_method not in FORMATION_METHODS:
         raise ValueError("unknown LongMemEval-V2 formation method")
@@ -37,6 +39,9 @@ def run_shared_build(
     executable = str(binary.resolve(strict=True))
     output = output.resolve()
     output.mkdir()
+    (output / 'upstream-identity.json').write_text(
+        json.dumps(upstream_identity, indent=2) + '\n', encoding='utf-8',
+    )
     config = output / "memory-config.json"
     journal = output / "formation-attempts.jsonl"
     config.write_text(json.dumps({
@@ -79,6 +84,7 @@ def run_shared_build(
 
     report = {
         "schema": "memory-mcp-longmemeval-v2-build-preflight/v1",
+        "upstream_commit": upstream_identity['commit'],
         "formation_method": formation_method,
         "ordered_haystack_ids": mapping[ids[0]],
         "selected_case_ids": ids,

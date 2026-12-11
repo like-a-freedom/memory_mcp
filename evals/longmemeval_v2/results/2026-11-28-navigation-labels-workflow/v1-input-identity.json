@@ -1,0 +1,17 @@
+{
+  "all_rows_and_truth_byte_identical_to_v1": true,
+  "inputs": {
+    "shared40": {
+      "rows.jsonl": "97c8e2d39a7b032072671f7cfda616667231a9b5923d6cafa14d60a86b4ee039",
+      "truth.json": "1f9bc2c91e9eb3d8dced6b1ed869e2daf2381d5045c3f70a18f9819dd5aafd73"
+    },
+    "fresh16": {
+      "rows.jsonl": "d7e63b89557e98d8135ccc87185bb6d15fadd5ae05a2ab18989341c957ea25c9",
+      "truth.json": "df02e9a27219fa1f34857cb7dd6dd0da2ecd438333cc5ea6307a06e047ec1f08"
+    },
+    "traversal12": {
+      "rows.jsonl": "bbe25b84482ec82884baee933e4b1df72ba9de92710cde39160156d76e5382dd",
+      "truth.json": "b2b8eb736ede9711ee46c72ddb1ea903f8619b0776dd7199acebaabd489dcb13"
+    }
+  }
+}

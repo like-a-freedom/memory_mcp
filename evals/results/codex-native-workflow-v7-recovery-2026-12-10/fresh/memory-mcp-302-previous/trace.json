@@ -1,0 +1,173 @@
+[
+  {
+    "request": {
+      "action": "read_reference",
+      "path": "references/memory-contract.md"
+    },
+    "response": {
+      "text": "# Memory Contract\n\nLoad this reference before a write, when choosing time boundaries, or\nwhen recovering from a non-success result. Live MCP schemas remain authoritative\nfor accepted fields and enums.\n\n## Source\n\n- `source_id` is stable and round-trippable. Same ID and content is idempotent;\n  same ID with different content is a conflict.\n- `content` is bounded, source-linked, verified, and secret-free. URL/path text\n  is literal; ingestion does not fetch URLs or open files.\n- `source_type` uses a value accepted by the live schema.\n- `t_ref` is the source's valid time in ISO 8601. The server owns\n  transaction time; omit `t_ingested`, even if the source has another date.\n- Changed evidence gets a new source identity. Superseded facts are invalidated,\n  never deleted.\n\n## Storage boundary\n\nOne Active Namespace is bound at server startup (environment configuration, not\nper-request input). No tool accepts a `scope`, `project`, or `namespace`\nargument, and none should be invented or probed. `policy_tags` on ingest are\nthe content-governance mechanism: tag sources so recall-time policy filtering\nhas evidence to work with. Empty recall is not authority to widen a boundary.\n\nCredentials never enter memory. Sensitive business data is eligible only when\nthe server's configured policy explicitly permits it.\n\n## Time\n\nUse `valid_at` for world-valid time and `known_at` for knowledge committed by\na timestamp, or `known_revision` for an exact server checkpoint. `known_at` and\n`known_revision` are mutually exclusive; legacy `as_of` sets both axes and\ncannot accompany any new axis. Omitted axes capture a new request snapshot.\nFor a same-snapshot refinement copy `context.snapshot.valid_at` and\n`context.snapshot.known_revision`; omit `as_of` and `known_at`. Revision tokens\nbelong to this namespace/history, not arbitrary stores.\n\nHistorical reads support `view_mode=current` only and may be partial: inspect\ncompleteness, omitted channels, candidate-scan truncation and guidance. An empty\npartial result is not global absence; one permitted refinement cannot make it\ncomplete. Current assembly is a logical read that can persist access heat.\n\n## Result states\n\n| State | Meaning |\n|---|---|\n| `verified` | episode stored and returned facts inspected |\n| `episode-only` | episode stored and completed successful extraction returned no durable facts |\n| `pending` | extraction is partial/pending, or the call failed/timed out; known handles preserved |\n| `assembled` | returned context inspected within the stated boundary |\n| `cited` | every used claim has source provenance |\n\nNever collapse `episode-only`, `pending`, and `verified` into \u201ccaptured.\u201d\nAfter completed successful extraction, no facts confirms no canonical fact capture, not loss of the episode:\nsource fallback can still return stored source text. Empty recall is bounded\nretrieval evidence, not absence from reality.\n\n## Recovery\n\n- Invalid time: correct it to the source's actual ISO 8601 time.\n- Source conflict: retain the original, use a new identity for changed evidence,\n  then reconcile superseded facts.\n- Completed successful extraction with no facts: report `episode-only`.\n- Partial/pending extraction: preserve `episode_id`, report `pending`, and follow\n  retry guidance even when the CLI exits zero.\n- Failure or timeout: preserve identifiers, report `pending`, and retry only\n  according to returned guidance and idempotency guarantees.\n- Empty recall: reframe terms within the same authorized boundary.\n\nAfter a mutation, require a response or subsequent read that demonstrates\npersisted state before reporting completion.\n"
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__assemble_context",
+      "arguments": {
+        "query": "Aster Dock audit log retention period days recorded value",
+        "compact": false
+      }
+    },
+    "response": {
+      "guidance": "To inspect sources, pass explain a JSON array string with source_episode and fact_id from each selected item.",
+      "has_more": false,
+      "result": [
+        {
+          "confidence": 0.68,
+          "content": "Aster Dock retains audit logs for 37 days.",
+          "fact_id": "fact:51e7c93f97e64605b0fcd994",
+          "grounding": 0.33,
+          "provenance": {
+            "extraction_strategy": "structured_summary_line",
+            "ingestion_method": "extraction",
+            "matched_query_terms": [
+              "aster",
+              "dock",
+              "audit",
+              "days"
+            ],
+            "retrieval_admission": {
+              "basis": "lexical",
+              "community": null,
+              "explicit_date_admitted": false,
+              "graph_anchor_origin": null,
+              "hop_count": null,
+              "matched_content_terms": [
+                "audit",
+                "days"
+              ],
+              "matched_index_key_terms": [],
+              "matched_references": [],
+              "policy_version": "retrieval-admission-v1",
+              "repeated_topic": null,
+              "resolved_entity_ids": [],
+              "semantic_similarity": null
+            },
+            "source_episode_id": "episode:2cb5bd1c2da8e9042d6ec37b",
+            "source_id": "aster-reviewed-2026-11-29",
+            "source_type": "document"
+          },
+          "quote": "Aster Dock retains audit logs for 37 days.",
+          "rationale": "tier=fallback fts=8.45 access_count=0 confidence=0.68 relevance=0.11 grounding=0.33 alignment=0.95 semantic=disabled matched lexical query=\"Aster Dock audit log retention period days recorded value\" and active at 2026-12-10",
+          "relevance": 0.11,
+          "retrieval_evidence": {
+            "admission_basis": "lexical",
+            "policy_version": "retrieval-admission-v1"
+          },
+          "retrieval_tier": "fallback",
+          "semantic_available": false,
+          "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b"
+        }
+      ],
+      "status": "success",
+      "total_count": 1
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__explain",
+      "arguments": {
+        "context_items": "[{\"fact_id\":\"fact:51e7c93f97e64605b0fcd994\",\"source_episode\":\"episode:2cb5bd1c2da8e9042d6ec37b\"}]",
+        "compact": false,
+        "source_limit_scalars": 8000
+      }
+    },
+    "response": {
+      "error": "{'code': -32602, 'message': 'validation error: source_limit_scalars requires source_offset and must be at most 8000', 'data': {'explanation': 'source_limit_scalars requires source_offset and must be at most 8000', 'guidance': 'Review the input arguments, fix any invalid values, and retry.'}}",
+      "denied": true,
+      "mcp_response": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "error": {
+          "code": -32602,
+          "message": "validation error: source_limit_scalars requires source_offset and must be at most 8000",
+          "data": {
+            "explanation": "source_limit_scalars requires source_offset and must be at most 8000",
+            "guidance": "Review the input arguments, fix any invalid values, and retry."
+          }
+        }
+      }
+    }
+  },
+  {
+    "request": {
+      "action": "call",
+      "name": "mcp__memory__explain",
+      "arguments": {
+        "context_items": "[{\"fact_id\":\"fact:51e7c93f97e64605b0fcd994\",\"source_episode\":\"episode:2cb5bd1c2da8e9042d6ec37b\"}]",
+        "compact": false
+      }
+    },
+    "response": {
+      "guidance": "Cite the value, source ID, episode and provenance.evidence_kind. A complete citation window covers the original source. Check quote_verified separately.",
+      "has_more": false,
+      "result": [
+        {
+          "all_sources": [
+            {
+              "episode_id": "episode:2cb5bd1c2da8e9042d6ec37b",
+              "episode_t_ref": "2026-11-21T10:30:00+00:00",
+              "relationship": "direct"
+            }
+          ],
+          "citation_context": "Decision: Aster Dock retains audit logs for 37 days.",
+          "citation_context_covers_entire_source": true,
+          "citation_context_exact": true,
+          "citation_context_mode": "source_window",
+          "citation_context_scalars_returned": 52,
+          "citation_context_scalars_total": 52,
+          "citation_context_start_offset": 0,
+          "content": "",
+          "content_truncated": false,
+          "decayed_confidence": 0.65,
+          "fact_age_days": 18,
+          "fact_id": "fact:51e7c93f97e64605b0fcd994",
+          "graph_insights": {
+            "hub_entities": [
+              {
+                "canonical_name": "Aster Dock",
+                "degree": 2,
+                "entity_id": "entity:5d3d570e8dd274b0ee6427c5"
+              }
+            ],
+            "surprising_connections": []
+          },
+          "ingestion_method": "extraction",
+          "partial_reasons": [],
+          "provenance": {
+            "evidence_kind": "canonical_fact",
+            "extraction_strategy": "structured_summary_line",
+            "ingestion_method": "extraction",
+            "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+            "source_id": "aster-reviewed-2026-11-29",
+            "source_type": "document"
+          },
+          "provenance_next_offset": null,
+          "provenance_total_count": 1,
+          "quote": "",
+          "quote_anchored": false,
+          "quote_complete": false,
+          "quote_contained_in_window": false,
+          "quote_returned": false,
+          "quote_supplied": false,
+          "quote_verified": false,
+          "source_episode": "episode:2cb5bd1c2da8e9042d6ec37b",
+          "t_ingested": "2026-12-10T06:55:43.695977Z",
+          "t_ref": "2026-11-21T10:30:00Z"
+        }
+      ],
+      "status": "success",
+      "total_count": 1
+    }
+  }
+]

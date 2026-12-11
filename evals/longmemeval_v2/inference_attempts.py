@@ -7,6 +7,7 @@ are recorded by the launching protocol, never inferred from request latency.
 import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar
+import hashlib
 import json
 import math
 import os
@@ -125,6 +126,11 @@ class AttemptRecorder:
             'error_type': type(error).__name__ if error else None,
             'http_status': getattr(error, 'status_code', getattr(error, 'code', None)),
         }
+        message = choice.get('message')
+        content = message.get('content') if isinstance(message, dict) else None
+        if isinstance(content, str):
+            # Losslessly bind even malformed surrogate content for fault replay.
+            row['response_content_sha256'] = hashlib.sha256(content.encode('utf-8', 'surrogatepass')).hexdigest()
         if isinstance(error, InvalidResponse):
             row['response_raw'] = error.raw_response
         with self.lock:

@@ -1,0 +1,50 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+   Compiling memory_mcp v2.1.4 (/Users/solovey/Documents/dev/memory_mcp/crates/memory-mcp)
+   Compiling eval-harness v0.1.0 (/Users/solovey/Documents/dev/memory_mcp/crates/eval-harness)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 30.98s
+     Running tests/memory_source_recall.rs (target/debug/build/eval-harness/9b07bbae548177f3/out/memory_source_recall-9b07bbae548177f3)
+
+running 37 tests
+test a_mixed_person_note_cannot_transfer_a_separate_subjects_attribute ... ok
+test a_subjects_neutral_continuation_can_supply_attribute_evidence ... ok
+test a_questioned_measurement_is_not_a_numeric_identity_selector ... ok
+test a_declared_alias_with_a_literal_attribute_recalls_its_subjects_source ... ok
+test alias_binding_does_not_bypass_the_requested_time_window ... ok
+test a_named_object_cannot_inherit_the_leading_persons_attribute ... ok
+test alias_binding_does_not_transfer_to_a_different_person ... ok
+test a_shared_named_assertion_can_supply_attribute_evidence ... ok
+test alias_fallback_rationale_describes_retrieval_without_claiming_a_content_match ... ok
+test a_declared_alias_recalls_an_extracted_episode_without_shared_query_words ... ok
+test alias_attribute_recall_keeps_other_numbered_reference_requirements ... ok
+test a_bare_subject_binding_cannot_be_replaced_by_a_shorter_mentioned_alias ... ok
+test a_mixed_person_note_keeps_the_requested_subjects_attribute ... ok
+test a_lowercase_alias_with_a_literal_attribute_recalls_its_subjects_source ... ok
+test a_lowercase_subject_cannot_borrow_another_persons_attribute ... ok
+test a_canonical_subject_with_a_literal_attribute_recalls_its_source ... ok
+test a_canonical_subject_cannot_borrow_another_persons_attribute ... ok
+test a_relationship_read_reaches_a_fact_extracted_from_a_different_episode ... ok
+test changing_an_entity_label_does_not_split_the_same_canonical_identity ... ok
+test different_numeric_identity_parts_cannot_be_merged_by_fuzzy_spelling ... ok
+test compact_selection_still_rejects_a_false_supplied_quote ... ok
+test an_extracted_entity_link_cannot_reveal_a_future_valid_episode ... ok
+test explain_does_not_attach_another_sources_fact_metadata ... ok
+test explaining_an_unrelated_source_does_not_boost_a_facts_access_heat ... ok
+test explain_classifies_only_evidence_bound_to_the_selected_episode ... ok
+test compact_source_selection_does_not_claim_a_fact_or_supplied_quote ... ok
+test an_extracted_entity_link_cannot_bypass_source_access_tags ... ok
+test an_alias_cannot_borrow_another_persons_attribute ... ok
+test alias_recall_exposes_the_identity_binding_for_linked_source ... ok
+test lexical_fallback_rationale_describes_the_retrieved_source ... ok
+test an_entity_link_does_not_answer_an_unrecorded_attribute ... ok
+test minimal_explain_selection_preserves_source_and_fact_evidence ... ok
+test an_entity_profile_keeps_the_requested_response_budget ... ok
+test an_entity_profile_preserves_evidence_from_two_distinct_extracted_episodes ... ok
+test verification_can_recall_evidence_against_its_false_premise ... ok
+test verification_does_not_substitute_a_nearby_numeric_identity ... ok
+test verification_recalls_a_numbered_source_without_requiring_its_ner_label ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.46s
+
+   Collected 128 superseded object files, 192.2MiB in target/debug

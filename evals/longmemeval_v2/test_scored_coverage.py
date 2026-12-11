@@ -3,15 +3,40 @@ import asyncio
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from evals.longmemeval_v2.scored_coverage import loopback_endpoint, run_observed
+from evals.longmemeval_v2.scored_coverage import loopback_endpoint, main as score_main, run_observed
 
 
 class ScoredCoverageTests(unittest.TestCase):
+    def test_scoring_refuses_an_unidentified_harness_before_loading_cases(self):
+        package = ModuleType("evaluation")
+        package.harness = ModuleType("evaluation.harness")
+        with patch.dict(sys.modules, {"evaluation": package}), patch.dict(os.environ):
+            with self.assertRaisesRegex(ValueError, "upstream"):
+                score_main()
+
+    def test_invalid_native_score_cannot_be_reported_as_a_scored_question(self):
+        for invalid in (2, -1, 0.5, float('nan'), float('inf'), True):
+            with self.subTest(score=invalid), TemporaryDirectory() as directory:
+                output = Path(directory)
+
+                def main():
+                    (output / 'per_question.jsonl').write_text(
+                        json.dumps({'question_id': 'a', 'score': invalid}) + '\n')
+
+                harness = SimpleNamespace(
+                    main=main, call_reader_model_async=None,
+                    generate_all_reader_outputs=None, score_prediction=None,
+                )
+                with self.assertRaisesRegex(ValueError, 'native score'):
+                    run_observed(harness, [], ['a'], output)
+                self.assertFalse((output / 'score-coverage.json').exists())
+
     def test_processor_preflight_failure_is_reported_before_prompt_building(self):
         with TemporaryDirectory() as directory:
             output = Path(directory)
@@ -71,7 +96,25 @@ class ScoredCoverageTests(unittest.TestCase):
             self.assertEqual(report["covered_case_count"], 0)
             self.assertEqual(report["native_scored_case_count"], 1)
             self.assertEqual(report["coverage_adjusted_success_rate"], 0.0)
-            self.assertEqual(report["official_metrics_status"], "emitted")
+            self.assertEqual(report["official_metrics_status"], "unavailable")
+            self.assertEqual(report["selected_cohort_aggregate_status"], "verified")
+
+    def test_native_aggregate_cannot_claim_incomplete_selected_cohort(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+
+            def main():
+                (output / "per_question.jsonl").write_text('{"question_id":"a","score":1}\n')
+                (output / "aggregated_metrics.json").write_text(
+                    '{"overall":{"overall_full_set":1,"count_all_questions":1}}')
+
+            harness = SimpleNamespace(main=main, call_reader_model_async=None,
+                                      generate_all_reader_outputs=None, score_prediction=None)
+            with self.assertRaisesRegex(ValueError, "native aggregate"):
+                run_observed(harness, [], ["a", "b"], output)
+            report = json.loads((output / "score-coverage.json").read_text())
+            self.assertEqual(report["selected_cohort_aggregate_status"], "invalid")
+            self.assertEqual(report["cases"]["b"], "unscored")
 
     def test_judge_abort_records_exact_case_and_preserves_unscored_suffix(self):
         with TemporaryDirectory() as directory:
@@ -248,4 +291,5 @@ class ScoredCoverageTests(unittest.TestCase):
             report = json.loads((output/'score-coverage.json').read_text())
             self.assertEqual(report['coverage_adjusted_success_rate'], 3/7)
             self.assertEqual(report['covered_case_count'], 7)
-            self.assertTrue(report['official_overall_recomputed_matches'])
+            self.assertEqual(report['selected_cohort_aggregate_status'], 'verified')
+            self.assertEqual(report['official_metrics_status'], 'unavailable')

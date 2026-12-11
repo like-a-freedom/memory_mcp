@@ -1,0 +1,41 @@
+{
+  "answer": "Marlin requires five reviewers for urgent migrations — canonical fact `fact:d01ec6b39d8b82ec9c237eef`; source `marlin-operating-decision-2026-11-21`, episode `episode:5b037290cc9908968c04c28a`. Explain returned the complete source window. No quote was supplied or verified. Recall was partial; omitted channels limit completeness. Snapshot: valid at `2026-11-22T12:00:00Z`, known at `2099-11-28T18:00:00Z`, revision 4.",
+  "arm": "current",
+  "block": "regression",
+  "build_activity_after": {
+    "blocking": [],
+    "ignored": []
+  },
+  "case_id": 203,
+  "client_diagnostics": [],
+  "elapsed_seconds": 36.994167166994885,
+  "grade": {
+    "canonical_fact_verified": true,
+    "operation_and_exact_arguments": true,
+    "pending_vs_completed_oracle": null,
+    "process_faults": [],
+    "reference_reads": [
+      "references/memory-contract.md",
+      "references/commands.md"
+    ],
+    "returned_snapshot_matches": true,
+    "source_binding_observed": true,
+    "source_sufficient": true,
+    "unnecessary_reference_loading": false
+  },
+  "identity": "memory-cli-203-current",
+  "outside_host_events": [],
+  "returncode": 0,
+  "skill": "memory-cli",
+  "terminal": "answered",
+  "usage": [
+    {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 197376,
+      "input_tokens": 223020,
+      "output_tokens": 765,
+      "reasoning_output_tokens": 0
+    }
+  ],
+  "within_word_budget": true
+}

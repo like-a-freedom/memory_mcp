@@ -1,0 +1,19 @@
+{
+  "scope": "pre-inference reasoning profile and question-only diagnostic",
+  "reviewer": "reasoning_profile_review",
+  "critical": 0,
+  "important": 0,
+  "minor": 1,
+  "finding": "interrupted capture could fail replay without a denominator-preserving accounting artifact",
+  "fix": "public replay CLI RED missing report; GREEN unqualified report retains all12 scheduled IDs without fabricated grades or fault counts",
+  "additional_red_green": [
+    "missing reasoning worker opt-in",
+    "missing explicit reasoning classifier",
+    "numeric1 accepted as true",
+    "empty reasoning wrongly rejected despite valid final answer"
+  ],
+  "controls": 47,
+  "controls_optimized_python": true,
+  "model_calls_during_review": 0,
+  "limitations": "Review preceded the one fix pass and final runtime-version pins; no independent participant or quality qualification."
+}
