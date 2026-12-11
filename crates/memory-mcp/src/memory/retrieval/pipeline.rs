@@ -1114,7 +1114,8 @@ async fn append_source_answers(
         for (episode, replaces_episode_id, question_key, relation, relevance_anchor_id) in
             supplemental
         {
-            let directly_answers_question = replaces_episode_id.is_some();
+            let directly_answers_question =
+                relation == SourceContextRelation::AdjacentQuestionAnswer;
             if super::admission::source_episode_has_hard_query_conflict(
                 &query_evidence,
                 &episode.content,
@@ -1244,6 +1245,17 @@ async fn append_source_answers(
                         directly_answered_evidence
                             .insert((question_key.0.clone(), episode.episode_id.clone()));
                         directly_answered_questions.insert(question_key.clone());
+                        if source_context.position.checked_add(2)
+                            == episode
+                                .source_context
+                                .as_ref()
+                                .map(|context| context.position)
+                        {
+                            linked_source_evidence
+                                .entry(anchor.episode_id.clone())
+                                .or_default()
+                                .insert(episode.episode_id.clone());
+                        }
                     }
                 }
             }

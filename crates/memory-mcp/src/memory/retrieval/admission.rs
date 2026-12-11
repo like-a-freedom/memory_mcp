@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 use chrono::{DateTime, Datelike, Utc};
+use rust_stemmers::{Algorithm, Stemmer};
 
 use crate::models::AccessPayload;
 use crate::shared::search::{search_query_term_set, search_query_terms};
@@ -986,12 +988,30 @@ fn content_topic_matches(query: &QueryEvidence, content: &str) -> Vec<String> {
         return Vec::new();
     }
     let terms = search_query_term_set(&strip_url_tokens(content));
+    let english_stems = terms
+        .iter()
+        .filter_map(|term| english_topic_stem(term))
+        .collect::<HashSet<_>>();
+    let has_exact_topic = query
+        .content_terms
+        .iter()
+        .any(|term| !query.subject_terms.contains(term) && terms.contains(term));
     query
         .content_terms
         .iter()
-        .filter(|term| terms.contains(*term))
+        .filter(|term| {
+            terms.contains(*term)
+                || has_exact_topic
+                    && english_topic_stem(term).is_some_and(|stem| english_stems.contains(&stem))
+        })
         .cloned()
         .collect()
+}
+
+fn english_topic_stem(term: &str) -> Option<String> {
+    static STEMMER: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::English));
+    (term.len() >= 4 && term.bytes().all(|byte| byte.is_ascii_alphabetic()))
+        .then(|| STEMMER.stem(term).into_owned())
 }
 
 #[derive(Clone, Default)]
@@ -1751,13 +1771,7 @@ fn is_literal_reference_recall_request(query: &QueryEvidence) -> bool {
 }
 
 fn has_sufficient_content_support_for_text(query: &QueryEvidence, content: &str) -> bool {
-    let candidate_terms = search_query_term_set(&strip_url_tokens(content));
-    let matched_terms = query
-        .content_terms
-        .iter()
-        .filter(|term| candidate_terms.contains(*term))
-        .cloned()
-        .collect::<Vec<_>>();
+    let matched_terms = content_topic_matches(query, content);
     has_sufficient_term_support(query, &matched_terms)
 }
 
