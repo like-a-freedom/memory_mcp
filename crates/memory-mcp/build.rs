@@ -26,7 +26,7 @@ struct Asset {
 }
 
 fn main() {
-    println!("cargo:rerun-if-env-changed={DIST_ENV}");
+    println!("cargo::rerun-if-env-changed={DIST_ENV}");
 
     if env::var_os("CARGO_FEATURE_UI").is_none() {
         return;
@@ -78,7 +78,7 @@ fn build_assets(dist: &Path, out_dir: &Path) -> Result<Vec<Asset>, String> {
         ));
     }
 
-    println!("cargo:rerun-if-changed={}", dist.display());
+    println!("cargo::rerun-if-changed={}", dist.display());
     let mut assets = Vec::new();
     collect_assets(dist, dist, &mut assets)?;
     assets.sort_by(|left, right| left.url_path.cmp(&right.url_path));
@@ -139,7 +139,7 @@ fn build_assets(dist: &Path, out_dir: &Path) -> Result<Vec<Asset>, String> {
             let gzip = asset.gzip.clone().expect("checked above");
             asset.gzip = write_gzip(&asset.source, &staged_dir.join(&gzip))?.then_some(gzip);
         }
-        println!("cargo:rerun-if-changed={}", asset.source.display());
+        println!("cargo::rerun-if-changed={}", asset.source.display());
     }
 
     Ok(assets)
