@@ -365,9 +365,10 @@ impl MemoryMcp {
             })
             .map(str::len);
         if inline_bytes.is_some_and(|bytes| bytes > max_bytes) {
-            return Err(ErrorData::invalid_params(
-                "inline extract exceeds the synchronous limit; advertise MCP Tasks",
-                None,
+            return Err(ErrorData::missing_required_client_capability(
+                rmcp::model::ClientCapabilities::builder()
+                    .enable_tasks()
+                    .build(),
             ));
         }
         Ok(())
@@ -731,14 +732,19 @@ impl ServerHandler for MemoryMcp {
                                 None,
                             )
                         })?;
-                        let now = chrono::Utc::now().to_rfc3339();
-                        let seed = rmcp::model::Task::new(
-                            task_id,
-                            rmcp::model::TaskStatus::Working,
-                            now.clone(),
-                            now,
-                        )
-                        .with_status_message("Task accepted");
+                        let record =
+                            crate::provisioning::api::task_view(task_store.as_ref(), &task_id)
+                                .await
+                                .map_err(|error| {
+                                    ErrorData::internal_error(
+                                        format!("failed to load task: {error}"),
+                                        None,
+                                    )
+                                })?
+                                .ok_or_else(|| {
+                                    ErrorData::internal_error("enqueued task not found", None)
+                                })?;
+                        let seed = durable_task_descriptor(&record);
                         return Ok(CallToolResponse::Task(CreateTaskResult::new(seed)));
                     }
 
@@ -814,33 +820,37 @@ impl ServerHandler for MemoryMcp {
                                 )
                             })?
                 {
-                    let status = match record.status() {
-                        "completed" => rmcp::model::TaskStatus::Completed,
-                        "failed" => rmcp::model::TaskStatus::Failed,
-                        "cancelled" => rmcp::model::TaskStatus::Cancelled,
-                        _ => rmcp::model::TaskStatus::Working,
-                    };
-                    let now = chrono::Utc::now().to_rfc3339();
-                    let task = rmcp::model::Task::new(
-                        request.task_id,
-                        status,
-                        record.created_at.to_rfc3339(),
-                        now,
-                    );
-                    let payload = match status {
+                    let task = durable_task_descriptor(&record);
+                    let payload = match task.status {
                         rmcp::model::TaskStatus::Working => rmcp::model::TaskPayload::Working,
                         rmcp::model::TaskStatus::Completed => {
-                            let result = record
-                                .result
-                                .unwrap_or_else(|| serde_json::json!({"status": "completed"}));
+                            let result = record.result.ok_or_else(|| {
+                                ErrorData::internal_error("completed task has no result", None)
+                            })?;
+                            let result = serde_json::to_value(CallToolResult::structured(result))
+                                .map_err(|error| {
+                                ErrorData::internal_error(
+                                    format!("failed to serialize task result: {error}"),
+                                    None,
+                                )
+                            })?;
                             rmcp::model::TaskPayload::Completed {
                                 result: result.as_object().cloned().unwrap_or_default(),
                             }
                         }
                         rmcp::model::TaskStatus::Failed => {
-                            let error = record.error.unwrap_or_else(
-                                || serde_json::json!({"code": -1, "message": "task failed"}),
-                            );
+                            let error = record
+                                .error
+                                .unwrap_or_else(|| serde_json::json!({"message": "task failed"}));
+                            let message = error
+                                .get("message")
+                                .and_then(serde_json::Value::as_str)
+                                .unwrap_or("task failed");
+                            let code = error
+                                .get("code")
+                                .and_then(serde_json::Value::as_i64)
+                                .unwrap_or(-32603);
+                            let error = serde_json::json!({"code": code, "message": message});
                             rmcp::model::TaskPayload::Failed {
                                 error: error.as_object().cloned().unwrap_or_default(),
                             }
@@ -863,14 +873,23 @@ impl ServerHandler for MemoryMcp {
     ) -> Result<(), ErrorData> {
         request_execution::RequestExecution::from_context(&context)
             .run(async {
-                // Durable overlay: v1 tasks don't support input
-                // requests, so update_task is invalid.
+                // Durable extract tasks do not issue input requests. Ignore
+                // unsolicited responses for a known task as the extension recommends.
                 #[cfg(feature = "streamable-http")]
-                if self.durable_tasks.is_some() {
-                    return Err(ErrorData::invalid_params(
-                        "durable tasks do not support update_task in v1",
-                        None,
-                    ));
+                if let Some(task_store) = self.durable_tasks.as_ref() {
+                    return match crate::provisioning::api::task_view(
+                        task_store.as_ref(),
+                        &request.task_id,
+                    )
+                    .await
+                    {
+                        Ok(Some(_)) => Ok(()),
+                        Ok(None) => Err(ErrorData::invalid_params("task not found", None)),
+                        Err(error) => Err(ErrorData::internal_error(
+                            format!("failed to load task: {error}"),
+                            None,
+                        )),
+                    };
                 }
                 self.tasks
                     .update_task(&request.task_id, request.input_responses)
@@ -896,7 +915,14 @@ impl ServerHandler for MemoryMcp {
                     )
                     .await
                     .map_err(|error| {
-                        ErrorData::internal_error(format!("failed to cancel task: {error}"), None)
+                        if matches!(error, crate::error::MemoryError::NotFound(_)) {
+                            ErrorData::invalid_params("task not found", None)
+                        } else {
+                            ErrorData::internal_error(
+                                format!("failed to cancel task: {error}"),
+                                None,
+                            )
+                        }
                     })?;
                     return Ok(());
                 }
@@ -1322,6 +1348,26 @@ impl MemoryMcp {
     }
 }
 
+#[cfg(feature = "streamable-http")]
+fn durable_task_descriptor(record: &crate::provisioning::api::TaskView) -> rmcp::model::Task {
+    let status = match record.status() {
+        "completed" => rmcp::model::TaskStatus::Completed,
+        "failed" => rmcp::model::TaskStatus::Failed,
+        "cancelled" => rmcp::model::TaskStatus::Cancelled,
+        _ => rmcp::model::TaskStatus::Working,
+    };
+    rmcp::model::Task::new(
+        record.task_id.clone(),
+        status,
+        record.created_at.to_rfc3339(),
+        record.updated_at.to_rfc3339(),
+    )
+    .with_ttl_ms(
+        u64::try_from((record.retention_expiry - record.created_at).num_milliseconds())
+            .unwrap_or(0),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::apps::{shallow_merge_object, summarize_ingestion_review_items};
@@ -1531,6 +1577,243 @@ mod tests {
         .unwrap();
         let response: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(response["error"]["code"], -32602, "{method}: {response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "streamable-http")]
+    struct CompletedTaskFixture;
+
+    #[cfg(feature = "streamable-http")]
+    #[async_trait::async_trait]
+    impl crate::provisioning::api::DurableTaskPort for CompletedTaskFixture {
+        async fn enqueue(&self, _: String, _: Value) -> Result<String, crate::error::MemoryError> {
+            Ok("task-1".into())
+        }
+        async fn load(
+            &self,
+            id: &str,
+        ) -> Result<Option<crate::provisioning::api::TaskView>, crate::error::MemoryError> {
+            if id != "task-1" {
+                return Ok(None);
+            }
+            let created = chrono::DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+                .unwrap()
+                .to_utc();
+            let updated = chrono::DateTime::parse_from_rfc3339("2026-01-02T00:00:00Z")
+                .unwrap()
+                .to_utc();
+            Ok(Some(crate::provisioning::api::TaskView {
+                task_id: "task-1".into(),
+                state: crate::provisioning::api::TaskState::CompletedBeforeCancel,
+                created_at: created,
+                updated_at: updated,
+                retention_expiry: created + chrono::Duration::days(3),
+                progress: None,
+                result: Some(json!({"status": "success", "result": "extracted"})),
+                error: None,
+            }))
+        }
+        async fn set_cancellation_intent(&self, _: &str) -> Result<(), crate::error::MemoryError> {
+            Err(crate::error::MemoryError::NotFound("task not found".into()))
+        }
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn cancelling_unknown_durable_task_returns_invalid_params() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp()
+            .await
+            .with_durable_tasks(Arc::new(CompletedTaskFixture));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tasks/cancel", "params":{
+            "taskId":"missing", "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32602, "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn durable_task_ignores_unknown_input_responses() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp()
+            .await
+            .with_durable_tasks(Arc::new(CompletedTaskFixture));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tasks/update", "params":{
+            "taskId":"task-1", "inputResponses":{"unknown":{"action":"accept"}}, "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["resultType"], "complete", "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn oversized_inline_extract_requires_tasks_capability() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp().await.with_task_sync_max_bytes(1);
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"extract", "arguments":{"content":"too large"}, "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32021, "{response}");
+        assert!(response["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"].is_object(), "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn repeated_extract_returns_existing_task_status_and_timestamps() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp()
+            .await
+            .with_durable_tasks(Arc::new(CompletedTaskFixture));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"extract", "arguments":{"content":"example"}, "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["status"], "completed", "{response}");
+        assert_eq!(response["result"]["ttlMs"], 259_200_000);
+        assert_eq!(response["result"]["createdAt"], "2026-01-01T00:00:00+00:00");
+        assert_eq!(
+            response["result"]["lastUpdatedAt"],
+            "2026-01-02T00:00:00+00:00"
+        );
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn durable_completed_task_returns_the_original_tool_result() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp()
+            .await
+            .with_durable_tasks(Arc::new(CompletedTaskFixture));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tasks/get", "params":{
+            "taskId":"task-1", "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["status"], "completed", "{response}");
+        assert_eq!(response["result"]["ttlMs"], 259_200_000);
+        assert_eq!(
+            response["result"]["result"]["structuredContent"]["result"],
+            "extracted"
+        );
+        assert_eq!(
+            response["result"]["lastUpdatedAt"],
+            "2026-01-02T00:00:00+00:00"
+        );
         drop(writer);
         task.abort();
     }
@@ -2743,17 +3026,11 @@ mod tests {
     #[cfg(feature = "streamable-http")]
     #[test]
     fn inline_extract_rejects_payload_over_sync_limit() {
-        // Content larger than `max_bytes` must surface as invalid_params.
         let mut arguments = serde_json::Map::new();
         arguments.insert("content".into(), serde_json::Value::String("x".repeat(128)));
         let err = MemoryMcp::check_inline_extract_size(Some(&arguments), 64)
             .expect_err("oversize inline extract must be rejected");
-        assert!(
-            err.message
-                .contains("inline extract exceeds the synchronous limit"),
-            "unexpected error message: {}",
-            err.message
-        );
+        assert_eq!(err.code.0, -32021);
     }
 
     #[cfg(feature = "streamable-http")]
