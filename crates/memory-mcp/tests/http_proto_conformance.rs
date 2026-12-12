@@ -27,6 +27,31 @@ fn conformance_tenant() -> TestTenant {
 }
 
 #[tokio::test]
+async fn legacy_non_ascii_method_header_is_rejected_over_http() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2025-11-25")
+        .header(
+            "Mcp-Method",
+            reqwest::header::HeaderValue::from_bytes(&[0x80]).expect("header"),
+        )
+        .json(&json!({"jsonrpc":"2.0", "id":7, "method":"tools/list", "params":{}}))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC response");
+    assert_eq!(body["error"]["code"], -32020);
+    assert_eq!(body["id"], 7);
+}
+
+#[tokio::test]
 async fn header_mismatch_does_not_echo_fractional_request_id() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

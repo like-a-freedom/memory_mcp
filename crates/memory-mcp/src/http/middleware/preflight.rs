@@ -605,6 +605,12 @@ pub async fn prevalidate_mcp(
         if headers.get_all(name).iter().count() > 1 {
             return header_mismatch(&value, &headers, "HeaderMismatch: repeated routing header");
         }
+        if headers
+            .get(name)
+            .is_some_and(|value| value.to_str().is_err())
+        {
+            return header_mismatch(&value, &headers, "HeaderMismatch: invalid routing header");
+        }
     }
     let params = json_params(&value);
     let protocol_header = headers
@@ -963,6 +969,34 @@ mod tests {
         let response = dispatch(request).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
+        assert_eq!(body["id"], 1);
+    }
+
+    #[tokio::test]
+    async fn legacy_non_ascii_method_header_is_rejected() {
+        let mut request = legacy_request("tools/list", json!({}));
+        request.headers_mut().insert(
+            "Mcp-Method",
+            axum::http::HeaderValue::from_bytes(&[0x80]).expect("header bytes"),
+        );
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).expect("JSON-RPC");
+        assert_eq!(body["error"]["code"], -32020);
+        assert_eq!(body["id"], 1);
+    }
+
+    #[tokio::test]
+    async fn legacy_non_ascii_protocol_header_is_rejected() {
+        let mut request = legacy_request("tools/list", json!({}));
+        request.headers_mut().insert(
+            "MCP-Protocol-Version",
+            axum::http::HeaderValue::from_bytes(&[0x80]).expect("header bytes"),
+        );
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).expect("JSON-RPC");
         assert_eq!(body["error"]["code"], -32020);
         assert_eq!(body["id"], 1);
     }
