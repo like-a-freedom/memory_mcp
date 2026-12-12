@@ -27,6 +27,29 @@ fn conformance_tenant() -> TestTenant {
 }
 
 #[tokio::test]
+async fn malformed_json_returns_parse_error() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .body("{")
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC error");
+    assert_eq!(body["jsonrpc"], "2.0");
+    assert!(body["id"].is_null());
+    assert_eq!(body["error"]["code"], -32700);
+}
+
+#[tokio::test]
 async fn accepts_response_media_types_in_separate_headers() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

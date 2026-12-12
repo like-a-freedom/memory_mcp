@@ -89,11 +89,15 @@ pub async fn reject_non_post_mcp(
 }
 
 fn bad_request(message: impl Into<String>) -> Response {
+    json_rpc_error(-32600, message)
+}
+
+fn json_rpc_error(code: i32, message: impl Into<String>) -> Response {
     let body = serde_json::json!({
         "jsonrpc": "2.0",
         "id": null,
         "error": {
-            "code": -32600,
+            "code": code,
             "message": message.into(),
         }
     });
@@ -572,7 +576,7 @@ pub async fn prevalidate_mcp(
     };
     let value: Value = match serde_json::from_slice(&bytes) {
         Ok(value) => value,
-        Err(_) => return bad_request("invalid JSON-RPC request"),
+        Err(_) => return json_rpc_error(-32700, "invalid JSON"),
     };
     if value.get("jsonrpc") != Some(&Value::String("2.0".to_owned())) {
         return bad_request("JSON-RPC version 2.0 is required");
@@ -1243,6 +1247,8 @@ mod tests {
         *request.body_mut() = Body::from(body.to_string());
         let response = dispatch(request).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).expect("JSON-RPC");
+        assert_eq!(body["error"]["code"], -32600);
     }
 
     #[tokio::test]
