@@ -2724,6 +2724,49 @@ mod tests {
 
     #[cfg(feature = "mcp-apps")]
     #[tokio::test]
+    async fn tool_calls_resume_after_rate_limit_window_expires() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let mcp = create_test_mcp().await;
+        {
+            let mut window = mcp.tool_call_window.lock().unwrap();
+            window.calls = TOOL_CALLS_PER_MINUTE;
+            window.started = std::time::Instant::now() - std::time::Duration::from_secs(60);
+        }
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"open_app", "arguments":{"app":"not_an_app"},
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert!(
+            response["result"]["content"]
+                .to_string()
+                .contains("Unknown app"),
+            "{response}"
+        );
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
     async fn tool_call_limit_is_shared_across_server_clones() {
         use rmcp::ServiceExt;
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
