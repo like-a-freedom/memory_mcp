@@ -24,6 +24,10 @@ use crate::service::apps::session::AppSessionState;
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 use crate::service::apps::session::SessionManager;
 
+fn resource_not_found(uri: &str) -> ErrorData {
+    ErrorData::resource_not_found("Resource not found", Some(json!({"uri": uri})))
+}
+
 pub(super) fn upsert_json_field(payload: &mut Value, key: &str, value: Value) {
     if let Some(object) = payload.as_object_mut() {
         object.insert(key.to_string(), value);
@@ -472,10 +476,7 @@ impl MemoryMcp {
     ) -> Result<ReadResourceResult, ErrorData> {
         #[cfg(not(feature = "mcp-apps"))]
         {
-            let _ = request;
-            Err(Self::invalid_params(
-                "MCP app resources are disabled; enable the `mcp-apps` feature",
-            ))
+            Err(resource_not_found(&request.uri))
         }
 
         #[cfg(feature = "mcp-apps")]
@@ -490,9 +491,8 @@ impl MemoryMcp {
             }
 
             if let Some(app) = parse_app_root_uri(&request.uri) {
-                let payload = app_root_payload(&app).ok_or_else(|| {
-                    Self::invalid_params(format!("Unknown app root resource: {}", request.uri))
-                })?;
+                let payload =
+                    app_root_payload(&app).ok_or_else(|| resource_not_found(&request.uri))?;
                 let body = serde_json::to_string_pretty(&payload)
                     .map_err(|error| Self::internal_error(error.to_string()))?;
 
@@ -502,7 +502,16 @@ impl MemoryMcp {
             }
 
             if let Some((app, session_id)) = parse_app_session_uri(&request.uri) {
-                let payload = self.read_app_resource_payload(&app, &session_id).await?;
+                let payload = self
+                    .read_app_resource_payload(&app, &session_id)
+                    .await
+                    .map_err(|error| {
+                        if error.code == rmcp::model::ErrorCode::INVALID_PARAMS {
+                            resource_not_found(&request.uri)
+                        } else {
+                            error
+                        }
+                    })?;
                 let body = app_session_html_document(&app, &payload);
 
                 return Ok(ReadResourceResult::new(vec![
@@ -510,10 +519,7 @@ impl MemoryMcp {
                 ]));
             }
 
-            Err(Self::invalid_params(format!(
-                "Unknown resource URI: {}",
-                request.uri
-            )))
+            Err(resource_not_found(&request.uri))
         }
     }
 }

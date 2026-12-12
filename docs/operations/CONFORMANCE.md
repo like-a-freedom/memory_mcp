@@ -27,6 +27,9 @@ extensions are not server requirements.
 - Resource and resource-template lists return all entries in one page and
   reject unissued cursors with `-32602`; protocol-level regression tests
   cover both methods.
+- Missing resources include the requested URI and return `-32002` to legacy
+  clients and `-32602` to modern clients. Stdio tests cover both revisions and
+  missing app sessions when `mcp-apps` is enabled.
 - Durable task cancellation remains working until a terminal outcome is
   known; a completed-before-cancel task exposes its completed result.
   Task views use the stored update timestamp.

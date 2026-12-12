@@ -167,6 +167,49 @@ impl StdioServer {
 }
 
 #[test]
+fn legacy_stdio_missing_resource_reports_not_found() {
+    let mut server = StdioServer::start();
+    server.initialize();
+    let response = server.request(
+        2,
+        "resources/read",
+        json!({"uri":"skill://missing/SKILL.md"}),
+    );
+    assert_eq!(response["error"]["code"], -32002, "{response}");
+    assert_eq!(response["error"]["data"]["uri"], "skill://missing/SKILL.md");
+    server.close();
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+fn legacy_stdio_missing_app_session_reports_not_found() {
+    let mut server = StdioServer::start();
+    server.initialize();
+    let uri = "ui://memory/app/inspector/missing-session";
+    let response = server.request(2, "resources/read", json!({"uri": uri}));
+    assert_eq!(response["error"]["code"], -32002, "{response}");
+    assert_eq!(response["error"]["data"]["uri"], uri);
+    server.close();
+}
+
+#[test]
+fn modern_stdio_missing_resource_reports_invalid_params() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        2,
+        "resources/read",
+        json!({"uri":"skill://missing/SKILL.md", "_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"stdio-test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{}
+        }}),
+    );
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    assert_eq!(response["error"]["data"]["uri"], "skill://missing/SKILL.md");
+    server.close();
+}
+
+#[test]
 fn modern_stdio_ignores_cancellation_of_unknown_request() {
     let mut server = StdioServer::start();
     let notification =
