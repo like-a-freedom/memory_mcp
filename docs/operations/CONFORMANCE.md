@@ -11,6 +11,15 @@ extensions are not server requirements.
   against this server is recorded here. Some scenarios require named test
   tools and other fixture behavior that the product does not expose; their
   results cannot be interpreted as product conformance without adaptation.
+  On 2026-12-12, npm's default release `0.1.16` did not recognize
+  `2026-07-28`; prerelease `0.2.0-alpha.12` could list its frozen requirements
+  with `conformance list --requirements 2026-07-28`. Its server command did
+  not offer an authorization-header option, whereas this server requires
+  credentials. Listing scenarios is not a conformance run. The upstream
+  [DNS-rebinding scenario](https://github.com/modelcontextprotocol/conformance/issues/535)
+  also has a reported coverage gap: a combined Host/Origin rejection does not
+  prove the required Origin check. The separate Origin tests below remain
+  necessary even if that official scenario passes.
 - Modern requests without optional `clientInfo` are accepted over HTTP and
   stdio; required protocol version and client capabilities remain separate.
 - HTTP version negotiation, request/header agreement, tool discovery, and
