@@ -247,7 +247,7 @@ impl TaskStore for DurableTaskStore {
                     WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'])[0]; \
                  IF $active >= $queue_capacity { THROW 'task queue capacity reached'; }; \
                  UPDATE tenant_task SET fingerprint = string::concat('terminal:', <string> id, ':', fingerprint) \
-                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed'; \
+                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND ((state = 'failed' AND $kind = 'extract' AND (kind = 'extract' OR kind = NONE)) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
                  CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, kind = $kind, fingerprint = $fingerprint, state = 'queued', version = 1, cancellation_intent = false, params = $params, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($retention); \
                  COMMIT TRANSACTION;",
                 Some(json!({

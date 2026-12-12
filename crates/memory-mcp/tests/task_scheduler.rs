@@ -105,6 +105,110 @@ fn no_faults() -> Arc<dyn memory_mcp::platform::fault_injection::FaultInjector> 
 }
 
 #[tokio::test]
+async fn failed_extraction_can_be_requested_again_without_losing_failure() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply production unique fingerprint index");
+    let fingerprint = "extract:episode:abc";
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:abc"),
+        )
+        .await
+        .expect("enqueue");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    h.store
+        .fail_fenced(
+            &claim,
+            serde_json::json!({"message":"first attempt failed"}),
+        )
+        .await
+        .expect("record failure");
+
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:abc"),
+        )
+        .await
+        .expect("enqueue retry");
+    assert_ne!(first, second);
+    let old = h
+        .store
+        .load(&first)
+        .await
+        .expect("load")
+        .expect("failure retained");
+    assert_eq!(old.state, TaskState::Failed);
+    assert_eq!(
+        old.error.expect("error retained")["message"],
+        "first attempt failed"
+    );
+}
+
+#[tokio::test]
+async fn concurrent_failed_extraction_retries_share_one_task() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply unique index");
+    let fingerprint = "extract:episode:abc";
+    h.store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:abc"),
+        )
+        .await
+        .expect("enqueue");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    h.store
+        .fail_fenced(&claim, serde_json::json!({"message":"failed"}))
+        .await
+        .expect("record failure");
+
+    let (first, second) = tokio::join!(
+        h.store.enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:abc")
+        ),
+        h.store.enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:abc")
+        )
+    );
+    assert_eq!(first.expect("first retry"), second.expect("second retry"));
+}
+
+#[tokio::test]
 async fn failed_reembedding_can_be_requested_again_without_losing_failure() {
     let h = harness().await;
     h.client
