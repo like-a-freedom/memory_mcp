@@ -364,50 +364,64 @@ async fn execute_extract_task(
     record: &crate::http::tasks::state::TenantTaskRecord,
     execution: TaskExecutionContext<'_>,
 ) -> Result<(), MemoryError> {
-    let params: crate::tools::params::ExtractParams = serde_json::from_value(record.params.clone())
-        .map_err(|error| {
-            MemoryError::Validation(format!("invalid durable extract parameters: {error}"))
-        })?;
     // One extraction seam for both profiles. Production passes `None` and runs
     // the real tool against a service built here; a test passes a closure and
     // skips the service, which needs no local model checkpoint. Everything
     // after this point — the artifact commit boundary, the fault points, the
     // fenced terminal write — is shared, which is the whole reason the seam is
     // an argument rather than a second copy of the function.
-    let extraction: Result<serde_json::Value, MemoryError> = match execution.extractor {
-        Some(stub) => stub(params).await,
-        None => {
-            let entity_extractor = match execution.entity_extractor {
-                Some(extractor) => extractor,
-                None => Arc::new(crate::knowledge::entity_extraction::AnnoEntityExtractor::new()?)
-                    as Arc<dyn crate::knowledge::entity_extraction::EntityExtractor>,
-            };
-            let embedding_provider =
-                Arc::new(crate::embedding::providers::DisabledEmbeddingProvider::new(
-                    crate::config::DEFAULT_EMBEDDING_DIMENSION,
-                ));
-            let service =
-                crate::service::MemoryService::new_with_embedding_provider_and_cache_limits(
-                    execution.db,
-                    execution.namespace.to_owned(),
-                    crate::logging::StdoutLogger::directives_from_env(),
-                    100,
-                    100,
-                    embedding_provider,
-                    crate::config::DEFAULT_EMBEDDING_SIMILARITY_THRESHOLD,
-                    entity_extractor,
-                    execution.cache_limits,
-                )?
-                .with_http_outbox();
-            crate::tools::extract(&service, params)
-                .await
-                .and_then(|result| {
-                    serde_json::to_value(result).map_err(|error| {
-                        MemoryError::Storage(format!("serialize extract result: {error}"))
+    let extraction: Result<serde_json::Value, rmcp::ErrorData> = async {
+        let params: crate::tools::params::ExtractParams =
+            serde_json::from_value(record.params.clone()).map_err(|error| {
+                rmcp::ErrorData::internal_error(
+                    format!("invalid durable extract parameters: {error}"),
+                    None,
+                )
+            })?;
+        match execution.extractor {
+            Some(stub) => stub(params).await.map_err(crate::mcp::mcp_error),
+            None => {
+                let entity_extractor = match execution.entity_extractor {
+                    Some(extractor) => extractor,
+                    None => Arc::new(
+                        crate::knowledge::entity_extraction::AnnoEntityExtractor::new()
+                            .map_err(crate::mcp::mcp_error)?,
+                    )
+                        as Arc<dyn crate::knowledge::entity_extraction::EntityExtractor>,
+                };
+                let embedding_provider =
+                    Arc::new(crate::embedding::providers::DisabledEmbeddingProvider::new(
+                        crate::config::DEFAULT_EMBEDDING_DIMENSION,
+                    ));
+                let service =
+                    crate::service::MemoryService::new_with_embedding_provider_and_cache_limits(
+                        execution.db,
+                        execution.namespace.to_owned(),
+                        crate::logging::StdoutLogger::directives_from_env(),
+                        100,
+                        100,
+                        embedding_provider,
+                        crate::config::DEFAULT_EMBEDDING_SIMILARITY_THRESHOLD,
+                        entity_extractor,
+                        execution.cache_limits,
+                    )
+                    .map_err(crate::mcp::mcp_error)?
+                    .with_http_outbox();
+                crate::tools::extract(&service, params)
+                    .await
+                    .map_err(crate::mcp::mcp_error)
+                    .and_then(|result| {
+                        serde_json::to_value(result).map_err(|error| {
+                            rmcp::ErrorData::internal_error(
+                                format!("serialize extract result: {error}"),
+                                None,
+                            )
+                        })
                     })
-                })
+            }
         }
-    };
+    }
+    .await;
     match extraction {
         Ok(value) => {
             // The artifact is the durable commit boundary. Once it exists, a
@@ -433,7 +447,7 @@ async fn execute_extract_task(
         Err(error) => {
             // Extraction is a task-augmented MCP tool call. Preserve the same
             // JSON-RPC error that the synchronous call would have returned.
-            let error = serde_json::to_value(crate::mcp::mcp_error(error))
+            let error = serde_json::to_value(error)
                 .map_err(|error| MemoryError::Storage(format!("serialize task error: {error}")))?;
             task_store.fail_fenced(handle, error).await
         }

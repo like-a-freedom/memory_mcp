@@ -76,6 +76,8 @@ extensions are not server requirements.
   tool-result shape. A protocol-level test checks the result and update time;
   failed extractions preserve the synchronous JSON-RPC error code, message and
   data. Older persisted errors without a code fall back to `-32603`.
+  Invalid persisted extraction parameters and service initialization failures
+  terminate the task as failed instead of leaving it running until lease expiry.
 - OAuth scope enforcement uses the validated JSON-RPC method and tool name.
   `memory:read` permits discovery and read operations; `memory:write` is
   required for mutations, including `resolve`. OAuth tokens without the

@@ -477,9 +477,10 @@ async fn a_task_cancelled_before_the_claim_records_no_artifact() {
 }
 
 #[tokio::test]
-async fn an_unparseable_parameter_set_fails_the_tick() {
+async fn an_unparseable_parameter_set_fails_the_task() {
     let h = harness().await;
-    h.store
+    let task_id = h
+        .store
         .enqueue(
             TASK_KIND_EXTRACT,
             "fp-6",
@@ -488,20 +489,45 @@ async fn an_unparseable_parameter_set_fails_the_tick() {
         .await
         .expect("enqueue");
 
-    let observed = execute_one_task_for_test(
+    execute_one_task_for_test(
         &h.store,
         h.client.clone(),
         &h.namespace,
         no_faults(),
         succeeding_extractor(),
     )
-    .await;
+    .await
+    .expect("the scheduler persists the failure");
+    let task = h.store.load(&task_id).await.unwrap().expect("task");
+    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(task.error.as_ref().unwrap()["code"], -32603);
+}
 
-    std::assert_matches!(
-        observed,
-        Err(MemoryError::Validation(_)),
-        "durable parameters that no longer decode are a server-side fault"
-    );
+#[tokio::test]
+async fn extract_service_initialization_failure_fails_the_task() {
+    let h = harness().await;
+    let task_id = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "fp-bad-extract-service",
+            episode_params("episode:abc"),
+        )
+        .await
+        .expect("enqueue");
+    let extractor = Arc::new(memory_mcp::service::RegexEntityExtractor::new().unwrap());
+    execute_one_task_with_entity_extractor_for_test(
+        &h.store,
+        h.client.clone(),
+        "",
+        no_faults(),
+        extractor,
+    )
+    .await
+    .expect("the scheduler persists the failure");
+    let task = h.store.load(&task_id).await.unwrap().expect("task");
+    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(task.error.as_ref().unwrap()["code"], -32600);
 }
 
 #[tokio::test]
