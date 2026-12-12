@@ -705,6 +705,25 @@ async fn disallowed_origin_returns_403() {
 }
 
 #[tokio::test]
+async fn multiple_origins_return_403() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let resp = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("origin", "http://localhost")
+        .header("origin", "https://evil.example")
+        .header("content-type", "application/json")
+        .body("{}")
+        .send()
+        .await
+        .expect("send");
+    assert_eq!(resp.status(), 403);
+}
+
+#[tokio::test]
 async fn health_live_returns_ok() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

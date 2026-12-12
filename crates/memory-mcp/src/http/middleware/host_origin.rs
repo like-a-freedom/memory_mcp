@@ -47,10 +47,14 @@ pub async fn host_origin(
     {
         return Err((StatusCode::FORBIDDEN, "host not allowed"));
     }
-    if let Some(origin) = headers.get("origin").and_then(|h| h.to_str().ok())
-        && !state.config.allowed_origins.iter().any(|o| o == origin)
-    {
-        return Err((StatusCode::FORBIDDEN, "origin not allowed"));
+    let mut origins = headers.get_all("origin").iter();
+    if let Some(origin) = origins.next() {
+        let allowed = origin
+            .to_str()
+            .is_ok_and(|origin| state.config.allowed_origins.iter().any(|o| o == origin));
+        if !allowed || origins.next().is_some() {
+            return Err((StatusCode::FORBIDDEN, "origin not allowed"));
+        }
     }
     Ok(next.run(req).await)
 }
@@ -89,11 +93,54 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn rejects_non_ascii_origin() {
+        let mut r = router_with_host_origin().await;
+        let req = Request::builder()
+            .uri("/")
+            .header("host", "localhost")
+            .header(
+                "origin",
+                axum::http::HeaderValue::from_bytes(b"https://\xff.example").unwrap(),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let resp = r.call(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn rejects_multiple_origins() {
+        let mut r = router_with_host_origin().await;
+        let req = Request::builder()
+            .uri("/")
+            .header("host", "localhost")
+            .header("origin", "http://localhost")
+            .header("origin", "https://evil.example")
+            .body(Body::empty())
+            .unwrap();
+        let resp = r.call(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
     async fn allows_missing_origin_for_non_browser() {
         let mut r = router_with_host_origin().await;
         let req = Request::builder()
             .uri("/")
             .header("host", "localhost")
+            .body(Body::empty())
+            .unwrap();
+        let resp = r.call(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn allows_configured_origin() {
+        let mut r = router_with_host_origin().await;
+        let req = Request::builder()
+            .uri("/")
+            .header("host", "localhost")
+            .header("origin", "http://localhost")
             .body(Body::empty())
             .unwrap();
         let resp = r.call(req).await.unwrap();
