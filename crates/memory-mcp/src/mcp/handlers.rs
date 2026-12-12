@@ -1244,13 +1244,11 @@ impl MemoryMcp {
     pub async fn open_app(
         &self,
         params: Parameters<OpenAppParams>,
-    ) -> Result<Json<ToolResponse<OpenAppResult>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<OpenAppResult>>, ToolFailure> {
         #[cfg(not(feature = "mcp-apps"))]
         {
             let _ = params;
-            Err(Self::invalid_params(
-                "MCP apps are disabled; enable the `mcp-apps` feature",
-            ))
+            Err(Self::invalid_params("MCP apps are disabled; enable the `mcp-apps` feature").into())
         }
 
         #[cfg(feature = "mcp-apps")]
@@ -1306,6 +1304,7 @@ impl MemoryMcp {
                 }
             })
             .await
+            .map_err(ToolFailure::from)
         }
     }
 
@@ -1321,13 +1320,11 @@ impl MemoryMcp {
     pub async fn app_command(
         &self,
         params: Parameters<AppCommandParams>,
-    ) -> Result<Json<ToolResponse<AppCommandResult>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<AppCommandResult>>, ToolFailure> {
         #[cfg(not(feature = "mcp-apps"))]
         {
             let _ = params;
-            Err(Self::invalid_params(
-                "MCP apps are disabled; enable the `mcp-apps` feature",
-            ))
+            Err(Self::invalid_params("MCP apps are disabled; enable the `mcp-apps` feature").into())
         }
 
         #[cfg(feature = "mcp-apps")]
@@ -1416,6 +1413,7 @@ impl MemoryMcp {
                 }
             })
             .await
+            .map_err(ToolFailure::from)
         }
     }
 

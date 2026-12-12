@@ -245,6 +245,82 @@ fn modern_stdio_ignores_cancellation_of_unknown_request() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
+fn modern_stdio_missing_app_session_reports_tool_error() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        1,
+        "tools/call",
+        json!({
+            "name": "app_command",
+            "arguments": {"session_id": "missing", "action": "close_session"},
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }),
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(response.get("error").is_none(), "{response}");
+    server.close();
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+fn modern_stdio_unknown_app_reports_tool_error() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        1,
+        "tools/call",
+        json!({
+            "name": "open_app",
+            "arguments": {"app": "unknown-app"},
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }),
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(
+        response["result"]["content"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("Unknown app")),
+        "{response}"
+    );
+    server.close();
+}
+
+#[test]
+#[cfg(not(feature = "mcp-apps"))]
+fn modern_stdio_disabled_app_reports_tool_error() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        1,
+        "tools/call",
+        json!({
+            "name": "open_app",
+            "arguments": {"app": "inspector"},
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }),
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(
+        response["result"]["content"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("disabled")),
+        "{response}"
+    );
+    server.close();
+}
+
+#[test]
 fn modern_stdio_tool_validation_error_is_a_tool_result() {
     let mut server = StdioServer::start();
     let meta = json!({

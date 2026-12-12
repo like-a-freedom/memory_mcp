@@ -41,6 +41,16 @@ impl From<MemoryError> for ToolFailure {
     }
 }
 
+impl From<ErrorData> for ToolFailure {
+    fn from(error: ErrorData) -> Self {
+        if error.code == ErrorCode::INVALID_PARAMS {
+            Self::Execution(error)
+        } else {
+            Self::Protocol(error)
+        }
+    }
+}
+
 impl rmcp::handler::server::tool::IntoCallToolResult for ToolFailure {
     fn into_call_tool_result(self) -> Result<rmcp::model::CallToolResponse, ErrorData> {
         match self {
