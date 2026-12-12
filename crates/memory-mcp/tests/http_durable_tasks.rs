@@ -1289,6 +1289,20 @@ async fn cross_tenant_driver_cannot_see_other_tenants_row() {
 }
 
 #[tokio::test]
+async fn cross_tenant_driver_cannot_cancel_other_tenants_task() {
+    let (owner, other) = two_drivers_one_engine("ns_cancel_cross", "tenant_a", "tenant_b").await;
+    let task_id = owner
+        .enqueue(TASK_KIND_EXTRACT, "fp_cross_cancel", serde_json::json!({}))
+        .await
+        .unwrap();
+
+    let result = other.set_cancellation_intent(&task_id).await;
+    assert!(matches!(result, Err(memory_mcp::MemoryError::NotFound(_))));
+    let task = owner.load(&task_id).await.unwrap().expect("owner task");
+    assert_eq!(task.state, TaskState::Queued);
+}
+
+#[tokio::test]
 async fn retention_cleanup_deletes_only_expired_rows() {
     // Two drivers with different retention values against the
     // same namespace. The first task is force-expired (its
