@@ -41,6 +41,11 @@ extensions are not server requirements.
 - Resource and resource-template lists return all entries in one page and
   reject unissued cursors with `-32602`; protocol-level regression tests
   cover both methods.
+- Actionable failures from `ingest`, `explain`, `resolve`, `invalidate` and
+  `assemble_context` return tool results with `isError`; server failures remain
+  JSON-RPC errors. Stdio and HTTP regressions cover validation failures. The
+  `extract`, `open_app` and `app_command` paths still need the same distinction;
+  task-backed extraction additionally needs matching durable task results.
 - Missing resources include the requested URI and return `-32002` to legacy
   clients and `-32602` to modern clients. Stdio and HTTP tests cover both
   revisions; stdio also covers missing app sessions with `mcp-apps` enabled.

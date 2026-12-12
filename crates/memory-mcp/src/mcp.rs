@@ -26,4 +26,4 @@ pub(crate) mod response;
 pub(crate) mod session;
 mod skills;
 
-pub use error::mcp_error;
+pub use error::{ToolFailure, mcp_error};

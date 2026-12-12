@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 
 #[cfg(feature = "mcp-apps")]
 use super::error::error_data_log_level;
-use super::error::mcp_error;
+use super::error::{ToolFailure, mcp_error};
 use super::params::*;
 use super::response::{AppCommandResult, OpenAppResult, ToolResponse};
 use super::session;
@@ -1142,11 +1142,11 @@ impl MemoryMcp {
     pub async fn ingest(
         &self,
         params: Parameters<IngestParams>,
-    ) -> Result<Json<ToolResponse<String>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<String>>, ToolFailure> {
         crate::tools::ingest(self.service.as_ref(), params.0)
             .await
             .map(Json)
-            .map_err(mcp_error)
+            .map_err(ToolFailure::from)
     }
 
     #[tool(
@@ -1161,11 +1161,11 @@ impl MemoryMcp {
     pub async fn explain(
         &self,
         params: Parameters<ExplainParams>,
-    ) -> Result<Json<ToolResponse<serde_json::Value>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<serde_json::Value>>, ToolFailure> {
         crate::tools::explain(self.service.as_ref(), params.0)
             .await
             .map(Json)
-            .map_err(mcp_error)
+            .map_err(ToolFailure::from)
     }
 
     #[tool(
@@ -1206,11 +1206,11 @@ impl MemoryMcp {
     pub async fn resolve(
         &self,
         params: Parameters<ResolveParams>,
-    ) -> Result<Json<ToolResponse<String>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<String>>, ToolFailure> {
         crate::tools::resolve(self.service.as_ref(), params.0)
             .await
             .map(Json)
-            .map_err(mcp_error)
+            .map_err(ToolFailure::from)
     }
 
     #[tool(
@@ -1225,11 +1225,11 @@ impl MemoryMcp {
     pub async fn invalidate(
         &self,
         params: Parameters<InvalidateParams>,
-    ) -> Result<Json<ToolResponse<String>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<String>>, ToolFailure> {
         crate::tools::invalidate(self.service.as_ref(), params.0)
             .await
             .map(Json)
-            .map_err(mcp_error)
+            .map_err(ToolFailure::from)
     }
 
     #[tool(
@@ -1431,11 +1431,11 @@ impl MemoryMcp {
     pub async fn assemble_context(
         &self,
         params: Parameters<AssembleContextParams>,
-    ) -> Result<Json<ToolResponse<serde_json::Value>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<serde_json::Value>>, ToolFailure> {
         crate::tools::assemble_context(self.service.as_ref(), params.0)
             .await
             .map(Json)
-            .map_err(mcp_error)
+            .map_err(ToolFailure::from)
     }
 }
 

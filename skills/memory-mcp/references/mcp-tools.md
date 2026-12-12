@@ -45,8 +45,10 @@ rather than guessing a prefix from the parameter name — a wrong-kind prefix
 the tool expects.
 
 Successful tool responses use an envelope with `status`, `result`, and
-`guidance`. List results also expose pagination metadata. MCP errors are
-failures, not empty results; preserve known handles and report `pending`.
+`guidance`. List results also expose pagination metadata. Actionable errors from
+`ingest`, `explain`, `resolve`, `invalidate`, and `assemble_context` use MCP
+`isError` with message and guidance in the text content. Other failures may be
+JSON-RPC errors. Preserve known handles; errors are not empty results.
 
 ## Evidence and source boundaries
 

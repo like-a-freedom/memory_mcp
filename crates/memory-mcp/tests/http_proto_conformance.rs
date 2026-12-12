@@ -27,6 +27,31 @@ fn conformance_tenant() -> TestTenant {
 }
 
 #[tokio::test]
+async fn tool_validation_error_is_returned_to_the_model() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = common::http_server::mcp_call(
+        fixture.client(),
+        &fixture.base_url,
+        BOOTSTRAP_KEY,
+        "tools/call",
+        json!({"name":"ingest", "arguments":{
+            "source_type":"document", "source_id":"test", "content":"text", "t_ref":"invalid"
+        }}),
+    )
+    .await;
+    assert_eq!(response["http_status"], 200, "{response}");
+    let result = &response["payload"]["result"];
+    assert_eq!(result["isError"], true, "{response}");
+    let text = result["content"][0]["text"].as_str().expect("error text");
+    assert!(
+        text.contains("t_ref") && text.contains("guidance"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
 async fn malformed_json_returns_parse_error() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

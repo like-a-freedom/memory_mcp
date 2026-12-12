@@ -13,6 +13,54 @@ use serde_json::{Value, json};
 
 use crate::error::MemoryError;
 
+/// Separates actionable tool failures from protocol and server failures.
+#[derive(Debug, thiserror::Error)]
+pub enum ToolFailure {
+    #[error("{0:?}")]
+    Execution(ErrorData),
+    #[error("{0:?}")]
+    Protocol(ErrorData),
+}
+
+impl From<MemoryError> for ToolFailure {
+    fn from(error: MemoryError) -> Self {
+        let actionable = matches!(
+            error,
+            MemoryError::Validation(_)
+                | MemoryError::NotFound(_)
+                | MemoryError::Conflict(_)
+                | MemoryError::BudgetExhausted(_)
+                | MemoryError::Transient(_)
+        );
+        let error = mcp_error(error);
+        if actionable {
+            Self::Execution(error)
+        } else {
+            Self::Protocol(error)
+        }
+    }
+}
+
+impl rmcp::handler::server::tool::IntoCallToolResult for ToolFailure {
+    fn into_call_tool_result(self) -> Result<rmcp::model::CallToolResponse, ErrorData> {
+        match self {
+            Self::Execution(error) => {
+                Ok(
+                    rmcp::model::CallToolResult::error(vec![rmcp::model::ContentBlock::text(
+                        serde_json::json!({
+                            "message": error.message,
+                            "data": error.data,
+                        })
+                        .to_string(),
+                    )])
+                    .into(),
+                )
+            }
+            Self::Protocol(error) => Err(error),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -279,6 +327,15 @@ fn title(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn storage_failure_remains_a_protocol_error() {
+        use rmcp::handler::server::tool::IntoCallToolResult;
+
+        let failure = ToolFailure::from(MemoryError::Storage("unavailable".into()));
+        let error = failure.into_call_tool_result().expect_err("server failure");
+        assert_eq!(error.code, ErrorCode::INTERNAL_ERROR);
+    }
 
     // -- mcp_error mapping ------------------------------------------------
 

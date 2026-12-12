@@ -245,6 +245,29 @@ fn modern_stdio_ignores_cancellation_of_unknown_request() {
 }
 
 #[test]
+fn modern_stdio_tool_validation_error_is_a_tool_result() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let response = server.request(
+        1,
+        "tools/call",
+        json!({
+            "name": "explain",
+            "arguments": {"context_items": "not JSON"},
+            "_meta": meta
+        }),
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(response.get("error").is_none(), "{response}");
+    assert!(response["result"]["content"][0]["text"].as_str().is_some());
+    server.close();
+}
+
+#[test]
 fn modern_stdio_rejects_unsupported_version_after_first_request() {
     let mut server = StdioServer::start();
     let mut meta = json!({
