@@ -161,6 +161,8 @@ extensions are not server requirements.
   still deliver its closing event from the outbox.
   Unsupported list-change notifications are omitted from the acknowledged
   filter, including when no requested notification type can be honored.
+  Without `mcp-apps`, resource subscriptions are omitted and the resulting
+  empty stream remains open until cancellation.
   A live HTTP test closes two app sessions and verifies that the subscribed
   session's outbox event is delivered with the requested URI and subscription
   ID, while the other session's earlier event is filtered out.

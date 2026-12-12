@@ -307,6 +307,15 @@ impl MemoryMcp {
         requested: Option<&rmcp::model::SubscriptionFilter>,
     ) -> Result<SubscriptionMcp, crate::error::MemoryError> {
         let mut deps = SubscriptionStreamDeps::from_memory_mcp(self, shutdown);
+        // rmcp removes resource subscriptions when Apps are disabled because
+        // this profile does not advertise resource update notifications.
+        let requested = requested.map(|filter| {
+            if cfg!(feature = "mcp-apps") {
+                filter.clone()
+            } else {
+                rmcp::model::SubscriptionFilter::default()
+            }
+        });
         if let Some(store) = deps.store.as_ref() {
             deps.start_sequence = Some(
                 tokio::time::timeout(Duration::from_secs(5), store.current_sequence())
@@ -318,11 +327,12 @@ impl MemoryMcp {
                     })??,
             );
         }
-        if let (Some(store), Some(tenant), Some(requested)) =
-            (deps.store.as_ref(), deps.tenant_id.as_ref(), requested)
-            && let Ok(filter) = crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(
-                tenant, requested,
-            )
+        if let (Some(store), Some(tenant), Some(requested)) = (
+            deps.store.as_ref(),
+            deps.tenant_id.as_ref(),
+            requested.as_ref(),
+        ) && let Ok(filter) =
+            crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(tenant, requested)
         {
             let principal = deps.principal.as_ref().ok_or_else(|| {
                 crate::error::MemoryError::Auth("subscription principal missing".into())

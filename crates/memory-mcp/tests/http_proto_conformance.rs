@@ -924,6 +924,73 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
 }
 
 #[tokio::test]
+#[cfg(not(feature = "mcp-apps"))]
+async fn disabled_apps_are_not_acknowledged_as_subscribed_resources() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let mut response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "subscriptions/listen")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+                "notifications":{"resourceSubscriptions":["ui://memory/apps/graph"]},
+                "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("subscription request");
+    assert_eq!(response.status(), 200);
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let mut bytes = Vec::new();
+        while !bytes.windows(2).any(|window| window == b"\n\n") {
+            bytes.extend_from_slice(
+                &response
+                    .chunk()
+                    .await
+                    .expect("body")
+                    .expect("acknowledgment"),
+            );
+            assert!(bytes.len() <= 65536);
+        }
+        bytes
+    })
+    .await
+    .expect("acknowledgment deadline");
+    let text = std::str::from_utf8(&bytes).unwrap();
+    let message: Value = serde_json::from_str(
+        text.lines()
+            .find_map(|line| line.strip_prefix("data: "))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        message["method"],
+        "notifications/subscriptions/acknowledged"
+    );
+    assert_eq!(message["params"]["notifications"], json!({}), "{message}");
+    assert_eq!(
+        text.lines()
+            .filter(|line| line.starts_with("data: "))
+            .count(),
+        1,
+        "{text}"
+    );
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(300), response.chunk())
+            .await
+            .is_err(),
+        "an empty accepted filter must remain open"
+    );
+}
+
+#[tokio::test]
 async fn disconnected_subscription_releases_http_admission_slot() {
     let fixture = HttpServerFixture::spawn(
         HttpServerConfig::default()
