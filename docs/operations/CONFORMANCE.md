@@ -23,7 +23,9 @@ extensions are not server requirements.
   after an initial request, and opening and cancelling an empty subscription. A
   controlled in-memory stdio-framed connection also verifies that cancelling
   an in-flight extraction stops its handler without sending a response and
-  leaves the connection usable. This is not a full stdio conformance test.
+  leaves the connection usable. Closing stdin after discovery or while a
+  subscription is active exits successfully. This is not a full stdio
+  conformance test.
 - Resource and resource-template lists return all entries in one page and
   reject unissued cursors with `-32602`; protocol-level regression tests
   cover both methods.

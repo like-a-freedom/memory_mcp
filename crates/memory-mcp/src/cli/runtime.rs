@@ -111,24 +111,29 @@ pub async fn run_stdio_server(logger: &StdoutLogger) -> Result<(), Box<dyn std::
     logger.log(event!("op" => json!("main.serve_starting")), LogLevel::Info);
 
     let (stdin, stdout) = stdio();
-    let service = server
-        .serve((stdin, stdout))
-        .await
-        .map_err(|err| log_and_return_error(logger, "main.serve_failed", err))?;
-
-    logger.log(event!("op" => json!("main.running")), LogLevel::Info);
-
-    // Start the one-shot Classic GLiNER refresh only after MCP readiness so
-    // the background fetch cannot consume the `initialize` deadline.
-    let ner_refresh = shutdown_service.start_ner_artifact_refresh();
-
-    let result = service
-        .waiting()
-        .await
-        .map(|_quit_reason| {
+    let (result, ner_refresh) = match server.serve((stdin, stdout)).await {
+        Ok(service) => {
+            logger.log(event!("op" => json!("main.running")), LogLevel::Info);
+            // Start the refresh only after MCP readiness.
+            let refresh = shutdown_service.start_ner_artifact_refresh();
+            let result = service
+                .waiting()
+                .await
+                .map(|_quit_reason| {
+                    logger.log(event!("op" => json!("main.shutdown")), LogLevel::Info);
+                })
+                .map_err(|err| log_and_return_error(logger, "main.error", err));
+            (result, refresh)
+        }
+        Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => {
             logger.log(event!("op" => json!("main.shutdown")), LogLevel::Info);
-        })
-        .map_err(|err| log_and_return_error(logger, "main.error", err));
+            (Ok(()), None)
+        }
+        Err(err) => (
+            Err(log_and_return_error(logger, "main.serve_failed", err)),
+            None,
+        ),
+    };
 
     // Deterministic shutdown order: filesystem discovery/dequeue first, then
     // the claim and lifecycle workers, then other background workers, then

@@ -154,11 +154,18 @@ impl StdioServer {
         let deadline = std::time::Instant::now() + Duration::from_secs(35);
         loop {
             match self.child.try_wait() {
-                Ok(Some(_)) => break,
+                Ok(Some(status)) => {
+                    assert!(status.success(), "stdio server exited with {status}");
+                    break;
+                }
                 Ok(None) if std::time::Instant::now() < deadline => {
                     std::thread::sleep(Duration::from_millis(100));
                 }
-                Ok(None) => panic!("stdio server did not exit in the bounded shutdown window"),
+                Ok(None) => {
+                    let _ = self.child.kill();
+                    let _ = self.child.wait();
+                    panic!("stdio server did not exit in the bounded shutdown window");
+                }
                 Err(error) => panic!("poll stdio server exit: {error}"),
             }
         }
@@ -233,7 +240,8 @@ fn modern_stdio_ignores_cancellation_of_unknown_request() {
         server.responses.recv_timeout(Duration::from_millis(100)),
         Err(mpsc::RecvTimeoutError::Timeout)
     ));
-    server.close();
+    let logs = server.close();
+    assert!(!logs.contains("op=main.serve_failed"));
 }
 
 #[test]
@@ -358,6 +366,32 @@ fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
     server.stdin.flush().unwrap();
     let discovery = server.request(8, "server/discover", json!({"_meta":meta}));
     assert_eq!(discovery["result"]["resultType"], "complete", "{discovery}");
+    server.close();
+}
+
+#[test]
+fn modern_stdio_eof_closes_an_active_subscription() {
+    let mut server = StdioServer::start();
+    let listen = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
+        "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+            "io.modelcontextprotocol/clientCapabilities": {}
+        },
+        "notifications": {"toolsListChanged": true}
+    }});
+    writeln!(server.stdin, "{listen}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let message: Value = serde_json::from_str(&frame).unwrap();
+    assert_eq!(
+        message["method"],
+        "notifications/subscriptions/acknowledged"
+    );
+
     server.close();
 }
 
