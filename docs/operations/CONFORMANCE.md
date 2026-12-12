@@ -61,10 +61,12 @@ extensions are not server requirements.
   `modern_stdio_task_subscription_requires_client_capability` integration test
   records the required response and can be run with `-- --ignored` when
   evaluating an SDK fix. An isolated rmcp prototype that preserved `taskIds`
-  and checked client capabilities before acknowledgement passed this stdio
-  test and the HTTP missing-capability test. It was not integrated: it did not
-  implement general task-notification filtering and needs SDK-level review and
-  broader tests.
+  and checked client capabilities before acknowledgement passed tests for
+  missing and declared capabilities on stdio and HTTP. The prototype
+  also passed focused checks for filter serialization, invalid types,
+  intersection and subset semantics. It still refuses to acknowledge task
+  notifications because rmcp cannot deliver them, and has not been integrated
+  or reviewed as an upstream SDK change.
 - Modern cache hints were verified on HTTP discovery, tools and resource
   listing, resource templates and reads, and on stdio discovery and reads.
 - HTTP task polling is tested for a mismatched routing header, a missing
