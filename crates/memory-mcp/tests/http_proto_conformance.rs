@@ -663,10 +663,15 @@ async fn skills_are_discovered_and_read_over_http() {
                     .is_some(),
                 "{body}"
             ),
-            "skills/list" => assert_eq!(
-                body["result"]["skills"].as_array().expect("skills").len(),
-                5
-            ),
+            "skills/list" => {
+                assert_eq!(
+                    body["result"]["skills"].as_array().expect("skills").len(),
+                    5
+                );
+                assert_eq!(body["result"]["resultType"], "complete");
+                assert!(body["result"]["ttlMs"].as_u64().is_some(), "{body}");
+                assert_eq!(body["result"]["cacheScope"], "private");
+            }
             "skills/get" => {
                 assert_eq!(
                     body["result"]["skill"]["uri"],
@@ -678,8 +683,8 @@ async fn skills_are_discovered_and_read_over_http() {
                         .is_some_and(|files| files.len() == 2)
                 );
                 assert_eq!(body["result"]["resultType"], "complete");
-                assert!(body["result"]["ttlMs"].is_number());
-                assert!(body["result"]["cacheScope"].is_string());
+                assert!(body["result"]["ttlMs"].as_u64().is_some(), "{body}");
+                assert_eq!(body["result"]["cacheScope"], "private");
             }
             _ => assert!(
                 body["result"]["contents"][0]["text"]

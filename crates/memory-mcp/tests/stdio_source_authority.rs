@@ -691,6 +691,9 @@ fn modern_stdio_skill_manifests_match_served_resources() {
         "io.modelcontextprotocol/clientCapabilities": {}
     });
     let listing = server.request(1, "skills/list", json!({"_meta": meta}));
+    assert_eq!(listing["result"]["resultType"], "complete");
+    assert!(listing["result"]["ttlMs"].as_u64().is_some(), "{listing}");
+    assert_eq!(listing["result"]["cacheScope"], "private");
     let skills = listing["result"]["skills"]
         .as_array()
         .expect("skill catalog");
@@ -703,6 +706,9 @@ fn modern_stdio_skill_manifests_match_served_resources() {
             json!({"_meta": meta, "uri": skill["uri"]}),
         );
         id += 1;
+        assert_eq!(response["result"]["resultType"], "complete");
+        assert!(response["result"]["ttlMs"].as_u64().is_some(), "{response}");
+        assert_eq!(response["result"]["cacheScope"], "private");
         assert_eq!(response["result"]["skill"], *skill);
         for file in skill["resources"].as_array().expect("static manifest") {
             let resource: rmcp::model::SkillResource =
