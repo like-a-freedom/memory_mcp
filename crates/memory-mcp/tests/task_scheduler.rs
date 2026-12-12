@@ -298,6 +298,151 @@ async fn active_extraction_remains_deduplicated_after_retention_deadline() {
 }
 
 #[tokio::test]
+async fn cancelled_extraction_can_be_requested_again() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply unique index");
+    let fingerprint = "extract:episode:cancelled";
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:cancelled"),
+        )
+        .await
+        .expect("enqueue");
+    h.store
+        .set_cancellation_intent(&first)
+        .await
+        .expect("cancel");
+
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:cancelled"),
+        )
+        .await
+        .expect("retry");
+    assert_ne!(first, second);
+    assert_eq!(
+        h.store
+            .load(&first)
+            .await
+            .expect("load")
+            .expect("retained")
+            .state,
+        TaskState::Cancelled
+    );
+    assert_eq!(
+        h.store
+            .load(&second)
+            .await
+            .expect("load")
+            .expect("new task")
+            .state,
+        TaskState::Queued
+    );
+}
+
+#[tokio::test]
+async fn extraction_cancelled_before_commit_can_be_requested_again() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply unique index");
+    let fingerprint = "extract:episode:cancelled-running";
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:cancelled"),
+        )
+        .await
+        .expect("enqueue");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    h.store
+        .cancel_before_commit_fenced(&claim)
+        .await
+        .expect("cancel");
+
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:cancelled"),
+        )
+        .await
+        .expect("retry");
+    assert_ne!(first, second);
+    assert_eq!(
+        h.store
+            .load(&first)
+            .await
+            .expect("load")
+            .expect("retained")
+            .state,
+        TaskState::CancelledBeforeCommit
+    );
+}
+
+#[tokio::test]
+async fn extraction_completed_before_cancellation_is_reused() {
+    let h = harness().await;
+    let fingerprint = "extract:episode:completed-before-cancel";
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:completed"),
+        )
+        .await
+        .expect("enqueue");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    h.store
+        .complete_fenced(&claim, serde_json::json!({"ok":true}), true)
+        .await
+        .expect("complete");
+
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:completed"),
+        )
+        .await
+        .expect("repeat");
+    assert_eq!(first, second);
+}
+
+#[tokio::test]
 async fn failed_reembedding_can_be_requested_again_without_losing_failure() {
     let h = harness().await;
     h.client

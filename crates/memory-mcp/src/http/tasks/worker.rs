@@ -230,7 +230,7 @@ impl TaskStore for DurableTaskStore {
         fingerprint: &str,
         params: Value,
     ) -> Result<String, MemoryError> {
-        // Deduplicate live reembed tasks and retained non-failed extract tasks.
+        // Deduplicate live reembed tasks and retained successful or active extracts.
         // The unique index is the concurrent-write backstop; re-read on conflict.
         if let Some(existing_id) = self.find_existing_id(fingerprint).await? {
             return Ok(existing_id);
@@ -246,7 +246,7 @@ impl TaskStore for DurableTaskStore {
                     WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'])[0]; \
                  IF $active >= $queue_capacity { THROW 'task queue capacity reached'; }; \
                  UPDATE tenant_task SET fingerprint = string::concat('terminal:', <string> id, ':', fingerprint) \
-                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state = 'failed' OR (state IN ['completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND type::datetime(retention_expiry) <= type::datetime($now))) AND $kind = 'extract' AND (kind = 'extract' OR kind = NONE)) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
+                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state IN ['failed', 'cancelled', 'cancelled_before_commit'] OR (state IN ['completed', 'completed_before_cancel'] AND type::datetime(retention_expiry) <= type::datetime($now))) AND $kind = 'extract' AND (kind = 'extract' OR kind = NONE)) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
                  CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, kind = $kind, fingerprint = $fingerprint, state = 'queued', version = 1, cancellation_intent = false, params = $params, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($retention); \
                  COMMIT TRANSACTION;",
                 Some(json!({
@@ -908,7 +908,7 @@ impl DurableTaskStore {
         let existing = self
             .db
             .query(
-                "SELECT id FROM tenant_task WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state != 'failed' AND (type::datetime(retention_expiry) > type::datetime($now) OR state IN ['queued', 'running', 'cancel_requested']) AND (kind = NONE OR kind != 'reembed' OR state IN ['queued', 'running', 'cancel_requested']) LIMIT 1;",
+                "SELECT id FROM tenant_task WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state NOT IN ['failed', 'cancelled', 'cancelled_before_commit'] AND (type::datetime(retention_expiry) > type::datetime($now) OR state IN ['queued', 'running', 'cancel_requested']) AND (kind = NONE OR kind != 'reembed' OR state IN ['queued', 'running', 'cancel_requested']) LIMIT 1;",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "fingerprint": fingerprint,

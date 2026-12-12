@@ -42,6 +42,8 @@ extensions are not server requirements.
   reflects that task's persisted status and timestamps, including terminal
   states and retention TTL, rather than inventing a new working state. Expired
   terminal tasks no longer block a new request; active tasks remain deduplicated.
+  A cancelled extraction can be requested again without losing its old status;
+  a task completed before cancellation retains its successful result.
 - Oversized synchronous extracts from clients without Tasks return `-32021`
   with the required Tasks capability, rather than an invalid-parameters error.
 - Task polling is supported. `rmcp` 3.13.0's `SubscriptionFilter` has no
