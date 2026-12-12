@@ -291,6 +291,12 @@ impl AppSessionStore {
         )
         .await
         .map(|()| expected_version.saturating_add(1))
+        .map_err(|error| match error {
+            MemoryError::Storage(message) if message.contains("app_session version conflict") => {
+                MemoryError::Conflict("app session has changed or expired".into())
+            }
+            other => other,
+        })
     }
 
     /// Close a session. The DELETE is parameterized on
@@ -546,6 +552,35 @@ mod tests {
             Err(MemoryError::Conflict(_)),
             "stale CAS must return Conflict, got: {result:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn outbox_command_with_stale_version_returns_conflict_without_event() {
+        let mut store = fresh_store().await;
+        store.outbox_enabled = true;
+        let (handle, version) = store
+            .open("ten_a", "review", sample_payload())
+            .await
+            .unwrap();
+        store
+            .command("ten_a", &handle, version, sample_payload())
+            .await
+            .unwrap();
+
+        let result = store
+            .command("ten_a", &handle, version, sample_payload())
+            .await;
+
+        std::assert_matches!(result, Err(MemoryError::Conflict(_)), "got: {result:?}");
+        let events: Vec<Value> = serde_json::from_value(
+            store
+                .db
+                .query("SELECT * FROM tenant_change_event", None)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(events.len(), 2);
     }
 
     #[tokio::test]

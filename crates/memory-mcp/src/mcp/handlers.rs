@@ -3022,7 +3022,11 @@ mod tests {
                 .contains("app_session_cap_reached"),
             "{response}"
         );
-        assert!(!response["result"]["content"].to_string().contains("capture identity"));
+        assert!(
+            !response["result"]["content"]
+                .to_string()
+                .contains("capture identity")
+        );
         drop(writer);
         task.abort();
     }
