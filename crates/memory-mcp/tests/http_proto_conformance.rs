@@ -26,6 +26,137 @@ fn conformance_tenant() -> TestTenant {
     TestTenant::new("conformance", BOOTSTRAP_KEY)
 }
 
+async fn assert_modern_cache_hints(method: &str, mut params: Value) {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    params["_meta"] = common::http_server::modern_meta();
+    let mut request = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", method)
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"));
+    if let Some(uri) = params.get("uri").and_then(Value::as_str) {
+        request = request.header("Mcp-Name", uri);
+    }
+    let response = request
+        .json(&json!({"jsonrpc":"2.0", "id":42, "method":method, "params":params}))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 200);
+    let body = json_rpc_payload(&response.text().await.expect("body"));
+    assert_eq!(body["result"]["resultType"], "complete", "{body}");
+    assert!(body["result"]["ttlMs"].as_u64().is_some(), "{body}");
+    assert!(
+        matches!(
+            body["result"]["cacheScope"].as_str(),
+            Some("private" | "public")
+        ),
+        "{body}"
+    );
+}
+
+macro_rules! cache_hint_case {
+    ($name:ident, $method:literal, $params:expr) => {
+        #[tokio::test]
+        async fn $name() {
+            assert_modern_cache_hints($method, $params).await;
+        }
+    };
+}
+
+cache_hint_case!(discover_has_cache_hints, "server/discover", json!({}));
+cache_hint_case!(tools_list_has_cache_hints, "tools/list", json!({}));
+cache_hint_case!(resources_list_has_cache_hints, "resources/list", json!({}));
+cache_hint_case!(
+    resource_templates_have_cache_hints,
+    "resources/templates/list",
+    json!({})
+);
+cache_hint_case!(
+    resource_read_has_cache_hints,
+    "resources/read",
+    json!({"uri":"skill://memory-recall/SKILL.md"})
+);
+
+async fn task_get_fixture(
+    name_header: Option<&str>,
+    tasks_capability: bool,
+) -> (reqwest::StatusCode, Value) {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let mut meta = common::http_server::modern_meta();
+    if tasks_capability {
+        meta["io.modelcontextprotocol/clientCapabilities"] =
+            json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
+    }
+    let mut request = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tasks/get")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"));
+    if let Some(name) = name_header {
+        request = request.header("Mcp-Name", name);
+    }
+    let response = request
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"tasks/get", "params":{
+                "taskId":"missing-task", "_meta":meta
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    let status = response.status();
+    let text = response.text().await.expect("body");
+    let json = text
+        .lines()
+        .find_map(|line| line.strip_prefix("data: "))
+        .unwrap_or(&text);
+    (
+        status,
+        serde_json::from_str(json).expect("JSON-RPC response"),
+    )
+}
+
+#[tokio::test]
+async fn task_get_requires_task_id_header() {
+    let (status, response) = task_get_fixture(None, true).await;
+    assert_eq!(status, 400);
+    assert_eq!(response["error"]["code"], -32020, "{response}");
+}
+
+#[tokio::test]
+async fn task_get_requires_matching_task_id_header() {
+    let (status, response) = task_get_fixture(Some("other-task"), true).await;
+    assert_eq!(status, 400);
+    assert_eq!(response["error"]["code"], -32020, "{response}");
+}
+
+#[tokio::test]
+async fn task_get_requires_advertised_client_capability_over_http() {
+    let (status, response) = task_get_fixture(Some("missing-task"), false).await;
+    assert_eq!(status, 400);
+    assert_eq!(response["error"]["code"], -32021, "{response}");
+    assert!(response["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"].is_object(), "{response}");
+}
+
+#[tokio::test]
+async fn task_get_unknown_task_returns_invalid_params_over_http() {
+    let (_, response) = task_get_fixture(Some("missing-task"), true).await;
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+}
+
 #[tokio::test]
 async fn conflicting_repeated_method_headers_are_rejected_over_http() {
     let fixture =
@@ -134,6 +265,166 @@ async fn subscription_does_not_acknowledge_unowned_session() {
 }
 
 #[tokio::test]
+async fn declared_task_capability_does_not_block_resource_subscription() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let mut meta = common::http_server::modern_meta();
+    meta["io.modelcontextprotocol/clientCapabilities"] =
+        json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
+    let mut response = task_subscription_request(&fixture, meta)
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 200);
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let mut bytes = Vec::new();
+        while !bytes.windows(2).any(|window| window == b"\n\n") {
+            let chunk = response
+                .chunk()
+                .await
+                .expect("subscription body")
+                .expect("subscription acknowledgement");
+            bytes.extend_from_slice(&chunk);
+            assert!(
+                bytes.len() <= 65536,
+                "subscription acknowledgement too large"
+            );
+        }
+        bytes
+    })
+    .await
+    .expect("subscription acknowledgement deadline");
+    let text = std::str::from_utf8(&bytes).expect("UTF-8 SSE");
+    assert!(
+        text.contains("notifications/subscriptions/acknowledged"),
+        "{text}"
+    );
+    assert!(!text.contains("taskIds"), "{text}");
+}
+
+#[tokio::test]
+async fn encoded_mcp_name_reaches_resource_handler() {
+    use base64::Engine;
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let uri = "skill://memory-recall/references/temporal.md";
+    let encoded = format!(
+        "=?base64?{}?=",
+        base64::engine::general_purpose::STANDARD.encode(uri)
+    );
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "resources/read")
+        .header("Mcp-Name", encoded)
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":1, "method":"resources/read", "params":{
+                "uri":uri, "_meta": common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 200);
+    let text = response.text().await.expect("response");
+    assert!(text.contains("temporal.md"), "{text}");
+    assert!(!text.contains("\"error\""), "{text}");
+}
+
+#[tokio::test]
+async fn skills_are_discovered_and_read_over_http() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    for (id, method, params) in [
+        (
+            1,
+            "server/discover",
+            json!({"_meta": common::http_server::modern_meta()}),
+        ),
+        (
+            2,
+            "skills/list",
+            json!({"_meta": common::http_server::modern_meta()}),
+        ),
+        (
+            3,
+            "skills/get",
+            json!({"_meta": common::http_server::modern_meta(), "uri": "skill://memory-recall/SKILL.md"}),
+        ),
+        (
+            4,
+            "resources/read",
+            json!({"_meta": common::http_server::modern_meta(), "uri": "skill://memory-recall/references/temporal.md"}),
+        ),
+    ] {
+        let mut request = fixture
+            .client()
+            .post(format!("{}/mcp", fixture.base_url))
+            .header("host", "localhost")
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", "2026-07-28")
+            .header("Mcp-Method", method)
+            .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"));
+        if method == "resources/read" {
+            request = request.header("Mcp-Name", "skill://memory-recall/references/temporal.md");
+        }
+        let response = request
+            .json(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
+            .send()
+            .await
+            .expect("request");
+        assert_eq!(response.status(), 200, "{method}");
+        let text = response.text().await.expect("response body");
+        let json = text
+            .lines()
+            .find_map(|line| line.strip_prefix("data: "))
+            .unwrap_or(&text);
+        let body: serde_json::Value = serde_json::from_str(json).expect("JSON response");
+        assert!(body.get("error").is_none(), "{method}: {body}");
+        match method {
+            "server/discover" => assert!(
+                body.pointer("/result/capabilities/extensions/io.modelcontextprotocol~1skills")
+                    .is_some(),
+                "{body}"
+            ),
+            "skills/list" => assert_eq!(
+                body["result"]["skills"].as_array().expect("skills").len(),
+                5
+            ),
+            "skills/get" => {
+                assert_eq!(
+                    body["result"]["skill"]["uri"],
+                    "skill://memory-recall/SKILL.md"
+                );
+                assert!(
+                    body["result"]["skill"]["resources"]
+                        .as_array()
+                        .is_some_and(|files| files.len() == 2)
+                );
+                assert_eq!(body["result"]["resultType"], "complete");
+                assert!(body["result"]["ttlMs"].is_number());
+                assert!(body["result"]["cacheScope"].is_string());
+            }
+            _ => assert!(
+                body["result"]["contents"][0]["text"]
+                    .as_str()
+                    .is_some_and(|text| text.contains("Temporal recall"))
+            ),
+        }
+    }
+}
+
+#[tokio::test]
 async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
@@ -184,6 +475,7 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn mixed_subscription_acknowledges_only_supported_notifications() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
@@ -607,6 +899,7 @@ async fn removed_ping_method_is_not_available() {
         .send()
         .await
         .expect("send");
+    assert_eq!(resp.status(), reqwest::StatusCode::NOT_FOUND);
     let text = resp.text().await.expect("body");
     assert!(
         text.contains("-32601") || text.to_ascii_lowercase().contains("method not found"),
@@ -730,11 +1023,9 @@ async fn header_body_mismatch_returns_header_mismatch_error() {
         .await
         .expect("send");
     assert_eq!(resp.status(), 400);
-    let text = resp.text().await.expect("body");
-    assert!(
-        text.contains("method") || text.contains("mismatch") || text.contains("header"),
-        "expected method/mismatch/header in body, got: {text}"
-    );
+    let body: serde_json::Value = resp.json().await.expect("JSON-RPC error body");
+    assert_eq!(body["error"]["code"], -32020);
+    assert_eq!(body["id"], 1);
 }
 
 #[tokio::test]

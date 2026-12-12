@@ -1476,159 +1476,6 @@ mod tests {
         MemoryMcp::new(service)
     }
 
-    async fn create_test_mcp_with_extractor(
-        entity_extractor: Arc<dyn EntityExtractor>,
-    ) -> MemoryMcp {
-        let service = MemoryService::new_with_embedding_provider(
-            test_db_client().await,
-            "org".to_string(),
-            "warn".to_string(),
-            50,
-            100,
-            Arc::new(DisabledEmbeddingProvider::new(
-                crate::config::DEFAULT_EMBEDDING_DIMENSION,
-            )),
-            crate::config::DEFAULT_EMBEDDING_SIMILARITY_THRESHOLD,
-            entity_extractor,
-        )
-        .expect("create test service with custom extractor");
-        MemoryMcp::new(service)
-    }
-
-    #[cfg(feature = "mcp-apps")]
-    async fn create_test_entity(mcp: &MemoryMcp, canonical_name: &str) -> String {
-        crate::service::memory_container_shims::memory_capabilities_resolve::ResolveCapability::resolve_from_service(
-            mcp.service().as_ref(),
-            EntityCandidate {
-                entity_type: "person".to_string(),
-                canonical_name: canonical_name.to_string(),
-                aliases: Vec::new(),
-            },
-            None,
-        )
-        .await
-        .expect("create test entity")
-    }
-
-    fn schema_json<T: schemars::JsonSchema>() -> serde_json::Value {
-        serde_json::to_value(schemars::schema_for!(T)).expect("schema json")
-    }
-
-    #[cfg(feature = "streamable-http")]
-    #[test]
-    fn durable_task_fingerprint_includes_parameters() {
-        let first = durable_task_fingerprint("extract", &json!({"episode_id": "ep_a"}));
-        let second = durable_task_fingerprint("extract", &json!({"episode_id": "ep_b"}));
-        assert_ne!(first, second);
-        assert!(first.starts_with("extract:"));
-    }
-
-    #[tokio::test]
-    async fn modern_stdio_can_open_and_cancel_an_empty_subscription() {
-        use rmcp::ServiceExt;
-        use std::time::Duration;
-        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-        let server = create_test_mcp().await;
-        let (server_io, client_io) = tokio::io::duplex(8192);
-        let task = tokio::spawn(async move { server.serve(server_io).await });
-        let (reader, mut writer) = tokio::io::split(client_io);
-        let mut reader = BufReader::new(reader);
-        let request = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
-            "notifications":{"toolsListChanged":true}, "_meta": {
-                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
-                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
-                "io.modelcontextprotocol/clientCapabilities":{}
-            }
-        }});
-        writer
-            .write_all(format!("{request}\n").as_bytes())
-            .await
-            .unwrap();
-        let mut line = String::new();
-        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
-            .await
-            .unwrap()
-            .unwrap();
-        let response: Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(
-            response["method"], "notifications/subscriptions/acknowledged",
-            "{response}"
-        );
-        assert_eq!(response["params"]["notifications"], json!({}));
-        assert_eq!(
-            response["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
-            7
-        );
-        let cancel =
-            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}});
-        writer
-            .write_all(format!("{cancel}\n").as_bytes())
-            .await
-            .unwrap();
-        let discovery = json!({"jsonrpc":"2.0", "id":8, "method":"server/discover", "params":{"_meta":{
-            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
-            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
-            "io.modelcontextprotocol/clientCapabilities":{}
-        }}});
-        writer
-            .write_all(format!("{discovery}\n").as_bytes())
-            .await
-            .unwrap();
-        line.clear();
-        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
-            .await
-            .unwrap()
-            .unwrap();
-        let response: Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(response["id"], 8, "{response}");
-        assert_eq!(response["result"]["resultType"], "complete", "{response}");
-        drop(writer);
-        task.abort();
-    }
-
-    #[tokio::test]
-    async fn resource_list_rejects_an_invalid_cursor() {
-        assert_invalid_resource_cursor("resources/list").await;
-    }
-
-    #[tokio::test]
-    async fn resource_template_list_rejects_an_invalid_cursor() {
-        assert_invalid_resource_cursor("resources/templates/list").await;
-    }
-
-    async fn assert_invalid_resource_cursor(method: &str) {
-        use rmcp::ServiceExt;
-        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-        let server = create_test_mcp().await;
-        let (server_io, client_io) = tokio::io::duplex(8192);
-        let task = tokio::spawn(async move { server.serve(server_io).await });
-        let (reader, mut writer) = tokio::io::split(client_io);
-        let mut reader = BufReader::new(reader);
-        let request = json!({"jsonrpc":"2.0", "id":1, "method":method, "params":{
-                "cursor":"invalid", "_meta": {
-                    "io.modelcontextprotocol/protocolVersion":"2026-07-28",
-                    "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
-                    "io.modelcontextprotocol/clientCapabilities":{}
-                }
-        }});
-        writer
-            .write_all(format!("{request}\n").as_bytes())
-            .await
-            .unwrap();
-        let mut line = String::new();
-        tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            reader.read_line(&mut line),
-        )
-        .await
-        .unwrap()
-        .unwrap();
-        let response: Value = serde_json::from_str(&line).unwrap();
-        assert_eq!(response["error"]["code"], -32602, "{method}: {response}");
-        drop(writer);
-        task.abort();
-    }
-
     #[cfg(feature = "streamable-http")]
     struct CompletedTaskFixture;
 
@@ -1820,6 +1667,164 @@ mod tests {
         task.abort();
     }
 
+    #[tokio::test]
+    async fn resource_list_rejects_an_invalid_cursor() {
+        assert_invalid_resource_cursor("resources/list").await;
+    }
+
+    #[tokio::test]
+    async fn modern_stdio_can_open_and_cancel_an_empty_subscription() {
+        use rmcp::ServiceExt;
+        use std::time::Duration;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp().await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
+            "notifications":{"toolsListChanged":true}, "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            response["method"], "notifications/subscriptions/acknowledged",
+            "{response}"
+        );
+        assert_eq!(response["params"]["notifications"], json!({}));
+        assert_eq!(
+            response["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+            7
+        );
+        let cancel =
+            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}});
+        writer
+            .write_all(format!("{cancel}\n").as_bytes())
+            .await
+            .unwrap();
+        let discovery = json!({"jsonrpc":"2.0", "id":8, "method":"server/discover", "params":{"_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{}
+        }}});
+        writer
+            .write_all(format!("{discovery}\n").as_bytes())
+            .await
+            .unwrap();
+        line.clear();
+        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["id"], 8, "{response}");
+        assert_eq!(response["result"]["resultType"], "complete", "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn task_get_requires_client_capability() {
+        assert_task_capability_required("tasks/get", json!({"taskId":"missing"})).await;
+    }
+
+    #[tokio::test]
+    async fn task_cancel_requires_client_capability() {
+        assert_task_capability_required("tasks/cancel", json!({"taskId":"missing"})).await;
+    }
+
+    #[tokio::test]
+    async fn task_update_requires_client_capability() {
+        assert_task_capability_required(
+            "tasks/update",
+            json!({"taskId":"missing", "inputResponses":{}}),
+        )
+        .await;
+    }
+
+    async fn assert_task_capability_required(method: &str, mut params: Value) {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{}
+        });
+        let server = create_test_mcp().await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":method, "params":params});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32021, "{response}");
+        assert!(response["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"].is_object(), "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn resource_template_list_rejects_an_invalid_cursor() {
+        assert_invalid_resource_cursor("resources/templates/list").await;
+    }
+
+    async fn assert_invalid_resource_cursor(method: &str) {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp().await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":method, "params":{
+                "cursor":"invalid", "_meta": {
+                    "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                    "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                    "io.modelcontextprotocol/clientCapabilities":{}
+                }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32602, "{method}: {response}");
+        drop(writer);
+        task.abort();
+    }
+
     #[cfg(feature = "streamable-http")]
     #[tokio::test]
     async fn durable_completed_task_returns_the_original_tool_result() {
@@ -1864,6 +1869,145 @@ mod tests {
         );
         drop(writer);
         task.abort();
+    }
+
+    async fn create_test_mcp_with_extractor(
+        entity_extractor: Arc<dyn EntityExtractor>,
+    ) -> MemoryMcp {
+        let service = MemoryService::new_with_embedding_provider(
+            test_db_client().await,
+            "org".to_string(),
+            "warn".to_string(),
+            50,
+            100,
+            Arc::new(DisabledEmbeddingProvider::new(
+                crate::config::DEFAULT_EMBEDDING_DIMENSION,
+            )),
+            crate::config::DEFAULT_EMBEDDING_SIMILARITY_THRESHOLD,
+            entity_extractor,
+        )
+        .expect("create test service with custom extractor");
+        MemoryMcp::new(service)
+    }
+
+    struct BlockingExtractor {
+        entered: Arc<tokio::sync::Notify>,
+        dropped: Arc<tokio::sync::Notify>,
+    }
+
+    struct ExtractionDropped(Arc<tokio::sync::Notify>);
+    impl Drop for ExtractionDropped {
+        fn drop(&mut self) {
+            self.0.notify_one();
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl EntityExtractor for BlockingExtractor {
+        fn scheduling(&self) -> crate::knowledge::entity_extraction::NerScheduling {
+            crate::knowledge::entity_extraction::NerScheduling::Inline
+        }
+
+        async fn extract_candidates(
+            &self,
+            _: &str,
+        ) -> Result<Vec<crate::models::EntityCandidate>, crate::error::MemoryError> {
+            let _guard = ExtractionDropped(self.dropped.clone());
+            self.entered.notify_one();
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test]
+    async fn modern_stdio_cancellation_stops_work_and_suppresses_response() {
+        use rmcp::ServiceExt;
+        use std::time::Duration;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let dropped = Arc::new(tokio::sync::Notify::new());
+        let server = create_test_mcp_with_extractor(Arc::new(BlockingExtractor {
+            entered: entered.clone(),
+            dropped: dropped.clone(),
+        }))
+        .await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move {
+            let service = server.serve(server_io).await.unwrap();
+            service.waiting().await.unwrap();
+        });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let meta = json!({"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}});
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{"name":"extract", "arguments":{"content":"Alice met Bob."}, "_meta":meta}});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), entered.notified())
+            .await
+            .unwrap();
+        let cancel =
+            json!({"jsonrpc":"2.0", "method":"notifications/cancelled", "params":{"requestId":1}});
+        writer
+            .write_all(format!("{cancel}\n").as_bytes())
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), dropped.notified())
+            .await
+            .unwrap();
+        let probe =
+            json!({"jsonrpc":"2.0", "id":2, "method":"server/discover", "params":{"_meta":meta}});
+        writer
+            .write_all(format!("{probe}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            response["id"], 2,
+            "cancelled request must not receive a response: {response}"
+        );
+        line.clear();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), reader.read_line(&mut line))
+                .await
+                .is_err(),
+            "unexpected response: {line}"
+        );
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    async fn create_test_entity(mcp: &MemoryMcp, canonical_name: &str) -> String {
+        crate::service::memory_container_shims::memory_capabilities_resolve::ResolveCapability::resolve_from_service(
+            mcp.service().as_ref(),
+            EntityCandidate {
+                entity_type: "person".to_string(),
+                canonical_name: canonical_name.to_string(),
+                aliases: Vec::new(),
+            },
+            None,
+        )
+        .await
+        .expect("create test entity")
+    }
+
+    fn schema_json<T: schemars::JsonSchema>() -> serde_json::Value {
+        serde_json::to_value(schemars::schema_for!(T)).expect("schema json")
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[test]
+    fn durable_task_fingerprint_includes_parameters() {
+        let first = durable_task_fingerprint("extract", &json!({"episode_id": "ep_a"}));
+        let second = durable_task_fingerprint("extract", &json!({"episode_id": "ep_b"}));
+        assert_ne!(first, second);
+        assert!(first.starts_with("extract:"));
     }
 
     #[test]

@@ -1,7 +1,101 @@
 # Protocol Conformance Coverage Map
 
-This document lists every test in `http_proto_conformance.rs` with the
-spec section it covers.
+## Audit boundaries (2026-12-12)
+
+The comparison target is MCP `2026-07-28`, its legacy compatibility rules,
+and the beta Skills extension. The table below is a test index, not proof of
+complete conformance. Optional client-side capabilities and unadvertised
+extensions are not server requirements.
+
+- HTTP version negotiation, request/header agreement, tool discovery, and
+  rejection cases have black-box coverage below. Modern `initialize` has the
+  diagnostic gap documented in the table; a dual-era server is not subject to
+  the modern-only server's SHOULD for that diagnostic.
+- Header mismatches return HTTP 400 and JSON-RPC `-32020` with the request ID.
+  Encoded `Mcp-Name` values are decoded before comparison; malformed or
+  conflicting encoded names and repeated routing headers are rejected.
+- Skills advertise the extension and resources and have HTTP coverage for
+  discovery, list, get and file reads. The manifest's digest and frontmatter
+  are checked against embedded content in the skill module. The extension is
+  beta and directory reading is not advertised.
+- A modern stdio subprocess is checked without a handshake for discovery,
+  skill listing, resource reads, and opening and cancelling an empty
+  subscription. A
+  controlled in-memory stdio-framed connection also verifies that cancelling
+  an in-flight extraction stops its handler without sending a response and
+  leaves the connection usable. This is not a full stdio conformance test.
+- Resource and resource-template lists return all entries in one page and
+  reject unissued cursors with `-32602`; protocol-level regression tests
+  cover both methods.
+- Durable task cancellation remains working until a terminal outcome is
+  known; a completed-before-cancel task exposes its completed result.
+  Task views use the stored update timestamp.
+- Expired `cancel_requested` leases are recovered; already committed artifacts
+  are left for reconciliation. The artifact write and fenced task-row update
+  share a transaction; a controlled race test checks that a worker whose lease
+  was recovered cannot subsequently write an artifact.
+- MCP task reads and cancellation are limited to extract tasks; operator
+  re-embedding tasks in the same tenant store are not exposed through MCP.
+  Durable task updates ignore unsolicited input responses for known tasks,
+  which never request client input.
+- A repeated durable extract request can reuse a task; its initial response
+  reflects that task's persisted status and timestamps, including terminal
+  states and retention TTL, rather than inventing a new working state.
+- Oversized synchronous extracts from clients without Tasks return `-32021`
+  with the required Tasks capability, rather than an invalid-parameters error.
+- Task polling is supported. `rmcp` 3.13.0's `SubscriptionFilter` has no
+  `taskIds` field and its subscription sink rejects task notifications.
+  HTTP checks this field before rmcp deserializes it and rejects requests
+  without the required client capability; task notifications themselves are
+  not supported or acknowledged. On stdio the SDK discards this field before
+  dispatch, so the required missing-capability error is not enforced for such
+  requests. Task status notifications are optional; their absence alone is
+  not a Tasks conformance failure.
+- Modern cache hints were verified on HTTP discovery, tools and resource
+  listing, resource templates and reads, and on stdio discovery and reads.
+- HTTP task polling is tested for a mismatched routing header, a missing
+  client Tasks capability, and an unknown task ID.
+- Open OAuth subscriptions recheck token expiry as well as account status at
+  the configured interval. The server does not introspect OAuth revocation.
+- The HTTP subscription checks authorization and concrete resource ownership
+  and captures the durable outbox position before rmcp acknowledges the filter.
+  The listener rechecks authorization and ownership after establishment.
+  Unsupported list-change notifications are omitted from the acknowledged
+  filter, including when no requested notification type can be honored.
+- The optional app surface serves HTML session resources, but does not yet
+  advertise the MCP Apps extension or link `open_app` to a UI resource via
+  tool metadata. Session snapshots use `text/html`, not the MCP Apps media
+  profile. Dynamic session text is escaped inside the HTML data block.
+- Durable extract task polling wraps the stored payload in the original MCP
+  tool-result shape. A protocol-level test checks the result and update time;
+  failed task payloads receive a JSON-RPC error code.
+- OAuth scope enforcement uses the validated JSON-RPC method and tool name.
+  `memory:read` permits discovery and read operations; `memory:write` is
+  required for mutations, including `resolve`. OAuth tokens without the
+  required scope receive 403. API keys retain their existing permissions.
+  The initial 401 challenge names the scope for the validated operation.
+  Deployments must configure their identity provider to issue these scopes;
+  previously accepted tokens without them no longer authorize MCP requests.
+- OAuth access tokens must name the advertised `public_base_url` resource as
+  audience; the browser OIDC audience is checked separately for ID tokens.
+  For a resource mounted below a path, metadata is also available at the
+  RFC 9728 well-known URL with that path after `oauth-protected-resource`.
+  Expired access tokens are refused without clock-skew grace. Operators must
+  configure their provider to issue tokens for this resource. A third-party
+  OAuth client interoperability run remains needed for the full login flow.
+  MCP TypeScript client 2.5.0 discovery was checked against the real HTTP
+  server and a local OIDC mock, including a prefixed resource URL.
+- The tests listed here do not cover every normative requirement or every
+  transport/feature combination. In particular, modern stdio, Apps, Tasks,
+  subscriptions and cancellation need an independent requirement-by-
+  requirement audit before claiming full conformance.
+
+Sources: [MCP versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning),
+[authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization),
+and [Skills beta](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills).
+
+The table maps selected tests in `http_proto_conformance.rs` to the
+specification sections they cover.
 
 ## Test Coverage
 
@@ -27,6 +121,13 @@ spec section it covers.
 | `body_over_limit_returns_413` | §3.1 | Request body exceeding limit returns 413 |
 | `missing_accept_returns_406` | §3.1 | Request without Accept header returns 406 |
 | `header_body_mismatch_returns_header_mismatch_error` | §3.1 | Content-Type header/body mismatch returns error |
+| `encoded_mcp_name_reaches_resource_handler` | §3.1 | Base64-encoded `Mcp-Name` reaches the matching resource handler |
+| `conflicting_repeated_method_headers_are_rejected_over_http` | Streamable HTTP: Server Validation | Ambiguous repeated method headers produce `-32020` |
+| `task_get_requires_matching_task_id_header` | Tasks: Routing Headers | Task routing header must match the task ID |
+| `task_get_requires_task_id_header` | Tasks: Routing Headers | Task routing header is required |
+| `task_get_requires_advertised_client_capability_over_http` | Tasks: Error Handling | Undeclared Tasks capability produces `-32021` |
+| `task_get_unknown_task_returns_invalid_params_over_http` | Tasks: Error Handling | Unknown task produces `-32602` |
+| `task_notification_subscription_requires_client_capability` | Tasks: Error Handling | Undeclared Tasks capability produces `-32021` for a mixed subscription |
 | `tools_call_requires_matching_mcp_name` | §3.1 | tools/call requires matching `Mcp-Name` tool header |
 | `missing_mcp_method_returns_400_before_authentication` | §3.1 | Missing `Mcp-Method` is rejected before auth |
 | `missing_mcp_name_returns_400_before_authentication` | §3.1 | Missing `Mcp-Name` is rejected before auth |
@@ -34,6 +135,9 @@ spec section it covers.
 | `missing_protocol_version_returns_400` | §3.1 | Missing protocol version is rejected |
 | `notification_returns_202_with_empty_body` | §3.1 | Accepted notification returns 202 with no body |
 | `forged_subscription_header_cannot_bypass_preflight` | §3.1 | Subscription classification cannot bypass header/body validation |
+| `subscription_does_not_acknowledge_unowned_session` | Subscriptions | An unowned session is rejected before the filter is acknowledged |
+| `mixed_subscription_acknowledges_only_supported_notifications` | Subscriptions | Supported resource updates survive a mixed filter |
+| `unsupported_only_subscription_acknowledges_an_empty_filter` | Subscriptions | An unsupported-only filter is acknowledged as empty |
 | `removed_ping_method_is_not_available` | §3.1 | Removed `ping` method returns method-not-found |
 
 ## Running Conformance Tests
