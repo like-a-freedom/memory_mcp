@@ -1204,11 +1204,10 @@ async fn removed_ping_method_is_not_available() {
         .await
         .expect("send");
     assert_eq!(resp.status(), reqwest::StatusCode::NOT_FOUND);
-    let text = resp.text().await.expect("body");
-    assert!(
-        text.contains("-32601") || text.to_ascii_lowercase().contains("method not found"),
-        "ping must not be available in 2026-07-28: {text}"
-    );
+    let response: Value = resp.json().await.expect("JSON-RPC error body");
+    assert_eq!(response["jsonrpc"], "2.0", "{response}");
+    assert_eq!(response["id"], 2, "{response}");
+    assert_eq!(response["error"]["code"], -32601, "{response}");
 }
 
 #[tokio::test]
