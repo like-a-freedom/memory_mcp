@@ -26,6 +26,10 @@ extensions are not server requirements.
   leaves the connection usable. Closing stdin after discovery or while a
   subscription is active exits successfully. This is not a full stdio
   conformance test.
+- Dropping an HTTP request before its first response stops an in-flight
+  extraction through the rmcp transport. This controlled integration test
+  exercises transport dispatch with embedded storage; it does not cover a
+  TCP disconnect or middleware surrounding production dispatch.
 - Resource and resource-template lists return all entries in one page and
   reject unissued cursors with `-32602`; protocol-level regression tests
   cover both methods.

@@ -2027,6 +2027,62 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    // Integration test: embedded storage and the real rmcp HTTP transport.
+    async fn http_disconnect_cancels_inflight_extraction() {
+        use std::time::Duration;
+
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let dropped = Arc::new(tokio::sync::Notify::new());
+        let server = create_test_mcp_with_extractor(Arc::new(BlockingExtractor {
+            entered: entered.clone(),
+            dropped: dropped.clone(),
+        }))
+        .await;
+        let config = crate::http::transport::build_server_config(
+            &crate::http::config::HttpConfig::default_for_test(),
+        );
+        let service = crate::http::transport::build_mcp_service(move || Ok(server.clone()), config);
+        let request = axum::http::Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header("host", "localhost")
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2026-07-28")
+            .header("mcp-method", "tools/call")
+            .header("mcp-name", "extract")
+            .body(axum::body::Body::from(
+                json!({
+                    "jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+                        "name":"extract", "arguments":{"content":"Alice met Bob."},
+                        "_meta":{
+                            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                            "io.modelcontextprotocol/clientCapabilities":{}
+                        }
+                    }
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let response = tokio::spawn(crate::http::transport::forward(service, request));
+        tokio::time::timeout(Duration::from_secs(5), entered.notified())
+            .await
+            .expect("extraction starts");
+        response.abort();
+        assert!(
+            response
+                .await
+                .expect_err("request is cancelled")
+                .is_cancelled()
+        );
+        tokio::time::timeout(Duration::from_secs(5), dropped.notified())
+            .await
+            .expect("disconnect cancels extraction");
+    }
+
     #[tokio::test]
     async fn modern_stdio_cancellation_stops_work_and_suppresses_response() {
         use rmcp::ServiceExt;
