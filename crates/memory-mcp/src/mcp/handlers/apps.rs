@@ -8,7 +8,7 @@ use rmcp::model::{
 };
 use serde_json::{Value, json};
 
-use super::super::error::{ToolFailure, mcp_error};
+use super::super::error::ToolFailure;
 use super::super::params::OpenAppParams;
 use super::super::parsers::parse_datetime;
 use super::super::resources::{
@@ -259,7 +259,7 @@ impl MemoryMcp {
         target_type: &str,
         target_id: &str,
         as_of: Option<&str>,
-    ) -> Result<Value, ErrorData> {
+    ) -> Result<Value, ToolFailure> {
         let namespace = self.service.namespace_for_port();
         let (record, record_namespace) = match target_type {
             "entity" => {
@@ -268,7 +268,7 @@ impl MemoryMcp {
                     .knowledge_graph_store()
                     .select_entity(target_id)
                     .await
-                    .map_err(mcp_error)?;
+                    .map_err(ToolFailure::from)?;
                 (record, Some(namespace.clone()))
             }
             "fact" => {
@@ -276,7 +276,7 @@ impl MemoryMcp {
                     .service
                     .find_fact_record(target_id)
                     .await
-                    .map_err(mcp_error)?;
+                    .map_err(ToolFailure::from)?;
                 (record.map(Value::Object), Some(namespace.clone()))
             }
             "episode" => {
@@ -284,13 +284,14 @@ impl MemoryMcp {
                     .service
                     .find_episode_record(target_id)
                     .await
-                    .map_err(mcp_error)?;
+                    .map_err(ToolFailure::from)?;
                 (record.map(Value::Object), Some(namespace.clone()))
             }
             other => {
                 return Err(Self::invalid_params(format!(
                     "Unsupported inspector target_type: {other}"
-                )));
+                ))
+                .into());
             }
         };
 
@@ -316,14 +317,14 @@ impl MemoryMcp {
         }))
     }
 
-    pub(super) async fn lifecycle_payload(&self) -> Result<Value, ErrorData> {
+    pub(super) async fn lifecycle_payload(&self) -> Result<Value, ToolFailure> {
         serde_json::to_value(
             &crate::platform::lifecycle_runtime::handles_from(self.service.as_ref())
                 .build_lifecycle_view()
                 .await
-                .map_err(mcp_error)?,
+                .map_err(ToolFailure::from)?,
         )
-        .map_err(|error| Self::internal_error(error.to_string()))
+        .map_err(|error| ToolFailure::from(Self::internal_error(error.to_string())))
     }
 
     async fn graph_payload(
@@ -332,12 +333,12 @@ impl MemoryMcp {
         to_entity_id: &str,
         as_of: Option<&str>,
         max_depth: i32,
-    ) -> Result<Value, ErrorData> {
+    ) -> Result<Value, ToolFailure> {
         let cutoff = as_of.and_then(parse_datetime).unwrap_or_else(Utc::now);
         let store = self.service.knowledge_graph_store();
         crate::service::graph_payload(&store, from_entity_id, to_entity_id, cutoff, max_depth)
             .await
-            .map_err(mcp_error)
+            .map_err(ToolFailure::from)
     }
 
     #[cfg(feature = "mcp-apps")]

@@ -2741,6 +2741,52 @@ mod tests {
 
     #[cfg(feature = "mcp-apps")]
     #[tokio::test]
+    async fn open_inspector_reports_transient_failure_as_tool_error() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let db = crate::service::mock_db::MockDbClient::new().expect_select_one_with(|_| {
+            Err(crate::error::MemoryError::Transient(
+                "graph temporarily unavailable".into(),
+            ))
+        });
+        let service =
+            MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100).unwrap();
+        let mcp = MemoryMcp::new(service);
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"open_app", "arguments":{"app":"inspector", "target_type":"entity", "target_id":"entity:one"},
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        assert!(
+            response["result"]["content"]
+                .to_string()
+                .contains("graph temporarily unavailable"),
+            "{response}"
+        );
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
     async fn open_app_inspector_returns_session_backed_envelope() {
         let mcp = create_test_mcp().await;
         let entity_id = create_test_entity(&mcp, "Inspector Alice").await;
