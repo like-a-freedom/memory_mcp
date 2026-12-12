@@ -431,9 +431,11 @@ async fn execute_extract_task(
             Ok(())
         }
         Err(error) => {
-            task_store
-                .fail_fenced(handle, serde_json::json!({"message": error.to_string()}))
-                .await
+            // Extraction is a task-augmented MCP tool call. Preserve the same
+            // JSON-RPC error that the synchronous call would have returned.
+            let error = serde_json::to_value(crate::mcp::mcp_error(error))
+                .map_err(|error| MemoryError::Storage(format!("serialize task error: {error}")))?;
+            task_store.fail_fenced(handle, error).await
         }
     }
 }

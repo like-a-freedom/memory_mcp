@@ -368,6 +368,35 @@ async fn a_failing_extraction_marks_the_task_failed() {
 }
 
 #[tokio::test]
+async fn failed_extraction_preserves_the_protocol_error() {
+    let h = harness().await;
+    let task_id = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "fp-failed-error",
+            episode_params("episode:missing"),
+        )
+        .await
+        .expect("enqueue");
+    let extractor: memory_mcp::http::tasks::scheduler::ExtractorFn =
+        Arc::new(|_| Box::pin(async { Err(MemoryError::NotFound("episode:missing".into())) }));
+    execute_one_task_for_test(
+        &h.store,
+        h.client.clone(),
+        &h.namespace,
+        no_faults(),
+        extractor,
+    )
+    .await
+    .expect("the tick itself succeeds");
+    let task = h.store.load(&task_id).await.expect("load").expect("task");
+    let expected = memory_mcp::mcp::mcp_error(MemoryError::NotFound("episode:missing".into()));
+    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(task.error, Some(serde_json::to_value(expected).unwrap()));
+}
+
+#[tokio::test]
 async fn a_committed_task_records_its_artifact() {
     let h = harness().await;
     let task_id = h

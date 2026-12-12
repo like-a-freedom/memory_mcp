@@ -72,7 +72,8 @@ extensions are not server requirements.
   profile. Dynamic session text is escaped inside the HTML data block.
 - Durable extract task polling wraps the stored payload in the original MCP
   tool-result shape. A protocol-level test checks the result and update time;
-  failed task payloads receive a JSON-RPC error code.
+  failed extractions preserve the synchronous JSON-RPC error code, message and
+  data. Older persisted errors without a code fall back to `-32603`.
 - OAuth scope enforcement uses the validated JSON-RPC method and tool name.
   `memory:read` permits discovery and read operations; `memory:write` is
   required for mutations, including `resolve`. OAuth tokens without the

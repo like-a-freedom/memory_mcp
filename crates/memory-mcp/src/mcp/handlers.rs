@@ -889,7 +889,11 @@ impl ServerHandler for MemoryMcp {
                                 .get("code")
                                 .and_then(serde_json::Value::as_i64)
                                 .unwrap_or(-32603);
-                            let error = serde_json::json!({"code": code, "message": message});
+                            let data = error.get("data").cloned();
+                            let mut error = serde_json::json!({"code": code, "message": message});
+                            if let Some(data) = data {
+                                error["data"] = data;
+                            }
                             rmcp::model::TaskPayload::Failed {
                                 error: error.as_object().cloned().unwrap_or_default(),
                             }
@@ -1551,6 +1555,72 @@ mod tests {
         async fn set_cancellation_intent(&self, _: &str) -> Result<(), crate::error::MemoryError> {
             Err(crate::error::MemoryError::NotFound("task not found".into()))
         }
+    }
+
+    #[cfg(feature = "streamable-http")]
+    struct FailedTaskFixture;
+
+    #[cfg(feature = "streamable-http")]
+    #[async_trait::async_trait]
+    impl crate::provisioning::api::DurableTaskPort for FailedTaskFixture {
+        async fn enqueue(&self, _: String, _: Value) -> Result<String, crate::error::MemoryError> {
+            Ok("task-1".into())
+        }
+        async fn load(
+            &self,
+            id: &str,
+        ) -> Result<Option<crate::provisioning::api::TaskView>, crate::error::MemoryError> {
+            Ok(CompletedTaskFixture.load(id).await?.map(|mut task| {
+                task.state = crate::provisioning::api::TaskState::Failed;
+                task.result = None;
+                task.error = Some(json!({"code": -32602, "message": "episode missing", "data": {"guidance": "check the ID"}}));
+                task
+            }))
+        }
+        async fn set_cancellation_intent(&self, _: &str) -> Result<(), crate::error::MemoryError> {
+            Ok(())
+        }
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn durable_failed_task_returns_the_original_protocol_error() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp()
+            .await
+            .with_durable_tasks(Arc::new(FailedTaskFixture));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tasks/get", "params":{
+            "taskId":"task-1", "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["status"], "failed", "{response}");
+        assert_eq!(
+            response["result"]["error"],
+            json!({"code": -32602, "message": "episode missing", "data": {"guidance": "check the ID"}})
+        );
+        drop(writer);
+        task.abort();
     }
 
     #[cfg(feature = "streamable-http")]
