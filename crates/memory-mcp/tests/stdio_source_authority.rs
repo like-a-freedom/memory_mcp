@@ -521,6 +521,45 @@ fn modern_stdio_skill_manifests_match_served_resources() {
 }
 
 #[test]
+#[ignore = "rmcp rejects 2025-03-26 JSON-RPC batches on stdio"]
+fn legacy_stdio_2025_03_batch_requests_are_served() {
+    let mut server = StdioServer::start();
+    let initialized = server.request(
+        1,
+        "initialize",
+        json!({
+            "protocolVersion":"2025-03-26", "capabilities":{},
+            "clientInfo":{"name":"legacy-batch-test", "version":"1"}
+        }),
+    );
+    assert_eq!(initialized["result"]["protocolVersion"], "2025-03-26");
+    let batch = json!([
+        {"jsonrpc":"2.0", "id":2, "method":"ping"},
+        {"jsonrpc":"2.0", "id":3, "method":"ping"}
+    ]);
+    writeln!(server.stdin, "{batch}").unwrap();
+    server.stdin.flush().unwrap();
+    let response = server.responses.recv_timeout(Duration::from_secs(5));
+    let _ = server.child.kill();
+    let _ = server.child.wait();
+    let line = response.expect("batch response");
+    let value: Value = serde_json::from_str(&line).expect("JSON-RPC response");
+    let results = value
+        .as_array()
+        .unwrap_or_else(|| panic!("expected batch response: {value}"));
+    assert!(
+        results
+            .iter()
+            .any(|result| result["id"] == 2 && result.get("result").is_some())
+    );
+    assert!(
+        results
+            .iter()
+            .any(|result| result["id"] == 3 && result.get("result").is_some())
+    );
+}
+
+#[test]
 fn stdio_serves_skill_metadata_and_referenced_resources() {
     let mut server = StdioServer::start();
     server.initialize();
