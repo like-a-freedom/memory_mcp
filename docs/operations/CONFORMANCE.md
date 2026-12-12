@@ -66,7 +66,11 @@ extensions are not server requirements.
   also passed focused checks for filter serialization, invalid types,
   intersection and subset semantics. It still refuses to acknowledge task
   notifications because rmcp cannot deliver them, and has not been integrated
-  or reviewed as an upstream SDK change.
+  or reviewed as an upstream SDK change. On stdio the prototype misclassifies
+  a malformed `taskIds` array as method-not-found (`-32601`) instead of
+  invalid parameters (`-32602`). The ignored
+  `modern_stdio_invalid_task_subscription_reports_invalid_params` test records
+  that requirement for both the current SDK and a future fix.
 - Modern cache hints were verified on HTTP discovery, tools and resource
   listing, resource templates and reads, and on stdio discovery and reads.
 - HTTP task polling is tested for a mismatched routing header, a missing
