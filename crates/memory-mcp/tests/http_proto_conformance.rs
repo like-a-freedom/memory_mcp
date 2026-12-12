@@ -898,6 +898,57 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
 }
 
 #[tokio::test]
+async fn disconnected_subscription_releases_http_admission_slot() {
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env("MEMORY_MCP_HTTP_SUBSCRIPTION_LIMIT", "1"),
+    )
+    .await;
+    let subscribe = |id| {
+        fixture
+            .client()
+            .post(format!("{}/mcp", fixture.base_url))
+            .header("host", "localhost")
+            .header("accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", "2026-07-28")
+            .header("Mcp-Method", "subscriptions/listen")
+            .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+            .json(
+                &json!({"jsonrpc":"2.0", "id":id, "method":"subscriptions/listen", "params":{
+                    "notifications":{}, "_meta":common::http_server::modern_meta()
+                }}),
+            )
+    };
+    let mut first = subscribe(1).send().await.expect("first subscription");
+    assert_eq!(first.status(), 200);
+    tokio::time::timeout(std::time::Duration::from_secs(5), first.chunk())
+        .await
+        .expect("acknowledgment deadline")
+        .expect("stream read")
+        .expect("acknowledgment");
+    let refused = subscribe(2).send().await.expect("second subscription");
+    assert_eq!(
+        refused.status(),
+        503,
+        "the first stream occupies the only slot"
+    );
+    drop(first);
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            let response = subscribe(3).send().await.expect("retry subscription");
+            if response.status() == 200 {
+                break;
+            }
+            assert_eq!(response.status(), 503);
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("disconnect releases the subscription slot");
+}
+
+#[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn subscription_delivers_only_requested_session_invalidation() {
     let fixture =

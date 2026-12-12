@@ -80,6 +80,8 @@ extensions are not server requirements.
   extraction through the rmcp transport. This controlled integration test
   exercises transport dispatch with embedded storage; it does not cover a
   TCP disconnect or middleware surrounding production dispatch.
+- A live HTTP test closes a subscription response and verifies that its
+  admission slot becomes available to a new subscription.
 - Resource and resource-template lists return all entries in one page and
   reject unissued cursors with `-32602`; protocol-level regression tests
   cover both methods.
@@ -258,6 +260,7 @@ specification sections they cover.
 | `notification_returns_202_with_empty_body` | §3.1 | Accepted notification returns 202 with no body |
 | `forged_subscription_header_cannot_bypass_preflight` | §3.1 | Subscription classification cannot bypass header/body validation |
 | `subscription_does_not_acknowledge_unowned_session` | Subscriptions | An unowned session is rejected before the filter is acknowledged |
+| `disconnected_subscription_releases_http_admission_slot` | Cancellation | A closed HTTP subscription releases its admission slot |
 | `mixed_subscription_acknowledges_only_supported_notifications` | Subscriptions | Supported resource updates survive a mixed filter |
 | `subscription_delivers_only_requested_session_invalidation` | Subscriptions | Durable session changes are filtered and delivered with the correct URI and subscription ID |
 | `unsupported_only_subscription_acknowledges_an_empty_filter` | Subscriptions | An unsupported-only filter is acknowledged as empty |
