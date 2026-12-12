@@ -129,6 +129,7 @@ COPY Cargo.toml Cargo.lock rust-toolchain.toml Dockerfile LICENSE ./
 COPY crates/ crates/
 COPY vendor/ vendor/
 COPY evals/corpora/ner/vago_runtime_regression.json evals/corpora/ner/vago_runtime_regression.json
+COPY skills/ skills/
 
 # The bundle lands at the same literal absolute path `build.rs` reads. Copying
 # it into the build stage (rather than pointing at a stage-relative path) keeps

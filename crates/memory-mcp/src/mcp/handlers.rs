@@ -347,14 +347,15 @@ impl MemoryMcp {
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources()
+                .enable_skills()
                 .enable_tasks()
                 .build(),
         )
         .with_instructions(Self::SERVER_INSTRUCTIONS)
     }
 
-    /// HTTP profile server config: tools + tasks always; resources only
-    /// when `mcp-apps` is compiled. Does not advertise MRTR, roots,
+    /// HTTP profile exposes tools, tasks, resources and skills. App resources
+    /// and subscriptions depend on their feature and backend. It does not advertise MRTR, roots,
     /// sampling, elicitation, prompts-change, or tool-list-change.
     fn build_http_server_config(&self) -> ServerConfig {
         #[cfg(feature = "streamable-http")]
@@ -365,10 +366,14 @@ impl MemoryMcp {
     }
 
     fn build_http_server_config_for(subscriptions_enabled: bool) -> ServerConfig {
-        let builder = ServerCapabilities::builder().enable_tools().enable_tasks();
+        let builder = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_tasks()
+            .enable_resources()
+            .enable_skills();
         #[cfg(feature = "mcp-apps")]
         let builder = {
-            let b = builder.enable_resources();
+            let b = builder;
             // Advertise resource subscriptions only when
             // the durable subscription backend is attached.
             #[cfg(feature = "streamable-http")]
@@ -852,18 +857,25 @@ impl ServerHandler for MemoryMcp {
 
     async fn list_resources(
         &self,
-        _request: Option<PaginatedRequestParams>,
+        request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
         request_execution::RequestExecution::from_context(&context)
             .run(async {
+                if request.and_then(|p| p.cursor).is_some() {
+                    return Err(ErrorData::invalid_params("invalid cursor", None));
+                }
                 #[cfg(not(feature = "mcp-apps"))]
                 {
-                    Ok(ListResourcesResult::with_all_items(Vec::new()))
+                    Ok(ListResourcesResult::with_all_items(
+                        super::skills::resources(),
+                    ))
                 }
                 #[cfg(feature = "mcp-apps")]
                 {
-                    Ok(Self::list_resources_result())
+                    let mut resources = Self::list_resources_result();
+                    resources.resources.extend(super::skills::resources());
+                    Ok(resources)
                 }
             })
             .await
@@ -871,11 +883,14 @@ impl ServerHandler for MemoryMcp {
 
     async fn list_resource_templates(
         &self,
-        _request: Option<PaginatedRequestParams>,
+        request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
         request_execution::RequestExecution::from_context(&context)
             .run(async {
+                if request.and_then(|p| p.cursor).is_some() {
+                    return Err(ErrorData::invalid_params("invalid cursor", None));
+                }
                 #[cfg(not(feature = "mcp-apps"))]
                 {
                     Ok(ListResourceTemplatesResult::with_all_items(Vec::new()))
@@ -894,7 +909,39 @@ impl ServerHandler for MemoryMcp {
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
         request_execution::RequestExecution::from_context(&context)
-            .run(async { self.read_resource_result(request).await.map(Into::into) })
+            .run(async {
+                if let Some(content) = super::skills::read(&request.uri) {
+                    return Ok(rmcp::model::ReadResourceResult::new(vec![content]).into());
+                }
+                self.read_resource_result(request).await.map(Into::into)
+            })
+            .await
+    }
+
+    async fn list_skills(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::ListSkillsResult, ErrorData> {
+        request_execution::RequestExecution::from_context(&context)
+            .run(async {
+                if request.and_then(|p| p.cursor).is_some() {
+                    return Err(ErrorData::invalid_params("invalid cursor", None));
+                }
+                Ok(rmcp::model::ListSkillsResult::with_all_items(
+                    super::skills::list(),
+                ))
+            })
+            .await
+    }
+
+    async fn get_skill(
+        &self,
+        request: rmcp::model::GetSkillRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::GetSkillResult, ErrorData> {
+        request_execution::RequestExecution::from_context(&context)
+            .run(async { super::skills::get(&request.uri) })
             .await
     }
 
@@ -1391,6 +1438,49 @@ mod tests {
         let response: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(response["id"], 8, "{response}");
         assert_eq!(response["result"]["resultType"], "complete", "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[tokio::test]
+    async fn resource_list_rejects_an_invalid_cursor() {
+        assert_invalid_resource_cursor("resources/list").await;
+    }
+
+    #[tokio::test]
+    async fn resource_template_list_rejects_an_invalid_cursor() {
+        assert_invalid_resource_cursor("resources/templates/list").await;
+    }
+
+    async fn assert_invalid_resource_cursor(method: &str) {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp().await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":method, "params":{
+                "cursor":"invalid", "_meta": {
+                    "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                    "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                    "io.modelcontextprotocol/clientCapabilities":{}
+                }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32602, "{method}: {response}");
         drop(writer);
         task.abort();
     }

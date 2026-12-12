@@ -24,5 +24,6 @@ mod parsers;
 pub(crate) mod resources;
 pub(crate) mod response;
 pub(crate) mod session;
+mod skills;
 
 pub use error::mcp_error;

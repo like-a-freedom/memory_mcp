@@ -2331,6 +2331,14 @@ and how to follow one request — is
 
 The public MCP surface is eight tools.
 
+The server also publishes five built-in Agent Skills for capture, recall,
+identity, fact maintenance, and app sessions through the MCP Skills extension.
+Clients that support the extension discover metadata with `skills/list` and
+load instructions and supporting files on demand through `resources/read`.
+Other resource-capable clients can read the `skill://` resources directly;
+reading a resource does not itself activate a skill. The skills are embedded in
+the server and do not require a local skills directory.
+
 | Tool | Purpose |
 | --- | --- |
 | `ingest` | Store an episode with source metadata and timestamps |

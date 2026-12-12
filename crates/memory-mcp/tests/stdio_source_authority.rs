@@ -167,6 +167,86 @@ impl StdioServer {
 }
 
 #[test]
+fn modern_stdio_discovers_and_reads_skills_without_a_handshake() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let discovery = server.request(1, "server/discover", json!({"_meta": meta}));
+    assert!(
+        discovery["result"]["supportedVersions"]
+            .as_array()
+            .is_some_and(|versions| versions.contains(&json!("2026-07-28"))),
+        "{discovery}"
+    );
+    assert!(
+        discovery["result"]["ttlMs"].as_u64().is_some(),
+        "{discovery}"
+    );
+    assert_eq!(discovery["result"]["cacheScope"], "private");
+    let list = server.request(2, "skills/list", json!({"_meta": meta}));
+    assert_eq!(list["result"]["skills"].as_array().map(Vec::len), Some(5));
+    let read = server.request(
+        3,
+        "resources/read",
+        json!({"_meta": meta, "uri": "skill://memory-recall/SKILL.md"}),
+    );
+    assert!(
+        read["result"]["contents"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("# Recall memory")),
+        "{read}"
+    );
+    assert!(read["result"]["ttlMs"].as_u64().is_some(), "{read}");
+    assert_eq!(read["result"]["cacheScope"], "private");
+    server.close();
+}
+
+#[test]
+fn stdio_serves_skill_metadata_and_referenced_resources() {
+    let mut server = StdioServer::start();
+    server.initialize();
+    let listing = server.request(2, "skills/list", json!({}));
+    let skills = listing["result"]["skills"]
+        .as_array()
+        .expect("skill catalog");
+    assert_eq!(skills.len(), 5);
+    let skill = skills
+        .iter()
+        .find(|item| item["frontmatter"]["name"] == "memory-recall")
+        .expect("recall skill");
+    assert_eq!(skill["uri"], "skill://memory-recall/SKILL.md");
+    let manifest = server.request(3, "skills/get", json!({"uri": skill["uri"]}));
+    assert_eq!(manifest["result"]["skill"], *skill);
+    let instructions = server.request(6, "resources/read", json!({"uri": skill["uri"]}));
+    assert!(
+        instructions["result"]["contents"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("# Recall memory"))
+    );
+    let reference = server.request(
+        4,
+        "resources/read",
+        json!({"uri": "skill://memory-recall/references/temporal.md"}),
+    );
+    assert!(
+        reference["result"]["contents"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("Temporal recall")),
+        "{reference}"
+    );
+    let missing = server.request(
+        5,
+        "resources/read",
+        json!({"uri": "skill://memory-recall/../SKILL.md"}),
+    );
+    assert!(missing.get("error").is_some());
+    server.close();
+}
+
+#[test]
 fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
     let mut server = StdioServer::start();
     server.initialize();
