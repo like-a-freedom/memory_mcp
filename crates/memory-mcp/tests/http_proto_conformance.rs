@@ -899,6 +899,105 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
 
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
+async fn subscription_delivers_closed_session_invalidation() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let call_tool =
+        |id, name, arguments| {
+            fixture.client().post(format!("{}/mcp", fixture.base_url))
+            .header("host", "localhost")
+            .header("accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", "2026-07-28")
+            .header("Mcp-Method", "tools/call")
+            .header("Mcp-Name", name)
+            .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+            .json(&json!({"jsonrpc":"2.0", "id":id, "method":"tools/call", "params":{
+                "name":name, "arguments":arguments, "_meta":common::http_server::modern_meta()
+            }}))
+        };
+    let opened = call_tool(
+        1,
+        "open_app",
+        json!({"app":"ingestion_review", "source_text":"Review this draft."}),
+    )
+    .send()
+    .await
+    .expect("open app");
+    assert_eq!(opened.status(), 200);
+    let opened = json_rpc_payload(&opened.text().await.expect("open response"));
+    let result = &opened["result"]["structuredContent"]["result"];
+    let uri = result["resource_uri"].as_str().expect("resource URI");
+    let session_id = result["session_id"].as_str().expect("session ID");
+
+    let mut stream = fixture.client().post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "subscriptions/listen")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(&json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+            "notifications":{"resourceSubscriptions":[uri]}, "_meta":common::http_server::modern_meta()
+        }}))
+        .send().await.expect("subscribe");
+    assert_eq!(stream.status(), 200);
+    let mut buffer = Vec::new();
+    async fn next_event(stream: &mut reqwest::Response, buffer: &mut Vec<u8>) -> Value {
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                if let Some(end) = buffer.windows(2).position(|bytes| bytes == b"\n\n") {
+                    let frame: Vec<_> = buffer.drain(..end + 2).collect();
+                    let text = std::str::from_utf8(&frame).expect("UTF-8 SSE");
+                    if let Some(data) = text.lines().find_map(|line| line.strip_prefix("data: ")) {
+                        return serde_json::from_str(data).expect("JSON-RPC event");
+                    }
+                } else {
+                    buffer.extend_from_slice(
+                        &stream
+                            .chunk()
+                            .await
+                            .expect("SSE body")
+                            .expect("open stream"),
+                    );
+                    assert!(buffer.len() <= 65536, "SSE frame too large");
+                }
+            }
+        })
+        .await
+        .expect("SSE event deadline")
+    }
+    let ack = next_event(&mut stream, &mut buffer).await;
+    assert_eq!(ack["method"], "notifications/subscriptions/acknowledged");
+    assert_eq!(
+        ack["params"]["notifications"]["resourceSubscriptions"],
+        json!([uri])
+    );
+    let closed = call_tool(
+        2,
+        "app_command",
+        json!({"session_id":session_id, "action":"close_session"}),
+    )
+    .send()
+    .await
+    .expect("close app");
+    assert_eq!(closed.status(), 200);
+    let closed = json_rpc_payload(&closed.text().await.expect("close response"));
+    assert_ne!(closed["result"]["isError"], true, "{closed}");
+    assert_eq!(
+        closed["result"]["structuredContent"]["result"]["ok"], true,
+        "{closed}"
+    );
+    let update = next_event(&mut stream, &mut buffer).await;
+    assert_eq!(update["method"], "notifications/resources/updated");
+    assert_eq!(update["params"]["uri"], uri);
+    assert_eq!(
+        update["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        42
+    );
+}
+
+#[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn mixed_subscription_acknowledges_only_supported_notifications() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
