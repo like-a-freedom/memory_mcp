@@ -7,6 +7,11 @@ and the beta Skills extension. The table below is a test index, not proof of
 complete conformance. Optional client-side capabilities and unadvertised
 extensions are not server requirements.
 
+On 2026-12-12, the `http_proto_conformance` integration target passed 77
+tests with `streamable-http,mcp-apps,test-fixtures` and two test threads;
+one legacy batch test remained ignored. This is coverage of that target, not
+an exhaustive conformance result.
+
 - Selected scenarios from the [official MCP conformance suite](https://github.com/modelcontextprotocol/conformance)
   were run on 2026-12-12 against the test-fixtures HTTP server through a
   loopback gateway that adds the test API key and forwards request headers and
