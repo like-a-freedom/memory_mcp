@@ -158,7 +158,7 @@ pub fn mcp_error(err: MemoryError) -> ErrorData {
         }
         MemoryError::Storage(msg) => {
             let data = json!({
-                "guidance": "A server-side storage error occurred. Retry the request; if it persists, inspect server logs.",
+                "guidance": "A server-side storage error occurred. Check the current state before retrying an operation that may have changed it; if the error persists, inspect server logs.",
                 "explanation": msg,
                 "retryable": true,
             });
@@ -166,7 +166,7 @@ pub fn mcp_error(err: MemoryError) -> ErrorData {
         }
         MemoryError::Transient(msg) => {
             let data = json!({
-                "guidance": "A temporary error occurred — typically a rate limit or resource contention. Retry after a brief delay.",
+                "guidance": "A temporary error occurred. Check the current state before retrying an operation that may have changed it.",
                 "explanation": msg,
                 "retryable": true,
             });
@@ -485,6 +485,7 @@ mod tests {
         let mcp_err = mcp_error(err);
         let data = mcp_err.data.expect("data should be Some");
         assert_eq!(data["retryable"], true);
+        assert!(data["guidance"].as_str().unwrap().contains("state"));
     }
 
     #[test]
@@ -493,6 +494,7 @@ mod tests {
         let mcp_err = mcp_error(err);
         let data = mcp_err.data.expect("data should be Some");
         assert_eq!(data["retryable"], true);
+        assert!(data["guidance"].as_str().unwrap().contains("state"));
     }
 
     // -- tool_error builder -----------------------------------------------
