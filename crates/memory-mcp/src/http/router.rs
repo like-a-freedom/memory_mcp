@@ -412,6 +412,23 @@ pub fn build_router(
                 }
             })
     };
+    // RFC 9728 inserts the well-known component before the resource path,
+    // so a prefixed deployment must also serve metadata outside its mount.
+    #[cfg(feature = "control-plane")]
+    let app = if !base_path.is_empty() && state.config.has_method(BrowserAuthMethod::Oidc) {
+        let trailing_slash = if state.config.public_base_url.ends_with('/') {
+            "/"
+        } else {
+            ""
+        };
+        let path = format!("/.well-known/oauth-protected-resource{base_path}{trailing_slash}");
+        app.route(
+            &path,
+            get(crate::http::oauth::protected_resource_metadata).with_state(state.clone()),
+        )
+    } else {
+        app
+    };
     Ok(app
         // A `route_layer`, not a `layer`: only it runs after the router has
         // matched, which is the only place `MatchedPath` exists. The order
@@ -540,6 +557,56 @@ mod tests {
             StatusCode::NOT_FOUND,
             "a deployment with no OIDC authorization server publishes nothing to discover"
         );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn prefixed_resource_metadata_uses_the_standard_well_known_path() {
+        let mut config = crate::http::config::HttpConfig::default_for_test();
+        config.public_base_url = "http://localhost/memory".into();
+        config.base_path = "/memory".into();
+        let state = HttpStateTestBuilder::new()
+            .await
+            .with_config(config)
+            .build()
+            .await
+            .unwrap();
+        let mut router = build_router(state, None).unwrap();
+        let response = router
+            .call(request(
+                Method::GET,
+                "/.well-known/oauth-protected-resource/memory",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body: serde_json::Value = serde_json::from_str(&body_text(response).await).unwrap();
+        assert_eq!(body["resource"], "http://localhost/memory");
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn prefixed_resource_metadata_preserves_a_trailing_slash() {
+        let mut config = crate::http::config::HttpConfig::default_for_test();
+        config.public_base_url = "http://localhost/memory/".into();
+        config.base_path = "/memory".into();
+        let state = HttpStateTestBuilder::new()
+            .await
+            .with_config(config)
+            .build()
+            .await
+            .unwrap();
+        let mut router = build_router(state, None).unwrap();
+        let response = router
+            .call(request(
+                Method::GET,
+                "/.well-known/oauth-protected-resource/memory/",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body: serde_json::Value = serde_json::from_str(&body_text(response).await).unwrap();
+        assert_eq!(body["resource"], "http://localhost/memory/");
     }
 
     /// The mode disclosure is mounted in the supported control-plane profile
