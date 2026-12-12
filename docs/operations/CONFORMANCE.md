@@ -7,15 +7,22 @@ and the beta Skills extension. The table below is a test index, not proof of
 complete conformance. Optional client-side capabilities and unadvertised
 extensions are not server requirements.
 
-- No run of the [official MCP conformance suite](https://github.com/modelcontextprotocol/conformance)
-  against this server is recorded here. Some scenarios require named test
-  tools and other fixture behavior that the product does not expose; their
-  results cannot be interpreted as product conformance without adaptation.
+- Selected scenarios from the [official MCP conformance suite](https://github.com/modelcontextprotocol/conformance)
+  were run on 2026-12-12 against the test-fixtures HTTP server through a
+  loopback gateway that adds the test API key and forwards request headers and
+  bodies. This does not test authentication or the direct network path.
+  `tools-list` passed 4/4, `resources-list` 2/2 and
+  `sep-2164-resource-not-found` 4/4. `server-stateless` passed 24/28; its four
+  remaining checks reported that named diagnostic tools were absent. `caching`
+  passed 7/8; its remaining check calls `prompts/list`, which this server does
+  not advertise. `resources-templates-read` requires a specific test fixture
+  URI absent from this product. These are selected results, not a full suite
+  run or a conformance claim.
   On 2026-12-12, npm's default release `0.1.16` did not recognize
   `2026-07-28`; prerelease `0.2.0-alpha.12` could list its frozen requirements
   with `conformance list --requirements 2026-07-28`. Its server command did
   not offer an authorization-header option, whereas this server requires
-  credentials. Listing scenarios is not a conformance run. The upstream
+  credentials. The upstream
   [DNS-rebinding scenario](https://github.com/modelcontextprotocol/conformance/issues/535)
   also has a reported coverage gap: a combined Host/Origin rejection does not
   prove the required Origin check. The separate Origin tests below remain

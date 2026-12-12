@@ -109,7 +109,7 @@ fn json_rpc_error(code: i32, message: impl Into<String>) -> Response {
         .into_response()
 }
 
-fn header_mismatch(body: &Value, message: &'static str) -> Response {
+fn request_error(body: &Value, code: i32, message: &'static str) -> Response {
     let id = body
         .get("id")
         .filter(|id| id.is_string() || id.is_number())
@@ -118,7 +118,7 @@ fn header_mismatch(body: &Value, message: &'static str) -> Response {
     let body = serde_json::json!({
         "jsonrpc": "2.0",
         "id": id,
-        "error": {"code": -32020, "message": message}
+        "error": {"code": code, "message": message}
     });
     (
         StatusCode::BAD_REQUEST,
@@ -126,6 +126,10 @@ fn header_mismatch(body: &Value, message: &'static str) -> Response {
         body.to_string(),
     )
         .into_response()
+}
+
+fn header_mismatch(body: &Value, message: &'static str) -> Response {
+    request_error(body, -32020, message)
 }
 
 fn decode_mcp_name(value: &str) -> Option<String> {
@@ -641,6 +645,14 @@ pub async fn prevalidate_mcp(
             }
             if let Some(protocol_header) = protocol_header {
                 if !is_legacy_revision(protocol_header) {
+                    if rmcp::model::ProtocolVersion::KNOWN_VERSIONS
+                        .iter()
+                        .any(|version| {
+                            !version.has_initialize() && version.as_str() == protocol_header
+                        })
+                    {
+                        return request_error(&value, -32602, "missing required protocol metadata");
+                    }
                     return header_mismatch(&value, "HeaderMismatch: protocol version");
                 }
                 if declared.is_some_and(|declared| declared != protocol_header) {

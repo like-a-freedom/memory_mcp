@@ -26,6 +26,41 @@ fn conformance_tenant() -> TestTenant {
     TestTenant::new("conformance", BOOTSTRAP_KEY)
 }
 
+async fn modern_missing_metadata_returns_invalid_params(params: Value) {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/list")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(&json!({"jsonrpc":"2.0", "id":42, "method":"tools/list", "params":params}))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body = json_rpc_payload(&response.text().await.expect("body"));
+    assert_eq!(body["id"], 42, "{body}");
+    assert_eq!(body["error"]["code"], -32602, "{body}");
+}
+
+#[tokio::test]
+async fn modern_request_without_meta_returns_invalid_params() {
+    modern_missing_metadata_returns_invalid_params(json!({})).await;
+}
+
+#[tokio::test]
+async fn modern_request_without_meta_version_returns_invalid_params() {
+    modern_missing_metadata_returns_invalid_params(json!({"_meta": {
+        "io.modelcontextprotocol/clientCapabilities": {}
+    }}))
+    .await;
+}
+
 #[tokio::test]
 async fn modern_request_accepts_omitted_client_info() {
     let fixture =
@@ -2558,7 +2593,7 @@ async fn legacy_request_cannot_claim_a_modern_revision() {
     assert_eq!(resp.status(), 400);
     let text = resp.text().await.expect("body");
     assert!(
-        text.contains("HeaderMismatch") || text.contains("-32600"),
+        text.contains("-32602"),
         "a header-only modern claim on a legacy body must be rejected: {text}"
     );
 }
