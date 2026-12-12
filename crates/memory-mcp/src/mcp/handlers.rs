@@ -738,15 +738,16 @@ impl ServerHandler for MemoryMcp {
                 }
 
                 if request.name == "extract" && client_supports_tasks {
-                    let params: ExtractParams = serde_json::from_value(serde_json::Value::Object(
-                        request.arguments.clone().unwrap_or_default(),
-                    ))
-                    .map_err(|error| {
-                        ErrorData::invalid_params(
-                            format!("failed to deserialize parameters: {error}"),
-                            None,
-                        )
-                    })?;
+                    let params: ExtractParams = match serde_json::from_value(
+                        serde_json::Value::Object(request.arguments.clone().unwrap_or_default()),
+                    ) {
+                        Ok(params) => params,
+                        // Let the regular router report argument errors exactly as it
+                        // does for clients that do not advertise Tasks.
+                        Err(_) => {
+                            return self.tool_router.call(ToolCallContext::new(self, request, context)).await;
+                        }
+                    };
 
                     // Durable backend: enqueue via TaskStore and return a seed
                     // CreateTaskResult. The worker picks up the task asynchronously.

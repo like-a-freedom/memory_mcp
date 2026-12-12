@@ -321,6 +321,49 @@ fn modern_stdio_disabled_app_reports_tool_error() {
 }
 
 #[test]
+fn modern_stdio_malformed_tool_call_remains_a_protocol_error() {
+    let mut server = StdioServer::start();
+    let response = server.request(1, "tools/call", json!({
+        "name":"extract", "arguments":"not an object", "_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+        }
+    }));
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    server.close();
+}
+
+#[test]
+fn modern_stdio_invalid_extract_argument_matches_with_and_without_tasks() {
+    let mut server = StdioServer::start();
+    let mut meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name":"test", "version":"1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let direct = server.request(
+        1,
+        "tools/call",
+        json!({"name":"extract", "arguments":{"episode_id":5}, "_meta":meta}),
+    );
+    meta["io.modelcontextprotocol/clientCapabilities"] =
+        json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
+    let task_capable = server.request(
+        2,
+        "tools/call",
+        json!({"name":"extract", "arguments":{"episode_id":5}, "_meta":meta}),
+    );
+    assert_eq!(direct["result"]["isError"], true, "{direct}");
+    assert_eq!(task_capable["result"]["isError"], true, "{task_capable}");
+    assert_eq!(
+        task_capable["result"]["content"],
+        direct["result"]["content"]
+    );
+    server.close();
+}
+
+#[test]
 fn modern_stdio_extract_validation_is_a_tool_error() {
     let mut server = StdioServer::start();
     let response = server.request(

@@ -46,6 +46,37 @@ async fn unknown_app_is_returned_as_tool_error() {
 }
 
 #[tokio::test]
+async fn invalid_extract_argument_with_tasks_is_a_tool_error() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let mut meta = common::http_server::modern_meta();
+    meta["io.modelcontextprotocol/clientCapabilities"] =
+        json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/call")
+        .header("Mcp-Name", "extract")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"tools/call", "params":{
+                "name":"extract", "arguments":{"episode_id":5}, "_meta":meta
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 200);
+    let body = json_rpc_payload(&response.text().await.expect("body"));
+    assert_eq!(body["result"]["isError"], true, "{body}");
+}
+
+#[tokio::test]
 async fn extract_validation_is_returned_as_tool_error() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
