@@ -18,6 +18,12 @@ extensions are not server requirements.
   The custom-header scenario could not exercise its five checks because no
   tool advertises `x-mcp-header`; its wire-schema check passed. These runs use
   a gateway and do not test repeated raw headers or a direct TCP disconnect.
+  The `json-schema-2020-12` scenario requires a named demonstration tool and
+  therefore could not assess the product's schemas. Separately, Ajv 2020
+  compiled the actual input and output schemas of all eight tools returned by
+  `tools/list`. Unknown formats, including `date-time` and integer formats,
+  were ignored; this checks schema compilation, not response values or format
+  validation.
   `server-stateless` passed 24/28; its four
   remaining checks reported that named diagnostic tools were absent. `caching`
   passed 7/8; its remaining check calls `prompts/list`, which this server does
