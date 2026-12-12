@@ -54,8 +54,9 @@ extensions are not server requirements.
   the outbox enabled and checks that no extra event is published.
 - Tool calls share a fixed 1,000-per-minute limit within each server runtime;
   transport tests verify the limit across handler clones, the protocol error
-  for unknown tools at the limit, and recovery after the window expires. HTTP tenant
-  runtimes have separate limits. This is process-local, not a distributed
+  for unknown tools at the limit, and recovery after the window expires. A real
+  HTTP test exhausts one OAuth tenant's limit and verifies another tenant's
+  API-key request remains available. This is process-local, not a distributed
   quota across replicas or runtime eviction.
 - Missing resources include the requested URI and return `-32002` to legacy
   clients and `-32602` to modern clients. Stdio and HTTP tests cover both

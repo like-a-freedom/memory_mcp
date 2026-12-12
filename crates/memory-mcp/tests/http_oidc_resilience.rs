@@ -86,6 +86,87 @@ async fn oidc_recovers_without_auth_demand() {
 async fn bearer(s: &HttpServerFixture, token: &str) -> reqwest::Response {
     http().post(format!("{}/mcp",s.base_url)).header("host","localhost").bearer_auth(token).header("accept","application/json, text/event-stream").header("content-type","application/json").header("mcp-protocol-version","2026-07-28").header("mcp-method","initialize").header("mcp-name", "").json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"oidc","version":"1"},"_meta":common::http_server::modern_meta()}})).send().await.expect("bearer request")
 }
+
+#[tokio::test]
+async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
+    let mut p = OidcProviderFixture::start().await;
+    let s = HttpServerFixture::spawn(
+        config(&p, "oidc").with_env("MEMORY_MCP_HTTP_SIGNUP_MODE", "open"),
+    )
+    .await;
+    p.next_request(ProviderRoute::Jwks).await;
+    let authorize = get(&s, "/auth/oidc/authorize").await;
+    assert_eq!(authorize.status(), StatusCode::SEE_OTHER);
+    let url = reqwest::Url::parse(authorize.headers()["location"].to_str().unwrap()).unwrap();
+    let params: std::collections::HashMap<String, String> =
+        url.query_pairs().into_owned().collect();
+    let id_token = oidc_provider::sign(
+        &serde_json::json!({"sub":"rate-limit-user","iss":p.issuer(),"aud":"memory-mcp","exp":4102444800u64,"nonce":params["nonce"]}),
+        "key-1",
+    );
+    p.set_reply(
+        ProviderRoute::Token,
+        ProviderReply::json(serde_json::json!({"id_token":id_token})),
+    );
+    let callback = get(
+        &s,
+        &format!(
+            "/auth/oidc/callback?code=fixture-code&state={}",
+            params["state"]
+        ),
+    )
+    .await;
+    assert_eq!(callback.status(), StatusCode::SEE_OTHER);
+    let access = oidc_provider::sign(
+        &serde_json::json!({"sub":"rate-limit-user","iss":p.issuer(),"aud":"http://localhost","scope":"memory:read memory:write","exp":4102444800u64}),
+        "key-1",
+    );
+    tokio::time::timeout(Duration::from_secs(15), async {
+        loop {
+            let response = bearer(&s, &access).await;
+            if response.status() == StatusCode::OK {
+                break;
+            }
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("tenant ready");
+    let call = || {
+        mcp_call(
+            s.client(),
+            &s.base_url,
+            &access,
+            "tools/call",
+            serde_json::json!({"name":"extract","arguments":{}}),
+        )
+    };
+    let limited = tokio::time::timeout(Duration::from_secs(45), async {
+        for _ in 0..1000 {
+            let response = call().await;
+            assert_eq!(response["http_status"], 200, "{response}");
+            assert_eq!(response["payload"]["result"]["isError"], true, "{response}");
+            assert!(response.to_string().contains("episode_id"), "{response}");
+        }
+        call().await
+    })
+    .await
+    .expect("calls complete within the rate limit window");
+    assert_eq!(limited["payload"]["result"]["isError"], true, "{limited}");
+    assert!(limited.to_string().contains("rate limit"), "{limited}");
+    let other = mcp_call(
+        s.client(),
+        &s.base_url,
+        "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_conformancesuite0123456789abcdef",
+        "tools/call",
+        serde_json::json!({"name":"extract","arguments":{}}),
+    )
+    .await;
+    assert_eq!(other["http_status"], 200, "{other}");
+    assert_eq!(other["payload"]["result"]["isError"], true, "{other}");
+    assert!(other.to_string().contains("episode_id"), "{other}");
+}
 #[tokio::test]
 async fn unknown_key_with_failed_refresh_returns_503() {
     let mut p = OidcProviderFixture::start().await;
