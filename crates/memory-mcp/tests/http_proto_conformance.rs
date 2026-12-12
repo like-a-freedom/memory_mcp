@@ -1073,6 +1073,27 @@ async fn subscription_delivers_only_requested_session_invalidation() {
     let result = &opened["result"]["structuredContent"]["result"];
     let uri = result["resource_uri"].as_str().expect("resource URI");
     let session_id = result["session_id"].as_str().expect("session ID");
+    let resource = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "resources/read")
+        .header("Mcp-Name", uri)
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":5, "method":"resources/read", "params":{
+                "uri":uri, "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("read app session");
+    assert_eq!(resource.status(), 200);
+    let resource = json_rpc_payload(&resource.text().await.expect("resource response"));
+    assert_eq!(resource["result"]["ttlMs"], 0, "{resource}");
+    assert_eq!(resource["result"]["cacheScope"], "private", "{resource}");
     let other = call_tool(
         3,
         "open_app",
