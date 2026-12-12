@@ -669,7 +669,11 @@ async fn durable_extract_uses_the_configured_anno_input_limit()
     .await?;
 
     let task = h.store.load(&task_id).await?.expect("task row remains");
-    assert_eq!(task.state, TaskState::Failed);
+    assert_eq!(task.state, TaskState::Completed);
+    assert_eq!(
+        task.result.expect("tool error")["mcp_tool_error_v1"]["code"],
+        -32602
+    );
     for table in ["fact", "entity", "edge", "entity_extraction_projection"] {
         assert!(
             h.client
@@ -680,6 +684,150 @@ async fn durable_extract_uses_the_configured_anno_input_limit()
         );
     }
     Ok(())
+}
+
+#[tokio::test]
+async fn validation_failure_completes_the_task_with_a_tool_error() {
+    let h = harness().await;
+    let task_id = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "invalid-extract",
+            episode_params("episode:missing"),
+        )
+        .await
+        .expect("enqueue");
+    let extractor = Arc::new(|_params| {
+        Box::pin(async { Err(MemoryError::Validation("invalid input".into())) })
+            as memory_mcp::http::tasks::scheduler::ExtractorFuture
+    });
+    execute_one_task_for_test(
+        &h.store,
+        h.client.clone(),
+        &h.namespace,
+        no_faults(),
+        extractor,
+    )
+    .await
+    .expect("execute");
+    let task = h.store.load(&task_id).await.expect("load").expect("task");
+    assert_eq!(task.state, TaskState::Completed);
+    assert_eq!(
+        task.result.expect("result")["mcp_tool_error_v1"]["code"],
+        -32602
+    );
+}
+
+#[tokio::test]
+async fn completed_tool_error_can_be_retried_without_losing_the_original() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply unique fingerprint index");
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "retry-tool-error",
+            episode_params("episode:missing"),
+        )
+        .await
+        .expect("enqueue");
+    let extractor = Arc::new(|_params| {
+        Box::pin(async { Err(MemoryError::Transient("try again".into())) })
+            as memory_mcp::http::tasks::scheduler::ExtractorFuture
+    });
+    execute_one_task_for_test(
+        &h.store,
+        h.client.clone(),
+        &h.namespace,
+        no_faults(),
+        extractor,
+    )
+    .await
+    .expect("execute");
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "retry-tool-error",
+            episode_params("episode:missing"),
+        )
+        .await
+        .expect("retry");
+    assert_ne!(first, second);
+    let original = h.store.load(&first).await.expect("load").expect("original");
+    assert_eq!(original.state, TaskState::Completed);
+    assert!(original.result.expect("result")["mcp_tool_error_v1"].is_object());
+}
+
+#[tokio::test]
+async fn tool_error_artifact_recovers_after_interrupted_completion() {
+    use memory_mcp::platform::fault_injection::{FailOnceAt, FaultPoint};
+    let h = harness().await;
+    let task_id = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "invalid-recovery",
+            episode_params("episode:missing"),
+        )
+        .await
+        .expect("enqueue");
+    let extractor = Arc::new(|_params| {
+        Box::pin(async { Err(MemoryError::Validation("invalid input".into())) })
+            as memory_mcp::http::tasks::scheduler::ExtractorFuture
+    });
+    let fault = Arc::new(FailOnceAt::new(FaultPoint::TaskArtifactCommitted));
+    assert!(
+        execute_one_task_for_test(&h.store, h.client.clone(), &h.namespace, fault, extractor)
+            .await
+            .is_err()
+    );
+    assert_eq!(h.store.reconcile_artifacts().await.expect("reconcile"), 1);
+    let task = h.store.load(&task_id).await.expect("load").expect("task");
+    assert_eq!(task.state, TaskState::Completed);
+    assert_eq!(
+        task.result.expect("result")["mcp_tool_error_v1"]["code"],
+        -32602
+    );
+}
+
+#[tokio::test]
+async fn successful_artifact_recovers_the_full_response_after_interrupted_completion() {
+    use memory_mcp::platform::fault_injection::{FailOnceAt, FaultPoint};
+    let h = harness().await;
+    let task_id = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "success-recovery",
+            episode_params("episode:abc"),
+        )
+        .await
+        .expect("enqueue");
+    let response = serde_json::json!({"status":"success", "result":{"episode_id":"episode:abc", "facts":[]}, "guidance":"preserved"});
+    let expected = response.clone();
+    let extractor = Arc::new(move |_params| {
+        let response = response.clone();
+        Box::pin(async move { Ok(response) }) as memory_mcp::http::tasks::scheduler::ExtractorFuture
+    });
+    let fault = Arc::new(FailOnceAt::new(FaultPoint::TaskArtifactCommitted));
+    assert!(
+        execute_one_task_for_test(&h.store, h.client.clone(), &h.namespace, fault, extractor)
+            .await
+            .is_err()
+    );
+    assert_eq!(h.store.reconcile_artifacts().await.expect("reconcile"), 1);
+    let task = h.store.load(&task_id).await.expect("load").expect("task");
+    assert_eq!(task.state, TaskState::Completed);
+    assert_eq!(task.result, Some(expected));
 }
 
 #[tokio::test]
@@ -718,7 +866,7 @@ async fn failed_extraction_preserves_the_protocol_error() {
         .await
         .expect("enqueue");
     let extractor: memory_mcp::http::tasks::scheduler::ExtractorFn =
-        Arc::new(|_| Box::pin(async { Err(MemoryError::NotFound("episode:missing".into())) }));
+        Arc::new(|_| Box::pin(async { Err(MemoryError::Storage("unavailable".into())) }));
     execute_one_task_for_test(
         &h.store,
         h.client.clone(),
@@ -729,7 +877,7 @@ async fn failed_extraction_preserves_the_protocol_error() {
     .await
     .expect("the tick itself succeeds");
     let task = h.store.load(&task_id).await.expect("load").expect("task");
-    let expected = memory_mcp::mcp::mcp_error(MemoryError::NotFound("episode:missing".into()));
+    let expected = memory_mcp::mcp::mcp_error(MemoryError::Storage("unavailable".into()));
     assert_eq!(task.state, TaskState::Failed);
     assert_eq!(task.error, Some(serde_json::to_value(expected).unwrap()));
 }

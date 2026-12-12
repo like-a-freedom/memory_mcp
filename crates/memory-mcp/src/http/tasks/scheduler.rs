@@ -370,22 +370,23 @@ async fn execute_extract_task(
     // after this point — the artifact commit boundary, the fault points, the
     // fenced terminal write — is shared, which is the whole reason the seam is
     // an argument rather than a second copy of the function.
-    let extraction: Result<serde_json::Value, rmcp::ErrorData> = async {
+    let extraction: Result<serde_json::Value, crate::mcp::ToolFailure> = async {
         let params: crate::tools::params::ExtractParams =
             serde_json::from_value(record.params.clone()).map_err(|error| {
-                rmcp::ErrorData::internal_error(
+                crate::mcp::ToolFailure::Protocol(rmcp::ErrorData::internal_error(
                     format!("invalid durable extract parameters: {error}"),
                     None,
-                )
+                ))
             })?;
         match execution.extractor {
-            Some(stub) => stub(params).await.map_err(crate::mcp::mcp_error),
+            Some(stub) => stub(params).await.map_err(crate::mcp::ToolFailure::from),
             None => {
                 let entity_extractor = match execution.entity_extractor {
                     Some(extractor) => extractor,
                     None => Arc::new(
-                        crate::knowledge::entity_extraction::AnnoEntityExtractor::new()
-                            .map_err(crate::mcp::mcp_error)?,
+                        crate::knowledge::entity_extraction::AnnoEntityExtractor::new().map_err(
+                            |error| crate::mcp::ToolFailure::Protocol(crate::mcp::mcp_error(error)),
+                        )?,
                     )
                         as Arc<dyn crate::knowledge::entity_extraction::EntityExtractor>,
                 };
@@ -405,23 +406,35 @@ async fn execute_extract_task(
                         entity_extractor,
                         execution.cache_limits,
                     )
-                    .map_err(crate::mcp::mcp_error)?
+                    .map_err(|error| {
+                        crate::mcp::ToolFailure::Protocol(crate::mcp::mcp_error(error))
+                    })?
                     .with_http_outbox();
                 crate::tools::extract(&service, params)
                     .await
-                    .map_err(crate::mcp::mcp_error)
+                    .map_err(crate::mcp::ToolFailure::from)
                     .and_then(|result| {
                         serde_json::to_value(result).map_err(|error| {
-                            rmcp::ErrorData::internal_error(
+                            crate::mcp::ToolFailure::Protocol(rmcp::ErrorData::internal_error(
                                 format!("serialize extract result: {error}"),
                                 None,
-                            )
+                            ))
                         })
                     })
             }
         }
     }
     .await;
+    let extraction = match extraction {
+        Ok(value) => Ok(value),
+        Err(crate::mcp::ToolFailure::Execution(error)) => {
+            Ok(serde_json::to_value(crate::mcp::DurableToolError {
+                mcp_tool_error_v1: error,
+            })
+            .map_err(|error| MemoryError::Storage(format!("serialize tool error: {error}")))?)
+        }
+        Err(crate::mcp::ToolFailure::Protocol(error)) => Err(error),
+    };
     match extraction {
         Ok(value) => {
             // The artifact is the durable commit boundary. Once it exists, a

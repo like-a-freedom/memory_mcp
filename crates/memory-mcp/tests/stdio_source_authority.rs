@@ -321,6 +321,53 @@ fn modern_stdio_disabled_app_reports_tool_error() {
 }
 
 #[test]
+fn modern_stdio_extract_validation_is_a_tool_error() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        1,
+        "tools/call",
+        json!({
+            "name": "extract", "arguments": {}, "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name":"test", "version":"1"},
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }),
+    );
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    server.close();
+}
+
+#[test]
+fn modern_stdio_extract_task_validation_completes_with_tool_error() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name":"test", "version":"1"},
+        "io.modelcontextprotocol/clientCapabilities": {"extensions":{"io.modelcontextprotocol/tasks":{}}}
+    });
+    let started = server.request(
+        1,
+        "tools/call",
+        json!({"name":"extract", "arguments":{}, "_meta":meta}),
+    );
+    let task_id = started["result"]["taskId"].as_str().expect("task id");
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    loop {
+        let response = server.request(2, "tasks/get", json!({"taskId":task_id, "_meta":meta}));
+        match response["result"]["status"].as_str() {
+            Some("completed") => {
+                assert_eq!(response["result"]["result"]["isError"], true, "{response}");
+                break;
+            }
+            Some("working") if std::time::Instant::now() < deadline => std::thread::yield_now(),
+            _ => panic!("unexpected task state: {response}"),
+        }
+    }
+    server.close();
+}
+
+#[test]
 fn modern_stdio_tool_validation_error_is_a_tool_result() {
     let mut server = StdioServer::start();
     let meta = json!({

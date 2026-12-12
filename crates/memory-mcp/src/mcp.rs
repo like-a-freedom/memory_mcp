@@ -26,4 +26,7 @@ pub(crate) mod response;
 pub(crate) mod session;
 mod skills;
 
+#[cfg(feature = "streamable-http")]
+pub(crate) use error::DurableToolError;
+pub(crate) use error::execution_error_result;
 pub use error::{ToolFailure, mcp_error};

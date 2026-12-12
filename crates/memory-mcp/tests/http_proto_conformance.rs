@@ -46,6 +46,23 @@ async fn unknown_app_is_returned_as_tool_error() {
 }
 
 #[tokio::test]
+async fn extract_validation_is_returned_as_tool_error() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = common::http_server::mcp_call(
+        fixture.client(),
+        &fixture.base_url,
+        BOOTSTRAP_KEY,
+        "tools/call",
+        json!({"name":"extract", "arguments":{}}),
+    )
+    .await;
+    assert_eq!(response["http_status"], 200, "{response}");
+    assert_eq!(response["payload"]["result"]["isError"], true, "{response}");
+}
+
+#[tokio::test]
 async fn tool_validation_error_is_returned_to_the_model() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

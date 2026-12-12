@@ -31,9 +31,11 @@ use std::time::Instant;
 #[cfg(feature = "streamable-http")]
 use std::time::{Duration, Instant};
 
+use super::error::ToolFailure;
 #[cfg(feature = "mcp-apps")]
 use super::error::error_data_log_level;
-use super::error::{ToolFailure, mcp_error};
+#[cfg(feature = "mcp-apps")]
+use super::error::mcp_error;
 use super::params::*;
 use super::response::{AppCommandResult, OpenAppResult, ToolResponse};
 use super::session;
@@ -677,10 +679,10 @@ async fn close_subscription(context: &rmcp::service::SubscriptionContext) -> Res
 async fn extract_response(
     service: Arc<MemoryService>,
     params: ExtractParams,
-) -> Result<ToolResponse<ExtractResult>, ErrorData> {
+) -> Result<ToolResponse<ExtractResult>, ToolFailure> {
     crate::tools::extract(service.as_ref(), params)
         .await
-        .map_err(mcp_error)
+        .map_err(ToolFailure::from)
 }
 
 #[tool_handler(router = self.tool_router)]
@@ -796,7 +798,11 @@ impl ServerHandler for MemoryMcp {
                         tokio::select! {
                             _ = ctx.cancelled() => Err(TaskExit::Cancelled),
                             result = extract_response(service, params) => {
-                                let response = result.map_err(TaskExit::Error)?;
+                                let response = match result {
+                                    Ok(response) => response,
+                                    Err(ToolFailure::Execution(error)) => return Ok(crate::mcp::execution_error_result(error)),
+                                    Err(ToolFailure::Protocol(error)) => return Err(TaskExit::Error(error)),
+                                };
                                 let structured = serde_json::to_value(response).map_err(|error| {
                                     TaskExit::Error(ErrorData::internal_error(
                                         format!("failed to serialize extract task result: {error}"),
@@ -866,8 +872,19 @@ impl ServerHandler for MemoryMcp {
                             let result = record.result.ok_or_else(|| {
                                 ErrorData::internal_error("completed task has no result", None)
                             })?;
-                            let result = serde_json::to_value(CallToolResult::structured(result))
-                                .map_err(|error| {
+                            let result = if result.get("mcp_tool_error_v1").is_some() {
+                                let error: crate::mcp::DurableToolError =
+                                    serde_json::from_value(result).map_err(|error| {
+                                        ErrorData::internal_error(
+                                            format!("invalid durable tool error: {error}"),
+                                            None,
+                                        )
+                                    })?;
+                                crate::mcp::execution_error_result(error.mcp_tool_error_v1)
+                            } else {
+                                CallToolResult::structured(result)
+                            };
+                            let result = serde_json::to_value(result).map_err(|error| {
                                 ErrorData::internal_error(
                                     format!("failed to serialize task result: {error}"),
                                     None,
@@ -1180,7 +1197,7 @@ impl MemoryMcp {
     pub async fn extract(
         &self,
         params: Parameters<ExtractParams>,
-    ) -> Result<Json<ToolResponse<ExtractResult>>, ErrorData> {
+    ) -> Result<Json<ToolResponse<ExtractResult>>, ToolFailure> {
         #[cfg(feature = "streamable-http")]
         let _permit =
             match self.extraction_semaphore.as_ref() {
@@ -1557,6 +1574,29 @@ mod tests {
 
     #[cfg(feature = "streamable-http")]
     struct FailedTaskFixture;
+
+    #[cfg(feature = "streamable-http")]
+    struct ToolErrorTaskFixture;
+
+    #[cfg(feature = "streamable-http")]
+    #[async_trait::async_trait]
+    impl crate::provisioning::api::DurableTaskPort for ToolErrorTaskFixture {
+        async fn enqueue(&self, _: String, _: Value) -> Result<String, crate::error::MemoryError> {
+            Ok("task-1".into())
+        }
+        async fn load(
+            &self,
+            id: &str,
+        ) -> Result<Option<crate::provisioning::api::TaskView>, crate::error::MemoryError> {
+            Ok(CompletedTaskFixture.load(id).await?.map(|mut task| {
+                task.result = Some(json!({"mcp_tool_error_v1":{"code":-32602,"message":"invalid input","data":{"guidance":"correct it"}}}));
+                task
+            }))
+        }
+        async fn set_cancellation_intent(&self, _: &str) -> Result<(), crate::error::MemoryError> {
+            Ok(())
+        }
+    }
 
     #[cfg(feature = "streamable-http")]
     #[async_trait::async_trait]
@@ -1973,6 +2013,50 @@ mod tests {
         assert_eq!(
             response["result"]["lastUpdatedAt"],
             "2026-01-02T00:00:00+00:00"
+        );
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn durable_completed_task_exposes_stored_tool_error() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp()
+            .await
+            .with_durable_tasks(Arc::new(ToolErrorTaskFixture));
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tasks/get", "params":{
+            "taskId":"task-1", "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["status"], "completed", "{response}");
+        assert_eq!(response["result"]["result"]["isError"], true, "{response}");
+        assert!(
+            response["result"]["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("correct it")
         );
         drop(writer);
         task.abort();

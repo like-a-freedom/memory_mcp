@@ -54,21 +54,24 @@ impl From<ErrorData> for ToolFailure {
 impl rmcp::handler::server::tool::IntoCallToolResult for ToolFailure {
     fn into_call_tool_result(self) -> Result<rmcp::model::CallToolResponse, ErrorData> {
         match self {
-            Self::Execution(error) => {
-                Ok(
-                    rmcp::model::CallToolResult::error(vec![rmcp::model::ContentBlock::text(
-                        serde_json::json!({
-                            "message": error.message,
-                            "data": error.data,
-                        })
-                        .to_string(),
-                    )])
-                    .into(),
-                )
-            }
+            Self::Execution(error) => Ok(execution_error_result(error).into()),
             Self::Protocol(error) => Err(error),
         }
     }
+}
+
+pub(crate) fn execution_error_result(error: ErrorData) -> rmcp::model::CallToolResult {
+    rmcp::model::CallToolResult::error(vec![rmcp::model::ContentBlock::text(
+        serde_json::json!({"message": error.message, "data": error.data}).to_string(),
+    )])
+}
+
+/// Distinguishes new durable tool errors from legacy successful tool responses.
+#[cfg(feature = "streamable-http")]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DurableToolError {
+    pub(crate) mcp_tool_error_v1: ErrorData,
 }
 
 // ---------------------------------------------------------------------------
