@@ -758,6 +758,32 @@ async fn encoded_mcp_name_reaches_resource_handler() {
 }
 
 #[tokio::test]
+async fn unknown_skill_returns_invalid_params_over_http() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "skills/get")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"skills/get", "params":{
+                "uri":"skill://missing/SKILL.md", "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("skills/get request");
+    let body = json_rpc_payload(&response.text().await.expect("response body"));
+    assert_eq!(body["id"], 42, "{body}");
+    assert_eq!(body["error"]["code"], -32602, "{body}");
+}
+
+#[tokio::test]
 async fn skills_are_discovered_and_read_over_http() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

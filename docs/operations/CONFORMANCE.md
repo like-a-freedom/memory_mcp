@@ -63,7 +63,8 @@ extensions are not server requirements.
   are checked against embedded content in the skill module. A modern stdio
   process test also reads every file in every advertised manifest and verifies
   its size and digest. The extension is beta and directory reading is not
-  advertised.
+  advertised. An HTTP test verifies that `skills/get` rejects an unknown
+  skill URI with `-32602`.
 - A modern stdio subprocess is checked without a handshake for discovery,
   skill listing, resource reads, per-request version and metadata validation
   after an initial request, and opening and cancelling an empty subscription. A
