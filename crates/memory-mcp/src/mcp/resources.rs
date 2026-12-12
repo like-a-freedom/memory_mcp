@@ -64,7 +64,7 @@ pub(crate) fn app_resource_templates() -> Vec<ResourceTemplate> {
                 .with_description(format!(
                     "{description} Open a session with `open_app`, then read the concrete session URI or use this template for discovery."
                 ))
-                .with_mime_type("text/html;profile=mcp-app")
+                .with_mime_type("text/html")
             })
             .collect()
     }
@@ -153,7 +153,9 @@ pub(crate) fn app_root_payload(app: &str) -> Option<serde_json::Value> {
 
 pub(crate) fn app_session_html_document(app: &str, payload: &serde_json::Value) -> String {
     let title = format!("Memory App: {app}");
-    let json_payload = serde_json::to_string_pretty(payload).unwrap_or_else(|_| "{}".to_string());
+    let json_payload = serde_json::to_string_pretty(payload)
+        .unwrap_or_else(|_| "{}".to_string())
+        .replace('<', "\\u003c");
 
     format!(
         r#"<!DOCTYPE html>
@@ -173,9 +175,9 @@ pub(crate) fn app_session_html_document(app: &str, payload: &serde_json::Value) 
     </head>
     <body>
         <main>
-            <span class="badge">MCP App</span>
+            <span class="badge">Memory session</span>
             <h1>{title}</h1>
-            <p>This is the session resource for the {app} app. Compliant hosts render this HTML inline.</p>
+            <p>This is the session resource for the {app} app.</p>
             <script type="application/json" id="app-data">{json_payload}</script>
             <pre id="app-preview"></pre>
             <script>
@@ -244,7 +246,7 @@ mod tests {
         assert!(
             mime_types
                 .iter()
-                .all(|mime_type| *mime_type == Some("text/html;profile=mcp-app"))
+                .all(|mime_type| *mime_type == Some("text/html"))
         );
     }
 

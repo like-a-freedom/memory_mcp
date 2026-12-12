@@ -506,8 +506,7 @@ impl MemoryMcp {
                 let body = app_session_html_document(&app, &payload);
 
                 return Ok(ReadResourceResult::new(vec![
-                    ResourceContents::text(body, request.uri)
-                        .with_mime_type("text/html;profile=mcp-app"),
+                    ResourceContents::text(body, request.uri).with_mime_type("text/html"),
                 ]));
             }
 

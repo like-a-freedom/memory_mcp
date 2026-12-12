@@ -2344,6 +2344,8 @@ The public MCP surface is eight tools.
 
 When the MCP host supports resources, the server also exposes app discovery and session resources such as `ui://memory/apps` and `ui://memory/app/{app}/{session_id}` for inspector, diff, ingestion review, lifecycle, and graph views.
 
+These session resources are HTML snapshots, not MCP Apps extension UIs: they do not implement host initialization or interactive host integration. Use `app_command` to operate a session.
+
 ### `explain` multi-source provenance
 
 The `explain()` operation returns complete provenance lineage for each fact:

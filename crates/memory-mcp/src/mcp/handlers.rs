@@ -1837,7 +1837,9 @@ mod tests {
                 target_id: None,
                 from_entity_id: None,
                 to_entity_id: None,
-                source_text: Some("Review this ingestion draft".to_string()),
+                source_text: Some(
+                    "Review this ingestion draft </script><script>alert(1)</script>".to_string(),
+                ),
                 draft_episode_id: None,
                 as_of: None,
                 as_of_left: None,
@@ -1866,9 +1868,11 @@ mod tests {
             ResourceContents::TextResourceContents {
                 mime_type, text, ..
             } => {
-                assert_eq!(mime_type.as_deref(), Some("text/html;profile=mcp-app"));
+                assert_eq!(mime_type.as_deref(), Some("text/html"));
                 assert!(text.contains("<script type=\"application/json\" id=\"app-data\">"));
                 assert!(text.contains("Review this ingestion draft"));
+                assert!(!text.contains("</script><script>alert(1)</script>"));
+                assert!(text.contains("\\u003c/script>\\u003cscript>alert(1)"));
             }
             other => panic!("expected text resource, got {other:?}"),
         }
