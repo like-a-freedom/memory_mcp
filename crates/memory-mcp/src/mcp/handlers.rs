@@ -898,30 +898,32 @@ impl ServerHandler for MemoryMcp {
             .await
     }
 
-    #[cfg(feature = "streamable-http")]
     fn accepted_subscription_filter(
         &self,
         requested: &rmcp::model::SubscriptionFilter,
     ) -> Option<rmcp::model::SubscriptionFilter> {
-        accepted_subscription_filter(
-            self.subscription_store.is_some(),
-            self.tenant_id.as_deref(),
-            requested,
-        )
+        #[cfg(feature = "streamable-http")]
+        if self.subscription_store.is_some() {
+            return accepted_subscription_filter(true, self.tenant_id.as_deref(), requested);
+        }
+        let _ = requested;
+        Some(rmcp::model::SubscriptionFilter::default())
     }
 
-    #[cfg(feature = "streamable-http")]
-    fn listen(
+    async fn listen(
         &self,
         context: rmcp::service::SubscriptionContext,
-    ) -> impl std::future::Future<Output = Result<(), rmcp::ErrorData>>
-    + rmcp::service::MaybeSendFuture
-    + '_ {
-        let deps = SubscriptionStreamDeps::from_memory_mcp(
-            self,
-            tokio_util::sync::CancellationToken::new(),
-        );
-        async move { listen_to_subscriptions(deps, context).await }
+    ) -> Result<(), rmcp::ErrorData> {
+        #[cfg(feature = "streamable-http")]
+        if self.subscription_store.is_some() {
+            let deps = SubscriptionStreamDeps::from_memory_mcp(
+                self,
+                tokio_util::sync::CancellationToken::new(),
+            );
+            return listen_to_subscriptions(deps, context).await;
+        }
+        context.cancelled().await;
+        Ok(())
     }
 }
 
@@ -1328,6 +1330,69 @@ mod tests {
         let second = durable_task_fingerprint("extract", &json!({"episode_id": "ep_b"}));
         assert_ne!(first, second);
         assert!(first.starts_with("extract:"));
+    }
+
+    #[tokio::test]
+    async fn modern_stdio_can_open_and_cancel_an_empty_subscription() {
+        use rmcp::ServiceExt;
+        use std::time::Duration;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let server = create_test_mcp().await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { server.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
+            "notifications":{"toolsListChanged":true}, "_meta": {
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(
+            response["method"], "notifications/subscriptions/acknowledged",
+            "{response}"
+        );
+        assert_eq!(response["params"]["notifications"], json!({}));
+        assert_eq!(
+            response["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+            7
+        );
+        let cancel =
+            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}});
+        writer
+            .write_all(format!("{cancel}\n").as_bytes())
+            .await
+            .unwrap();
+        let discovery = json!({"jsonrpc":"2.0", "id":8, "method":"server/discover", "params":{"_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{}
+        }}});
+        writer
+            .write_all(format!("{discovery}\n").as_bytes())
+            .await
+            .unwrap();
+        line.clear();
+        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["id"], 8, "{response}");
+        assert_eq!(response["result"]["resultType"], "complete", "{response}");
+        drop(writer);
+        task.abort();
     }
 
     #[test]

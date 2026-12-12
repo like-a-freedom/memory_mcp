@@ -398,3 +398,39 @@ fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
             .join("\n")
     );
 }
+
+#[test]
+fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let listen = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
+        "_meta":meta, "notifications":{"toolsListChanged":true}
+    }});
+    writeln!(server.stdin, "{listen}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .expect("subscription acknowledgement");
+    let message: Value = serde_json::from_str(&frame).unwrap();
+    assert_eq!(
+        message["method"], "notifications/subscriptions/acknowledged",
+        "{message}"
+    );
+    assert_eq!(message["params"]["notifications"], json!({}));
+    assert_eq!(
+        message["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        7
+    );
+    let cancel =
+        json!({"jsonrpc":"2.0", "method":"notifications/cancelled", "params":{"requestId":7}});
+    writeln!(server.stdin, "{cancel}").unwrap();
+    server.stdin.flush().unwrap();
+    let discovery = server.request(8, "server/discover", json!({"_meta":meta}));
+    assert_eq!(discovery["result"]["resultType"], "complete", "{discovery}");
+    server.close();
+}
