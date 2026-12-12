@@ -534,36 +534,55 @@ async fn listen_to_subscriptions(
     deps: SubscriptionStreamDeps,
     context: rmcp::service::SubscriptionContext,
 ) -> Result<(), ErrorData> {
-    let Some(store) = deps.store else {
+    let result = tokio::select! {
+        _ = context.cancelled() => return Ok(()),
+        _ = deps.shutdown.cancelled() => Ok(()),
+        result = run_subscription(&deps, &context) => result,
+    };
+    if !context.request_context().ct.is_cancelled() {
+        let close_result = close_subscription(&context).await;
+        if result.is_ok() {
+            close_result?;
+        }
+    }
+    result
+}
+
+#[cfg(feature = "streamable-http")]
+async fn run_subscription(
+    deps: &SubscriptionStreamDeps,
+    context: &rmcp::service::SubscriptionContext,
+) -> Result<(), ErrorData> {
+    let Some(store) = &deps.store else {
         return Err(ErrorData::method_not_found::<
             rmcp::model::SubscriptionsListenRequestMethod,
         >());
     };
-    let Some(principal) = deps.principal else {
+    let Some(principal) = &deps.principal else {
         return Err(ErrorData::internal_error(
             "subscription principal missing",
             None,
         ));
     };
-    let Some(authenticator) = deps.authenticator else {
+    let Some(authenticator) = &deps.authenticator else {
         return Err(ErrorData::internal_error(
             "subscription authenticator missing",
             None,
         ));
     };
-    let Some(tenant_id) = deps.tenant_id else {
+    let Some(tenant_id) = &deps.tenant_id else {
         return Err(ErrorData::internal_error(
             "subscription tenant binding missing",
             None,
         ));
     };
     let filter = crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(
-        tenant_id,
+        tenant_id.clone(),
         context.accepted(),
     )
     .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
 
-    ensure_subscription_authorization(&authenticator, &principal).await?;
+    ensure_subscription_authorization(authenticator, principal).await?;
     store
         .validate_filter(&filter)
         .await
@@ -586,7 +605,7 @@ async fn listen_to_subscriptions(
             _ = deps.shutdown.cancelled() => return Ok(()),
             _ = poll_tick.tick() => {
                 if last_auth_check.elapsed() >= deps.auth_recheck {
-                    ensure_subscription_authorization(&authenticator, &principal).await?;
+                    ensure_subscription_authorization(authenticator, principal).await?;
                     last_auth_check = Instant::now();
                 }
                 if filter.resource_subscriptions().is_empty() {
@@ -613,7 +632,7 @@ async fn listen_to_subscriptions(
                 }
                 while let Some(event) = queue.pop_front() {
                     if last_auth_check.elapsed() >= deps.auth_recheck {
-                        ensure_subscription_authorization(&authenticator, &principal).await?;
+                        ensure_subscription_authorization(authenticator, principal).await?;
                         last_auth_check = Instant::now();
                     }
                     tokio::select! {
@@ -633,6 +652,26 @@ async fn listen_to_subscriptions(
             }
         }
     }
+}
+
+#[cfg(feature = "streamable-http")]
+async fn close_subscription(context: &rmcp::service::SubscriptionContext) -> Result<(), ErrorData> {
+    let request = context.request_context();
+    let mut params = rmcp::model::CancelledNotificationParam::new(
+        Some(request.id.clone()),
+        Some("subscription closed by server".to_owned()),
+    );
+    let mut meta = rmcp::model::NotificationMetaObject::new();
+    meta.set_subscription_id(request.id.clone());
+    params.meta = Some(meta);
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        request.peer.notify_cancelled(params),
+    )
+    .await
+    .map_err(|_| ErrorData::internal_error("subscription closure timed out", None))?
+    .map_err(|error| ErrorData::internal_error(error.to_string(), None))?;
+    Ok(())
 }
 
 async fn extract_response(

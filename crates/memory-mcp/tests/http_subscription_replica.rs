@@ -577,6 +577,27 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     );
 
     shutdown.cancel();
+    let shutdown_frame = tokio::time::timeout(Duration::from_secs(2), body.frame())
+        .await
+        .expect("server shutdown signals the subscription")
+        .expect("shutdown frame exists")
+        .expect("valid shutdown frame")
+        .into_data()
+        .expect("shutdown data frame");
+    let shutdown_frame = str::from_utf8(&shutdown_frame).expect("UTF-8 shutdown frame");
+    let notification: Value = serde_json::from_str(
+        shutdown_frame
+            .strip_prefix("data: ")
+            .expect("SSE data")
+            .trim(),
+    )
+    .expect("JSON notification");
+    assert_eq!(notification["method"], "notifications/cancelled");
+    assert_eq!(notification["params"]["requestId"], 31);
+    assert_eq!(
+        notification["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        31
+    );
     tokio::time::timeout(Duration::from_secs(2), store_dropped.notified())
         .await
         .expect("server shutdown releases the subscription store");

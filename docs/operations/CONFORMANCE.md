@@ -62,6 +62,10 @@ extensions are not server requirements.
   The listener rechecks authorization and ownership after establishment.
   Unsupported list-change notifications are omitted from the acknowledged
   filter, including when no requested notification type can be honored.
+- When the server closes an HTTP subscription, it sends a cancellation
+  notification with the request and subscription IDs before the stream ends.
+  The shutdown and resource-release path is covered by
+  `subscription_eviction_releases_unrelated_tenant_runtime_dependencies`.
 - The optional app surface serves HTML session resources, but does not yet
   advertise the MCP Apps extension or link `open_app` to a UI resource via
   tool metadata. Session snapshots use `text/html`, not the MCP Apps media

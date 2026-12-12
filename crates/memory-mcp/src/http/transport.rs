@@ -74,7 +74,7 @@ const SUBSCRIPTION_METHODS: &[&str] = &["subscriptions/listen"];
 /// service goes through this function. Ordinary requests drain until the server
 /// cancels their tracked handler and response body at the grace deadline.
 /// RequestWork ownership keeps detached rmcp handlers in that drain. Long-lived
-/// subscriptions override this token so they stop as soon as shutdown begins.
+/// subscriptions observe shutdown in their handler so they can signal closure.
 pub fn build_server_config(http: &HttpConfig) -> StreamableHttpServerConfig {
     StreamableHttpServerConfig::default()
         .with_allowed_hosts(http.allowed_hosts.iter().cloned())
@@ -215,7 +215,6 @@ async fn dispatch_mcp_request(
             .cloned()
             .unwrap_or(serde_json::Value::Null);
         let req = Request::from_parts(parts, Body::from(bytes));
-        let server_config = server_config.with_cancellation_token(shutdown.clone());
         let subscription_handler = match request_handler
             .subscription_stream_handler(shutdown, requested.as_ref())
             .await
