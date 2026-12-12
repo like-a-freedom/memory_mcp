@@ -84,7 +84,12 @@ extensions are not server requirements.
   configure their provider to issue tokens for this resource. A third-party
   OAuth client interoperability run remains needed for the full login flow.
   MCP TypeScript client 2.5.0 discovery was checked against the real HTTP
-  server and a local OIDC mock, including a prefixed resource URL.
+  server and a local OIDC mock, including a prefixed resource URL. Separately,
+  the official JavaScript SDK 1.32.2 discovered a local mock provider, built
+  an authorization URL with the challenged scope, resource and PKCE, exchanged
+  a fixture code for a signed fixture token, and listed tools on the server.
+  The mock does not authenticate a user or validate the authorization code;
+  this does not establish full authorization-server interoperability.
 - The tests listed here do not cover every normative requirement or every
   transport/feature combination. In particular, modern stdio, Apps, Tasks,
   subscriptions and cancellation need an independent requirement-by-
