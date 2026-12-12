@@ -19,8 +19,8 @@ extensions are not server requirements.
   are checked against embedded content in the skill module. The extension is
   beta and directory reading is not advertised.
 - A modern stdio subprocess is checked without a handshake for discovery,
-  skill listing, resource reads, and opening and cancelling an empty
-  subscription. A
+  skill listing, resource reads, per-request version and metadata validation
+  after an initial request, and opening and cancelling an empty subscription. A
   controlled in-memory stdio-framed connection also verifies that cancelling
   an in-flight extraction stops its handler without sending a response and
   leaves the connection usable. This is not a full stdio conformance test.

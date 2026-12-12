@@ -194,6 +194,44 @@ fn modern_stdio_ignores_cancellation_of_unknown_request() {
 }
 
 #[test]
+fn modern_stdio_rejects_unsupported_version_after_first_request() {
+    let mut server = StdioServer::start();
+    let mut meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let first = server.request(1, "tools/list", json!({"_meta": meta}));
+    assert!(first.get("result").is_some(), "{first}");
+    meta["io.modelcontextprotocol/protocolVersion"] = json!("1900-01-01");
+    let response = server.request(2, "tools/list", json!({"_meta": meta}));
+    assert_eq!(response["error"]["code"], -32022, "{response}");
+    assert_eq!(response["error"]["data"]["requested"], "1900-01-01");
+    assert!(
+        response["error"]["data"]["supported"]
+            .as_array()
+            .is_some_and(|versions| versions.contains(&json!("2026-07-28"))),
+        "{response}"
+    );
+    server.close();
+}
+
+#[test]
+fn modern_stdio_rejects_missing_metadata_after_first_request() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let first = server.request(1, "tools/list", json!({"_meta": meta}));
+    assert!(first.get("result").is_some(), "{first}");
+    let response = server.request(2, "tools/list", json!({}));
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    server.close();
+}
+
+#[test]
 fn modern_stdio_discovers_and_reads_skills_without_a_handshake() {
     let mut server = StdioServer::start();
     let meta = json!({
