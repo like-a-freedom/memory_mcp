@@ -642,6 +642,35 @@ fn modern_stdio_eof_closes_an_active_subscription() {
 }
 
 #[test]
+fn modern_stdio_does_not_acknowledge_unavailable_resource_notifications() {
+    let mut server = StdioServer::start();
+    let request = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
+        "_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities":{}
+        },
+        "notifications":{"resourceSubscriptions":["skill://memory-recall/SKILL.md"]}
+    }});
+    writeln!(server.stdin, "{request}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .expect("acknowledgement");
+    let response: Value = serde_json::from_str(&frame).expect("JSON-RPC notification");
+    assert_eq!(
+        response["method"], "notifications/subscriptions/acknowledged",
+        "{response}"
+    );
+    assert_eq!(
+        response["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        7
+    );
+    assert_eq!(response["params"]["notifications"], json!({}), "{response}");
+    server.close();
+}
+
+#[test]
 fn modern_stdio_does_not_acknowledge_unsupported_task_notifications() {
     let mut server = StdioServer::start();
     let meta = json!({

@@ -67,7 +67,11 @@ extensions are not server requirements.
 - A modern stdio subprocess is checked without a handshake for discovery,
   skill listing, resource reads, per-request version and metadata validation
   after an initial request, and opening and cancelling an empty subscription. A
-  controlled in-memory stdio-framed connection also verifies that cancelling
+  process test also verifies that a requested skill resource is omitted from
+  the acknowledged filter: stdio does not deliver resource-change events.
+  Two concurrent subscriptions receive acknowledgments correlated to their
+  respective numeric and string request IDs. A controlled in-memory
+  stdio-framed connection also verifies that cancelling
   an in-flight extraction stops its handler without sending a response and
   leaves the connection usable. Closing stdin after discovery or while a
   subscription is active exits successfully. This is not a full stdio
