@@ -271,6 +271,31 @@ async fn malformed_json_returns_parse_error() {
 }
 
 #[tokio::test]
+async fn modern_malformed_json_parse_error_omits_unreadable_id() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .body("{")
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC error");
+    assert_eq!(body["error"]["code"], -32700);
+    assert!(
+        body.get("id").is_none(),
+        "unreadable ID must be omitted: {body}"
+    );
+}
+
+#[tokio::test]
 async fn accepts_response_media_types_in_separate_headers() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

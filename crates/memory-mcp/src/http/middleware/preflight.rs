@@ -88,27 +88,6 @@ pub async fn reject_non_post_mcp(
     Ok(next.run(req).await)
 }
 
-fn bad_request(message: impl Into<String>) -> Response {
-    json_rpc_error(-32600, message)
-}
-
-fn json_rpc_error(code: i32, message: impl Into<String>) -> Response {
-    let body = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": null,
-        "error": {
-            "code": code,
-            "message": message.into(),
-        }
-    });
-    (
-        StatusCode::BAD_REQUEST,
-        [(header::CONTENT_TYPE, "application/json")],
-        body.to_string(),
-    )
-        .into_response()
-}
-
 fn request_error(
     body: &Value,
     headers: &axum::http::HeaderMap,
@@ -603,16 +582,21 @@ pub async fn prevalidate_mcp(
     };
     let value: Value = match serde_json::from_slice(&bytes) {
         Ok(value) => value,
-        Err(_) => return json_rpc_error(-32700, "invalid JSON"),
+        Err(_) => return request_error(&Value::Null, &headers, -32700, "invalid JSON"),
     };
     if value.get("jsonrpc") != Some(&Value::String("2.0".to_owned())) {
-        return bad_request("JSON-RPC version 2.0 is required");
+        return request_error(&value, &headers, -32600, "JSON-RPC version 2.0 is required");
     }
     if value.get("result").is_some() || value.get("error").is_some() {
-        return bad_request("JSON-RPC responses are not accepted over MCP POST");
+        return request_error(
+            &value,
+            &headers,
+            -32600,
+            "JSON-RPC responses are not accepted over MCP POST",
+        );
     }
     let Some(body_method) = value.get("method").and_then(Value::as_str) else {
-        return bad_request("JSON-RPC method is required");
+        return request_error(&value, &headers, -32600, "JSON-RPC method is required");
     };
     // These are single-valued routing fields. Multiple instances could be
     // interpreted differently by a gateway and the server, even when the
@@ -1289,6 +1273,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let body: Value = serde_json::from_str(&response_body(response).await).expect("JSON-RPC");
         assert_eq!(body["error"]["code"], -32600);
+        assert_eq!(body["id"], 1, "readable request ID is preserved");
     }
 
     #[tokio::test]
