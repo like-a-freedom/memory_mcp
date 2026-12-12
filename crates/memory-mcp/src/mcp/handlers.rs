@@ -748,6 +748,11 @@ impl ServerHandler for MemoryMcp {
                     }
                 };
                 if !allowed {
+                    // Unknown names are protocol errors, including when the
+                    // invocation budget is exhausted. They execute no tool.
+                    if !self.tool_router.has_route(&request.name) {
+                        return self.tool_router.call(ToolCallContext::new(self, request, context)).await;
+                    }
                     let error = ErrorData::invalid_request(
                         "Tool call rate limit reached",
                         Some(serde_json::json!({"guidance":"Wait for the rate limit window to reset before retrying."})),
@@ -2776,6 +2781,18 @@ mod tests {
                 .contains("rate limit"),
             "{response}"
         );
+        let unknown = request.replace("open_app", "unknown_tool");
+        writer.write_all(unknown.as_bytes()).await.unwrap();
+        line.clear();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32602, "{response}");
         drop(writer);
         task.abort();
     }
