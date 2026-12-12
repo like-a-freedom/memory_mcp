@@ -349,6 +349,33 @@ fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
 }
 
 #[test]
+#[ignore = "rmcp 3.13.0 drops taskIds before subscription capability validation"]
+fn modern_stdio_task_subscription_requires_client_capability() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let request = json!({"jsonrpc": "2.0", "id": 7, "method": "subscriptions/listen",
+        "params": {"_meta": meta, "notifications": {"taskIds": ["task-1"]}}});
+    writeln!(server.stdin, "{request}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let response: Value = serde_json::from_str(&frame).unwrap();
+    assert_eq!(response["error"]["code"], -32021, "{response}");
+    assert_eq!(
+        response["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"],
+        json!({}),
+        "{response}"
+    );
+    server.close();
+}
+
+#[test]
 fn stdio_serves_skill_metadata_and_referenced_resources() {
     let mut server = StdioServer::start();
     server.initialize();

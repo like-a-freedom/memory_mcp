@@ -57,7 +57,10 @@ extensions are not server requirements.
   not supported or acknowledged. On stdio the SDK discards this field before
   dispatch, so the required missing-capability error is not enforced for such
   requests. Task status notifications are optional; their absence alone is
-  not a Tasks conformance failure.
+  not a Tasks conformance failure. The ignored
+  `modern_stdio_task_subscription_requires_client_capability` integration test
+  records the required response and can be run with `-- --ignored` when
+  evaluating an SDK fix.
 - Modern cache hints were verified on HTTP discovery, tools and resource
   listing, resource templates and reads, and on stdio discovery and reads.
 - HTTP task polling is tested for a mismatched routing header, a missing
