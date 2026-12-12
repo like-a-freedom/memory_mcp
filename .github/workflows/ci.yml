@@ -291,12 +291,14 @@ jobs:
     if: github.event_name != 'push'
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    # Optimized macOS builds can exceed 150 minutes on hosted runners. Keep
+    # the complete platform qualification and allow the hosted-job maximum.
+    timeout-minutes: 360
     # No job-level retry: GitHub Actions has none, and `max-attempts` is not a
     # workflow key — adding it made GitHub reject the whole file, so no job in
     # it (and none in a release that calls it) could start. Keep it out. A
     # runner lost mid-build is still recognisable in the log: exit 143
-    # (SIGTERM) with no diagnostic — not 137 (OOM), not the 150-minute timeout
+    # (SIGTERM) with no diagnostic — not 137 (OOM), not the job timeout
     # — and the only repair is a manual re-run, because a lost runner skips its
     # post steps and takes the fresh cache with it.
     strategy:
