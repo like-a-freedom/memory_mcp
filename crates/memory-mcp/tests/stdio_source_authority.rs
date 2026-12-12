@@ -574,6 +574,48 @@ fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
 }
 
 #[test]
+fn modern_stdio_correlates_concurrent_subscription_acknowledgements() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let first = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
+        "_meta":meta, "notifications":{"toolsListChanged":true}
+    }});
+    let second = json!({"jsonrpc":"2.0", "id":"second", "method":"subscriptions/listen", "params":{
+        "_meta":meta, "notifications":{"resourcesListChanged":true}
+    }});
+    writeln!(server.stdin, "{first}\n{second}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame_a = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .expect("first acknowledgement");
+    let frame_b = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .expect("second acknowledgement");
+    let a: Value = serde_json::from_str(&frame_a).expect("first JSON-RPC message");
+    let b: Value = serde_json::from_str(&frame_b).expect("second JSON-RPC message");
+    assert_eq!(
+        a["method"], "notifications/subscriptions/acknowledged",
+        "{a}"
+    );
+    assert_eq!(
+        b["method"], "notifications/subscriptions/acknowledged",
+        "{b}"
+    );
+    let id_a = &a["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"];
+    let id_b = &b["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"];
+    assert!(
+        (id_a == 7 && id_b == "second") || (id_a == "second" && id_b == 7),
+        "{a} {b}"
+    );
+    server.close();
+}
+
+#[test]
 fn modern_stdio_eof_closes_an_active_subscription() {
     let mut server = StdioServer::start();
     let listen = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
