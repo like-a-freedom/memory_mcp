@@ -1673,6 +1673,35 @@ async fn both_eras_reach_the_same_tools() {
     assert_eq!(modern["http_status"], 200, "modern tools/list: {modern}");
     assert_eq!(legacy["http_status"], 200, "legacy tools/list: {legacy}");
 
+    for response in [&modern, &legacy] {
+        let tools = response["payload"]["result"]["tools"]
+            .as_array()
+            .expect("tools");
+        for (name, destructive, open_world) in [
+            ("ingest", false, false),
+            ("extract", true, true),
+            ("resolve", true, false),
+            ("invalidate", true, false),
+            ("explain", true, false),
+            ("assemble_context", true, true),
+            ("open_app", true, true),
+            ("app_command", true, true),
+        ] {
+            let tool = tools
+                .iter()
+                .find(|tool| tool["name"] == name)
+                .expect("tool");
+            assert_eq!(
+                tool["annotations"],
+                json!({
+                    "readOnlyHint": false, "destructiveHint": destructive,
+                    "idempotentHint": false, "openWorldHint": open_world
+                }),
+                "{name}"
+            );
+        }
+    }
+
     let modern_tools: Vec<&str> = modern["payload"]["result"]["tools"]
         .as_array()
         .expect("modern tools array")
