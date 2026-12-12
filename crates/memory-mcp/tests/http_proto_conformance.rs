@@ -2428,6 +2428,13 @@ async fn legacy_tools_call_succeeds_without_the_modern_mirrored_headers() {
         legacy_result.get("structuredContent").is_some(),
         "a legacy tool call must return a result envelope: {legacy_result}"
     );
+    let legacy_text: Value = serde_json::from_str(
+        legacy_result["content"][0]["text"]
+            .as_str()
+            .expect("legacy tool result text"),
+    )
+    .expect("legacy tool result text is JSON");
+    assert_eq!(legacy_text, legacy_result["structuredContent"]);
 
     // The same call in the modern era must succeed too. Both eras reach the
     // same tools.
@@ -2452,6 +2459,13 @@ async fn legacy_tools_call_succeeds_without_the_modern_mirrored_headers() {
         modern_result.get("structuredContent").is_some(),
         "a modern tool call must return a result envelope: {modern_result}"
     );
+    let modern_text: Value = serde_json::from_str(
+        modern_result["content"][0]["text"]
+            .as_str()
+            .expect("modern tool result text"),
+    )
+    .expect("modern tool result text is JSON");
+    assert_eq!(modern_text, modern_result["structuredContent"]);
 }
 
 #[tokio::test]
