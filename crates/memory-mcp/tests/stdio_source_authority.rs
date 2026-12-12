@@ -283,6 +283,61 @@ fn modern_stdio_accepts_omitted_client_info() {
 
 #[test]
 #[cfg(feature = "mcp-apps")]
+fn modern_stdio_app_session_resource_lifecycle() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let opened = server.request(
+        1,
+        "tools/call",
+        json!({
+            "name": "open_app",
+            "arguments": {"app": "ingestion_review", "source_text": "Review this draft."},
+            "_meta": meta
+        }),
+    );
+    let session = &opened["result"]["structuredContent"]["result"];
+    let uri = session["resource_uri"]
+        .as_str()
+        .expect("session resource URI");
+    let session_id = session["session_id"].as_str().expect("session ID");
+    let resource = server.request(2, "resources/read", json!({"uri": uri, "_meta": meta}));
+    assert_eq!(resource["result"]["contents"][0]["uri"], uri, "{resource}");
+    assert_eq!(
+        resource["result"]["contents"][0]["mimeType"], "text/html",
+        "{resource}"
+    );
+    assert!(
+        resource["result"]["contents"][0]["text"]
+            .as_str()
+            .is_some_and(|text| text.contains("Review this draft.")),
+        "{resource}"
+    );
+    assert_eq!(resource["result"]["ttlMs"], 0, "{resource}");
+    assert_eq!(resource["result"]["cacheScope"], "private", "{resource}");
+    let closed = server.request(
+        3,
+        "tools/call",
+        json!({
+            "name": "app_command",
+            "arguments": {"session_id": session_id, "action": "close_session"},
+            "_meta": meta
+        }),
+    );
+    assert!(
+        closed["result"]["structuredContent"].is_object(),
+        "{closed}"
+    );
+    assert_ne!(closed["result"]["isError"], true, "{closed}");
+    let missing = server.request(4, "resources/read", json!({"uri": uri, "_meta": meta}));
+    assert_eq!(missing["error"]["code"], -32602, "{missing}");
+    server.close();
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_missing_app_session_reports_tool_error() {
     let mut server = StdioServer::start();
     let response = server.request(
