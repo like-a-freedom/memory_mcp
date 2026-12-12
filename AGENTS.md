@@ -23,9 +23,10 @@ Without those tools, use ordinary file reads and search; never guess file locati
 |-------|-------------|
 | `memory-mcp` | MCP tool schemas, arguments, response format, memory ops |
 | `memory-cli` | `memory_mcp` shell CLI: capture, recall, ingestion, re-embedding |
-| `mcp-design` | Design or review MCP tools |
 | `rust-skills` | Rust layout, modules, feature flags, workspace conventions |
 | `keenable-cli` | Web search and page fetch |
+
+When changing MCP tools, review and update the built-in skills in `skills/` to match their current behavior and schemas.
 
 ## Essential Commands
 
