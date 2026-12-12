@@ -598,6 +598,27 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         notification["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
         31
     );
+    let completion_frame = tokio::time::timeout(Duration::from_secs(2), body.frame())
+        .await
+        .expect("graceful subscription completion arrives")
+        .expect("completion frame exists")
+        .expect("valid completion frame")
+        .into_data()
+        .expect("completion data frame");
+    let completion_frame = str::from_utf8(&completion_frame).expect("UTF-8 completion frame");
+    let completion: Value = serde_json::from_str(
+        completion_frame
+            .strip_prefix("data: ")
+            .expect("SSE data")
+            .trim(),
+    )
+    .expect("JSON completion");
+    assert_eq!(completion["id"], 31);
+    assert_eq!(completion["result"]["resultType"], "complete");
+    assert_eq!(
+        completion["result"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+        31
+    );
     tokio::time::timeout(Duration::from_secs(2), store_dropped.notified())
         .await
         .expect("server shutdown releases the subscription store");
