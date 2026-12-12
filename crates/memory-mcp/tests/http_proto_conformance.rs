@@ -27,6 +27,36 @@ fn conformance_tenant() -> TestTenant {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
+async fn subscription_does_not_acknowledge_unowned_session() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "subscriptions/listen")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+                "notifications":{"resourceSubscriptions":["ui://memory/app/graph/not-owned"]},
+                "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 403);
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(body["id"], 42);
+    assert_eq!(body["error"]["code"], -32602);
+}
+
+#[tokio::test]
 async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

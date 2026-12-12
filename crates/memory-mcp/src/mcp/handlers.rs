@@ -287,13 +287,57 @@ impl MemoryMcp {
     }
 
     #[cfg(feature = "streamable-http")]
-    pub(crate) fn subscription_stream_handler(
+    pub(crate) async fn subscription_stream_handler(
         &self,
         shutdown: tokio_util::sync::CancellationToken,
-    ) -> SubscriptionMcp {
-        SubscriptionMcp {
-            deps: SubscriptionStreamDeps::from_memory_mcp(self, shutdown),
+        requested: Option<&rmcp::model::SubscriptionFilter>,
+    ) -> Result<SubscriptionMcp, crate::error::MemoryError> {
+        let mut deps = SubscriptionStreamDeps::from_memory_mcp(self, shutdown);
+        if let (Some(store), Some(tenant), Some(requested)) =
+            (deps.store.as_ref(), deps.tenant_id.as_ref(), requested)
+            && let Ok(filter) = crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(
+                tenant, requested,
+            )
+        {
+            let principal = deps.principal.as_ref().ok_or_else(|| {
+                crate::error::MemoryError::Auth("subscription principal missing".into())
+            })?;
+            let authenticator = deps.authenticator.as_ref().ok_or_else(|| {
+                crate::error::MemoryError::Auth("subscription authenticator missing".into())
+            })?;
+            let current =
+                tokio::time::timeout(Duration::from_secs(5), authenticator.is_current(principal))
+                    .await
+                    .map_err(|_| {
+                        crate::error::MemoryError::Unavailable(
+                            "subscription authorization timed out".into(),
+                        )
+                    })?;
+            if !current {
+                return Err(crate::error::MemoryError::Auth(
+                    "subscription authorization expired".into(),
+                ));
+            }
+            tokio::time::timeout(Duration::from_secs(5), store.validate_filter(&filter))
+                .await
+                .map_err(|_| {
+                    crate::error::MemoryError::Unavailable(
+                        "subscription validation timed out".into(),
+                    )
+                })??;
         }
+        if let Some(store) = deps.store.as_ref() {
+            deps.start_sequence = Some(
+                tokio::time::timeout(Duration::from_secs(5), store.current_sequence())
+                    .await
+                    .map_err(|_| {
+                        crate::error::MemoryError::Unavailable(
+                            "subscription sequence read timed out".into(),
+                        )
+                    })??,
+            );
+        }
+        Ok(SubscriptionMcp { deps })
     }
 
     /// Attach the bounded synchronous extraction policy for clients without
@@ -459,6 +503,7 @@ struct SubscriptionStreamDeps {
     shutdown: tokio_util::sync::CancellationToken,
     queue_capacity: usize,
     auth_recheck: Duration,
+    start_sequence: Option<u64>,
 }
 
 #[cfg(feature = "streamable-http")]
@@ -472,6 +517,7 @@ impl SubscriptionStreamDeps {
             shutdown,
             queue_capacity: handler.subscription_queue_capacity,
             auth_recheck: handler.subscription_auth_recheck,
+            start_sequence: None,
         }
     }
 }
@@ -521,10 +567,14 @@ async fn listen_to_subscriptions(
         .validate_filter(&filter)
         .await
         .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
-    let mut cursor = tokio::time::timeout(Duration::from_secs(5), store.current_sequence())
-        .await
-        .map_err(|_| ErrorData::internal_error("subscription sequence read timed out", None))?
-        .map_err(|error| ErrorData::internal_error(error.to_string(), None))?;
+    let mut cursor = if let Some(sequence) = deps.start_sequence {
+        sequence
+    } else {
+        tokio::time::timeout(Duration::from_secs(5), store.current_sequence())
+            .await
+            .map_err(|_| ErrorData::internal_error("subscription sequence read timed out", None))?
+            .map_err(|error| ErrorData::internal_error(error.to_string(), None))?
+    };
 
     let mut last_auth_check = Instant::now();
     let mut queue = crate::http::subscriptions::stream::CoalescingQueue::new(deps.queue_capacity);

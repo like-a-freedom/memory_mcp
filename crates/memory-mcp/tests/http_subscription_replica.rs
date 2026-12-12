@@ -255,6 +255,7 @@ async fn cross_tenant_subscription_is_rejected() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() {
     use std::time::Duration;
 
@@ -282,6 +283,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     struct DropProbeSubscriptionStore {
         started: Arc<Notify>,
         dropped: Arc<Notify>,
+        release_sequence: Arc<Notify>,
     }
 
     impl Drop for DropProbeSubscriptionStore {
@@ -294,15 +296,26 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     impl SubscriptionStore for DropProbeSubscriptionStore {
         async fn current_sequence(&self) -> Result<u64, MemoryError> {
             self.started.notify_one();
+            self.release_sequence.notified().await;
             Ok(0)
         }
 
         async fn next_batch(
             &self,
-            _after_sequence: u64,
+            after_sequence: u64,
             _filter: &ValidatedSubscriptionFilter,
         ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
-            Ok(Vec::new())
+            Ok(if after_sequence == 0 {
+                vec![TenantChangeEvent {
+                    sequence: 1,
+                    resource_id: "ui://memory/apps/graph".into(),
+                    revision: 1,
+                    change_kind: "updated".into(),
+                    created_at: chrono::Utc::now(),
+                }]
+            } else {
+                Vec::new()
+            })
         }
     }
 
@@ -403,9 +416,11 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
 
     let store_started = Arc::new(Notify::new());
     let store_dropped = Arc::new(Notify::new());
+    let release_sequence = Arc::new(Notify::new());
     let subscription_store = Arc::new(DropProbeSubscriptionStore {
         started: store_started.clone(),
         dropped: store_dropped.clone(),
+        release_sequence: release_sequence.clone(),
     });
     let store_weak = Arc::downgrade(&subscription_store);
     let shutdown = CancellationToken::new();
@@ -448,18 +463,36 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
             .to_string(),
         ))
         .expect("subscription request builds");
-    let response = memory_mcp::http::transport::forward_subscription_for_test(
-        handler,
-        request,
-        HttpConfig::default_for_test(),
-        shutdown.clone(),
-    )
-    .await;
-    assert_eq!(response.status(), axum::http::StatusCode::OK);
-    let mut body = response.into_body();
-    let first_frame = tokio::time::timeout(Duration::from_secs(2), body.frame())
+    let shutdown_for_request = shutdown.clone();
+    let mut first_response = tokio::spawn(async move {
+        let response = memory_mcp::http::transport::forward_subscription_for_test(
+            handler,
+            request,
+            HttpConfig::default_for_test(),
+            shutdown_for_request,
+        )
+        .await;
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let mut body = response.into_body();
+        let frame = body.frame().await;
+        (body, frame)
+    });
+    tokio::select! {
+        started = tokio::time::timeout(Duration::from_secs(2), store_started.notified()) => started.expect("the subscription reads its starting sequence"),
+        response = &mut first_response => panic!("acknowledgment preceded starting sequence: {}", response.is_ok()),
+    }
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut first_response)
+            .await
+            .is_err(),
+        "acknowledgment must wait until the starting sequence is established"
+    );
+    release_sequence.notify_one();
+    let (mut body, first_frame) = tokio::time::timeout(Duration::from_secs(2), first_response)
         .await
         .expect("stream acknowledgment arrives")
+        .expect("subscription task succeeds");
+    let first_frame = first_frame
         .expect("the response starts an SSE stream")
         .expect("SSE frame is valid");
     let first_data = first_frame
@@ -473,13 +506,21 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     )
     .expect("ack frame contains JSON");
     assert_eq!(
-        ack_json["params"]["notifications"]["resourceSubscriptions"][0],
-        "ui://memory/apps/graph"
+        ack_json["params"]["notifications"]["resourceSubscriptions"][0], "ui://memory/apps/graph",
+        "{ack_json}"
     );
-    tokio::time::timeout(Duration::from_secs(2), store_started.notified())
+    let update = tokio::time::timeout(Duration::from_secs(3), body.frame())
         .await
-        .expect("the live subscription enters its durable polling loop");
-
+        .expect("update after the captured cursor is delivered")
+        .expect("subscription remains open")
+        .expect("valid SSE frame")
+        .into_data()
+        .unwrap();
+    let update = str::from_utf8(&update).unwrap();
+    assert!(
+        update.contains("notifications/resources/updated"),
+        "{update}"
+    );
     drop(subscription_store);
     drop(authenticator);
 

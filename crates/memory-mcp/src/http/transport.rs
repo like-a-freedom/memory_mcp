@@ -193,8 +193,51 @@ async fn dispatch_mcp_request(
     server_config: StreamableHttpServerConfig,
 ) -> Response {
     if is_subscription {
+        // Inspect the same bounded request that rmcp will process, so resource
+        // ownership is checked before rmcp sends its acknowledgement.
+        let (parts, body) = req.into_parts();
+        let bytes = match axum::body::to_bytes(body, server_config.max_request_body_bytes).await {
+            Ok(bytes) => bytes,
+            Err(_) => {
+                return axum::response::IntoResponse::into_response(
+                    axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+                );
+            }
+        };
+        let envelope = serde_json::from_slice::<serde_json::Value>(&bytes).ok();
+        let requested = envelope
+            .as_ref()
+            .and_then(|value| value.pointer("/params/notifications"))
+            .and_then(|value| serde_json::from_value(value.clone()).ok());
+        let id = envelope
+            .as_ref()
+            .and_then(|value| value.get("id"))
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        let req = Request::from_parts(parts, Body::from(bytes));
         let server_config = server_config.with_cancellation_token(shutdown.clone());
-        let subscription_handler = request_handler.subscription_stream_handler(shutdown);
+        let subscription_handler = match request_handler
+            .subscription_stream_handler(shutdown, requested.as_ref())
+            .await
+        {
+            Ok(handler) => handler,
+            Err(crate::error::MemoryError::Auth(_) | crate::error::MemoryError::Validation(_)) => {
+                return axum::response::IntoResponse::into_response((
+                    axum::http::StatusCode::FORBIDDEN,
+                    [(axum::http::header::CONTENT_TYPE, "application/json")],
+                    serde_json::json!({"jsonrpc": "2.0", "id": id, "error": {
+                        "code": -32602, "message": "subscription is not authorized"
+                    }})
+                    .to_string(),
+                ));
+            }
+            Err(_) => {
+                return axum::response::IntoResponse::into_response((
+                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    "subscription initialization failed",
+                ));
+            }
+        };
         let svc = build_mcp_service(move || Ok(subscription_handler.clone()), server_config);
         forward(svc, req).await
     } else {
