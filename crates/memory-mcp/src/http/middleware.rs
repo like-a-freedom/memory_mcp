@@ -36,7 +36,7 @@ mod sse_headers;
 // Public re-exports. Adding a new middleware should add it here and
 // in the corresponding submodule, never in this file.
 pub use acquire_runtime::acquire_runtime;
-pub use auth::authenticate;
+pub use auth::{authenticate, authorize_scope};
 #[cfg(feature = "control-plane")]
 pub use auth::{
     authenticate_control_plane_operator, authenticate_control_plane_session,
@@ -45,7 +45,7 @@ pub use auth::{
 pub use deadline::request_deadline;
 pub use host_origin::host_origin;
 pub use local_deadline::local_admin_deadline;
-pub use preflight::{prevalidate_mcp, reject_non_post_mcp};
+pub use preflight::{check_task_subscription_capability, prevalidate_mcp, reject_non_post_mcp};
 pub use sse_headers::inject_sse_headers;
 
 // `ValidatedMcpRequest` is internal, but it is attached to a

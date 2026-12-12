@@ -3,8 +3,8 @@
 //! # rmcp API surface (first verified 2026-10-02 against `rmcp 3.5.0`)
 //!
 //! The following types and methods are confirmed against the version resolved
-//! by `Cargo.lock` (currently `rmcp 3.10.0`; the workspace requirement starts
-//! at `3.9.0`). Line numbers are intentionally not treated as an API contract.
+//! by `Cargo.lock` (currently `rmcp 3.13.0`). Line numbers are intentionally
+//! not treated as an API contract.
 //!
 //! - `rmcp::transport::streamable_http_server::StreamableHttpServerConfig`.
 //! - `rmcp::transport::streamable_http_server::StreamableHttpService<S, M>`.
@@ -260,6 +260,7 @@ pub async fn forward_subscription_for_test(
     req.extensions_mut()
         .insert(super::middleware::ValidatedMcpRequest {
             method: "subscriptions/listen".to_owned(),
+            name: None,
             subscription: true,
             ingest_source_bytes: None,
         });
@@ -335,6 +336,7 @@ mod tests {
         req.extensions_mut()
             .insert(super::super::middleware::ValidatedMcpRequest {
                 method: "subscriptions/listen".to_owned(),
+                name: None,
                 subscription: true,
                 ingest_source_bytes: None,
             });
@@ -354,6 +356,7 @@ mod tests {
             .extensions_mut()
             .insert(super::super::middleware::ValidatedMcpRequest {
                 method: "tools/call".to_owned(),
+                name: None,
                 subscription: false,
                 ingest_source_bytes: None,
             });

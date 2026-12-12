@@ -15,6 +15,7 @@
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use base64::Engine;
 use bytes::{Bytes, BytesMut};
 use http_body_util::BodyExt;
 use serde_json::Value;
@@ -41,11 +42,40 @@ fn is_legacy_revision(version: &str) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ValidatedMcpRequest {
     pub(crate) method: String,
+    pub(crate) name: Option<String>,
     pub(crate) subscription: bool,
     /// UTF-8 byte length of an inline `ingest` content argument.
     /// `None` means this request is not an inline ingest or its
     /// arguments are not structurally valid enough to reserve quota.
     pub(crate) ingest_source_bytes: Option<u64>,
+}
+
+/// Preserve the task extension field that the current rmcp filter does not
+/// deserialize. The capability check runs after authentication and scope
+/// authorization, before the request reaches the SDK.
+#[derive(Clone, Debug)]
+struct MissingTaskSubscriptionCapability(Value);
+
+pub async fn check_task_subscription_capability(
+    req: axum::extract::Request,
+    next: Next,
+) -> Response {
+    if let Some(MissingTaskSubscriptionCapability(id)) =
+        req.extensions().get::<MissingTaskSubscriptionCapability>()
+    {
+        let error = rmcp::ErrorData::missing_required_client_capability(
+            rmcp::model::ClientCapabilities::builder()
+                .enable_tasks()
+                .build(),
+        );
+        return (
+            StatusCode::BAD_REQUEST,
+            [(header::CONTENT_TYPE, "application/json")],
+            serde_json::json!({"jsonrpc":"2.0", "id":id, "error":error}).to_string(),
+        )
+            .into_response();
+    }
+    next.run(req).await
 }
 
 /// Reject every non-POST method on `/mcp`. Runs before
@@ -78,6 +108,40 @@ fn bad_request(message: impl Into<String>) -> Response {
         body.to_string(),
     )
         .into_response()
+}
+
+fn header_mismatch(body: &Value, message: &'static str) -> Response {
+    let id = body
+        .get("id")
+        .filter(|id| id.is_string() || id.is_number())
+        .cloned()
+        .unwrap_or(Value::Null);
+    let body = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": id,
+        "error": {"code": -32020, "message": message}
+    });
+    (
+        StatusCode::BAD_REQUEST,
+        [(header::CONTENT_TYPE, "application/json")],
+        body.to_string(),
+    )
+        .into_response()
+}
+
+fn decode_mcp_name(value: &str) -> Option<String> {
+    match value
+        .strip_prefix("=?base64?")
+        .and_then(|v| v.strip_suffix("?="))
+    {
+        Some(encoded) => String::from_utf8(
+            base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .ok()?,
+        )
+        .ok(),
+        None => Some(value.to_owned()),
+    }
 }
 
 fn plain_error(status: StatusCode, message: &'static str) -> Response {
@@ -523,6 +587,14 @@ pub async fn prevalidate_mcp(
     let Some(body_method) = value.get("method").and_then(Value::as_str) else {
         return bad_request("JSON-RPC method is required");
     };
+    // These are single-valued routing fields. Multiple instances could be
+    // interpreted differently by a gateway and the server, even when the
+    // first instance happens to match the body.
+    for name in ["mcp-protocol-version", "mcp-method", "mcp-name"] {
+        if headers.get_all(name).iter().count() > 1 {
+            return header_mismatch(&value, "HeaderMismatch: repeated routing header");
+        }
+    }
     let params = json_params(&value);
     let protocol_header = headers
         .get("mcp-protocol-version")
@@ -542,7 +614,7 @@ pub async fn prevalidate_mcp(
         // mirrored in the header. SEP-2243 requires both to agree.
         Some(modern_version) => {
             if protocol_header != Some(modern_version) {
-                return bad_request("HeaderMismatch: protocol version");
+                return header_mismatch(&value, "HeaderMismatch: protocol version");
             }
         }
         // Legacy era: no per-request metadata. `initialize` names its revision
@@ -565,14 +637,14 @@ pub async fn prevalidate_mcp(
                 && let Some(declared) = declared
                 && !is_legacy_revision(declared)
             {
-                return bad_request("HeaderMismatch: protocol version");
+                return header_mismatch(&value, "HeaderMismatch: protocol version");
             }
             if let Some(protocol_header) = protocol_header {
                 if !is_legacy_revision(protocol_header) {
-                    return bad_request("HeaderMismatch: protocol version");
+                    return header_mismatch(&value, "HeaderMismatch: protocol version");
                 }
                 if declared.is_some_and(|declared| declared != protocol_header) {
-                    return bad_request("HeaderMismatch: protocol version");
+                    return header_mismatch(&value, "HeaderMismatch: protocol version");
                 }
             }
         }
@@ -583,12 +655,12 @@ pub async fn prevalidate_mcp(
         .and_then(|value| value.to_str().ok());
     if modern_version.is_some() {
         if method_header != Some(body_method) {
-            return bad_request("HeaderMismatch: MCP method");
+            return header_mismatch(&value, "HeaderMismatch: MCP method");
         }
     } else if method_header.is_some_and(|method_header| method_header != body_method) {
         // A legacy client need not send the mirrored header, but one that does
         // must not contradict the body.
-        return bad_request("HeaderMismatch: MCP method");
+        return header_mismatch(&value, "HeaderMismatch: MCP method");
     }
 
     let expected_name = params.and_then(|params| match body_method {
@@ -598,34 +670,61 @@ pub async fn prevalidate_mcp(
     });
     let name_header = headers
         .get("mcp-name")
-        .and_then(|value| value.to_str().ok());
+        .and_then(|value| value.to_str().ok())
+        .and_then(decode_mcp_name);
     if modern_version.is_some() {
         // Modern era: the mirrored name is required and must agree.
         if let Some(expected_name) = expected_name {
-            if name_header != Some(expected_name) {
-                return bad_request("HeaderMismatch: MCP name");
+            if name_header.as_deref() != Some(expected_name) {
+                return header_mismatch(&value, "HeaderMismatch: MCP name");
             }
         } else if matches!(body_method, "tools/call" | "resources/read" | "prompts/get") {
-            return bad_request("HeaderMismatch: MCP name");
+            return header_mismatch(&value, "HeaderMismatch: MCP name");
         }
-    } else if name_header
-        .zip(expected_name)
-        .is_some_and(|(name_header, expected_name)| name_header != expected_name)
+    } else if headers.contains_key("mcp-name")
+        && expected_name.is_some()
+        && name_header.as_deref() != expected_name
     {
         // Legacy era: `Mcp-Name` is a modern-era header a legacy client has
         // never heard of, so its absence is normal. One that is present must
         // still agree with the body.
-        return bad_request("HeaderMismatch: MCP name");
+        return header_mismatch(&value, "HeaderMismatch: MCP name");
     }
 
     let validated = ValidatedMcpRequest {
         method: body_method.to_string(),
+        name: expected_name.map(str::to_owned),
         subscription: body_method == "subscriptions/listen",
         ingest_source_bytes: inline_ingest_source_bytes(body_method, &value),
     };
+    let task_subscription_error = (body_method == "subscriptions/listen"
+        && modern_version == Some(crate::http::transport::PROTOCOL_VERSION.as_str()))
+    .then(|| {
+        let params = params?;
+        let task_ids = params.get("notifications")?.get("taskIds")?.as_array()?;
+        if task_ids.is_empty() || !task_ids.iter().all(Value::is_string) {
+            return None;
+        }
+        let capabilities = params
+            .get("_meta")
+            .and_then(|meta| meta.get("io.modelcontextprotocol/clientCapabilities"));
+        let capabilities: rmcp::model::ClientCapabilities = match capabilities {
+            Some(capabilities) => serde_json::from_value(capabilities.clone()).ok()?,
+            None => Default::default(),
+        };
+        if capabilities.supports_tasks() {
+            return None;
+        }
+        let id = value.get("id")?.clone();
+        (id.is_string() || id.is_number()).then_some(MissingTaskSubscriptionCapability(id))
+    })
+    .flatten();
     drop(value);
     let mut request = axum::http::Request::from_parts(parts, axum::body::Body::from(bytes));
     request.extensions_mut().insert(validated);
+    if let Some(error) = task_subscription_error {
+        request.extensions_mut().insert(error);
+    }
     let response = next.run(request).await;
     drop(reservation);
     response
@@ -820,7 +919,101 @@ mod tests {
             .insert("Mcp-Method", "tools/call".parse().expect("header"));
         let response = dispatch(request).await;
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-        assert!(response_body(response).await.contains("HeaderMismatch"));
+        let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
+        assert_eq!(body["id"], 1);
+    }
+
+    #[tokio::test]
+    async fn repeated_method_header_is_rejected() {
+        let mut request = modern_request("tools/list", json!({"_meta": metadata()}));
+        request
+            .headers_mut()
+            .append("Mcp-Method", "tools/call".parse().unwrap());
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
+        assert_eq!(body["id"], 1);
+    }
+
+    #[tokio::test]
+    async fn repeated_protocol_header_is_rejected() {
+        let mut request = modern_request("tools/list", json!({"_meta": metadata()}));
+        request
+            .headers_mut()
+            .append("MCP-Protocol-Version", "2025-11-25".parse().unwrap());
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
+    }
+
+    #[tokio::test]
+    async fn repeated_name_header_is_rejected() {
+        let mut request =
+            modern_request("tools/call", json!({"_meta": metadata(), "name":"ingest"}));
+        request
+            .headers_mut()
+            .append("Mcp-Name", "ingest".parse().unwrap());
+        request
+            .headers_mut()
+            .append("Mcp-Name", "resolve".parse().unwrap());
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
+    }
+
+    #[tokio::test]
+    async fn encoded_resource_name_matches_body() {
+        let mut request = modern_request(
+            "resources/read",
+            json!({
+                "_meta": metadata(), "uri": "memory://пример"
+            }),
+        );
+        request.headers_mut().insert(
+            "Mcp-Name",
+            "=?base64?bWVtb3J5Oi8v0L/RgNC40LzQtdGA?=".parse().unwrap(),
+        );
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn malformed_encoded_resource_name_is_rejected() {
+        let mut request = modern_request(
+            "resources/read",
+            json!({
+                "_meta": metadata(), "uri": "memory://example"
+            }),
+        );
+        request
+            .headers_mut()
+            .insert("Mcp-Name", "=?base64?!!!?=".parse().unwrap());
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
+    }
+
+    #[tokio::test]
+    async fn encoded_resource_name_cannot_disagree_with_body() {
+        let mut request = modern_request(
+            "resources/read",
+            json!({
+                "_meta": metadata(), "uri": "memory://other"
+            }),
+        );
+        request.headers_mut().insert(
+            "Mcp-Name",
+            "=?base64?bWVtb3J5Oi8v0L/RgNC40LzQtdGA?=".parse().unwrap(),
+        );
+        let response = dispatch(request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
+        assert_eq!(body["error"]["code"], -32020);
     }
 
     #[tokio::test]

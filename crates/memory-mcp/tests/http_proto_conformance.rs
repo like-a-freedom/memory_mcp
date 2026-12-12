@@ -27,6 +27,83 @@ fn conformance_tenant() -> TestTenant {
 }
 
 #[tokio::test]
+async fn conflicting_repeated_method_headers_are_rejected_over_http() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/list")
+        .header("Mcp-Method", "tools/call")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"tools/list", "params":{
+                "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC response");
+    assert_eq!(body["error"]["code"], -32020);
+    assert_eq!(body["id"], 42);
+}
+
+fn task_subscription_request(fixture: &HttpServerFixture, meta: Value) -> reqwest::RequestBuilder {
+    fixture.client().post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "subscriptions/listen")
+        .json(&json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+            "notifications":{"taskIds":["task-1"], "resourceSubscriptions":["ui://memory/apps/inspector"]},
+            "_meta":meta
+        }}))
+}
+
+#[tokio::test]
+async fn task_notification_subscription_requires_client_capability() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = task_subscription_request(&fixture, common::http_server::modern_meta())
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let text = response.text().await.expect("body");
+    let body: Value = serde_json::from_str(
+        text.lines()
+            .find_map(|line| line.strip_prefix("data: "))
+            .unwrap_or(&text),
+    )
+    .expect("JSON-RPC response");
+    assert_eq!(body["id"], 42);
+    assert_eq!(body["error"]["code"], -32021, "{body}");
+    assert!(body["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"].is_object(), "{body}");
+}
+
+#[tokio::test]
+async fn task_subscription_authentication_precedes_capability_rejection() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = task_subscription_request(&fixture, common::http_server::modern_meta())
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 401);
+}
+
+#[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn subscription_does_not_acknowledge_unowned_session() {
     let fixture =

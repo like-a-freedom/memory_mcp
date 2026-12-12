@@ -27,9 +27,36 @@ use crate::http::principal::auth::AuthDecision;
 /// middleware that needs the same shape). The body is empty so
 /// the response carries no information about why the request
 /// was rejected.
-fn unauthorized_response() -> Response {
+fn unauthorized_response(
+    state: &HttpState,
+    request: Option<&super::ValidatedMcpRequest>,
+) -> Response {
     let mut response = Response::new(axum::body::Body::empty());
     *response.status_mut() = StatusCode::UNAUTHORIZED;
+    #[cfg(feature = "control-plane")]
+    if state
+        .config
+        .has_method(crate::http::config::BrowserAuthMethod::Oidc)
+    {
+        let metadata = format!(
+            "{}/.well-known/oauth-protected-resource",
+            state.config.public_base_url.trim_end_matches('/')
+        );
+        let scope = request
+            .map(required_scope)
+            .map(|scope| format!(", scope=\"{scope}\""))
+            .unwrap_or_default();
+        if let Ok(value) = axum::http::HeaderValue::from_str(&format!(
+            "Bearer realm=\"memory-mcp\", resource_metadata=\"{metadata}\"{scope}"
+        )) {
+            response
+                .headers_mut()
+                .insert(axum::http::header::WWW_AUTHENTICATE, value);
+            return response;
+        }
+    }
+    #[cfg(not(feature = "control-plane"))]
+    let _ = (state, request);
     response.headers_mut().insert(
         axum::http::header::WWW_AUTHENTICATE,
         axum::http::HeaderValue::from_static("Bearer realm=\"memory-mcp\""),
@@ -122,10 +149,79 @@ pub async fn authenticate(
         }
     };
     let AuthDecision::Allow(principal) = decision else {
-        return unauthorized_response();
+        return unauthorized_response(&state, req.extensions().get::<super::ValidatedMcpRequest>());
     };
     req.extensions_mut().insert(principal);
     next.run(req).await
+}
+
+/// Enforce the permissions of the validated OAuth token against the already
+/// validated JSON-RPC method and name. API keys retain their existing access.
+pub async fn authorize_scope(
+    axum::extract::State(state): axum::extract::State<Arc<HttpState>>,
+    req: axum::extract::Request,
+    next: Next,
+) -> Response {
+    #[cfg(feature = "control-plane")]
+    if let Some(crate::http::principal::AuthenticatedPrincipal::Oidc { scope, .. }) = req
+        .extensions()
+        .get::<crate::http::principal::AuthenticatedPrincipal>()
+    {
+        let Some(request) = req.extensions().get::<super::ValidatedMcpRequest>() else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        let required = required_scope(request);
+        if !scope
+            .split_ascii_whitespace()
+            .any(|grant| grant == required)
+        {
+            let metadata = format!(
+                "{}/.well-known/oauth-protected-resource",
+                state.config.public_base_url.trim_end_matches('/')
+            );
+            let challenge = format!(
+                "Bearer error=\"insufficient_scope\", scope=\"{required}\", resource_metadata=\"{metadata}\""
+            );
+            let mut response = StatusCode::FORBIDDEN.into_response();
+            if let Ok(value) = axum::http::HeaderValue::from_str(&challenge) {
+                response
+                    .headers_mut()
+                    .insert(header::WWW_AUTHENTICATE, value);
+            }
+            return response;
+        }
+    }
+    #[cfg(not(feature = "control-plane"))]
+    let _ = state;
+    next.run(req).await
+}
+
+#[cfg(feature = "control-plane")]
+fn required_scope(request: &super::ValidatedMcpRequest) -> &'static str {
+    match (request.method.as_str(), request.name.as_deref()) {
+        ("tools/call", Some("assemble_context" | "explain")) => "memory:read",
+        ("tools/call", _) | ("tasks/cancel", _) => "memory:write",
+        (
+            "initialize"
+            | "notifications/initialized"
+            | "ping"
+            | "server/discover"
+            | "tools/list"
+            | "resources/list"
+            | "resources/templates/list"
+            | "resources/read"
+            | "skills/list"
+            | "skills/get"
+            | "prompts/list"
+            | "prompts/get"
+            | "tasks/list"
+            | "tasks/get"
+            | "tasks/result"
+            | "subscriptions/listen",
+            _,
+        ) => "memory:read",
+        _ => "memory:write",
+    }
 }
 
 /// Authenticate an OAuth 2.0 access token as a fallback for a credential that
@@ -320,6 +416,165 @@ mod tests {
         Response::new(axum::body::Body::empty())
     }
 
+    #[cfg(feature = "control-plane")]
+    async fn scoped_request(scope: &str, name: &str) -> Response {
+        use crate::http::registry::models::{Account, AccountStatus};
+        let principal = crate::http::principal::AuthenticatedPrincipal::Oidc {
+            account: Arc::new(Account {
+                id: "account".into(),
+                tenant_id: "tenant".into(),
+                status: AccountStatus::Active,
+                created_at: chrono::Utc::now(),
+                display_name: None,
+            }),
+            issuer: "issuer".into(),
+            subject: "subject".into(),
+            scope: scope.into(),
+            expires_at: 4_102_444_800,
+        };
+        let mut req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(principal);
+        req.extensions_mut()
+            .insert(super::super::ValidatedMcpRequest {
+                method: "tools/call".into(),
+                name: Some(name.into()),
+                subscription: false,
+                ingest_source_bytes: None,
+            });
+        let state = crate::http::HttpState::default_for_test().await;
+        Router::new()
+            .route("/", post(accept_any))
+            .layer(axum::middleware::from_fn_with_state(state, authorize_scope))
+            .call(req)
+            .await
+            .unwrap()
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oauth_challenge_names_required_scope_for_read_request() {
+        let state = crate::http::HttpState::default_for_test().await;
+        let mut req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        req.extensions_mut()
+            .insert(super::super::ValidatedMcpRequest {
+                method: "tools/call".into(),
+                name: Some("assemble_context".into()),
+                subscription: false,
+                ingest_source_bytes: None,
+            });
+        let response = Router::new()
+            .route("/", post(accept_any))
+            .layer(axum::middleware::from_fn_with_state(state, authenticate))
+            .call(req)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            response.headers()[header::WWW_AUTHENTICATE]
+                .to_str()
+                .unwrap()
+                .contains("scope=\"memory:read\"")
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oauth_challenge_names_required_scope_for_write_request() {
+        let state = crate::http::HttpState::default_for_test().await;
+        let mut req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        req.extensions_mut()
+            .insert(super::super::ValidatedMcpRequest {
+                method: "tools/call".into(),
+                name: Some("ingest".into()),
+                subscription: false,
+                ingest_source_bytes: None,
+            });
+        let response = Router::new()
+            .route("/", post(accept_any))
+            .layer(axum::middleware::from_fn_with_state(state, authenticate))
+            .call(req)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            response.headers()[header::WWW_AUTHENTICATE]
+                .to_str()
+                .unwrap()
+                .contains("scope=\"memory:write\"")
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn read_only_oauth_token_cannot_ingest() {
+        let response = scoped_request("memory:read", "ingest").await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(
+            response.headers()[header::WWW_AUTHENTICATE]
+                .to_str()
+                .unwrap()
+                .contains("insufficient_scope")
+        );
+        assert!(
+            response.headers()[header::WWW_AUTHENTICATE]
+                .to_str()
+                .unwrap()
+                .contains(
+                    "resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""
+                )
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn read_only_oauth_token_can_recall() {
+        assert_eq!(
+            scoped_request("memory:read", "assemble_context")
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn write_oauth_token_can_ingest() {
+        assert_eq!(
+            scoped_request("memory:write", "ingest").await.status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn read_only_oauth_token_cannot_create_or_update_entities() {
+        assert_eq!(
+            scoped_request("memory:read", "resolve").await.status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oauth_token_without_memory_scopes_cannot_recall() {
+        assert_eq!(
+            scoped_request("openid", "assemble_context").await.status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
     #[tokio::test]
     async fn missing_bearer_returns_401_with_www_authenticate() {
         let state = crate::http::HttpState::default_for_test().await;
@@ -333,11 +588,11 @@ mod tests {
             .unwrap();
         let resp = svc.call(req).await.unwrap();
         assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(
-            resp.headers()
-                .get(axum::http::header::WWW_AUTHENTICATE)
-                .map(|v| v.to_str().unwrap()),
-            Some("Bearer realm=\"memory-mcp\""),
+        assert!(
+            resp.headers()[axum::http::header::WWW_AUTHENTICATE]
+                .to_str()
+                .unwrap()
+                .starts_with("Bearer realm=\"memory-mcp\"")
         );
     }
 
@@ -466,7 +721,7 @@ mod tests {
     /// The audience the token fixtures below carry, and a far-future expiry so
     /// the assertions never race the wall clock.
     #[cfg(feature = "control-plane")]
-    const OAUTH_AUDIENCE: &str = "memory-mcp";
+    const OAUTH_AUDIENCE: &str = "http://localhost";
     #[cfg(feature = "control-plane")]
     const OAUTH_EXPIRY: u64 = 4_102_444_800; // 2100-01-01T00:00:00Z
 
@@ -558,14 +813,28 @@ mod tests {
     /// as a client sends it (host, origin and peer included).
     #[cfg(feature = "control-plane")]
     async fn post_mcp_with_bearer(router: axum::Router, token: &str) -> Response {
+        post_mcp_with_bearer_and_tool(router, token, None).await
+    }
+
+    #[cfg(feature = "control-plane")]
+    async fn post_mcp_with_bearer_and_tool(
+        router: axum::Router,
+        token: &str,
+        tool: Option<&str>,
+    ) -> Response {
         use axum::extract::connect_info::ConnectInfo;
         use std::net::SocketAddr;
         use tower_service::Service;
 
-        let body = serde_json::json!({
+        let method = if tool.is_some() {
+            "tools/call"
+        } else {
+            "server/discover"
+        };
+        let mut body = serde_json::json!({
             "jsonrpc": "2.0",
             "id": 1,
-            "method": "server/discover",
+            "method": method,
             "params": {
                 "_meta": {
                     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -574,8 +843,12 @@ mod tests {
                 }
             }
         });
+        if let Some(name) = tool {
+            body["params"]["name"] = serde_json::json!(name);
+            body["params"]["arguments"] = serde_json::json!({"content": "sensitive write"});
+        }
         let peer: SocketAddr = "127.0.0.1:54321".parse().expect("peer address");
-        let request = axum::http::Request::builder()
+        let mut request = axum::http::Request::builder()
             .method("POST")
             .uri("/mcp")
             .header("host", "localhost")
@@ -584,12 +857,30 @@ mod tests {
             .header("content-type", "application/json")
             .header("accept", "application/json, text/event-stream")
             .header("mcp-protocol-version", "2026-07-28")
-            .header("mcp-method", "server/discover")
+            .header("mcp-method", method);
+        if let Some(name) = tool {
+            request = request.header("mcp-name", name);
+        }
+        let request = request
             .extension(ConnectInfo(peer))
             .body(axum::body::Body::from(body.to_string()))
             .expect("request");
         let mut router = router;
         router.call(request).await.expect("dispatch")
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oauth_challenge_uses_validated_tool_scope_through_router() {
+        let state = HttpState::default_for_test().await;
+        let router = crate::http::router::build_router(state, None).expect("router builds");
+        let response = post_mcp_with_bearer_and_tool(router, "invalid", Some("ingest")).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        let challenge = response.headers()[header::WWW_AUTHENTICATE]
+            .to_str()
+            .unwrap();
+        assert!(challenge.contains("scope=\"memory:write\""), "{challenge}");
+        assert!(challenge.contains("resource_metadata="), "{challenge}");
     }
 
     /// An access token the OIDC provider issued for a linked Account clears the
@@ -604,6 +895,7 @@ mod tests {
             "iss": provider.base_url(),
             "aud": OAUTH_AUDIENCE,
             "exp": OAUTH_EXPIRY,
+            "scope": "memory:read",
         }));
         let router = crate::http::router::build_router(state, None).expect("router builds");
 
@@ -640,6 +932,52 @@ mod tests {
             "an accepted OAuth token must not be logged as a refusal for its own \
              request {request_id}: {:?}",
             sink.lines()
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn signed_oauth_token_without_memory_scope_is_forbidden() {
+        let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+        let state = state_with_oauth_account(&provider, "user-1").await;
+        let token = sign_id_token(&serde_json::json!({
+            "sub": "user-1", "iss": provider.base_url(), "aud": OAUTH_AUDIENCE,
+            "exp": OAUTH_EXPIRY, "scope": "openid",
+        }));
+        let router = crate::http::router::build_router(state, None).expect("router builds");
+        let response = post_mcp_with_bearer(router, &token).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn signed_read_only_token_cannot_call_ingest() {
+        let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+        let state = state_with_oauth_account(&provider, "user-1").await;
+        let token = sign_id_token(&serde_json::json!({
+            "sub": "user-1", "iss": provider.base_url(), "aud": OAUTH_AUDIENCE,
+            "exp": OAUTH_EXPIRY, "scope": "memory:read",
+        }));
+        let router = crate::http::router::build_router(state, None).expect("router builds");
+        let response = post_mcp_with_bearer_and_tool(router, &token, Some("ingest")).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oidc_challenge_identifies_protected_resource_metadata() {
+        let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+        let state = state_with_oauth_account(&provider, "user-1").await;
+        let router = crate::http::router::build_router(state, None).expect("router builds");
+        let response = post_mcp_with_bearer(router, "invalid").await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            response.headers()[header::WWW_AUTHENTICATE]
+                .to_str()
+                .unwrap()
+                .contains(
+                    "resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""
+                )
         );
     }
 
