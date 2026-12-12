@@ -8,7 +8,7 @@ use rmcp::model::{
 };
 use serde_json::{Value, json};
 
-use super::super::error::mcp_error;
+use super::super::error::{ToolFailure, mcp_error};
 use super::super::params::OpenAppParams;
 use super::super::parsers::parse_datetime;
 use super::super::resources::{
@@ -133,7 +133,7 @@ impl MemoryMcp {
         app: &str,
         ttl_seconds: Option<i64>,
         payload: Value,
-    ) -> Result<OpenAppResult, ErrorData> {
+    ) -> Result<OpenAppResult, ToolFailure> {
         #[cfg(feature = "streamable-http")]
         if let Some(store) = self.durable_app_sessions.as_ref() {
             let tenant_id = self
@@ -155,14 +155,14 @@ impl MemoryMcp {
                     },
                 )
                 .await
-                .map_err(crate::mcp::mcp_error)?;
+                .map_err(ToolFailure::from)?;
             return Ok(session::open_app_result(app, record.handle, payload));
         }
         let (session_id, fallback) = self
             .session_manager
             .create(app, ttl_seconds, payload)
             .await
-            .map_err(crate::mcp::mcp_error)?;
+            .map_err(ToolFailure::from)?;
         Ok(session::open_app_result(app, session_id, fallback))
     }
 
@@ -171,7 +171,7 @@ impl MemoryMcp {
         &self,
         session_id: &str,
         input: crate::service::AppCommandInput,
-    ) -> Result<crate::mcp::response::AppCommandResult, ErrorData> {
+    ) -> Result<crate::mcp::response::AppCommandResult, ToolFailure> {
         let store = self
             .durable_app_sessions
             .as_ref()
@@ -188,7 +188,7 @@ impl MemoryMcp {
                 Utc::now(),
             )
             .await
-            .map_err(crate::mcp::mcp_error)?
+            .map_err(ToolFailure::from)?
             .ok_or_else(|| Self::invalid_params("unknown or expired app session"))?;
         let manager = SessionManager::new();
         manager
@@ -221,12 +221,9 @@ impl MemoryMcp {
                 store, tenant_id, session_id,
             )
             .await
-            .map_err(crate::mcp::mcp_error)?;
+            .map_err(ToolFailure::from)?;
         } else {
-            let updated = manager
-                .get(session_id)
-                .await
-                .map_err(crate::mcp::mcp_error)?;
+            let updated = manager.get(session_id).await.map_err(ToolFailure::from)?;
             crate::bootstrap::integration::provisioning_app_sessions::write_tenant_app_session(
                 store,
                 tenant_id,
@@ -235,7 +232,7 @@ impl MemoryMcp {
                 updated.payload,
             )
             .await
-            .map_err(crate::mcp::mcp_error)?;
+            .map_err(ToolFailure::from)?;
         }
         Ok(outcome)
     }
@@ -347,7 +344,7 @@ impl MemoryMcp {
     pub(super) async fn open_inspector_app(
         &self,
         params: &OpenAppParams,
-    ) -> Result<OpenAppResult, ErrorData> {
+    ) -> Result<OpenAppResult, ToolFailure> {
         let target_type = params
             .target_type
             .as_deref()
@@ -367,7 +364,7 @@ impl MemoryMcp {
     pub(super) async fn open_diff_app(
         &self,
         params: &OpenAppParams,
-    ) -> Result<OpenAppResult, ErrorData> {
+    ) -> Result<OpenAppResult, ToolFailure> {
         let as_of_left = params
             .as_of_left
             .as_deref()
@@ -406,7 +403,7 @@ impl MemoryMcp {
             },
         )
         .await
-        .map_err(mcp_error)?;
+        .map_err(ToolFailure::from)?;
         let mut payload =
             serde_json::to_value(&diff).map_err(|error| Self::internal_error(error.to_string()))?;
         upsert_json_field(&mut payload, "exports", json!([]));
@@ -418,7 +415,7 @@ impl MemoryMcp {
     pub(super) async fn open_ingestion_review_app(
         &self,
         params: &OpenAppParams,
-    ) -> Result<OpenAppResult, ErrorData> {
+    ) -> Result<OpenAppResult, ToolFailure> {
         let bundle = crate::memory::ingestion_review::prepare_ingestion_review(
             &crate::memory::ingestion_review::IngestionReviewDeps::from(self.service.as_ref()),
             crate::service::PrepareIngestionReviewRequest {
@@ -427,7 +424,7 @@ impl MemoryMcp {
             },
         )
         .await
-        .map_err(mcp_error)?;
+        .map_err(ToolFailure::from)?;
         let payload = serde_json::to_value(&bundle)
             .map_err(|error| Self::internal_error(error.to_string()))?;
         self.create_session("ingestion_review", params.ttl_seconds, payload)
@@ -438,7 +435,7 @@ impl MemoryMcp {
     pub(super) async fn open_lifecycle_app(
         &self,
         params: &OpenAppParams,
-    ) -> Result<OpenAppResult, ErrorData> {
+    ) -> Result<OpenAppResult, ToolFailure> {
         let payload = self.lifecycle_payload().await?;
         self.create_session("lifecycle", params.ttl_seconds, payload)
             .await
@@ -448,7 +445,7 @@ impl MemoryMcp {
     pub(super) async fn open_graph_app(
         &self,
         params: &OpenAppParams,
-    ) -> Result<OpenAppResult, ErrorData> {
+    ) -> Result<OpenAppResult, ToolFailure> {
         let from_entity_id = params
             .from_entity_id
             .as_deref()

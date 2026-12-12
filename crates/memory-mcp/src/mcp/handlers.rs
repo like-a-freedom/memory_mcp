@@ -1290,7 +1290,7 @@ impl MemoryMcp {
                     "ingestion_review" => self.open_ingestion_review_app(&p).await,
                     "lifecycle" => self.open_lifecycle_app(&p).await,
                     "graph" => self.open_graph_app(&p).await,
-                    _ => Err(Self::invalid_params(format!("Unknown app: {}", p.app))),
+                    _ => Err(Self::invalid_params(format!("Unknown app: {}", p.app)).into()),
                 };
 
                 match result {
@@ -1311,8 +1311,8 @@ impl MemoryMcp {
                         self.service.log_tool_event_with_duration(
                             "open_app.error",
                             json!({"app": app}),
-                            json!({"error_code": format!("{:?}", err.code)}),
-                            error_data_log_level(&err),
+                            json!({"error_code": format!("{:?}", err.error_data().code)}),
+                            error_data_log_level(err.error_data()),
                             timer.elapsed(),
                         );
                         Err(err)
@@ -1320,7 +1320,6 @@ impl MemoryMcp {
                 }
             })
             .await
-            .map_err(ToolFailure::from)
         }
     }
 
@@ -1382,7 +1381,7 @@ impl MemoryMcp {
                             &p.session_id,
                             input,
                         )
-                        .await
+                        .await.map_err(ToolFailure::from)
                     }
                     #[cfg(not(feature = "streamable-http"))]
                     {
@@ -1392,7 +1391,7 @@ impl MemoryMcp {
                             &p.session_id,
                             input,
                         )
-                        .await
+                        .await.map_err(ToolFailure::from)
                     }
                 };
 
@@ -1418,8 +1417,8 @@ impl MemoryMcp {
                         self.service.log_tool_event_with_duration(
                             "app_command.error",
                             json!({"action_chars": p.action.chars().count()}),
-                            json!({"error_code": format!("{:?}", err.code)}),
-                            error_data_log_level(&err),
+                            json!({"error_code": format!("{:?}", err.error_data().code)}),
+                            error_data_log_level(err.error_data()),
                             timer.elapsed(),
                         );
                         Err(err)
@@ -1427,7 +1426,6 @@ impl MemoryMcp {
                 }
             })
             .await
-            .map_err(ToolFailure::from)
         }
     }
 
@@ -2983,6 +2981,50 @@ mod tests {
         assert_eq!(approve.status, "success");
 
         (mcp, opened.session_id)
+    }
+
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    #[tokio::test]
+    async fn durable_app_session_limit_is_a_tool_error() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let (mcp, _) = durable_ingestion_review_ready_to_close().await;
+        let mcp = mcp.with_tenant_plan(crate::operations::quota::QuotaPlan {
+            max_open_app_sessions: 1,
+            ..Default::default()
+        });
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"open_app", "arguments":{"app":"ingestion_review", "source_text":"Another draft."},
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        assert!(
+            response["result"]["content"]
+                .to_string()
+                .contains("app_session_cap_reached"),
+            "{response}"
+        );
+        assert!(!response["result"]["content"].to_string().contains("capture identity"));
+        drop(writer);
+        task.abort();
     }
 
     #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]

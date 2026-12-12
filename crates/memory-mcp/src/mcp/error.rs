@@ -22,6 +22,15 @@ pub enum ToolFailure {
     Protocol(ErrorData),
 }
 
+impl ToolFailure {
+    #[cfg(feature = "mcp-apps")]
+    pub(crate) fn error_data(&self) -> &ErrorData {
+        match self {
+            Self::Execution(error) | Self::Protocol(error) => error,
+        }
+    }
+}
+
 impl From<MemoryError> for ToolFailure {
     fn from(error: MemoryError) -> Self {
         let actionable = matches!(
@@ -165,7 +174,7 @@ pub fn mcp_error(err: MemoryError) -> ErrorData {
         }
         MemoryError::Conflict(msg) => {
             let data = json!({
-                "guidance": "A capture identity conflict occurred. The event exists with a different identity.",
+                "guidance": "Review the conflict details and current state before retrying.",
                 "explanation": msg,
             });
             ErrorData::invalid_request(err.to_string(), Some(data))
