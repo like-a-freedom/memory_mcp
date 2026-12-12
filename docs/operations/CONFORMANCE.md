@@ -47,7 +47,8 @@ extensions are not server requirements.
   extraction completes with the same tool error, including after recovery of a
   durable task. Invalid argument types are reported consistently whether the
   client declares Tasks or not. Previously saved successful task results remain
-  readable.
+  readable. Internal app-session failures remain server errors rather than
+  being relabelled as invalid user input.
 - Missing resources include the requested URI and return `-32002` to legacy
   clients and `-32602` to modern clients. Stdio and HTTP tests cover both
   revisions; stdio also covers missing app sessions with `mcp-apps` enabled.

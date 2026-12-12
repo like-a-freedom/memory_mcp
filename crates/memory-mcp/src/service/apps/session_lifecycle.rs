@@ -4,13 +4,13 @@
 //! close → shape) into the service layer, so the MCP `app_command` handler
 //! is a thin decode–call–encode adapter.
 
-use crate::error::MemoryError;
 use crate::mcp::response::AppCommandResult;
 use crate::mcp::session::app_command_result_from_details;
 use crate::service::MemoryService;
 use crate::service::apps::dispatch::{AppContext, find_descriptor};
 use crate::service::apps::session::SessionManager;
 use crate::service::apps::workflow::{AppCommand, AppCommandInput};
+use rmcp::ErrorData;
 
 /// Executes an app command against a session, returning the shaped result.
 ///
@@ -23,29 +23,34 @@ pub(crate) async fn execute_app_command(
     session_manager: &SessionManager,
     session_id: &str,
     input: AppCommandInput,
-) -> Result<AppCommandResult, MemoryError> {
+) -> Result<AppCommandResult, ErrorData> {
     session_manager.purge_expired().await;
-    let session = session_manager.get_valid(session_id).await?;
+    let session = session_manager
+        .get_valid(session_id)
+        .await
+        .map_err(crate::mcp::mcp_error)?;
 
-    let command = AppCommand::parse(&session.app, input)
-        .map_err(|error| MemoryError::Validation(error.to_string()))?;
-    let descriptor =
-        find_descriptor(&command).map_err(|error| MemoryError::Validation(error.to_string()))?;
+    let command = AppCommand::parse(&session.app, input).map_err(crate::mcp::mcp_error)?;
+    let descriptor = find_descriptor(&command)?;
     let ctx = AppContext {
         service,
         session_id,
         app: &session.app,
         payload: session.payload.clone(),
     };
-    let outcome = (descriptor.execute)(&ctx, &command)
-        .await
-        .map_err(|error| MemoryError::Validation(error.to_string()))?;
+    let outcome = (descriptor.execute)(&ctx, &command).await?;
 
     if let Some(payload) = outcome.new_payload {
-        session_manager.replace_payload(session_id, payload).await?;
+        session_manager
+            .replace_payload(session_id, payload)
+            .await
+            .map_err(crate::mcp::mcp_error)?;
     }
     if outcome.close_session {
-        session_manager.remove(session_id).await?;
+        session_manager
+            .remove(session_id)
+            .await
+            .map_err(crate::mcp::mcp_error)?;
     }
 
     let resource_uri = if outcome.close_session {
@@ -186,7 +191,8 @@ mod tests {
         let err = execute_app_command(&service, &manager, "ses:missing", close_input())
             .await
             .expect_err("unknown session must be rejected");
-        assert!(err.to_string().contains("Unknown or closed app session"));
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert_eq!(err.message, "App session not found: ses:missing");
     }
 
     #[tokio::test]

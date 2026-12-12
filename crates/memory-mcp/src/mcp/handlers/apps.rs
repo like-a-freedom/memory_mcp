@@ -208,8 +208,7 @@ impl MemoryMcp {
             session_id,
             input,
         )
-        .await
-        .map_err(crate::mcp::mcp_error)?;
+        .await?;
         // `execute_app_command` removes a closed session from `manager` and
         // returns no `resource_uri`; a persisting command keeps both. Branch on
         // that closure signal rather than on the action name: `commit_review`

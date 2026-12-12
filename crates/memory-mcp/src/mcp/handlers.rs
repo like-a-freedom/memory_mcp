@@ -34,8 +34,6 @@ use std::time::{Duration, Instant};
 use super::error::ToolFailure;
 #[cfg(feature = "mcp-apps")]
 use super::error::error_data_log_level;
-#[cfg(feature = "mcp-apps")]
-use super::error::mcp_error;
 use super::params::*;
 use super::response::{AppCommandResult, OpenAppResult, ToolResponse};
 use super::session;
@@ -1385,7 +1383,6 @@ impl MemoryMcp {
                             input,
                         )
                         .await
-                        .map_err(mcp_error)
                     }
                     #[cfg(not(feature = "streamable-http"))]
                     {
@@ -1396,7 +1393,6 @@ impl MemoryMcp {
                             input,
                         )
                         .await
-                        .map_err(mcp_error)
                     }
                 };
 
@@ -2640,6 +2636,53 @@ mod tests {
         assert!(uri_templates.contains(&"ui://memory/app/ingestion_review/{session_id}"));
         assert!(uri_templates.contains(&"ui://memory/app/lifecycle/{session_id}"));
         assert!(uri_templates.contains(&"ui://memory/app/graph/{session_id}"));
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn app_command_preserves_internal_session_errors() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let mcp = create_test_mcp().await;
+        mcp.session_manager
+            .insert(
+                "ses:broken".to_string(),
+                crate::service::apps::session::AppSessionState {
+                    app: "graph".to_string(),
+                    expires_at: None,
+                    payload: json!({}),
+                },
+            )
+            .await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"app_command", "arguments":{
+                "session_id":"ses:broken", "action":"expand_neighbors", "target_id":"entity:one", "direction":"outgoing"
+            }, "_meta":{
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["error"]["code"], -32603, "{response}");
+        drop(writer);
+        task.abort();
     }
 
     #[cfg(feature = "mcp-apps")]
