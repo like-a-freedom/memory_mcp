@@ -77,6 +77,10 @@ extensions are not server requirements.
   leaves the connection usable. Closing stdin after discovery or while a
   subscription is active exits successfully. This is not a full stdio
   conformance test.
+  On 2026-12-12, the `modern_stdio` process-test subset passed 20 tests
+  sequentially; two tests for the rmcp `taskIds` limitation were ignored.
+  A parallel run timed out waiting for subprocess responses, so the passing
+  result used `--test-threads=1` and does not establish parallel-run stability.
 - Dropping an HTTP request before its first response stops an in-flight
   extraction through the rmcp transport. This controlled integration test
   exercises transport dispatch with embedded storage; it does not cover a
