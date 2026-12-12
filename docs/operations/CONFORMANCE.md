@@ -81,8 +81,7 @@ extensions are not server requirements.
   For a resource mounted below a path, metadata is also available at the
   RFC 9728 well-known URL with that path after `oauth-protected-resource`.
   Expired access tokens are refused without clock-skew grace. Operators must
-  configure their provider to issue tokens for this resource. A third-party
-  OAuth client interoperability run remains needed for the full login flow.
+  configure their provider to issue tokens for this resource.
   MCP TypeScript client 2.5.0 discovery was checked against the real HTTP
   server and a local OIDC mock, including a prefixed resource URL. Separately,
   the official JavaScript SDK 1.32.2 discovered a local mock provider, built
@@ -90,6 +89,12 @@ extensions are not server requirements.
   a fixture code for a signed fixture token, and listed tools on the server.
   The mock does not authenticate a user or validate the authorization code;
   this does not establish full authorization-server interoperability.
+- A separate local interoperability run used JavaScript SDK 1.32.2 and
+  `oidc-provider` 9.16.1 with automated login and consent. The provider issued
+  an authorization code and an RS256 resource-bound JWT through PKCE; the
+  client exchanged the code and listed tools on the real HTTP server. This run
+  used legacy MCP `2025-11-25`; an OAuth flow using a modern MCP client remains
+  unverified.
 - The tests listed here do not cover every normative requirement or every
   transport/feature combination. In particular, modern stdio, Apps, Tasks,
   subscriptions and cancellation need an independent requirement-by-
