@@ -23,7 +23,11 @@ extensions are not server requirements.
   compiled the actual input and output schemas of all eight tools returned by
   `tools/list`. Unknown formats, including `date-time` and integer formats,
   were ignored; this checks schema compilation, not response values or format
-  validation.
+  validation. In a separate loopback HTTP run, Ajv also validated one successful
+  structured response each from `ingest`, `extract`, `assemble_context`,
+  `explain`, and `resolve` against the schema returned by `tools/list`, with
+  format validation disabled. Error responses and successful `invalidate`,
+  `open_app`, and `app_command` responses were not validated in that run.
   `server-stateless` passed 24/28; its four
   remaining checks reported that named diagnostic tools were absent. `caching`
   passed 7/8; its remaining check calls `prompts/list`, which this server does
