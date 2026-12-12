@@ -26,6 +26,34 @@ fn conformance_tenant() -> TestTenant {
     TestTenant::new("conformance", BOOTSTRAP_KEY)
 }
 
+#[tokio::test]
+async fn accepts_response_media_types_in_separate_headers() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json")
+        .header("accept", "text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/list")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"tools/list", "params":{
+                "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 200);
+    let body = json_rpc_payload(&response.text().await.expect("body"));
+    assert!(body["result"]["tools"].is_array(), "{body}");
+}
+
 async fn assert_modern_cache_hints(method: &str, mut params: Value) {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))

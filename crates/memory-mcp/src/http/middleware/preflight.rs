@@ -466,13 +466,14 @@ pub async fn prevalidate_mcp(
         );
     }
 
-    let accept = headers
-        .get(header::ACCEPT)
-        .and_then(|value| value.to_str().ok());
-    if !accept.is_some_and(|value| {
-        accepts_media_type(value, "application/json")
-            && accepts_media_type(value, "text/event-stream")
-    }) {
+    let accept = headers.get_all(header::ACCEPT);
+    let accepts = |media_type| {
+        accept
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .any(|value| accepts_media_type(value, media_type))
+    };
+    if !accepts("application/json") || !accepts("text/event-stream") {
         return plain_error(
             StatusCode::NOT_ACCEPTABLE,
             "both MCP response media types required",
