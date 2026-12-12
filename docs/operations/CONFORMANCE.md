@@ -12,7 +12,13 @@ extensions are not server requirements.
   loopback gateway that adds the test API key and forwards request headers and
   bodies. This does not test authentication or the direct network path.
   `tools-list` passed 4/4, `resources-list` 2/2 and
-  `sep-2164-resource-not-found` 4/4. `server-stateless` passed 24/28; its four
+  `sep-2164-resource-not-found` 4/4. `http-header-validation` passed 14/14,
+  `server-sse-multiple-streams` 2/2, and `dns-rebinding-protection` 2/2
+  after allowing the test client's exact Origin in the server configuration.
+  The custom-header scenario could not exercise its five checks because no
+  tool advertises `x-mcp-header`; its wire-schema check passed. These runs use
+  a gateway and do not test repeated raw headers or a direct TCP disconnect.
+  `server-stateless` passed 24/28; its four
   remaining checks reported that named diagnostic tools were absent. `caching`
   passed 7/8; its remaining check calls `prompts/list`, which this server does
   not advertise. `resources-templates-read` requires a specific test fixture
