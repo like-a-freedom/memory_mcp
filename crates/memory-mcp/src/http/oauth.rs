@@ -20,6 +20,8 @@ pub struct AccessClaims {
     pub iss: String,
     pub aud: serde_json::Value,
     pub exp: Option<u64>,
+    #[serde(default)]
+    pub scope: String,
 }
 
 /// Errors during JWT validation.
@@ -72,11 +74,15 @@ pub(crate) fn credential_header(token: &str) -> Result<jsonwebtoken::Header, Tok
 pub async fn validate_token(
     token: &str,
     client: &crate::control::oidc::OidcClient,
+    resource: &str,
 ) -> Result<AccessClaims, TokenError> {
     let header = decode_header(token).map_err(|_| TokenError::MalformedToken)?;
     let mut validator = client
         .jwt_validation(header.alg)
         .map_err(|_| TokenError::DisallowedAlgorithm)?;
+    validator.set_audience(&[resource]);
+    validator.leeway = 0;
+    validator.reject_tokens_expiring_in_less_than = 1;
     validator.set_required_spec_claims(&["exp", "iss"]);
     let kid = header.kid.ok_or(TokenError::MissingKeyId)?;
     let key = client
@@ -115,7 +121,7 @@ pub async fn resolve_bearer_principal(
     client: &crate::control::oidc::OidcClient,
     token: &str,
 ) -> Result<Option<crate::http::principal::AuthenticatedPrincipal>, TokenError> {
-    let claims = validate_token(token, client).await?;
+    let claims = validate_token(token, client, &config.public_base_url).await?;
     let Ok(verifier) = crate::control::oidc::identity_subject_verifier(
         &config.keys.identity_index,
         &claims.iss,
@@ -141,6 +147,8 @@ pub async fn resolve_bearer_principal(
         account: Arc::new(account),
         issuer: claims.iss,
         subject: claims.sub,
+        scope: claims.scope,
+        expires_at: claims.exp.unwrap_or_default(),
     }))
 }
 
@@ -191,6 +199,13 @@ mod tests {
     const ISSUER: &str = "https://issuer.example";
     const AUDIENCE: &str = "memory-mcp";
 
+    async fn validate_token(
+        token: &str,
+        client: &crate::control::oidc::OidcClient,
+    ) -> Result<AccessClaims, TokenError> {
+        super::validate_token(token, client, AUDIENCE).await
+    }
+
     /// A loopback JWKS endpoint serving one RSA key, which is the only
     /// boundary `validate_token` reaches out to.
     fn oidc_client(cfg: &crate::http::config::HttpConfig) -> crate::control::oidc::OidcClient {
@@ -233,6 +248,7 @@ mod tests {
     fn config() -> crate::http::config::HttpConfig {
         let mut config = crate::http::config::HttpConfig::default_for_test();
         config.oidc_audience = AUDIENCE.to_string();
+        config.public_base_url = AUDIENCE.to_string();
         config.oidc_issuer = ISSUER.to_string();
         config.oidc_allowed_alg = "RS256".to_string();
         config
@@ -257,6 +273,7 @@ mod tests {
             "iss": ISSUER,
             "aud": AUDIENCE,
             "exp": exp,
+            "scope": "memory:read",
         })
     }
 
@@ -355,6 +372,14 @@ mod tests {
 
         let observed = validate_token(&token, &oidc_client(&config())).await;
 
+        std::assert_matches!(observed, Err(TokenError::ExpiredToken));
+    }
+
+    #[tokio::test]
+    async fn rejects_a_recently_expired_token() {
+        let expiry = u64::try_from(chrono::Utc::now().timestamp() - 10).unwrap();
+        let token = sign(&valid_claims("user-1", expiry), Some(KEY_ID));
+        let observed = validate_token(&token, &oidc_client(&config())).await;
         std::assert_matches!(observed, Err(TokenError::ExpiredToken));
     }
 
@@ -469,6 +494,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn resource_token_uses_advertised_resource_not_browser_client_audience() {
+        let accounts = registry_with_identity("user-1", AccountStatus::Active).await;
+        let mut cfg = config();
+        cfg.public_base_url = "https://memory.example".to_string();
+        cfg.oidc_audience = "browser-client".to_string();
+        let mut claims = valid_claims("user-1", FAR_FUTURE);
+        claims["aud"] = json!("https://memory.example");
+        let token = sign(&claims, Some(KEY_ID));
+        let principal =
+            resolve_bearer_principal(&cfg, &*accounts, &oidc_client(&cfg), &token).await;
+        assert!(principal.expect("resource token validates").is_some());
+    }
+
+    #[tokio::test]
+    async fn resource_token_rejects_browser_only_audience() {
+        let accounts = registry_with_identity("user-1", AccountStatus::Active).await;
+        let mut cfg = config();
+        cfg.public_base_url = "https://memory.example".to_string();
+        cfg.oidc_audience = "browser-client".to_string();
+        let mut claims = valid_claims("user-1", FAR_FUTURE);
+        claims["aud"] = json!("browser-client");
+        let token = sign(&claims, Some(KEY_ID));
+        let principal =
+            resolve_bearer_principal(&cfg, &*accounts, &oidc_client(&cfg), &token).await;
+        assert!(matches!(principal, Err(TokenError::InvalidAudience)));
+    }
+
+    #[tokio::test]
     async fn resolves_an_active_account_from_a_valid_access_token() {
         let accounts = registry_with_identity("user-1", AccountStatus::Active).await;
         let token = sign(&valid_claims("user-1", FAR_FUTURE), Some(KEY_ID));
@@ -481,10 +534,13 @@ mod tests {
                 account,
                 issuer,
                 subject,
+                scope,
+                ..
             }) => {
                 assert_eq!(account.id, "acct_1");
                 assert_eq!(issuer, ISSUER);
                 assert_eq!(subject, "user-1");
+                assert_eq!(scope, "memory:read");
             }
             other => panic!("expected an Oidc principal, got {other:?}"),
         }

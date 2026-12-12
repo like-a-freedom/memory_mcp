@@ -28,6 +28,10 @@ pub enum AuthenticatedPrincipal {
         issuer: String,
         /// Verified raw claim retained only in transient request memory.
         subject: String,
+        /// Space-delimited permissions from the validated access token.
+        scope: String,
+        /// Expiry of the validated bearer token, as Unix seconds.
+        expires_at: u64,
     },
 }
 
@@ -116,6 +120,8 @@ mod tests {
             account: account("acc-2"),
             issuer: "https://issuer.example".to_string(),
             subject: "sub-1".to_string(),
+            scope: "memory:read".to_string(),
+            expires_at: 4_102_444_800,
         };
 
         assert_eq!(principal.account_id(), "acc-2");
@@ -128,6 +134,8 @@ mod tests {
             account: account("acc-2"),
             issuer: "https://issuer.example".to_string(),
             subject: "sub-1".to_string(),
+            scope: "memory:read".to_string(),
+            expires_at: 4_102_444_800,
         };
 
         assert_eq!(principal.credential_kind(), "oidc");
@@ -141,6 +149,8 @@ mod tests {
             account: account("acc-2"),
             issuer: "https://issuer.example".to_string(),
             subject: "sub-1".to_string(),
+            scope: "memory:read".to_string(),
+            expires_at: 4_102_444_800,
         }
         .credential_kind();
 
@@ -154,6 +164,8 @@ mod tests {
             account: account("acc-2"),
             issuer: "https://issuer.example".to_string(),
             subject: "sub-1".to_string(),
+            scope: "memory:read".to_string(),
+            expires_at: 4_102_444_800,
         };
 
         assert_eq!(principal.account().id.clone(), "acc-2");

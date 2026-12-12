@@ -256,13 +256,20 @@ impl Authenticator {
                 key_ok && account_ok
             }
             #[cfg(feature = "control-plane")]
-            AuthenticatedPrincipal::Oidc { account, .. } => self
-                .accounts
-                .find_account_by_id(&account.id)
-                .await
-                .ok()
-                .flatten()
-                .is_some_and(|a| a.status == AccountStatus::Active),
+            AuthenticatedPrincipal::Oidc {
+                account,
+                expires_at,
+                ..
+            } => {
+                u64::try_from(now.timestamp()).is_ok_and(|seconds| seconds < *expires_at)
+                    && self
+                        .accounts
+                        .find_account_by_id(&account.id)
+                        .await
+                        .ok()
+                        .flatten()
+                        .is_some_and(|a| a.status == AccountStatus::Active)
+            }
         }
     }
 }
@@ -284,6 +291,30 @@ mod tests {
             created_at: Utc::now(),
             display_name: None,
         }
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn expired_oauth_token_is_not_current_for_a_live_subscription() {
+        let stores =
+            crate::http::registry::RegistryStores::from_backend(Arc::new(InMemoryStore::default()));
+        let account = active_account("acct_expired", "tenant");
+        stores.accounts().write_account(&account).await.unwrap();
+        let auth = Authenticator::new(
+            stores.accounts(),
+            stores.api_keys(),
+            Arc::new(PrincipalCache::new(8)),
+            b"pepper".to_vec(),
+            Arc::new(RateLimiter::new(4, Duration::from_mins(1), 100)),
+        );
+        let principal = AuthenticatedPrincipal::Oidc {
+            account: Arc::new(account),
+            issuer: "issuer".into(),
+            subject: "subject".into(),
+            scope: "memory:read".into(),
+            expires_at: 1,
+        };
+        assert!(!auth.is_current(&principal).await);
     }
 
     /// An API-key store that returns one active key and whose telemetry touch

@@ -1507,6 +1507,8 @@ form startup fails — material is never invented.
 | `MEMORY_MCP_HTTP_OPERATOR_IDENTITIES` | comma-separated `issuer\|hex(subject_verifier)` list | unset | Immutable operator allowlist; requires the `oidc` method. Account APIs cannot grant operator status. The `issuer` component must spell the issuer exactly as the provider publishes it (the ID token's `iss`, trailing slash included where the provider emits one) |
 | `MEMORY_MCP_HTTP_LOCAL_DEFAULT_PLAN_VERSION` | positive `u32` | unset | Required when `local` is enabled: the version of the plan this deployment publishes for the clients the administrator provisions |
 
+For MCP OAuth access tokens, the audience must include the resource advertised in protected-resource metadata: `MEMORY_MCP_HTTP_PUBLIC_BASE_URL`. This is independent of the browser ID-token audience.
+
 #### Signing in under `invite_only`
 
 `invite_only` admits an identity that already belongs to an account and refuses

@@ -146,7 +146,7 @@ async fn fresh_auto_jwt_survives_token_endpoint_outage() {
         "key-1",
     );
     assert!(
-        memory_mcp::http::oauth::validate_token(&token, &client)
+        memory_mcp::http::oauth::validate_token(&token, &client, "memory-mcp")
             .await
             .is_ok()
     );
@@ -326,7 +326,7 @@ async fn cold_outage_recovers_and_completes_browser_sign_in() {
         .expect("session");
     assert_eq!(session.status(), StatusCode::OK);
     let access = oidc_provider::sign(
-        &serde_json::json!({"sub":"resilience-user","iss":p.issuer(),"aud":"memory-mcp","exp":4102444800u64}),
+        &serde_json::json!({"sub":"resilience-user","iss":p.issuer(),"aud":"http://localhost","scope":"memory:read","exp":4102444800u64}),
         "key-1",
     );
     tokio::time::timeout(Duration::from_secs(15), async {
