@@ -533,6 +533,9 @@ async fn listen_to_subscriptions(
                     ensure_subscription_authorization(&authenticator, &principal).await?;
                     last_auth_check = Instant::now();
                 }
+                if filter.resource_subscriptions().is_empty() {
+                    continue;
+                }
                 let batch = tokio::time::timeout(
                     Duration::from_secs(5),
                     store.next_batch(cursor, &filter),

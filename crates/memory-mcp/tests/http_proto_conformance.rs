@@ -10,7 +10,7 @@
 //! Run: cargo test -p memory_mcp --features streamable-http,test-fixtures \
 //!      --test http_proto_conformance -- --nocapture
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 mod common;
 
@@ -24,6 +24,124 @@ const BOOTSTRAP_KEY: &str =
 
 fn conformance_tenant() -> TestTenant {
     TestTenant::new("conformance", BOOTSTRAP_KEY)
+}
+
+#[tokio::test]
+async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let mut response = fixture.client().post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost").header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28").header("Mcp-Method", "subscriptions/listen")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(&json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+            "notifications":{"toolsListChanged":true}, "_meta":common::http_server::modern_meta()
+        }})).send().await.expect("request");
+    assert_eq!(response.status(), 200);
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let mut bytes = Vec::new();
+        while !bytes.windows(2).any(|window| window == b"\n\n") {
+            bytes.extend_from_slice(
+                &response
+                    .chunk()
+                    .await
+                    .expect("body")
+                    .expect("acknowledgement"),
+            );
+            assert!(bytes.len() <= 65536);
+        }
+        bytes
+    })
+    .await
+    .expect("acknowledgement deadline");
+    let text = std::str::from_utf8(&bytes).unwrap();
+    let message: Value = serde_json::from_str(
+        text.lines()
+            .find_map(|line| line.strip_prefix("data: "))
+            .expect("SSE data"),
+    )
+    .unwrap();
+    assert_eq!(
+        message["method"],
+        "notifications/subscriptions/acknowledged"
+    );
+    assert_eq!(message["params"]["notifications"], json!({}));
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(200), response.chunk())
+            .await
+            .is_err(),
+        "empty accepted filter must remain open until cancelled"
+    );
+}
+
+#[tokio::test]
+async fn mixed_subscription_acknowledges_only_supported_notifications() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let mut response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "subscriptions/listen")
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+                "notifications":{"toolsListChanged":true,"resourcesListChanged":true,
+                    "resourceSubscriptions":["ui://memory/apps/inspector"]},
+                "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 200);
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let mut bytes = Vec::new();
+        while !bytes.windows(2).any(|window| window == b"\n\n") {
+            bytes.extend_from_slice(
+                &response
+                    .chunk()
+                    .await
+                    .expect("body")
+                    .expect("acknowledgement"),
+            );
+            assert!(bytes.len() <= 65536);
+        }
+        bytes
+    })
+    .await
+    .expect("acknowledgement deadline");
+    let text = std::str::from_utf8(&bytes).unwrap();
+    let message: Value = serde_json::from_str(
+        text.lines()
+            .find_map(|line| line.strip_prefix("data: "))
+            .expect("SSE data"),
+    )
+    .expect("JSON-RPC message");
+    assert_eq!(
+        message["method"],
+        "notifications/subscriptions/acknowledged"
+    );
+    assert_eq!(
+        message["params"]["notifications"]["resourceSubscriptions"],
+        json!(["ui://memory/apps/inspector"])
+    );
+    assert!(
+        message["params"]["notifications"]
+            .get("toolsListChanged")
+            .is_none()
+    );
+    assert!(
+        message["params"]["notifications"]
+            .get("resourcesListChanged")
+            .is_none()
+    );
 }
 
 #[tokio::test]

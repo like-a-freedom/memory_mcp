@@ -88,16 +88,15 @@ fn event(sequence: u64, resource_id: &str, revision: u64) -> TenantChangeEvent {
 }
 
 #[tokio::test]
-async fn filter_validation_rejects_non_resource_fields() {
-    // A filter with `tools_list_changed` is rejected outright;
-    // the durable store only accepts resource URI lists.
+async fn filter_validation_keeps_only_resource_fields() {
     let unsupported = rmcp::model::SubscriptionFilter::builder()
         .tools_list_changed()
         .resource_subscription("ui://memory/apps/graph")
         .build();
-    let err = ValidatedSubscriptionFilter::for_tenant("tenant_a", &unsupported)
-        .expect_err("non-resource filter must be rejected");
-    std::assert_matches!(err, memory_mcp::error::MemoryError::Validation(_));
+    let filter = ValidatedSubscriptionFilter::for_tenant("tenant_a", &unsupported)
+        .expect("resource filter remains valid");
+    assert_eq!(filter.resource_subscriptions(), ["ui://memory/apps/graph"]);
+    assert!(filter.to_rmcp_filter().tools_list_changed.is_none());
 }
 
 #[tokio::test]

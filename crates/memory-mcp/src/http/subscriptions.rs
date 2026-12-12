@@ -51,25 +51,10 @@ impl ValidatedSubscriptionFilter {
             ));
         }
 
-        if requested.tools_list_changed.is_some()
-            || requested.prompts_list_changed.is_some()
-            || requested.resources_list_changed.is_some()
-        {
-            return Err(MemoryError::Validation(
-                "only tenant-owned App/resource subscriptions are supported".to_string(),
-            ));
-        }
-
-        let requested_resources = requested.resource_subscriptions.as_deref().ok_or_else(|| {
-            MemoryError::Validation(
-                "resource_subscriptions must contain at least one resource URI".to_string(),
-            )
-        })?;
-        if requested_resources.is_empty() {
-            return Err(MemoryError::Validation(
-                "resource_subscriptions must contain at least one resource URI".to_string(),
-            ));
-        }
+        let requested_resources = requested
+            .resource_subscriptions
+            .as_deref()
+            .unwrap_or_default();
 
         let mut resources = BTreeSet::new();
         for uri in requested_resources {
@@ -97,6 +82,9 @@ impl ValidatedSubscriptionFilter {
 
     /// Convert back to rmcp's accepted filter after validation.
     pub fn to_rmcp_filter(&self) -> rmcp::model::SubscriptionFilter {
+        if self.resource_subscriptions.is_empty() {
+            return rmcp::model::SubscriptionFilter::default();
+        }
         rmcp::model::SubscriptionFilter::builder()
             .resource_subscriptions(self.resource_subscriptions.clone())
             .build()
@@ -432,13 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn filter_rejects_non_resource_fields_and_unknown_uris() {
-        let unsupported = rmcp::model::SubscriptionFilter::builder()
-            .tools_list_changed()
-            .resource_subscription("ui://memory/apps/graph")
-            .build();
-        assert!(ValidatedSubscriptionFilter::for_tenant("tenant_a", &unsupported).is_err());
-
+    fn filter_rejects_unknown_uris() {
         let unknown = rmcp::model::SubscriptionFilter::builder()
             .resource_subscription("fact:abc")
             .build();
