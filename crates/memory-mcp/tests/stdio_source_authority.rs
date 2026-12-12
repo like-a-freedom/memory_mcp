@@ -349,6 +349,37 @@ fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
 }
 
 #[test]
+fn modern_stdio_does_not_acknowledge_unsupported_task_notifications() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {
+            "extensions": {"io.modelcontextprotocol/tasks": {}}
+        }
+    });
+    let request = json!({"jsonrpc": "2.0", "id": 7, "method": "subscriptions/listen",
+        "params": {"_meta": meta, "notifications": {"taskIds": ["task-1"], "toolsListChanged": true}}});
+    writeln!(server.stdin, "{request}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let response: Value = serde_json::from_str(&frame).unwrap();
+    assert_eq!(
+        response["method"], "notifications/subscriptions/acknowledged",
+        "{response}"
+    );
+    assert_eq!(response["params"]["notifications"], json!({}), "{response}");
+    let cancel =
+        json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 7}});
+    writeln!(server.stdin, "{cancel}").unwrap();
+    server.stdin.flush().unwrap();
+    server.close();
+}
+
+#[test]
 #[ignore = "rmcp 3.13.0 drops taskIds before subscription capability validation"]
 fn modern_stdio_task_subscription_requires_client_capability() {
     let mut server = StdioServer::start();
