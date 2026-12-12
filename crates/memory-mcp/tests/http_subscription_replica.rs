@@ -284,6 +284,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         started: Arc<Notify>,
         dropped: Arc<Notify>,
         release_sequence: Arc<Notify>,
+        validations: std::sync::atomic::AtomicUsize,
     }
 
     impl Drop for DropProbeSubscriptionStore {
@@ -294,6 +295,21 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
 
     #[async_trait]
     impl SubscriptionStore for DropProbeSubscriptionStore {
+        async fn validate_filter(
+            &self,
+            _: &ValidatedSubscriptionFilter,
+        ) -> Result<(), MemoryError> {
+            // A second lookup models the session closing after admission.
+            if self
+                .validations
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                > 0
+            {
+                return Err(MemoryError::Auth("session closed after admission".into()));
+            }
+            Ok(())
+        }
+
         async fn current_sequence(&self) -> Result<u64, MemoryError> {
             self.started.notify_one();
             self.release_sequence.notified().await;
@@ -308,7 +324,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
             Ok(if after_sequence == 0 {
                 vec![TenantChangeEvent {
                     sequence: 1,
-                    resource_id: "ui://memory/apps/graph".into(),
+                    resource_id: "ui://memory/app/graph/closed-session".into(),
                     revision: 1,
                     change_kind: "updated".into(),
                     created_at: chrono::Utc::now(),
@@ -421,6 +437,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         started: store_started.clone(),
         dropped: store_dropped.clone(),
         release_sequence: release_sequence.clone(),
+        validations: std::sync::atomic::AtomicUsize::new(0),
     });
     let store_weak = Arc::downgrade(&subscription_store);
     let shutdown = CancellationToken::new();
@@ -434,7 +451,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         .with_subscription_limits(4, Duration::from_mins(1));
     drop(operation);
     let filter = rmcp::model::SubscriptionFilter::builder()
-        .resource_subscription("ui://memory/apps/graph")
+        .resource_subscription("ui://memory/app/graph/closed-session")
         .build();
     let mut params =
         serde_json::to_value(rmcp::model::SubscriptionsListenRequestParams::new(filter))
@@ -481,6 +498,13 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         started = tokio::time::timeout(Duration::from_secs(2), store_started.notified()) => started.expect("the subscription reads its starting sequence"),
         response = &mut first_response => panic!("acknowledgment preceded starting sequence: {}", response.is_ok()),
     }
+    assert_eq!(
+        subscription_store
+            .validations
+            .load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "capture the cursor before checking session ownership"
+    );
     assert!(
         tokio::time::timeout(Duration::from_millis(100), &mut first_response)
             .await
@@ -506,7 +530,8 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     )
     .expect("ack frame contains JSON");
     assert_eq!(
-        ack_json["params"]["notifications"]["resourceSubscriptions"][0], "ui://memory/apps/graph",
+        ack_json["params"]["notifications"]["resourceSubscriptions"][0],
+        "ui://memory/app/graph/closed-session",
         "{ack_json}"
     );
     let update = tokio::time::timeout(Duration::from_secs(3), body.frame())

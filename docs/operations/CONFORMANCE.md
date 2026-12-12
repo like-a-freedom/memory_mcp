@@ -153,7 +153,9 @@ extensions are not server requirements.
   the configured interval. The server does not introspect OAuth revocation.
 - The HTTP subscription checks authorization and concrete resource ownership
   and captures the durable outbox position before rmcp acknowledges the filter.
-  The listener rechecks authorization and ownership after establishment.
+  The listener rechecks authorization after establishment. Ownership is
+  validated before acknowledgment, so a session closed after admission can
+  still deliver its closing event from the outbox.
   Unsupported list-change notifications are omitted from the acknowledged
   filter, including when no requested notification type can be honored.
   A live HTTP test closes two app sessions and verifies that the subscribed

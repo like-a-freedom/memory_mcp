@@ -307,6 +307,17 @@ impl MemoryMcp {
         requested: Option<&rmcp::model::SubscriptionFilter>,
     ) -> Result<SubscriptionMcp, crate::error::MemoryError> {
         let mut deps = SubscriptionStreamDeps::from_memory_mcp(self, shutdown);
+        if let Some(store) = deps.store.as_ref() {
+            deps.start_sequence = Some(
+                tokio::time::timeout(Duration::from_secs(5), store.current_sequence())
+                    .await
+                    .map_err(|_| {
+                        crate::error::MemoryError::Unavailable(
+                            "subscription sequence read timed out".into(),
+                        )
+                    })??,
+            );
+        }
         if let (Some(store), Some(tenant), Some(requested)) =
             (deps.store.as_ref(), deps.tenant_id.as_ref(), requested)
             && let Ok(filter) = crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(
@@ -339,17 +350,7 @@ impl MemoryMcp {
                         "subscription validation timed out".into(),
                     )
                 })??;
-        }
-        if let Some(store) = deps.store.as_ref() {
-            deps.start_sequence = Some(
-                tokio::time::timeout(Duration::from_secs(5), store.current_sequence())
-                    .await
-                    .map_err(|_| {
-                        crate::error::MemoryError::Unavailable(
-                            "subscription sequence read timed out".into(),
-                        )
-                    })??,
-            );
+            deps.validated_filter = Some(filter);
         }
         Ok(SubscriptionMcp { deps })
     }
@@ -519,6 +520,7 @@ struct SubscriptionStreamDeps {
     queue_capacity: usize,
     auth_recheck: Duration,
     start_sequence: Option<u64>,
+    validated_filter: Option<crate::http::subscriptions::ValidatedSubscriptionFilter>,
 }
 
 #[cfg(feature = "streamable-http")]
@@ -533,6 +535,7 @@ impl SubscriptionStreamDeps {
             queue_capacity: handler.subscription_queue_capacity,
             auth_recheck: handler.subscription_auth_recheck,
             start_sequence: None,
+            validated_filter: None,
         }
     }
 }
@@ -597,10 +600,19 @@ async fn run_subscription(
     .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
 
     ensure_subscription_authorization(authenticator, principal).await?;
-    store
-        .validate_filter(&filter)
-        .await
-        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
+    if let Some(validated) = &deps.validated_filter {
+        if validated != &filter {
+            return Err(ErrorData::invalid_params(
+                "subscription filter changed",
+                None,
+            ));
+        }
+    } else {
+        store
+            .validate_filter(&filter)
+            .await
+            .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
+    }
     let mut cursor = if let Some(sequence) = deps.start_sequence {
         sequence
     } else {
