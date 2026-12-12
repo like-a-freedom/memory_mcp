@@ -48,7 +48,9 @@ Successful tool responses use an envelope with `status`, `result`, and
 `guidance`. List results also expose pagination metadata. Validation errors from
 `ingest`, `extract`, `explain`, `resolve`, `invalidate`, `assemble_context`, `open_app`,
 and `app_command` use MCP `isError` with message and guidance in the text
-content. A completed extraction task may likewise contain an `isError` result.
+content. App session conflicts and transient command failures also use
+`isError`; review state before repeating a command that may have changed it.
+A completed extraction task may likewise contain an `isError` result.
 Other failures may be JSON-RPC errors. Preserve known handles; errors are not
 empty results.
 

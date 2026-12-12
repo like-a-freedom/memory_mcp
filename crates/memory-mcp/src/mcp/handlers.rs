@@ -1381,7 +1381,7 @@ impl MemoryMcp {
                             &p.session_id,
                             input,
                         )
-                        .await.map_err(ToolFailure::from)
+                        .await
                     }
                     #[cfg(not(feature = "streamable-http"))]
                     {
@@ -1391,7 +1391,7 @@ impl MemoryMcp {
                             &p.session_id,
                             input,
                         )
-                        .await.map_err(ToolFailure::from)
+                        .await
                     }
                 };
 
@@ -2679,6 +2679,62 @@ mod tests {
         .unwrap();
         let response: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(response["error"]["code"], -32603, "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn app_command_reports_transient_graph_failure_as_tool_error() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let db = crate::service::mock_db::MockDbClient::new().expect_select_one_with(|_| {
+            Err(crate::error::MemoryError::Transient(
+                "graph temporarily unavailable".into(),
+            ))
+        });
+        let service =
+            MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100).unwrap();
+        let mcp = MemoryMcp::new(service);
+        mcp.session_manager
+            .insert(
+                "ses:graph".into(),
+                crate::service::apps::session::AppSessionState {
+                    app: "graph".into(),
+                    expires_at: None,
+                    payload: json!({}),
+                },
+            )
+            .await;
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"app_command", "arguments":{"session_id":"ses:graph", "action":"open_edge_details", "target_id":"edge:one"},
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+        }});
+        writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut line = String::new();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        assert!(
+            response["result"]["content"]
+                .to_string()
+                .contains("graph temporarily unavailable"),
+            "{response}"
+        );
         drop(writer);
         task.abort();
     }

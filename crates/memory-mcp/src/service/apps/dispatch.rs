@@ -8,7 +8,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
-use rmcp::ErrorData;
+use crate::mcp::ToolFailure;
 use serde_json::Value;
 use serde_json::json;
 
@@ -81,7 +81,7 @@ type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 type ExecuteFn = for<'a> fn(
     &'a AppContext<'a>,
     &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>>;
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>>;
 
 /// A static command row. The match on `names` is what the MCP adapter uses
 /// for dispatch; `app` documents the owning application (kept for
@@ -171,7 +171,7 @@ pub const COMMAND_TABLE: &[AppCommandDescriptor] = &[
 /// already rejected unknown actions, a miss here means the table and the
 /// parser drifted — a programming error, reported as internal rather than
 /// silently falling through.
-pub fn find_descriptor(command: &AppCommand) -> Result<&'static AppCommandDescriptor, ErrorData> {
+pub fn find_descriptor(command: &AppCommand) -> Result<&'static AppCommandDescriptor, ToolFailure> {
     let name = command.action_name();
     if let Some(descriptor) = COMMAND_TABLE.iter().find(|d| d.names.contains(&name)) {
         return Ok(descriptor);
@@ -181,16 +181,16 @@ pub fn find_descriptor(command: &AppCommand) -> Result<&'static AppCommandDescri
     )))
 }
 
-fn internal(message: impl Into<String>) -> ErrorData {
-    crate::mcp::session::internal_error(message)
+fn internal(message: impl Into<String>) -> ToolFailure {
+    ToolFailure::Protocol(crate::mcp::session::internal_error(message))
 }
 
-fn invalid_params(message: impl Into<String>) -> ErrorData {
-    crate::mcp::session::invalid_params(message)
+fn invalid_params(message: impl Into<String>) -> ToolFailure {
+    ToolFailure::Execution(crate::mcp::session::invalid_params(message))
 }
 
-fn mcp_error(err: MemoryError) -> ErrorData {
-    crate::mcp::mcp_error(err)
+fn mcp_error(err: MemoryError) -> ToolFailure {
+    ToolFailure::from(err)
 }
 
 fn upsert_json_field(payload: &mut Value, key: &str, value: Value) {
@@ -199,12 +199,12 @@ fn upsert_json_field(payload: &mut Value, key: &str, value: Value) {
     }
 }
 
-fn decode_graph_session(ctx: &AppContext<'_>) -> Result<GraphSessionState, ErrorData> {
+fn decode_graph_session(ctx: &AppContext<'_>) -> Result<GraphSessionState, ToolFailure> {
     GraphSessionState::from_payload(&ctx.payload)
         .map_err(|error| internal(format!("invalid graph session state: {error}")))
 }
 
-fn encode_graph_session(state: &GraphSessionState) -> Result<Value, ErrorData> {
+fn encode_graph_session(state: &GraphSessionState) -> Result<Value, ToolFailure> {
     state
         .to_payload()
         .map_err(|error| internal(format!("failed to encode graph session state: {error}")))
@@ -212,9 +212,12 @@ fn encode_graph_session(state: &GraphSessionState) -> Result<Value, ErrorData> {
 
 /// Shared tail for ingestion-review payload edits: decode items, run the
 /// domain transform, re-encode, persist, and return the summary.
-async fn edit_session_items<F>(ctx: &AppContext<'_>, mutate: F) -> Result<(Value, Value), ErrorData>
+async fn edit_session_items<F>(
+    ctx: &AppContext<'_>,
+    mutate: F,
+) -> Result<(Value, Value), ToolFailure>
 where
-    F: FnOnce(&mut Vec<IngestionReviewItem>) -> Result<Value, ErrorData>,
+    F: FnOnce(&mut Vec<IngestionReviewItem>) -> Result<Value, ToolFailure>,
 {
     let mut payload = ctx.payload.clone();
     let Some(items) = payload.get_mut("items").and_then(Value::as_array_mut) else {
@@ -239,7 +242,7 @@ async fn run_lifecycle(
     ctx: &AppContext<'_>,
     command: LifecycleCommand,
     action: &'static str,
-) -> Result<(AppCommandOutcome, LifecycleCommandOutcome, Value), ErrorData> {
+) -> Result<(AppCommandOutcome, LifecycleCommandOutcome, Value), ToolFailure> {
     let outcome = execute_lifecycle_command(ctx.service, command)
         .await
         .map_err(mcp_error)?;
@@ -325,7 +328,7 @@ fn lifecycle_details(
 fn execute_approve_items<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::ApproveItems { item_ids } = cmd else {
             return Err(internal("validated app command did not match action"));
@@ -359,7 +362,7 @@ fn execute_approve_items<'a>(
 fn execute_reject_items<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::RejectItems { item_ids, reason } = cmd else {
             return Err(internal("validated app command did not match action"));
@@ -397,7 +400,7 @@ fn execute_reject_items<'a>(
 fn execute_edit_item<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::EditItem { item_id, patch } = cmd else {
             return Err(internal("validated app command did not match action"));
@@ -429,7 +432,7 @@ fn execute_edit_item<'a>(
 fn execute_commit_review<'a>(
     ctx: &'a AppContext<'a>,
     _cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let items_value = ctx
             .payload
@@ -466,7 +469,7 @@ fn execute_commit_review<'a>(
 fn execute_cancel_review<'a>(
     _ctx: &'a AppContext<'a>,
     _cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         Ok(AppCommandOutcome::closed(
             "cancel_review",
@@ -483,7 +486,7 @@ fn execute_cancel_review<'a>(
 fn execute_archive_candidates<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::Lifecycle(LifecycleCommand::ArchiveCandidates {
             target_ids,
@@ -513,7 +516,7 @@ fn execute_archive_candidates<'a>(
 fn execute_restore_archived<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::Lifecycle(LifecycleCommand::RestoreArchived {
             target_ids,
@@ -540,7 +543,7 @@ fn execute_restore_archived<'a>(
 fn execute_recompute_decay<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::Lifecycle(LifecycleCommand::RecomputeDecay { dry_run, confirmed }) = cmd
         else {
@@ -564,7 +567,7 @@ fn execute_recompute_decay<'a>(
 fn execute_rebuild_communities<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::Lifecycle(LifecycleCommand::RebuildCommunities { dry_run, confirmed }) =
             cmd
@@ -590,7 +593,7 @@ fn execute_rebuild_communities<'a>(
 fn execute_export_diff<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::ExportDiff { format } = cmd else {
             return Err(internal("validated app command did not match action"));
@@ -628,7 +631,7 @@ fn execute_export_diff<'a>(
 fn execute_expand_neighbors<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::ExpandNeighbors {
             target_id,
@@ -673,7 +676,7 @@ fn execute_expand_neighbors<'a>(
 fn execute_open_edge_details<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::OpenEdgeDetails { edge_id } = cmd else {
             return Err(internal("validated app command did not match action"));
@@ -705,7 +708,7 @@ fn execute_open_edge_details<'a>(
 fn execute_use_path_as_context<'a>(
     ctx: &'a AppContext<'a>,
     cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         let AppCommand::UsePathAsContext { path_id } = cmd else {
             return Err(internal("validated app command did not match action"));
@@ -750,7 +753,7 @@ fn execute_use_path_as_context<'a>(
 fn execute_close_session<'a>(
     _ctx: &'a AppContext<'a>,
     _cmd: &'a AppCommand,
-) -> BoxFuture<'a, Result<AppCommandOutcome, ErrorData>> {
+) -> BoxFuture<'a, Result<AppCommandOutcome, ToolFailure>> {
     Box::pin(async move {
         Ok(AppCommandOutcome::closed(
             "close_session",

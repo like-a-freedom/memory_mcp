@@ -4,13 +4,13 @@
 //! close → shape) into the service layer, so the MCP `app_command` handler
 //! is a thin decode–call–encode adapter.
 
+use crate::mcp::ToolFailure;
 use crate::mcp::response::AppCommandResult;
 use crate::mcp::session::app_command_result_from_details;
 use crate::service::MemoryService;
 use crate::service::apps::dispatch::{AppContext, find_descriptor};
 use crate::service::apps::session::SessionManager;
 use crate::service::apps::workflow::{AppCommand, AppCommandInput};
-use rmcp::ErrorData;
 
 /// Executes an app command against a session, returning the shaped result.
 ///
@@ -23,14 +23,14 @@ pub(crate) async fn execute_app_command(
     session_manager: &SessionManager,
     session_id: &str,
     input: AppCommandInput,
-) -> Result<AppCommandResult, ErrorData> {
+) -> Result<AppCommandResult, ToolFailure> {
     session_manager.purge_expired().await;
     let session = session_manager
         .get_valid(session_id)
         .await
-        .map_err(crate::mcp::mcp_error)?;
+        .map_err(ToolFailure::from)?;
 
-    let command = AppCommand::parse(&session.app, input).map_err(crate::mcp::mcp_error)?;
+    let command = AppCommand::parse(&session.app, input).map_err(ToolFailure::from)?;
     let descriptor = find_descriptor(&command)?;
     let ctx = AppContext {
         service,
@@ -44,13 +44,13 @@ pub(crate) async fn execute_app_command(
         session_manager
             .replace_payload(session_id, payload)
             .await
-            .map_err(crate::mcp::mcp_error)?;
+            .map_err(ToolFailure::from)?;
     }
     if outcome.close_session {
         session_manager
             .remove(session_id)
             .await
-            .map_err(crate::mcp::mcp_error)?;
+            .map_err(ToolFailure::from)?;
     }
 
     let resource_uri = if outcome.close_session {
@@ -191,8 +191,14 @@ mod tests {
         let err = execute_app_command(&service, &manager, "ses:missing", close_input())
             .await
             .expect_err("unknown session must be rejected");
-        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
-        assert_eq!(err.message, "App session not found: ses:missing");
+        assert_eq!(
+            err.error_data().code,
+            rmcp::model::ErrorCode::INVALID_PARAMS
+        );
+        assert_eq!(
+            err.error_data().message,
+            "App session not found: ses:missing"
+        );
     }
 
     #[tokio::test]
