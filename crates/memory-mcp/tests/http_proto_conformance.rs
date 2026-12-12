@@ -199,6 +199,54 @@ fn task_subscription_request(fixture: &HttpServerFixture, meta: Value) -> reqwes
         }}))
 }
 
+fn invalid_task_subscription_request(fixture: &HttpServerFixture) -> reqwest::RequestBuilder {
+    let mut meta = common::http_server::modern_meta();
+    meta["io.modelcontextprotocol/clientCapabilities"] =
+        json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
+    fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "subscriptions/listen")
+        .timeout(std::time::Duration::from_secs(5))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
+                "notifications":{"taskIds":["task-1", 7]}, "_meta":meta
+            }}),
+        )
+}
+
+#[tokio::test]
+async fn invalid_task_subscription_filter_is_rejected() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = invalid_task_subscription_request(&fixture)
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC response");
+    assert_eq!(body["id"], 42);
+    assert_eq!(body["error"]["code"], -32602, "{body}");
+}
+
+#[tokio::test]
+async fn invalid_task_subscription_filter_still_requires_authentication() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = invalid_task_subscription_request(&fixture)
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 401);
+}
+
 #[tokio::test]
 async fn task_notification_subscription_requires_client_capability() {
     let fixture =

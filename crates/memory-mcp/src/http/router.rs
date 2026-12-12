@@ -27,7 +27,7 @@ pub fn build_router(
             super::middleware::acquire_runtime,
         ))
         .layer(axum::middleware::from_fn(
-            super::middleware::check_task_subscription_capability,
+            super::middleware::validate_task_subscription,
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

@@ -49,7 +49,8 @@ extensions are not server requirements.
 - Task polling is supported. `rmcp` 3.13.0's `SubscriptionFilter` has no
   `taskIds` field and its subscription sink rejects task notifications.
   HTTP checks this field before rmcp deserializes it and rejects requests
-  without the required client capability; task notifications themselves are
+  with an invalid `taskIds` type or without the required client capability;
+  task notifications themselves are
   not supported or acknowledged. On stdio the SDK discards this field before
   dispatch, so the required missing-capability error is not enforced for such
   requests. Task status notifications are optional; their absence alone is

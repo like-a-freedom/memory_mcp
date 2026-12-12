@@ -51,23 +51,18 @@ pub(crate) struct ValidatedMcpRequest {
 }
 
 /// Preserve the task extension field that the current rmcp filter does not
-/// deserialize. The capability check runs after authentication and scope
-/// authorization, before the request reaches the SDK.
+/// deserialize. Validation runs after authentication and scope authorization,
+/// before the request reaches the SDK.
 #[derive(Clone, Debug)]
-struct MissingTaskSubscriptionCapability(Value);
+struct TaskSubscriptionError {
+    id: Value,
+    error: rmcp::ErrorData,
+}
 
-pub async fn check_task_subscription_capability(
-    req: axum::extract::Request,
-    next: Next,
-) -> Response {
-    if let Some(MissingTaskSubscriptionCapability(id)) =
-        req.extensions().get::<MissingTaskSubscriptionCapability>()
+pub async fn validate_task_subscription(req: axum::extract::Request, next: Next) -> Response {
+    if let Some(TaskSubscriptionError { id, error }) =
+        req.extensions().get::<TaskSubscriptionError>()
     {
-        let error = rmcp::ErrorData::missing_required_client_capability(
-            rmcp::model::ClientCapabilities::builder()
-                .enable_tasks()
-                .build(),
-        );
         return (
             StatusCode::BAD_REQUEST,
             [(header::CONTENT_TYPE, "application/json")],
@@ -701,8 +696,21 @@ pub async fn prevalidate_mcp(
         && modern_version == Some(crate::http::transport::PROTOCOL_VERSION.as_str()))
     .then(|| {
         let params = params?;
-        let task_ids = params.get("notifications")?.get("taskIds")?.as_array()?;
-        if task_ids.is_empty() || !task_ids.iter().all(Value::is_string) {
+        let task_ids = params.get("notifications")?.get("taskIds")?;
+        let id = value.get("id")?.clone();
+        if !id.is_string() && !id.is_number() {
+            return None;
+        }
+        let Some(task_ids) = task_ids
+            .as_array()
+            .filter(|ids| ids.iter().all(Value::is_string))
+        else {
+            return Some(TaskSubscriptionError {
+                id,
+                error: rmcp::ErrorData::invalid_params("taskIds must be an array of strings", None),
+            });
+        };
+        if task_ids.is_empty() {
             return None;
         }
         let capabilities = params
@@ -715,8 +723,14 @@ pub async fn prevalidate_mcp(
         if capabilities.supports_tasks() {
             return None;
         }
-        let id = value.get("id")?.clone();
-        (id.is_string() || id.is_number()).then_some(MissingTaskSubscriptionCapability(id))
+        Some(TaskSubscriptionError {
+            id,
+            error: rmcp::ErrorData::missing_required_client_capability(
+                rmcp::model::ClientCapabilities::builder()
+                    .enable_tasks()
+                    .build(),
+            ),
+        })
     })
     .flatten();
     drop(value);

@@ -45,7 +45,7 @@ pub use auth::{
 pub use deadline::request_deadline;
 pub use host_origin::host_origin;
 pub use local_deadline::local_admin_deadline;
-pub use preflight::{check_task_subscription_capability, prevalidate_mcp, reject_non_post_mcp};
+pub use preflight::{prevalidate_mcp, reject_non_post_mcp, validate_task_subscription};
 pub use sse_headers::inject_sse_headers;
 
 // `ValidatedMcpRequest` is internal, but it is attached to a
