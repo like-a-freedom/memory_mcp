@@ -576,6 +576,21 @@ fn test_mcp_resources_read_over_stdio() {
             .any(|resource| { resource["uri"].as_str() == Some("ui://memory/apps") })
     );
 
+    for (index, resource) in resources.iter().enumerate() {
+        let uri = resource["uri"].as_str().expect("listed resource URI");
+        let mime = resource["mimeType"].as_str().expect("listed media type");
+        let response = client.request(
+            100 + i64::try_from(index).expect("resource index"),
+            "resources/read",
+            serde_json::json!({"uri": uri}),
+        );
+        assert!(response.get("error").is_none(), "{uri}: {response}");
+        let content = &response["result"]["contents"][0];
+        assert_eq!(content["uri"], uri);
+        assert_eq!(content["mimeType"], mime);
+        assert!(content["text"].is_string(), "{uri}: {response}");
+    }
+
     let response = client.request(
         3,
         "resources/read",
