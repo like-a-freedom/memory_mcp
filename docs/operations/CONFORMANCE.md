@@ -11,6 +11,11 @@ extensions are not server requirements.
   rejection cases have black-box coverage below. Modern `initialize` has the
   diagnostic gap documented in the table; a dual-era server is not subject to
   the modern-only server's SHOULD for that diagnostic.
+- Legacy HTTP `2025-03-26` initialization is accepted, but JSON-RPC batches
+  valid in that revision are rejected by preflight with HTTP 400. The ignored
+  `legacy_2025_03_batch_requests_are_served` test reproduces this gap. Batch
+  support must preserve per-operation authorization and admission; simply
+  bypassing preflight would not be safe.
 - Header mismatches return HTTP 400 and JSON-RPC `-32020` with the request ID.
   Encoded `Mcp-Name` values are decoded before comparison; malformed or
   conflicting encoded names and repeated routing headers are rejected.

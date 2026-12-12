@@ -789,6 +789,52 @@ async fn no_mcp_session_id_header_is_set() {
 }
 
 #[tokio::test]
+#[ignore = "legacy 2025-03-26 batches are rejected before rmcp dispatch"]
+async fn legacy_2025_03_batch_requests_are_served() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let request = |body: Value| {
+        fixture
+            .client()
+            .post(format!("{}/mcp", fixture.base_url))
+            .header("host", "localhost")
+            .header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+            .json(&body)
+    };
+    let response = request(
+        json!({"jsonrpc":"2.0", "id":1, "method":"initialize", "params":{
+            "protocolVersion":"2025-03-26", "capabilities":{},
+            "clientInfo":{"name":"legacy-batch-test", "version":"1"}
+        }}),
+    )
+    .send()
+    .await
+    .expect("initialize");
+    assert_eq!(response.status(), 200);
+    let body = json_rpc_payload(&response.text().await.expect("body"));
+    assert_eq!(body["result"]["protocolVersion"], "2025-03-26");
+
+    let response = request(json!([
+        {"jsonrpc":"2.0", "id":2, "method":"ping"},
+        {"jsonrpc":"2.0", "id":3, "method":"ping"}
+    ]))
+    .header("MCP-Protocol-Version", "2025-03-26")
+    .send()
+    .await
+    .expect("batch");
+    let status = response.status();
+    let text = response.text().await.expect("body");
+    assert_eq!(status, 200, "legacy batch: {text}");
+    assert!(
+        text.contains("\"id\":2") && text.contains("\"id\":3"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
 async fn legacy_initialize_negotiates_a_legacy_revision_without_a_session() {
     // The dual-era transport assumption: a legacy `initialize` opens with no
     // per-request `_meta` and no mirrored headers, is answered under a
