@@ -66,6 +66,8 @@ extensions are not server requirements.
   a successful completion, both carrying the subscription ID. This path and
   resource release are covered by
   `subscription_eviction_releases_unrelated_tenant_runtime_dependencies`.
+  Controlled transport tests also cover client disconnect during a pending
+  outbox poll and notification followed by an error after a poll fails.
 - The optional app surface serves HTML session resources, but does not yet
   advertise the MCP Apps extension or link `open_app` to a UI resource via
   tool metadata. Session snapshots use `text/html`, not the MCP Apps media

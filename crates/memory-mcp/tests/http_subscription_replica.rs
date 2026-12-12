@@ -628,3 +628,194 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     );
     drop(body);
 }
+
+#[cfg(feature = "mcp-apps")]
+mod stream_lifecycle {
+    use super::*;
+    use async_trait::async_trait;
+    use axum::body::Body;
+    use http_body_util::BodyExt;
+    use memory_mcp::error::MemoryError;
+    use memory_mcp::http::config::HttpConfig;
+    use memory_mcp::http::principal::{
+        AuthenticatedPrincipal,
+        auth::{Authenticator, RateLimiter},
+        cache::PrincipalCache,
+    };
+    use memory_mcp::http::registry::models::{
+        Account, AccountStatus, ApiKey, ApiKeyStatus, KeyedVerifier,
+    };
+    use memory_mcp::http::registry::storage::{AccountStore, ApiKeyStore, InMemoryStore};
+    use memory_mcp::http::subscriptions::SubscriptionStore;
+    use memory_mcp::mcp::MemoryMcp;
+    use memory_mcp::service::MemoryService;
+    use memory_mcp::storage::{DbClient, SurrealDbClient};
+    use serde_json::{Value, json};
+    use std::time::Duration;
+    use tokio::sync::Notify;
+    use tokio_util::sync::CancellationToken;
+
+    struct ControlledStore {
+        started: Arc<Notify>,
+        fail: Arc<Notify>,
+        dropped: Arc<Notify>,
+    }
+    struct DropSignal(Arc<Notify>);
+    impl Drop for DropSignal {
+        fn drop(&mut self) {
+            self.0.notify_one();
+        }
+    }
+    #[async_trait]
+    impl SubscriptionStore for ControlledStore {
+        async fn current_sequence(&self) -> Result<u64, MemoryError> {
+            Ok(0)
+        }
+        async fn next_batch(
+            &self,
+            _: u64,
+            _: &ValidatedSubscriptionFilter,
+        ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
+            let _drop_signal = DropSignal(self.dropped.clone());
+            self.started.notify_one();
+            self.fail.notified().await;
+            Err(MemoryError::Storage(
+                "controlled subscription failure".into(),
+            ))
+        }
+    }
+
+    struct Fixture {
+        body: Body,
+        fail: Arc<Notify>,
+        dropped: Arc<Notify>,
+    }
+    impl Fixture {
+        async fn start() -> Self {
+            let db = Arc::new(
+                SurrealDbClient::connect_in_memory_with_namespaces(
+                    "subscription_lifecycle",
+                    &["org".into()],
+                    "warn",
+                )
+                .await
+                .unwrap(),
+            );
+            db.apply_migrations("org").await.unwrap();
+            let service = MemoryService::new(db, "org".into(), "warn".into(), 50, 100).unwrap();
+            let registry = Arc::new(InMemoryStore::default());
+            let account = Account {
+                id: "account".into(),
+                status: AccountStatus::Active,
+                tenant_id: "tenant".into(),
+                created_at: chrono::Utc::now(),
+                display_name: None,
+            };
+            let key = ApiKey {
+                id: "key".into(),
+                account_id: account.id.clone(),
+                name: "test".into(),
+                verifier: KeyedVerifier([0; 32]),
+                status: ApiKeyStatus::Active,
+                created_at: chrono::Utc::now(),
+                expires_at: None,
+                last_used_at: None,
+                version: 0,
+            };
+            AccountStore::write_account(registry.as_ref(), &account)
+                .await
+                .unwrap();
+            ApiKeyStore::write_api_key(registry.as_ref(), &key)
+                .await
+                .unwrap();
+            let authenticator = Arc::new(Authenticator::new(
+                registry.clone(),
+                registry,
+                Arc::new(PrincipalCache::new(8)),
+                Vec::new(),
+                Arc::new(RateLimiter::new(8, Duration::from_secs(1), 32)),
+            ));
+            let started = Arc::new(Notify::new());
+            let fail = Arc::new(Notify::new());
+            let dropped = Arc::new(Notify::new());
+            let store = ControlledStore {
+                started: started.clone(),
+                fail: fail.clone(),
+                dropped: dropped.clone(),
+            };
+            let handler = MemoryMcp::new_modern(service)
+                .with_tenant_id("tenant")
+                .with_durable_subscriptions(Arc::new(store))
+                .with_subscription_authorization(
+                    AuthenticatedPrincipal::ApiKey {
+                        account: Arc::new(account),
+                        key_id: key.id,
+                    },
+                    authenticator,
+                );
+            let request = axum::http::Request::builder().method("POST").uri("/mcp")
+                .header("host", "localhost").header("content-type", "application/json")
+                .header("accept", "application/json, text/event-stream")
+                .header("mcp-protocol-version", "2026-07-28").header("mcp-method", "subscriptions/listen")
+                .body(Body::from(json!({"jsonrpc":"2.0", "id":31, "method":"subscriptions/listen", "params":{
+                    "notifications":{"resourceSubscriptions":["ui://memory/apps/graph"]},
+                    "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+                }}).to_string())).unwrap();
+            let response = memory_mcp::http::transport::forward_subscription_for_test(
+                handler,
+                request,
+                HttpConfig::default_for_test(),
+                CancellationToken::new(),
+            )
+            .await;
+            assert_eq!(response.status(), axum::http::StatusCode::OK);
+            let mut body = response.into_body();
+            let ack = next_message(&mut body).await;
+            assert_eq!(ack["method"], "notifications/subscriptions/acknowledged");
+            tokio::time::timeout(Duration::from_secs(3), started.notified())
+                .await
+                .expect("poll starts");
+            Self {
+                body,
+                fail,
+                dropped,
+            }
+        }
+    }
+    async fn next_message(body: &mut Body) -> Value {
+        let frame = tokio::time::timeout(Duration::from_secs(3), body.frame())
+            .await
+            .expect("frame deadline")
+            .expect("frame exists")
+            .expect("valid frame")
+            .into_data()
+            .unwrap();
+        let text = std::str::from_utf8(&frame).unwrap();
+        serde_json::from_str(text.strip_prefix("data: ").unwrap().trim()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn client_disconnect_cancels_the_active_subscription_poll() {
+        let fixture = Fixture::start().await;
+        drop(fixture.body);
+        tokio::time::timeout(Duration::from_secs(3), fixture.dropped.notified())
+            .await
+            .expect("poll is cancelled when client disconnects");
+    }
+
+    #[tokio::test]
+    async fn subscription_failure_notifies_before_returning_error() {
+        let mut fixture = Fixture::start().await;
+        fixture.fail.notify_one();
+        let notification = next_message(&mut fixture.body).await;
+        assert_eq!(notification["method"], "notifications/cancelled");
+        assert_eq!(notification["params"]["requestId"], 31);
+        assert_eq!(
+            notification["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
+            31
+        );
+        let result = next_message(&mut fixture.body).await;
+        assert_eq!(result["id"], 31);
+        assert_eq!(result["error"]["code"], -32603);
+    }
+}
