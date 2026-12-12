@@ -353,6 +353,54 @@ async fn declared_task_capability_does_not_block_resource_subscription() {
 }
 
 #[tokio::test]
+async fn modern_http_missing_resource_reports_uri() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let uri = "skill://missing/SKILL.md";
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "resources/read")
+        .header("Mcp-Name", uri)
+        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+        .json(
+            &json!({"jsonrpc":"2.0", "id":42, "method":"resources/read", "params":{
+                "uri":uri, "_meta":common::http_server::modern_meta()
+            }}),
+        )
+        .send()
+        .await
+        .expect("request");
+    let body = json_rpc_payload(&response.text().await.expect("response"));
+    assert_eq!(body["error"]["code"], -32602, "{body}");
+    assert_eq!(body["error"]["data"]["uri"], uri);
+}
+
+#[tokio::test]
+async fn legacy_http_missing_resource_reports_uri() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let uri = "skill://missing/SKILL.md";
+    let result = common::http_server::legacy_mcp_call(
+        fixture.client(),
+        &fixture.base_url,
+        BOOTSTRAP_KEY,
+        "resources/read",
+        json!({"uri":uri}),
+        "2025-11-25",
+    )
+    .await;
+    assert_eq!(result["payload"]["error"]["code"], -32002, "{result}");
+    assert_eq!(result["payload"]["error"]["data"]["uri"], uri);
+}
+
+#[tokio::test]
 async fn encoded_mcp_name_reaches_resource_handler() {
     use base64::Engine;
     let fixture =
