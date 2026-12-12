@@ -83,9 +83,19 @@ mod request_execution;
 pub const PROTOCOL_VERSION_2026_07_28: rmcp::model::ProtocolVersion =
     rmcp::model::ProtocolVersion::V_2026_07_28;
 
+// Per server runtime, shared by its clones. HTTP runtimes are tenant-scoped;
+// stdio has one runtime per process. This bounds requests for every auth mode.
+const TOOL_CALLS_PER_MINUTE: u32 = 1_000;
+
+struct ToolCallWindow {
+    started: std::time::Instant,
+    calls: u32,
+}
+
 #[derive(Clone)]
 pub struct MemoryMcp {
     service: Arc<MemoryService>,
+    tool_call_window: Arc<std::sync::Mutex<ToolCallWindow>>,
     #[cfg(feature = "mcp-apps")]
     session_manager: SessionManager,
     /// Durable app-session backend, wired only by the
@@ -155,6 +165,10 @@ impl MemoryMcp {
     pub fn new(service: MemoryService) -> Self {
         Self {
             service: Arc::new(service),
+            tool_call_window: Arc::new(std::sync::Mutex::new(ToolCallWindow {
+                started: std::time::Instant::now(),
+                calls: 0,
+            })),
             #[cfg(feature = "mcp-apps")]
             session_manager: SessionManager::new(),
             #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
@@ -720,6 +734,26 @@ impl ServerHandler for MemoryMcp {
     ) -> Result<CallToolResponse, ErrorData> {
         request_execution::RequestExecution::from_context(&context)
             .run(async {
+                let allowed = {
+                    let mut window = self.tool_call_window.lock().unwrap_or_else(|e| e.into_inner());
+                    if window.started.elapsed() >= std::time::Duration::from_secs(60) {
+                        window.started = std::time::Instant::now();
+                        window.calls = 0;
+                    }
+                    if window.calls < TOOL_CALLS_PER_MINUTE {
+                        window.calls += 1;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if !allowed {
+                    let error = ErrorData::invalid_request(
+                        "Tool call rate limit reached",
+                        Some(serde_json::json!({"guidance":"Wait for the rate limit window to reset before retrying."})),
+                    );
+                    return Ok(super::error::execution_error_result(error).into());
+                }
                 let client_supports_tasks = context
                     .protocol_version()
                     .is_some_and(|version| version >= PROTOCOL_VERSION_2026_07_28)
@@ -2679,6 +2713,69 @@ mod tests {
         .unwrap();
         let response: Value = serde_json::from_str(&line).unwrap();
         assert_eq!(response["error"]["code"], -32603, "{response}");
+        drop(writer);
+        task.abort();
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn tool_call_limit_is_shared_across_server_clones() {
+        use rmcp::ServiceExt;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        let mcp = create_test_mcp().await;
+        let next_mcp = mcp.clone();
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+            "name":"open_app", "arguments":{"app":"not_an_app"},
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+        }});
+        let request = format!("{request}\n");
+        let mut line = String::new();
+        for _ in 0..1000 {
+            writer.write_all(request.as_bytes()).await.unwrap();
+            line.clear();
+            tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                reader.read_line(&mut line),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        }
+        let last_allowed: Value = serde_json::from_str(&line).unwrap();
+        assert!(
+            last_allowed["result"]["content"]
+                .to_string()
+                .contains("Unknown app"),
+            "{last_allowed}"
+        );
+        drop(writer);
+        task.abort();
+        let (server_io, client_io) = tokio::io::duplex(8192);
+        let task = tokio::spawn(async move { next_mcp.serve(server_io).await });
+        let (reader, mut writer) = tokio::io::split(client_io);
+        let mut reader = BufReader::new(reader);
+        writer.write_all(request.as_bytes()).await.unwrap();
+        line.clear();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let response: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        assert!(
+            response["result"]["content"]
+                .to_string()
+                .contains("rate limit"),
+            "{response}"
+        );
         drop(writer);
         task.abort();
     }

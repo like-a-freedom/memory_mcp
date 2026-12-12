@@ -52,6 +52,10 @@ extensions are not server requirements.
   durable session limit and transient failures when opening the inspector and
   executing a graph command. A storage test covers stale session versions with
   the outbox enabled and checks that no extra event is published.
+- Tool calls share a fixed 1,000-per-minute limit within each server runtime;
+  a transport test verifies the limit across handler clones. HTTP tenant
+  runtimes have separate limits. This is process-local, not a distributed
+  quota across replicas or runtime eviction.
 - Missing resources include the requested URI and return `-32002` to legacy
   clients and `-32602` to modern clients. Stdio and HTTP tests cover both
   revisions; stdio also covers missing app sessions with `mcp-apps` enabled.

@@ -2333,6 +2333,11 @@ and how to follow one request — is
 
 The public MCP surface is eight tools.
 
+Each server runtime allows up to 1,000 tool calls per fixed 60-second window. In HTTP this
+limit is shared by requests using the same tenant runtime; in stdio it applies
+to the server process. A refusal is a tool error: wait for the window to reset.
+The limit is local to each runtime, not shared across replicas or restarts.
+
 The server also publishes five built-in Agent Skills for capture, recall,
 identity, fact maintenance, and app sessions through the MCP Skills extension.
 Clients that support the extension discover metadata with `skills/list` and
