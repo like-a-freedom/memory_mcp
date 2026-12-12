@@ -109,27 +109,50 @@ fn json_rpc_error(code: i32, message: impl Into<String>) -> Response {
         .into_response()
 }
 
-fn request_error(body: &Value, code: i32, message: &'static str) -> Response {
+fn request_error(
+    body: &Value,
+    headers: &axum::http::HeaderMap,
+    code: i32,
+    message: &'static str,
+) -> Response {
     let id = body
         .get("id")
-        .filter(|id| id.is_string() || id.is_number())
-        .cloned()
-        .unwrap_or(Value::Null);
-    let body = serde_json::json!({
+        .filter(|id| id.is_string() || id.is_i64() || id.is_u64());
+    let mut response = serde_json::json!({
         "jsonrpc": "2.0",
-        "id": id,
         "error": {"code": code, "message": message}
     });
+    if let Some(id) = id {
+        response["id"] = id.clone();
+    } else if json_params(body)
+        .and_then(|params| params.get("_meta"))
+        .and_then(|meta| meta.get("io.modelcontextprotocol/protocolVersion"))
+        .and_then(Value::as_str)
+        .or_else(|| {
+            headers
+                .get("mcp-protocol-version")
+                .and_then(|value| value.to_str().ok())
+        })
+        .is_none_or(is_legacy_revision)
+    {
+        // JSON-RPC 2.0 legacy clients expect null when the ID is unknown;
+        // modern MCP error responses omit an unreadable ID instead.
+        response["id"] = Value::Null;
+    }
     (
         StatusCode::BAD_REQUEST,
         [(header::CONTENT_TYPE, "application/json")],
-        body.to_string(),
+        response.to_string(),
     )
         .into_response()
 }
 
-fn header_mismatch(body: &Value, message: &'static str) -> Response {
-    request_error(body, -32020, message)
+fn header_mismatch(
+    body: &Value,
+    headers: &axum::http::HeaderMap,
+    message: &'static str,
+) -> Response {
+    request_error(body, headers, -32020, message)
 }
 
 fn decode_mcp_name(value: &str) -> Option<String> {
@@ -596,7 +619,7 @@ pub async fn prevalidate_mcp(
     // first instance happens to match the body.
     for name in ["mcp-protocol-version", "mcp-method", "mcp-name"] {
         if headers.get_all(name).iter().count() > 1 {
-            return header_mismatch(&value, "HeaderMismatch: repeated routing header");
+            return header_mismatch(&value, &headers, "HeaderMismatch: repeated routing header");
         }
     }
     let params = json_params(&value);
@@ -618,7 +641,7 @@ pub async fn prevalidate_mcp(
         // mirrored in the header. SEP-2243 requires both to agree.
         Some(modern_version) => {
             if protocol_header != Some(modern_version) {
-                return header_mismatch(&value, "HeaderMismatch: protocol version");
+                return header_mismatch(&value, &headers, "HeaderMismatch: protocol version");
             }
         }
         // Legacy era: no per-request metadata. `initialize` names its revision
@@ -641,7 +664,7 @@ pub async fn prevalidate_mcp(
                 && let Some(declared) = declared
                 && !is_legacy_revision(declared)
             {
-                return header_mismatch(&value, "HeaderMismatch: protocol version");
+                return header_mismatch(&value, &headers, "HeaderMismatch: protocol version");
             }
             if let Some(protocol_header) = protocol_header {
                 if !is_legacy_revision(protocol_header) {
@@ -651,12 +674,17 @@ pub async fn prevalidate_mcp(
                             !version.has_initialize() && version.as_str() == protocol_header
                         })
                     {
-                        return request_error(&value, -32602, "missing required protocol metadata");
+                        return request_error(
+                            &value,
+                            &headers,
+                            -32602,
+                            "missing required protocol metadata",
+                        );
                     }
-                    return header_mismatch(&value, "HeaderMismatch: protocol version");
+                    return header_mismatch(&value, &headers, "HeaderMismatch: protocol version");
                 }
                 if declared.is_some_and(|declared| declared != protocol_header) {
-                    return header_mismatch(&value, "HeaderMismatch: protocol version");
+                    return header_mismatch(&value, &headers, "HeaderMismatch: protocol version");
                 }
             }
         }
@@ -667,12 +695,12 @@ pub async fn prevalidate_mcp(
         .and_then(|value| value.to_str().ok());
     if modern_version.is_some() {
         if method_header != Some(body_method) {
-            return header_mismatch(&value, "HeaderMismatch: MCP method");
+            return header_mismatch(&value, &headers, "HeaderMismatch: MCP method");
         }
     } else if method_header.is_some_and(|method_header| method_header != body_method) {
         // A legacy client need not send the mirrored header, but one that does
         // must not contradict the body.
-        return header_mismatch(&value, "HeaderMismatch: MCP method");
+        return header_mismatch(&value, &headers, "HeaderMismatch: MCP method");
     }
 
     let expected_name = params.and_then(|params| match body_method {
@@ -688,10 +716,10 @@ pub async fn prevalidate_mcp(
         // Modern era: the mirrored name is required and must agree.
         if let Some(expected_name) = expected_name {
             if name_header.as_deref() != Some(expected_name) {
-                return header_mismatch(&value, "HeaderMismatch: MCP name");
+                return header_mismatch(&value, &headers, "HeaderMismatch: MCP name");
             }
         } else if matches!(body_method, "tools/call" | "resources/read" | "prompts/get") {
-            return header_mismatch(&value, "HeaderMismatch: MCP name");
+            return header_mismatch(&value, &headers, "HeaderMismatch: MCP name");
         }
     } else if headers.contains_key("mcp-name")
         && expected_name.is_some()
@@ -700,7 +728,7 @@ pub async fn prevalidate_mcp(
         // Legacy era: `Mcp-Name` is a modern-era header a legacy client has
         // never heard of, so its absence is normal. One that is present must
         // still agree with the body.
-        return header_mismatch(&value, "HeaderMismatch: MCP name");
+        return header_mismatch(&value, &headers, "HeaderMismatch: MCP name");
     }
 
     let validated = ValidatedMcpRequest {

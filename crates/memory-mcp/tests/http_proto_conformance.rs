@@ -26,6 +26,73 @@ fn conformance_tenant() -> TestTenant {
     TestTenant::new("conformance", BOOTSTRAP_KEY)
 }
 
+#[tokio::test]
+async fn header_mismatch_does_not_echo_fractional_request_id() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture.client().post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/call")
+        .json(&json!({"jsonrpc":"2.0", "id":1.5, "method":"tools/list", "params":{"_meta":common::http_server::modern_meta()}}))
+        .send().await.expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC response");
+    assert_eq!(body["error"]["code"], -32020);
+    assert!(
+        body.get("id").is_none(),
+        "invalid request ID must not be echoed: {body}"
+    );
+}
+
+#[tokio::test]
+async fn header_mismatch_notification_error_has_no_id() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture.client().post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/list")
+        .json(&json!({"jsonrpc":"2.0", "method":"notifications/example", "params":{"_meta":common::http_server::modern_meta()}}))
+        .send().await.expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC response");
+    assert_eq!(body["error"]["code"], -32020);
+    assert!(
+        body.get("id").is_none(),
+        "notification has no request ID: {body}"
+    );
+}
+
+#[tokio::test]
+async fn missing_modern_metadata_with_invalid_id_omits_id() {
+    let fixture =
+        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+            .await;
+    let response = fixture
+        .client()
+        .post(format!("{}/mcp", fixture.base_url))
+        .header("host", "localhost")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/list")
+        .json(&json!({"jsonrpc":"2.0", "id":1.5, "method":"tools/list", "params":{}}))
+        .send()
+        .await
+        .expect("request");
+    assert_eq!(response.status(), 400);
+    let body: Value = response.json().await.expect("JSON-RPC response");
+    assert_eq!(body["error"]["code"], -32602);
+    assert!(
+        body.get("id").is_none(),
+        "invalid request ID must not be echoed: {body}"
+    );
+}
+
 async fn modern_missing_metadata_returns_invalid_params(params: Value) {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
