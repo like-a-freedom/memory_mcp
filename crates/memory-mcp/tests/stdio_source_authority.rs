@@ -245,6 +245,21 @@ fn modern_stdio_ignores_cancellation_of_unknown_request() {
 }
 
 #[test]
+fn modern_stdio_accepts_omitted_client_info() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        1,
+        "tools/list",
+        json!({"_meta": {
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities":{}
+        }}),
+    );
+    assert!(response["result"]["tools"].is_array(), "{response}");
+    server.close();
+}
+
+#[test]
 #[cfg(feature = "mcp-apps")]
 fn modern_stdio_missing_app_session_reports_tool_error() {
     let mut server = StdioServer::start();

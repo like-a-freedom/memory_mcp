@@ -7,6 +7,12 @@ and the beta Skills extension. The table below is a test index, not proof of
 complete conformance. Optional client-side capabilities and unadvertised
 extensions are not server requirements.
 
+- No run of the [official MCP conformance suite](https://github.com/modelcontextprotocol/conformance)
+  against this server is recorded here. Some scenarios require named test
+  tools and other fixture behavior that the product does not expose; their
+  results cannot be interpreted as product conformance without adaptation.
+- Modern requests without optional `clientInfo` are accepted over HTTP and
+  stdio; required protocol version and client capabilities remain separate.
 - HTTP version negotiation, request/header agreement, tool discovery, and
   rejection cases have black-box coverage below. Modern `initialize` has the
   diagnostic gap documented in the table; a dual-era server is not subject to
