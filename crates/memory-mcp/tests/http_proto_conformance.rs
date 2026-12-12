@@ -899,7 +899,7 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
 
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
-async fn subscription_delivers_closed_session_invalidation() {
+async fn subscription_delivers_only_requested_session_invalidation() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
@@ -929,6 +929,20 @@ async fn subscription_delivers_closed_session_invalidation() {
     let result = &opened["result"]["structuredContent"]["result"];
     let uri = result["resource_uri"].as_str().expect("resource URI");
     let session_id = result["session_id"].as_str().expect("session ID");
+    let other = call_tool(
+        3,
+        "open_app",
+        json!({"app":"ingestion_review", "source_text":"Another draft."}),
+    )
+    .send()
+    .await
+    .expect("open other app");
+    assert_eq!(other.status(), 200);
+    let other = json_rpc_payload(&other.text().await.expect("other open response"));
+    let other_session_id = other["result"]["structuredContent"]["result"]["session_id"]
+        .as_str()
+        .expect("other session ID");
+    assert_ne!(other_session_id, session_id);
 
     let mut stream = fixture.client().post(format!("{}/mcp", fixture.base_url))
         .header("host", "localhost")
@@ -971,6 +985,20 @@ async fn subscription_delivers_closed_session_invalidation() {
     assert_eq!(
         ack["params"]["notifications"]["resourceSubscriptions"],
         json!([uri])
+    );
+    let other_closed = call_tool(
+        4,
+        "app_command",
+        json!({"session_id":other_session_id, "action":"close_session"}),
+    )
+    .send()
+    .await
+    .expect("close other app");
+    assert_eq!(other_closed.status(), 200);
+    let other_closed = json_rpc_payload(&other_closed.text().await.expect("other close response"));
+    assert_eq!(
+        other_closed["result"]["structuredContent"]["result"]["ok"], true,
+        "{other_closed}"
     );
     let closed = call_tool(
         2,

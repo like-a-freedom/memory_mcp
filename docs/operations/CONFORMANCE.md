@@ -156,6 +156,9 @@ extensions are not server requirements.
   The listener rechecks authorization and ownership after establishment.
   Unsupported list-change notifications are omitted from the acknowledged
   filter, including when no requested notification type can be honored.
+  A live HTTP test closes two app sessions and verifies that the subscribed
+  session's outbox event is delivered with the requested URI and subscription
+  ID, while the other session's earlier event is filtered out.
 - On HTTP shutdown, the server sends a cancellation notification followed by
   a successful completion, both carrying the subscription ID. This path and
   resource release are covered by
@@ -254,6 +257,7 @@ specification sections they cover.
 | `forged_subscription_header_cannot_bypass_preflight` | §3.1 | Subscription classification cannot bypass header/body validation |
 | `subscription_does_not_acknowledge_unowned_session` | Subscriptions | An unowned session is rejected before the filter is acknowledged |
 | `mixed_subscription_acknowledges_only_supported_notifications` | Subscriptions | Supported resource updates survive a mixed filter |
+| `subscription_delivers_only_requested_session_invalidation` | Subscriptions | Durable session changes are filtered and delivered with the correct URI and subscription ID |
 | `unsupported_only_subscription_acknowledges_an_empty_filter` | Subscriptions | An unsupported-only filter is acknowledged as empty |
 | `removed_ping_method_is_not_available` | §3.1 | Removed `ping` method returns method-not-found |
 
