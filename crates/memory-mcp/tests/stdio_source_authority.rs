@@ -479,6 +479,48 @@ fn modern_stdio_invalid_task_subscription_reports_invalid_params() {
 }
 
 #[test]
+fn modern_stdio_skill_manifests_match_served_resources() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let listing = server.request(1, "skills/list", json!({"_meta": meta}));
+    let skills = listing["result"]["skills"]
+        .as_array()
+        .expect("skill catalog");
+    assert!(!skills.is_empty());
+    let mut id = 2;
+    for skill in skills {
+        let response = server.request(
+            id,
+            "skills/get",
+            json!({"_meta": meta, "uri": skill["uri"]}),
+        );
+        id += 1;
+        assert_eq!(response["result"]["skill"], *skill);
+        for file in skill["resources"].as_array().expect("static manifest") {
+            let resource: rmcp::model::SkillResource =
+                serde_json::from_value(file.clone()).expect("valid manifest entry");
+            let response = server.request(
+                id,
+                "resources/read",
+                json!({"_meta": meta, "uri": resource.uri}),
+            );
+            id += 1;
+            let contents = &response["result"]["contents"][0];
+            assert_eq!(contents["uri"], resource.uri);
+            let text = contents["text"].as_str().expect("text resource");
+            resource
+                .verify(text.as_bytes())
+                .expect("matching digest and size");
+        }
+    }
+    server.close();
+}
+
+#[test]
 fn stdio_serves_skill_metadata_and_referenced_resources() {
     let mut server = StdioServer::start();
     server.initialize();

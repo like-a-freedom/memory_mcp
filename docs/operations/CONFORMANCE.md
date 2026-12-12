@@ -16,8 +16,10 @@ extensions are not server requirements.
   conflicting encoded names and repeated routing headers are rejected.
 - Skills advertise the extension and resources and have HTTP coverage for
   discovery, list, get and file reads. The manifest's digest and frontmatter
-  are checked against embedded content in the skill module. The extension is
-  beta and directory reading is not advertised.
+  are checked against embedded content in the skill module. A modern stdio
+  process test also reads every file in every advertised manifest and verifies
+  its size and digest. The extension is beta and directory reading is not
+  advertised.
 - A modern stdio subprocess is checked without a handshake for discovery,
   skill listing, resource reads, per-request version and metadata validation
   after an initial request, and opening and cancelling an empty subscription. A
