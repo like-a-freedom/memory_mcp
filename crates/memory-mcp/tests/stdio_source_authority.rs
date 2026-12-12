@@ -413,6 +413,24 @@ fn modern_stdio_disabled_app_reports_tool_error() {
 }
 
 #[test]
+#[ignore = "rmcp 3.13.0 dispatches malformed resources/read as an unknown custom method"]
+fn modern_stdio_read_resource_without_uri_reports_invalid_params() {
+    let mut server = StdioServer::start();
+    let response = server.request(
+        1,
+        "resources/read",
+        json!({
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }
+        }),
+    );
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    server.close();
+}
+
+#[test]
 fn modern_stdio_malformed_tool_call_remains_a_protocol_error() {
     let mut server = StdioServer::start();
     let response = server.request(1, "tools/call", json!({

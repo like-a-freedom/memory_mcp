@@ -55,6 +55,13 @@ extensions are not server requirements.
   `legacy_stdio_2025_03_batch_requests_are_served` tests reproduce the gap.
   HTTP batch support must preserve per-operation authorization and admission;
   simply bypassing preflight would not be safe.
+- On stdio, `resources/read` without the required `uri` is dispatched by
+  rmcp 3.13.0 as an unknown custom method and returns `-32601` instead of
+  `-32602`. The ignored
+  `modern_stdio_read_resource_without_uri_reports_invalid_params` process test
+  reproduces this. An [upstream fix](https://github.com/modelcontextprotocol/rust-sdk/pull/1375)
+  is open; this observation does not establish the behavior of every method
+  or transport.
 - Header mismatches return HTTP 400 and JSON-RPC `-32020` with the request ID.
   Encoded `Mcp-Name` values are decoded before comparison; malformed or
   conflicting encoded names and repeated routing headers are rejected.
