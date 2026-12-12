@@ -313,6 +313,19 @@ fn modern_stdio_discovers_and_reads_skills_without_a_handshake() {
 }
 
 #[test]
+fn modern_stdio_tool_list_rejects_unissued_empty_cursor() {
+    let mut server = StdioServer::start();
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let response = server.request(7, "tools/list", json!({"_meta": meta, "cursor": ""}));
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    server.close();
+}
+
+#[test]
 fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
     let mut server = StdioServer::start();
     let meta = json!({
