@@ -217,6 +217,28 @@ fn modern_stdio_missing_resource_reports_invalid_params() {
 }
 
 #[test]
+fn modern_stdio_ignores_malformed_cancellation() {
+    let mut server = StdioServer::start();
+    let notification =
+        json!({"jsonrpc":"2.0", "method":"notifications/cancelled", "params":{"requestId":{}}});
+    writeln!(server.stdin, "{notification}").unwrap();
+    let request = json!({"jsonrpc":"2.0", "id":2, "method":"server/discover", "params":{"_meta":{
+        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities":{}
+    }}});
+    writeln!(server.stdin, "{request}").unwrap();
+    server.stdin.flush().unwrap();
+    let line = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["id"], 2, "{response}");
+    assert!(response.get("result").is_some(), "{response}");
+    server.close();
+}
+
+#[test]
 fn modern_stdio_ignores_cancellation_of_unknown_request() {
     let mut server = StdioServer::start();
     let notification =
