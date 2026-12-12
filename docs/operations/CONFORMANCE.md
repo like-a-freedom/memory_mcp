@@ -93,8 +93,12 @@ extensions are not server requirements.
   `oidc-provider` 9.16.1 with automated login and consent. The provider issued
   an authorization code and an RS256 resource-bound JWT through PKCE; the
   client exchanged the code and listed tools on the real HTTP server. This run
-  used legacy MCP `2025-11-25`; an OAuth flow using a modern MCP client remains
-  unverified.
+  used legacy MCP `2025-11-25`.
+- The same flow passed with `@modelcontextprotocol/client` 2.5.0 pinned to
+  MCP `2026-07-28`, including issuer validation and persisted discovery state.
+  A read-only token was refused for `ingest`; the client requested both read
+  and write scopes and successfully retried with the new token. Login and
+  consent were automated locally, not exercised through a human-facing UI.
 - The tests listed here do not cover every normative requirement or every
   transport/feature combination. In particular, modern stdio, Apps, Tasks,
   subscriptions and cancellation need an independent requirement-by-
