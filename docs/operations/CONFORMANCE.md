@@ -40,7 +40,8 @@ extensions are not server requirements.
   which never request client input.
 - A repeated durable extract request can reuse a task; its initial response
   reflects that task's persisted status and timestamps, including terminal
-  states and retention TTL, rather than inventing a new working state.
+  states and retention TTL, rather than inventing a new working state. Expired
+  terminal tasks no longer block a new request; active tasks remain deduplicated.
 - Oversized synchronous extracts from clients without Tasks return `-32021`
   with the required Tasks capability, rather than an invalid-parameters error.
 - Task polling is supported. `rmcp` 3.13.0's `SubscriptionFilter` has no

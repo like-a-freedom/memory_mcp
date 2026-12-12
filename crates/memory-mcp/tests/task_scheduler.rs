@@ -209,6 +209,95 @@ async fn concurrent_failed_extraction_retries_share_one_task() {
 }
 
 #[tokio::test]
+async fn expired_extraction_does_not_block_a_new_request() {
+    let h = harness().await;
+    h.client
+        .query(
+            include_str!("../migrations/043_tenant_task_unique_fingerprint.surql"),
+            None,
+            &h.namespace,
+        )
+        .await
+        .expect("apply unique index");
+    let fingerprint = "extract:episode:expired";
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:expired"),
+        )
+        .await
+        .expect("enqueue");
+    let claim = h
+        .store
+        .claim_next_due("replica")
+        .await
+        .expect("claim")
+        .expect("queued");
+    h.store
+        .complete_fenced(&claim, serde_json::json!({"ok":true}), false)
+        .await
+        .expect("complete");
+    h.client
+        .query(
+            "UPDATE type::record('tenant_task', $id) SET retention_expiry = type::datetime($past)",
+            Some(serde_json::json!({"id": first, "past": "2000-01-01T00:00:00Z"})),
+            &h.namespace,
+        )
+        .await
+        .expect("expire task");
+    assert!(h.store.load(&first).await.expect("load").is_none());
+
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:expired"),
+        )
+        .await
+        .expect("new request");
+    assert_ne!(first, second);
+    assert!(h.store.load(&second).await.expect("load").is_some());
+}
+
+#[tokio::test]
+async fn active_extraction_remains_deduplicated_after_retention_deadline() {
+    let h = harness().await;
+    let fingerprint = "extract:episode:active";
+    let first = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:active"),
+        )
+        .await
+        .expect("enqueue");
+    h.client
+        .query(
+            "UPDATE type::record('tenant_task', $id) SET retention_expiry = type::datetime($past)",
+            Some(serde_json::json!({"id": first, "past": "2000-01-01T00:00:00Z"})),
+            &h.namespace,
+        )
+        .await
+        .expect("expire retention");
+
+    let second = h
+        .store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            fingerprint,
+            episode_params("episode:active"),
+        )
+        .await
+        .expect("repeat request");
+    assert_eq!(first, second);
+    assert!(h.store.load(&second).await.expect("load").is_some());
+}
+
+#[tokio::test]
 async fn failed_reembedding_can_be_requested_again_without_losing_failure() {
     let h = harness().await;
     h.client
