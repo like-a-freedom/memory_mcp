@@ -462,7 +462,7 @@ impl TaskStore for DurableTaskStore {
         let result = self
             .db
             .query(
-                "UPDATE tenant_task SET state = IF cancellation_intent = true THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state = 'running' AND (lease_expiry IS NONE OR type::datetime(lease_expiry) <= type::datetime($now)) RETURN id;",
+                "UPDATE tenant_task SET state = IF cancellation_intent = true THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state IN ['running', 'cancel_requested'] AND (lease_expiry IS NONE OR type::datetime(lease_expiry) <= type::datetime($now)) AND id NOT IN (SELECT VALUE type::record('tenant_task', task_id) FROM task_artifact WHERE tenant_id = $tenant_id AND state = 'committed') RETURN id;",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "now": Self::to_datetime(now),
@@ -837,10 +837,6 @@ impl DurableTaskStore {
         handle: &TaskHandle,
         result: &Value,
     ) -> Result<(), MemoryError> {
-        let fingerprint = self
-            .load(&handle.task_id)
-            .await?
-            .map_or_default(|task| task.fingerprint);
         let facts = result
             .get("result")
             .and_then(|value| value.get("facts"))
@@ -858,38 +854,38 @@ impl DurableTaskStore {
             .and_then(|value| value.get("episode_id"))
             .cloned()
             .unwrap_or(Value::Null);
-        let check = self
-            .db
-            .query(
-                "SELECT id FROM tenant_task WHERE id = type::record('tenant_task', $id) AND tenant_id = $tenant_id AND lease_owner = $owner AND lease_generation = $gen AND state IN ['running', 'cancel_requested'] LIMIT 1",
-                Some(json!({
-                    "id": handle.task_id,
-                    "tenant_id": handle.tenant_id.as_str(),
-                    "owner": handle.lease_owner.as_str(),
-                    "gen": handle.lease_generation,
-                })),
-            )
-            .await?;
-        let check_rows: Vec<Value> = serde_json::from_value(check)
-            .map_err(|error| MemoryError::Storage(format!("task artifact fence check: {error}")))?;
-        if check_rows.is_empty() {
-            return Err(MemoryError::Conflict(format!(
-                "task {} artifact fence was lost",
-                handle.task_id
-            )));
-        }
-        self.db
-            .query(
-                "UPSERT type::record('task_artifact', $task_id) SET task_id = $task_id, tenant_id = $tenant_id, fingerprint = $fingerprint, episode_id = $episode_id, fact_ids = $fact_ids, state = 'committed', completed_at = time::now(), created_at = time::now()",
+        // The task-row write makes lease recovery and artifact commit contend
+        // on the same record inside the transaction, closing the check/write race.
+        let result = self.db
+            .transaction_query(
+                "LET $claimed = (UPDATE tenant_task SET version = version + 1 WHERE id = type::record('tenant_task', $task_id) AND tenant_id = $tenant_id AND lease_owner = $owner AND lease_generation = $gen AND state IN ['running', 'cancel_requested'] RETURN AFTER); \
+                 IF array::len($claimed) = 0 { THROW 'task artifact fence lost'; }; \
+                 UPSERT type::record('task_artifact', $task_id) SET task_id = $task_id, tenant_id = $tenant_id, fingerprint = $claimed[0].fingerprint, episode_id = $episode_id, fact_ids = $fact_ids, state = 'committed', completed_at = time::now(), created_at = time::now();",
                 Some(json!({
                     "task_id": handle.task_id,
                     "tenant_id": handle.tenant_id,
-                    "fingerprint": fingerprint,
+                    "owner": handle.lease_owner,
+                    "gen": handle.lease_generation,
                     "episode_id": episode_id,
                     "fact_ids": fact_ids,
                 })),
             )
-            .await?;
+            .await;
+        if let Err(error) = result {
+            let current = self.load(&handle.task_id).await?;
+            if !current.is_some_and(|task| {
+                task.tenant_id == handle.tenant_id
+                    && task.lease_owner.as_deref() == Some(handle.lease_owner.as_str())
+                    && task.lease_generation == Some(handle.lease_generation)
+                    && matches!(task.state, TaskState::Running | TaskState::CancelRequested)
+            }) {
+                return Err(MemoryError::Conflict(format!(
+                    "task {} artifact fence was lost",
+                    handle.task_id
+                )));
+            }
+            return Err(error);
+        }
         Ok(())
     }
 
@@ -1068,9 +1064,118 @@ fn project(row: &Value) -> Result<TenantTaskRecord, MemoryError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::http::tasks::state::TASK_KIND_REEMBED;
     use crate::storage::client::{BoundDbClient, DbClient, SurrealDbClient};
     use surrealdb::Surreal;
     use surrealdb::engine::local::Mem;
+
+    struct PauseArtifactWrite {
+        inner: Arc<dyn DbClient>,
+        entered: tokio::sync::Notify,
+        release: tokio::sync::Notify,
+    }
+
+    #[async_trait::async_trait]
+    impl DbClient for PauseArtifactWrite {
+        async fn select_one(&self, id: &str, ns: &str) -> Result<Option<Value>, MemoryError> {
+            self.inner.select_one(id, ns).await
+        }
+        async fn select_table(
+            &self,
+            table: crate::storage::table_scope::OwnedTable,
+            ns: &str,
+        ) -> Result<Vec<Value>, MemoryError> {
+            self.inner.select_table(table, ns).await
+        }
+        async fn create(
+            &self,
+            id: &str,
+            value: Value,
+            ns: &str,
+            fields: &[&str],
+        ) -> Result<Value, MemoryError> {
+            self.inner.create(id, value, ns, fields).await
+        }
+        async fn update(
+            &self,
+            id: &str,
+            value: Value,
+            ns: &str,
+            fields: &[&str],
+        ) -> Result<Value, MemoryError> {
+            self.inner.update(id, value, ns, fields).await
+        }
+        async fn query(
+            &self,
+            sql: &str,
+            vars: Option<Value>,
+            ns: &str,
+        ) -> Result<Value, MemoryError> {
+            if sql.contains("UPSERT type::record('task_artifact'") {
+                self.entered.notify_one();
+                self.release.notified().await;
+            }
+            self.inner.query(sql, vars, ns).await
+        }
+        async fn transaction_query(
+            &self,
+            sql: &str,
+            vars: Option<Value>,
+            ns: &str,
+        ) -> Result<(), MemoryError> {
+            if sql.contains("UPSERT type::record('task_artifact'") {
+                self.entered.notify_one();
+                self.release.notified().await;
+            }
+            self.inner.transaction_query(sql, vars, ns).await
+        }
+        async fn apply_migrations(&self, ns: &str) -> Result<(), MemoryError> {
+            self.inner.apply_migrations(ns).await
+        }
+    }
+
+    #[tokio::test]
+    async fn stale_worker_cannot_write_artifact_after_lease_recovery() {
+        let store = fresh_store().await;
+        let id = store
+            .enqueue(TASK_KIND_EXTRACT, "artifact_fence_race", json!({}))
+            .await
+            .unwrap();
+        let handle = store.claim_next_due("replica_a").await.unwrap().unwrap();
+        let paused = Arc::new(PauseArtifactWrite {
+            inner: store.db.db.clone(),
+            entered: tokio::sync::Notify::new(),
+            release: tokio::sync::Notify::new(),
+        });
+        let writer = DurableTaskStore::new(
+            Arc::new(BoundDbClient::new(paused.clone(), "task_tests")),
+            "test_tenant".into(),
+        );
+        let write = tokio::spawn(async move {
+            writer
+                .record_artifact_fenced(
+                    &handle,
+                    &json!({"result": {"episode_id": "ep", "facts": []}}),
+                )
+                .await
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(5), paused.entered.notified())
+            .await
+            .unwrap();
+        store.set_cancellation_intent(&id).await.unwrap();
+        store.db.query("UPDATE tenant_task SET lease_expiry = time::now() - 1s WHERE id = type::record('tenant_task', $id)", Some(json!({"id": id}))).await.unwrap();
+        assert_eq!(store.requeue_expired_running().await.unwrap(), 1);
+        paused.release.notify_one();
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), write)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            matches!(result, Err(MemoryError::Conflict(_))),
+            "{result:?}"
+        );
+        assert_eq!(store.count_committed_artifacts().await.unwrap(), 0);
+    }
 
     async fn fresh_store() -> DurableTaskStore {
         let db = Surreal::new::<Mem>(()).await.unwrap();
@@ -1078,7 +1183,8 @@ mod tests {
         let client = Arc::new(SurrealDbClient::from_prebound(db, "task_tests", "error"));
         client
             .query(
-                "DEFINE TABLE tenant_task SCHEMAFULL; \
+                "DEFINE TABLE task_artifact SCHEMALESS; \
+                 DEFINE TABLE tenant_task SCHEMAFULL; \
                  DEFINE FIELD id ON tenant_task TYPE string; \
                  DEFINE FIELD tenant_id ON tenant_task TYPE string; \
                  DEFINE FIELD kind ON tenant_task TYPE option<string>; \
@@ -1103,6 +1209,55 @@ mod tests {
             .expect("define tenant_task table");
         let bound = Arc::new(BoundDbClient::new(client, "task_tests"));
         DurableTaskStore::new(bound, "test_tenant".into())
+    }
+
+    #[tokio::test]
+    async fn mcp_adapter_does_not_expose_operator_tasks() {
+        use crate::provisioning::api::DurableTaskPort;
+        let store = Arc::new(fresh_store().await);
+        let id = store
+            .enqueue(TASK_KIND_REEMBED, "operator-task", json!({}))
+            .await
+            .unwrap();
+        let adapter = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(store);
+        assert!(adapter.load(&id).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn mcp_adapter_cannot_cancel_operator_tasks() {
+        use crate::provisioning::api::DurableTaskPort;
+        let store = Arc::new(fresh_store().await);
+        let id = store
+            .enqueue(TASK_KIND_REEMBED, "operator-task", json!({}))
+            .await
+            .unwrap();
+        let adapter =
+            crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(store.clone());
+        assert!(matches!(
+            adapter.set_cancellation_intent(&id).await,
+            Err(MemoryError::NotFound(_))
+        ));
+        assert_eq!(
+            store.load(&id).await.unwrap().unwrap().state,
+            TaskState::Queued
+        );
+    }
+
+    #[tokio::test]
+    async fn mcp_adapter_can_cancel_extract_tasks() {
+        use crate::provisioning::api::DurableTaskPort;
+        let store = Arc::new(fresh_store().await);
+        let id = store
+            .enqueue(TASK_KIND_EXTRACT, "extract-task", json!({}))
+            .await
+            .unwrap();
+        let adapter =
+            crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(store.clone());
+        adapter.set_cancellation_intent(&id).await.unwrap();
+        assert_eq!(
+            store.load(&id).await.unwrap().unwrap().state,
+            TaskState::Cancelled
+        );
     }
 
     #[tokio::test]
@@ -1188,6 +1343,74 @@ mod tests {
                 .await
                 .expect("empty claim")
                 .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn expired_cancel_requested_task_preserves_committed_result() {
+        let store = fresh_store().await;
+        let id = store
+            .enqueue(TASK_KIND_EXTRACT, "cancel_committed", json!({}))
+            .await
+            .unwrap();
+        let handle = store.claim_next_due("replica_a").await.unwrap().unwrap();
+        store
+            .record_artifact_fenced(
+                &handle,
+                &json!({"result": {"episode_id": "ep", "facts": []}}),
+            )
+            .await
+            .unwrap();
+        store.set_cancellation_intent(&id).await.unwrap();
+        store.db.query(
+            "UPDATE tenant_task SET lease_expiry = type::datetime($past) WHERE id = type::record('tenant_task', $id)",
+            Some(json!({"id": id, "past": DurableTaskStore::to_datetime(Utc::now() - chrono::Duration::seconds(1))})),
+        ).await.unwrap();
+        assert_eq!(store.requeue_expired_running().await.unwrap(), 0);
+        assert_eq!(store.reconcile_artifacts().await.unwrap(), 1);
+        assert_eq!(
+            store.load(&id).await.unwrap().unwrap().state,
+            TaskState::CompletedBeforeCancel
+        );
+    }
+
+    #[tokio::test]
+    async fn expired_cancel_requested_task_reaches_cancelled() {
+        let store = fresh_store().await;
+        let id = store
+            .enqueue(TASK_KIND_EXTRACT, "cancel_expired", json!({}))
+            .await
+            .unwrap();
+        let handle = store.claim_next_due("replica_a").await.unwrap().unwrap();
+        store.set_cancellation_intent(&id).await.unwrap();
+        store.db.query(
+            "UPDATE tenant_task SET lease_expiry = type::datetime($past) WHERE id = type::record('tenant_task', $id)",
+            Some(json!({"id": id, "past": DurableTaskStore::to_datetime(Utc::now() - chrono::Duration::seconds(1))})),
+        ).await.unwrap();
+        assert_eq!(store.requeue_expired_running().await.unwrap(), 1);
+        assert_eq!(
+            store.load(&id).await.unwrap().unwrap().state,
+            TaskState::Cancelled
+        );
+        assert!(matches!(
+            store.complete_fenced(&handle, json!({}), true).await,
+            Err(MemoryError::Conflict(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn cancellation_with_live_lease_is_not_recovered_early() {
+        let store = fresh_store().await;
+        let id = store
+            .enqueue(TASK_KIND_EXTRACT, "cancel_live", json!({}))
+            .await
+            .unwrap();
+        store.claim_next_due("replica_a").await.unwrap().unwrap();
+        store.set_cancellation_intent(&id).await.unwrap();
+        assert_eq!(store.requeue_expired_running().await.unwrap(), 0);
+        assert_eq!(
+            store.load(&id).await.unwrap().unwrap().state,
+            TaskState::CancelRequested
         );
     }
 

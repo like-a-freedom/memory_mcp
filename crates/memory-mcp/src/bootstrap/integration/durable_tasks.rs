@@ -31,17 +31,32 @@ impl DurableTaskPort for DurableTaskAdapter {
     }
 
     async fn load(&self, task_id: &str) -> Result<Option<TaskView>, MemoryError> {
-        Ok(self.store.load(task_id).await?.map(|record| TaskView {
-            task_id: record.id,
-            state: task_state(record.state),
-            created_at: record.created_at,
-            progress: record.progress,
-            result: record.result,
-            error: record.error,
-        }))
+        Ok(self
+            .store
+            .load(task_id)
+            .await?
+            .filter(|record| record.kind == TASK_KIND_EXTRACT)
+            .map(|record| TaskView {
+                task_id: record.id,
+                state: task_state(record.state),
+                created_at: record.created_at,
+                updated_at: record.updated_at,
+                retention_expiry: record.retention_expiry,
+                progress: record.progress,
+                result: record.result,
+                error: record.error,
+            }))
     }
 
     async fn set_cancellation_intent(&self, task_id: &str) -> Result<(), MemoryError> {
+        if self
+            .store
+            .load(task_id)
+            .await?
+            .is_none_or(|record| record.kind != TASK_KIND_EXTRACT)
+        {
+            return Err(MemoryError::NotFound(format!("task {task_id} not found")));
+        }
         self.store.set_cancellation_intent(task_id).await
     }
 }

@@ -236,24 +236,21 @@ pub struct TaskView {
     pub task_id: String,
     pub state: TaskState,
     pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub retention_expiry: DateTime<Utc>,
     pub progress: Option<serde_json::Value>,
     pub result: Option<serde_json::Value>,
     pub error: Option<serde_json::Value>,
 }
 
 impl TaskView {
-    /// The protocol status a task view reports. `cancel_requested` and
-    /// `completed_before_cancel` both surface as `cancelled`: neither outcome
-    /// promises the caller a completed result.
+    /// Cancellation is cooperative: an intent is not a terminal outcome.
     pub fn status(&self) -> &'static str {
         match self.state {
-            TaskState::Queued | TaskState::Running => "working",
-            TaskState::Completed => "completed",
+            TaskState::Queued | TaskState::Running | TaskState::CancelRequested => "working",
+            TaskState::Completed | TaskState::CompletedBeforeCancel => "completed",
             TaskState::Failed => "failed",
-            TaskState::CancelRequested
-            | TaskState::CompletedBeforeCancel
-            | TaskState::Cancelled
-            | TaskState::CancelledBeforeCommit => "cancelled",
+            TaskState::Cancelled | TaskState::CancelledBeforeCommit => "cancelled",
         }
     }
 }
