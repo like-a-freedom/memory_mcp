@@ -178,6 +178,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "059_optional_observation_time.surql",
             sql: include_str!("../../migrations/059_optional_observation_time.surql"),
         },
+        MigrationScript {
+            file_name: "060_agent_observation_search.surql",
+            sql: include_str!("../../migrations/060_agent_observation_search.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -220,6 +224,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "057_fact_access_isolation.surql"
                 | "058_agent_source_identity.surql"
                 | "059_optional_observation_time.surql"
+                | "060_agent_observation_search.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -730,6 +735,10 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
         "episode" => &[
             ("episode_episode_id", "fields episode_id"),
             ("episode_t_ref", "fields t_ref"),
+            (
+                "episode_content_search",
+                "fields content fulltext analyzer memory_fts",
+            ),
             (
                 "episode_source_context",
                 "fields source_group, source_position",
@@ -1500,6 +1509,7 @@ fn required_schema_indexes(table: &str) -> &'static [&'static str] {
             "episode_project",
             "episode_episode_id",
             "episode_t_ref",
+            "episode_content_search",
         ],
         "entity" => &[
             "entity_canonical_name",

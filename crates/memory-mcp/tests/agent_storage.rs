@@ -537,7 +537,7 @@ async fn source_identity_lookup_uses_unique_index() {
 async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
     let db = database().await;
     db.query(
-        "REMOVE TABLE agent_source_identity; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
+        "REMOVE TABLE agent_source_identity; REMOVE INDEX episode_content_search ON TABLE episode; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DELETE script_migration:⟨060_agent_observation_search_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
         None, "tenant",
     ).await.expect("construct pre-upgrade schema fixture");
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
@@ -564,6 +564,15 @@ async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
     assert_eq!(source["content"], "original legacy source");
     assert_eq!(source["t_ref"], "2026-01-01T00:00:00Z");
     assert_eq!(source["known_revision"], 1);
+    let indexed = db
+        .query(
+            "SELECT VALUE episode_id FROM episode WHERE content @@ 'legacy'",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("search pre-upgrade content after index creation");
+    assert_eq!(indexed, json!(["episode:preupgrade"]));
     let mappings = db
         .query("SELECT * FROM agent_source_identity", None, "tenant")
         .await
@@ -848,6 +857,75 @@ async fn admission_returns_an_addressable_durable_source() {
     assert_eq!(source.content, "  preserved café\n");
     assert_eq!(source.source_id, receipt.source_id);
     assert_eq!(source.observed_at, None);
+}
+
+#[tokio::test]
+async fn undated_observation_is_searchable_without_extraction() {
+    use memory_mcp::memory::api::remember_observation;
+    use memory_mcp::service::MemoryService;
+
+    let db = database().await;
+    let writer = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
+        .expect("memory service");
+    let receipt = remember_observation(&writer, "Солнечная батарея запланирована", None)
+        .await
+        .expect("admit observation");
+    let reader = EpisodeStoreClient::new(db, "tenant");
+    let found = reader
+        .search_agent_observations("батарея", &[], 10)
+        .await
+        .expect("search sources");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].source_id, receipt.source_id);
+    assert_eq!(found[0].content, "Солнечная батарея запланирована");
+    assert_eq!(found[0].observed_at, None);
+}
+
+#[tokio::test]
+async fn source_search_filters_restricted_and_unmapped_rows_before_limit() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    for (episode_id, public_id, tags) in [
+        ("episode:private", "src_private", json!(["private"])),
+        ("episode:visible", "src_visible", json!([])),
+    ] {
+        store.create_agent_observation(episode_id, public_id, json!({
+            "episode_id": episode_id, "source_type": "observation", "source_id": episode_id,
+            "content": "uniquequery", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": tags
+        })).await.expect("store observation");
+    }
+    store
+        .create(
+            "episode:unmapped",
+            json!({
+                "episode_id": "episode:unmapped", "source_type": "legacy", "source_id": "unmapped",
+                "content": "uniquequery", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("store unmapped legacy source");
+    let found = store
+        .search_agent_observations("uniquequery", &[], 1)
+        .await
+        .expect("search");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].source_id, "src_visible");
+}
+
+#[tokio::test]
+async fn source_search_includes_a_source_with_an_allowed_tag() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    store.create_agent_observation("episode:tagged", "src_tagged", json!({
+        "episode_id": "episode:tagged", "source_type": "observation", "source_id": "tagged",
+        "content": "protectedquery", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": ["team:blue"]
+    })).await.expect("store observation");
+    let found = store
+        .search_agent_observations("protectedquery", &["team:blue".into()], 1)
+        .await
+        .expect("search");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].source_id, "src_tagged");
 }
 
 #[tokio::test]

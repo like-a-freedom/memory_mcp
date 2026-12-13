@@ -48,6 +48,15 @@ verify the source mapping and, for HTTP, the outbox event. This internal slice i
 transport contract: grants, request-key replay, batch outcomes and historical-source conversion
 remain open. The existing UUID dependency is enabled for local builds as well as HTTP.
 
+Migration 060 adds a native full-text index over episode content using the existing multilingual
+analyzer. The internal search accepts an explicit trusted tag set, filters inaccessible and
+unmapped sources before limiting results, and resolves public identities through the existing
+unique mapping. It does not expose a transport operation or replace operation grants, withdrawal,
+re-authorization or historical mapping. Adding the index to a populated store entails an index
+build; its duration and recovery must be verified in the offline upgrade rehearsal before release.
+See the SurrealDB [full-text index reference](https://surrealdb.com/docs/learn/data-models/full-text-search/search-indexes)
+and [correlated subquery reference](https://surrealdb.com/docs/learn/querying/concepts-and-guides/subqueries-and-advanced-patterns).
+
 Migration 059 widens `t_ref` to `option<datetime>` without rewriting existing values. A
 real-store test covers a missing time and an upgrade from the prior required type. This is
 only a storage encoding. The episode model and parser now retain the optional time;

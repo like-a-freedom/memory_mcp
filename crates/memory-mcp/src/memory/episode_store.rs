@@ -96,6 +96,48 @@ impl EpisodeStoreClient {
         Ok(Some(source))
     }
 
+    /// Internal lexical lookup. The trusted tag set is mandatory; operation grants,
+    /// withdrawal and transport authorization are enforced by the future use case.
+    pub async fn search_agent_observations(
+        &self,
+        query: &str,
+        allowed_tags: &[String],
+        limit: usize,
+    ) -> Result<Vec<crate::memory::api::RecalledObservation>, MemoryError> {
+        if query.trim().is_empty() || limit == 0 {
+            return Err(MemoryError::Validation(
+                "search query and limit must not be empty".into(),
+            ));
+        }
+        let rows = self.db.query(
+            "SELECT *, search::score(1) AS score, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id FROM episode WHERE content @1@ $query AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags) AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0 ORDER BY score DESC, episode_id ASC LIMIT $limit",
+            Some(json!({"query": query, "allowed_tags": allowed_tags, "limit": limit})),
+        ).await?;
+        let rows = rows
+            .as_array()
+            .ok_or_else(|| MemoryError::Storage("source search returned invalid rows".into()))?;
+        let mut results = Vec::with_capacity(rows.len());
+        for row in rows {
+            let episode = row
+                .as_object()
+                .and_then(crate::memory::record_parsing::episode_from_record)
+                .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
+            let public_id = row
+                .get("source_public_id")
+                .and_then(Value::as_str)
+                .ok_or_else(|| {
+                    MemoryError::Storage("source episode has no identity mapping".into())
+                })?;
+            results.push(crate::memory::api::RecalledObservation {
+                source_id: public_id.to_owned(),
+                content: episode.content,
+                observed_at: episode.t_ref,
+                recorded_at: episode.t_ingested,
+            });
+        }
+        Ok(results)
+    }
+
     /// Returns the total number of episodes in the bound Active Namespace.
     pub async fn count_episodes(&self) -> Result<i32, MemoryError> {
         let result = self

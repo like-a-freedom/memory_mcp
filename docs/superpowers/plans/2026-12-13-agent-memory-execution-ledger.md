@@ -10,12 +10,25 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
-| 05–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 05 | Partial | Internal indexed source search is available on the storage adapter, with tag and identity filtering; it is not yet a recall use case or transport operation. Keyed requests, lexical lifecycle and authorization remain open. |
+| 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 05: a real-store test first failed to compile because source search was absent.
+  Migration 060 adds an episode full-text index using the existing analyzer; the internal search
+  queries source text independently of observation time or extraction and applies trusted tag and
+  public-identity filtering before the result limit. The `agent_storage` target passed 29 cases,
+  including Cyrillic search, restricted and unmapped candidates, and an isolated pre-upgrade
+  fixture whose populated index is rebuilt and whose migration can be repeated. A separate targeted
+  test passed for an explicitly allowed tag. The final authorized
+  recall use case, withdrawal and replay are not wired; historical sources remain unavailable to
+  this path until conversion maps them. The populated production index build must be rehearsed as
+  part of stage 15; no production migration was performed. Package-wide clippy passed with all
+  targets and the CI feature set; the final workspace-wide release gate remains outstanding.
 
 - 2026-12-13, stages 03–04: the single-observation API delegates to the existing ingestion
   service and atomic episode writer. With the writer intentionally unavailable, the controlled
