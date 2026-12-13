@@ -588,3 +588,150 @@ async fn newer_derivation_cannot_displace_primary_observation_and_keeps_its_refe
         Some(&all.selection.items[1])
     );
 }
+
+async fn projected_observations() -> common::TestMemory {
+    use memory_mcp::memory::api::remember_observation;
+    let mut memory = common::TestMemory::new(false).await;
+    memory.service = common::exposing_claims(memory.service).expect("enable evidence");
+    let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
+        .await
+        .expect("Atlas");
+    for value in [30, 55] {
+        let content = format!("subject: Atlas; dimension: budget; value: {value}");
+        let receipt = remember_observation(&memory.service, &content, None)
+            .await
+            .expect("store");
+        let ids = memory
+            .db_client
+            .query(
+                "SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$id",
+                Some(serde_json::json!({"id":receipt.source_id})),
+                "org",
+            )
+            .await
+            .expect("lookup");
+        let episode = ids[0].as_str().expect("episode");
+        memory
+            .service
+            .add_fact(
+                "attribute",
+                &content,
+                &content,
+                episode,
+                "2026-03-01T00:00:00Z".parse().expect("observed"),
+                1.0,
+                vec![atlas.clone()],
+                vec![],
+                memory_mcp::models::Provenance::agent_observation(episode),
+            )
+            .await
+            .expect("project");
+    }
+    memory
+}
+
+#[tokio::test]
+async fn one_source_budget_preserves_both_conflict_quotes_and_public_references() {
+    use memory_mcp::memory::api::PolicyTagVisibility;
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = projected_observations().await;
+    let store = EpisodeStoreClient::from(&memory.service);
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let access = PolicyTagVisibility::new(vec![]);
+    let page = view
+        .search_sources(&access, "Atlas budget", 1)
+        .await
+        .expect("query");
+    assert_eq!(page.selection.items.len(), 1);
+    let [pair] = page.conflicts.as_slice() else {
+        panic!("missing conflict: {page:?}")
+    };
+    assert_ne!(pair[0].source_id, pair[1].source_id);
+    assert_ne!(pair[0].quote, pair[1].quote);
+    assert!(
+        pair.iter()
+            .all(|side| side.claim_id.starts_with("claim_") && side.source_id.starts_with("src_"))
+    );
+    let ids = pair.clone().map(|side| side.source_id);
+    let addressed = view.read_sources(&access, &ids).await.expect("ids");
+    assert_eq!(addressed.conflicts, page.conflicts);
+    assert_eq!(
+        addressed.selection[0].as_ref().expect("first").content,
+        pair[0].quote.as_deref().expect("verified")
+    );
+    assert_eq!(
+        addressed.selection[1].as_ref().expect("second").content,
+        pair[1].quote.as_deref().expect("verified")
+    );
+}
+
+#[tokio::test]
+async fn conflict_citations_recheck_fact_permissions_on_pinned_reads() {
+    use memory_mcp::memory::api::PolicyTagVisibility;
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = projected_observations().await;
+    let store = EpisodeStoreClient::from(&memory.service);
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let access = PolicyTagVisibility::new(vec![]);
+    let page = view
+        .search_sources(&access, "Atlas budget", 1)
+        .await
+        .expect("query");
+    let [pair] = page.conflicts.as_slice() else {
+        panic!("missing conflict")
+    };
+    memory
+        .db_client
+        .query(
+            "UPDATE fact SET policy_tags=['private'] WHERE quote=$text",
+            Some(serde_json::json!({"text":pair[1].quote})),
+            "org",
+        )
+        .await
+        .expect("restrict");
+    let addressed = view
+        .read_sources(&access, std::slice::from_ref(&pair[0].source_id))
+        .await
+        .expect("read");
+    assert!(addressed.conflicts.is_empty());
+    assert!(addressed.selection[0].is_some());
+}
+
+#[tokio::test]
+async fn unverifiable_conflict_quote_retains_public_references_with_partial_coverage() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, SourceLimitation};
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = projected_observations().await;
+    memory
+        .db_client
+        .query(
+            "UPDATE fact SET quote='unverified' WHERE string::ends_with(quote,'55')",
+            None,
+            "org",
+        )
+        .await
+        .expect("bad quote");
+    let store = EpisodeStoreClient::from(&memory.service);
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let page = view
+        .search_sources(&PolicyTagVisibility::new(vec![]), "Atlas budget", 1)
+        .await
+        .expect("query");
+    let [pair] = page.conflicts.as_slice() else {
+        panic!("lost conflict")
+    };
+    assert_eq!(pair.iter().filter(|side| side.quote.is_none()).count(), 1);
+    assert!(
+        page.limitations
+            .contains(&SourceLimitation::IncompleteCitation)
+    );
+}

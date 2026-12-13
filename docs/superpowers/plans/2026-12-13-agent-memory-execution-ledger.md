@@ -30,6 +30,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 08.2–3 partial. RED no conflict references on source reads, then lost conflict on a non-verbatim quote. GREEN one_source_budget_preserves_both_conflict_quotes_and_public_references, conflict_citations_recheck_fact_permissions_on_pinned_reads and unverifiable_conflict_quote_retains_public_references_with_partial_coverage (3 selected, 22 filtered). Search and addressed reads share the same bounded Knowledge traversal and rollout policy. A missing authorized endpoint suppresses the pair. An unverified quotation retains both accessible public references with IncompleteCitation. Scoped Clippy passed. Full serialized response budgeting and transport remain open.
+
 - 2026-12-13, 08.2 partial. RED temporal_relation_hydration_caps_counterparts_and_batches_database_reads returned Unknown despite a verified contradiction among the first 32 counterparts. GREEN after making material conflict dominate ambiguity and incomplete traversal. The same test still requires truncation disclosure and four database calls. Scoped Clippy passed.
 
 - 2026-12-13, 08.3 partial. RED newer_derivation_cannot_displace_primary_observation_and_keeps_its_reference selected the newer report at limit one. GREEN after ranking authorized references before full source hydration in one SELECT. A known derivation sorts behind direct matches and retains its visible based_on IDs through both query and addressed reads. Lack of a dependency is not proof of independence. Also passed the two ancestor controls, pinned alias replay, recording time, opposite procedure outcomes and scoped Clippy.

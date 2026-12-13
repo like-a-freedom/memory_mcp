@@ -264,7 +264,7 @@ pub(crate) struct TemporalRelationsBatch {
 
 pub(crate) const TEMPORAL_RELATION_MAX_COUNTERPARTS: usize = 32;
 pub(crate) const TEMPORAL_RELATION_MAX_DEPTH: usize = 4;
-const TEMPORAL_RELATION_MAX_BATCH_ROWS: usize = 256;
+pub(crate) const TEMPORAL_RELATION_MAX_BATCH_ROWS: usize = 256;
 
 fn relation_tags_allowed(record_tags: &[String], allowed_tags: Option<&[String]>) -> bool {
     let Some(allowed_tags) = allowed_tags else {
@@ -479,6 +479,7 @@ pub(crate) async fn temporal_relations_from_store(
                 .iter()
                 .filter(|claim| seen_participants.insert(claim.source_fact_id.clone()))
                 .map(|claim| RelationParticipant {
+                    claim_id: claim.claim_id.clone(),
                     fact_id: claim.source_fact_id.clone(),
                     source_episode_id: claim.source_episode_id.clone(),
                 })

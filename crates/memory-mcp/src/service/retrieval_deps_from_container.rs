@@ -23,11 +23,7 @@ impl From<&MemoryService> for AssembleContextDeps {
                 ctx.db_client.clone(),
                 ctx.active_namespace.clone(),
             ),
-            relation_read: Arc::new(crate::knowledge::api::SurrealRelationReader::new(
-                ctx.db_client.clone(),
-                ctx.active_namespace.clone(),
-                ctx.claim_service.config.rollout_stage.exposes_evidence(),
-            )),
+            relation_read: relation_reader(ctx),
             fact_access_store: crate::memory::fact_access_store::FactAccessStore::new(
                 ctx.db_client.clone(),
                 ctx.active_namespace.clone(),
@@ -46,6 +42,25 @@ impl From<&MemoryService> for AssembleContextDeps {
             query_logging_enabled: ctx.query_logging_enabled,
             query_log_retention_days: ctx.query_log_retention_days,
             rate_limiter: ctx.rate_limiter.clone(),
+        }
+    }
+}
+
+fn relation_reader(ctx: &MemoryService) -> Arc<dyn crate::knowledge::api::RelationReadPort> {
+    Arc::new(crate::knowledge::api::SurrealRelationReader::new(
+        ctx.db_client.clone(),
+        ctx.active_namespace.clone(),
+        ctx.claim_service.config.rollout_stage.exposes_evidence(),
+    ))
+}
+
+impl From<&MemoryService> for crate::memory::episode_store::EpisodeStoreClient {
+    fn from(ctx: &MemoryService) -> Self {
+        let store = Self::new(ctx.db_client.clone(), ctx.active_namespace.clone());
+        if ctx.claim_service.config.rollout_stage.exposes_evidence() {
+            store.with_relations(relation_reader(ctx))
+        } else {
+            store
         }
     }
 }

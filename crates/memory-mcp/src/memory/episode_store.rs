@@ -72,7 +72,7 @@ const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.
-const RAW_VISIBLE: &str = "array::len((SELECT VALUE revision FROM agent_claim_withdrawal WHERE source_episode_id = $parent.episode_id LIMIT 1)) = 0";
+pub(super) const RAW_VISIBLE: &str = "array::len((SELECT VALUE revision FROM agent_claim_withdrawal WHERE source_episode_id = $parent.episode_id LIMIT 1)) = 0";
 static ADMISSIBLE_BASIS: LazyLock<String> = LazyLock::new(|| basis_check("$__agent_source_refs"));
 
 // Legacy episodes can lack an identity. A recorded withdrawal still applies
@@ -97,7 +97,7 @@ pub(super) fn new_source_id() -> String {
     format!("src_v1_{}", uuid::Uuid::new_v4().simple())
 }
 
-fn valid_source_id(id: &str) -> bool {
+pub(super) fn valid_source_id(id: &str) -> bool {
     id.strip_prefix("src_").is_some_and(|suffix| {
         !suffix.is_empty()
             && suffix
@@ -221,6 +221,7 @@ impl EpisodeStoreClient {
 
 #[derive(Clone)]
 pub struct EpisodeStoreClient {
+    relations: Option<Arc<dyn crate::knowledge::api::RelationReadPort>>,
     db: BoundDbClient,
 }
 
@@ -292,6 +293,27 @@ pub struct ObservationSnapshot<'a> {
 }
 
 impl ObservationSnapshot<'_> {
+    pub(super) async fn conflicts(
+        &self,
+        ids: Vec<&str>,
+        tags: &[String],
+    ) -> Result<(Vec<[super::api::ConflictQuote; 2]>, bool), MemoryError> {
+        let Some(reader) = self.store.relations.as_deref().filter(|_| !ids.is_empty()) else {
+            return Ok((vec![], false));
+        };
+        let mut vars = json!({"ids":ids,"allowed_tags":tags,"cutoff":self.snapshot.valid_at});
+        let filter = temporal_filter(Some(self), &mut vars);
+        super::episode_context_store::source_conflicts(
+            &self.store.db,
+            reader,
+            &self.snapshot,
+            tags,
+            vars,
+            &filter,
+        )
+        .await
+    }
+
     pub fn with_window(
         mut self,
         axis: Option<WindowAxis>,
@@ -482,13 +504,22 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
 
 impl EpisodeStoreClient {
     pub fn new(db: Arc<dyn DbClient>, namespace: impl Into<String>) -> Self {
-        Self {
-            db: BoundDbClient::new(db, namespace),
-        }
+        Self::from_bound(BoundDbClient::new(db, namespace))
     }
 
     pub(crate) fn from_bound(db: BoundDbClient) -> Self {
-        Self { db }
+        Self {
+            db,
+            relations: None,
+        }
+    }
+
+    pub(crate) fn with_relations(
+        mut self,
+        reader: Arc<dyn crate::knowledge::api::RelationReadPort>,
+    ) -> Self {
+        self.relations = Some(reader);
+        self
     }
 
     pub async fn select_one(&self, record_id: &str) -> Result<Option<Value>, MemoryError> {

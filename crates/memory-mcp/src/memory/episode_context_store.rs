@@ -540,3 +540,83 @@ fn source_context_window_limit(windows: &[SourcePositionWindow]) -> i64 {
         .fold(0_i64, i64::saturating_add)
         .clamp(1, SOURCE_CONTEXT_EPISODE_LIMIT)
 }
+
+// Join only the selected source page to knowledge, then hydrate the endpoints
+// of verified disputes together. The lookahead source is never a seed.
+pub(super) async fn source_conflicts(
+    db: &BoundDbClient,
+    reader: &dyn crate::knowledge::api::RelationReadPort,
+    snapshot: &crate::models::ContextSnapshot,
+    tags: &[String],
+    mut vars: Value,
+    filter: &str,
+) -> Result<(Vec<[super::api::ConflictQuote; 2]>, bool), MemoryError> {
+    use super::episode_store::RAW_VISIBLE;
+    use crate::knowledge::api::{
+        TEMPORAL_RELATION_MAX_BATCH_ROWS as CAP, TEMPORAL_RELATION_MAX_COUNTERPARTS,
+        TEMPORAL_RELATION_MAX_DEPTH, TemporalRelationsQuery, temporal_relations,
+    };
+    use crate::knowledge::claims::REVISION_VISIBLE_FACT_IDS;
+    use crate::knowledge::queries::{BASIS_VISIBLE, READABLE_TAGS};
+    let sql=format!("{REVISION_VISIBLE_FACT_IDS} AND {READABLE_TAGS}
+        AND source_episode IN (SELECT VALUE episode_id FROM agent_source_identity WHERE public_id IN $ids AND withdrawal_revision IS NONE)
+        ORDER BY fact_id LIMIT {}",CAP+1);
+    let rows = db.query_rows(&sql, Some(vars.clone())).await?;
+    let seeds = rows
+        .iter()
+        .take(CAP)
+        .filter_map(Value::as_str)
+        .map(crate::models::FactId::from)
+        .collect::<Vec<_>>();
+    if seeds.is_empty() {
+        return Ok((vec![], false));
+    }
+    let batch = temporal_relations(
+        reader,
+        TemporalRelationsQuery {
+            fact_ids: seeds.clone(),
+            known_revision: Some(snapshot.known_revision),
+            cutoff: snapshot.valid_at,
+            policy_tags: Some(tags.to_vec()),
+            counterpart_limit: TEMPORAL_RELATION_MAX_COUNTERPARTS,
+            max_relation_depth: TEMPORAL_RELATION_MAX_DEPTH,
+        },
+    )
+    .await?;
+    let truncated = rows.len() > CAP || batch.truncated;
+    let pairs = batch
+        .relations
+        .iter()
+        .filter(|r| {
+            r.outcome == crate::models::claim::ClaimRelationOutcome::Contradiction
+                && r.participants.iter().any(|p| seeds.contains(&p.fact_id))
+        })
+        .filter_map(|r| {
+            let [a, b] = r.participants.as_slice() else {
+                return None;
+            };
+            Some([a.claim_id.as_ref(), b.claim_id.as_ref()])
+        })
+        .collect::<Vec<[_; 2]>>();
+    if pairs.is_empty() {
+        return Ok((vec![], truncated));
+    }
+    vars["claims"] = json!(
+        pairs
+            .iter()
+            .flatten()
+            .collect::<std::collections::BTreeSet<_>>()
+    );
+    let basis = BASIS_VISIBLE.as_str();
+    let sql=format!("SELECT claim_id,
+        (SELECT VALUE public_id FROM agent_assertion_projection WHERE claim_id=$parent.claim_id LIMIT 1)[0] AS assertion,
+        (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id=$parent.source_episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source,
+        (SELECT VALUE quote FROM fact WHERE fact_id=$parent.source_fact_id AND source_episode=$parent.source_episode_id AND {READABLE_TAGS} LIMIT 1)[0] AS quote,
+        (SELECT VALUE content FROM episode WHERE episode_id=$parent.source_episode_id AND {filter} AND {READABLE_TAGS} AND {RAW_VISIBLE} LIMIT 1)[0] AS original
+        FROM claim WHERE claim_id IN $claims AND {READABLE_TAGS}");
+    let citations = db.query_rows(&sql, Some(vars)).await?;
+    Ok((
+        super::explanation::conflict_quotes(&pairs, &citations),
+        truncated,
+    ))
+}

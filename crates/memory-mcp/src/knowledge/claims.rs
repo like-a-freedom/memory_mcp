@@ -14,7 +14,7 @@ use crate::models::{EpisodeId, FactId};
 use crate::shared::temporal::normalize_dt;
 use crate::storage::{BoundDbClient, DbClient};
 
-const REVISION_VISIBLE_FACT_IDS: &str = "SELECT VALUE fact_id FROM fact WHERE \
+pub(crate) const REVISION_VISIBLE_FACT_IDS: &str = "SELECT VALUE fact_id FROM fact WHERE \
     known_revision IS NOT NONE AND known_revision <= $known_revision \
     AND (closed_revision IS NONE OR closed_revision > $known_revision \
          OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)) \
@@ -473,6 +473,7 @@ pub(crate) struct RelationForFact {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RelationParticipant {
+    pub claim_id: crate::models::ClaimId,
     pub fact_id: FactId,
     pub source_episode_id: EpisodeId,
 }

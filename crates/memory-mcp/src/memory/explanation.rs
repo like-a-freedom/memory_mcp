@@ -767,6 +767,43 @@ impl ExplanationService {
         Ok(sources)
     }
 }
+pub(super) fn conflict_quotes(
+    pairs: &[[&str; 2]],
+    rows: &[Value],
+) -> Vec<[super::api::ConflictQuote; 2]> {
+    let quotes = rows
+        .iter()
+        .filter_map(|row| {
+            let source_id = row["source"].as_str()?;
+            let claim_id = row["assertion"].as_str()?;
+            let quote = row["quote"].as_str()?;
+            if !super::episode_store::valid_source_id(source_id) || !claim_id.starts_with("claim_")
+            {
+                return None;
+            }
+            Some((
+                row["claim_id"].as_str()?,
+                super::api::ConflictQuote {
+                    source_id: source_id.into(),
+                    claim_id: claim_id.into(),
+                    quote: (row["original"].as_str()?.contains(quote) && !quote.trim().is_empty())
+                        .then(|| quote.to_owned()),
+                },
+            ))
+        })
+        .collect::<HashMap<_, _>>();
+    pairs
+        .iter()
+        .filter_map(|[a, b]| {
+            let mut pair = [quotes.get(a)?.clone(), quotes.get(b)?.clone()];
+            pair.sort();
+            Some(pair)
+        })
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     //! Tests: drive validation into the owner-scoped accessors

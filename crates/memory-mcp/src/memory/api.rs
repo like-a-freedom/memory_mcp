@@ -155,6 +155,7 @@ pub struct ObservationSelection {
 pub enum SourceLimitation {
     UnversionedSources,
     UnversionedProcessing,
+    IncompleteCitation,
     AmbiguousAxis,
     ExplicitOccurrenceDaysOnly,
     DatedObservationsOnly,
@@ -162,10 +163,19 @@ pub enum SourceLimitation {
     Truncated,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+pub struct ConflictQuote {
+    pub source_id: String,
+    pub claim_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quote: Option<String>,
+}
+
 /// Any limitation makes coverage partial. An unapplied range is never
 /// returned as an effective filter, even when candidates were found.
 #[derive(Debug)]
 pub struct SourceRead<T> {
+    pub conflicts: Vec<[ConflictQuote; 2]>,
     pub selection: T,
     pub snapshot: crate::models::ContextSnapshot,
     pub effective_window: Option<EvidenceWindow>,
@@ -188,11 +198,31 @@ impl super::episode_store::ObservationSnapshot<'_> {
             }
         }
         SourceRead {
+            conflicts: vec![],
             selection,
             snapshot: self.boundary().clone(),
             effective_window: self.window().filter(|w| w.axis.is_some()),
             limitations,
         }
+    }
+
+    async fn attach_conflicts<T>(
+        &self,
+        mut read: SourceRead<T>,
+        visibility: &PolicyTagVisibility,
+        sources: impl FnOnce(&T) -> Vec<&str>,
+    ) -> Result<SourceRead<T>, MemoryError> {
+        let (pairs, truncated) = self
+            .conflicts(sources(&read.selection), visibility.allowed_tags())
+            .await?;
+        if pairs.iter().flatten().any(|side| side.quote.is_none()) {
+            read.limitations.push(SourceLimitation::IncompleteCitation);
+        }
+        read.conflicts = pairs;
+        if truncated && !read.limitations.contains(&SourceLimitation::Truncated) {
+            read.limitations.push(SourceLimitation::Truncated);
+        }
+        Ok(read)
     }
 
     pub async fn search_sources(
@@ -216,7 +246,14 @@ impl super::episode_store::ObservationSnapshot<'_> {
             read.selection.items.truncate(limit);
             read.limitations.push(SourceLimitation::Truncated);
         }
-        Ok(read)
+        self.attach_conflicts(read, visibility, |selected| {
+            selected
+                .items
+                .iter()
+                .map(|s| s.source_id.as_str())
+                .collect()
+        })
+        .await
     }
 
     pub async fn read_sources(
@@ -236,7 +273,14 @@ impl super::episode_store::ObservationSnapshot<'_> {
         let mut read = self.source_read(positions);
         read.limitations
             .push(SourceLimitation::UnversionedProcessing);
-        Ok(read)
+        self.attach_conflicts(read, visibility, |selected| {
+            selected
+                .iter()
+                .flatten()
+                .map(|s| s.source_id.as_str())
+                .collect()
+        })
+        .await
     }
 }
 
