@@ -949,13 +949,16 @@ fn budget_request() -> memory_mcp::models::AssembleContextRequest {
     }
 }
 
-async fn corrected_budget() -> (MemoryService, i64) {
+async fn corrected_budget(observed_at: Option<&str>) -> (MemoryService, i64) {
     let (db, service, claim) = budget_claim().await;
     let results = remember_batch(
         &service,
         &Connector("fs:budget"),
         &RememberBatch {
-            items: vec![correction(&claim)],
+            items: vec![RememberItem {
+                observed_at: observed_at.map(str::to_owned),
+                ..correction(&claim)
+            }],
             idempotency_key: Some("fix".into()),
         },
     )
@@ -976,7 +979,7 @@ async fn corrected_budget() -> (MemoryService, i64) {
 #[tokio::test]
 async fn correction_boundary_current_recall_uses_replacement() {
     use memory_mcp::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability;
-    let (service, _) = corrected_budget().await;
+    let (service, _) = corrected_budget(None).await;
     let items =
         AssembleContextCapability::assemble_context_from_service(&service, budget_request())
             .await
@@ -995,7 +998,7 @@ async fn correction_boundary_current_recall_uses_replacement() {
 #[tokio::test]
 async fn correction_boundary_preserves_only_prior_knowledge_before_closure() {
     use memory_mcp::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability;
-    let (service, revision) = corrected_budget().await;
+    let (service, revision) = corrected_budget(None).await;
     let read = |known_revision| {
         AssembleContextCapability::assemble_context_temporal_from_service(
             &service,
@@ -1021,4 +1024,36 @@ async fn correction_boundary_preserves_only_prior_knowledge_before_closure() {
         "{values:?}"
     );
     assert!(values.iter().any(|v| v.contains("value: 30")), "{values:?}");
+}
+
+async fn correction_at_start(observed_at: Option<&str>, valid_at: &str) -> Vec<String> {
+    use memory_mcp::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability;
+    let (service, revision) = corrected_budget(observed_at).await;
+    AssembleContextCapability::assemble_context_temporal_from_service(
+        &service,
+        budget_request(),
+        memory_mcp::models::TemporalContextQuery {
+            valid_at: Some(valid_at.parse().expect("instant")),
+            known_at: None,
+            known_revision: Some(revision),
+        },
+    )
+    .await
+    .expect("snapshot")
+    .items
+    .into_iter()
+    .map(|item| item.content)
+    .collect()
+}
+
+#[tokio::test]
+async fn correction_boundary_before_valid_start_has_no_answer() {
+    let items = correction_at_start(None, "2026-01-31T23:59:59Z").await;
+    assert!(items.is_empty(), "{items:?}");
+}
+
+#[tokio::test]
+async fn correction_boundary_later_observation_still_applies_at_start() {
+    let items = correction_at_start(Some("2026-06-01T00:00:00Z"), "2026-02-01T00:00:00Z").await;
+    assert!(items.iter().any(|v| v.contains("value: 30")), "{items:?}");
 }

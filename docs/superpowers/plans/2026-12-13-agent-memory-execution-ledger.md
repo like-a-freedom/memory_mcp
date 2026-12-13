@@ -28,6 +28,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.2 partial. Two additional red valid-time cases exposed
+  premature visibility with no observation date and late visibility with
+  a June observation of a February correction. The historical fallback now
+  checks the committed correction before using its inherited start. All five
+  named correction tests and scoped Clippy passed. Full temporal recall
+  and authority binding remain assigned to 09 and 12.
+
 - 2026-12-13, 07.2 partial. Both current recall and the closure revision
   returned only Atlas budget 20 after a correction to 30. The same valid
   time now yields 20 before the revision and 30 at closure. Current recall

@@ -98,7 +98,17 @@ pub(crate) fn build_select_episodes_at_revision_query(
     let mut clauses = vec![
         "known_revision IS NOT NONE".to_string(),
         "known_revision <= $known_revision".to_string(),
-        "t_ref <= type::datetime($valid_at)".to_string(),
+        // Only a committed correction binds this hint to a single assertion.
+        // Ordinary observations may have multiple dates. Keep t_ref intact
+        // for provenance and observation-window filtering.
+        "(IF source_type = 'observation' AND valid_from_hint IS NOT NONE
+            AND array::len((SELECT VALUE revision FROM knowledge_revision
+                WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
+                AND affected_record_ids[0] = $parent.episode_id
+                AND string::starts_with(affected_record_ids[1] ?? '', 'claim:') LIMIT 1)) = 1
+          THEN valid_from_hint <= type::datetime($valid_at)
+          ELSE t_ref <= type::datetime($valid_at) END)"
+            .to_string(),
     ];
     let mut vars = serde_json::Map::from_iter([
         ("valid_at".to_string(), json!(valid_at)),

@@ -52,3 +52,10 @@ answers from that episode once corrected, including fallback and cache reads.
 Keep evidence available for authorized inspection and leave sibling claims
 open. This deliberately sacrifices raw sibling text until a safe projection
 can separate the assertions.
+
+For historical episode fallback, use the corrected assertion's original
+valid start only when the episode creation revision jointly records the
+new episode and the corrected claim. The transaction writes those IDs in
+that order. Use the unique revision number to check this relationship
+before limiting results. Preserve observation time in provenance. A
+standalone date hint on ordinary text does not establish this relationship.
