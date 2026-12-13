@@ -23,6 +23,13 @@ use crate::storage::{BoundDbClient, DbClient};
 
 const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
+// Use the same selection for batch admission and the transaction's final check.
+// Only IDs leave the database. Neither pass loads the referenced source text.
+const VISIBLE_REFERENCES: &str = "SELECT VALUE public_id FROM agent_source_identity \
+    WHERE public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
+    WHERE episode_id = $parent.episode_id AND (policy_tags IS NONE OR policy_tags IS NULL \
+    OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1)) = 1";
+
 /// The version describes the durable mapping. Callers treat the whole ID as opaque.
 pub(super) fn new_source_id() -> String {
     format!("src_v1_{}", uuid::Uuid::new_v4().simple())
@@ -420,6 +427,29 @@ impl EpisodeStoreClient {
         .await
     }
 
+    pub(super) async fn visible_references(
+        &self,
+        ids: &std::collections::BTreeSet<&str>,
+        allowed_tags: &[String],
+    ) -> Result<std::collections::HashSet<String>, MemoryError> {
+        if ids.is_empty() {
+            return Ok(Default::default());
+        }
+        let rows = self
+            .db
+            .query(
+                VISIBLE_REFERENCES,
+                Some(json!({
+                    "__agent_source_refs": ids,
+                    "__agent_allowed_tags": allowed_tags,
+                })),
+            )
+            .await?;
+        serde_json::from_value(rows).map_err(|_| {
+            MemoryError::Storage("source reference lookup returned invalid rows".into())
+        })
+    }
+
     /// Commit an item and its accessible source references in one transaction.
     pub async fn create_agent_item(
         &self,
@@ -526,11 +556,9 @@ impl EpisodeStoreClient {
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
              IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
-             FOR $__ref IN $__agent_source_refs {{ \
-                 LET $__mapping = SELECT VALUE episode_id FROM agent_source_identity WHERE public_id = $__ref LIMIT 1; \
-                 IF array::len($__mapping) != 1 {{ THROW 'referenced source is unavailable'; }}; \
-                 LET $__visible = SELECT VALUE episode_id FROM episode WHERE episode_id = $__mapping[0] AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1; \
-                 IF array::len($__visible) != 1 {{ THROW 'referenced source is unavailable'; }}; \
+             IF array::len($__agent_source_refs) > 0 {{ \
+                 LET $__visible = {VISIBLE_REFERENCES}; \
+                 IF array::len($__visible) != array::len($__agent_source_refs) {{ THROW 'referenced source is unavailable'; }}; \
              }}; \
              {source_sql}; \
              FOR $__ref IN $__agent_source_refs {{ CREATE agent_source_dependency SET source_id = $__agent_public_id, target_source_id = $__ref; }}; \

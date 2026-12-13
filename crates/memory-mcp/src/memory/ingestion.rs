@@ -295,12 +295,7 @@ impl super::api::BatchWriter for IngestionService {
             caller_id: Some(owner.to_owned()),
             ..Default::default()
         }))?;
-        let items: Vec<_> = command
-            .items
-            .iter()
-            .map(|text| json!({"content": text}))
-            .collect();
-        let payload = json!({"items":items});
+        let payload = json!({"items":command.items});
         let request = match &command.idempotency_key {
             Some(key) => self.requests.reserve_remember(owner, key, &payload).await?,
             None => {
@@ -309,23 +304,47 @@ impl super::api::BatchWriter for IngestionService {
                     .await?
             }
         };
+        let tags = authority.reference_tags();
+        let visible = match tags {
+            Some(allowed) => {
+                let ids = command
+                    .items
+                    .iter()
+                    .flat_map(|item| item.based_on.as_deref().unwrap_or_default())
+                    .map(String::as_str)
+                    .collect();
+                self.episode_store.visible_references(&ids, allowed).await?
+            }
+            None => Default::default(),
+        };
         let mut results = Vec::with_capacity(command.items.len());
-        for (index, content) in command.items.iter().enumerate() {
+        for (index, item) in command.items.iter().enumerate() {
+            let content = &item.content;
             if index > 0 {
                 authority.authorize().await?;
             }
-            if content.trim().is_empty() || crate::models::contains_credential_material(content) {
+            let references = item.based_on.as_deref().unwrap_or_default();
+            let rejection = if content.trim().is_empty()
+                || crate::models::contains_credential_material(content)
+            {
+                Some(ItemRejection {
+                    code: "invalid_content".into(),
+                    message: "Observation content cannot be accepted".into(),
+                    field: Some("content".into()),
+                })
+            } else if references.iter().any(|id| !visible.contains(id)) {
+                Some(ItemRejection {
+                    code: "reference_unavailable".into(),
+                    message: "Use accessible evidence already stored in memory".into(),
+                    field: Some("based_on".into()),
+                })
+            } else {
+                None
+            };
+            if let Some(reason) = rejection {
                 results.push(
                     self.episode_store
-                        .reject_agent_observation(
-                            &request,
-                            index,
-                            ItemRejection {
-                                code: "invalid_content".into(),
-                                message: "Observation content cannot be accepted".into(),
-                                field: Some("content".into()),
-                            },
-                        )
+                        .reject_agent_observation(&request, index, reason)
                         .await?,
                 );
                 continue;
@@ -338,8 +357,8 @@ impl super::api::BatchWriter for IngestionService {
                 public_id: &source_id,
                 content: record,
                 references: SourceReferences {
-                    source_ids: &[],
-                    allowed_tags: &[],
+                    source_ids: references,
+                    allowed_tags: tags.unwrap_or_default(),
                 },
             };
             #[cfg(feature = "streamable-http")]

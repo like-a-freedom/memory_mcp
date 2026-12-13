@@ -499,12 +499,16 @@ async fn open_request_store(path: &std::path::Path) -> Arc<SurrealDbClient> {
 
 #[derive(Default)]
 struct TestAuthority {
+    read_tags: Option<Vec<String>>,
     revoke_after_admission: bool,
     admitted: std::sync::atomic::AtomicBool,
 }
 
 #[async_trait::async_trait]
 impl memory_mcp::memory::api::RememberAuthority for TestAuthority {
+    fn reference_tags(&self) -> Option<&[String]> {
+        self.read_tags.as_deref()
+    }
     fn owner(&self) -> &str {
         "owner"
     }
@@ -574,6 +578,124 @@ async fn revocation_stops_unfinished_positions() {
             .await
             .expect("read committed items"),
         json!(["original"])
+    );
+}
+
+async fn reference_fixture() -> (Arc<SurrealDbClient>, memory_mcp::service::MemoryService) {
+    let db = request_database().await;
+    EpisodeStoreClient::new(db.clone(), "tenant")
+        .create_agent_observation(
+            "episode:base",
+            "src_base",
+            json!({
+                "episode_id":"episode:base", "source_type":"observation", "source_id":"base",
+                "content":"planned", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":["team"]
+            }),
+        )
+        .await
+        .expect("seed team observation");
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    (db, service)
+}
+
+fn dependent_item(id: &str) -> memory_mcp::memory::api::RememberItem {
+    memory_mcp::memory::api::RememberItem {
+        content: "follow-up".into(),
+        based_on: Some(vec![id.into()]),
+    }
+}
+
+#[tokio::test]
+async fn batch_source_links_are_committed_and_bound_to_the_retry_key() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    let (db, service) = reference_fixture().await;
+    let authority = TestAuthority {
+        read_tags: Some(vec!["team".into()]),
+        ..Default::default()
+    };
+    let mut command = RememberBatch {
+        items: vec![dependent_item("src_base")],
+        idempotency_key: Some("retry".into()),
+    };
+    let results = remember_batch(&service, &authority, &command)
+        .await
+        .expect("store");
+    let [Stored(id)] = results.as_slice() else {
+        panic!("accessible dependency must be accepted")
+    };
+    let links = db
+        .query(
+            "SELECT source_id, target_source_id FROM agent_source_dependency",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read links");
+    assert_eq!(
+        links,
+        json!([{"source_id":id, "target_source_id":"src_base"}])
+    );
+    command.items[0] = dependent_item("src_other");
+    let changed = remember_batch(&service, &authority, &command).await;
+    assert!(matches!(changed, Err(memory_mcp::MemoryError::Conflict(_))));
+}
+
+#[tokio::test]
+async fn batch_source_refusals_are_indistinguishable_and_preserve_the_next_item() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
+    let (db, service) = reference_fixture().await;
+    let authority = TestAuthority {
+        read_tags: Some(vec![]),
+        ..Default::default()
+    };
+    let command = RememberBatch {
+        items: vec![
+            dependent_item("src_base"),
+            dependent_item("src_missing"),
+            "independent".into(),
+        ],
+        idempotency_key: Some("retry".into()),
+    };
+    let results = remember_batch(&service, &authority, &command)
+        .await
+        .expect("item results");
+    assert!(
+        matches!(results.as_slice(), [Rejected(a), Rejected(b), Stored(_)] if a == b && a.field.as_deref() == Some("based_on"))
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE content FROM episode ORDER BY content",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("sources"),
+        json!(["independent", "planned"])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_source_dependency", None, "tenant")
+            .await
+            .expect("links"),
+        json!([])
+    );
+    let granted = TestAuthority {
+        read_tags: Some(vec!["team".into()]),
+        ..Default::default()
+    };
+    assert_eq!(
+        remember_batch(&service, &granted, &command)
+            .await
+            .expect("replay"),
+        results
     );
 }
 

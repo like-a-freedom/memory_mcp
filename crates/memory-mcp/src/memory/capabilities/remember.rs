@@ -1,10 +1,26 @@
-//! Internal admission for an already authorized, content-only batch.
+//! Internal admission for a batch of source observations.
 use crate::error::MemoryError;
 use crate::memory::episode_store::AgentItemOutcome;
 
+#[derive(Debug, serde::Serialize)]
+pub struct RememberItem {
+    pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub based_on: Option<Vec<String>>,
+}
+
+impl From<&str> for RememberItem {
+    fn from(content: &str) -> Self {
+        Self {
+            content: content.to_owned(),
+            based_on: None,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct RememberBatch {
-    pub items: Vec<String>,
+    pub items: Vec<RememberItem>,
     pub idempotency_key: Option<String>,
 }
 
@@ -13,6 +29,10 @@ pub struct RememberBatch {
 #[async_trait::async_trait]
 pub trait RememberAuthority: Send + Sync {
     fn owner(&self) -> &str;
+    /// None means no read grant. An empty set permits only untagged sources.
+    fn reference_tags(&self) -> Option<&[String]> {
+        None
+    }
     async fn authorize(&self) -> Result<(), MemoryError>;
 }
 

@@ -26,6 +26,16 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.2–3 partial. Both `batch_source_` cases initially failed with
+  missing links and accepted inaccessible references. The typed batch now includes
+  optional source IDs in the request digest. A single ID-only query checks all
+  distinct references when read authority exists. Each transaction repeats the
+  same selection before publishing links. A failed check inside the transaction
+  aborts the item without guessing whether a storage error is a terminal refusal.
+  Six cases passed with
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_remember -- batch_source_ item_commits_an_accessible_source_dependency missing_and_restricted_source_references http_outbox_failure_rolls_back_source_dependencies recover_after_process_kill_at_item_zero`.
+  Claim references, withdrawal, interpretation and production authority remain open.
+
 - 2026-12-13, 05.2 partial. With only an admission check,
   `replay_cannot_return_a_receipt_after_revocation` returned a stored receipt
   after the authority revoked access. The Memory use case now checks the
