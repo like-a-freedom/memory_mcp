@@ -290,3 +290,14 @@ documentation alone does not establish retry or crash behavior for this project.
 The official [field definition reference](https://surrealdb.com/docs/reference/query-language/statements/define/field)
 states that changing a definition does not rewrite records and that widening a field to an
 optional type accepts its prior values. The upgrade fixture verifies this on the pinned engine.
+
+## Whole-source withdrawal
+
+Migration 071 adds optional withdrawal metadata to the unique source mapping.
+Keep the original episode and mapping for audit. In a single transaction check
+the authorized mapping, assign the first reason and server revision, and fence
+the versioned job with a [conditional update](https://surrealdb.com/docs/reference/query-language/statements/update).
+The job write conflicts with overlapping publication. Both selection and
+publication must also require an active mapping. A private attempt ID lets the
+adapter distinguish the winning commit from an authorized retry after commit.
+Claim withdrawal needs a separate scope because unrelated spans can survive.

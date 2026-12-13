@@ -222,6 +222,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "070_observation_name_origin.surql",
             sql: include_str!("../../migrations/070_observation_name_origin.surql"),
         },
+        MigrationScript {
+            file_name: "071_source_withdrawal.surql",
+            sql: include_str!("../../migrations/071_source_withdrawal.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -275,6 +279,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "068_agent_observation_annotations.surql"
                 | "069_agent_identity_bindings.surql"
                 | "070_observation_name_origin.surql"
+                | "071_source_withdrawal.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -872,7 +877,14 @@ fn required_context_field_types(table: &str) -> &'static [(&'static str, &'stati
         ],
         "agent_assertion_identity" => &[("public_id", "string"), ("assertion_key", "string")],
         "agent_assertion_projection" => &[("claim_id", "string"), ("public_id", "string")],
-        "agent_source_identity" => &[("public_id", "string"), ("episode_id", "string")],
+        "agent_source_identity" => &[
+            ("public_id", "string"),
+            ("episode_id", "string"),
+            ("withdrawal_revision", "option<int>"),
+            ("withdrawal_reason", "option<string>"),
+            ("withdrawal_attempt", "option<string>"),
+            ("withdrawn_at", "option<datetime>"),
+        ],
         "episode" => &[
             ("source_group", "string"),
             ("source_position", "int"),
@@ -1393,7 +1405,14 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
         ],
         "agent_assertion_identity" => &["public_id", "assertion_key"],
         "agent_assertion_projection" => &["claim_id", "public_id"],
-        "agent_source_identity" => &["public_id", "episode_id"],
+        "agent_source_identity" => &[
+            "public_id",
+            "episode_id",
+            "withdrawal_revision",
+            "withdrawal_attempt",
+            "withdrawal_reason",
+            "withdrawn_at",
+        ],
         "agent_source_dependency" => &["source_id", "target_source_id"],
         "fact_access" => &["source_episode", "access_count", "last_accessed"],
         "episode" => &[

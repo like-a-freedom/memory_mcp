@@ -813,3 +813,40 @@ async fn http_identity_origin_drift_blocks_admission() {
         "{err}"
     );
 }
+
+#[tokio::test]
+async fn withdrawal_upgrade_preserves_the_active_source_mapping() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query("REMOVE FIELD withdrawal_attempt ON agent_source_identity;
+              REMOVE FIELD withdrawal_reason ON agent_source_identity;
+              REMOVE FIELD withdrawal_revision ON agent_source_identity;
+              REMOVE FIELD withdrawn_at ON agent_source_identity;
+              DELETE script_migration:⟨071_source_withdrawal_surql⟩;
+              CREATE episode:prior SET episode_id='episode:prior', source_type='document', source_id='prior', content='prior', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[];
+              CREATE agent_source_identity:prior SET episode_id='episode:prior', public_id='src_prior'",None,namespace).await.expect("prior mapping");
+    let before = db
+        .select_one("agent_source_identity:prior", namespace)
+        .await
+        .expect("read")
+        .expect("identity");
+    let _runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade");
+    let after = db
+        .select_one("agent_source_identity:prior", namespace)
+        .await
+        .expect("read")
+        .expect("identity");
+    assert_eq!(before, after);
+    assert_eq!(
+        db.query(
+            "SELECT VALUE status FROM script_migration:⟨071_source_withdrawal_surql⟩",
+            None,
+            namespace
+        )
+        .await
+        .expect("migration"),
+        serde_json::json!(["applied"])
+    );
+}

@@ -20,12 +20,27 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
-| 07–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 07 | Partial, 07.1 and 07.3 | Source-only withdrawal on the internal observation path. Claim selection, corrections, succession, derived support and remaining renderers are open. |
+| 08–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 07.1 and 07.3 partial. Migration 071 stores first withdrawal metadata
+  on the source mapping. Seven focused agent_retract scenarios passed across three runs.
+  Addressed reads, literal search, alias resolution and new basis admission exclude the
+  withdrawn source. Duplicate, foreign, restricted and concurrent targets preserve
+  authorized replay semantics. Injecting a failure on the second job update leaves
+  only the first revision committed. Retrying preserves its reason.
+  agent_remember::source_worker_cannot_publish_after_withdrawal withdrew after the
+  worker read the source and confirmed no mention publication. Two embedded upgrade
+  fixtures failed readiness until they also rewound the 071 marker when removing the
+  table. Both and the HTTP ready tenant mapping preservation test passed.
+  Scoped Clippy passed. The internal use case has no public dispatch yet. Previously
+  derived sources, selective claims, rebuilds and legacy renderers still require work.
+
 
 - 2026-12-13, 06.1–2. Project fixtures exposed attribute transfer and retry reattribution.
   Trusted origin now scopes resolved names before LIMIT. A failed job insert rolls back the binding.

@@ -12,6 +12,9 @@
 //! reaches the resolver lives in the use case, not in a
 //! container.
 
+pub use crate::memory::capabilities::retract::{
+    RetractAuthority, RetractOutcome, WithdrawalStore, retract,
+};
 use chrono::{DateTime, Utc};
 
 use crate::error::MemoryError;

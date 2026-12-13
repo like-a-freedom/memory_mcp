@@ -8,6 +8,7 @@ enum AfterRead {
     Concurrent(Arc<tokio::sync::Barrier>),
     Kill,
     Restrict,
+    Withdraw,
 }
 
 struct ControlledRead {
@@ -72,6 +73,15 @@ impl DbClient for ControlledRead {
                         .expect("both lookups must complete");
                 }
                 AfterRead::Kill => signal_and_wait_for_kill().await,
+                AfterRead::Withdraw => {
+                    use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
+                    assert_eq!(
+                        EpisodeStoreClient::new(self.inner.clone(), namespace)
+                            .withdraw("src_first", "withdraw while leased", &[])
+                            .await?,
+                        RetractOutcome::Retracted
+                    );
+                }
                 AfterRead::Restrict => {
                     self.inner
                         .query(
@@ -2269,4 +2279,19 @@ async fn source_worker_cannot_skip_publication_by_completing_a_lifecycle_event()
             .await
             .expect("conditional completion")
     );
+}
+
+#[tokio::test]
+async fn source_worker_cannot_publish_after_withdrawal() {
+    let db = request_database().await;
+    start_source_pass(db.clone(), AfterRead::Withdraw).await;
+    let output = db
+        .query(
+            "SELECT status, mentions IS NONE AS unpublished FROM event_projection_job",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("output");
+    assert_eq!(output, json!([{"status":"withdrawn", "unpublished":true}]));
 }

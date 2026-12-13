@@ -27,7 +27,7 @@ const AGENT_ENRICHMENT_VERSION: i64 = 1;
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.
 const VISIBLE_REFERENCES: &str = "SELECT VALUE public_id FROM agent_source_identity \
-    WHERE public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
+    WHERE withdrawal_revision IS NONE AND public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
     WHERE episode_id = $parent.episode_id AND (policy_tags IS NONE OR policy_tags IS NULL \
     OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1)) = 1";
 
@@ -82,7 +82,7 @@ const LOCAL_SOURCE: &str = "FROM type::record('episode', $key) WHERE episode_id 
     AND source_type = 'observation' AND policy_tags = [] AND archived_at IS NONE \
     AND (status IS NONE OR status = 'active') \
     AND array::len((SELECT VALUE public_id FROM agent_source_identity \
-        WHERE episode_id = $episode AND public_id = $public LIMIT 1)) = 1";
+        WHERE withdrawal_revision IS NONE AND episode_id = $episode AND public_id = $public LIMIT 1)) = 1";
 
 pub(crate) struct EnrichmentInput {
     pub(crate) content: String,
@@ -149,6 +149,53 @@ pub struct EpisodeStoreClient {
 }
 
 #[async_trait::async_trait]
+impl super::api::WithdrawalStore for EpisodeStoreClient {
+    async fn withdraw(
+        &self,
+        id: &str,
+        reason: &str,
+        tags: &[String],
+    ) -> Result<super::api::RetractOutcome, MemoryError> {
+        use super::api::RetractOutcome;
+        if !valid_source_id(id) {
+            return Ok(RetractOutcome::Unavailable);
+        }
+        const TARGET: &str = "FROM agent_source_identity WHERE public_id = $public
+            AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.episode_id
+            AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $tags) LIMIT 1)) = 1";
+        let attempt = uuid::Uuid::new_v4().to_string();
+        let mutation = "UPDATE $target[0].id SET withdrawal_attempt = $attempt, withdrawal_revision = $__knowledge_revision,
+                withdrawn_at = $__recorded_at, withdrawal_reason = $reason;
+            UPDATE type::record('event_projection_job', $job) SET status = 'withdrawn', lease_owner = NONE, lease_expires_at = NONE
+                WHERE episode_id = $target[0].episode_id AND event_id IS NONE";
+        let revision = crate::knowledge::revisions::revision_transaction_script(mutation, "");
+        let sql = format!(
+            "LET $target = SELECT id, episode_id {TARGET} AND withdrawal_revision IS NONE LIMIT 1;
+             IF array::len($target) = 1 {{ {revision} }}"
+        );
+        self.db
+            .transaction_query(
+                &sql,
+                Some(json!({
+                    "public":id,"tags":tags,"reason":reason,"attempt":attempt,
+                    "job":format!("remember:v{AGENT_ENRICHMENT_VERSION}:{id}"),
+                    "__knowledge_revision_key":format!("source_withdrawn:{id}"),
+                    "__knowledge_revision_kind":"source_withdrawn",
+                    "__knowledge_revision_record_id":id
+                })),
+            )
+            .await?;
+        let rows=self.db.query(&format!("SELECT VALUE withdrawal_attempt {TARGET} AND withdrawal_revision IS NOT NONE LIMIT 1"),Some(json!({"public":id,"tags":tags}))).await?;
+        match rows.as_array().map(Vec::as_slice) {
+            Some([]) => Ok(RetractOutcome::Unavailable),
+            Some([Value::String(winner)]) if winner == &attempt => Ok(RetractOutcome::Retracted),
+            Some([Value::String(_)]) => Ok(RetractOutcome::AlreadyRetracted),
+            _ => Err(MemoryError::Storage("invalid withdrawal receipt".into())),
+        }
+    }
+}
+
+#[async_trait::async_trait]
 impl crate::memory::api::ObservationReader for EpisodeStoreClient {
     async fn read_observation(
         &self,
@@ -187,8 +234,9 @@ impl crate::memory::api::ObservationSearch for EpisodeStoreClient {
         allowed_tags: &[String],
     ) -> Result<Vec<IdentityEvidence>, MemoryError> {
         let rows = self.db.query(
-            "SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_id
+            "SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
              FROM episode WHERE identity_keys CONTAINSANY $keys
+             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)) = 1
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
              ORDER BY source_id",
             Some(json!({"keys": keys, "allowed_tags":allowed_tags}))).await?;
@@ -293,7 +341,7 @@ impl EpisodeStoreClient {
         let rows = self
             .db
             .query(
-                "SELECT episode_id FROM agent_source_identity WHERE public_id = $public_id LIMIT 1",
+                "SELECT episode_id FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id LIMIT 1",
                 Some(json!({"public_id": public_id})),
             )
             .await?;
@@ -339,11 +387,11 @@ impl EpisodeStoreClient {
         };
         let sql = format!(
             "SELECT *, record::id(id) AS record_key, {score} AS score,
-                (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id
+                (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_public_id
              FROM episode WHERE {predicate}
              AND ($unbound OR (name_origin ?? NULL) = $origin)
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0
+             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)) > 0
              ORDER BY score DESC, episode_id ASC LIMIT $limit"
         );
         let rows = self.db.query(&sql, Some(json!({

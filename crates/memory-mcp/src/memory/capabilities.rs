@@ -13,6 +13,7 @@ pub mod ingest;
 pub mod invalidate;
 pub mod remember;
 pub mod resolve;
+pub mod retract;
 
 /// The per-capability dependency structs, so a capability declares
 /// what it uses instead of receiving the shared container.

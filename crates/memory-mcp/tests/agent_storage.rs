@@ -545,7 +545,7 @@ async fn source_identity_lookup_uses_unique_index() {
 async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
     let db = database().await;
     db.query(
-        "REMOVE TABLE agent_source_identity; REMOVE TABLE agent_request; REMOVE TABLE agent_request_item; REMOVE INDEX episode_content_search ON TABLE episode; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DELETE script_migration:⟨060_agent_observation_search_surql⟩; DELETE script_migration:⟨061_agent_request_reservation_surql⟩; DELETE script_migration:⟨062_agent_request_item_surql⟩; DELETE script_migration:⟨063_agent_request_outcomes_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
+        "REMOVE TABLE agent_source_identity; DELETE script_migration:⟨071_source_withdrawal_surql⟩; REMOVE TABLE agent_request; REMOVE TABLE agent_request_item; REMOVE INDEX episode_content_search ON TABLE episode; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DELETE script_migration:⟨060_agent_observation_search_surql⟩; DELETE script_migration:⟨061_agent_request_reservation_surql⟩; DELETE script_migration:⟨062_agent_request_item_surql⟩; DELETE script_migration:⟨063_agent_request_outcomes_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
         None, "tenant",
     ).await.expect("construct pre-upgrade schema fixture");
     db.query(
@@ -687,7 +687,7 @@ async fn equal_public_ids_are_isolated_by_surreal_namespaces() {
 #[tokio::test]
 async fn upgrading_unknown_legacy_revision_does_not_invent_history() {
     let db = database().await;
-    db.query("REMOVE TABLE agent_source_identity; DELETE script_migration:⟨058_agent_source_identity_surql⟩", None, "tenant")
+    db.query("REMOVE TABLE agent_source_identity; DELETE script_migration:⟨071_source_withdrawal_surql⟩; DELETE script_migration:⟨058_agent_source_identity_surql⟩", None, "tenant")
         .await.expect("construct pre-upgrade schema fixture");
     db.query("CREATE episode:legacy_unknown SET episode_id = 'episode:legacy_unknown', source_type = 'document', source_id = 'legacy', content = 'unknown history', t_ref = type::datetime('2026-01-01T00:00:00Z'), t_ingested = type::datetime('2026-01-01T00:00:00Z'), policy_tags = []", None, "tenant")
         .await.expect("create legacy fixture");
