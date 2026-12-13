@@ -104,8 +104,15 @@ remain open. The existing UUID dependency is enabled for local builds as well as
 Migration 061 adds an internal reservation for a request key scoped by the bound namespace,
 authenticated owner and operation. It stores a versioned digest of the parsed payload and a
 server-assigned request identity; it does not store observation content in the reservation.
-It is not yet connected to `remember`. Authorization, complete per-item processing, worker fencing
-and recovery are still required before it can establish retry safety.
+The internal content-only batch path reserves once and processes positions in order.
+A fresh submission without a key always allocates a separate request. The caller must
+supply an authenticated owner. No transport may expose this path before authorization,
+revalidation on replay, request limits and the remaining item rules are implemented.
+
+The existing rate limiter measures caller traffic. Charge once per admitted submission,
+including a retry, before touching the reservation. Replays consume database capacity too.
+Do not charge per item or debit again at the service or transport boundary. This token
+bucket does not measure billable writes or serve as a durable request ledger.
 
 Migration 062 adds a unique receipt position per reserved request. The item transaction commits
 the source, public identity, revision and receipt together; HTTP adds its outbox event to that
@@ -114,12 +121,13 @@ The same unique position holds either a stored source or a terminal rejection, a
 return the committed outcome on replay. Existing successful receipts are preserved. Rejections
 create no source, revision or event. An omitted rejection field uses SurrealDB `NONE`, not JSON
 `NULL`, as required by its [optional type](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null).
-The real-store tests cover replay, concurrent decisions and graceful restart; they do not prove
-process-kill recovery. The Knowledge transaction checks the stable revision key before
+An isolated SurrealKV test kills the writer after the first commit and resumes the
+batch in another process. This tests source recovery, leaving worker restart and
+transport-level replay to their own scenarios. The Knowledge transaction checks the stable revision key before
 advancing the clock or publishing an event. The item writer resolves an ambiguous result
 by reading the committed receipt for that request and position. A missing receipt cannot
 produce a success. The post-commit fault fixture verifies this on the HTTP item path.
-Batch orchestration and authorization remain open.
+Full item semantics and reauthorization remain open.
 
 Migration 064 adds an optional lease-owner token to the existing lifecycle projection job. A
 conditional update claims a pending or expired job; completion and failure transitions require

@@ -11,6 +11,7 @@ pub mod explain;
 pub mod extract;
 pub mod ingest;
 pub mod invalidate;
+pub mod remember;
 pub mod resolve;
 
 /// The per-capability dependency structs, so a capability declares

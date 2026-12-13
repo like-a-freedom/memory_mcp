@@ -576,31 +576,36 @@ async fn recover_after_process_kill_at_item_zero() {
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
     assert_eq!(
         store
-            .read_agent_item_outcome(&request, 0)
-            .await
-            .expect("item zero"),
-        Some(memory_mcp::memory::episode_store::AgentItemOutcome::Stored(
-            "src_first".into()
-        ))
-    );
-    assert_eq!(
-        store
             .read_agent_item_outcome(&request, 1)
             .await
-            .expect("item one"),
+            .expect("unfinished"),
         None
     );
-    store
-        .create_agent_observation_with_receipt(
-            &request,
-            1,
-            "episode:next",
-            "src_next",
-            json!({"episode_id":"episode:next", "source_type":"observation", "source_id":"next",
-        "content":"next", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}),
-        )
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = memory_mcp::memory::api::RememberBatch {
+        items: vec!["original".into(), "next".into()],
+        idempotency_key: Some("retry".into()),
+    };
+    let results = memory_mcp::memory::api::remember_batch(&service, "owner", &command)
         .await
-        .expect("finish remaining position");
+        .expect("resume automatically");
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    assert!(
+        matches!(results.as_slice(), [Stored(first), Stored(next)] if first == "src_first" && next != first)
+    );
+    assert_eq!(
+        memory_mcp::memory::api::remember_batch(&service, "owner", &command)
+            .await
+            .expect("replay"),
+        results
+    );
     assert_eq!(
         db.query(
             "SELECT VALUE revision FROM knowledge_revision ORDER BY revision",

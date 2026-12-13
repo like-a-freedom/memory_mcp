@@ -30,6 +30,7 @@ fn is_duplicate_episode_error(error: &MemoryError) -> bool {
 /// Handles literal episode validation, deduplication, and persistence.
 #[derive(Clone)]
 pub struct IngestionService {
+    requests: super::request_store::RequestStoreClient,
     episode_store: crate::memory::episode_store::EpisodeStoreClient,
     logger: StdoutLogger,
     rate_limiter: Arc<RateLimiter>,
@@ -45,6 +46,10 @@ impl IngestionService {
         rate_limiter: Arc<RateLimiter>,
     ) -> Self {
         Self {
+            requests: super::request_store::RequestStoreClient::new(
+                db_client.clone(),
+                active_namespace.clone(),
+            ),
             episode_store: crate::memory::episode_store::EpisodeStoreClient::new(
                 db_client,
                 active_namespace,
@@ -262,6 +267,92 @@ impl IngestionService {
     }
 }
 
+fn observation_record(content: &str) -> (String, String, Value) {
+    let episode_id = format!("episode:{}", uuid::Uuid::new_v4().simple());
+    let source_id = super::episode_store::new_source_id();
+    let record = json!({
+        "episode_id": episode_id,
+        "source_type": "observation",
+        "source_id": uuid::Uuid::new_v4().to_string(),
+        "content": content,
+        "t_ingested": normalize_dt(now()),
+        "policy_tags": [],
+    });
+    (episode_id, source_id, record)
+}
+
+#[async_trait::async_trait]
+impl super::api::BatchWriter for IngestionService {
+    async fn write_batch(
+        &self,
+        owner: &str,
+        command: &super::api::RememberBatch,
+    ) -> Result<Vec<super::episode_store::AgentItemOutcome>, MemoryError> {
+        use super::episode_store::{AgentItemInput, ItemRejection, SourceReferences};
+        // One caller-bucket charge per submission, including a replay.
+        self.rate_limiter.check_access(Some(&AccessPayload {
+            caller_id: Some(owner.to_owned()),
+            ..Default::default()
+        }))?;
+        let items: Vec<_> = command
+            .items
+            .iter()
+            .map(|text| json!({"content": text}))
+            .collect();
+        let payload = json!({"items":items});
+        let request = match &command.idempotency_key {
+            Some(key) => self.requests.reserve_remember(owner, key, &payload).await?,
+            None => {
+                self.requests
+                    .reserve_fresh_remember(owner, &payload)
+                    .await?
+            }
+        };
+        let mut results = Vec::with_capacity(command.items.len());
+        for (index, content) in command.items.iter().enumerate() {
+            if content.trim().is_empty() || crate::models::contains_credential_material(content) {
+                results.push(
+                    self.episode_store
+                        .reject_agent_observation(
+                            &request,
+                            index,
+                            ItemRejection {
+                                code: "invalid_content".into(),
+                                message: "Observation content cannot be accepted".into(),
+                                field: Some("content".into()),
+                            },
+                        )
+                        .await?,
+                );
+                continue;
+            }
+            let (episode_id, source_id, record) = observation_record(content);
+            let input = AgentItemInput {
+                request_id: &request,
+                item_index: index,
+                record_id: &episode_id,
+                public_id: &source_id,
+                content: record,
+                references: SourceReferences {
+                    source_ids: &[],
+                    allowed_tags: &[],
+                },
+            };
+            #[cfg(feature = "streamable-http")]
+            if self.outbox_enabled {
+                results.push(
+                    self.episode_store
+                        .create_agent_item_with_event(input, "ui://memory/apps/ingestion_review")
+                        .await?,
+                );
+                continue;
+            }
+            results.push(self.episode_store.create_agent_item(input).await?);
+        }
+        Ok(results)
+    }
+}
+
 #[async_trait::async_trait]
 impl crate::memory::api::ObservationWriter for IngestionService {
     async fn write_observation(
@@ -276,16 +367,7 @@ impl crate::memory::api::ObservationWriter for IngestionService {
                     .into(),
             ));
         }
-        let episode_id = format!("episode:{}", uuid::Uuid::new_v4().simple());
-        let source_id = super::episode_store::new_source_id();
-        let record = json!({
-            "episode_id": episode_id,
-            "source_type": "observation",
-            "source_id": uuid::Uuid::new_v4().to_string(),
-            "content": content,
-            "t_ingested": normalize_dt(now()),
-            "policy_tags": [],
-        });
+        let (episode_id, source_id, record) = observation_record(content);
         #[cfg(feature = "streamable-http")]
         if self.outbox_enabled {
             self.episode_store
@@ -386,6 +468,31 @@ mod tests {
         };
         let result = remember_observation(&service, "observation", Some(access)).await;
         assert!(matches!(result, Err(MemoryError::Validation(_))));
+    }
+
+    #[tokio::test]
+    async fn batch_admission_charges_once_per_submission_including_replay() {
+        use crate::memory::api::{RememberBatch, remember_batch};
+        use crate::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
+        let mut service = ingestion_service().await.expect("isolated storage");
+        service.rate_limiter =
+            Arc::new(RateLimiter::with_clock(1, 2, || std::time::Duration::ZERO));
+        let command = RememberBatch {
+            items: vec!["original".into(), " ".into(), "original".into()],
+            idempotency_key: Some("retry".into()),
+        };
+        let first = remember_batch(&service, "owner", &command)
+            .await
+            .expect("first token");
+        assert!(matches!(first.as_slice(), [Stored(a), Rejected(_), Stored(b)] if a != b));
+        let replay = remember_batch(&service, "owner", &command)
+            .await
+            .expect("second token");
+        assert_eq!(first, replay);
+        let denied = remember_batch(&service, "owner", &command).await;
+        assert!(
+            matches!(denied, Err(MemoryError::Validation(message)) if message == "rate limit exceeded")
+        );
     }
 
     async fn ingestion_service() -> Result<IngestionService, MemoryError> {

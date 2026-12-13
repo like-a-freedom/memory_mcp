@@ -18,13 +18,24 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | Partial | Internal indexed source search, scoped request reservation and an atomic source/receipt slice with HTTP outbox exist. Full remember orchestration, enrichment, reference checks, batch orchestration, full recall and authorization remain open. |
+| 05 | 05.1–2 partial | Internal content-only batch recovery and admission, indexed source search, atomic receipt, job and outbox. Worker recovery, complete item and reference semantics, replay authorization and transport remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 05.1–2 partial. The process-kill scenario first failed to compile
+  against the missing Memory batch API. With the new internal operation,
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_remember -- recover_after_process_kill_at_item_zero`
+  passed. The parent now submits the entire batch and replays it through Memory,
+  preserving the first public ID and exactly two revisions. With the same features
+  `--lib -- batch_admission_charges_once_per_submission_including_replay` passed
+  for two distinct equal observations around one rejection, replay and quota denial.
+  Library and agent_remember Clippy passed with warnings denied. See ADR-0089.
+  No grant enforcement, public MCP route or execution of awaiting_policy jobs is
+  implied. Keep both checkboxes open.
 
 - 2026-12-13, 05.1 partial. A fixed clock and one-token burst prove one charge
   for a single admitted observation and no write for an exhausted caller.

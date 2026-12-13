@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
+#[derive(Clone)]
 pub struct RequestStoreClient {
     db: BoundDbClient,
 }
