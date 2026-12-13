@@ -133,7 +133,7 @@ impl MemoryMcp {
         Ok(Receipts { results }.response())
     }
 
-    #[tool(description="Read evidence using query, ids, or cursor alone. Reuse snapshot to pin a refined selection.",input_schema=schema_for_type::<RecallParams>(),annotations(read_only_hint=true,destructive_hint=false))]
+    #[tool(description="Read evidence using query, ids, or cursor alone. Reuse snapshot to pin a refined selection.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]
     async fn recall(
         &self,
         Parameters(raw): Parameters<Value>,

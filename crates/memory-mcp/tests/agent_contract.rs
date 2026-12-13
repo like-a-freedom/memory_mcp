@@ -167,3 +167,28 @@ async fn receipt_output() {
         json!({"results":[{"id":id,"status":"retracted"}]})
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn addressed_output() {
+    let mut client = Client::new().await;
+    let stored=client.call("remember",json!({"items":[{"content":"Atlas uses PostgreSQL in production.","origin":"tool_observation"}]})).await;
+    let id = stored["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("assigned id");
+    let page = client
+        .call("recall", json!({"ids":[id,"src_absent"]}))
+        .await;
+    let payload = &page["structuredContent"];
+    assert_eq!(
+        payload["items"][0]["attribution"],
+        json!({"declared_origin":"tool_observation"}),
+        "{payload}"
+    );
+    assert_eq!(payload["items"][1], json!({"status":"unavailable"}));
+    assert_eq!(payload["coverage"], "partial");
+    assert_eq!(
+        client.tool("recall").await["outputSchema"]["type"],
+        "object"
+    );
+}

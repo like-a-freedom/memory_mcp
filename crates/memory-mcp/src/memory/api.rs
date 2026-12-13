@@ -12,6 +12,7 @@
 //! reaches the resolver lives in the use case, not in a
 //! container.
 
+pub(crate) use super::continuation::RecallPayload;
 pub use super::continuation::{RecallPages, SourcePage};
 pub use super::retrieval::{EvidenceWindow, WindowAxis};
 pub use super::visible_graph::VisibleGraph;
@@ -126,7 +127,9 @@ pub trait ObservationReader: Send + Sync {
 }
 
 /// The source of a name assertion is distinct from the source of an attribute.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    schemars::JsonSchema, Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize,
+)]
 pub struct IdentityEvidence {
     #[serde(skip_serializing)]
     pub(crate) name_origin: Option<String>,
@@ -136,7 +139,7 @@ pub struct IdentityEvidence {
 }
 
 /// Evidence belongs to the query, even when no attribute can be selected.
-#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(schemars::JsonSchema, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum SubjectMatch {
     Unbound,
     Resolved {
@@ -154,7 +157,7 @@ pub struct ObservationSelection {
 
 /// Scope limitations describe the selector, never the number or existence
 /// of records that the caller cannot see.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceLimitation {
     UnversionedSources,
@@ -168,7 +171,7 @@ pub enum SourceLimitation {
     Truncated,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub struct ConflictQuote {
     pub source_id: String,
     pub claim_id: String,
@@ -439,7 +442,7 @@ impl ObservationVisibility for PolicyTagVisibility {
 }
 
 /// Background processing is independent of source durability.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ObservationProcessing {
     Pending,
@@ -452,24 +455,42 @@ pub enum ObservationProcessing {
 
 /// Submitted context, separate from the verbatim observation. Never
 /// interpret a declared origin or external reference as verified authority.
-#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct ObservationAttribution {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub based_on: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub interpretation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub declared_origin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub source_ref: Option<String>,
 }
 
 /// Addressed source output, excluding storage identifiers and policy metadata.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct RecalledObservation {
+    #[serde(skip_serializing_if = "ObservationAttribution::is_empty")]
     pub attribution: ObservationAttribution,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub processing: Option<ObservationProcessing>,
+    #[serde(rename = "id")]
     pub source_id: String,
     pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<DateTime<Utc>>,
     /// Absent when a legacy episode has no verifiable creation revision.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub recorded_at: Option<DateTime<Utc>>,
+}
+
+impl ObservationAttribution {
+    fn is_empty(&self) -> bool {
+        self.based_on.is_empty()
+            && self.interpretation.is_none()
+            && self.declared_origin.is_none()
+            && self.source_ref.is_none()
+    }
 }
 
 impl RecalledObservation {

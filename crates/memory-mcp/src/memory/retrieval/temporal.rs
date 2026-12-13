@@ -19,11 +19,16 @@ pub enum WindowAxis {
 
 /// None for the axis means an unapplied range. Callers must disclose it
 /// as ambiguous and cannot treat returned candidates as confirmed matches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 pub struct EvidenceWindow {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub axis: Option<WindowAxis>,
     pub inferred: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<DateTime<Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<DateTime<Utc>>,
 }
 

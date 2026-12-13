@@ -32,6 +32,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.1–2 partial. addressed_output initially exposed null attribution
+  fields and an empty reference list. Typed page rendering now omits both and uses
+  the same serialized representation for sizing and discovery. Actual remember and
+  addressed recall payloads validated against their published output schemas.
+  Two filtered regressions covered escaped page bytes and cursor window refinement.
+  Scoped Clippy passed. Pinned pages still disclose unversioned_processing, without
+  claiming to know the historical job state.
+
 - 2026-12-13, 11.1–2 partial. receipt_output failed because the candidate had no
   outputSchema. Typed ordered receipts and the shared failure payload now generate
   both mutation schemas. The named test, mixed observation contract and scoped Clippy

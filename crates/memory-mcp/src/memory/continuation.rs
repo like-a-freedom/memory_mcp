@@ -30,56 +30,90 @@ fn too_large() -> MemoryError {
     MemoryError::Validation("Recall metadata exceeds the page budget. Narrow the selection.".into())
 }
 
-fn public_item(item: Option<&RecalledObservation>) -> serde_json::Value {
-    item.map_or_else(
-        || serde_json::json!({"status":"unavailable"}),
-        |i| {
-            let mut item = serde_json::json!(i);
-            if let Some(fields) = item.as_object_mut() {
-                fields.remove("source_id");
-                fields.insert("id".into(), i.source_id.clone().into());
-                fields.retain(|_, v| !v.is_null());
-            }
-            item
-        },
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+enum PublicItem<'a> {
+    Observation(&'a RecalledObservation),
+    Missing(Missing),
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum Missing {
+    Unavailable,
+}
+
+fn public_item(item: Option<&RecalledObservation>) -> PublicItem<'_> {
+    item.map_or(
+        PublicItem::Missing(Missing::Unavailable),
+        PublicItem::Observation,
     )
 }
 
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Coverage {
+    Complete,
+    Partial,
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecallPayload<'a> {
+    items: Vec<PublicItem<'a>>,
+    coverage: Coverage,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    limitations: &'a [SourceLimitation],
+    snapshot: &'a str,
+    valid_at: chrono::DateTime<chrono::Utc>,
+    known_at: chrono::DateTime<chrono::Utc>,
+    start_index: usize,
+    source_offset: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window: Option<EvidenceWindow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    subject: Option<&'a SubjectMatch>,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    conflicts: &'a [[super::api::ConflictQuote; 2]],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cursor: Option<&'a str>,
+}
+
 impl SourcePage {
-    fn envelope(&self) -> serde_json::Value {
+    fn envelope(&self) -> RecallPayload<'_> {
         let read = &self.read;
-        let mut result = serde_json::json!({
-            "items":[], "coverage":if read.limitations.is_empty() {"complete"} else {"partial"},
-            "limitations":read.limitations,"snapshot":self.snapshot,
-            "valid_at":read.snapshot.valid_at,"known_at":read.snapshot.known_at,
-            "start_index":self.start_index,"source_offset":self.source_offset
-        });
-        if let Some(window) = read.effective_window {
-            result["window"] = serde_json::json!(window);
+        RecallPayload {
+            items: vec![],
+            coverage: if read.limitations.is_empty() {
+                Coverage::Complete
+            } else {
+                Coverage::Partial
+            },
+            limitations: &read.limitations,
+            snapshot: &self.snapshot,
+            valid_at: read.snapshot.valid_at,
+            known_at: read.snapshot.known_at,
+            start_index: self.start_index,
+            source_offset: self.source_offset,
+            window: read.effective_window,
+            subject: self
+                .subject
+                .as_ref()
+                .filter(|s| !matches!(s, SubjectMatch::Unbound)),
+            conflicts: &read.conflicts,
+            cursor: self.cursor.as_deref(),
         }
-        if let Some(subject) = &self.subject
-            && !matches!(subject, SubjectMatch::Unbound)
-        {
-            result["subject"] = serde_json::json!(subject);
-        }
-        if !read.conflicts.is_empty() {
-            result["conflicts"] = serde_json::json!(read.conflicts);
-        }
-        if let Some(cursor) = &self.cursor {
-            result["cursor"] = serde_json::json!(cursor);
-        }
-        result
     }
 
     pub(crate) fn payload(&self) -> Result<serde_json::Value, MemoryError> {
         let mut result = self.envelope();
-        result["items"] = serde_json::Value::Array(
-            self.read
-                .selection
-                .iter()
-                .map(|item| public_item(item.as_ref()))
-                .collect(),
-        );
+        result.items = self
+            .read
+            .selection
+            .iter()
+            .map(|item| public_item(item.as_ref()))
+            .collect();
+        let result = serde_json::json!(result);
         if result.to_string().len() > MAX_PAYLOAD {
             return Err(too_large());
         }
@@ -447,14 +481,17 @@ impl RecallPages {
             page.read.limitations.push(SourceLimitation::Truncated);
         }
         let mut remaining = MAX_PAYLOAD
-            .checked_sub(page.envelope().to_string().len())
+            .checked_sub(serde_json::json!(page.envelope()).to_string().len())
             .ok_or_else(too_large)?;
         let mut next = None;
         for (index, item) in page.read.selection.iter_mut().enumerate() {
             let body = item
                 .as_mut()
                 .map(|source| std::mem::take(&mut source.content));
-            let overhead = public_item(item.as_ref()).to_string().len() + usize::from(index > 0);
+            let overhead = serde_json::json!(public_item(item.as_ref()))
+                .to_string()
+                .len()
+                + usize::from(index > 0);
             let room = remaining.saturating_sub(overhead);
             if overhead > remaining {
                 if index == 0 {
