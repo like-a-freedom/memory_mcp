@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::error::MemoryError;
 use crate::logging::{LogLevel, StdoutLogger};
+use crate::memory::api::RecallDetail;
 use crate::memory::retrieval::graph_reads::GraphContext;
 use crate::models::{
     AccessPayload, ExplainItem, ExplainRequest, GraphHubEntity, GraphInsights, Provenance,
@@ -100,29 +101,19 @@ pub(crate) fn public_citation(
         verified = anchor.is_some();
         let start = source_offset.unwrap_or_else(|| anchor.unwrap_or_default().saturating_sub(600));
         let limit = if source_offset.is_some() {
-            source_limit.unwrap_or(8000)
+            source_limit.unwrap_or(RecallDetail::Full.scalar_limit())
         } else {
-            1200
+            RecallDetail::Standard.scalar_limit()
         };
         if start > total || (start < total && limit == 0) {
             return Err(MemoryError::Validation("invalid source range".into()));
         }
-        let mut window = String::new();
-        let mut remaining_bytes: usize = 20 * 1024;
-        let mut returned = 0;
-        for scalar in source.chars().skip(start).take(limit) {
-            let bytes = match scalar {
-                '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
-                scalar if scalar <= '\u{1f}' => 6,
-                scalar => scalar.len_utf8(),
-            };
-            let Some(remaining) = remaining_bytes.checked_sub(bytes) else {
-                break;
-            };
-            remaining_bytes = remaining;
-            returned += 1;
-            window.push(scalar);
-        }
+        let byte = source
+            .char_indices()
+            .nth(start)
+            .map_or(source.len(), |(i, _)| i);
+        let (window, returned) = super::retrieval::citation_prefix(&source[byte..], limit);
+        let window = window.to_owned();
         let end = start + returned;
         let explicit = source_offset.is_some();
         citation["citation_context_mode"] = json!(if explicit {

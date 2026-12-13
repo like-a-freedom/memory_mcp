@@ -535,6 +535,22 @@ async fn procedure_recall_preserves_failure_beside_success_and_separates_interpr
         .read_sources(&access, std::slice::from_ref(first))
         .await
         .expect("addressed");
+    use memory_mcp::memory::api::RecallDetail::{Brief, Full, Standard};
+    let rendered = addressed.render(Brief);
+    let excerpt = rendered.items[0].as_ref().expect("failure");
+    assert_eq!(excerpt.content, failure);
+    assert_eq!(excerpt.attribution, &old.attribution);
+    assert_eq!(
+        result.render(Standard).items[1]
+            .as_ref()
+            .expect("standard")
+            .content,
+        failure
+    );
+    assert_eq!(
+        result.render(Full).items[1].as_ref().expect("full").content,
+        failure
+    );
     assert_eq!(addressed.selection[0].as_ref(), Some(old));
 }
 
@@ -680,6 +696,10 @@ async fn one_source_budget_preserves_both_conflict_quotes_and_public_references(
         pair.iter()
             .all(|side| side.claim_id.starts_with("claim_") && side.source_id.starts_with("src_"))
     );
+    use memory_mcp::memory::api::RecallDetail::{Brief, Full, Standard};
+    assert_eq!(page.render(Brief).conflicts, page.conflicts);
+    assert_eq!(page.render(Standard).conflicts, page.conflicts);
+    assert_eq!(page.render(Full).conflicts, page.conflicts);
     let ids = pair.clone().map(|side| side.source_id);
     let addressed = view.read_sources(&access, &ids).await.expect("ids");
     assert_eq!(addressed.conflicts, page.conflicts);
@@ -780,5 +800,76 @@ async fn derived_claim_cannot_manufacture_a_conflict_with_its_own_basis() {
     assert!(
         page.limitations
             .contains(&memory_mcp::memory::api::SourceLimitation::UnverifiedBasis)
+    );
+}
+
+#[tokio::test]
+async fn source_detail_bounds_verbatim_text_and_reports_scalar_continuation() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RecallDetail::*, SourceLimitation, remember_observation,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let text = "🔍ёж".repeat(500);
+    let source = remember_observation(&memory.service, &text, None)
+        .await
+        .expect("store");
+    let store = EpisodeStoreClient::from(&memory.service);
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let read = view
+        .read_sources(&PolicyTagVisibility::new(vec![]), &[source.source_id])
+        .await
+        .expect("read");
+    let brief = read.render(Brief);
+    let standard = read.render(Standard);
+    let full = read.render(Full);
+    let first = brief.items[0].as_ref().expect("brief");
+    let second = standard.items[0].as_ref().expect("standard");
+    let third = full.items[0].as_ref().expect("full");
+    assert!(text.starts_with(first.content));
+    assert!(text.starts_with(second.content));
+    assert!(
+        first.content.len() < second.content.len() && second.content.len() < third.content.len()
+    );
+    assert_eq!(first.next_offset, Some(first.content.chars().count()));
+    assert_eq!(second.next_offset, Some(second.content.chars().count()));
+    assert!(brief.limitations.contains(&SourceLimitation::Truncated));
+    assert_eq!(third.content, text);
+    assert_eq!(third.next_offset, None);
+    assert!(!full.limitations.contains(&SourceLimitation::Truncated));
+}
+
+#[tokio::test]
+async fn full_detail_accounts_for_json_escape_expansion_before_cutting_a_source() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, remember_observation};
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let text = "a\u{1f}".repeat(4000);
+    let source = remember_observation(&memory.service, &text, None)
+        .await
+        .expect("store");
+    let store = EpisodeStoreClient::from(&memory.service);
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let read = view
+        .read_sources(&PolicyTagVisibility::new(vec![]), &[source.source_id])
+        .await
+        .expect("read");
+    let full = read.render(RecallDetail::Full);
+    let item = full.items[0].as_ref().expect("excerpt");
+    let end = item.next_offset.expect("escape budget");
+    assert_eq!(item.content, text.chars().take(end).collect::<String>());
+    assert!(serde_json::to_vec(item.content).expect("json").len() - 2 <= 20 * 1024);
+    assert!(
+        serde_json::to_vec(&text.chars().take(end + 1).collect::<String>())
+            .expect("json")
+            .len()
+            - 2
+            > 20 * 1024
     );
 }

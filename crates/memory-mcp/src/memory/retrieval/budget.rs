@@ -12,6 +12,39 @@ use crate::error::MemoryError;
 use crate::memory::retrieval::RetrievalContext;
 use crate::shared::search_lexical::matched_query_terms_for_text;
 
+impl crate::memory::api::RecallDetail {
+    pub(in crate::memory) fn scalar_limit(self) -> usize {
+        match self {
+            Self::Brief => 300,
+            Self::Standard => 1200,
+            Self::Full => 8000,
+        }
+    }
+}
+
+// Shared citation ceiling, measured after JSON string escaping.
+// The transport separately bounds the entire serialized response.
+pub(in crate::memory) fn citation_prefix(source: &str, limit: usize) -> (&str, usize) {
+    let mut bytes_in_source = 0;
+    let mut remaining_bytes: usize = 20 * 1024;
+    let mut returned = 0;
+    for scalar in source.chars().take(limit) {
+        let bytes = match scalar {
+            '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
+            scalar if scalar <= '\u{1f}' => 6,
+            scalar => scalar.len_utf8(),
+        };
+        let Some(remaining) = remaining_bytes.checked_sub(bytes) else {
+            break;
+        };
+        remaining_bytes = remaining;
+        returned += 1;
+        bytes_in_source += scalar.len_utf8();
+    }
+
+    (&source[..bytes_in_source], returned)
+}
+
 // Leave space for the source metadata and delimiters in downstream context windows.
 const MAX_EVIDENCE_EXCERPT_BYTES: usize = 2048;
 

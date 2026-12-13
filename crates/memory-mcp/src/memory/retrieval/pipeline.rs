@@ -11,6 +11,11 @@ use crate::models::{
 };
 use crate::platform::log_event::log_event;
 
+use crate::memory::api::{
+    ObservationSelection, RecallDetail, RecalledObservation, SourceLimitation, SourceRead,
+    SourceView, SubjectMatch,
+};
+
 use super::alias_expansion::expand_query_with_aliases;
 use super::budget::{collect_episode_fallback_items, should_prefer_episode_content};
 use super::community::{CollectCommunityFactsRequest, collect_community_facts};
@@ -2338,6 +2343,50 @@ async fn finalize_with_first_person_appenders(
     );
 
     Ok(results)
+}
+
+impl SourceRead<ObservationSelection> {
+    pub fn render(&self, detail: RecallDetail) -> SourceView<'_> {
+        self.render_sources(
+            detail,
+            Some(&self.selection.subject),
+            self.selection.items.iter().map(Some),
+        )
+    }
+}
+impl SourceRead<Vec<Option<RecalledObservation>>> {
+    pub fn render(&self, detail: RecallDetail) -> SourceView<'_> {
+        self.render_sources(detail, None, self.selection.iter().map(Option::as_ref))
+    }
+}
+impl<T> SourceRead<T> {
+    fn render_sources<'a>(
+        &'a self,
+        detail: RecallDetail,
+        subject: Option<&'a SubjectMatch>,
+        sources: impl Iterator<Item = Option<&'a RecalledObservation>>,
+    ) -> SourceView<'a> {
+        let items = sources
+            .map(|s| s.map(|source| super::views::excerpt(source, detail)))
+            .collect::<Vec<_>>();
+        let mut limitations = self.limitations.clone();
+        if items
+            .iter()
+            .flatten()
+            .any(|item| item.next_offset.is_some())
+            && !limitations.contains(&SourceLimitation::Truncated)
+        {
+            limitations.push(SourceLimitation::Truncated);
+        }
+        SourceView {
+            items,
+            subject,
+            conflicts: &self.conflicts,
+            snapshot: &self.snapshot,
+            effective_window: self.effective_window,
+            limitations,
+        }
+    }
 }
 
 #[cfg(test)]

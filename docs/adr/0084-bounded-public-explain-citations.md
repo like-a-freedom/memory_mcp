@@ -26,3 +26,14 @@ transport framing.
 The public response-size profile measures both modes. A synthetic case
 checks exact Unicode reconstruction and applies the same byte cap to every
 window. See the [design](../superpowers/specs/2026-11-13-explain-bounded-citation-output-design.md).
+
+## Recall source windows
+
+The local recall view reuses the citation window budget. Standard and full
+use the existing 1,200 and 8,000 Unicode scalar limits. Brief starts at one
+quarter of standard (300 scalars). This is an initial engineering choice
+pending workload measurement. All three cap verbatim text at 20 KiB after
+JSON string escaping. Preserve accessible attribution, interpretation and
+conflict references independently of excerpt length. The remaining payload
+space is shared by other items and metadata. Enforce the separate 32 KiB
+limit on the entire serialized response during pagination.

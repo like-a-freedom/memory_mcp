@@ -427,7 +427,7 @@ authorization must be implemented before it is exposed.
   ancestry never raises support. Evaluate disputed before corroborated, supported and unverified.
   Keep evidence for both sides. Bound dependency traversal, disclose safe incompleteness, never
   upgrade trust from a declaration.
-- [ ] Integrate S/memory/{explanation,procedure_store}.rs and
+- [x] Integrate S/memory/{explanation,procedure_store}.rs and
   S/memory/retrieval/{pipeline,views,budget}.rs. Rank authorized primary evidence, preserve quotes,
   references, failures and material conflicts at every detail level. Keep labels disabled until 14.
   Separate raw observations and agent interpretation. No execution from recalled text.

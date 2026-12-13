@@ -172,6 +172,35 @@ pub struct ConflictQuote {
     pub quote: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecallDetail {
+    Brief,
+    #[default]
+    Standard,
+    Full,
+}
+
+pub struct ObservationExcerpt<'a> {
+    pub source_id: &'a str,
+    pub content: &'a str,
+    pub attribution: &'a ObservationAttribution,
+    pub processing: Option<&'a ObservationProcessing>,
+    pub observed_at: Option<DateTime<Utc>>,
+    pub recorded_at: Option<DateTime<Utc>>,
+    /// Unicode scalar offset within the original source.
+    pub next_offset: Option<usize>,
+}
+
+pub struct SourceView<'a> {
+    pub items: Vec<Option<ObservationExcerpt<'a>>>,
+    pub subject: Option<&'a SubjectMatch>,
+    pub conflicts: &'a [[ConflictQuote; 2]],
+    pub snapshot: &'a crate::models::ContextSnapshot,
+    pub effective_window: Option<EvidenceWindow>,
+    pub limitations: Vec<SourceLimitation>,
+}
+
 /// Any limitation makes coverage partial. An unapplied range is never
 /// returned as an effective filter, even when candidates were found.
 #[derive(Debug)]

@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 
 use crate::error::MemoryError;
 use crate::logging::LogLevel;
+use crate::memory::api::{ObservationExcerpt, RecallDetail, RecalledObservation};
 use crate::models::{AccessPayload, AssembledContextItem, Episode};
 use crate::platform::log_event::log_event;
 use crate::storage::value_helpers::json_string;
@@ -15,6 +16,22 @@ use super::filtering::{
     episode_record_allowed, fact_is_active_at, filter_facts_by_constraints, raw_object,
 };
 use super::types::RetrievalTier;
+
+pub(super) fn excerpt(
+    source: &RecalledObservation,
+    detail: RecallDetail,
+) -> ObservationExcerpt<'_> {
+    let (content, count) = super::budget::citation_prefix(&source.content, detail.scalar_limit());
+    ObservationExcerpt {
+        source_id: &source.source_id,
+        content,
+        attribution: &source.attribution,
+        processing: source.processing.as_ref(),
+        observed_at: source.observed_at,
+        recorded_at: source.recorded_at,
+        next_offset: (content.len() < source.content.len()).then_some(count),
+    }
+}
 
 /// Parameters for building context items from episode fallback records.
 pub(crate) struct EpisodeFallbackParams<'a, F> {

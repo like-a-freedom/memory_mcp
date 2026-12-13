@@ -33,6 +33,7 @@ use crate::shared::temporal::normalize_dt;
 mod admission;
 mod alias_expansion;
 mod budget;
+pub(super) use budget::citation_prefix;
 mod community;
 mod currency;
 #[cfg(feature = "eval-support")]
