@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 24 of 61 plan checkboxes complete, 37 of 61 remain open
-(60.7%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 25 of 61 plan checkboxes complete, 36 of 61 remain open
+(59.0%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -25,11 +25,18 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
-| 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
+| 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 12.3 complete with 934ea6f0. Red stale_preflight_limit allowed a
+  second key after a downgrade to one. Green stale_preflight_limit, competing_account_keys,
+  account_policy_removal, both agent_key_issuance_race cases and the single
+  http_local_admin two_administrators_racing_the_last_key_slot case. Scoped Clippy passed.
+  The two real adapters serialize issuance on account authority and enforce limits in
+  the transaction. This does not qualify the owner-authenticated route or production.
 
 - 2026-12-13, 12.1–3 partial. Missing policy formerly issued a withdrawal key.
   Removal left it active. Red/green agent_authority verifies both fixes, account

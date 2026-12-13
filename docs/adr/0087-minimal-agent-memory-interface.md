@@ -174,7 +174,10 @@ Revoking the entire credential avoids silently changing its meaning or reviving
 it on later opt-in. Ordinary keys retain their grants. Both issuance paths
 write the same record so concurrent policy changes conflict under
 [snapshot isolation](https://surrealdb.com/docs/reference/query-language/statements/begin#isolation-level).
-The migration enables no account by default. See the [runbook](../operations/CREDENTIAL_ROTATION.md#withdrawal-key-policy).
+The control API rechecks the account and tenant by record ID with
+[FOR UPDATE](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause)
+before using the current immutable plan version. A stale preflight cap may restrict
+issuance further but cannot increase the current allowance. The migration enables no account by default. See the [runbook](../operations/CREDENTIAL_ROTATION.md#withdrawal-key-policy).
 
 Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
 before enabling the candidate. A control upgrade can be required even when

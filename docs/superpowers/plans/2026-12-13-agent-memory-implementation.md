@@ -520,7 +520,7 @@ paths now update a shared per-account authority record in their issuance transac
 embedded SurrealDB test confirms that a stale transaction modifying the same record conflicts;
 a different account remains independent. Migration 063 and agent_authority now verify explicit
 withdrawal policy, transactional revocation, downgrade conflicts and competing key issuance.
-The OIDC plan limit still comes from a pre-transaction read.
+The issuing transaction rechecks the current tenant plan and account state.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
 creates read/write keys; explicit owner-authorized retract issuance remains pending. This does not enable the candidate interface: task ownership and authorization
 checks, comprehensive action-path verification, and transport wiring remain open.
@@ -547,7 +547,7 @@ checks, comprehensive action-path verification, and transport wiring remain open
   session. Require explicit retraction grants and fail closed on missing policy. Test revoke across
   replicas, role downgrade, expired credentials and replay under a different key. For stdio the
   process owner defines the allowed operations at startup and the host can approve each separately.
-- [ ] Fence policy changes and every key-issuance path on the same per-account durable record,
+- [x] Fence policy changes and every key-issuance path on the same per-account durable record,
   including the local-admin path. The current OIDC issuance counts keys then creates a different
   row; SurrealDB's default [snapshot isolation](https://surrealdb.com/docs/reference/query-language/statements/begin#isolation-level)
   does not prevent concurrent write skew. Checking a mutable policy before a separate insert also

@@ -2862,6 +2862,13 @@ impl ApiKeyStore for SurrealRegistryStore {
                  WHERE account_id = $account_id AND status = 'active'
                  AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL;
              IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }};
+             LET $owner = SELECT tenant_id, status FROM type::record('account', $account_id) FOR UPDATE;
+             IF $owner[0].status != 'active' {{ THROW 'key owner unavailable'; }};
+             LET $tenant = SELECT plan_version, status FROM type::record('tenant', $owner[0].tenant_id) FOR UPDATE;
+             IF $tenant[0].status != 'ready' {{ THROW 'key owner unavailable'; }};
+             LET $plan = SELECT limits.max_active_api_keys AS cap FROM plan WHERE version = $tenant[0].plan_version LIMIT 1;
+             IF $plan[0].cap IS NONE OR $plan[0].cap <= 0 OR
+                 (array::len($active) > 0 AND $active[0].count >= $plan[0].cap) {{ THROW 'active API key limit reached'; }};
              CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id,
                  name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at),
                  {expires_assignment}, {used_assignment}, version = $version, grants = $grants;
@@ -2887,7 +2894,7 @@ impl ApiKeyStore for SurrealRegistryStore {
             )
             .await
             .map_err(|err| match err {
-                MemoryError::Storage(message) if message.contains("withdrawal issuance denied") => {
+                MemoryError::Storage(message) if message.contains("withdrawal issuance denied") || message.contains("key owner unavailable") => {
                     MemoryError::Auth("issuance denied".into())
                 }
                 MemoryError::Storage(message)

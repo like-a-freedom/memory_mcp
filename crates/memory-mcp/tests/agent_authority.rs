@@ -1,5 +1,7 @@
 #![cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
 
+#[path = "common/issuance.rs"]
+mod issuance;
 use memory_mcp::http::registry::{
     SurrealRegistryStore,
     models::{ApiKey, ApiKeyStatus, KeyedVerifier, MEMORY_RETRACT_SCOPE},
@@ -14,6 +16,7 @@ async fn registry() -> (Arc<Surreal<Db>>, SurrealRegistryStore) {
         .await
         .expect("bind");
     store.apply_migrations().await.expect("migrate");
+    issuance::seed(&db).await;
     (db, store)
 }
 
@@ -165,6 +168,24 @@ async fn registry_rejects_missing_withdrawal_revocation_event_on_restart() {
     let result = store.apply_migrations().await;
     assert!(
         matches!(&result,Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("revoke_withdrawal_keys")),
+        "{result:?}"
+    );
+}
+
+#[tokio::test]
+async fn stale_preflight_limit_cannot_exceed_current_plan() {
+    let (db, store) = registry().await;
+    let mut first = withdrawal_key();
+    first.grants = vec!["memory:read".into()];
+    store
+        .create_api_key_if_below_limit(&first, 2)
+        .await
+        .expect("first");
+    db.query("CREATE plan:lower SET version=2, limits=$limits; UPDATE tenant:tenant1 SET plan_version=2;").bind(("limits",serde_json::json!(memory_mcp::http::registry::models::PlanLimits{max_active_api_keys:1,..Default::default()}))).await.expect("change").check().expect("plan");
+    first.id = "second".into();
+    let result = store.create_api_key_if_below_limit(&first, 2).await;
+    assert!(
+        matches!(result, Err(memory_mcp::MemoryError::Conflict(_))),
         "{result:?}"
     );
 }

@@ -1,5 +1,7 @@
 #![cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
 
+#[path = "common/issuance.rs"]
+mod issuance;
 use memory_mcp::http::registry::{
     SurrealRegistryStore,
     models::{ApiKey, ApiKeyStatus, KeyedVerifier},
@@ -15,6 +17,7 @@ async fn issuance_conflicts_with_a_concurrent_authority_change() {
         .await
         .expect("bind registry");
     store.apply_migrations().await.expect("migrate registry");
+    issuance::seed(&db).await;
     db.query("CREATE api_key_authority:account SET revision = 0, allow_retract = true;")
         .await
         .expect("seed fence")
@@ -68,6 +71,7 @@ async fn issuance_does_not_conflict_with_a_different_accounts_authority_change()
         .await
         .expect("bind registry");
     store.apply_migrations().await.expect("migrate registry");
+    issuance::seed(&db).await;
     db.query("CREATE api_key_authority:other SET revision = 0;")
         .await
         .expect("seed fence")
