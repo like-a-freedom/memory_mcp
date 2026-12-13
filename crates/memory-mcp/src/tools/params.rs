@@ -147,7 +147,7 @@ impl Position {
 impl BatchPosition for Position {
     fn observation(&self) -> Result<&RememberItem, ItemRejection> {
         match self {
-            Self::Observation(item) => Ok(item),
+            Self::Observation(item) => item.observation(),
             Self::Malformed(value) => {
                 let field = if !value["content"].is_string() {
                     Some("content")

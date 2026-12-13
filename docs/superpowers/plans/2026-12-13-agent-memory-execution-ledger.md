@@ -16,7 +16,7 @@ items depend on later use cases and transport tests as recorded in the plan.
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
-| 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 still requires boundary tests and measured limits. |
+| 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 has provisional admission and TTL boundary coverage. Nested input and worst-case receipt bounds plus workload measurements remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
@@ -32,6 +32,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 03.4 partial. The reference_admission case originally returned lookup errors for 129-byte IDs and 65 references. Bound them before lookup at the typed batch position. The per-observation array uses the provisional 64-ID ceiling. Verified 127/128/129 bytes, 63/64/65 positions and six trial_boundary cases for retry key, query, reason, content, item and selection counts. negotiated_boundary checked synchronous versus Tasks at escaped argument lengths. A maximum escaped withdrawal preserved all 64 positions within 128 KiB on stdio. The controlled clock expiry_and_rebinding passed at 899/900/901 seconds. Scoped Clippy passed. These checks do not qualify the limits against workloads.
 
 - 2026-12-14, 12.2 complete in isolation. keycloak_recent_auth first returned 403 for a stale session and then 403 for an authorized owner. After recent-auth enforcement and scoped candidate issuance it verified missing policy 403, old session 401, explicit owner request 201, remember 403 and a structured retract response. Restarting before provisioning exposed another independent defect. Clock restoration ran ready-only 045 ahead of 041, creating a schemaless tenant_task and preventing FLEXIBLE fields. Using the existing maintenance binding without DDL restored the original restart scenario. The named clock restore and invalid_grants cases and scoped Clippy passed. No issuer or grant changes in production.
 

@@ -209,7 +209,10 @@ instants with offsets. Window boundaries also accept UTC calendar dates.
 Some JSON Schema validators treat format as annotation only. The server
 checks dates independently.
 
-The trial ceiling is 64 items or addressed IDs. UTF-8 byte checks run on the
+The trial ceiling is 64 batch items, 64 addressed IDs, or 64 entries in each
+observation’s `based_on`. Blank or oversized `corrects` and `based_on`
+references fail at the item position before visibility lookup. An in-range
+inaccessible reference still looks like an unknown one. UTF-8 byte checks run on the
 server because JSON Schema counts characters. Limits are 128 bytes per ID,
 512 per retry key, 4096 per query or withdrawal reason and 256 KiB per
 observation content. The synchronous remember cap applies to reserialized

@@ -20,10 +20,10 @@ pub struct RememberItem {
     #[schemars(default, with = "IdentityAssertion")]
     pub identity: Option<IdentityAssertion>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default, with = "String")]
+    #[schemars(default, with = "String", extend("pattern"=r"\S","maxLength"=128))]
     pub corrects: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default, with = "Vec<String>")]
+    #[schemars(default, with = "Vec<String>", extend("maxItems"=64,"items"={"type":"string","pattern":r"\S","maxLength":128}))]
     pub based_on: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String", extend("format"="date-time"))]
@@ -175,6 +175,21 @@ pub trait BatchPosition: serde::Serialize + Sync {
 
 impl BatchPosition for RememberItem {
     fn observation(&self) -> Result<&RememberItem, ItemRejection> {
+        // The batch reader gathers references before checking item visibility.
+        // Bound both lookup paths without discarding malformed retry positions.
+        for (field, ids) in [
+            ("corrects", self.corrects.as_slice()),
+            ("based_on", self.based_on.as_deref().unwrap_or_default()),
+        ] {
+            if !crate::memory::api::bounded_ids(ids) {
+                return Err(ItemRejection {
+                    field: Some(field.into()),
+                    code: "invalid_item".into(),
+                    message: "Supply at most 64 nonblank references of at most 128 bytes each."
+                        .into(),
+                });
+            }
+        }
         Ok(self)
     }
 }

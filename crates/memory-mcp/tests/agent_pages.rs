@@ -203,6 +203,15 @@ async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespa
         .await
         .err()
         .expect("rebound snapshot");
+    elapsed.store(899, Ordering::Relaxed);
+    pages
+        .resume("local", &tags, &cursor)
+        .await
+        .expect("last valid second");
+    pages
+        .refine("local", &tags, &first.snapshot, &ids, RecallDetail::Brief)
+        .await
+        .expect("snapshot remains valid until expiry");
     elapsed.store(900, Ordering::Relaxed);
     let expired = pages
         .resume("local", &tags, &cursor)
@@ -214,6 +223,13 @@ async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespa
         .await
         .err()
         .expect("expired snapshot");
+    elapsed.store(901, Ordering::Relaxed);
+    let after = pages
+        .resume("local", &tags, &cursor)
+        .await
+        .err()
+        .expect("cursor stays expired");
+    assert_eq!(after.to_string(), stale.to_string());
     assert_eq!(expired.to_string(), stale.to_string());
     assert_eq!(invalid.to_string(), old.to_string());
     assert!(invalid.to_string().contains("snapshot_invalidated"));

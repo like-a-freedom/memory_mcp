@@ -487,3 +487,166 @@ async fn projected_claim_rechecks_fact_policy() {
         json!([{"status":"unavailable"},{"status":"unavailable"}])
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn reference_admission_limits_precede_visibility_and_correction_lookup() {
+    let mut client = Client::new().await;
+    let id = |bytes| format!("{}{}", "я".repeat(63), "x".repeat(bytes - 126));
+    let observation = |bytes| json!({"content":"Atlas","based_on":[id(bytes)]});
+    let correction = |bytes| json!({"content":"Atlas","corrects":id(bytes)});
+    let basis = |count| json!({"content":"Atlas","based_on":vec!["src_absent";count]});
+    let reply = client
+        .call(
+            "remember",
+            json!({"items":[
+                observation(127usize), observation(128), observation(129),
+                correction(127), correction(128), correction(129),
+                basis(63), basis(64), basis(65)
+            ]}),
+        )
+        .await;
+    let codes = reply["structuredContent"]["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["error"]["code"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        codes,
+        [
+            "reference_unavailable",
+            "reference_unavailable",
+            "invalid_item",
+            "correction_unavailable",
+            "correction_unavailable",
+            "invalid_item",
+            "reference_unavailable",
+            "reference_unavailable",
+            "invalid_item",
+        ]
+    );
+}
+
+// Mixed UTF-8 and escaping ensure arguments are checked after JSON decoding.
+fn boundary_text(bytes: usize) -> String {
+    let prefix = "я\"\\";
+    format!("{prefix}{}", "a".repeat(bytes - prefix.len()))
+}
+
+async fn check_admission(tool: &str, limit: usize, request: impl Fn(usize) -> Value) {
+    let mut client = Client::new().await;
+    let below = client.call(tool, request(limit - 1)).await;
+    assert_ne!(below["isError"], true);
+    let at = client.call(tool, request(limit)).await;
+    assert_ne!(at["isError"], true);
+    let above = client.call(tool, request(limit + 1)).await;
+    assert_eq!(above["structuredContent"]["code"], "invalid_arguments");
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn trial_boundary_retry_key() {
+    check_admission(
+        "remember",
+        512,
+        |n| json!({"items":[{"content":"Atlas"}],"idempotency_key":boundary_text(n)}),
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn trial_boundary_query() {
+    check_admission("recall", 4096, |n| json!({"query":boundary_text(n)})).await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn trial_boundary_withdrawal_reason() {
+    check_admission(
+        "retract",
+        4096,
+        |n| json!({"ids":["src_absent"],"reason":boundary_text(n)}),
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn trial_boundary_source_bytes() {
+    check_admission(
+        "remember",
+        256 * 1024,
+        |n| json!({"items":[{"content":boundary_text(n)}]}),
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn trial_boundary_item_count() {
+    check_admission(
+        "remember",
+        64,
+        |n| json!({"items":vec![json!({"content":false});n]}),
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn trial_boundary_addressed_count() {
+    check_admission("recall", 64, |n| json!({"ids":vec!["src_absent";n]})).await;
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn negotiated_boundary_counts_reserialized_escaped_arguments() {
+    let args = |suffix: &str| json!({"items":[{"content":format!("я\"\\{suffix}")}]});
+    let limit = args("a").to_string().len();
+    let mcp = MemoryMcp::new(common::make_service().await).with_task_sync_max_bytes(limit);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let mut submit = async |suffix: &str| {
+        let params = json!({"name":"remember","arguments":args(suffix),"_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"task","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+        }});
+        agent_stdio::frame(&mut io, "tools/call", params).await.0
+    };
+    assert_eq!(
+        submit("").await["result"]["structuredContent"]["results"][0]["status"],
+        "stored"
+    );
+    assert_eq!(
+        submit("a").await["result"]["structuredContent"]["results"][0]["status"],
+        "stored"
+    );
+    assert!(submit("ab").await["result"]["taskId"].is_string());
+    worker.abort();
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn escaped_withdrawal_receipt_keeps_all_maximum_positions() {
+    let mut client = Client::new().await;
+    let ids = vec!["\u{1}".repeat(128); 64];
+    let (frame, bytes) = agent_stdio::framed_request(
+        &mut client.io,
+        "tools/call",
+        json!({
+            "name":"retract","arguments":{"ids":ids,"reason":"retired"}
+        }),
+    )
+    .await;
+    let results = frame["result"]["structuredContent"]["results"]
+        .as_array()
+        .unwrap();
+    assert_eq!(results.len(), 64);
+    assert_eq!(results.last().unwrap()["id"], ids[63]);
+    assert!(bytes <= 128 * 1024, "{bytes}");
+}
