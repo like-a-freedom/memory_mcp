@@ -561,6 +561,11 @@ pub(crate) async fn inspect_memory_catalog(
     let db_info = client.query("INFO FOR DB", None, namespace).await?;
     let db_info = first_info_object(&db_info, "database")?;
     let tables = info_names(db_info.get("tables"), "tables")?;
+    if tables.contains("migration_ledger") {
+        return Err(MemoryError::Unavailable(
+            "wrong database role for memory migrations".into(),
+        ));
+    }
     let mut catalog = MemoryCatalog {
         offline_conversion: tables.contains("agent_upgrade_journal"),
         ..Default::default()

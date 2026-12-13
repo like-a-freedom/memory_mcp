@@ -1082,6 +1082,11 @@ impl SurrealRegistryStore {
 
     async fn inspect_registry_catalog(&self, resuming: bool) -> Result<(), MemoryError> {
         let tables = self.registry_tables().await?;
+        if tables.contains_key("script_migration") {
+            return Err(MemoryError::Unavailable(
+                "wrong database role for registry migrations".into(),
+            ));
+        }
         if tables.contains_key("agent_upgrade_journal") != resuming {
             return Err(MemoryError::Unavailable(
                 "unfinished offline conversion of HTTP storage".into(),

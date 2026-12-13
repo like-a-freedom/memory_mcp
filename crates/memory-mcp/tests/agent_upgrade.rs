@@ -72,3 +72,56 @@ async fn unknown_registry_version_does_not_backfill_a_missing_predecessor() {
     let files: Vec<String> = db.query("SELECT VALUE file_name FROM migration_ledger WHERE file_name = '063_api_key_withdrawal_policy.surql'").await.unwrap().take(0).unwrap();
     assert!(files.is_empty());
 }
+
+#[tokio::test]
+async fn memory_startup_refuses_registry_before_creating_tables() {
+    let db = SurrealDbClient::connect_in_memory("upgrade", "main", "warn")
+        .await
+        .unwrap();
+    db.query("DEFINE TABLE migration_ledger SCHEMAFULL", None, "main")
+        .await
+        .unwrap();
+    let before = db.query("INFO FOR DB", None, "main").await.unwrap();
+    assert!(
+        db.apply_migrations_impl("main")
+            .await
+            .expect_err("wrong database role")
+            .to_string()
+            .contains("wrong database role")
+    );
+    assert_eq!(db.query("INFO FOR DB", None, "main").await.unwrap(), before);
+}
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[tokio::test]
+async fn registry_startup_refuses_memory_before_creating_tables() {
+    use memory_mcp::http::registry::SurrealRegistryStore;
+    use std::sync::Arc;
+    use surrealdb::{Surreal, engine::local::Mem};
+    let db = Arc::new(Surreal::new::<Mem>(()).await.unwrap());
+    let store = SurrealRegistryStore::from_local_db(db.clone(), "control", "registry")
+        .await
+        .unwrap();
+    db.query("DEFINE TABLE script_migration SCHEMAFULL")
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let catalog = async || {
+        db.query("INFO FOR DB")
+            .await
+            .unwrap()
+            .take::<surrealdb::types::Value>(0)
+            .unwrap()
+    };
+    let before = catalog().await;
+    assert!(
+        store
+            .apply_migrations()
+            .await
+            .expect_err("wrong database role")
+            .to_string()
+            .contains("wrong database role")
+    );
+    assert_eq!(catalog().await, before);
+}

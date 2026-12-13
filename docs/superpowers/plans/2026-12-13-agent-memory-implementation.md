@@ -631,7 +631,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   cold/suspended tenants, pending jobs, unknown versions, disk failure, interrupted conversion,
   rerun, restore and acknowledged writes after reopening. Extend claim_migration_upgrade and
   surrealdb4_maintenance_contract where applicable.
-- [ ] In S/operations/api.rs, new S/operations/agent_upgrade.rs,
+- [x] In S/operations/api.rs, new S/operations/agent_upgrade.rs,
   S/http/{storage_inventory,leases/migration}.rs and S/storage/migrations.rs separate read-only
   detection from mutation. Block incompatible startup before normal migrations or writer
   initialization. Use S/storage/v4_maintenance.rs as a maintenance precedent. Never auto-create an
