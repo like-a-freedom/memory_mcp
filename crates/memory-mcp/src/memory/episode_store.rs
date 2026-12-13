@@ -164,7 +164,6 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
         Ok(Some(ObservationCandidate {
             episode,
             source_id: public_id.to_owned(),
-            bindings: vec![],
             processing: None,
         }))
     }
@@ -343,7 +342,6 @@ impl EpisodeStoreClient {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
             results.push(ObservationCandidate {
-                bindings: vec![],
                 processing: None,
                 source_id: public_id.to_owned(),
                 episode,
@@ -1292,7 +1290,8 @@ mod tests {
             .unwrap();
         let hits = search_observations(&store, &PolicyTagVisibility::new(vec![]), "content", 1)
             .await
-            .unwrap();
+            .unwrap()
+            .items;
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].source_id, "src_old");
     }

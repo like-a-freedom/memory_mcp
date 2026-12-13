@@ -1,6 +1,6 @@
 use memory_mcp::memory::api::{
     IdentityAssertion, PolicyTagVisibility, RememberAuthority, RememberBatch, RememberItem,
-    remember_batch, search_observations,
+    SubjectMatch, remember_batch, search_observations,
 };
 use memory_mcp::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
 use memory_mcp::service::MemoryService;
@@ -57,12 +57,18 @@ async fn alias_finds_the_named_subject_without_extracted_facts() {
     .await
     .expect("search");
     assert_eq!(
-        hits.iter().map(|hit| &hit.source_id).collect::<Vec<_>>(),
+        hits.items
+            .iter()
+            .map(|hit| &hit.source_id)
+            .collect::<Vec<_>>(),
         vec![&solar]
     );
-    assert_eq!(hits[0].bindings.len(), 1);
-    assert_eq!(hits[0].bindings[0].source_id, binding);
-    assert_eq!(hits[0].bindings[0].aliases, ["Observer 47"]);
+    let SubjectMatch::Resolved(bindings) = hits.subject else {
+        panic!("missing binding")
+    };
+    assert_eq!(bindings.len(), 1);
+    assert_eq!(bindings[0].source_id, binding);
+    assert_eq!(bindings[0].aliases, ["Observer 47"]);
     assert_eq!(
         db.query("SELECT VALUE id FROM fact", None, "tenant")
             .await
@@ -161,9 +167,12 @@ async fn identity_lowercase_keeps_alias_support() {
     )
     .await
     .expect("recall");
-    assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].source_id, solar);
-    assert_eq!(hits[0].bindings[0].source_id, binding);
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(hits.items[0].source_id, solar);
+    let SubjectMatch::Resolved(bindings) = hits.subject else {
+        panic!("missing binding")
+    };
+    assert_eq!(bindings[0].source_id, binding);
 }
 
 #[tokio::test]
@@ -177,7 +186,7 @@ async fn identity_lowercase_never_transfers_noras_attribute() {
     )
     .await
     .expect("recall");
-    assert!(hits.is_empty(), "{hits:?}");
+    assert!(hits.items.is_empty(), "{hits:?}");
 }
 
 #[tokio::test]
@@ -198,5 +207,48 @@ async fn identity_restricted_binding_cannot_unlock_a_public_attribute() {
     )
     .await
     .expect("recall");
-    assert!(hits.is_empty(), "{hits:?}");
+    assert_eq!(hits.subject, SubjectMatch::Unbound);
+    assert!(hits.items.is_empty(), "{hits:?}");
+}
+
+#[tokio::test]
+async fn competing_bindings_require_disambiguation_even_when_one_attribute_matches() {
+    let (db, service) = setup().await;
+    let results = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![
+                assertion("Mara Hale", &["Observer 47"]),
+                assertion("Nora Lane", &["Observer 47"]),
+                "Observer 47 reported battery capacity.".into(),
+            ],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("admit competing reports");
+    let [Stored(mara), Stored(nora), Stored(_)] = results.as_slice() else {
+        panic!("expected competing evidence")
+    };
+    let response = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "Observer 47 battery capacity",
+        1,
+    )
+    .await
+    .expect("recall");
+    let SubjectMatch::Ambiguous(bindings) = response.subject else {
+        panic!("expected ambiguity")
+    };
+    let ids = bindings
+        .iter()
+        .map(|b| &b.source_id)
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(ids, [mara, nora].into());
+    assert!(
+        response.items.is_empty(),
+        "an ambiguous identity must not select attributes"
+    );
 }

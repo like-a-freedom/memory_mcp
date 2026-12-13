@@ -5,18 +5,19 @@ use std::collections::HashSet;
 use serde_json::Value;
 
 use super::query_mode::query_phrase_candidates;
+use crate::memory::api::{IdentityEvidence, ObservationSearch, SubjectMatch};
 
 /// Resolve an exact leading name. Never use fuzzy entity merges to transfer
 /// an attribute between observations.
 pub(super) async fn observation_subject(
-    search: &(impl crate::memory::api::ObservationSearch + ?Sized),
+    search: &(impl ObservationSearch + ?Sized),
     tags: &[String],
     query: &str,
-) -> Result<Option<(String, Vec<crate::memory::api::IdentityEvidence>)>, crate::MemoryError> {
+) -> Result<(String, SubjectMatch), crate::MemoryError> {
     use crate::knowledge::entity_resolution::normalize_entity_name;
     let normalized = normalize_entity_name(&normalized_subject(query));
     if normalized.is_empty() {
-        return Ok(None);
+        return Ok((query.to_owned(), SubjectMatch::Unbound));
     }
     let keys = normalized
         .match_indices(' ')
@@ -25,9 +26,9 @@ pub(super) async fn observation_subject(
         .collect::<Vec<_>>();
     let mut bindings = search.lookup_identities(&keys, tags).await?;
     if bindings.is_empty() {
-        return Ok(None);
+        return Ok((query.to_owned(), SubjectMatch::Unbound));
     }
-    let matches = |binding: &crate::memory::api::IdentityEvidence, key: &str| {
+    let matches = |binding: &IdentityEvidence, key: &str| {
         std::iter::once(&binding.name)
             .chain(&binding.aliases)
             .any(|value| normalize_entity_name(value) == key)
@@ -47,12 +48,12 @@ pub(super) async fn observation_subject(
         .iter()
         .any(|b| normalize_entity_name(&b.name) != name)
     {
-        return Ok(None);
+        return Ok((query.to_owned(), SubjectMatch::Ambiguous(bindings)));
     }
-    Ok(Some((
+    Ok((
         format!("{name}{}", &normalized[key.len()..]),
-        bindings,
-    )))
+        SubjectMatch::Resolved(bindings),
+    ))
 }
 
 pub(super) fn normalized_subject(query: &str) -> String {

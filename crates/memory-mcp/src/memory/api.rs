@@ -79,9 +79,22 @@ pub struct IdentityEvidence {
     pub aliases: Vec<String>,
 }
 
+/// Evidence belongs to the query, even when no attribute can be selected.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SubjectMatch {
+    Unbound,
+    Resolved(Vec<IdentityEvidence>),
+    Ambiguous(Vec<IdentityEvidence>),
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ObservationSelection {
+    pub items: Vec<RecalledObservation>,
+    pub subject: SubjectMatch,
+}
+
 /// A storage candidate is still subject to the current source-visibility policy.
 pub struct ObservationCandidate {
-    pub bindings: Vec<IdentityEvidence>,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub episode: crate::models::Episode,
@@ -155,7 +168,6 @@ pub enum ObservationProcessing {
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecalledObservation {
-    pub bindings: Vec<IdentityEvidence>,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub content: String,
@@ -164,16 +176,14 @@ pub struct RecalledObservation {
 }
 
 impl RecalledObservation {
-    fn from_candidate(candidate: ObservationCandidate) -> Self {
+    pub(super) fn from_candidate(candidate: ObservationCandidate) -> Self {
         let ObservationCandidate {
             source_id,
-            bindings,
             episode,
             processing,
         } = candidate;
         Self {
             source_id,
-            bindings,
             processing,
             content: episode.content,
             observed_at: episode.t_ref,
@@ -189,18 +199,13 @@ pub async fn search_observations(
     visibility: &PolicyTagVisibility,
     query: &str,
     limit: usize,
-) -> Result<Vec<RecalledObservation>, MemoryError> {
+) -> Result<ObservationSelection, MemoryError> {
     if query.trim().is_empty() || limit == 0 {
         return Err(MemoryError::Validation(
             "search query and limit must not be empty".into(),
         ));
     }
-    let candidates =
-        super::retrieval::select_visible_observations(search, visibility, query, limit).await?;
-    Ok(candidates
-        .into_iter()
-        .map(RecalledObservation::from_candidate)
-        .collect())
+    super::retrieval::select_visible_observations(search, visibility, query, limit).await
 }
 
 /// Resolve one source without distinguishing absent from inaccessible entries.
@@ -751,7 +756,6 @@ mod addressed_observation_tests {
             Ok(self.0.clone().map(|episode| ObservationCandidate {
                 episode,
                 source_id: id.to_owned(),
-                bindings: vec![],
                 processing: None,
             }))
         }
@@ -800,7 +804,6 @@ mod addressed_observation_tests {
                 _: usize,
             ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 Ok(vec![ObservationCandidate {
-                    bindings: vec![],
                     processing: None,
                     source_id: "src_private".into(),
                     episode: source(),
@@ -814,7 +817,8 @@ mod addressed_observation_tests {
             1,
         )
         .await
-        .expect("search");
+        .expect("search")
+        .items;
         assert!(results.is_empty());
     }
 

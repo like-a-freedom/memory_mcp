@@ -19,13 +19,27 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
-| 06 | Partial | Exact source bindings, authorized lookup, normalized spellings and citations. Ambiguity and cross-project cases remain open. |
+| 06 | Partial | Exact source bindings, authorized lookup, normalized spellings and citations. Competing names are reported before the attribute limit. Cross-project cases remain open. |
 | 07–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 06.1–2 partial. With two different names declared for
+  Observer 47 and one literal attribute match, the original fallback
+  returned the attribute at limit one. Resolve ambiguity before searching
+  attributes. The query now returns both public binding references and
+  no assigned attributes. Keep citations once per selection rather than
+  copying all of them onto each hit. Five focused cases passed under
+  `--test agent_identity -- competing_bindings identity_restricted identity_lowercase alias_finds`.
+  Four targeted regressions passed for visibility recheck, opaque IDs,
+  post-restart status and pre-limit exclusion. The macOS linker warned
+  about compact unwind size for the lib test binary. Clippy passed with
+  warnings denied for the library and all three touched integration targets.
+  This proves distinct competing names only. Shared names across projects
+  and source withdrawal still need independent verification.
 
 - 2026-12-13, 06.1–2 partial. The zero-fact Observer 47 lookup initially
   missed Mara's observation and duplicate normalized aliases were accepted.

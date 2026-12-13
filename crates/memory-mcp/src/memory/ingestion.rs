@@ -591,7 +591,8 @@ mod tests {
             10,
         )
         .await
-        .expect("lexical evidence");
+        .expect("lexical evidence")
+        .items;
         assert_eq!(visible.len(), 2);
         assert!(
             visible

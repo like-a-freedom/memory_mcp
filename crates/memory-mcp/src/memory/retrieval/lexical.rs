@@ -17,7 +17,8 @@ use crate::storage::value_helpers::{json_f64, json_string};
 use super::filtering::{fact_record_matches_type, raw_array, raw_object};
 
 use crate::memory::api::{
-    ObservationCandidate, ObservationSearch, ObservationVisibility, PolicyTagVisibility,
+    ObservationSearch, ObservationSelection, ObservationVisibility, PolicyTagVisibility,
+    RecalledObservation, SubjectMatch,
 };
 
 /// Push trusted tags into storage before LIMIT, then independently check
@@ -27,29 +28,34 @@ pub(in crate::memory) async fn select_visible_observations(
     visibility: &PolicyTagVisibility,
     query: &str,
     limit: usize,
-) -> Result<Vec<ObservationCandidate>, MemoryError> {
+) -> Result<ObservationSelection, MemoryError> {
     let tags = visibility.allowed_tags();
-    let subject = super::alias_expansion::observation_subject(search, tags, query).await?;
-    let effective = subject.as_ref().map_or(query, |(q, _)| q.as_str());
-    let candidates = search.search_observations(effective, tags, limit).await?;
-    let mut results = Vec::with_capacity(candidates.len());
-    for mut candidate in candidates {
+    let (effective, subject) =
+        super::alias_expansion::observation_subject(search, tags, query).await?;
+    if matches!(subject, SubjectMatch::Ambiguous(_)) {
+        return Ok(ObservationSelection {
+            items: Vec::new(),
+            subject,
+        });
+    }
+    let candidates = search.search_observations(&effective, tags, limit).await?;
+    let mut items = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
         if !visibility.may_read(&candidate.episode).await? {
             continue;
         }
-        if let Some((_, bindings)) = &subject {
-            if !super::admission::candidate_matches_entity_names(
+        if let SubjectMatch::Resolved(bindings) = &subject
+            && !super::admission::candidate_matches_entity_names(
                 &[&bindings[0].name],
                 &candidate.episode.content,
                 false,
-            ) {
-                continue;
-            }
-            candidate.bindings.clone_from(bindings);
+            )
+        {
+            continue;
         }
-        results.push(candidate);
+        items.push(RecalledObservation::from_candidate(candidate));
     }
-    Ok(results)
+    Ok(ObservationSelection { items, subject })
 }
 
 #[derive(Debug)]

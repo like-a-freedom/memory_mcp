@@ -869,12 +869,14 @@ async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
     let policy = PolicyTagVisibility::new(vec![]);
     let found = search_observations(&store, &policy, "planned", 5)
         .await
-        .expect("source search");
+        .expect("source search")
+        .items;
     assert!(matches!(found.as_slice(), [item] if item.content == "Atlas planned"));
     assert!(
         search_observations(&store, &policy, "deployed", 5)
             .await
             .expect("interpretation search")
+            .items
             .is_empty()
     );
     assert_eq!(
@@ -975,7 +977,8 @@ async fn batch_attribution_preserves_both_values_without_deriving_authority_from
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
     let found = search_observations(&store, &PolicyTagVisibility::new(vec![]), "Atlas", 5)
         .await
-        .expect("search");
+        .expect("search")
+        .items;
     assert_eq!(found.len(), 2);
     assert!(
         found
@@ -1053,7 +1056,8 @@ async fn observation_processing_after_reopen_matches_addressed_and_lexical_reads
     let policy = PolicyTagVisibility::new(vec!["private".into()]);
     let found = search_observations(&store, &policy, "Atlas", 5)
         .await
-        .expect("lexical search");
+        .expect("lexical search")
+        .items;
     assert_eq!(found.len(), 3);
     let check = async |id: &str, content: &str| {
         let addressed = recall_observation(&store, &policy, id)

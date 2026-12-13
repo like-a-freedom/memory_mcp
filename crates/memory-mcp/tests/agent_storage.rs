@@ -827,7 +827,8 @@ async fn http_observation_and_its_identity_survive_surreal_kv_restart_and_replay
     assert!(source.get("t_ref").is_none_or(serde_json::Value::is_null));
     let matches = search_observations(&store, &PolicyTagVisibility::new(vec![]), "persisted", 10)
         .await
-        .expect("search after restart");
+        .expect("search after restart")
+        .items;
     assert_eq!(matches.len(), 1);
     assert_eq!(matches[0].source_id, "src_restart");
     assert_eq!(matches[0].content, "persisted original");
@@ -901,7 +902,8 @@ async fn undated_observation_is_searchable_without_extraction() {
     let reader = EpisodeStoreClient::new(db, "tenant");
     let found = search_observations(&reader, &PolicyTagVisibility::new(vec![]), "батарея", 10)
         .await
-        .expect("search sources");
+        .expect("search sources")
+        .items;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].source_id, receipt.source_id);
     assert_eq!(found[0].content, "Солнечная батарея запланирована");
@@ -934,7 +936,8 @@ async fn source_search_filters_restricted_and_unmapped_rows_before_limit() {
         .expect("store unmapped legacy source");
     let found = search_observations(&store, &PolicyTagVisibility::new(vec![]), "uniquequery", 1)
         .await
-        .expect("search");
+        .expect("search")
+        .items;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].source_id, "src_visible");
 }
@@ -955,7 +958,8 @@ async fn source_search_includes_a_source_with_an_allowed_tag() {
         1,
     )
     .await
-    .expect("search");
+    .expect("search")
+    .items;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].source_id, "src_tagged");
 }
