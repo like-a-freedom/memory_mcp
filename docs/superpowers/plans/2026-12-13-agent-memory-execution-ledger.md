@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 32 of 61 plan checkboxes complete, 29 of 61 remain open
-(47.5%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 33 of 61 plan checkboxes complete, 28 of 61 remain open
+(45.9%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -26,11 +26,20 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
-| 12 | 12.1, 12.3 and 12.5 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner issuance, provider rehearsal and action checks remain open. |
+| 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 12.6 complete. candidate_task_downgrade_hides_prior_reference_receipt
+  reproduced a stored receipt on a downgraded credential against the durable
+  registry. Matching the grant on load, cancel and queue reuse now hides the
+  old task. The same keyed retry gets a new task and reference_unavailable.
+  The original write-only owner test still passes. candidate_writer_denied_indirect_withdrawal
+  covers archive, decay and correction. Two actual claim correction authority
+  cases and two retained/queued wire cases passed, as did scoped Clippy.
+  See 90041386 for the seven targeted existing regressions.
 
 - 2026-12-14, 12.5 complete for the candidate. A single projection pass
   through the authenticated tenant's runtime completed its own source job.

@@ -526,7 +526,7 @@ withdrawal policy, transactional revocation, downgrade conflicts and competing k
 The issuing transaction rechecks the current tenant plan and account state.
 Existing `invalidate` and app decay/archive actions require retract. OIDC account requests can select read and/or write. Omission
 preserves the read/write default; explicit owner-authorized retract issuance remains pending. Candidate remember task reauthorization, cancellation recovery and retention are
-verified in isolated tests. The 12.1 credential matrix passed. The wider action-path checks remain in 12.6.
+verified in isolated tests. The 12.1 credential matrix passed. Action-path checks passed in 12.6.
 
 - [x] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
   other supported credential and local policy. Test discovery and initialization separately from
@@ -570,7 +570,7 @@ verified in isolated tests. The 12.1 credential matrix passed. The wider action-
   local stores. Project hints affect ranking only. Repeat isolation through caches, derived jobs and
   subscriptions.
 
-- [ ] Run existing http_isolation, http_durable_tasks, http_crash_recovery, http_proto_conformance,
+- [x] Run existing http_isolation, http_durable_tasks, http_crash_recovery, http_proto_conformance,
   auth_upgrade, http_registry_storage and http_subscription_replica cases with the new integration
   targets. Assert that an actor with write only cannot withdraw through any path including
   correction, app actions or stale task receipts.

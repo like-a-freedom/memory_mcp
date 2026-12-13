@@ -177,7 +177,13 @@ from the request ledger under current authority. Register the leased task as
 a [transaction dependency](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause)
 for each new receipt so a concurrent lease change or cancellation aborts the
 write. A key binding covers the verifier and grants by digest. The grant list
-itself remains in the control registry.
+itself remains in the control registry. Bind task reuse, retrieval and cancellation
+to that digest as well. For OIDC, match the verified identity and the same
+read/write permissions across token refreshes. A changed scope requires a
+fresh submission. Keep the actor and retry key stable in the item ledger
+so the worker rechecks references without duplicating committed observations.
+The downgrade regression in `agent_authority` demonstrated that actor identity
+alone exposed a stored receipt after the caller lost reference access.
 
 Persist explicit grants per API key in the control registry. Migrate valid
 legacy keys to existing read and write access only. Preserve expiry and

@@ -535,3 +535,124 @@ async fn candidate_namespace_projection_only_advances_its_own_job() {
     let done = processing(ALPHA).await;
     assert!(done["complete"]["mentions"].is_array(), "{done}");
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_task_downgrade_hides_prior_reference_receipt() {
+    use memory_mcp::http::{
+        registry::RegistryHandle, test_bootstrap::apply_bootstrap_entries,
+        test_state::HttpStateTestBuilder,
+    };
+    use memory_mcp::http::{router::build_router, tasks::scheduler::scheduler_job_with_options};
+    use serde_json::json;
+    let (db, store) = registry().await;
+    let engine = store.privileged_engine();
+    let registry = RegistryHandle::from_durable(Arc::new(store), None, engine, false);
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 64;
+    let state = HttpStateTestBuilder::new()
+        .await
+        .with_registry(registry.clone())
+        .with_config(config)
+        .build()
+        .await
+        .unwrap();
+    let key = ALPHA;
+    apply_bootstrap_entries(&state, &format!("alpha={key}"))
+        .await
+        .unwrap();
+    let router = build_router(state, None).unwrap();
+    let source = invoke(
+        &router,
+        key,
+        "remember",
+        json!({"items":[{"content":"Atlas"}]}),
+    )
+    .await;
+    let id = source["results"][0]["id"].as_str().expect("public source");
+    let args = json!({
+        "name":"remember","arguments":{
+            "idempotency_key":"reference",
+            "items":[{"content":"derived observation","based_on":[id]}]
+        }
+    });
+    let started = task_request(&router, key, "tools/call", "remember", args.clone()).await;
+    let task = started["result"]["taskId"].as_str().expect("queued");
+    scheduler_job_with_options(Default::default())
+        .invoke(registry.clone(), Default::default())
+        .await
+        .unwrap();
+    let get = async || task_request(&router, key, "tasks/get", task, json!({"taskId":task})).await;
+    let before = get().await;
+    assert_eq!(
+        before["result"]["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{before}"
+    );
+    let credential = memory_mcp::http::principal::api_keys::ApiKeyCredential::parse(key).unwrap();
+    db.query("UPDATE type::record('api_key', $key) SET grants=['memory:write'], version += 1")
+        .bind(("key", credential.key_id().to_owned()))
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let after = get().await;
+    assert_eq!(after["error"]["code"], -32602, "{after}");
+
+    let retry = task_request(&router, key, "tools/call", "remember", args).await;
+    let new_task = retry["result"]["taskId"]
+        .as_str()
+        .expect("reauthorized submission");
+    assert_ne!(new_task, task);
+    scheduler_job_with_options(Default::default())
+        .invoke(registry, Default::default())
+        .await
+        .unwrap();
+    let result = task_request(
+        &router,
+        key,
+        "tasks/get",
+        new_task,
+        json!({"taskId":new_task}),
+    )
+    .await;
+    assert_eq!(
+        result["result"]["result"]["structuredContent"]["results"][0]["error"]["code"],
+        "reference_unavailable",
+        "{result}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_writer_denied_indirect_withdrawal() {
+    use serde_json::json;
+    let (router, key) = agent_http::candidate_key(&["memory:write"]).await;
+    let action = async |name: &str| {
+        agent_http::response(
+            &router,
+            &key,
+            "tools/call",
+            "app_command",
+            json!({
+                "name":"app_command","arguments":{"action":name}
+            }),
+        )
+        .await
+        .0
+    };
+    assert_eq!(action("archive_candidates").await, 403);
+    assert_eq!(action("recompute_decay").await, 403);
+    let attempt = invoke(
+        &router,
+        &key,
+        "remember",
+        json!({
+           "items":[{"content":"New statement","corrects":"claim:budget"}]
+        }),
+    )
+    .await;
+    assert_eq!(
+        attempt["results"][0]["error"]["code"], "correction_unavailable",
+        "{attempt}"
+    );
+}

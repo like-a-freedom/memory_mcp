@@ -105,7 +105,9 @@ Apply the [credential upgrade policy](../../adr/0087-minimal-agent-memory-interf
 Use separate read, write and withdrawal grants. Recheck authorization for
 tasks, resources, app actions and replay as well as direct tool calls.
 Task access requires both the original actor and the originating grant.
-A write-only key can poll its own write. Other keys on the same account
+A write-only key can poll its own write. After
+a change to the API key binding or OIDC read/write scopes, resubmit the
+same arguments with the original retry key to recheck permissions. Other keys on the same account
 receive the same response as for an unknown task.
 
 Resolve authority before selection. In local mode use the configured Active

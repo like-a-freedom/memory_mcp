@@ -39,7 +39,13 @@ impl DurableTaskAdapter {
         let terminal = crate::http::tasks::state::is_terminal(record.state);
         // Only retained terminal results cross the catalog transition.
         let retained_extract = terminal && record.kind == TASK_KIND_EXTRACT;
-        (record.kind == self.kind() || retained_extract)
+        let bound = match &self.grant {
+            Some(grant) => {
+                record.kind == TASK_KIND_REMEMBER && grant.matches_task(&record.params["grant"])
+            }
+            None => record.kind == TASK_KIND_EXTRACT,
+        };
+        (bound || retained_extract)
             && record
                 .params
                 .get("owner")
@@ -56,16 +62,13 @@ impl DurableTaskPort for DurableTaskAdapter {
         params: serde_json::Value,
     ) -> Result<String, MemoryError> {
         let mut envelope = serde_json::json!({"owner":self.owner,"arguments":params});
-        if let Some(grant) = &self.grant {
+        let scoped = if let Some(grant) = &self.grant {
             envelope["grant"] = serde_json::json!(grant);
-        }
-        self.store
-            .enqueue(
-                self.kind(),
-                &format!("{}:{fingerprint}", self.owner),
-                envelope,
-            )
-            .await
+            format!("{}:{}:{fingerprint}", self.owner, grant.task_scope())
+        } else {
+            format!("{}:{fingerprint}", self.owner)
+        };
+        self.store.enqueue(self.kind(), &scoped, envelope).await
     }
 
     async fn load(&self, task_id: &str) -> Result<Option<TaskView>, MemoryError> {

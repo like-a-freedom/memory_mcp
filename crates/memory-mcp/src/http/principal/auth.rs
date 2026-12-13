@@ -298,6 +298,34 @@ impl From<&AuthenticatedPrincipal> for GrantBinding {
 }
 
 impl GrantBinding {
+    /// Scope retained receipts independently of the stable actor used by
+    /// the item ledger. Renewing a token with equivalent rights is safe.
+    pub(crate) fn task_scope(&self) -> &str {
+        match &self.credential {
+            Credential::Key { digest, .. } => digest,
+            Credential::Oidc {
+                write: true,
+                references: true,
+                ..
+            } => "oidc-rw",
+            Credential::Oidc { write: true, .. } => "oidc-w",
+            Credential::Oidc { .. } => "oidc-denied",
+        }
+    }
+
+    pub(crate) fn matches_task(&self, stored: &serde_json::Value) -> bool {
+        use subtle::ConstantTimeEq;
+        let Ok(original) = <Self as serde::Deserialize>::deserialize(stored) else {
+            return false;
+        };
+        original.account_id == self.account_id
+            && bool::from(
+                self.task_scope()
+                    .as_bytes()
+                    .ct_eq(original.task_scope().as_bytes()),
+            )
+    }
+
     pub(crate) async fn current(
         &self,
         accounts: &dyn AccountStore,
