@@ -27,6 +27,12 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 
 ## Evidence log
 
+- 2026-12-13, 04.4 partial. The original episode path, single observation and
+  receipted item now share one HTTP outbox commit. Five selected tests passed
+  across the episode store, agent_storage and agent_remember (atomic creation,
+  both event rejection paths and replay), along with library Clippy using CI
+  features. Catalog drift and ambiguous retry checks remain open.
+
 - 2026-12-13, 04.4 partial. An expired applying lease plus a missing marker allowed
   a later key with no grants to receive read/write on replay. The real registry runner
   now refuses that state before executing 060. A committed marker permits successful

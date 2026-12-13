@@ -397,8 +397,7 @@ impl EpisodeStoreClient {
     }
 
     /// Internal stdio-style item commit. Callers must reserve and authorize the
-    /// request first. Reference validation and enrichment are not part of this
-    /// slice; it must not be exposed as `remember` yet.
+    /// request first. The transaction also schedules enrichment.
     pub async fn create_agent_observation_with_receipt(
         &self,
         request_id: &str,
@@ -540,22 +539,8 @@ impl EpisodeStoreClient {
         );
         #[cfg(feature = "streamable-http")]
         let write = if let Some(resource_id) = resource_id {
-            let mutation =
-                crate::platform::persistence::outbox::TenantMutation::new(mutation, variables)?;
-            crate::platform::persistence::outbox::commit_revisioned_tenant_mutation_with_event(
-                &self.db,
-                mutation,
-                crate::platform::persistence::outbox::TenantChangeEvent {
-                    sequence: 0,
-                    resource_id: resource_id.to_owned(),
-                    revision: 1,
-                    change_kind: "episode_created".into(),
-                    created_at: chrono::Utc::now(),
-                },
-                revision,
-                &self.db.fault_injector,
-            )
-            .await
+            self.commit_episode_with_event(mutation, variables, revision, resource_id)
+                .await
         } else {
             let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
             self.db.transaction_query(&script, Some(variables)).await
@@ -694,22 +679,8 @@ impl EpisodeStoreClient {
     ) -> Result<Value, MemoryError> {
         let (source_sql, variables, revision) =
             Self::prepare_agent_observation(record_id, public_id, content)?;
-        let mutation =
-            crate::platform::persistence::outbox::TenantMutation::new(source_sql, variables)?;
-        crate::platform::persistence::outbox::commit_revisioned_tenant_mutation_with_event(
-            &self.db,
-            mutation,
-            crate::platform::persistence::outbox::TenantChangeEvent {
-                sequence: 0,
-                resource_id: resource_id.to_owned(),
-                revision: 1,
-                change_kind: "episode_created".into(),
-                created_at: chrono::Utc::now(),
-            },
-            revision,
-            &self.db.fault_injector,
-        )
-        .await?;
+        self.commit_episode_with_event(source_sql, variables, revision, resource_id)
+            .await?;
         self.read_committed_agent_observation(record_id, public_id)
             .await
     }
@@ -741,6 +712,18 @@ impl EpisodeStoreClient {
             crate::memory::queries::EPISODE_TEMPORAL_FIELDS,
             crate::knowledge::revisions::KnowledgeRevisionKind::Episode,
         )?;
+        self.commit_episode_with_event(mutation_sql, variables, revision, resource_id)
+            .await
+    }
+
+    #[cfg(feature = "streamable-http")]
+    async fn commit_episode_with_event(
+        &self,
+        mutation_sql: String,
+        variables: Value,
+        revision: crate::knowledge::revisions::KnowledgeRevisionMetadata,
+        resource_id: &str,
+    ) -> Result<(), MemoryError> {
         let mutation =
             crate::platform::persistence::outbox::TenantMutation::new(mutation_sql, variables)?;
         crate::platform::persistence::outbox::commit_revisioned_tenant_mutation_with_event(
