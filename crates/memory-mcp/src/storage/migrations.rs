@@ -194,6 +194,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "063_agent_request_outcomes.surql",
             sql: include_str!("../../migrations/063_agent_request_outcomes.surql"),
         },
+        MigrationScript {
+            file_name: "064_agent_projection_lease.surql",
+            sql: include_str!("../../migrations/064_agent_projection_lease.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -240,6 +244,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "061_agent_request_reservation.surql"
                 | "062_agent_request_item.surql"
                 | "063_agent_request_outcomes.surql"
+                | "064_agent_projection_lease.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -785,6 +790,7 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "event_projection_job" => &[("lease_owner", "option<string>")],
         "agent_request_item" => &[
             ("request_id", "string"),
             ("item_index", "int"),
@@ -1426,6 +1432,8 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
             "max_attempts",
             "origin_kind",
             "created_at",
+            "lease_expires_at",
+            "lease_owner",
         ],
         "memory_capture_audit" => &[
             "audit_id",

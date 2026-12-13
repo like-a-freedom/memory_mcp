@@ -270,3 +270,378 @@ async fn projection_lease_expiry_uses_instant_not_text_order() {
     assert_eq!(available.len(), 1);
     assert_eq!(available[0].job_id, "job-offset");
 }
+
+#[tokio::test]
+async fn concurrent_workers_cannot_both_claim_one_projection_job() {
+    let db = std::sync::Arc::new(setup_client().await);
+    let first = AgentMemoryStore::new(db.clone(), "test");
+    let second = AgentMemoryStore::new(db, "test");
+    first
+        .create_job(&make_job("job-race", "evt-1"))
+        .await
+        .expect("create pending job");
+    let barrier = tokio::sync::Barrier::new(2);
+    let a = async {
+        barrier.wait().await;
+        first
+            .claim_projection_job(
+                "job-race",
+                "worker-a",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z",
+            )
+            .await
+    };
+    let b = async {
+        barrier.wait().await;
+        second
+            .claim_projection_job(
+                "job-race",
+                "worker-b",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z",
+            )
+            .await
+    };
+    let (a, b) = tokio::join!(a, b);
+    assert_ne!(a.expect("first claim"), b.expect("second claim"));
+}
+
+#[tokio::test]
+async fn expired_projection_owner_cannot_complete_a_reclaimed_job() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    store
+        .create_job(&make_job("job-fence", "evt-1"))
+        .await
+        .expect("create pending job");
+    assert!(
+        store
+            .claim_projection_job(
+                "job-fence",
+                "old",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("old lease")
+    );
+    assert!(
+        store
+            .claim_projection_job(
+                "job-fence",
+                "new",
+                "2026-07-23T00:01:01Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("new lease")
+    );
+    assert!(
+        !store
+            .complete_projection_job("job-fence", "old", "2026-07-23T00:01:02Z")
+            .await
+            .expect("stale completion")
+    );
+    assert!(
+        store
+            .complete_projection_job("job-fence", "new", "2026-07-23T00:01:02Z")
+            .await
+            .expect("current completion")
+    );
+    assert_eq!(
+        store
+            .load_job("job-fence")
+            .await
+            .expect("load")
+            .expect("job")
+            .status,
+        "completed"
+    );
+}
+
+#[tokio::test]
+async fn only_current_projection_owner_can_record_a_bounded_failure() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    let mut job = make_job("job-failure", "evt-1");
+    job.max_attempts = 1;
+    store.create_job(&job).await.expect("create pending job");
+    assert!(
+        store
+            .claim_projection_job(
+                "job-failure",
+                "owner",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("claim")
+    );
+    assert!(
+        !store
+            .fail_projection_job("job-failure", "other", "2026-07-23T00:00:01Z", "failed")
+            .await
+            .expect("stale failure")
+    );
+    assert!(
+        store
+            .fail_projection_job("job-failure", "owner", "2026-07-23T00:00:01Z", "failed")
+            .await
+            .expect("record failure")
+    );
+    let job = store
+        .load_job("job-failure")
+        .await
+        .expect("load")
+        .expect("job");
+    assert_eq!(job.status, "dead_letter");
+    assert_eq!(job.attempts, 1);
+}
+
+#[tokio::test]
+async fn projection_failure_is_retried_until_its_configured_limit() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    let mut job = make_job("job-retry", "evt-1");
+    job.max_attempts = 2;
+    store.create_job(&job).await.expect("create pending job");
+    assert!(
+        store
+            .claim_projection_job(
+                "job-retry",
+                "first",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("first claim")
+    );
+    assert!(
+        store
+            .fail_projection_job("job-retry", "first", "2026-07-23T00:00:01Z", "failed")
+            .await
+            .expect("first failure")
+    );
+    let after_first = store
+        .load_job("job-retry")
+        .await
+        .expect("load")
+        .expect("job");
+    assert_eq!(after_first.status, "pending");
+    assert_eq!(after_first.attempts, 1);
+    assert!(
+        store
+            .claim_projection_job(
+                "job-retry",
+                "second",
+                "2026-07-23T00:00:02Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("second claim")
+    );
+    assert!(
+        store
+            .fail_projection_job("job-retry", "second", "2026-07-23T00:00:03Z", "failed")
+            .await
+            .expect("second failure")
+    );
+    let after_second = store
+        .load_job("job-retry")
+        .await
+        .expect("load")
+        .expect("job");
+    assert_eq!(after_second.status, "dead_letter");
+    assert_eq!(after_second.attempts, 2);
+}
+
+#[tokio::test]
+async fn lifecycle_projection_job_ids_with_colons_are_claimable() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    store
+        .create_job(&make_job("job:evt-1", "evt-1"))
+        .await
+        .expect("create lifecycle job");
+    assert!(
+        store
+            .claim_projection_job(
+                "job:evt-1",
+                "owner",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("claim lifecycle job")
+    );
+}
+
+#[tokio::test]
+async fn upgrading_existing_leased_projection_job_preserves_and_recovers_it() {
+    let db = std::sync::Arc::new(setup_client().await);
+    let store = AgentMemoryStore::new(db.clone(), "test");
+    let mut job = make_job("job-legacy", "evt-1");
+    job.status = "leased".into();
+    job.lease_expires_at = Some("2026-07-23T00:01:00Z".into());
+    store.create_job(&job).await.expect("create legacy job");
+    db.query("REMOVE FIELD lease_owner ON event_projection_job; DELETE script_migration:⟨064_agent_projection_lease_surql⟩", None, "test").await.expect("rewind lease schema");
+    db.apply_migrations("test").await.expect("upgrade");
+    db.apply_migrations("test").await.expect("repeat upgrade");
+    let before = store
+        .load_job("job-legacy")
+        .await
+        .expect("load")
+        .expect("job");
+    assert_eq!(before.status, "leased");
+    assert_eq!(
+        before.lease_expires_at.as_deref(),
+        Some("2026-07-23T00:01:00Z")
+    );
+    assert!(
+        store
+            .claim_projection_job(
+                "job-legacy",
+                "new-owner",
+                "2026-07-23T00:01:01Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("recover")
+    );
+}
+
+#[tokio::test]
+async fn projection_lease_survives_restart_and_is_reclaimed_after_expiry() {
+    async fn open(path: &std::path::Path) -> std::sync::Arc<SurrealDbClient> {
+        let db = surrealdb::Surreal::new::<surrealdb::engine::local::SurrealKv>(
+            path.to_string_lossy().to_string(),
+        )
+        .await
+        .expect("open database");
+        db.use_ns("test")
+            .use_db("memory")
+            .await
+            .expect("bind database");
+        let db = std::sync::Arc::new(SurrealDbClient::from_prebound(db, "test", "warn"));
+        db.apply_migrations("test").await.expect("migrate");
+        db
+    }
+    let directory = tempfile::tempdir().expect("temporary database");
+    let db = open(directory.path()).await;
+    let store = AgentMemoryStore::new(db.clone(), "test");
+    store
+        .create_job(&make_job("job-restart", "evt-1"))
+        .await
+        .expect("create");
+    assert!(
+        store
+            .claim_projection_job(
+                "job-restart",
+                "old",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("claim")
+    );
+    drop(store);
+    db.shutdown().await.expect("shutdown");
+    drop(db);
+    let reopened = open(directory.path()).await;
+    let store = AgentMemoryStore::new(reopened.clone(), "test");
+    assert!(
+        !store
+            .claim_projection_job(
+                "job-restart",
+                "new",
+                "2026-07-23T00:00:30Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("unexpired claim")
+    );
+    assert!(
+        store
+            .claim_projection_job(
+                "job-restart",
+                "new",
+                "2026-07-23T00:01:01Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("expired claim")
+    );
+    assert!(
+        !store
+            .complete_projection_job("job-restart", "old", "2026-07-23T00:01:02Z")
+            .await
+            .expect("stale completion")
+    );
+    assert!(
+        store
+            .complete_projection_job("job-restart", "new", "2026-07-23T00:01:02Z")
+            .await
+            .expect("completion")
+    );
+    drop(store);
+    reopened
+        .shutdown()
+        .await
+        .expect("shutdown reopened database");
+}
+
+#[tokio::test]
+async fn active_projection_owner_can_renew_but_a_stale_owner_cannot() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    store
+        .create_job(&make_job("job-renew", "evt-1"))
+        .await
+        .expect("create");
+    assert!(
+        store
+            .claim_projection_job(
+                "job-renew",
+                "owner",
+                "2026-07-23T00:00:00Z",
+                "2026-07-23T00:01:00Z"
+            )
+            .await
+            .expect("claim")
+    );
+    assert!(
+        !store
+            .renew_projection_job(
+                "job-renew",
+                "other",
+                "2026-07-23T00:00:30Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("stale renew")
+    );
+    assert!(
+        store
+            .renew_projection_job(
+                "job-renew",
+                "owner",
+                "2026-07-23T00:00:30Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("renew")
+    );
+    assert!(
+        !store
+            .claim_projection_job(
+                "job-renew",
+                "other",
+                "2026-07-23T00:01:01Z",
+                "2026-07-23T00:03:00Z"
+            )
+            .await
+            .expect("competing claim")
+    );
+    assert!(
+        store
+            .complete_projection_job("job-renew", "owner", "2026-07-23T00:01:02Z")
+            .await
+            .expect("complete")
+    );
+}

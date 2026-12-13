@@ -18,6 +18,19 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 
 ## Evidence log
 
+- 2026-12-13, stage 05: the existing lifecycle projection worker now claims a job by a
+  conditional update and uses a unique, expiring lease token for completion and failure. Tests
+  cover concurrent claim, stale-owner fencing, retry exhaustion, legacy leased-job upgrade and
+  the worker's configured attempt limit. A SurrealKV graceful restart preserves an unexpired
+  lease and allows reclamation after expiry; an HTTP ready-tenant fixture upgrades and recovers
+  an existing leased job. The worker periodically renews its lease while extraction runs and
+  stops waiting for that extraction if renewal reports a lost lease; the store test verifies
+  that only the current owner can renew. Migration 064 adds the optional owner field without
+  rewriting legacy rows. Fencing currently protects the job state, not writes performed by an
+  extractor after lease expiry; multi-host clock skew and the worker heartbeat under a deliberately
+  stalled extraction are not yet verified. Atomic source/job enqueue, idempotent extraction,
+  authorization and HTTP worker wiring remain open. No production migration was run.
+
 - 2026-12-13, stage 05: existing lifecycle worker recovery compared a string lease
   expiry to a datetime, treating even unexpired leases as eligible. The real-store regression
   failed before the fix; expired, unexpired and offset-equivalent instants now pass after explicit

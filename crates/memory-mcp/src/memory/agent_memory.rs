@@ -164,6 +164,22 @@ pub struct AgentMemoryStore {
     client: BoundDbClient,
 }
 
+fn validate_projection_lease(
+    job_id: &str,
+    owner: &str,
+    now: &str,
+    expires: &str,
+) -> Result<(), MemoryError> {
+    let now = crate::shared::temporal::parse_iso(now)
+        .ok_or_else(|| MemoryError::Validation("invalid lease start".into()))?;
+    let expires = crate::shared::temporal::parse_iso(expires)
+        .ok_or_else(|| MemoryError::Validation("invalid lease expiry".into()))?;
+    if job_id.is_empty() || owner.is_empty() || expires <= now {
+        return Err(MemoryError::Validation("invalid projection lease".into()));
+    }
+    Ok(())
+}
+
 impl AgentMemoryStore {
     /// Create a new narrow store bound to the process Active Namespace.
     #[must_use]
@@ -223,17 +239,77 @@ impl AgentMemoryStore {
             .collect()
     }
 
-    /// Update a projection job through the process-bound namespace.
-    pub async fn update_job(&self, job_id: &str, payload: Value) -> Result<(), MemoryError> {
-        let record_id = format!("event_projection_job:{job_id}");
-        self.client
-            .update(
-                &record_id,
-                payload,
-                crate::memory::queries::EPISODE_TEMPORAL_FIELDS,
-            )
-            .await
-            .map(|_| ())
+    /// Atomically claim a pending or expired job under a unique lease token.
+    pub async fn claim_projection_job(
+        &self,
+        job_id: &str,
+        lease_owner: &str,
+        now: &str,
+        expires_at: &str,
+    ) -> Result<bool, MemoryError> {
+        validate_projection_lease(job_id, lease_owner, now, expires_at)?;
+        let rows = self.client.query(
+            "UPDATE type::record('event_projection_job', $job_id) SET status = 'leased', lease_owner = $owner, leased_at = $now, lease_expires_at = $expires WHERE status = 'pending' OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now)) RETURN AFTER",
+            Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "expires": expires_at})),
+        ).await?;
+        let rows = rows
+            .as_array()
+            .ok_or_else(|| MemoryError::Storage("lease update returned invalid rows".into()))?;
+        Ok(!rows.is_empty())
+    }
+
+    /// Extend only the current, unexpired lease, never shortening it.
+    pub async fn renew_projection_job(
+        &self,
+        job_id: &str,
+        lease_owner: &str,
+        now: &str,
+        expires_at: &str,
+    ) -> Result<bool, MemoryError> {
+        validate_projection_lease(job_id, lease_owner, now, expires_at)?;
+        let rows = self.client.query(
+            "UPDATE type::record('event_projection_job', $job_id) SET lease_expires_at = $expires WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) AND type::datetime(lease_expires_at) < type::datetime($expires) RETURN AFTER",
+            Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "expires": expires_at})),
+        ).await?;
+        let rows = rows
+            .as_array()
+            .ok_or_else(|| MemoryError::Storage("lease renewal returned invalid rows".into()))?;
+        Ok(!rows.is_empty())
+    }
+
+    /// Complete only the still-current, unexpired lease.
+    pub async fn complete_projection_job(
+        &self,
+        job_id: &str,
+        lease_owner: &str,
+        now: &str,
+    ) -> Result<bool, MemoryError> {
+        let rows = self.client.query(
+            "UPDATE type::record('event_projection_job', $job_id) SET status = 'completed', completed_at = $now WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) RETURN AFTER",
+            Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now})),
+        ).await?;
+        let rows = rows.as_array().ok_or_else(|| {
+            MemoryError::Storage("completion update returned invalid rows".into())
+        })?;
+        Ok(!rows.is_empty())
+    }
+
+    /// Record one failed attempt only while the caller owns the unexpired lease.
+    pub async fn fail_projection_job(
+        &self,
+        job_id: &str,
+        lease_owner: &str,
+        now: &str,
+        error: &str,
+    ) -> Result<bool, MemoryError> {
+        let rows = self.client.query(
+            "UPDATE type::record('event_projection_job', $job_id) SET attempts = attempts + 1, status = IF attempts + 1 >= max_attempts THEN 'dead_letter' ELSE 'pending' END, last_error = $error, dead_lettered_at = IF attempts + 1 >= max_attempts THEN $now ELSE NONE END WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) RETURN AFTER",
+            Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "error": error})),
+        ).await?;
+        let rows = rows
+            .as_array()
+            .ok_or_else(|| MemoryError::Storage("failure update returned invalid rows".into()))?;
+        Ok(!rows.is_empty())
     }
 
     /// Load a projection job by its job ID.

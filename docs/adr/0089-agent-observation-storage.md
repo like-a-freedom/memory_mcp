@@ -65,6 +65,18 @@ The real-store tests cover replay, concurrent decisions and graceful restart; th
 process-kill recovery. This is still an internal partial path: enrichment work, reference validation,
 batch orchestration and authorization are not connected.
 
+Migration 064 adds an optional lease-owner token to the existing lifecycle projection job. A
+conditional update claims a pending or expired job; completion and failure transitions require
+the same unexpired token. The worker renews the lease during extraction and abandons the work
+future when renewal loses ownership. This preserves existing jobs and prevents a stale worker from
+changing the job state after a replacement takes ownership. SurrealDB documents conditional
+[updates](https://surrealdb.com/docs/reference/query-language/statements/update) and transaction
+[conflicts](https://surrealdb.com/docs/learn/querying/concepts-and-guides/transactions); real-store
+tests are required because documentation does not prove this runtime's concurrency behavior.
+This does not fence writes made by extraction itself. The queue is not yet a `remember`
+enrichment path: atomic source/job enqueue, idempotent extraction, authorization and HTTP worker
+wiring remain open.
+
 Migration 060 adds a native full-text index over episode content using the existing multilingual
 analyzer. The internal search use case takes a trusted tag policy, filters inaccessible and
 unmapped sources before limiting results, resolves public identities through the existing

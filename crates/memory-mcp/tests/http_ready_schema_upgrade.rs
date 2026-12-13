@@ -587,3 +587,33 @@ async fn ready_tenant_upgrades_item_outcomes_before_runtime_admission() {
         serde_json::json!(["063_agent_request_outcomes.surql"])
     );
 }
+
+#[tokio::test]
+async fn ready_tenant_upgrades_projection_lease_before_runtime_admission() {
+    let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query("CREATE event_projection_job:legacy SET job_id = 'legacy', event_id = 'event', status = 'leased', attempts = 0, max_attempts = 5, origin_kind = 'lifecycle_adapter', created_at = '2026-07-23T00:00:00Z', lease_expires_at = '2026-07-23T00:01:00Z'", None, namespace).await.expect("seed leased job");
+    db.query("REMOVE FIELD lease_owner ON event_projection_job; DELETE script_migration:⟨064_agent_projection_lease_surql⟩", None, namespace).await.expect("rewind lease schema");
+    let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade before admission");
+    drop(runtime);
+    let store = memory_mcp::storage::AgentMemoryStore::new(db.clone(), namespace);
+    let job = store
+        .load_job("legacy")
+        .await
+        .expect("read")
+        .expect("preserved job");
+    assert_eq!(job.status, "leased");
+    assert!(
+        store
+            .claim_projection_job(
+                "legacy",
+                "new-owner",
+                "2026-07-23T00:01:01Z",
+                "2026-07-23T00:02:00Z"
+            )
+            .await
+            .expect("recover job")
+    );
+}

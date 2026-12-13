@@ -12,8 +12,6 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
-
 use crate::error::MemoryError;
 use crate::memory::capabilities::deps::ExtractDeps;
 use crate::platform::durable_work;
@@ -66,144 +64,94 @@ pub async fn run_projection_pass(service: &MemoryService) -> Result<usize, Memor
 
 async fn run_projection_pass_with(service: &ProjectionHandles<'_>) -> Result<usize, MemoryError> {
     let mut projected = 0;
-    let now_str = crate::shared::temporal::normalize_dt(chrono::Utc::now());
-    let lease_expires = crate::shared::temporal::normalize_dt(
-        chrono::Utc::now() + chrono::Duration::seconds(durable_work::DEFAULT_LEASE_SECS as i64),
-    );
-
+    let now = crate::shared::temporal::normalize_dt(chrono::Utc::now());
     let store = crate::storage::AgentMemoryStore::new(
         service.db_client.clone(),
         service.active_namespace.to_string(),
     );
     let pending_jobs = store
-        .load_pending_jobs(&now_str, PROJECTION_BATCH_LIMIT)
+        .load_pending_jobs(&now, PROJECTION_BATCH_LIMIT)
         .await?;
 
     for job in pending_jobs {
-        if let Err(e) = process_one_job(service, &store, &job, &now_str, &lease_expires).await {
-            handle_job_failure(&store, &job, &e, &now_str).await?;
-        } else {
-            projected += 1;
+        let lease_start = chrono::Utc::now();
+        let lease_expires =
+            lease_start + chrono::Duration::seconds(durable_work::DEFAULT_LEASE_SECS as i64);
+        let lease_owner = uuid::Uuid::new_v4().simple().to_string();
+        if !store
+            .claim_projection_job(
+                &job.job_id,
+                &lease_owner,
+                &crate::shared::temporal::normalize_dt(lease_start),
+                &crate::shared::temporal::normalize_dt(lease_expires),
+            )
+            .await?
+        {
+            continue;
+        }
+        let work = process_one_job(service, &store, &job);
+        tokio::pin!(work);
+        let period = std::time::Duration::from_secs(durable_work::DEFAULT_LEASE_SECS / 3);
+        let mut heartbeat = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+        let result = loop {
+            tokio::select! {
+                result = &mut work => break Some(result),
+                _ = heartbeat.tick() => {
+                    let now = chrono::Utc::now();
+                    let expires = now + chrono::Duration::seconds(durable_work::DEFAULT_LEASE_SECS as i64);
+                    if !store.renew_projection_job(
+                        &job.job_id,
+                        &lease_owner,
+                        &crate::shared::temporal::normalize_dt(now),
+                        &crate::shared::temporal::normalize_dt(expires),
+                    ).await? {
+                        break None;
+                    }
+                }
+            }
+        };
+        let Some(result) = result else {
+            continue;
+        };
+        let finished_at = crate::shared::temporal::normalize_dt(chrono::Utc::now());
+        match result {
+            Ok(()) => {
+                if store
+                    .complete_projection_job(&job.job_id, &lease_owner, &finished_at)
+                    .await?
+                {
+                    projected += 1;
+                }
+            }
+            Err(error) => {
+                store
+                    .fail_projection_job(
+                        &job.job_id,
+                        &lease_owner,
+                        &finished_at,
+                        &error.to_string(),
+                    )
+                    .await?;
+            }
         }
     }
-
     Ok(projected)
 }
 
-/// Processes one projection job: lease it, run projection, mark complete.
+/// Project a claimed job; the caller records completion or failure under the lease.
 async fn process_one_job(
     service: &ProjectionHandles<'_>,
     store: &crate::storage::AgentMemoryStore,
     job: &EventProjectionJobRecord,
-    now_str: &str,
-    lease_expires: &str,
 ) -> Result<(), MemoryError> {
-    // Lease the job.
-    lease_job(store, &job.job_id, now_str, lease_expires).await?;
-
-    // Load the event to verify disposition and fingerprint.
     let event = load_event(store, &job.event_id).await?;
-
-    // Only accepted events with an episode reference are projected.
     if event.disposition != "accepted" {
-        mark_job_complete(store, &job.job_id, now_str).await?;
         return Ok(());
     }
-
     let Some(episode_id) = &event.episode_id else {
-        mark_job_complete(store, &job.job_id, now_str).await?;
         return Ok(());
     };
-
-    // Reuse the existing extraction path to project facts from the episode.
-    // The extraction path propagates origin through provenance.
-    if let Err(e) = run_extraction(service, episode_id).await {
-        // Increment attempts and re-raise for failure handling.
-        increment_attempts(store, &job.job_id, now_str).await?;
-        return Err(e);
-    }
-
-    mark_job_complete(store, &job.job_id, now_str).await?;
-    Ok(())
-}
-
-/// Leases a job by updating its status and lease timestamps.
-async fn lease_job(
-    store: &crate::storage::AgentMemoryStore,
-    job_id: &str,
-    now_str: &str,
-    lease_expires: &str,
-) -> Result<(), MemoryError> {
-    let payload = json!({
-        "status": "leased",
-        "leased_at": now_str,
-        "lease_expires_at": lease_expires,
-    });
-    store.update_job(job_id, payload).await
-}
-
-/// Marks a job as complete.
-async fn mark_job_complete(
-    store: &crate::storage::AgentMemoryStore,
-    job_id: &str,
-    now_str: &str,
-) -> Result<(), MemoryError> {
-    let payload = json!({
-        "status": "completed",
-        "completed_at": now_str,
-    });
-    store.update_job(job_id, payload).await
-}
-
-/// Increments the attempt counter on a failed job.
-async fn increment_attempts(
-    store: &crate::storage::AgentMemoryStore,
-    job_id: &str,
-    now_str: &str,
-) -> Result<(), MemoryError> {
-    // Load current attempts, increment, and update through the bound store.
-    let existing = store.load_job(job_id).await?;
-    let attempts = existing.as_ref().map_or(0, |job| job.attempts) + 1;
-    let max_attempts = existing
-        .as_ref()
-        .map_or(durable_work::DEFAULT_MAX_ATTEMPTS, |job| job.max_attempts);
-    let status = if attempts >= max_attempts {
-        "dead_letter"
-    } else {
-        "pending"
-    };
-
-    let payload = json!({
-        "attempts": attempts,
-        "status": status,
-        "last_error": now_str,
-        "dead_lettered_at": if status == "dead_letter" { Some(now_str) } else { None },
-    });
-    store.update_job(job_id, payload).await
-}
-
-/// Handles a job failure: increment attempts, dead-letter if exhausted.
-async fn handle_job_failure(
-    store: &crate::storage::AgentMemoryStore,
-    job: &EventProjectionJobRecord,
-    error: &MemoryError,
-    now_str: &str,
-) -> Result<(), MemoryError> {
-    let attempts = job.attempts + 1;
-    let max_attempts = job.max_attempts.max(durable_work::DEFAULT_MAX_ATTEMPTS);
-    let status = if attempts >= max_attempts {
-        "dead_letter"
-    } else {
-        "pending"
-    };
-
-    let payload = json!({
-        "attempts": attempts,
-        "status": status,
-        "last_error": format!("{error}"),
-        "dead_lettered_at": if status == "dead_letter" { Some(now_str) } else { None },
-    });
-    store.update_job(&job.job_id, payload).await
+    run_extraction(service, episode_id).await
 }
 
 /// Loads a memory event record by event_id.

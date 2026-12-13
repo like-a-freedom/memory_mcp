@@ -384,4 +384,32 @@ mod tests {
         assert_eq!(job["status"], "dead_letter");
         assert!(job["dead_lettered_at"].as_str().is_some());
     }
+    #[tokio::test]
+    async fn projection_worker_honors_the_jobs_configured_attempt_limit() {
+        let service = setup_service().await;
+        let namespace = "test";
+        service
+            .db_client
+            .create(
+                "event_projection_job:job-one-attempt",
+                serde_json::json!({
+                    "job_id":"job-one-attempt", "event_id":"missing-event", "status":"pending",
+                    "attempts":0, "max_attempts":1, "origin_kind":"lifecycle_adapter",
+                    "created_at":"2026-07-23T00:00:00Z"
+                }),
+                namespace,
+                crate::memory::queries::EPISODE_TEMPORAL_FIELDS,
+            )
+            .await
+            .expect("create job");
+        run_projection_pass(&service).await.expect("run pass");
+        let job = service
+            .db_client
+            .select_one("event_projection_job:job-one-attempt", namespace)
+            .await
+            .expect("read")
+            .expect("job");
+        assert_eq!(job["status"], "dead_letter");
+        assert_eq!(job["attempts"], 1);
+    }
 }
