@@ -548,6 +548,13 @@ async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
         "REMOVE TABLE agent_source_identity; REMOVE TABLE agent_request; REMOVE TABLE agent_request_item; REMOVE INDEX episode_content_search ON TABLE episode; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DELETE script_migration:⟨060_agent_observation_search_surql⟩; DELETE script_migration:⟨061_agent_request_reservation_surql⟩; DELETE script_migration:⟨062_agent_request_item_surql⟩; DELETE script_migration:⟨063_agent_request_outcomes_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
         None, "tenant",
     ).await.expect("construct pre-upgrade schema fixture");
+    db.query(
+        include_str!("fixtures/pre_observation_annotations.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("rewind annotation schema");
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
     let original = json!({
         "episode_id": "episode:preupgrade", "source_type": "document", "source_id": "old",
@@ -558,6 +565,11 @@ async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
         .create("episode:preupgrade", original)
         .await
         .expect("write old format");
+    let before = db
+        .select_one("episode:preupgrade", "tenant")
+        .await
+        .expect("legacy read")
+        .expect("legacy record");
     db.apply_migrations("tenant")
         .await
         .expect("upgrade old store");
@@ -569,6 +581,7 @@ async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
         .await
         .expect("read")
         .expect("preserved source");
+    assert_eq!(source, before);
     assert_eq!(source["content"], "original legacy source");
     assert_eq!(source["t_ref"], "2026-01-01T00:00:00Z");
     assert_eq!(source["known_revision"], 1);

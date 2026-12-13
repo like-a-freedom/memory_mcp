@@ -9,10 +9,19 @@ pub struct RememberItem {
     pub based_on: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interpretation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub valid_from: Option<String>,
 }
 
 pub(crate) struct ValidatedObservation<'a> {
-    pub content: &'a str,
+    pub item: &'a RememberItem,
+    pub valid_from: Option<chrono::DateTime<chrono::Utc>>,
     pub observed_at: Option<chrono::DateTime<chrono::Utc>>,
     pub references: &'a [String],
 }
@@ -31,17 +40,42 @@ impl RememberItem {
                 field: Some("content".into()),
             });
         }
-        let observed_at = self
-            .observed_at
-            .as_deref()
-            .map(|value| {
-                crate::shared::temporal::parse_iso(value).ok_or_else(|| ItemRejection {
-                    code: "invalid_timestamp".into(),
-                    message: "Supply a valid observation time.".into(),
-                    field: Some("observed_at".into()),
-                })
-            })
-            .transpose()?;
+        for (field, value) in [
+            ("interpretation", self.interpretation.as_deref()),
+            ("source_ref", self.source_ref.as_deref()),
+        ] {
+            if value.is_some_and(|text| {
+                text.trim().is_empty() || crate::models::contains_credential_material(text)
+            }) {
+                return Err(ItemRejection {
+                    code: "invalid_content".into(),
+                    message: "Supply nonblank text without credentials.".into(),
+                    field: Some(field.into()),
+                });
+            }
+        }
+        if let Some(origin) = self.origin.as_deref()
+            && !matches!(
+                origin,
+                "user_statement" | "external_source" | "tool_observation" | "agent_inference"
+            )
+        {
+            return Err(ItemRejection {
+                code: "invalid_origin".into(),
+                message: "Use a supported source origin or omit it.".into(),
+                field: Some("origin".into()),
+            });
+        }
+        let observed_at = optional_time(
+            self.observed_at.as_deref(),
+            "observed_at",
+            "Supply a valid observation time.",
+        )?;
+        let valid_from = optional_time(
+            self.valid_from.as_deref(),
+            "valid_from",
+            "Supply a valid start of validity.",
+        )?;
         let references = self.based_on.as_deref().unwrap_or_default();
         if references.iter().any(|id| !visible.contains(id)) {
             return Err(ItemRejection {
@@ -51,11 +85,28 @@ impl RememberItem {
             });
         }
         Ok(ValidatedObservation {
-            content: &self.content,
+            item: self,
+            valid_from,
             observed_at,
             references,
         })
     }
+}
+
+fn optional_time(
+    value: Option<&str>,
+    field: &str,
+    message: &str,
+) -> Result<Option<chrono::DateTime<chrono::Utc>>, ItemRejection> {
+    value
+        .map(|value| {
+            crate::shared::temporal::parse_iso(value).ok_or_else(|| ItemRejection {
+                code: "invalid_timestamp".into(),
+                message: message.into(),
+                field: Some(field.into()),
+            })
+        })
+        .transpose()
 }
 
 impl From<&str> for RememberItem {
@@ -64,6 +115,10 @@ impl From<&str> for RememberItem {
             content: content.to_owned(),
             based_on: None,
             observed_at: None,
+            interpretation: None,
+            origin: None,
+            source_ref: None,
+            valid_from: None,
         }
     }
 }

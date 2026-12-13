@@ -723,3 +723,41 @@ async fn http_assertion_catalog_drift_blocks_admission() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn ready_tenant_preserves_legacy_episode_when_installing_annotations() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query(
+        include_str!("fixtures/pre_observation_annotations.surql"),
+        None,
+        namespace,
+    )
+    .await
+    .expect("rewind annotations");
+    db.query("CREATE episode:historical SET episode_id='episode:historical', source_type='document', source_id='historical', content='planned', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[]", None, namespace)
+        .await.expect("legacy source");
+    let before = db
+        .select_one("episode:historical", namespace)
+        .await
+        .expect("read before")
+        .expect("legacy episode");
+    let _runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("ready after upgrade");
+    let after = db
+        .select_one("episode:historical", namespace)
+        .await
+        .expect("read after")
+        .expect("preserved episode");
+    assert_eq!(before, after);
+    let status = db
+        .query(
+            "SELECT VALUE status FROM script_migration:⟨068_agent_observation_annotations_surql⟩",
+            None,
+            namespace,
+        )
+        .await
+        .expect("check migration");
+    assert_eq!(status, serde_json::json!(["applied"]));
+}

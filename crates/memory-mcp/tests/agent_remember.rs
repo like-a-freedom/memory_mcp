@@ -797,6 +797,129 @@ async fn batch_observation_time_rejects_only_the_invalid_position_and_preserves_
     );
 }
 
+#[tokio::test]
+async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    let db = request_database().await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = RememberBatch {
+        items: vec![RememberItem {
+            interpretation: Some("Atlas deployed".into()),
+            origin: Some("tool_observation".into()),
+            source_ref: Some("ticket-42".into()),
+            valid_from: Some("2027-01-01T00:00:00Z".into()),
+            .."Atlas planned".into()
+        }],
+        idempotency_key: None,
+    };
+    let results = remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("admit batch");
+    let [Stored(id)] = results.as_slice() else {
+        panic!("source must be preserved")
+    };
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let source = store
+        .select_agent_observation(id)
+        .await
+        .expect("read")
+        .expect("stored");
+    assert_eq!(source["content"], "Atlas planned");
+    assert_eq!(source["agent_interpretation"], "Atlas deployed");
+    assert_eq!(source["declared_origin"], "tool_observation");
+    assert_eq!(source["external_source_ref"], "ticket-42");
+    assert!(source.get("t_ref").is_none());
+    assert!(
+        source["valid_from_hint"]
+            .as_str()
+            .expect("retained hint")
+            .starts_with("2027-01-01T00:00:00")
+    );
+    let policy = PolicyTagVisibility::new(vec![]);
+    let found = search_observations(&store, &policy, "planned", 5)
+        .await
+        .expect("source search");
+    assert!(matches!(found.as_slice(), [item] if item.content == "Atlas planned"));
+    assert!(
+        search_observations(&store, &policy, "deployed", 5)
+            .await
+            .expect("interpretation search")
+            .is_empty()
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE origin_kind FROM event_projection_job",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("job origin"),
+        json!(["unknown"])
+    );
+}
+
+#[tokio::test]
+async fn batch_attribution_refuses_unsafe_or_invalid_metadata_before_writing() {
+    use memory_mcp::memory::api::{RememberBatch, RememberItem, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let db = request_database().await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = RememberBatch {
+        items: vec![
+            RememberItem {
+                interpretation: Some("API_KEY=sensitive-lineage-canary".into()),
+                .."first".into()
+            },
+            RememberItem {
+                source_ref: Some("API_KEY=sensitive-lineage-canary".into()),
+                .."second".into()
+            },
+            RememberItem {
+                origin: Some("verified".into()),
+                .."third".into()
+            },
+            RememberItem {
+                valid_from: Some("yesterday".into()),
+                .."fourth".into()
+            },
+        ],
+        idempotency_key: None,
+    };
+    let results = remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("item results");
+    let [Rejected(a), Rejected(b), Rejected(c), Rejected(d)] = results.as_slice() else {
+        panic!("invalid annotations cannot enter memory")
+    };
+    assert_eq!(a.field.as_deref(), Some("interpretation"));
+    assert_eq!(b.field.as_deref(), Some("source_ref"));
+    assert_eq!(c.field.as_deref(), Some("origin"));
+    assert_eq!(d.field.as_deref(), Some("valid_from"));
+    assert_eq!(
+        db.query("SELECT VALUE id FROM episode", None, "tenant")
+            .await
+            .expect("read"),
+        json!([])
+    );
+}
+
 fn batch_payload() -> serde_json::Value {
     json!({"items":[{"content":"original"},{"content":"next"}]})
 }

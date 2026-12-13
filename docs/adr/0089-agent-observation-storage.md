@@ -195,6 +195,22 @@ and the new recall path still require end-to-end verification before the new wri
 is reachable from an agent or this change is released. Transaction time must not be
 substituted for observation time, and unknown historical values must not be invented.
 
+## Source annotations
+
+A source saying “planned” must survive an agent annotation saying “deployed”.
+The existing episode has one immutable text and one observation time. Neither
+field can store the annotation or a proposed validity start. The filesystem
+lineage field influences reconciliation and must never carry an agent assertion.
+
+Add optional episode fields for the interpretation, declared origin, external
+reference and validity hint in append-only tenant migration 068. Keep them out
+of the content index, extraction text and verified origin. Absence preserves
+unknowns on historical rows. The hint is not a claim boundary until attribution
+is established. The source and annotations share the existing revision and
+transaction. See [ADR-0088](0088-agent-reasoning-and-evidence-boundaries.md)
+for support assessment and the [SurrealDB field reference](https://surrealdb.com/docs/reference/query-language/statements/define/field)
+for optional types. No historical text or time is rewritten.
+
 ## SurrealDB reference
 
 The workspace pins SurrealDB 4.1.0. The official documentation describes

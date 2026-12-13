@@ -26,6 +26,17 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.3 partial. `batch_attribution_` tests failed when interpretation
+  was lost and invalid annotations were accepted. Migration 068 adds optional
+  fields without rewriting source text. The interpretation stays outside the
+  lexical source index and job origin remains unknown. The validity hint does
+  not supply observation time. See ADR-0089 for the storage decision.
+  With CI features, `--test agent_remember -- batch_attribution_ batch_observation_time`
+  passed three cases. `--test agent_storage --test http_ready_schema_upgrade -- upgrading_existing_store_preserves_legacy_source_and_revision ready_tenant_preserves_legacy_episode_when_installing_annotations`
+  passed two full-record comparisons on isolated stores. Clippy passed for
+  the library and all three touched integration targets with warnings denied.
+  This does not establish semantic support, production conversion or enrichment.
+
 - 2026-12-13, 05.3 partial. `batch_observation_time_rejects_only_the_invalid_position_and_preserves_the_instant`
   initially accepted 2025-02-29. Item validation now uses the shared RFC 3339 parser.
   An invalid timestamp rejects only that position. Addressed reads recover

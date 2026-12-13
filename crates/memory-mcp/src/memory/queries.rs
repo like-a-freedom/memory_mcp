@@ -132,7 +132,8 @@ pub const INBOX_REVISION_TEMPORAL_FIELDS: &[&str] = &[
     "processed_at",
 ];
 
-pub const EPISODE_TEMPORAL_FIELDS: &[&str] = &["t_ref", "t_ingested", "archived_at"];
+pub const EPISODE_TEMPORAL_FIELDS: &[&str] =
+    &["t_ref", "t_ingested", "archived_at", "valid_from_hint"];
 
 /// Stage 1 of the episode-via-entity read: the fact ids an entity is linked to.
 ///

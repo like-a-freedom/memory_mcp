@@ -335,6 +335,10 @@ impl EpisodeStoreClient {
                     | "source_lineage"
                     | "source_group"
                     | "source_position"
+                    | "agent_interpretation"
+                    | "declared_origin"
+                    | "external_source_ref"
+                    | "valid_from_hint"
             )
         }) {
             return Err(MemoryError::Validation(

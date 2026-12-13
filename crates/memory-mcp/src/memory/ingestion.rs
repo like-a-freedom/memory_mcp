@@ -338,7 +338,19 @@ impl super::api::BatchWriter for IngestionService {
                     continue;
                 }
             };
-            let (episode_id, source_id, mut record) = observation_record(observation.content);
+            let (episode_id, source_id, mut record) = observation_record(&observation.item.content);
+            for (field, value) in [
+                ("agent_interpretation", &observation.item.interpretation),
+                ("declared_origin", &observation.item.origin),
+                ("external_source_ref", &observation.item.source_ref),
+            ] {
+                if let Some(text) = value {
+                    record[field] = json!(text);
+                }
+            }
+            if let Some(time) = observation.valid_from {
+                record["valid_from_hint"] = json!(normalize_dt(time));
+            }
             if let Some(time) = observation.observed_at {
                 record["t_ref"] = json!(normalize_dt(time));
             }
