@@ -190,52 +190,9 @@ async fn stale_preflight_limit_cannot_exceed_current_plan() {
     );
 }
 
-async fn task_request(
-    router: &axum::Router,
-    key: &str,
-    method: &str,
-    name: &str,
-    mut params: serde_json::Value,
-) -> serde_json::Value {
-    use serde_json::json;
-    use tower_service::Service;
-    params["_meta"] = json!({
-        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
-        "io.modelcontextprotocol/clientInfo":{"name":"task-owner","version":"1"},
-        "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
-    });
-    let request = axum::http::Request::builder()
-        .method("POST")
-        .uri("/mcp")
-        .header("host", "localhost")
-        .header("content-type", "application/json")
-        .header("accept", "application/json, text/event-stream")
-        .header("MCP-Protocol-Version", "2026-07-28")
-        .header("Mcp-Method", method)
-        .header("Mcp-Name", name)
-        .header("authorization", format!("Bearer {key}"))
-        .body(axum::body::Body::from(
-            json!({"jsonrpc":"2.0","id":1,"method":method,"params":params}).to_string(),
-        ))
-        .expect("request");
-    let response = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        router.clone().call(request),
-    )
-    .await
-    .expect("HTTP task deadline")
-    .expect("response");
-    let status = response.status();
-    let body = axum::body::to_bytes(response.into_body(), 65536)
-        .await
-        .expect("body");
-    let text = std::str::from_utf8(&body).expect("utf8");
-    let json = text
-        .lines()
-        .find_map(|line| line.strip_prefix("data: "))
-        .unwrap_or(text);
-    serde_json::from_str(json).unwrap_or_else(|_| panic!("invalid response {status}: {text}"))
-}
+#[path = "common/agent_http.rs"]
+mod agent_http;
+use agent_http::request as task_request;
 
 #[tokio::test]
 async fn http_task_second_key_on_same_account_cannot_read_or_cancel() {

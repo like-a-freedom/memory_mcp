@@ -32,6 +32,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.1 partial. Verified tools/list in stdio and in-process HTTP for
+  both initialize (2025-11-25) and per-request metadata (2026-07-28). Control with
+  mcp-apps advertises eight names and candidate three. The HTTP candidate returned a
+  committed source and addressed content across two authenticated requests despite
+  task capability advertisement. Existing control task isolation regression passed.
+  Run candidate-only cases with --include-ignored and the candidate build variable.
+  This tests fixture artifacts, not deployed A or sealed qualification.
+
 - 2026-12-13, 11.1–2 partial. candidate_malformed_item_preserves_sibling_and_retry_identity
   first got a whole-call invalid_arguments. Now malformed identity and explicit null time
   receive indexed refusals, a valid sibling commits, identical replay returns the same

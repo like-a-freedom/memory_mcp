@@ -12,6 +12,10 @@ async fn request(io: &mut BufReader<DuplexStream>, method: &str, mut params: Val
         "io.modelcontextprotocol/clientInfo":{"name":"wire","version":"1"},
         "io.modelcontextprotocol/clientCapabilities":{}
     });
+    exchange(io, method, params).await
+}
+
+async fn exchange(io: &mut BufReader<DuplexStream>, method: &str, params: Value) -> Value {
     let wire = json!({"jsonrpc":"2.0","id":1,"method":method,"params":params});
     io.get_mut()
         .write_all(format!("{wire}\n").as_bytes())
@@ -32,34 +36,7 @@ async fn modern_catalog_matches_the_built_artifact() {
     let worker = tokio::spawn(async move { mcp.serve(server).await });
     let mut io = BufReader::new(client);
     let reply = request(&mut io, "tools/list", json!({})).await;
-    let names = reply["result"]["tools"]
-        .as_array()
-        .expect("tools")
-        .iter()
-        .map(|t| t["name"].as_str().expect("name"))
-        .collect::<Vec<_>>();
-    let expected = match option_env!("MEMORY_MCP_AGENT_CATALOG") {
-        Some("candidate") => vec!["recall", "remember", "retract"],
-        _ if cfg!(feature = "mcp-apps") => vec![
-            "app_command",
-            "assemble_context",
-            "explain",
-            "extract",
-            "ingest",
-            "invalidate",
-            "open_app",
-            "resolve",
-        ],
-        _ => vec![
-            "assemble_context",
-            "explain",
-            "extract",
-            "ingest",
-            "invalidate",
-            "resolve",
-        ],
-    };
-    assert_eq!(names, expected);
+    assert_catalog(&reply);
     drop(io);
     worker.abort();
 }
@@ -78,10 +55,9 @@ async fn call(io: &mut BufReader<DuplexStream>, name: &str, arguments: Value) ->
 }
 
 #[tokio::test]
+#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
 async fn candidate_source_lifecycle() {
-    if option_env!("MEMORY_MCP_AGENT_CATALOG") != Some("candidate") {
-        return;
-    }
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
     let worker = tokio::spawn(async move { mcp.serve(server).await });
@@ -114,10 +90,9 @@ async fn candidate_source_lifecycle() {
 }
 
 #[tokio::test]
+#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
 async fn candidate_malformed_item_preserves_sibling_and_retry_identity() {
-    if option_env!("MEMORY_MCP_AGENT_CATALOG") != Some("candidate") {
-        return;
-    }
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
     let worker = tokio::spawn(async move { mcp.serve(server).await });
@@ -139,5 +114,121 @@ async fn candidate_malformed_item_preserves_sibling_and_retry_identity() {
         conflict["result"]["structuredContent"]["code"],
         "idempotency_conflict"
     );
+    worker.abort();
+}
+
+#[cfg(feature = "streamable-http")]
+#[path = "common/agent_http.rs"]
+mod agent_http;
+
+#[cfg(feature = "streamable-http")]
+async fn http_fixture() -> (axum::Router, &'static str) {
+    use memory_mcp::http::{
+        registry::RegistryHandle, router::build_router, test_bootstrap::apply_bootstrap_entries,
+        test_state::HttpStateTestBuilder,
+    };
+    let state = HttpStateTestBuilder::new()
+        .await
+        .with_registry(RegistryHandle::in_memory_with_default_mem_engine().await)
+        .build()
+        .await
+        .expect("state");
+    let key = "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_conformancesuite0123456789abcdef";
+    apply_bootstrap_entries(&state, &format!("test={key}"))
+        .await
+        .expect("seed");
+    let router = build_router(state, None).expect("router");
+    (router, key)
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_catalog_matches_the_built_artifact() {
+    let (router, key) = http_fixture().await;
+    let discovery = agent_http::request(&router, key, "server/discover", "", json!({})).await;
+    assert_eq!(discovery["result"]["resultType"], "complete", "{discovery}");
+
+    let list = agent_http::request(&router, key, "tools/list", "", json!({})).await;
+    assert_catalog(&list);
+    let init = agent_http::legacy(&router, key, "initialize", initialize()).await;
+    assert_eq!(init["result"]["protocolVersion"], "2025-11-25", "{init}");
+    assert_catalog(&agent_http::legacy(&router, key, "tools/list", json!({})).await);
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
+async fn candidate_http_synchronous_write() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let (router, key) = http_fixture().await;
+    let discovery = agent_http::request(&router, key, "server/discover", "", json!({})).await;
+    assert!(!discovery.to_string().contains("assemble_context"));
+    let stored = agent_http::request(
+        &router,
+        key,
+        "tools/call",
+        "remember",
+        json!({"name":"remember","arguments":{"items":[{"content":"Atlas"}]}}),
+    )
+    .await;
+    let id = stored["result"]["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{stored}"));
+    let read = agent_http::request(
+        &router,
+        key,
+        "tools/call",
+        "recall",
+        json!({"name":"recall","arguments":{"ids":[id]}}),
+    )
+    .await;
+    assert_eq!(
+        read["result"]["structuredContent"]["items"][0]["content"], "Atlas",
+        "{read}"
+    );
+}
+fn assert_catalog(reply: &Value) {
+    let names = reply["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .map(|t| t["name"].as_str().expect("name"))
+        .collect::<Vec<_>>();
+    let expected = match option_env!("MEMORY_MCP_AGENT_CATALOG") {
+        Some("candidate") => vec!["recall", "remember", "retract"],
+        _ if cfg!(feature = "mcp-apps") => vec![
+            "app_command",
+            "assemble_context",
+            "explain",
+            "extract",
+            "ingest",
+            "invalidate",
+            "open_app",
+            "resolve",
+        ],
+        _ => vec![
+            "assemble_context",
+            "explain",
+            "extract",
+            "ingest",
+            "invalidate",
+            "resolve",
+        ],
+    };
+    assert_eq!(names, expected);
+}
+
+fn initialize() -> Value {
+    json!({"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"wire","version":"1"}})
+}
+#[tokio::test]
+async fn handshake_catalog_matches_the_built_artifact() {
+    let mcp = MemoryMcp::new(common::make_service().await);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let init = exchange(&mut io, "initialize", initialize()).await;
+    assert_eq!(init["result"]["protocolVersion"], "2025-11-25", "{init}");
+    assert_catalog(&exchange(&mut io, "tools/list", json!({})).await);
     worker.abort();
 }
