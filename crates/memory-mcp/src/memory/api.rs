@@ -24,7 +24,7 @@ use chrono::{DateTime, Utc};
 use crate::error::MemoryError;
 pub use crate::memory::capabilities::remember::{
     BatchPosition, BatchWriter, IdentityAssertion, RememberAuthority, RememberBatch, RememberItem,
-    SubmittedBatch, remember_batch,
+    RememberLease, SubmittedBatch, remember_batch,
 };
 use crate::memory::lifecycle_workers::LifecycleHandles;
 use crate::models::{

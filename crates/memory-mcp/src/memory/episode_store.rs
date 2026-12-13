@@ -161,6 +161,21 @@ pub(crate) struct EnrichmentInput {
     bindings: Value,
 }
 
+// Register the exact task as a transaction dependency. A concurrent
+// cancellation, renewal or generation change invalidates this commit.
+fn lease_guard(lease: Option<super::api::RememberLease<'_>>, vars: &mut Value) -> &'static str {
+    let Some(lease) = lease else {
+        return "";
+    };
+    vars["__lease"] = json!(lease);
+    "LET $__active = SELECT VALUE id FROM type::record('tenant_task', $__lease.task_id)
+        WHERE tenant_id = $__lease.tenant_id AND kind = 'remember'
+          AND params.owner = $__lease.actor AND lease_owner = $__lease.worker
+          AND lease_generation = $__lease.generation AND lease_expiry > time::now()
+          AND state = 'running' AND cancellation_intent = false FOR UPDATE;
+     IF array::len($__active) != 1 { THROW 'remember task lease lost'; }; "
+}
+
 impl EpisodeStoreClient {
     pub(crate) async fn enrichment_input(
         &self,
@@ -1032,7 +1047,7 @@ impl EpisodeStoreClient {
         &self,
         input: AgentItemInput<'_>,
     ) -> Result<AgentItemOutcome, MemoryError> {
-        self.commit_agent_observation_with_receipt(input, None, None)
+        self.commit_agent_observation_with_receipt(input, None, None, None)
             .await
     }
 
@@ -1071,7 +1086,7 @@ impl EpisodeStoreClient {
         input: AgentItemInput<'_>,
         resource_id: &str,
     ) -> Result<AgentItemOutcome, MemoryError> {
-        self.commit_agent_observation_with_receipt(input, Some(resource_id), None)
+        self.commit_agent_observation_with_receipt(input, Some(resource_id), None, None)
             .await
     }
 
@@ -1105,6 +1120,7 @@ impl EpisodeStoreClient {
         &self,
         input: AgentItemInput<'_>,
         resource_id: Option<&str>,
+        lease: Option<super::api::RememberLease<'_>>,
         correction: Option<crate::knowledge::claims::CorrectionTarget>,
     ) -> Result<AgentItemOutcome, MemoryError> {
         let AgentItemInput {
@@ -1163,9 +1179,10 @@ impl EpisodeStoreClient {
         let correction_sql = correction
             .map(|target| target.bind(bindings, &mut revision))
             .unwrap_or_default();
+        let guard = lease_guard(lease, &mut variables);
         let admissible = ADMISSIBLE_BASIS.as_str();
         let mutation = format!(
-            "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
+            "{guard}LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
              IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
@@ -1221,6 +1238,17 @@ impl EpisodeStoreClient {
         item_index: usize,
         rejection: ItemRejection,
     ) -> Result<AgentItemOutcome, MemoryError> {
+        self.reject_with_lease(request_id, item_index, rejection, None)
+            .await
+    }
+
+    pub(super) async fn reject_with_lease(
+        &self,
+        request_id: &str,
+        item_index: usize,
+        rejection: ItemRejection,
+        lease: Option<super::api::RememberLease<'_>>,
+    ) -> Result<AgentItemOutcome, MemoryError> {
         let index = i64::try_from(item_index)
             .map_err(|_| MemoryError::Validation("item index is too large".into()))?;
         if let Some(outcome) = self
@@ -1240,14 +1268,18 @@ impl EpisodeStoreClient {
                 "rejection details must not be blank".into(),
             ));
         }
-        let write = self.db.transaction_query(
-            "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $request_id LIMIT 1; \
+        let mut variables = json!({"request_id":request_id, "item_index":index, "code":rejection.code, "message":rejection.message, "field":rejection.field});
+        let guard = lease_guard(lease, &mut variables);
+        let sql = "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $request_id LIMIT 1; \
              IF array::len($__request) != 1 { THROW 'agent request is missing'; }; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $request_id AND item_index = $item_index LIMIT 1; \
              IF array::len($__receipt) != 0 { THROW 'agent item already committed'; }; \
-             CREATE agent_request_item SET request_id = $request_id, item_index = $item_index, rejection_code = $code, rejection_message = $message, rejection_field = $field ?? NONE",
-            Some(json!({"request_id":request_id, "item_index":index, "code":rejection.code, "message":rejection.message, "field":rejection.field})),
-        ).await;
+             CREATE agent_request_item SET request_id = $request_id, item_index = $item_index, rejection_code = $code, rejection_message = $message, rejection_field = $field ?? NONE";
+        let write = self
+            .db
+            .transaction_query(&format!("{guard}{sql}"), Some(variables))
+            .await;
+
         match self
             .read_agent_item_outcome_index(request_id, index)
             .await?

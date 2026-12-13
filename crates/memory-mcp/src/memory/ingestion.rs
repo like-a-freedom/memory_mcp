@@ -401,7 +401,7 @@ impl super::api::BatchWriter for IngestionService {
                 Err(reason) => {
                     let outcome = self
                         .episode_store
-                        .reject_agent_observation(&request, index, reason.clone())
+                        .reject_with_lease(&request, index, reason.clone(), authority.lease())
                         .await?;
                     // A previously stored receipt wins in storage, but current access
                     // still governs what this caller can see.
@@ -465,7 +465,12 @@ impl super::api::BatchWriter for IngestionService {
                 #[cfg(not(feature = "streamable-http"))]
                 let resource = None;
                 self.episode_store
-                    .commit_agent_observation_with_receipt(input, resource, correction)
+                    .commit_agent_observation_with_receipt(
+                        input,
+                        resource,
+                        authority.lease(),
+                        correction,
+                    )
                     .await
             };
             // Another correction may have won after admission. Only a fresh
@@ -479,13 +484,13 @@ impl super::api::BatchWriter for IngestionService {
             {
                 let reason = super::episode_store::ItemRejection::unavailable_reference();
                 self.episode_store
-                    .reject_agent_observation(&request, index, reason.clone())
+                    .reject_with_lease(&request, index, reason.clone(), authority.lease())
                     .await?;
                 results.push(AgentItemOutcome::Rejected(reason));
             } else if result.is_err() && item.corrects.is_some() && resolve().await?.is_none() {
                 results.push(
                     self.episode_store
-                        .reject_agent_observation(&request, index, unavailable())
+                        .reject_with_lease(&request, index, unavailable(), authority.lease())
                         .await?,
                 );
             } else {

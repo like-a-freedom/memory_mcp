@@ -2450,3 +2450,104 @@ async fn cancelled_task_replay_recovers_only_committed_positions() {
         .expect("independent");
     assert_ne!(next[0], first[0]);
 }
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+mod durable_remember {
+    use super::*;
+    use memory_mcp::http::tasks::{
+        state::{TaskHandle, TaskStore},
+        worker::DurableTaskStore,
+    };
+    use memory_mcp::memory::api::{RememberAuthority, RememberBatch, remember_batch};
+    use memory_mcp::storage::BoundDbClient;
+
+    struct Worker(TaskHandle);
+    #[async_trait::async_trait]
+    impl RememberAuthority for Worker {
+        fn owner(&self) -> &str {
+            "owner"
+        }
+        fn lease(&self) -> Option<memory_mcp::memory::api::RememberLease<'_>> {
+            Some(memory_mcp::memory::api::RememberLease {
+                task_id: &self.0.task_id,
+                tenant_id: &self.0.tenant_id,
+                worker: &self.0.lease_owner,
+                generation: self.0.lease_generation,
+                actor: self.owner(),
+            })
+        }
+        async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+            Ok(())
+        }
+    }
+
+    async fn reclaimed(content: &str) {
+        let db = request_database().await;
+        let bound = Arc::new(BoundDbClient::new(db.clone(), "tenant"));
+        memory_mcp::http::tasks::DurableTaskTestDriver::new(bound.clone(), "tenant".into())
+            .apply_migrations_for_test("tenant")
+            .await
+            .unwrap();
+        let queue = DurableTaskStore::new(bound, "tenant".into());
+        queue
+            .enqueue("remember", "operation", json!({"owner":"owner"}))
+            .await
+            .unwrap();
+        let stale = Worker(queue.claim_next_due("worker").await.unwrap().unwrap());
+        queue.force_requeue_all_for_test().await.unwrap();
+        let current = Worker(queue.claim_next_due("worker").await.unwrap().unwrap());
+        let service = memory_mcp::service::MemoryService::new(
+            db.clone(),
+            "tenant".into(),
+            "warn".into(),
+            50,
+            100,
+        )
+        .unwrap();
+        let batch = RememberBatch {
+            items: vec![content.into()],
+            idempotency_key: None,
+        };
+        let result = remember_batch(&service, &stale, &batch).await;
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(
+            db.query(
+                "SELECT VALUE item_index FROM agent_request_item",
+                None,
+                "tenant"
+            )
+            .await
+            .unwrap(),
+            json!([])
+        );
+        assert_eq!(
+            db.query("SELECT VALUE id FROM episode", None, "tenant")
+                .await
+                .unwrap(),
+            json!([])
+        );
+        remember_batch(&service, &current, &batch)
+            .await
+            .expect("new lease");
+        assert_eq!(
+            db.query(
+                "SELECT VALUE item_index FROM agent_request_item",
+                None,
+                "tenant"
+            )
+            .await
+            .unwrap(),
+            json!([0])
+        );
+    }
+
+    #[tokio::test]
+    async fn remember_lease_blocks_stale_observation() {
+        reclaimed("stale writer").await;
+    }
+
+    #[tokio::test]
+    async fn remember_lease_blocks_stale_refusal() {
+        reclaimed(" ").await;
+    }
+}

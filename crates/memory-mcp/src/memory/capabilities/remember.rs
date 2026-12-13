@@ -179,6 +179,16 @@ impl BatchPosition for RememberItem {
     }
 }
 
+/// Execution identity from a trusted queue, never part of submitted arguments.
+#[derive(Clone, Copy, serde::Serialize)]
+pub struct RememberLease<'a> {
+    pub task_id: &'a str,
+    pub tenant_id: &'a str,
+    pub worker: &'a str,
+    pub generation: u64,
+    pub actor: &'a str,
+}
+
 /// A trusted adapter checks the current write grant and the original binding.
 /// A changed owner or namespace must invalidate the operation.
 #[async_trait::async_trait]
@@ -186,6 +196,9 @@ pub trait RememberAuthority: Send + Sync {
     fn owner(&self) -> &str;
     /// Only the execution host can assign an operation ID and signal cancellation.
     fn task_id(&self) -> Option<&str> {
+        self.lease().map(|lease| lease.task_id)
+    }
+    fn lease(&self) -> Option<RememberLease<'_>> {
         None
     }
     fn cancellation_requested(&self) -> bool {

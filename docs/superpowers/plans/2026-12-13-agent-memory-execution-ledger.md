@@ -32,6 +32,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.2 and 11.3 partial. Both remember_lease_blocks_stale_
+  scenarios previously committed through an obsolete handle. Reclaim by the
+  same worker now prevents both a stale observation and a stale rejection.
+  Neither leaves an episode or receipt. The new lease commits successfully.
+  Lease, task kind, actor, cancellation, tenant and expiry are checked inside
+  the item transaction using [SELECT FOR UPDATE](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause).
+  Local cancellation replay and scoped Clippy passed. The HTTP scheduler
+  still needs to supply the lease and revalidate the credential.
+
 - 2026-12-13, 11.3 partial. With migration 043’s unique index in the
   fixture, cancelled remember retries hit duplicate fingerprint. The queue
   also accepted one extract artifact for an entire remember. Both remember_queue_
