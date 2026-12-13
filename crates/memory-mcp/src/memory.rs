@@ -27,6 +27,7 @@ pub mod lifecycle_types;
 pub mod lifecycle_workers;
 pub mod queries;
 pub mod record_parsing;
+pub mod request_store;
 pub mod retrieval;
 pub mod retrieval_deps;
 pub use lifecycle_workers::LifecycleBackgroundWorkerRuntime;

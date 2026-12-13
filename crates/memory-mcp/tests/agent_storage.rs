@@ -537,7 +537,7 @@ async fn source_identity_lookup_uses_unique_index() {
 async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
     let db = database().await;
     db.query(
-        "REMOVE TABLE agent_source_identity; REMOVE INDEX episode_content_search ON TABLE episode; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DELETE script_migration:⟨060_agent_observation_search_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
+        "REMOVE TABLE agent_source_identity; REMOVE TABLE agent_request; REMOVE INDEX episode_content_search ON TABLE episode; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DELETE script_migration:⟨060_agent_observation_search_surql⟩; DELETE script_migration:⟨061_agent_request_reservation_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
         None, "tenant",
     ).await.expect("construct pre-upgrade schema fixture");
     let store = EpisodeStoreClient::new(db.clone(), "tenant");

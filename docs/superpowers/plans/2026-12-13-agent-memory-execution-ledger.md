@@ -10,13 +10,24 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
-| 05 | Partial | Internal indexed source search is connected to a narrow Memory use case with tag and identity filtering; full recall, transport binding, keyed requests, lexical lifecycle and authorization remain open. |
+| 05 | Partial | Internal indexed source search is connected to a narrow Memory use case with tag and identity filtering. Durable request reservation is under implementation; item receipts, full recall, transport binding, lexical lifecycle and authorization remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 05: introduced an internal durable request-reservation slice; seven real-store
+  tests passed for replay, changed payload, ordered items, owner and namespace isolation, and
+  graceful SurrealKV reopen. A barrier makes two independent clients observe an absent key before
+  both reserve it; they return one request identity. Process-crash recovery remains open.
+  This reservation is not wired to `remember`, authorizes nothing, stores no item
+  receipt and does not by itself provide safe retry of a write.
+  The pre-upgrade fixture without this table passed migration and repeat migration, and the HTTP
+  tenant-runtime admission scenario still passed. Removing the request-key unique index made
+  schema readiness fail as required. Package-wide clippy and the added test target's clippy passed
+  with the CI feature set; the final workspace-wide gate remains open.
 
 - 2026-12-13, stage 05: the isolated SurrealKV scenario with HTTP outbox now also searches an
   undated source after closing and reopening the disk store. The targeted test passed; it covers
