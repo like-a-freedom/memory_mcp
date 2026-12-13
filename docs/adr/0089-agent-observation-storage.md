@@ -414,3 +414,15 @@ prove independence. Keep later projections and projections of unknown
 age in the audit store, outside active answers. This can defer legitimate
 newly discovered siblings until explicit remapping. The original eligible
 siblings and independent episodes remain available.
+
+### Publication while a dependency is withdrawn
+
+A derived job and its upstream job have different record IDs. A visibility
+check in a snapshot alone allows both transactions to commit. Use
+[SELECT FOR UPDATE](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause)
+on the source episode and, for derived sources, on the concrete namespace
+revision clock during the conditional publication. Withdrawal already
+advances that clock. A concurrent revision can cause a retry even for an
+unrelated change in the same namespace. Keep extraction outside the
+transaction and keep the bounded upstream check inside it. The embedded
+race fixture commits withdrawal after the worker update but before its commit.

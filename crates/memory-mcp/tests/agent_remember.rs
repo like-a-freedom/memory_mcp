@@ -9,6 +9,7 @@ enum AfterRead {
     Kill,
     Restrict,
     Withdraw,
+    WithdrawAncestor(surrealdb::Surreal<surrealdb::engine::local::Db>),
 }
 
 struct ControlledRead {
@@ -58,6 +59,37 @@ impl DbClient for ControlledRead {
         vars: Option<serde_json::Value>,
         namespace: &str,
     ) -> Result<serde_json::Value, memory_mcp::MemoryError> {
+        if let AfterRead::WithdrawAncestor(raw) = &self.action
+            && sql.starts_with("UPDATE type::record('event_projection_job', $job) SET mentions")
+        {
+            use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
+            // Execute the real worker update, then commit a withdrawal on the
+            // upstream source before the worker transaction can commit.
+            let tx = raw.clone().begin().await.expect("begin publish");
+            let mut rows = tx
+                .query(sql.to_owned())
+                .bind(vars.expect("publication inputs"))
+                .await
+                .expect("publication")
+                .check()
+                .expect("valid update");
+            let candidates: Vec<serde_json::Value> = rows.take(0).expect("changed job");
+            assert_eq!(candidates.len(), 1);
+            let store = EpisodeStoreClient::new(self.inner.clone(), namespace);
+            assert_eq!(
+                store
+                    .withdraw("src_parent", "withdraw upstream", &[])
+                    .await?,
+                RetractOutcome::Retracted
+            );
+            assert!(
+                tx.commit().await.is_err(),
+                "withdrawal must invalidate the publication snapshot"
+            );
+            return Err(memory_mcp::MemoryError::Transient(
+                "stale publication".into(),
+            ));
+        }
         let result = self.inner.query(sql, vars, namespace).await?;
         if sql.starts_with(self.target)
             && !self.first.swap(true, std::sync::atomic::Ordering::SeqCst)
@@ -73,6 +105,7 @@ impl DbClient for ControlledRead {
                         .expect("both lookups must complete");
                 }
                 AfterRead::Kill => signal_and_wait_for_kill().await,
+                AfterRead::WithdrawAncestor(_) => {}
                 AfterRead::Withdraw => {
                     use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
                     assert_eq!(
@@ -2294,4 +2327,45 @@ async fn source_worker_cannot_publish_after_withdrawal() {
         .await
         .expect("output");
     assert_eq!(output, json!([{"status":"withdrawn", "unpublished":true}]));
+}
+
+#[tokio::test]
+async fn source_worker_cannot_commit_across_an_ancestor_withdrawal() {
+    use surrealdb::{Surreal, engine::local::Mem};
+    let raw = Surreal::new::<Mem>(()).await.expect("open");
+    raw.use_ns("tenant").use_db("memory").await.expect("bind");
+    let db = Arc::new(SurrealDbClient::from_prebound_mem(
+        raw.clone(),
+        "tenant",
+        "warn",
+    ));
+    db.apply_migrations("tenant").await.expect("migrate");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store
+        .create_agent_observation(
+            "episode:parent",
+            "src_parent",
+            json!({
+                "episode_id":"episode:parent","source_type":"observation","source_id":"parent",
+                "content":"parent","t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]
+            }),
+        )
+        .await
+        .expect("parent");
+    db.query(
+        "CREATE agent_source_dependency SET source_id='src_first',target_source_id='src_parent'",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("basis");
+    tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        start_source_pass(db.clone(), AfterRead::WithdrawAncestor(raw)),
+    )
+    .await
+    .expect("bounded publish");
+    let result=db.query("SELECT mentions IS NONE AS unpublished FROM event_projection_job WHERE episode_id='episode:first'",None,"tenant").await.expect("state");
+    assert_eq!(result, json!([{"unpublished":true}]));
+    assert_eq!(db.query("SELECT VALUE withdrawal_reason FROM agent_source_identity WHERE public_id='src_parent'",None,"tenant").await.expect("withdrawn"),json!(["withdraw upstream"]));
 }

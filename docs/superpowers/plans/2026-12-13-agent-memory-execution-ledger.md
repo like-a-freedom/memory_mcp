@@ -28,6 +28,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. In an embedded transaction the worker update
+  succeeded and an ancestor withdrawal committed before the worker commit.
+  The stale commit initially succeeded. The publication now conflicts and
+  leaves mentions unpublished. The race, direct withdrawal, policy change
+  and process-kill recovery tests passed individually or with named filters.
+  Scoped Clippy passed. ADR-0089 records the clock conflict trade-off.
+
 - 2026-12-13, 07.2 domain checks complete. With one fixed knowledge
   revision the predecessor goes from Current to Historical at the exact
   successor start. An ordinary overlapping update marks both sides

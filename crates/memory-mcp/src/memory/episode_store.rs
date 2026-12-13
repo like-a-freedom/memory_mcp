@@ -153,11 +153,17 @@ impl EpisodeStoreClient {
         vars["content"] = Value::String(source.content);
         vars["owner"] = json!(owner);
         vars["spans"] = json!(mentions);
+        // Direct withdrawal updates this job. An upstream withdrawal only
+        // changes its own job and the namespace revision clock. Register the
+        // clock as a commit dependency for derived observations only.
         let rows = self.db.query(&format!(
             "UPDATE type::record('event_projection_job', $job) SET mentions = $spans, status = 'completed', completed_at = <string>time::now()
              WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > time::now()
              AND job_id = $job AND episode_id = $episode AND processing_version = $version AND event_id IS NONE
-             AND array::len((SELECT VALUE episode_id {} AND content = $content)) = 1 RETURN job_id", LOCAL_SOURCE.as_str()
+             AND array::len((SELECT VALUE episode_id {} AND content = $content FOR UPDATE)) = 1
+             AND (array::len((SELECT VALUE target_source_id FROM agent_source_dependency WHERE source_id = $public LIMIT 1)) = 0
+                  OR array::len((SELECT VALUE latest_revision FROM knowledge_revision_clock:active FOR UPDATE)) = 1)
+             RETURN job_id", LOCAL_SOURCE.as_str()
         ), Some(vars)).await?;
         if rows.as_array().is_some_and(|r| r.len() == 1) {
             Ok(())
