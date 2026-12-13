@@ -32,6 +32,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.1–2 partial. receipt_output failed because the candidate had no
+  outputSchema. Typed ordered receipts and the shared failure payload now generate
+  both mutation schemas. The named test, mixed observation contract and scoped Clippy
+  passed. Draft 2020-12 validation matched 7 remember and 4 retract output probes,
+  including missing fields, unknown status, warning, rejection and envelope refusal.
+
 - 2026-12-13, 03.3 and 11.1–2 partial. Both observation_contract and
   withdrawal_contract failed on missing minItems. After correction both passed,
   including ordered mixed outcomes and an unavailable target. Tools/list validated

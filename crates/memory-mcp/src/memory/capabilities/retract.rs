@@ -1,7 +1,8 @@
 //! Ordered, independently authorized withdrawals.
 use crate::error::MemoryError;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
 pub enum RetractOutcome {
     Retracted,
     AlreadyRetracted,

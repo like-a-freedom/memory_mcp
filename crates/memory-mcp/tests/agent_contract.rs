@@ -141,3 +141,29 @@ async fn withdrawal_contract() {
         json!({"results":[{"id":"src_absent","status":"unavailable"}]})
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn receipt_output() {
+    let mut client = Client::new().await;
+    let remember = client.tool("remember").await;
+    let retract = client.tool("retract").await;
+    assert_eq!(remember["outputSchema"]["type"], "object");
+    assert_eq!(retract["outputSchema"]["type"], "object");
+    let stored = client
+        .call("remember", json!({"items":[{"content":"Atlas"}]}))
+        .await;
+    let id = stored["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("assigned id");
+    let withdrawal = client
+        .call(
+            "retract",
+            json!({"ids":[id],"reason":"The probe was connected to staging."}),
+        )
+        .await;
+    assert_eq!(
+        withdrawal["structuredContent"],
+        json!({"results":[{"id":id,"status":"retracted"}]})
+    );
+}

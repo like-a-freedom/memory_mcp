@@ -95,3 +95,98 @@ mod tests {
         assert_eq!(json["session_id"], "s1");
     }
 }
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+#[schemars(extend("type"="object"))]
+pub(super) enum AgentOutput<T> {
+    Success(T),
+    Failure(AgentError),
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AgentError {
+    pub code: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    pub retryable: bool,
+}
+
+impl AgentError {
+    pub fn refusal(code: &str, message: &str, field: Option<&str>) -> rmcp::model::CallToolResult {
+        let error = Self {
+            code: code.into(),
+            message: message.into(),
+            field: field.map(str::to_owned),
+            retryable: false,
+        };
+        rmcp::model::CallToolResult::structured_error(serde_json::json!(
+            AgentOutput::<()>::Failure(error)
+        ))
+    }
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Receipts<T> {
+    pub results: Vec<T>,
+}
+
+impl<T: serde::Serialize> Receipts<T> {
+    pub fn response(self) -> rmcp::model::CallToolResult {
+        rmcp::model::CallToolResult::structured(serde_json::json!(AgentOutput::Success(self)))
+    }
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum WriteReceipt {
+    Stored {
+        index: usize,
+        id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        warning: Option<&'static str>,
+    },
+    Rejected {
+        index: usize,
+        error: AgentError,
+    },
+}
+
+impl WriteReceipt {
+    pub fn from_outcome(
+        (index, outcome): (usize, crate::memory::episode_store::AgentItemOutcome),
+    ) -> Self {
+        use crate::memory::episode_store::AgentItemOutcome;
+        match outcome {
+            AgentItemOutcome::Stored(id) => Self::Stored {
+                index,
+                id,
+                warning: None,
+            },
+            AgentItemOutcome::StoredWithWarning { source_id, warning } => Self::Stored {
+                index,
+                id: source_id,
+                warning: Some(warning),
+            },
+            AgentItemOutcome::Rejected(r) => Self::Rejected {
+                index,
+                error: AgentError {
+                    code: r.code,
+                    message: r.message,
+                    field: r.field,
+                    retryable: false,
+                },
+            },
+        }
+    }
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct WithdrawalReceipt {
+    pub id: String,
+    pub status: crate::memory::api::RetractOutcome,
+}

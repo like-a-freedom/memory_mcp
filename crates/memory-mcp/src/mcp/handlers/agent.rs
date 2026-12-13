@@ -1,20 +1,20 @@
 //! Candidate catalog. Selection is immutable for the life of the artifact.
 use super::{CallToolResult, ErrorData, MemoryMcp, Parameters, RecallParams};
 use crate::MemoryError;
+use crate::mcp::response::{AgentError, AgentOutput, Receipts, WithdrawalReceipt, WriteReceipt};
 use crate::memory::api::{
-    PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority, RetractOutcome,
-    remember_batch, retract,
+    PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority, remember_batch,
+    retract,
 };
-use crate::memory::episode_store::{AgentItemOutcome, EpisodeStoreClient};
+use crate::memory::episode_store::EpisodeStoreClient;
+use rmcp::handler::server::common::schema_for_output;
 use rmcp::{handler::server::common::schema_for_type, tool, tool_router};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::tools::params::{RetractParams, parse_remember};
 
 fn invalid(field: &str, message: &str) -> CallToolResult {
-    CallToolResult::structured_error(
-        json!({"code":"invalid_arguments","message":message,"field":field,"retryable":false}),
-    )
+    AgentError::refusal("invalid_arguments", message, Some(field))
 }
 
 impl MemoryMcp {
@@ -86,11 +86,10 @@ impl RetractAuthority for MemoryMcp {
 }
 
 fn failure(error: MemoryError) -> CallToolResult {
-    let (code, message, retryable) = match error {
+    let (code, message) = match error {
         MemoryError::Conflict(_) => (
             "idempotency_conflict",
             "Use the original request or a fresh key.",
-            false,
         ),
         MemoryError::Validation(ref v)
             if v == "cursor_invalidated" || v == "snapshot_invalidated" =>
@@ -98,23 +97,18 @@ fn failure(error: MemoryError) -> CallToolResult {
             (
                 v.as_str(),
                 "Repeat the original selection without the handle.",
-                false,
             )
         }
-        MemoryError::Validation(_) => (
-            "invalid_arguments",
-            "Check required fields and limits.",
-            false,
-        ),
-        MemoryError::Auth(_) => ("forbidden", "Operation unavailable.", false),
-        _ => ("unavailable", "Operation could not be confirmed.", false),
+        MemoryError::Validation(_) => ("invalid_arguments", "Check required fields and limits."),
+        MemoryError::Auth(_) => ("forbidden", "Operation unavailable."),
+        _ => ("unavailable", "Operation could not be confirmed."),
     };
-    CallToolResult::structured_error(json!({"code":code,"message":message,"retryable":retryable}))
+    AgentError::refusal(code, message, None)
 }
 
 #[tool_router(router=agent_router,vis="pub(super)")]
 impl MemoryMcp {
-    #[tool(description="Store a batch of observations. Use a stable idempotency_key for safe retries.",input_schema=schema_for_type::<RememberBatch>(),annotations(read_only_hint=false,destructive_hint=false,idempotent_hint=false))]
+    #[tool(description="Store a batch of observations. Use a stable idempotency_key for safe retries.",input_schema=schema_for_type::<RememberBatch>(),output_schema=schema_for_output::<AgentOutput<Receipts<WriteReceipt>>>(),annotations(read_only_hint=false,destructive_hint=false,idempotent_hint=false))]
     async fn remember(
         &self,
         Parameters(raw): Parameters<Value>,
@@ -134,21 +128,9 @@ impl MemoryMcp {
         let results = outcomes
             .into_iter()
             .enumerate()
-            .map(|(index, outcome)| match outcome {
-                AgentItemOutcome::Stored(id) => json!({"index":index,"status":"stored","id":id}),
-                AgentItemOutcome::StoredWithWarning { source_id, warning } => {
-                    json!({"index":index,"status":"stored","id":source_id,"warning":warning})
-                }
-                AgentItemOutcome::Rejected(r) => {
-                    let mut error = json!({"code":r.code,"message":r.message,"retryable":false});
-                    if let Some(field) = r.field {
-                        error["field"] = json!(field)
-                    }
-                    json!({"index":index,"status":"rejected","error":error})
-                }
-            })
-            .collect::<Vec<_>>();
-        Ok(CallToolResult::structured(json!({"results":results})))
+            .map(WriteReceipt::from_outcome)
+            .collect();
+        Ok(Receipts { results }.response())
     }
 
     #[tool(description="Read evidence using query, ids, or cursor alone. Reuse snapshot to pin a refined selection.",input_schema=schema_for_type::<RecallParams>(),annotations(read_only_hint=true,destructive_hint=false))]
@@ -170,7 +152,7 @@ impl MemoryMcp {
         Ok(result.map_or_else(failure, CallToolResult::structured))
     }
 
-    #[tool(description="Withdraw specific source or claim IDs with a reason. Preserves audit history.",input_schema=schema_for_type::<RetractParams>(),annotations(read_only_hint=false,destructive_hint=true,idempotent_hint=true))]
+    #[tool(description="Withdraw specific source or claim IDs with a reason. Preserves audit history.",input_schema=schema_for_type::<RetractParams>(),output_schema=schema_for_output::<AgentOutput<Receipts<WithdrawalReceipt>>>(),annotations(read_only_hint=false,destructive_hint=true,idempotent_hint=true))]
     async fn retract(
         &self,
         Parameters(raw): Parameters<Value>,
@@ -207,15 +189,8 @@ impl MemoryMcp {
             .ids
             .into_iter()
             .zip(outcomes)
-            .map(|(id, outcome)| {
-                let status = match outcome {
-                    RetractOutcome::Retracted => "retracted",
-                    RetractOutcome::AlreadyRetracted => "already_retracted",
-                    RetractOutcome::Unavailable => "unavailable",
-                };
-                json!({"id":id,"status":status})
-            })
-            .collect::<Vec<_>>();
-        Ok(CallToolResult::structured(json!({"results":results})))
+            .map(|(id, status)| WithdrawalReceipt { id, status })
+            .collect();
+        Ok(Receipts { results }.response())
     }
 }
