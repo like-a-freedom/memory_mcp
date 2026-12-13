@@ -65,6 +65,9 @@ const FORBIDDEN_MCP_TOOLS: &[&str] = &[
 /// operator-facing storage migration command. `import` is the explicit local
 /// operator source-import path; agent-facing MCP content remains literal.
 const EXPECTED_CLI_SUBCOMMANDS: &[&str] = &[
+    "remember",
+    "recall",
+    "retract",
     "serve",
     "reembed",
     "ingest",

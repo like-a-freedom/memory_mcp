@@ -33,6 +33,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 13.1–2 partial. Both operator file import and inbox
+  processing produced zero recall hits before the change. The shared write
+  now commits a public source identity alongside the episode revision.
+  imported_file_is_recallable_once_after_retry and inbox_revision_exposes_a_single_citable_source_without_another_job
+  passed with prepared chunk text and no second inbox projection job.
+  Focused HTTP episode/outbox atomicity, live CLI command list and scoped
+  Clippy passed. The CLI snapshot was missing the three JSON commands.
+
 - 2026-12-14, 13.1–2 partial. The CLI initially rejected remember. After
   dispatch was added, local recall failed because 074 was HTTP-only.
   Registered the unchanged expansion with the shared migration runner.

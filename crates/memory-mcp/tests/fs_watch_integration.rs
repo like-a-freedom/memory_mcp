@@ -923,3 +923,36 @@ async fn source_path_deleted_before_restart_does_not_block_recovery() {
     let outcome = process_first_claim(&service, &store).await;
     assert_eq!(outcome, ProcessOutcome::Processed);
 }
+
+#[tokio::test]
+async fn inbox_revision_exposes_a_single_citable_source_without_another_job() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallPages};
+    use memory_mcp::tools::params::RecallParams;
+
+    let (service, db, store) = make_pipeline().await;
+    let content = "Zephyr calibration scheduled.";
+    let record = make_record("fs:docs/spec.md", "docs/spec.md", content, Utc::now());
+    store.discover_prepared(&record).await.expect("discover");
+    assert_eq!(
+        process_first_claim(&service, &store).await,
+        ProcessOutcome::Processed
+    );
+    let request = RecallParams::parse(serde_json::json!({"query":"Zephyr calibration"})).unwrap();
+    let page = RecallPages::new((&service).into())
+        .recall("local", &PolicyTagVisibility::new(vec![]), request)
+        .await
+        .unwrap();
+    assert_eq!(page.read.selection.len(), 1);
+    let observation = page.read.selection[0].as_ref().expect("public source");
+    assert!(observation.source_id.starts_with("src_"));
+    assert_eq!(observation.content, content);
+    let jobs = db
+        .query(
+            "SELECT VALUE job_id FROM event_projection_job WHERE episode_id = $id",
+            Some(serde_json::json!({"id":record.expected_episode_id})),
+            "org",
+        )
+        .await
+        .unwrap();
+    assert_eq!(jobs, serde_json::json!([]));
+}

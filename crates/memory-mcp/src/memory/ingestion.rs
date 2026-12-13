@@ -214,12 +214,16 @@ impl IngestionService {
                     Err(error) => return Err(error),
                 }
             } else {
-                self.episode_store.create(&episode_id, content).await?;
+                self.episode_store
+                    .create_imported_source(&episode_id, content)
+                    .await?;
                 true
             };
             #[cfg(not(feature = "streamable-http"))]
             let wrote = {
-                self.episode_store.create(&episode_id, content).await?;
+                self.episode_store
+                    .create_imported_source(&episode_id, content)
+                    .await?;
                 true
             };
 

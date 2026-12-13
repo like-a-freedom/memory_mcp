@@ -978,6 +978,41 @@ impl EpisodeStoreClient {
             .ok_or_else(|| MemoryError::Storage("committed observation is missing".into()))
     }
 
+    /// Imports and watched files already have a stable episode identity.
+    /// Publish an opaque source in the same revision without queuing a second job.
+    pub(crate) async fn create_imported_source(
+        &self,
+        record_id: &str,
+        content: Value,
+    ) -> Result<(), MemoryError> {
+        self.commit_source(record_id, &new_source_id(), content, None)
+            .await
+    }
+
+    async fn commit_source(
+        &self,
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+        resource: Option<&str>,
+    ) -> Result<(), MemoryError> {
+        let (sql, variables, revision) =
+            Self::prepare_agent_observation(record_id, public_id, content)?;
+        if let Some(resource_id) = resource {
+            #[cfg(feature = "streamable-http")]
+            return self
+                .commit_episode_with_event(sql, variables, revision, resource_id)
+                .await;
+            #[cfg(not(feature = "streamable-http"))]
+            {
+                let _ = (resource_id, revision);
+                return Err(MemoryError::Unavailable("outbox unavailable".into()));
+            }
+        }
+        let script = crate::knowledge::revisions::revision_transaction_script(&sql, "");
+        self.db.transaction_query(&script, Some(variables)).await
+    }
+
     /// Commit an episode and its agent-facing source identity.
     pub async fn create_agent_observation(
         &self,
@@ -985,10 +1020,8 @@ impl EpisodeStoreClient {
         public_id: &str,
         content: Value,
     ) -> Result<Value, MemoryError> {
-        let (source_sql, variables, _) =
-            Self::prepare_agent_observation(record_id, public_id, content)?;
-        let script = crate::knowledge::revisions::revision_transaction_script(&source_sql, "");
-        self.db.transaction_query(&script, Some(variables)).await?;
+        self.commit_source(record_id, public_id, content, None)
+            .await?;
         self.read_committed_agent_observation(record_id, public_id)
             .await
     }
@@ -1385,9 +1418,7 @@ impl EpisodeStoreClient {
         content: Value,
         resource_id: &str,
     ) -> Result<Value, MemoryError> {
-        let (source_sql, variables, revision) =
-            Self::prepare_agent_observation(record_id, public_id, content)?;
-        self.commit_episode_with_event(source_sql, variables, revision, resource_id)
+        self.commit_source(record_id, public_id, content, Some(resource_id))
             .await?;
         self.read_committed_agent_observation(record_id, public_id)
             .await
@@ -1404,23 +1435,7 @@ impl EpisodeStoreClient {
         content: Value,
         resource_id: &str,
     ) -> Result<(), MemoryError> {
-        let Some((table, key)) = record_id.split_once(':') else {
-            return Err(MemoryError::Validation(
-                "episode record id must include a table prefix".into(),
-            ));
-        };
-        if table != "episode" || key.is_empty() {
-            return Err(MemoryError::Validation(
-                "episode record id has an invalid table prefix".into(),
-            ));
-        }
-        let (mutation_sql, variables, revision) = crate::knowledge::revisions::prepare_create(
-            record_id,
-            content,
-            crate::memory::queries::EPISODE_TEMPORAL_FIELDS,
-            crate::knowledge::revisions::KnowledgeRevisionKind::Episode,
-        )?;
-        self.commit_episode_with_event(mutation_sql, variables, revision, resource_id)
+        self.commit_source(record_id, &new_source_id(), content, Some(resource_id))
             .await
     }
 

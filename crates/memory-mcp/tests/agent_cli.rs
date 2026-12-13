@@ -8,6 +8,16 @@ use tempfile::TempDir;
 fn invoke(store: &TempDir, verb: &str, input: Value, file: bool, success: bool) -> Value {
     let request = store.path().join("input.json");
     std::fs::write(&request, input.to_string()).unwrap();
+    let mut command = local_command(store, verb);
+    if file {
+        command.arg("--file").arg(&request).stdin(Stdio::null());
+    } else {
+        command.stdin(std::fs::File::open(request).unwrap());
+    }
+    run(store, command, success)
+}
+
+fn local_command(store: &TempDir, verb: &str) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_memory_mcp"));
     command
         .env_clear()
@@ -19,11 +29,16 @@ fn invoke(store: &TempDir, verb: &str, input: Value, file: bool, success: bool) 
         .env("EMBEDDINGS_ENABLED", "false")
         .env("NER_EXTRACTOR", "regex")
         .arg(verb);
-    if file {
-        command.arg("--file").arg(&request).stdin(Stdio::null());
-    } else {
-        command.stdin(std::fs::File::open(request).unwrap());
-    }
+    command
+}
+
+fn run(store: &TempDir, mut command: Command, success: bool) -> Value {
+    let verb = command
+        .get_args()
+        .next()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
     let out = store.path().join("stdout");
     let err = store.path().join("stderr");
     let mut child = command
@@ -107,4 +122,41 @@ fn recall_continues_across_processes_only_in_the_original_store() {
     let denied = invoke(&other, "recall", request, false, false);
     assert_eq!(denied["code"], "cursor_invalidated");
     assert!(!denied.to_string().contains(cursor));
+}
+
+#[test]
+#[ignore = "candidate build"]
+fn imported_file_is_recallable_once_after_retry() {
+    let store = tempfile::tempdir().unwrap();
+    let content = "Zephyr calibration private-marker";
+    std::fs::write(store.path().join("note.txt"), content).unwrap();
+    let import = || {
+        let mut command = local_command(&store, "import");
+        command
+            .args(["file", "--root"])
+            .arg(store.path())
+            .args([
+                "--path",
+                "note.txt",
+                "--source-type",
+                "doc",
+                "--t-ref",
+                "2026-10-10T00:00:00Z",
+            ])
+            .stdin(Stdio::null());
+        run(&store, command, true)
+    };
+    let initial = import();
+    assert_eq!(initial["status"], "success");
+    assert_eq!(import()["result"], initial["result"]);
+    let page = invoke(
+        &store,
+        "recall",
+        json!({"query":"Zephyr calibration"}),
+        false,
+        true,
+    );
+    assert_eq!(page["items"].as_array().unwrap().len(), 1, "{page}");
+    assert_eq!(page["items"][0]["content"], format!("Chunk 1/1\n{content}"));
+    assert!(page["items"][0]["id"].as_str().unwrap().starts_with("src_"));
 }
