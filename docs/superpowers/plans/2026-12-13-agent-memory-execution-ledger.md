@@ -28,6 +28,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. Four red durable review cases exposed reads,
+  reopens, approvals and commits after withdrawal. All four passed with
+  cancellation and ordinary commit controls (six handler tests, scoped
+  library Clippy clean). Review checks all accepted items before writing.
+  This preflight alone does not serialize a concurrent withdrawal with
+  publication. Graph sessions and publication ordering remain open.
+
 - 2026-12-13, 07.3 partial. A live diff retained a withdrawn change and
   right_count of one. Rebuilding both snapshots under current visibility
   cleared text and counts in live and reopened sessions. Three focused

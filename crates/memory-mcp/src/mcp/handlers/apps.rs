@@ -255,6 +255,22 @@ impl MemoryMcp {
             )));
         }
 
+        if app == "ingestion_review" {
+            let bundle: crate::memory::lifecycle_types::IngestionReviewBundle =
+                serde::Deserialize::deserialize(&session.payload)
+                    .map_err(|_| resource_not_found(session_id))?;
+            crate::memory::ingestion_review::IngestionReviewDeps::from(self.service.as_ref())
+                .ensure_visible(
+                    bundle
+                        .source
+                        .draft_episode_id
+                        .as_deref()
+                        .into_iter()
+                        .chain(bundle.items.iter().map(|item| item.source_episode.as_str())),
+                )
+                .await
+                .map_err(|err| ToolFailure::from(err).error_data().clone())?;
+        }
         if app == "inspector" {
             let target = &session.payload["target"];
             let unavailable = || resource_not_found(session_id);

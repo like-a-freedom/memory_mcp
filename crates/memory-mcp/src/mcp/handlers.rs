@@ -3414,6 +3414,88 @@ mod tests {
         }
     }
 
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    async fn withdrawn_review() -> (MemoryMcp, String, String) {
+        use crate::memory::api::{RetractOutcome, WithdrawalStore};
+        let (mcp, session) = durable_ingestion_review_ready_to_close().await;
+        let payload = mcp
+            .read_app_resource_payload("ingestion_review", &session)
+            .await
+            .expect("visible");
+        let draft = payload["source"]["draft_episode_id"]
+            .as_str()
+            .expect("draft")
+            .to_owned();
+        let db = mcp.service.db_client_for_port();
+        db.query(
+            "CREATE agent_source_identity SET public_id='src_report',episode_id=$episode",
+            Some(serde_json::json!({"episode":draft})),
+            "org",
+        )
+        .await
+        .expect("map");
+        let store = crate::storage::EpisodeStoreClient::new(db, "org");
+        assert_eq!(
+            store
+                .withdraw("src_report", "retired", &[])
+                .await
+                .expect("withdraw"),
+            RetractOutcome::Retracted
+        );
+        (mcp, session, draft)
+    }
+
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    #[tokio::test]
+    async fn withdrawn_review_hides_resource() {
+        let (mcp, session, _) = withdrawn_review().await;
+        assert!(
+            mcp.read_app_resource_payload("ingestion_review", &session)
+                .await
+                .is_err()
+        );
+    }
+
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    #[tokio::test]
+    async fn withdrawn_review_rejects_reopen() {
+        let (mcp, _, draft) = withdrawn_review().await;
+        let params = serde_json::from_value(
+            serde_json::json!({"app":"ingestion_review","draft_episode_id":draft}),
+        )
+        .expect("params");
+        assert!(mcp.open_ingestion_review_app(&params).await.is_err());
+    }
+
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    #[tokio::test]
+    async fn withdrawn_review_rejects_commit() {
+        let (mcp, session, _) = withdrawn_review().await;
+        assert!(
+            mcp.app_command(Parameters(closing_command_input(&session, "commit_review")))
+                .await
+                .is_err()
+        );
+    }
+
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    #[tokio::test]
+    async fn withdrawn_review_rejects_status_change() {
+        let (mcp, session, draft) = withdrawn_review().await;
+        let mut input = closing_command_input(&session, "approve_items");
+        input.item_ids = vec![format!("draft:{draft}")];
+        assert!(mcp.app_command(Parameters(input)).await.is_err());
+    }
+
+    #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+    #[tokio::test]
+    async fn withdrawn_review_allows_cancel() {
+        let (mcp, session, _) = withdrawn_review().await;
+        mcp.app_command(Parameters(closing_command_input(&session, "cancel_review")))
+            .await
+            .expect("cancel");
+    }
+
     /// Regression: over the durable (HTTP SaaS) app-session path a closing
     /// command such as `commit_review` must report success, commit exactly one
     /// fact, and delete the session row. Previously the durable write-back

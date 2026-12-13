@@ -226,6 +226,10 @@ where
     let mut typed_items: Vec<IngestionReviewItem> =
         serde_json::from_value(Value::Array(items.clone()))
             .map_err(|error| internal(format!("invalid ingestion review items: {error}")))?;
+    crate::memory::ingestion_review::IngestionReviewDeps::from(ctx.service)
+        .ensure_visible(typed_items.iter().map(|item| item.source_episode.as_str()))
+        .await
+        .map_err(mcp_error)?;
     let summary = mutate(&mut typed_items)?;
     *items = serde_json::to_value(&typed_items)
         .map_err(|error| internal(format!("failed to encode ingestion review items: {error}")))?

@@ -20,6 +20,25 @@ use crate::memory::lifecycle_types::{
     PrepareIngestionReviewRequest,
 };
 
+impl IngestionReviewDeps {
+    pub(crate) async fn ensure_visible<'a>(
+        &self,
+        sources: impl Iterator<Item = &'a str>,
+    ) -> Result<(), MemoryError> {
+        let store = super::EpisodeContextStore::new(
+            self.extract.db_client.clone(),
+            self.extract.active_namespace.clone(),
+        );
+        let withheld = store
+            .withheld_sources(sources, &crate::models::AccessPayload::default())
+            .await?;
+        if !withheld.is_empty() {
+            return Err(MemoryError::NotFound("Review source unavailable".into()));
+        }
+        Ok(())
+    }
+}
+
 /// The ingestion-review command.
 ///
 /// It prepares a human review of a pending ingestion and commits the
@@ -76,6 +95,8 @@ pub async fn prepare_ingestion_review(
         }
     };
 
+    deps.ensure_visible(std::iter::once(episode_id.as_str()))
+        .await?;
     let episode_record = deps.extract.find_episode_record(&episode_id).await?;
     let episode = episode_record
         .as_ref()
@@ -114,11 +135,14 @@ pub async fn commit_ingestion_review(
     request: CommitIngestionReviewRequest,
 ) -> Result<CommitIngestionReviewOutcome, MemoryError> {
     let mut fact_ids = Vec::new();
-    for item in request
+    let accepted = request
         .items
         .iter()
-        .filter(|item| matches!(item.status.as_str(), "approved" | "edited"))
-    {
+        .filter(|item| matches!(item.status.as_str(), "approved" | "edited"));
+    // Check the whole selection before writing its first fact.
+    deps.ensure_visible(accepted.clone().map(|item| item.source_episode.as_str()))
+        .await?;
+    for item in accepted {
         let fact_id = deps
             .extract
             .fact_service
