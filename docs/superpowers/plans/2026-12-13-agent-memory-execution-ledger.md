@@ -26,6 +26,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.1 partial. A child process signalled a successful commit of
+  position zero on isolated SurrealKV and was killed and reaped without shutdown.
+  A new session recovered the first receipt by key, found position one unfinished
+  and completed it with exactly two revisions. This exercises the store directly.
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_remember -- recover_after_process_kill_at_item_zero changing_one_byte_in_a_later_item reserved_request_survives_surreal_kv_restart`
+  passed three cases. Batch-level quota, automatic resumption and worker failure
+  still need verification through the use case.
+
 - 2026-12-13, 04.4 complete for the storage boundary. In addition to
   `05150485`, `e66fe12b` and `87210107`, two single-case runs passed.
   `cargo gc test -p memory_mcp --locked --test agent_storage -- source_identity_and_revision_are_committed_with_original_source`

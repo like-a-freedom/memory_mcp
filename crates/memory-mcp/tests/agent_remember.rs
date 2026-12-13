@@ -478,24 +478,146 @@ async fn retry_keys_are_isolated_by_surreal_namespace() {
     assert_ne!(first, second);
 }
 
+async fn open_request_store(path: &std::path::Path) -> Arc<SurrealDbClient> {
+    let db = surrealdb::Surreal::new::<surrealdb::engine::local::SurrealKv>(
+        path.to_string_lossy().to_string(),
+    )
+    .await
+    .expect("open database");
+    db.use_ns("tenant")
+        .use_db("memory")
+        .await
+        .expect("bind database");
+    let db = Arc::new(SurrealDbClient::from_prebound(db, "tenant", "warn"));
+    db.apply_migrations("tenant").await.expect("migrate");
+    db
+}
+
+fn batch_payload() -> serde_json::Value {
+    json!({"items":[{"content":"original"},{"content":"next"}]})
+}
+
 #[tokio::test]
-async fn reserved_request_survives_surreal_kv_restart() {
-    async fn open(path: &std::path::Path) -> Arc<SurrealDbClient> {
-        let db = surrealdb::Surreal::new::<surrealdb::engine::local::SurrealKv>(
-            path.to_string_lossy().to_string(),
+async fn changing_one_byte_in_a_later_item_conflicts_with_the_reserved_batch() {
+    let store = store().await;
+    let payload = batch_payload();
+    store
+        .reserve_remember("owner", "retry", &payload)
+        .await
+        .expect("reserve");
+    let mut changed = payload;
+    changed["items"][1]["content"] = json!("Next");
+    let result = store.reserve_remember("owner", "retry", &changed).await;
+    assert!(matches!(result, Err(memory_mcp::MemoryError::Conflict(_))));
+}
+
+#[tokio::test]
+#[ignore = "spawned only by the process recovery test"]
+async fn commit_item_zero_child() {
+    let path = std::env::var_os("AGENT_REMEMBER_TEST_DIR").expect("isolated directory");
+    let db = open_request_store(std::path::Path::new(&path)).await;
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &batch_payload())
+        .await
+        .expect("reserve");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store
+        .create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:first",
+            "src_first",
+            json!({"episode_id":"episode:first", "source_type":"observation", "source_id":"first",
+        "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}),
         )
         .await
-        .expect("open database");
-        db.use_ns("tenant")
-            .use_db("memory")
+        .expect("commit item zero");
+    std::fs::write(
+        std::env::var_os("AGENT_REMEMBER_COMMIT_MARKER").expect("marker path"),
+        b"committed",
+    )
+    .expect("signal parent");
+    tokio::time::timeout(
+        std::time::Duration::from_secs(90),
+        std::future::pending::<()>(),
+    )
+    .await
+    .expect("parent must terminate the child after commit");
+}
+
+#[tokio::test]
+async fn recover_after_process_kill_at_item_zero() {
+    let dir = tempfile::tempdir().expect("isolated directory");
+    let marker = dir.path().join("committed");
+    let store_dir = dir.path().join("store");
+    let mut child = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args(["--ignored", "--exact", "commit_item_zero_child"])
+        .env("AGENT_REMEMBER_TEST_DIR", &store_dir)
+        .env("AGENT_REMEMBER_COMMIT_MARKER", &marker)
+        .spawn()
+        .expect("start writer");
+    let committed = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        while !marker.exists() {
+            if let Some(status) = child.try_wait().expect("poll writer") {
+                panic!("premature exit: {status}");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    child.kill().expect("kill writer");
+    child.wait().expect("reap writer");
+    committed.expect("item zero must commit before deadline");
+    let db = open_request_store(&store_dir).await;
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &batch_payload())
+        .await
+        .expect("resume");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    assert_eq!(
+        store
+            .read_agent_item_outcome(&request, 0)
             .await
-            .expect("bind database");
-        let db = Arc::new(SurrealDbClient::from_prebound(db, "tenant", "warn"));
-        db.apply_migrations("tenant").await.expect("migrate");
-        db
-    }
+            .expect("item zero"),
+        Some(memory_mcp::memory::episode_store::AgentItemOutcome::Stored(
+            "src_first".into()
+        ))
+    );
+    assert_eq!(
+        store
+            .read_agent_item_outcome(&request, 1)
+            .await
+            .expect("item one"),
+        None
+    );
+    store
+        .create_agent_observation_with_receipt(
+            &request,
+            1,
+            "episode:next",
+            "src_next",
+            json!({"episode_id":"episode:next", "source_type":"observation", "source_id":"next",
+        "content":"next", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}),
+        )
+        .await
+        .expect("finish remaining position");
+    assert_eq!(
+        db.query(
+            "SELECT VALUE revision FROM knowledge_revision ORDER BY revision",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("read revisions"),
+        json!([1, 2])
+    );
+    db.shutdown().await.expect("shutdown");
+}
+
+#[tokio::test]
+async fn reserved_request_survives_surreal_kv_restart() {
     let directory = tempfile::tempdir().expect("temporary database");
-    let db = open(directory.path()).await;
+    let db = open_request_store(directory.path()).await;
     let store = RequestStoreClient::new(db.clone(), "tenant");
     let payload = json!({"items": [{"content": "original"}, {"content": "invalid"}]});
     let first = store
@@ -527,7 +649,7 @@ async fn reserved_request_survives_surreal_kv_restart() {
     drop(store);
     db.shutdown().await.expect("shutdown");
     drop(db);
-    let reopened = open(directory.path()).await;
+    let reopened = open_request_store(directory.path()).await;
     let store = RequestStoreClient::new(reopened.clone(), "tenant");
     let replay = store
         .reserve_remember("owner", "retry", &payload)
