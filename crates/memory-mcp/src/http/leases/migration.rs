@@ -202,9 +202,10 @@ impl SurrealTenantMigrations {
         Ok(())
     }
 
-    pub(crate) async fn rehearse_binding(
+    pub(crate) async fn map_offline_binding(
         &self,
         binding: &crate::models::registry::NamespaceBinding,
+        baseline: &serde_json::Value,
     ) -> Result<String, MemoryError> {
         use crate::operations::api::preserved_digest;
         use crate::storage::{
@@ -212,13 +213,46 @@ impl SurrealTenantMigrations {
         };
         let ns = &binding.namespace;
         let db = self.engine.bind_namespace(ns, &binding.database).await?;
-        let before = db.inventory().await?;
-        self.apply_migrations_for_maintenance(ns, &binding.database, RecoveryAuthorization::None)
-            .await?;
-        migrations::verify_schema_readiness(&db, ns).await?;
+        let current = db.inventory().await?;
+        let invalid = || MemoryError::Unavailable("HTTP tenant checkpoint mismatch".into());
         let bound = BoundDbClient::new(db.clone(), ns);
+        let before = if current
+            .tables()
+            .any(|(name, _)| name == "agent_upgrade_journal")
+        {
+            let row = bound
+                .select_one("agent_upgrade_journal:primary")
+                .await?
+                .ok_or_else(invalid)?;
+            let original: crate::storage::client::Inventory =
+                serde_json::from_str(row["original"].as_str().ok_or_else(invalid)?)
+                    .map_err(|_| invalid())?;
+            if row["binding"] != *baseline
+                || original.digest() != baseline["inventory_sha256"]
+                || preserved_digest(&original, &original) != preserved_digest(&current, &original)
+            {
+                return Err(invalid());
+            }
+            original
+        } else {
+            if current.digest() != baseline["inventory_sha256"] {
+                return Err(invalid());
+            }
+            self.apply_migrations_for_maintenance(
+                ns,
+                &binding.database,
+                RecoveryAuthorization::None,
+            )
+            .await?;
+            let original = serde_json::to_string(&current).map_err(|_| invalid())?;
+            bound.transaction_query("DEFINE TABLE agent_upgrade_journal SCHEMALESS;
+                CREATE agent_upgrade_journal:primary SET binding=$binding, original=$original, phase='mapping';",
+                Some(serde_json::json!({"binding":baseline,"original":original}))).await?;
+            current
+        };
+        migrations::verify_schema_readiness(&db, ns).await?;
         let map = async || {
-            map_identity_pages(&bound, false).await?;
+            map_identity_pages(&bound, true).await?;
             bound.verify_identity_links().await?;
             db.inventory().await
         };
@@ -230,9 +264,6 @@ impl SurrealTenantMigrations {
                 "HTTP mapping changed protected records".into(),
             ));
         }
-        bound
-            .transaction_query("DELETE recall_handle", None)
-            .await?;
         Ok(mapped.finalized().digest())
     }
 

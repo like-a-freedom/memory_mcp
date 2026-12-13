@@ -226,7 +226,8 @@ pub(crate) fn copy_http_store(
     control: &SurrealTargetConfig,
     tenant: &SurrealTargetConfig,
     destination: &Path,
-) -> Result<(String, std::fs::File), MemoryError> {
+    resume: bool,
+) -> Result<(String, [u8; 32], std::fs::File), MemoryError> {
     let inventory = preflight_existing(control, tenant)?;
     let StorageTarget::Embedded(source) = classify_target(control)? else {
         return Err(MemoryError::ConfigInvalid(
@@ -238,8 +239,12 @@ pub(crate) fn copy_http_store(
             "HTTP copy requires a shared embedded store".into(),
         ));
     }
-    let (path, _, lock) = crate::operations::api::copy_offline_store(&source, destination)?;
-    Ok((format!("surrealkv://{path}"), lock))
+    let (path, digest, lock) = if resume {
+        crate::operations::api::open_offline_copy(&source, destination)?
+    } else {
+        crate::operations::api::copy_offline_store(&source, destination)?
+    };
+    Ok((format!("surrealkv://{path}"), digest, lock))
 }
 
 pub(crate) async fn inspect_bindings(
@@ -247,6 +252,7 @@ pub(crate) async fn inspect_bindings(
     engine: &super::registry::PrivilegedEngine,
     target: &SurrealTargetConfig,
     shared: bool,
+    resuming: bool,
 ) -> Result<CheckedInventory, MemoryError> {
     use super::registry::models::TenantStatus;
     use crate::storage::migrations;
@@ -254,7 +260,7 @@ pub(crate) async fn inspect_bindings(
     use sha2::{Digest, Sha256};
     use std::collections::BTreeSet;
 
-    store.check_offline_registry().await?;
+    store.check_offline_registry(resuming).await?;
     let grants = store.offline_grant_manifest().await?;
     let control = store
         .privileged_engine()
@@ -299,7 +305,9 @@ pub(crate) async fn inspect_bindings(
             engine.require_database(ns, db).await?;
             let client = engine.bind(&tenant).await?;
             let catalog = migrations::inspect_memory_catalog(&client, ns).await?;
-            catalog.require_online()?;
+            if !resuming {
+                catalog.require_online()?;
+            }
             if catalog.applied == 0 || catalog.pending > 0 {
                 return Err(MemoryError::Unavailable(
                     "missing or unfinished tenant ledger".into(),
@@ -341,7 +349,7 @@ pub(crate) async fn inspect_bindings(
     ));
     Ok(CheckedInventory {
         bindings,
-        report: json!({"grant_upgrade":grants,"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.digest(),"tenants":tenants}),
+        report: json!({"grant_upgrade":grants,"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.without_journal().digest(),"tenants":tenants}),
     })
 }
 

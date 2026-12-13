@@ -205,6 +205,20 @@ fn existing_copy(
     mut config: SurrealConfig,
     expected: &Inspection,
 ) -> Result<(SurrealConfig, [u8; 32], fs::File), MemoryError> {
+    let (path, digest, lock) = open_offline_copy(source, destination)?;
+    if hex::encode(digest) != expected.source_sha256 {
+        return Err(MemoryError::Unavailable(
+            "source changed since inspection".into(),
+        ));
+    }
+    config.data_dir = Some(path);
+    Ok((config, digest, lock))
+}
+
+pub(crate) fn open_offline_copy(
+    source: &Path,
+    destination: &Path,
+) -> Result<(String, [u8; 32], fs::File), MemoryError> {
     let invalid = || MemoryError::ConfigInvalid("invalid inspection report or binding".into());
     let source = existing_store(source)?;
     let destination = existing_store(destination)?;
@@ -213,13 +227,11 @@ fn existing_copy(
     }
     let _lock = lock_store(&source)?;
     let digest = tree_digest(&source, None).map_err(|_| invalid())?;
-    if hex::encode(digest) != expected.source_sha256 {
-        return Err(MemoryError::Unavailable(
-            "source changed since inspection".into(),
-        ));
-    }
-    config.data_dir = Some(destination.to_str().ok_or_else(invalid)?.to_owned());
-    Ok((config, digest, _lock))
+    Ok((
+        destination.to_str().ok_or_else(invalid)?.to_owned(),
+        digest,
+        _lock,
+    ))
 }
 
 // Ignore only engine maintenance bookkeeping and newly created identity

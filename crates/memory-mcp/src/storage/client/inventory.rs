@@ -26,6 +26,12 @@ impl Inventory {
         self
     }
 
+    #[cfg(feature = "streamable-http")]
+    pub(crate) fn without_journal(mut self) -> Self {
+        self.0.remove("agent_upgrade_journal");
+        self
+    }
+
     pub(crate) fn digest(&self) -> String {
         let mut hash = Sha256::new();
         hash.update(b"memory-inventory-cbor-v2");

@@ -422,7 +422,7 @@ async fn offline_http_target(url: String, extra: bool) -> HttpConfig {
             database: "memory".into(),
         },
         plan_version: 1,
-        schema_version: 1,
+        schema_version: memory_mcp::http::leases::migration::CURRENT_SCHEMA_VERSION,
         retry_stage: None,
         provisioning_lease: None,
         created_at: chrono::Utc::now(),
@@ -431,7 +431,11 @@ async fn offline_http_target(url: String, extra: bool) -> HttpConfig {
     store.write_tenant(&tenant).await.unwrap();
     let engine = composition.registry.tenant_engine().unwrap();
     let db = engine.bind(&tenant).await.unwrap();
-    db.apply_migrations_impl("tns_private").await.unwrap();
+    composition
+        .tenant_migrations
+        .apply_migrations("tns_private", "memory")
+        .await
+        .unwrap();
     if extra {
         let other = engine
             .bind_namespace("tns_private", "unregistered")
@@ -750,4 +754,104 @@ async fn dedicated_remote_conversion_fences_all_http_writers() {
         panic!("HTTP runtime accepted an interrupted conversion")
     };
     assert!(error.to_string().contains("offline conversion"), "{error}");
+}
+
+#[tokio::test]
+async fn http_conversion_resumes_after_failed_tenant_mapping() {
+    use memory_mcp::{http::registry::SurrealRegistryStore, storage::DbClient};
+    let dir = tempfile::tempdir().unwrap();
+    let mut cfg = offline_http_fixture(&dir, false).await;
+    let original = cfg.control_db.url.clone();
+    let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
+        .await
+        .unwrap();
+    let db = engine
+        .bind_namespace("tns_private", "memory")
+        .await
+        .unwrap();
+    db.query("CREATE episode:same SET episode_id='episode:same',source_type='document',source_id='old',content='private-marker', t_ingested=time::now(), scope='tns_private',visibility_scope='private',policy_tags=[];
+        DEFINE EVENT interrupt ON agent_source_identity WHEN true THEN { THROW 'interrupted'; };",None,"tns_private").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    drop(engine);
+    let path = dir.path().join("manifest.json");
+    let dest = dir.path().join("converted");
+    let run = |verb: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
+        cmd.env_clear()
+            .envs(binary_env(&original))
+            .args(["agent-upgrade", verb]);
+        if verb != "inspect" {
+            cmd.arg("--manifest")
+                .arg(&path)
+                .arg("--destination")
+                .arg(&dest);
+        }
+        collect_binary(
+            cmd.stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        )
+    };
+    let before = run("inspect");
+    assert!(before.status.success());
+    std::fs::write(&path, &before.stdout).unwrap();
+    assert!(!run("convert").status.success());
+    assert!(dest.is_dir());
+    cfg.control_db.url = format!("surrealkv://{}", dest.display());
+    let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
+        .await
+        .unwrap();
+    let db = engine
+        .bind_namespace("tns_private", "memory")
+        .await
+        .unwrap();
+    let control = engine.bind_namespace("control", "control").await.unwrap();
+    assert!(
+        control
+            .select_one("agent_upgrade_journal:http", "control")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    db.query(
+        "REMOVE EVENT interrupt ON agent_source_identity",
+        None,
+        "tns_private",
+    )
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    drop(control);
+    drop(engine);
+    let result = run("resume");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(!run("resume").status.success());
+    let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
+        .await
+        .unwrap();
+    let db = engine
+        .bind_namespace("tns_private", "memory")
+        .await
+        .unwrap();
+    assert_eq!(
+        db.query(
+            "SELECT VALUE public_id FROM agent_source_identity",
+            None,
+            "tns_private"
+        )
+        .await
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .len(),
+        1
+    );
+    db.shutdown().await.unwrap();
 }

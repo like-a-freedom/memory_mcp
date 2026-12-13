@@ -1062,8 +1062,8 @@ impl SurrealRegistryStore {
         rows.iter().map(decode_tenant).collect()
     }
 
-    pub(crate) async fn check_offline_registry(&self) -> Result<(), MemoryError> {
-        self.inspect_registry_catalog().await?;
+    pub(crate) async fn check_offline_registry(&self, resuming: bool) -> Result<(), MemoryError> {
+        self.inspect_registry_catalog(resuming).await?;
         let rows = self
             .handle()
             .query_json(
@@ -1080,9 +1080,9 @@ impl SurrealRegistryStore {
         Ok(())
     }
 
-    async fn inspect_registry_catalog(&self) -> Result<(), MemoryError> {
+    async fn inspect_registry_catalog(&self, resuming: bool) -> Result<(), MemoryError> {
         let tables = self.registry_tables().await?;
-        if tables.contains_key("agent_upgrade_journal") {
+        if tables.contains_key("agent_upgrade_journal") != resuming {
             return Err(MemoryError::Unavailable(
                 "unfinished offline conversion of HTTP storage".into(),
             ));
@@ -1132,7 +1132,7 @@ impl SurrealRegistryStore {
         intent: V4CatalogIntent,
         recovery: RecoveryAuthorization,
     ) -> Result<ServerCompatibility, MemoryError> {
-        self.inspect_registry_catalog().await?;
+        self.inspect_registry_catalog(false).await?;
         preflight_v4_catalog_with_recovery(
             self,
             DatabaseRole::Registry,
@@ -1239,7 +1239,7 @@ impl SurrealRegistryStore {
         recovery: RecoveryAuthorization,
         intent: V4CatalogIntent,
     ) -> Result<Vec<String>, MemoryError> {
-        self.inspect_registry_catalog().await?;
+        self.inspect_registry_catalog(false).await?;
         let mut verified = Vec::new();
         run_v4_catalog_maintenance_with_intent(
             self,

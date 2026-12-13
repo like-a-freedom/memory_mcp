@@ -249,3 +249,18 @@ maps public identities twice and retires handles. It rejects registry changes,
 including lifecycle changes, and checks each tenant digest after reopening.
 A failed rehearsal requires another fresh copy. The command refuses remote
 or split engines. It does not update the control schema or switch traffic.
+
+For the final **isolated** conversion choose a different, new destination
+and use `agent-upgrade convert` with the same inspection manifest.
+Rehearsal and conversion share the same implementation. The registry journal
+blocks normal HTTP startup until every tenant is reconciled. Tenant mapping
+pages commit with their own checkpoints. The registry records expected final
+digests before any tenant drops its journal, allowing recovery between tenants.
+
+After interruption during mapping or finalization, leave all writers stopped
+and run `agent-upgrade resume` with the identical source configuration,
+manifest and destination. Changed input, a mismatched catalog or an
+incomplete schema operation without a mapping checkpoint requires investigation
+and a fresh isolated copy. Never remove the fence manually. Keep the report
+from a successful run and run `agent-upgrade verify` against the converted
+configuration with that report before considering a switch.
