@@ -1062,25 +1062,7 @@ impl SurrealRegistryStore {
         rows.iter().map(decode_tenant).collect()
     }
 
-    pub(crate) async fn check_offline_registry(&self, resuming: bool) -> Result<(), MemoryError> {
-        self.inspect_registry_catalog(resuming).await?;
-        let rows = self
-            .handle()
-            .query_json(
-                "SELECT VALUE status FROM migration_ledger LIMIT $cap",
-                Some(json!({"cap":super::migrations::REGISTRY_MIGRATIONS.len()+1})),
-            )
-            .await
-            .map_err(|_| MemoryError::Unavailable("missing registry ledger".into()))?;
-        if rows.is_empty() || rows.iter().any(|status| status != "completed") {
-            return Err(MemoryError::Unavailable(
-                "unfinished registry ledger".into(),
-            ));
-        }
-        Ok(())
-    }
-
-    async fn inspect_registry_catalog(&self, resuming: bool) -> Result<(), MemoryError> {
+    async fn inspect_registry_catalog(&self, resuming: bool) -> Result<Vec<Value>, MemoryError> {
         let tables = self.registry_tables().await?;
         if tables.contains_key("script_migration") {
             return Err(MemoryError::Unavailable(
@@ -1093,7 +1075,7 @@ impl SurrealRegistryStore {
             ));
         }
         if !tables.contains_key("migration_ledger") {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let scripts = super::migrations::REGISTRY_MIGRATIONS;
         let rows = self.handle().query_json(
@@ -1108,7 +1090,7 @@ impl SurrealRegistryStore {
         if rows.len() > scripts.len() {
             return Err(unsupported());
         }
-        for row in rows {
+        for row in &rows {
             let script = scripts
                 .iter()
                 .find(|script| row["file_name"] == script.file_name)
@@ -1128,7 +1110,7 @@ impl SurrealRegistryStore {
                 )));
             }
         }
-        Ok(())
+        Ok(rows)
     }
 
     async fn preflight_v4_catalog_with_intent(
@@ -1458,16 +1440,39 @@ impl SurrealRegistryStore {
 
     /// Compute the only permitted credential delta for 060. No raw key,
     /// verifier or account identifier is included in the exported manifest.
-    pub(crate) async fn offline_grant_manifest(&self) -> Result<Value, MemoryError> {
+    pub(crate) async fn offline_grant_manifest(
+        &self,
+        resuming: bool,
+    ) -> Result<Value, MemoryError> {
         use sha2::{Digest, Sha256};
+        let ledger = self.inspect_registry_catalog(resuming).await?;
+        if ledger.is_empty() || ledger.iter().any(|row| row["status"] != "completed") {
+            return Err(MemoryError::Unavailable(
+                "unfinished registry ledger".into(),
+            ));
+        }
+        let applied = |name: &str| ledger.iter().any(|row| row["file_name"] == name);
+        let current_catalog = ledger.len() == super::migrations::REGISTRY_MIGRATIONS.len();
         let legacy = self.verify_grant_backfill_basis().await?;
-        let completed=self.handle().query_json(
-            "SELECT VALUE status FROM migration_ledger WHERE file_name='060_api_key_grants.surql' LIMIT 1",None
-        ).await?;
-        if legacy != completed.is_empty() {
+        if legacy == applied("060_api_key_grants.surql") {
             return Err(MemoryError::Unavailable(
                 "inconsistent grant migration state".into(),
             ));
+        }
+        let reset_sessions = !applied("061_oidc_auth_time_upgrade.surql");
+        let tables = self.registry_tables().await?;
+        if tables.contains_key("api_key_authority") != applied("062_api_key_authority.surql") {
+            return Err(MemoryError::Unavailable(
+                "inconsistent authority migration state".into(),
+            ));
+        }
+        if tables.contains_key("oidc_auth_time_upgrade") == reset_sessions {
+            return Err(MemoryError::Unavailable(
+                "inconsistent OIDC reset marker".into(),
+            ));
+        }
+        if !reset_sessions {
+            self.require_auth_reset_marker().await?;
         }
         let mut current = Sha256::new();
         let mut expected = Sha256::new();
@@ -1507,7 +1512,7 @@ impl SurrealRegistryStore {
             }
         }
         Ok(
-            json!({"policy":"060-read-write-v1","legacy":legacy,"current_sha256":hex::encode(current.finalize()),
+            json!({"policy":"060-063-credentials-v2","current_catalog":current_catalog,"reset_sessions":reset_sessions,"legacy":legacy,"current_sha256":hex::encode(current.finalize()),
             "expected_sha256":hex::encode(expected.finalize()),"withdrawal_reissue":reissue}),
         )
     }
@@ -1752,6 +1757,10 @@ impl SurrealRegistryStore {
             }
         }
         self.require_grant_upgrade_marker().await?;
+        self.require_auth_reset_marker().await
+    }
+
+    async fn require_auth_reset_marker(&self) -> Result<(), MemoryError> {
         let marker = self
             .handle()
             .query_json(

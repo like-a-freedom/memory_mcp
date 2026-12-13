@@ -543,7 +543,10 @@ async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withd
     let config = offline_http_target(url, false).await;
     let control = engine.bind_namespace("control", "control").await.unwrap();
     let sql="REMOVE FIELD grants ON api_key; REMOVE TABLE api_key_grant_upgrade;
-        DELETE migration_ledger WHERE file_name='060_api_key_grants.surql';
+        REMOVE TABLE oidc_auth_time_upgrade;
+        REMOVE TABLE api_key_authority;
+        DELETE migration_ledger WHERE file_name IN ['060_api_key_grants.surql','061_oidc_auth_time_upgrade.surql','062_api_key_authority.surql','063_api_key_withdrawal_policy.surql'];
+        CREATE control_plane_session:old SET id='old', cookie_hash='private-marker',account_id='account', browser_policy_epoch=1,auth_time=time::now(),idle_expiry=time::now()+30m, absolute_expiry=time::now()+1d;
         CREATE api_key:legacy SET id='legacy',account_id='account',name='private-marker',verifier='abcd',status='active',created_at=time::now(),version=7;
         CREATE api_key:expired SET id='expired',account_id='account',name='expired',verifier='abcd',status='active',created_at=d'2020-01-01T00:00:00Z',expires_at=d'2021-01-01T00:00:00Z',version=3;";
     control.query(sql, None, "control").await.unwrap();
@@ -579,6 +582,27 @@ async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withd
     assert!(verify("verify-grants"));
     control
         .query(
+            "UPDATE control_plane_session:old SET auth_time=time::now()",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    assert!(
+        !verify("verify-grants"),
+        "legacy session regained recent authentication"
+    );
+    control
+        .query(
+            "UPDATE control_plane_session:old SET auth_time=d'1970-01-01T00:00:00Z'",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    assert!(verify("verify-grants"));
+    control
+        .query(
             "CREATE api_key_authority:account SET revision=1, allow_retract=true",
             None,
             "control",
@@ -600,6 +624,16 @@ async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withd
         .await
         .unwrap();
     assert!(!verify("verify-grants"));
+    control
+        .query(
+            "UPDATE api_key:legacy SET grants=['memory:read','memory:write'];
+        DELETE migration_ledger WHERE file_name='063_api_key_withdrawal_policy.surql'",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    assert!(!verify("verify-grants"), "missing policy migration");
 }
 
 async fn fresh_remote_target() -> (String, memory_mcp::http::registry::PrivilegedEngine) {

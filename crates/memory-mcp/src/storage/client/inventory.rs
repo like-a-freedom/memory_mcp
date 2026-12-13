@@ -32,6 +32,17 @@ impl Inventory {
         self
     }
 
+    #[cfg(feature = "streamable-http")]
+    pub(crate) fn expect_credential_upgrade(&mut self, sessions: Option<[u8; 32]>) {
+        if let Some(expected) = sessions {
+            self.0.insert("control_plane_session".into(), expected);
+        }
+        // 062 creates an empty authority table, never an authorization.
+        self.0
+            .entry("api_key_authority".into())
+            .or_insert_with(|| Sha256::digest([]).into());
+    }
+
     pub(crate) fn digest(&self) -> String {
         self.digest_including(|_| true)
     }
@@ -52,6 +63,26 @@ impl Inventory {
 }
 
 impl SurrealDbClient {
+    #[cfg(feature = "streamable-http")]
+    pub(crate) async fn sessions_after_auth_reset(&self) -> Result<[u8; 32], MemoryError> {
+        self.inventory_table(
+            "control_plane_session",
+            "SELECT *, d'1970-01-01T00:00:00Z' AS auth_time FROM $range LIMIT $limit",
+        )
+        .await
+    }
+
+    async fn inventory_table(
+        &self,
+        name: &str,
+        query: &'static str,
+    ) -> Result<[u8; 32], MemoryError> {
+        match &self.engine {
+            DbEngine::Local(db) | DbEngine::Mem(db) => table_digest(db, name, query).await,
+            DbEngine::Remote(db) => table_digest(db, name, query).await,
+        }
+    }
+
     pub(crate) async fn inventory(&self) -> Result<Inventory, MemoryError> {
         let info = self
             .maintenance_query("INFO FOR DB", None)
@@ -65,17 +96,20 @@ impl SurrealDbClient {
             .collect::<Vec<_>>();
         let mut inventory = std::collections::BTreeMap::new();
         for name in names {
-            let digest = match &self.engine {
-                DbEngine::Local(db) | DbEngine::Mem(db) => table_digest(db, name).await?,
-                DbEngine::Remote(db) => table_digest(db, name).await?,
-            };
+            let digest = self
+                .inventory_table(name, "SELECT * FROM $range LIMIT $limit")
+                .await?;
             inventory.insert(name.clone(), digest);
         }
         Ok(Inventory(inventory))
     }
 }
 
-async fn table_digest(db: &Surreal<impl Connection>, table: &str) -> Result<[u8; 32], MemoryError> {
+async fn table_digest(
+    db: &Surreal<impl Connection>,
+    table: &str,
+    query: &'static str,
+) -> Result<[u8; 32], MemoryError> {
     let mut hash = Sha256::new();
     let mut start = Bound::Unbounded;
     const PAGE: usize = 64;
@@ -88,7 +122,7 @@ async fn table_digest(db: &Surreal<impl Connection>, table: &str) -> Result<[u8;
             })),
         );
         let mut response = db
-            .query("SELECT * FROM $range LIMIT $limit")
+            .query(query)
             .bind(("range", range))
             .bind(("limit", PAGE))
             .await

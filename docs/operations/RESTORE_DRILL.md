@@ -214,18 +214,25 @@ Use the protected baseline from the stopped source on the isolated HTTP restore.
 
 ```sh
 memory_mcp_http agent-upgrade verify --manifest /drill/http-before.json
-# After authorized control migration 060 on the restore
+# After authorized control migrations 060–063 on the restore
 memory_mcp_http agent-upgrade verify-grants --manifest /drill/http-before.json
 ```
 
 The first command requires an exact match and returns `verified=full_restore`.
 The second returns `verified=api_key_grants` only for the same control binding
 and the [ADR-0087 credential policy](../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
-Policy `060-read-write-v1` permits adding read and write to active, unexpired
+Policy `060-063-credentials-v2` permits adding read and write to active, unexpired
 pre-060 keys only. It pins the other credential fields, including owner,
 verifier, version, status and expiry. A registry already past 060 permits
 no credential changes. An expiry crossing the inspection window may cause
 a mismatch. Investigate and repeat from a fresh baseline with writers stopped.
+
+The target must have the complete current registry ledger. If migration
+061 was pending, the only allowed session change is its exact reset of
+`auth_time` to the Unix epoch. Already migrated sessions must be unchanged.
+Migration 062 may add an empty authority table. Migration 063 grants no
+account permission. Tenant reports and other protected registry records
+must match. Reinspect the original if the baseline predates this policy.
 
 For clients that need withdrawal, compare SHA-256 of the opaque key ID
 (UTF-8 without a newline) with `grant_upgrade.withdrawal_reissue` in the

@@ -344,8 +344,7 @@ pub(crate) async fn inspect_bindings(
     use sha2::{Digest, Sha256};
     use std::collections::BTreeSet;
 
-    store.check_offline_registry(resuming).await?;
-    let grants = store.offline_grant_manifest().await?;
+    let grants = store.offline_grant_manifest(resuming).await?;
     let control = store
         .privileged_engine()
         .bind_namespace(store.namespace(), store.database())
@@ -427,7 +426,14 @@ pub(crate) async fn inspect_bindings(
     let binding = hex::encode(Sha256::digest(
         json!([store.namespace(), store.database()]).to_string(),
     ));
-    let registry = control.inventory().await?.without_journal();
+    let mut registry = control.inventory().await?.without_journal();
+    let registry_digest = registry.digest();
+    let sessions = if grants["reset_sessions"] == true {
+        Some(control.sessions_after_auth_reset().await?)
+    } else {
+        None
+    };
+    registry.expect_credential_upgrade(sessions);
     // Check credentials separately. Never let a permitted key backfill
     // authorize a policy, tenant, account or membership change.
     let protected = registry.digest_including(|name| {
@@ -435,6 +441,7 @@ pub(crate) async fn inspect_bindings(
             name,
             "api_key"
                 | "api_key_grant_upgrade"
+                | "oidc_auth_time_upgrade"
                 | "migration_ledger"
                 | "memory_v4_maintenance_claim"
                 | "memory_v4_maintenance_provenance"
@@ -445,7 +452,7 @@ pub(crate) async fn inspect_bindings(
         report: json!({
             "grant_upgrade": grants,
             "registry_binding_sha256": binding,
-            "registry_sha256": registry.digest(),
+            "registry_sha256": registry_digest,
             "protected_registry_sha256": protected,
             "tenants": tenants,
         }),
@@ -462,6 +469,8 @@ pub(crate) fn verify_grant_transition(
         || before["protected_registry_sha256"] != after["protected_registry_sha256"]
         || before["tenants"] != after["tenants"]
         || baseline["policy"] != result["policy"]
+        || result["current_catalog"] != true
+        || result["reset_sessions"] != false
         || result["legacy"] != false
         || baseline["expected_sha256"] != result["current_sha256"]
     {
