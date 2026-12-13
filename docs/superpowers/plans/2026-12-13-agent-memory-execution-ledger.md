@@ -21,12 +21,19 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
-| 08–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 09 | Partial | 09.1–2 query clock bounds verified. Addressed reads, windows, hints and strict replay remain open. |
+| 08, 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 09.1–2 partial. A valid_at-only read missed both committed
+  facts when the ledger clock led request time. Resolve the omitted knowledge
+  bound from the committed head. Explicit known_at is capped at the captured
+  revision. Three agent_recall tests passed (leading clock, tied commits at
+  equivalent offset, empty prehistory) and scoped Clippy passed.
 
 - 2026-12-13, 07.3 local completion. The map initially retained a withdrawn
   hub. The new embedded test verifies degree, independent edges, stored

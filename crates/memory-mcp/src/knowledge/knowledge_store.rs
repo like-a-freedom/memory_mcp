@@ -109,26 +109,20 @@ impl KnowledgeStoreClient {
         &self,
         known_at: chrono::DateTime<chrono::Utc>,
     ) -> Result<i64, MemoryError> {
-        let rows = self
-            .db
-            .query_rows(
-                "SELECT revision FROM knowledge_revision WHERE recorded_at <= type::datetime($known_at) ORDER BY revision DESC LIMIT 1",
-                Some(json!({
-                    "known_at": crate::shared::temporal::normalize_dt(known_at),
-                })),
-            )
-            .await?;
-        if let Some(revision) = rows
-            .first()
-            .and_then(|row| row.get("revision"))
+        let head = self.latest_revision().await?;
+        let rows = self.db.query_rows(
+            "SELECT revision FROM knowledge_revision WHERE revision <= $head AND recorded_at <= type::datetime($known_at) ORDER BY revision DESC LIMIT 1",
+            Some(json!({
+                "head": head,
+                "known_at": crate::shared::temporal::normalize_dt(known_at),
+            })),
+        ).await?;
+        let Some(row) = rows.first() else {
+            return Ok(0);
+        };
+        row.get("revision")
             .and_then(Value::as_i64)
-        {
-            return Ok(revision);
-        }
-        // A valid zero-revision result is distinguishable from a missing
-        // migration only after confirming the clock record exists.
-        self.latest_revision().await?;
-        Ok(0)
+            .ok_or_else(|| MemoryError::Storage("invalid knowledge revision".into()))
     }
 
     /// Validates an exact revision and returns its commit timestamp. Revision

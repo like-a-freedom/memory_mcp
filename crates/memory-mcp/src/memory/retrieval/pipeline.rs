@@ -58,18 +58,20 @@ pub(super) async fn assemble_revision_bounded_context(
 
     let captured_now = crate::shared::temporal::now();
     let valid_at = temporal.valid_at.unwrap_or(captured_now);
-    let (known_at, known_revision) = match temporal.known_revision {
-        Some(revision) => {
-            let known_at = service
-                .knowledge_store()
-                .recorded_at_revision(revision, captured_now)
-                .await?;
-            (known_at, revision)
-        }
-        None => {
-            let known_at = temporal.known_at.unwrap_or(captured_now);
-            let revision = service.knowledge_store().revision_at(known_at).await?;
-            (known_at, revision)
+    let store = service.knowledge_store();
+    let (known_at, known_revision) = match (temporal.known_revision, temporal.known_at) {
+        (None, Some(at)) => (at, store.revision_at(at).await?),
+        (revision, _) => {
+            // An omitted knowledge bound means the committed head. The
+            // database's monotone commit clock may lead the caller's clock.
+            let revision = match revision {
+                Some(exact) => exact,
+                None => store.latest_revision().await?,
+            };
+            (
+                store.recorded_at_revision(revision, captured_now).await?,
+                revision,
+            )
         }
     };
 
