@@ -29,6 +29,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 09.1–2 partial. Both addressed and search reads returned
+  ingestion time even when the source committed later. Select the timestamp
+  attested by its episode creation revision on both paths. Preserve unknown
+  recording time without revision evidence. The two specific agent_recall
+  cases and scoped Clippy passed.
+
 - 2026-12-13, 09.1–2 partial. A valid_at-only read missed both committed
   facts when the ledger clock led request time. Resolve the omitted knowledge
   bound from the committed head. Explicit known_at is capped at the captured

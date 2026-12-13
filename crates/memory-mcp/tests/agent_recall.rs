@@ -87,3 +87,63 @@ async fn known_at_before_first_commit_returns_empty_snapshot() {
         0
     );
 }
+
+#[tokio::test]
+async fn source_recording_is_the_committed_time_on_both_paths() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, recall_observation, remember_observation, search_observations,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = tied_clock().await;
+    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+        .await
+        .expect("remember");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let access = PolicyTagVisibility::new(vec![]);
+    let addressed = recall_observation(&store, &access, &receipt.source_id)
+        .await
+        .expect("addressed")
+        .expect("visible");
+    let matches = search_observations(&store, &access, "Cobalt", 1)
+        .await
+        .expect("query");
+    let [hit] = matches.items.as_slice() else {
+        panic!("expected one source")
+    };
+    assert_eq!(hit.source_id, addressed.source_id);
+    assert_eq!(hit.recorded_at, addressed.recorded_at);
+    assert_eq!(
+        serde_json::json!(addressed.recorded_at),
+        "2099-01-01T00:00:00Z"
+    );
+    assert_eq!(addressed.observed_at, None);
+}
+
+#[tokio::test]
+async fn missing_creation_revision_does_not_invent_a_recording_time() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation, remember_observation};
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let receipt = remember_observation(&memory.service, "Legacy inventory", None)
+        .await
+        .expect("remember");
+    memory
+        .db_client
+        .query(
+            "UPDATE episode SET known_revision = NONE WHERE content = 'Legacy inventory'",
+            None,
+            "org",
+        )
+        .await
+        .expect("simulate unversioned record");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let observation = recall_observation(
+        &store,
+        &PolicyTagVisibility::new(vec![]),
+        &receipt.source_id,
+    )
+    .await
+    .expect("read")
+    .expect("visible");
+    assert_eq!(observation.recorded_at, None);
+}

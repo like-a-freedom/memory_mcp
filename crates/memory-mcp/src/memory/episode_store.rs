@@ -23,6 +23,17 @@ use crate::error::MemoryError;
 use crate::knowledge::queries::{BASIS_VISIBLE, basis_check};
 use crate::storage::{BoundDbClient, DbClient};
 
+// Ingestion may precede commit. Migration and processing times cannot
+// establish when the server first knew an unversioned observation.
+const RECORDING: &str = "(SELECT VALUE recorded_at FROM knowledge_revision
+    WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
+    AND affected_record_ids[0] = $parent.episode_id LIMIT 1)[0] AS recorded_at";
+
+fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, MemoryError> {
+    serde_json::from_value(row["recorded_at"].clone())
+        .map_err(|_| MemoryError::Storage("invalid observation recording time".into()))
+}
+
 const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 // Use the same selection for batch admission and the transaction's final check.
@@ -252,6 +263,7 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
             .and_then(crate::memory::record_parsing::episode_from_record)
             .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
         Ok(Some(ObservationCandidate {
+            recorded_at: recording(&record)?,
             episode,
             source_id: public_id.to_owned(),
             processing: None,
@@ -410,9 +422,22 @@ impl EpisodeStoreClient {
             .ok_or_else(|| {
                 MemoryError::Storage("source identity has invalid episode mapping".into())
             })?;
-        let source = self.select_episode(record_id).await?.ok_or_else(|| {
-            MemoryError::Storage("source identity points to a missing episode".into())
-        })?;
+        crate::storage::require_record_kind(record_id, "episode")?;
+        let key = record_id
+            .strip_prefix("episode:")
+            .ok_or_else(|| MemoryError::Storage("invalid episode mapping".into()))?;
+        let source = self
+            .db
+            .query_rows(
+                &format!("SELECT *, {RECORDING} FROM type::record('episode',$key)"),
+                Some(json!({"key":key})),
+            )
+            .await?
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                MemoryError::Storage("source identity points to a missing episode".into())
+            })?;
         if source["episode_id"] != record_id {
             return Err(MemoryError::Storage("episode identity mismatch".into()));
         }
@@ -440,7 +465,7 @@ impl EpisodeStoreClient {
         };
         let basis = BASIS_VISIBLE.as_str();
         let sql = format!(
-            "SELECT *, record::id(id) AS record_key, {score} AS score,
+            "SELECT *, {RECORDING}, record::id(id) AS record_key, {score} AS score,
                 (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_public_id
              FROM episode WHERE {predicate} AND {RAW_VISIBLE}
              AND ($unbound OR (name_origin ?? NULL) = $origin)
@@ -475,6 +500,7 @@ impl EpisodeStoreClient {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
             results.push(ObservationCandidate {
+                recorded_at: recording(row)?,
                 processing: None,
                 source_id: public_id.to_owned(),
                 episode,

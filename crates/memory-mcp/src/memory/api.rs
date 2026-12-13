@@ -150,6 +150,7 @@ pub struct ObservationSelection {
 
 /// A storage candidate is still subject to the current source-visibility policy.
 pub struct ObservationCandidate {
+    pub recorded_at: Option<DateTime<Utc>>,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub episode: crate::models::Episode,
@@ -238,7 +239,8 @@ pub struct RecalledObservation {
     pub source_id: String,
     pub content: String,
     pub observed_at: Option<DateTime<Utc>>,
-    pub recorded_at: DateTime<Utc>,
+    /// Absent when a legacy episode has no verifiable creation revision.
+    pub recorded_at: Option<DateTime<Utc>>,
 }
 
 impl RecalledObservation {
@@ -247,13 +249,14 @@ impl RecalledObservation {
             source_id,
             episode,
             processing,
+            recorded_at,
         } = candidate;
         Self {
             source_id,
             processing,
             content: episode.content,
             observed_at: episode.t_ref,
-            recorded_at: episode.t_ingested,
+            recorded_at,
         }
     }
 }
@@ -824,6 +827,7 @@ mod addressed_observation_tests {
             id: &str,
         ) -> Result<Option<ObservationCandidate>, MemoryError> {
             Ok(self.0.clone().map(|episode| ObservationCandidate {
+                recorded_at: None,
                 episode,
                 source_id: id.to_owned(),
                 processing: None,
@@ -876,6 +880,7 @@ mod addressed_observation_tests {
                 _: usize,
             ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 Ok(vec![ObservationCandidate {
+                    recorded_at: None,
                     processing: None,
                     source_id: "src_private".into(),
                     episode: source(),
