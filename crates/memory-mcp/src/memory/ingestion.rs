@@ -305,6 +305,12 @@ impl super::api::BatchWriter for IngestionService {
             }
             payload["name_origin"] = json!(origin);
         }
+        let lineage = authority.correction_lineage();
+        if command.items.iter().any(|item| item.corrects.is_some())
+            && let Some(lineage) = lineage
+        {
+            payload["correction_lineage"] = json!(lineage);
+        }
         let request = match &command.idempotency_key {
             Some(key) => self.requests.reserve_remember(owner, key, &payload).await?,
             None => {
@@ -331,7 +337,35 @@ impl super::api::BatchWriter for IngestionService {
             if index > 0 {
                 authority.authorize().await?;
             }
-            let observation = match item.validate(&visible) {
+            let mut validated = item.validate(&visible);
+            let start = validated.as_ref().ok().and_then(|v| v.valid_from);
+            let resolve = || async {
+                match (item.corrects.as_deref(), lineage, tags) {
+                    (Some(id), Some(lineage), Some(_)) => {
+                        self.episode_store
+                            .correction_target(id, lineage, &item.content, start, &request, index)
+                            .await
+                    }
+                    _ => Ok(None),
+                }
+            };
+            let unavailable = || super::episode_store::ItemRejection {
+                field: Some("corrects".into()),
+                code: "correction_unavailable".into(),
+                message:
+                    "Supply an accessible claim and an authorized correction of the same attribute."
+                        .into(),
+            };
+            let correction = if validated.is_ok() && item.corrects.is_some() {
+                let target = resolve().await?;
+                if target.is_none() {
+                    validated = Err(unavailable());
+                }
+                target
+            } else {
+                None
+            };
+            let observation = match validated {
                 Ok(observation) => observation,
                 Err(reason) => {
                     let outcome = self
@@ -365,7 +399,10 @@ impl super::api::BatchWriter for IngestionService {
                 record["identity_aliases"] = json!(identity.aliases);
                 record["identity_keys"] = json!(observation.identity_keys);
             }
-            if let Some(time) = observation.valid_from {
+            if let Some(target) = &correction {
+                record["source_lineage"] = json!(lineage);
+                record["valid_from_hint"] = json!(normalize_dt(target.start));
+            } else if let Some(time) = observation.valid_from {
                 record["valid_from_hint"] = json!(normalize_dt(time));
             }
             if let Some(time) = observation.observed_at {
@@ -383,15 +420,26 @@ impl super::api::BatchWriter for IngestionService {
                 },
             };
             #[cfg(feature = "streamable-http")]
-            if self.outbox_enabled {
+            let resource = self
+                .outbox_enabled
+                .then_some("ui://memory/apps/ingestion_review");
+            #[cfg(not(feature = "streamable-http"))]
+            let resource = None;
+            let result = self
+                .episode_store
+                .commit_agent_observation_with_receipt(input, resource, correction)
+                .await;
+            // Another correction may have won after admission. Only a fresh
+            // negative lookup makes this terminal. Keep storage failures retryable.
+            if result.is_err() && item.corrects.is_some() && resolve().await?.is_none() {
                 results.push(
                     self.episode_store
-                        .create_agent_item_with_event(input, "ui://memory/apps/ingestion_review")
+                        .reject_agent_observation(&request, index, unavailable())
                         .await?,
                 );
-                continue;
+            } else {
+                results.push(result?);
             }
-            results.push(self.episode_store.create_agent_item(input).await?);
         }
         Ok(results)
     }

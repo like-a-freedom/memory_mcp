@@ -301,3 +301,31 @@ The job write conflicts with overlapping publication. Both selection and
 publication must also require an active mapping. A private attempt ID lets the
 adapter distinguish the winning commit from an authorized retry after commit.
 Claim withdrawal needs a separate scope because unrelated spans can survive.
+
+## Addressed correction of a projected attribute
+
+For an explicit `corrects` request, resolve the public assertion in the bound
+tenant and require a verified integration lineage plus read access. Caller
+metadata cannot establish lineage. Start with one untagged, single-valued
+attribute projection and one explicit replacement of the same subject and
+dimension. Reject unresolved, multiple or changed targets, differing validity
+starts and unrelated sources without admitting the item. These conservative
+limits keep the operation from broadening the original audience or guessing a
+winning interpretation. Omission of the start inherits the target interval.
+
+Migration 072 adds the optional public replacement source ID to the claim.
+Use a [conditional update](https://surrealdb.com/docs/reference/query-language/statements/update)
+inside the source [transaction](https://surrealdb.com/docs/reference/query-language/statements/begin).
+The original knowledge projection closes at the replacement revision. World
+time and sibling claims stay intact. The replacement link distinguishes
+correction from fact-wide interval closure during historical reads. Preserve
+old records unchanged. Multiple projections, additional schemas and scoped
+authority without verified continuity still require separate evidence.
+
+At admission and replay check the fact and source as well as the claim.
+Use [SELECT FOR UPDATE](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause)
+on their concrete record IDs during the commit. This detects changes to
+the selected records, without protecting new matching rows. The revision
+clock serializes competing revisioned writes. A failed transaction with
+no receipt requires a fresh target lookup. Only loss of eligibility turns
+it into a terminal item rejection. Preserve the storage error otherwise.

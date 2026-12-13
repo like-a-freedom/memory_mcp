@@ -10,6 +10,8 @@ pub struct RememberItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub identity: Option<IdentityAssertion>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub corrects: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub based_on: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
@@ -124,6 +126,7 @@ impl From<&str> for RememberItem {
         Self {
             content: content.to_owned(),
             based_on: None,
+            corrects: None,
             identity: None,
             observed_at: None,
             interpretation: None,
@@ -148,6 +151,10 @@ pub trait RememberAuthority: Send + Sync {
     /// Optional stable integration context for attributing name assertions.
     /// This is server metadata and never grants access or selects storage.
     fn project_context(&self) -> Option<&str> {
+        None
+    }
+    /// Verified connector lineage. Never derive this from submitted metadata.
+    fn correction_lineage(&self) -> Option<&str> {
         None
     }
     /// None means no read grant. An empty set permits only untagged sources.

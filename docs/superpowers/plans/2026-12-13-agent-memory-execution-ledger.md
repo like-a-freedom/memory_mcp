@@ -28,6 +28,25 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.1–2 partial. The internal remember path now accepts a public
+  correction target on a single untagged, open-ended AttributeV1 projection
+  with verified integration lineage. Migration 072 links the replacement
+  source to the closed projection. Ten focused agent_retract scenarios cover
+  authorized replay, forged metadata, mismatched lineage, slot and time,
+  ambiguous projections, rollback and retry, concurrent replacements,
+  fact policy changes, replay masking and preservation on upgrade.
+  A fact-only restriction first allowed the correction. Rechecking the
+  fact on both paths fixed it. A losing writer initially surfaced a storage
+  error. It now rechecks eligibility before recording an item refusal.
+  The embedded correction_revision_preserves_sibling_and_preceding_snapshot
+  fixture checks both claim lookup paths with an open parent fact. The library
+  linker again warned about compact unwind size. HTTP 072 drift refusal and
+  ordinary outbox replay passed, as did scoped Clippy. No live authority binding,
+  public dispatch or end-to-end rendering of the replacement is established.
+  Keep 07 open for selective withdrawal, re-projection, additional source shapes,
+  current rendering and history checks through the agent interface.
+
+
 - 2026-12-13, 07.2 partial. Five failing reconciliation cases reproduced false
   conflicts at adjacent interval boundaries, reversed direction, negative and competing
   correction markers, and cross-interval correction. Twelve focused library cases passed

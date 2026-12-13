@@ -234,3 +234,388 @@ async fn withdrawn_source_cannot_be_a_new_basis() {
         matches!(results.as_slice(),[Rejected(reason)] if reason.field.as_deref()==Some("based_on"))
     );
 }
+
+mod common;
+
+async fn budget_claim() -> (Arc<SurrealDbClient>, MemoryService, String) {
+    let tm = common::TestMemory::new(false).await;
+    let service = common::exposing_claims(tm.service).expect("projection");
+    let db = tm.db_client;
+    common::ingest_lineage_episode(
+        &service,
+        &db,
+        "episode:budget",
+        "budget:revision1",
+        "fs:budget",
+        "subject: Atlas; dimension: budget; value: 20",
+        "2026-02-01T00:00:00Z".parse().expect("start"),
+    )
+    .await;
+    let ids = db
+        .query(
+            "SELECT VALUE public_id FROM agent_assertion_identity",
+            None,
+            "org",
+        )
+        .await
+        .expect("public claim");
+    assert_eq!(ids.as_array().expect("array").len(), 1);
+    (db, service, ids[0].as_str().expect("public id").to_owned())
+}
+
+struct Connector(&'static str);
+
+#[async_trait::async_trait]
+impl RememberAuthority for Connector {
+    fn owner(&self) -> &str {
+        "connector"
+    }
+    fn reference_tags(&self) -> Option<&[String]> {
+        Some(&[])
+    }
+    fn correction_lineage(&self) -> Option<&str> {
+        Some(self.0)
+    }
+    async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+        Ok(())
+    }
+}
+
+fn correction(claim: &str) -> RememberItem {
+    RememberItem {
+        corrects: Some(claim.into()),
+        source_ref: Some("fs:budget".into()),
+        origin: Some("user_statement".into()),
+        .."subject: Atlas; dimension: budget; value: 30".into()
+    }
+}
+
+#[tokio::test]
+async fn targeted_correction_cannot_borrow_authority_from_agent_metadata() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    let results = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![correction(&claim), correction("claim_foreign")],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(
+        matches!(results.as_slice(),[Rejected(a),Rejected(b)] if a==b && a.field.as_deref()==Some("corrects"))
+    );
+    assert_eq!(
+        db.query("SELECT VALUE episode_id FROM episode", None, "org")
+            .await
+            .expect("episodes"),
+        json!(["episode:budget"])
+    );
+}
+
+#[tokio::test]
+async fn targeted_correction_rejects_another_lineage() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    let results = remember_batch(
+        &service,
+        &Connector("fs:other"),
+        &RememberBatch {
+            items: vec![correction(&claim), correction("claim_foreign")],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(
+        matches!(results.as_slice(),[Rejected(a),Rejected(b)] if a==b && a.field.as_deref()==Some("corrects"))
+    );
+    assert_eq!(
+        db.query("SELECT VALUE episode_id FROM episode", None, "org")
+            .await
+            .expect("episodes"),
+        json!(["episode:budget"])
+    );
+}
+
+#[tokio::test]
+async fn targeted_correction_rejects_wrong_slot_dates_and_ambiguous_values() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    let results = remember_batch(
+        &service,
+        &Connector("fs:budget"),
+        &RememberBatch {
+            items: vec![
+                RememberItem {
+                    content: "subject: Atlas; dimension: location; value: Paris".into(),
+                    ..correction(&claim)
+                },
+                RememberItem {
+                    content: "subject: Orion; dimension: budget; value: 40".into(),
+                    ..correction(&claim)
+                },
+                RememberItem {
+                    valid_from: Some("2026-03-01T00:00:00Z".into()),
+                    ..correction(&claim)
+                },
+                RememberItem {
+                    content: "subject: Atlas; dimension: budget; value: 30; value: 50".into(),
+                    ..correction(&claim)
+                },
+            ],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(
+        matches!(results.as_slice(),[Rejected(a),Rejected(b),Rejected(c),Rejected(d)] if a==b && b==c && c==d && a.field.as_deref()==Some("corrects"))
+    );
+    assert_eq!(
+        db.query("SELECT VALUE episode_id FROM episode", None, "org")
+            .await
+            .expect("episodes"),
+        json!(["episode:budget"])
+    );
+}
+
+#[tokio::test]
+async fn targeted_correction_closes_knowledge_once_without_changing_world_time() {
+    let (db, service, claim) = budget_claim().await;
+    let command = RememberBatch {
+        items: vec![correction(&claim)],
+        idempotency_key: Some("fix".into()),
+    };
+    let results = remember_batch(&service, &Connector("fs:budget"), &command)
+        .await
+        .expect("batch");
+    let [Stored(id)] = results.as_slice() else {
+        panic!("expected correction {results:?}")
+    };
+    let state=db.query("SELECT corrected_by, closed_revision, known_revision, valid_from, valid_to IS NONE AS unbounded, t_invalid_ingested IS NOT NONE AS closed FROM claim",None,"org").await.expect("claim");
+    assert_eq!(state[0]["corrected_by"], id.as_str());
+    assert_eq!(state[0]["valid_from"], "2026-02-01T00:00:00Z");
+    assert_eq!(state[0]["unbounded"], true);
+    assert_eq!(state[0]["closed"], true);
+    assert!(
+        state[0]["closed_revision"].as_i64().unwrap()
+            > state[0]["known_revision"].as_i64().unwrap()
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE known_revision FROM episode WHERE source_type='observation'",
+            None,
+            "org"
+        )
+        .await
+        .expect("revision"),
+        json!([state[0]["closed_revision"]])
+    );
+    assert_eq!(
+        remember_batch(&service, &Connector("fs:budget"), &command)
+            .await
+            .expect("replay"),
+        results
+    );
+}
+
+#[tokio::test]
+async fn correction_rechecks_fact_policy_after_projection() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    db.query("UPDATE fact SET policy_tags = ['finance']", None, "org")
+        .await
+        .expect("restrict fact only");
+    let results = remember_batch(
+        &service,
+        &Connector("fs:budget"),
+        &RememberBatch {
+            items: vec![correction(&claim)],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(matches!(results.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects")));
+    assert_eq!(
+        db.query("SELECT VALUE episode_id FROM episode", None, "org")
+            .await
+            .expect("episodes"),
+        json!(["episode:budget"])
+    );
+}
+
+#[tokio::test]
+async fn correction_rollback_leaves_an_open_claim_and_no_receipt() {
+    let (db, service, claim) = budget_claim().await;
+    let command = RememberBatch {
+        items: vec![correction(&claim)],
+        idempotency_key: Some("retry".into()),
+    };
+    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1",None,"org").await.expect("inject job failure");
+    remember_batch(&service, &Connector("fs:budget"), &command)
+        .await
+        .expect_err("rollback");
+    assert_eq!(db.query("SELECT VALUE claim_id FROM claim WHERE closed_revision IS NOT NONE OR corrected_by IS NOT NONE OR t_invalid_ingested IS NOT NONE",None,"org").await.expect("closure"),json!([]));
+    assert_eq!(
+        db.query("SELECT VALUE episode_id FROM episode", None, "org")
+            .await
+            .expect("episodes"),
+        json!(["episode:budget"])
+    );
+    assert_eq!(
+        db.query("SELECT VALUE id FROM agent_request_item", None, "org")
+            .await
+            .expect("receipt"),
+        json!([])
+    );
+    db.query(
+        "DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int>",
+        None,
+        "org",
+    )
+    .await
+    .expect("restore");
+    assert!(matches!(
+        remember_batch(&service, &Connector("fs:budget"), &command)
+            .await
+            .expect("retry")
+            .as_slice(),
+        [Stored(_)]
+    ));
+}
+
+#[tokio::test]
+async fn correction_rejects_multiple_projections_without_choosing_one() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    db.query(
+        "CREATE agent_assertion_projection SET public_id = $id, claim_id = 'claim:unresolved'",
+        Some(json!({"id":claim})),
+        "org",
+    )
+    .await
+    .expect("second mapping");
+    let results = remember_batch(
+        &service,
+        &Connector("fs:budget"),
+        &RememberBatch {
+            items: vec![correction(&claim)],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(matches!(results.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects")));
+    assert_eq!(
+        db.query("SELECT VALUE episode_id FROM episode", None, "org")
+            .await
+            .expect("episodes"),
+        json!(["episode:budget"])
+    );
+}
+
+#[tokio::test]
+async fn correction_upgrade_preserves_a_projected_claim() {
+    let (db, _, _) = budget_claim().await;
+    db.query(
+        "REMOVE FIELD corrected_by ON claim; DELETE script_migration:⟨072_claim_correction_surql⟩",
+        None,
+        "org",
+    )
+    .await
+    .expect("prior schema");
+    let before = db
+        .query("SELECT * FROM claim", None, "org")
+        .await
+        .expect("old claims");
+    db.apply_migrations("org").await.expect("upgrade");
+    assert_eq!(
+        db.query("SELECT * FROM claim", None, "org")
+            .await
+            .expect("new claims"),
+        before
+    );
+}
+
+#[tokio::test]
+async fn competing_targeted_corrections_commit_one_replacement() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    let first = RememberBatch {
+        items: vec![correction(&claim)],
+        idempotency_key: Some("first".into()),
+    };
+    let second = RememberBatch {
+        items: vec![RememberItem {
+            content: "subject: Atlas; dimension: budget; value: 40".into(),
+            ..correction(&claim)
+        }],
+        idempotency_key: Some("second".into()),
+    };
+    let authority = Connector("fs:budget");
+    let (a, b) = tokio::join!(
+        remember_batch(&service, &authority, &first),
+        remember_batch(&service, &authority, &second)
+    );
+    let (a, b) = (a.expect("first"), b.expect("second"));
+    assert!(
+        matches!((a.as_slice(),b.as_slice()),([Stored(_)],[Rejected(e)])|([Rejected(e)],[Stored(_)]) if e.field.as_deref()==Some("corrects"))
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE source_type FROM episode WHERE source_type='observation'",
+            None,
+            "org"
+        )
+        .await
+        .expect("sources"),
+        json!(["observation"])
+    );
+    assert_eq!(
+        remember_batch(&service, &authority, &first)
+            .await
+            .expect("retry first"),
+        a
+    );
+    assert_eq!(
+        remember_batch(&service, &authority, &second)
+            .await
+            .expect("retry second"),
+        b
+    );
+}
+
+#[tokio::test]
+async fn correction_replay_cannot_disclose_a_restricted_receipt() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    let command = RememberBatch {
+        items: vec![correction(&claim)],
+        idempotency_key: Some("protected".into()),
+    };
+    let auth = Connector("fs:budget");
+    let stored = remember_batch(&service, &auth, &command)
+        .await
+        .expect("admit");
+    assert!(matches!(stored.as_slice(), [Stored(_)]));
+    db.query("UPDATE fact SET policy_tags = ['finance']", None, "org")
+        .await
+        .expect("restrict fact");
+    let replay = remember_batch(&service, &auth, &command)
+        .await
+        .expect("replay");
+    assert!(matches!(replay.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects")));
+    db.query("UPDATE fact SET policy_tags = []", None, "org")
+        .await
+        .expect("restore");
+    assert_eq!(
+        remember_batch(&service, &auth, &command)
+            .await
+            .expect("restored replay"),
+        stored
+    );
+}

@@ -58,6 +58,125 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
     ))
 }
 
+/// A single immutable projection identified by the public assertion and its
+/// verified original source. Only Knowledge constructs this mutation.
+pub(crate) struct CorrectionTarget {
+    vars: serde_json::Map<String, Value>,
+    pub(crate) start: chrono::DateTime<chrono::Utc>,
+}
+
+impl CorrectionTarget {
+    const LINKS: &str = "SELECT VALUE claim_id FROM agent_assertion_projection WHERE public_id = $__correction_id LIMIT 2";
+    const FACT: &str = "SELECT VALUE fact_id FROM type::record('fact', $__prior_fact_key)
+        WHERE fact_id = $__prior_fact AND source_episode = $__prior_episode
+        AND policy_tags = [] AND t_invalid IS NONE AND t_invalid_ingested IS NONE";
+    const SOURCE: &str = "SELECT VALUE content FROM type::record('episode', $__prior_episode_key) WHERE episode_id = $__prior_episode
+        AND source_lineage = $__lineage AND policy_tags = [] AND archived_at IS NONE
+        AND (status IS NONE OR status = 'active')
+        AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $__prior_episode
+                        AND withdrawal_revision IS NOT NONE LIMIT 1)) = 0";
+
+    pub(crate) async fn resolve(
+        db: &BoundDbClient,
+        public_id: &str,
+        lineage: &str,
+        content: &str,
+        start: Option<chrono::DateTime<chrono::Utc>>,
+        replay: Option<&str>,
+    ) -> Result<Option<Self>, MemoryError> {
+        if lineage.trim().is_empty() || !public_id.starts_with("claim_") {
+            return Ok(None);
+        }
+        let mut vars = serde_json::Map::new();
+        vars.insert("__correction_id".into(), Value::from(public_id));
+        vars.insert("__lineage".into(), Value::from(lineage));
+        let ids = db
+            .query(Self::LINKS, Some(Value::Object(vars.clone())))
+            .await?;
+        let Some([Value::String(id)]) = ids.as_array().map(Vec::as_slice) else {
+            return Ok(None);
+        };
+        let Some(key) = id.strip_prefix("claim:").filter(|k| !k.is_empty()) else {
+            return Ok(None);
+        };
+        vars.insert("__prior_key".into(), Value::from(key));
+        vars.insert("__prior_id".into(), Value::from(id.as_str()));
+        vars.insert("__prior_receipt".into(), serde_json::json!(replay));
+        let rows=db.query("SELECT *, (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $__correction_id LIMIT 1)[0] AS basis
+             FROM type::record('claim', $__prior_key)
+             WHERE claim_id = $__prior_id AND source_lineage = $__lineage AND policy_tags = [] AND known_revision IS NOT NONE
+             AND ((closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE)
+                 OR ($__prior_receipt IS NOT NULL AND corrected_by = $__prior_receipt))",Some(Value::Object(vars.clone()))).await?;
+        let Some(row) = rows.get(0) else {
+            return Ok(None);
+        };
+        let claim: Claim = serde_json::from_value(row.clone())
+            .map_err(|_| MemoryError::Storage("invalid correction target".into()))?;
+        if row["basis"] != stable_assertion_key(&claim)? || claim.namespace != db.namespace() {
+            return Ok(None);
+        }
+        let Some(valid_from) = claim.valid_from else {
+            return Ok(None);
+        };
+        if start.is_some_and(|t| t != valid_from) || claim.valid_to.is_some() {
+            return Ok(None);
+        }
+        let (Some(episode), Some(fact)) = (
+            claim.source_episode_id.as_ref().strip_prefix("episode:"),
+            claim.source_fact_id.as_ref().strip_prefix("fact:"),
+        ) else {
+            return Ok(None);
+        };
+        vars.insert("__prior_episode_key".into(), Value::from(episode));
+        vars.insert("__prior_fact_key".into(), Value::from(fact));
+        vars.insert(
+            "__prior_fact".into(),
+            serde_json::json!(claim.source_fact_id),
+        );
+        vars.insert(
+            "__prior_episode".into(),
+            serde_json::json!(claim.source_episode_id),
+        );
+        vars.insert("__prior_revision".into(), row["known_revision"].clone());
+        vars.insert("__prior_basis".into(), row["basis"].clone());
+        let originals = db
+            .query(
+                &format!("{} AND array::len(({})) = 1", Self::SOURCE, Self::FACT),
+                Some(Value::Object(vars.clone())),
+            )
+            .await?;
+        let Some(original) = originals.get(0).and_then(Value::as_str) else {
+            return Ok(None);
+        };
+        if !super::api::matches_correction_slot(&claim, original, content) {
+            return Ok(None);
+        }
+        vars.insert("__prior_text".into(), Value::from(original));
+        Ok(Some(Self {
+            vars,
+            start: valid_from,
+        }))
+    }
+
+    pub(crate) fn bind(
+        self,
+        bindings: &mut serde_json::Map<String, Value>,
+        revision: &mut super::revisions::KnowledgeRevisionMetadata,
+    ) -> String {
+        bindings.extend(self.vars);
+        revision.affected_record_ids_sql = "[$__knowledge_revision_record_id, $__prior_id]".into();
+        format!("LET $__links = ({}); LET $__originals = ({} FOR UPDATE); LET $__facts = ({} FOR UPDATE);
+             IF $__facts != [$__prior_fact] OR $__links != [$__prior_id] OR $__originals != [$__prior_text]
+                OR (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $__correction_id LIMIT 1) != [$__prior_basis]
+                {{ THROW 'correction target unavailable'; }};
+             LET $__corrected = UPDATE type::record('claim', $__prior_key)
+               SET corrected_by = $__agent_public_id, closed_revision = $__knowledge_revision, t_invalid_ingested = $__recorded_at
+               WHERE claim_id = $__prior_id AND known_revision = $__prior_revision AND source_episode_id = $__prior_episode
+                 AND source_lineage = $__lineage AND policy_tags = [] AND closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE RETURN claim_id;
+             IF array::len($__corrected) != 1 {{ THROW 'correction target unavailable'; }};",Self::LINKS,Self::SOURCE,Self::FACT)
+    }
+}
+
 /// True when the error reports a duplicate deterministic record ID. A claim
 /// replay still verifies the stored assertion before treating it as identical.
 fn is_already_exists_error(err: &MemoryError) -> bool {
@@ -444,9 +563,9 @@ impl SurrealClaimStore {
 
     fn candidate_query_sql(after_claim_id: bool) -> &'static str {
         if after_claim_id {
-            "SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE)) AND claim_id > $after ORDER BY claim_id LIMIT $limit"
+            "SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND corrected_by IS NONE AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE)) AND claim_id > $after ORDER BY claim_id LIMIT $limit"
         } else {
-            "SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE)) ORDER BY claim_id LIMIT $limit"
+            "SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND corrected_by IS NONE AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE)) ORDER BY claim_id LIMIT $limit"
         }
     }
 
@@ -465,7 +584,7 @@ impl SurrealClaimStore {
             format!(
                 "known_revision IS NOT NONE AND known_revision <= $known_revision \
                  AND (closed_revision IS NONE OR closed_revision > $known_revision \
-                      OR source_fact_id IN ({REVISION_VISIBLE_FACT_IDS}))"
+                      OR (corrected_by IS NONE AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
             )
         } else {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
@@ -513,7 +632,7 @@ impl SurrealClaimStore {
             format!(
                 "known_revision IS NOT NONE AND known_revision <= $known_revision \
                  AND (closed_revision IS NONE OR closed_revision > $known_revision \
-                      OR source_fact_id IN ({REVISION_VISIBLE_FACT_IDS}))"
+                      OR (corrected_by IS NONE AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
             )
         } else {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
@@ -809,7 +928,7 @@ impl ClaimStore for SurrealClaimStore {
         q: ClaimsForFactsQuery<'_>,
     ) -> Result<Vec<Claim>, MemoryError> {
         let fact_ids: Vec<&str> = q.fact_ids.iter().map(|f| f.as_ref()).collect();
-        let sql = "SELECT * FROM claim WHERE source_fact_id IN $fact_ids";
+        let sql = "SELECT * FROM claim WHERE source_fact_id IN $fact_ids AND corrected_by IS NONE";
         let vars = serde_json::json!({"fact_ids": fact_ids});
         let result = self.db.query(sql, Some(vars)).await?;
         let records = Self::deserialize_vec(result);
@@ -2571,6 +2690,58 @@ mod tests {
             relations.is_empty(),
             "a fact id the query does not drive must not produce a phantom entry"
         );
+    }
+
+    // Embedded integration fixture. A still-open fact cannot resurrect its
+    // corrected claim through the revision fallback used for succession.
+    #[tokio::test]
+    async fn correction_revision_preserves_sibling_and_preceding_snapshot() {
+        let store = embedded_claim_store().await;
+        let when = chrono::DateTime::UNIX_EPOCH;
+        seed_fact(
+            &store,
+            &test_fact(
+                "fact:report",
+                "episode:report",
+                "budget and location",
+                when,
+                &[],
+            ),
+        )
+        .await;
+        seed_claims(
+            &store,
+            vec![
+                fact_claim("budget", "fact:report", "episode:report"),
+                fact_claim("location", "fact:report", "episode:report"),
+            ],
+        )
+        .await;
+        store.db.query("UPDATE fact:report SET known_revision=1;
+            UPDATE claim:budget SET corrected_by='src_fix', closed_revision=3, t_invalid_ingested=time::now()",None).await.expect("correction boundary");
+        let facts = [FactId::from("fact:report")];
+        let cutoff = normalize_dt(when);
+        let before = store
+            .claims_by_facts_at(&facts, &cutoff, Some(2), 10)
+            .await
+            .expect("preceding snapshot");
+        assert_eq!(before.len(), 2);
+        let after = store
+            .claims_by_facts_at(&facts, &cutoff, Some(3), 10)
+            .await
+            .expect("corrected snapshot");
+        assert_eq!(
+            after
+                .iter()
+                .map(|c| c.claim_id.as_ref())
+                .collect::<Vec<_>>(),
+            ["claim:location"]
+        );
+        let addressed = store
+            .claims_by_ids_at(&["claim:budget".into()], &cutoff, Some(3), 1)
+            .await
+            .expect("addressed lookup");
+        assert!(addressed.is_empty());
     }
 
     #[tokio::test]

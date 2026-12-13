@@ -16,6 +16,40 @@ use serde_json::Value;
 use crate::error::MemoryError;
 use crate::knowledge::entity_extraction::EntityExtractor;
 
+/// An explicit target supplies corrective intent, never the subject or dimension.
+/// Reuse the same structured evidence grammar as the attribute projector.
+pub(super) fn matches_correction_slot(
+    claim: &crate::models::claim::Claim,
+    original: &str,
+    replacement: &str,
+) -> bool {
+    use super::claims_policy::structural::explicit_schema_fields;
+    use crate::models::claim::{ClaimCardinality, ClaimSchemaFamily, ClaimValue, NormalizedText};
+    let old = explicit_schema_fields(original);
+    let new = explicit_schema_fields(replacement);
+    let field = |key: &str| old.get(key).map(|s| NormalizedText::new(s));
+    let updated = |key: &str| new.get(key).map(|s| NormalizedText::new(s));
+    claim.schema_family == ClaimSchemaFamily::Attribute
+        && claim.schema_version == 1
+        && claim.cardinality == ClaimCardinality::SingleValued
+        && claim.qualifiers.is_empty()
+        && old.len() == 3
+        && new.len() == 3
+        && field("subject").is_some()
+        && field("subject") == updated("subject")
+        && field("dimension") == updated("dimension")
+        && field("dimension").is_some_and(|d| {
+            claim
+                .comparison_key
+                .components
+                .get("dimension")
+                .is_some_and(|v| v == d.as_str())
+        })
+        && field("value").map(ClaimValue::Text) == Some(claim.value.clone())
+        && updated("value").is_some()
+        && field("value") != updated("value")
+}
+
 /// Refuses extraction inputs that exceed the selected extractor's whole-input limit.
 pub fn validate_entity_extraction_input(
     extractor: &(impl EntityExtractor + ?Sized),

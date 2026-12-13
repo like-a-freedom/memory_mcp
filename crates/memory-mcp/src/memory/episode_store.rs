@@ -694,7 +694,7 @@ impl EpisodeStoreClient {
         &self,
         input: AgentItemInput<'_>,
     ) -> Result<AgentItemOutcome, MemoryError> {
-        self.commit_agent_observation_with_receipt(input, None)
+        self.commit_agent_observation_with_receipt(input, None, None)
             .await
     }
 
@@ -733,14 +733,36 @@ impl EpisodeStoreClient {
         input: AgentItemInput<'_>,
         resource_id: &str,
     ) -> Result<AgentItemOutcome, MemoryError> {
-        self.commit_agent_observation_with_receipt(input, Some(resource_id))
+        self.commit_agent_observation_with_receipt(input, Some(resource_id), None)
             .await
     }
 
-    async fn commit_agent_observation_with_receipt(
+    pub(super) async fn correction_target(
+        &self,
+        id: &str,
+        lineage: &str,
+        content: &str,
+        start: Option<chrono::DateTime<chrono::Utc>>,
+        request: &str,
+        index: usize,
+    ) -> Result<Option<crate::knowledge::claims::CorrectionTarget>, MemoryError> {
+        let receipt = self.read_agent_item_outcome(request, index).await?;
+        let replay = match &receipt {
+            Some(AgentItemOutcome::Stored(source)) => Some(source.as_str()),
+            Some(AgentItemOutcome::Rejected(_)) => return Ok(None),
+            None => None,
+        };
+        crate::knowledge::claims::CorrectionTarget::resolve(
+            &self.db, id, lineage, content, start, replay,
+        )
+        .await
+    }
+
+    pub(super) async fn commit_agent_observation_with_receipt(
         &self,
         input: AgentItemInput<'_>,
         resource_id: Option<&str>,
+        correction: Option<crate::knowledge::claims::CorrectionTarget>,
     ) -> Result<AgentItemOutcome, MemoryError> {
         let AgentItemInput {
             request_id,
@@ -758,7 +780,7 @@ impl EpisodeStoreClient {
         {
             return Ok(outcome);
         }
-        let (source_sql, mut variables, revision) =
+        let (source_sql, mut variables, mut revision) =
             Self::prepare_agent_observation(record_id, public_id, content)?;
         let bindings = variables.as_object_mut().ok_or_else(|| {
             MemoryError::Storage("episode mutation bindings must be an object".into())
@@ -798,6 +820,9 @@ impl EpisodeStoreClient {
                 "pending"
             }),
         );
+        let correction_sql = correction
+            .map(|target| target.bind(bindings, &mut revision))
+            .unwrap_or_default();
         let mutation = format!(
             "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
@@ -807,7 +832,7 @@ impl EpisodeStoreClient {
                  LET $__visible = {VISIBLE_REFERENCES}; \
                  IF array::len($__visible) != array::len($__agent_source_refs) {{ THROW 'referenced source is unavailable'; }}; \
              }}; \
-             {source_sql}; \
+             {source_sql}; {correction_sql} \
              FOR $__ref IN $__agent_source_refs {{ CREATE agent_source_dependency SET source_id = $__agent_public_id, target_source_id = $__ref; }}; \
              CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id; \
              CREATE type::record('event_projection_job', $__agent_job_id) SET job_id = $__agent_job_id, episode_id = $__agent_episode_id, processing_version = $__agent_job_version, status = $__agent_job_status, attempts = 0, max_attempts = $__agent_job_max_attempts, origin_kind = 'unknown', created_at = $__agent_job_created_at"
@@ -817,13 +842,21 @@ impl EpisodeStoreClient {
             self.commit_episode_with_event(mutation, variables, revision, resource_id)
                 .await
         } else {
-            let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
+            let script = crate::knowledge::revisions::revision_transaction_script_with_affected_ids(
+                &mutation,
+                "",
+                &revision.affected_record_ids_sql,
+            );
             self.db.transaction_query(&script, Some(variables)).await
         };
         #[cfg(not(feature = "streamable-http"))]
         let write = {
-            let _ = (resource_id, revision);
-            let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
+            let _ = resource_id;
+            let script = crate::knowledge::revisions::revision_transaction_script_with_affected_ids(
+                &mutation,
+                "",
+                &revision.affected_record_ids_sql,
+            );
             self.db.transaction_query(&script, Some(variables)).await
         };
         match self

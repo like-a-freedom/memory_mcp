@@ -226,6 +226,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "071_source_withdrawal.surql",
             sql: include_str!("../../migrations/071_source_withdrawal.surql"),
         },
+        MigrationScript {
+            file_name: "072_claim_correction.surql",
+            sql: include_str!("../../migrations/072_claim_correction.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -280,6 +284,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "069_agent_identity_bindings.surql"
                 | "070_observation_name_origin.surql"
                 | "071_source_withdrawal.surql"
+                | "072_claim_correction.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -854,6 +859,7 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "claim" => &[("corrected_by", "option<string>")],
         "agent_source_dependency" => &[("source_id", "string"), ("target_source_id", "string")],
         "event_projection_job" => &[
             ("lease_owner", "option<string>"),
@@ -1559,6 +1565,7 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
             "updated_at",
         ],
         "claim" => &[
+            "corrected_by",
             "claim_id",
             "namespace",
             "source_fact_id",

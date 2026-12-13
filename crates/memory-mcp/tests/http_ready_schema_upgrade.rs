@@ -850,3 +850,25 @@ async fn withdrawal_upgrade_preserves_the_active_source_mapping() {
         serde_json::json!(["applied"])
     );
 }
+
+#[tokio::test]
+async fn http_correction_catalog_drift_blocks_admission() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query(
+        "UPDATE script_migration:⟨072_claim_correction_surql⟩ SET checksum='foreign'",
+        None,
+        namespace,
+    )
+    .await
+    .expect("drift");
+    let error = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .err()
+        .expect("drift must block admission")
+        .to_string();
+    assert!(
+        error.contains("072_claim_correction.surql") && error.contains("modified"),
+        "{error}"
+    );
+}
