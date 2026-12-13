@@ -195,7 +195,7 @@ impl KnowledgeStoreClient {
         Ok((rows, truncated))
     }
 
-    async fn latest_revision(&self) -> Result<i64, MemoryError> {
+    pub(crate) async fn latest_revision(&self) -> Result<i64, MemoryError> {
         let rows = self
             .db
             .query_rows(

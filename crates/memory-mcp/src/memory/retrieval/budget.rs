@@ -835,6 +835,10 @@ pub(super) async fn collect_episode_fallback_items(
     }
     let reranker_available = service.embedding_provider.reranking_signature().is_some();
     let mut episodes = filtering::filter_episodes_by_constraints(episode_records, params.access);
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut episodes, params.access, |episode| &episode.episode_id)
+        .await?;
     episodes.retain(|episode| {
         // A matching question in a declared conversation locates an adjacent
         // answer. Its asker need not be the requested subject. Keep the

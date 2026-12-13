@@ -45,6 +45,7 @@ impl From<DateTime<Utc>> for CacheCutoff {
 /// Cache key for context assembly results.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CacheKey {
+    pub(crate) knowledge_revision: i64,
     pub(crate) query: String,
     pub(crate) cutoff: String,
     pub(crate) budget: i32,
@@ -112,6 +113,7 @@ impl CacheKey {
         fact_types.sort();
         fact_types.dedup();
         Self {
+            knowledge_revision: 0,
             query: normalize_text(query),
             cutoff: cutoff.identity(),
             budget,

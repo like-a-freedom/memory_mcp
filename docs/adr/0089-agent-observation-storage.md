@@ -368,3 +368,18 @@ failed write, only a fresh negative check permits a terminal basis rejection.
 The raw-source check does not establish support or independence. Evidence
 assessment still belongs to stage 08. Stored projections, cached responses
 and alternate presentation paths each need their own verification.
+
+### Raw retrieval and cached responses
+
+Bind the assembled-context cache key to the current namespace revision, even
+for a request with an old time cutoff. A withdrawal can commit through a
+different adapter or process. The in-process generation alone cannot observe
+that write. The extra clock lookup trades some cache reuse for correctness.
+
+Check source IDs in bounded batches with a [parameterized SELECT](https://surrealdb.com/docs/reference/query-language/statements/select).
+Apply current suppression before fact selection, episode fallback and raw
+source aggregation. Recheck sources on cached responses and supplemental
+items. An unmapped legacy episode still participates in selective withdrawal.
+An unredacted fact or excerpt from the affected episode is unsafe. Its
+independently attributable sibling claim remains available to claim queries.
+This is conservative until safe spans can be proven.

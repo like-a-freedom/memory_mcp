@@ -28,6 +28,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. Current and revision-bounded context returned
+  the withdrawn Atlas budget in two failing tests. Both passed after checking
+  source visibility before selection and including the namespace revision in
+  the cache key. A third embedded test proved two unextracted fallback items
+  (original and derivative) disappeared together after source withdrawal.
+  Two embedded cache regressions and scoped Clippy passed. Raw fallback is
+  conservatively withheld for a partially withdrawn episode. This does not
+  yet prove citation, UI, hook or graph-derived disclosure safety.
+
 - 2026-12-13, 07.3 partial. With a one-row limit the historical relation
   query returned claim:hidden instead of claim:open. Both endpoint records
   now have to pass withdrawal checks before LIMIT, current reads and active

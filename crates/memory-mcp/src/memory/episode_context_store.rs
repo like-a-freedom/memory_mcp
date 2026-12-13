@@ -60,6 +60,37 @@ impl EpisodeContextStore {
         Self { db }
     }
 
+    /// Recheck current withdrawal even for past snapshots. A fact or quote
+    /// cannot safely stand in for the unredacted episode after partial withdrawal.
+    pub(crate) async fn retain_visible_sources<T>(
+        &self,
+        candidates: &mut Vec<T>,
+        access: &crate::models::AccessPayload,
+        source: impl Fn(&T) -> &str,
+    ) -> Result<(), MemoryError> {
+        use std::collections::{BTreeSet, HashSet};
+        let ids = candidates
+            .iter()
+            .map(&source)
+            .filter(|id| !id.is_empty())
+            .collect::<BTreeSet<_>>();
+        let mut withheld = HashSet::new();
+        for chunk in ids.into_iter().collect::<Vec<_>>().chunks(250) {
+            let inputs = chunk
+                .iter()
+                .map(|id| json!({"episode_id":id}))
+                .collect::<Vec<_>>();
+            let rows = self.db.query(&super::episode_store::WITHHELD_SOURCES,Some(json!({
+                "candidates": inputs, "allowed_tags": access.allowed_tags.as_deref().unwrap_or_default()
+            }))).await?;
+            let blocked: Vec<String> = serde_json::from_value(rows)
+                .map_err(|_| MemoryError::Storage("invalid withdrawal selection".into()))?;
+            withheld.extend(blocked);
+        }
+        candidates.retain(|candidate| !withheld.contains(source(candidate)));
+        Ok(())
+    }
+
     /// Full scan of the `episode` table.
     ///
     /// Owner-named, so a caller cannot name a table.

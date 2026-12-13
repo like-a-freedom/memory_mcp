@@ -215,12 +215,18 @@ pub(crate) async fn build_facets_view(
     budget: i32,
     access: &AccessPayload,
 ) -> Result<Vec<AssembledContextItem>, MemoryError> {
-    let records = service
+    let mut records = service
         .episode_context_store()
         .select_facet_inputs()
         .await
         .map_err(|err| MemoryError::Storage(format!("SurrealDB query error: {err}")))?;
 
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut records, access, |row| {
+            row["episode_id"].as_str().unwrap_or_default()
+        })
+        .await?;
     let mut buckets = HashMap::<String, (usize, DateTime<Utc>)>::new();
 
     for record in records {
@@ -324,6 +330,10 @@ pub(crate) async fn build_wake_up_view(
         .filter(|fact| fact_is_active_at(fact, params.cutoff))
         .collect::<Vec<_>>();
 
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut facts, params.access, |fact| &fact.source_episode)
+        .await?;
     facts.sort_by(|left, right| {
         let left_persona = left.policy_tags.iter().any(|tag| tag == "persona");
         let right_persona = right.policy_tags.iter().any(|tag| tag == "persona");

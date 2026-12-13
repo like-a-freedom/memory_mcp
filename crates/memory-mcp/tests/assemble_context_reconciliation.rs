@@ -983,3 +983,139 @@ async fn assemble_pair(
 
     (leader, successor, supersessions)
 }
+
+async fn withdrawal_fixture() -> (common::TestMemory, String) {
+    let mut tm = common::TestMemory::new(false).await;
+    tm.service = common::exposing_claims(tm.service).expect("expose claims");
+    common::ingest_lineage_episode(
+        &tm.service,
+        &tm.db_client,
+        "episode:budget",
+        "fs:report:1",
+        "fs:report",
+        "subject: Atlas; dimension: budget; value: 42000",
+        Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap(),
+    )
+    .await;
+    let ids = tm
+        .db_client
+        .query(
+            "SELECT VALUE public_id FROM agent_assertion_identity",
+            None,
+            "org",
+        )
+        .await
+        .expect("projection");
+    let id = ids[0].as_str().expect("public id").to_owned();
+    (tm, id)
+}
+
+async fn withdraw(tm: &common::TestMemory, id: &str) {
+    use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
+    let store = memory_mcp::storage::EpisodeStoreClient::new(tm.db_client.clone(), "org");
+    assert_eq!(
+        store
+            .withdraw(id, "incorrect", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+}
+
+#[tokio::test]
+async fn withdrawal_excludes_cached_fact_and_cold_episode_fallback() {
+    let (tm, id) = withdrawal_fixture().await;
+    let read =
+        |q| AssembleContextCapability::assemble_context_from_service(&tm.service, request(q));
+    let before = read("Atlas budget").await.expect("before");
+    assert!(
+        before.iter().any(|item| item.content.contains("42000")),
+        "{before:?}"
+    );
+    withdraw(&tm, &id).await;
+    let cached = read("Atlas budget").await.expect("cached");
+    assert!(cached.is_empty(), "{cached:?}");
+    let cold = read("What is the budget of Atlas?").await.expect("cold");
+    assert!(cold.is_empty(), "{cold:?}");
+}
+
+#[tokio::test]
+async fn withdrawal_excludes_raw_facts_from_a_prior_revision() {
+    let (tm, id) = withdrawal_fixture().await;
+    let revision = latest_revision(tm.db_client.as_ref()).await;
+    let read = || {
+        AssembleContextCapability::assemble_context_temporal_from_service(
+            &tm.service,
+            request("Atlas budget"),
+            memory_mcp::models::TemporalContextQuery {
+                valid_at: Some(Utc.with_ymd_and_hms(2026, 3, 1, 0, 0, 0).unwrap()),
+                known_at: None,
+                known_revision: Some(revision),
+            },
+        )
+    };
+    let before = read().await.expect("before");
+    assert!(
+        before
+            .items
+            .iter()
+            .any(|item| item.content.contains("42000"))
+    );
+    withdraw(&tm, &id).await;
+    let after = read().await.expect("after");
+    assert!(after.items.is_empty(), "{:?}", after.items);
+}
+
+#[tokio::test]
+async fn withdrawal_masks_unextracted_episode_and_its_summary_in_fallback() {
+    use memory_mcp::tools::context::ToolContext;
+    let tm = common::TestMemory::new(false).await;
+    for (public, text) in [
+        (
+            "src_probe",
+            "The archive key is north for the maintenance window.",
+        ),
+        (
+            "src_summary",
+            "The archive report lists north as the recovery key.",
+        ),
+    ] {
+        let episode = tm
+            .service
+            .ingest(
+                memory_mcp::models::IngestRequest {
+                    source_context: None,
+                    source_id: public.into(),
+                    source_type: "conversation".into(),
+                    content: text.into(),
+                    t_ref: Utc.with_ymd_and_hms(2026, 2, 1, 0, 0, 0).unwrap(),
+                    t_ingested: None,
+                    policy_tags: vec![],
+                },
+                None,
+            )
+            .await
+            .expect("ingest without extraction");
+        tm.db_client
+            .query(
+                "CREATE agent_source_identity SET public_id=$public, episode_id=$episode",
+                Some(serde_json::json!({"public":public,"episode":episode})),
+                "org",
+            )
+            .await
+            .expect("map");
+    }
+    tm.db_client.query("CREATE agent_source_dependency SET source_id='src_summary',target_source_id='src_probe'",None,"org").await.expect("derive");
+    let read =
+        |q| AssembleContextCapability::assemble_context_from_service(&tm.service, request(q));
+    let before = read("archive key").await.expect("before");
+    assert_eq!(before.len(), 2, "{before:?}");
+    assert!(
+        before
+            .iter()
+            .all(|item| item.fact_id.starts_with("episode_fallback:"))
+    );
+    withdraw(&tm, "src_probe").await;
+    let after = read("archive key").await.expect("after");
+    assert!(after.is_empty(), "{after:?}");
+}

@@ -56,6 +56,18 @@ static BASIS_VISIBLE: LazyLock<String> = LazyLock::new(|| {
 });
 static ADMISSIBLE_BASIS: LazyLock<String> = LazyLock::new(|| basis_check("$__agent_source_refs"));
 
+// Legacy episodes can lack an identity. A recorded withdrawal still applies
+// to their claims. Check mapped sources and all declared ancestors as well.
+pub(super) static WITHHELD_SOURCES: LazyLock<String> = LazyLock::new(|| {
+    let basis = BASIS_VISIBLE.as_str();
+    format!(
+        "SELECT VALUE episode_id FROM $candidates WHERE !({RAW_VISIBLE})
+        OR array::len((SELECT VALUE public_id FROM agent_source_identity
+            WHERE episode_id = $parent.episode_id
+            AND (withdrawal_revision IS NOT NONE OR !({basis})) LIMIT 1)) > 0"
+    )
+});
+
 static VISIBLE_REFERENCES: LazyLock<String> = LazyLock::new(|| {
     let basis = BASIS_VISIBLE.as_str();
     format!(

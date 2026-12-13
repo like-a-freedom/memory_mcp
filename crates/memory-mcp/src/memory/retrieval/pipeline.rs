@@ -164,6 +164,10 @@ pub(super) async fn assemble_revision_bounded_context(
             });
         }
     }
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut facts, &access, |fact| &fact.source_episode)
+        .await?;
     facts.truncate(budget as usize);
 
     let valid_at_iso = crate::shared::temporal::normalize_dt(valid_at);
@@ -345,6 +349,10 @@ async fn historical_episode_fallback(
         .await?;
     let access = request.access.clone().unwrap_or_default();
     let mut episodes = super::filtering::filter_episodes_by_constraints(records, &access);
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut episodes, &access, |episode| &episode.episode_id)
+        .await?;
     let query_terms = query.map_or_default(crate::shared::search::search_query_terms);
     episodes.retain(|episode| {
         super::admission::candidate_matches_explicit_query_subject(&request.query, &episode.content)
@@ -457,7 +465,7 @@ pub(super) async fn prepare_context_params(
         cutoff,
     );
     let resolved_view_mode_opt = resolved_view_mode.as_option_str().map(str::to_string);
-    let cache_key = CacheKey::new(
+    let mut cache_key = CacheKey::new(
         &request.query,
         cache_cutoff,
         request.budget,
@@ -471,6 +479,8 @@ pub(super) async fn prepare_context_params(
         access.allowed_tags.clone(),
     );
 
+    // A withdrawal can commit through a different process or adapter.
+    cache_key.knowledge_revision = service.knowledge_store().latest_revision().await?;
     Ok(PreparedContextParams {
         access,
         namespace,
@@ -631,7 +641,13 @@ pub(super) async fn assemble_default_context(
     );
     #[cfg(feature = "eval-support")]
     super::diagnostics::record_phase(trace, "topics.completed");
-    let ranked = rank_fact_channels(service, &params, channels).await?;
+    let mut ranked = rank_fact_channels(service, &params, channels).await?;
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut ranked, params.access, |candidate| {
+            &candidate.fact.source_episode
+        })
+        .await?;
     #[cfg(feature = "eval-support")]
     super::diagnostics::record_phase(trace, "fusion.completed");
     #[cfg(feature = "eval-support")]
@@ -775,7 +791,7 @@ async fn append_source_answers(
         .window_end
         .as_ref()
         .map(|date| crate::shared::temporal::normalize_dt(*date));
-    let neighborhoods = super::filtering::filter_episodes_by_constraints(
+    let mut neighborhoods = super::filtering::filter_episodes_by_constraints(
         service
             .episode_context_store()
             .select_source_neighborhoods_for_episodes(
@@ -787,6 +803,12 @@ async fn append_source_answers(
             .await?,
         params.access,
     );
+    service
+        .episode_context_store()
+        .retain_visible_sources(&mut neighborhoods, params.access, |episode| {
+            &episode.episode_id
+        })
+        .await?;
     let mut directly_answered_questions = HashSet::new();
     let mut directly_answered_evidence = HashSet::new();
     let mut linked_source_evidence = HashMap::<String, HashSet<String>>::new();
