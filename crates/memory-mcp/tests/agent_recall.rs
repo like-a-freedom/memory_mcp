@@ -32,6 +32,21 @@ async fn read(
     valid: Option<&str>,
     known: Option<&str>,
 ) -> memory_mcp::models::ContextAssemblyResult {
+    read_at(
+        memory,
+        TemporalContextQuery {
+            valid_at: valid.map(|s| s.parse().expect("valid time")),
+            known_at: known.map(|s| s.parse().expect("knowledge time")),
+            known_revision: None,
+        },
+    )
+    .await
+}
+
+async fn read_at(
+    memory: &common::TestMemory,
+    temporal: TemporalContextQuery,
+) -> memory_mcp::models::ContextAssemblyResult {
     AssembleContextCapability::assemble_context_temporal_from_service(
         &memory.service,
         AssembleContextRequest {
@@ -45,11 +60,7 @@ async fn read(
             access: None,
             compact: false,
         },
-        TemporalContextQuery {
-            valid_at: valid.map(|s| s.parse().expect("valid time")),
-            known_at: known.map(|s| s.parse().expect("knowledge time")),
-            known_revision: None,
-        },
+        temporal,
     )
     .await
     .expect("snapshot")
@@ -146,6 +157,20 @@ async fn missing_creation_revision_does_not_invent_a_recording_time() {
     .expect("read")
     .expect("visible");
     assert_eq!(observation.recorded_at, None);
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot");
+    assert!(
+        recall_observation(
+            &pinned,
+            &PolicyTagVisibility::new(vec![]),
+            &receipt.source_id
+        )
+        .await
+        .expect("historical")
+        .is_none()
+    );
 }
 
 #[tokio::test]
@@ -623,4 +648,73 @@ async fn unresolved_starts_do_not_establish_a_contradiction() {
         .await
         .expect("relations");
     assert_eq!(relations, serde_json::json!([]));
+}
+
+#[tokio::test]
+async fn historical_audit_replays_identical_evidence_after_later_conflict_and_distractors() {
+    use memory_mcp::models::SnapshotEvidenceStatus::{Conflicting, Current};
+    let (_, _, memory) = project_source(
+        &[
+            "subject: Atlas; dimension: budget; value: 30; valid_from: 2026-03-01",
+            "subject: Atlas; dimension: budget_limit; value: 100; valid_from: 2026-07-01",
+        ],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    let valid = "2026-09-01T00:00:00Z";
+    let before = read(&memory, Some(valid), None).await;
+    let snapshot = &before.metadata.as_ref().expect("metadata").snapshot;
+    assert_eq!(before.items.len(), 2);
+    assert!(
+        before
+            .items
+            .iter()
+            .all(|i| i.evidence_status == Some(Current))
+    );
+    let store = memory_mcp::storage::EpisodeStoreClient::new(memory.db_client.clone(), "org");
+    store.create_agent_observation("episode:alias","src_alias",serde_json::json!({
+        "episode_id":"episode:alias","source_type":"observation","source_id":"alias","content":"Atlas alias",
+        "identity_name":"Alternative","identity_aliases":["Atlas"],"identity_keys":["atlas","alternative"],
+        "t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]
+    })).await.expect("later binding");
+    common::ingest_lineage_episode(
+        &memory.service,
+        &memory.db_client,
+        "episode:challenge",
+        "other",
+        "independent",
+        "subject: Atlas; dimension: budget; value: 55",
+        "2026-04-01T00:00:00Z".parse().expect("observed"),
+    )
+    .await;
+    for id in ["first", "second"] {
+        common::seed_fact_at(
+            &memory.service,
+            id,
+            &"Atlas budget ".repeat(50),
+            "2026-03-01T00:00:00Z".parse().expect("observed"),
+        )
+        .await;
+    }
+    let now = read(&memory, Some(valid), None).await;
+    assert!(
+        now.items
+            .iter()
+            .any(|i| i.evidence_status == Some(Conflicting)),
+        "{:?}",
+        now.items
+            .iter()
+            .map(|i| i.evidence_status)
+            .collect::<Vec<_>>()
+    );
+    let replay = read_at(
+        &memory,
+        TemporalContextQuery {
+            known_revision: Some(snapshot.known_revision),
+            known_at: None,
+            valid_at: Some(snapshot.valid_at),
+        },
+    )
+    .await;
+    assert_eq!(replay, before);
 }

@@ -434,7 +434,7 @@ authorization must be implemented before it is exposed.
 
 ### 09. Implement temporal recall
 
-- [ ] M/tests/agent_recall.rs — November event, December observation, January recording, February
+- [x] M/tests/agent_recall.rs — November event, December observation, January recording, February
   effect. Test tied commit clocks, offset conversion, exact exclusive edge, partial dates, current
   default, explicit historical audit and agent time override. Exercise ID and query paths. Include
   one source with separate March and July effective dates and a hint for only one claim. Verify
