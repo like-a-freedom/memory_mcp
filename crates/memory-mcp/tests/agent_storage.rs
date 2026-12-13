@@ -296,6 +296,62 @@ async fn http_observation_atomically_publishes_one_event_after_source_commit() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
+async fn http_replay_with_changed_source_content_is_rejected() {
+    let db = database().await;
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox schema");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let mut content = json!({
+        "episode_id": "episode:replay", "source_type": "observation", "source_id": "replay",
+        "content": "original", "t_ref": "2026-01-01T00:00:00Z",
+        "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+    });
+    store
+        .create_agent_observation_with_event(
+            "episode:replay",
+            "src_replay",
+            content.clone(),
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("commit original");
+    content["content"] = json!("changed");
+    let result = store
+        .create_agent_observation_with_event(
+            "episode:replay",
+            "src_replay",
+            content,
+            "ui://memory/apps/ingestion_review",
+        )
+        .await;
+    assert!(
+        result.is_err(),
+        "changed source must not be acknowledged as a replay"
+    );
+    let episode = db
+        .select_one("episode:replay", "tenant")
+        .await
+        .expect("read source")
+        .expect("source exists");
+    assert_eq!(episode["content"], "original");
+    let events = db
+        .query(
+            "SELECT VALUE change_kind FROM tenant_change_event",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("query outbox");
+    assert_eq!(events, json!(["episode_created"]));
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
 async fn http_identity_collision_does_not_publish_event_or_second_source() {
     let db = database().await;
     db.query(
