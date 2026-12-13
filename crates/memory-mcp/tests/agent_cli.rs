@@ -280,3 +280,102 @@ fn inspect_nested_destination_is_refused_before_copy() {
         "{diagnostics}"
     );
 }
+
+async fn fixture_db(store: &TempDir, name: &str) -> memory_mcp::storage::SurrealDbClient {
+    let config = memory_mcp::config::SurrealConfigBuilder::new()
+        .namespace("local_cli")
+        .db_name("memory")
+        .embedded(true)
+        .data_dir(store.path().join(name).to_str().unwrap())
+        .credentials("root", "root")
+        .build()
+        .unwrap();
+    memory_mcp::storage::SurrealDbClient::connect(&config)
+        .await
+        .unwrap()
+}
+
+fn verification(store: &TempDir) -> Command {
+    let mut command = local_command(store, "agent-upgrade");
+    command
+        .arg("verify")
+        .arg("--source")
+        .arg(store.path().join("db"))
+        .arg("--destination")
+        .arg(store.path().join("copy"))
+        .arg("--manifest")
+        .arg(store.path().join("manifest.json"))
+        .args(["--namespace", "local_cli", "--database", "memory"]);
+    command
+}
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn verify_detects_changed_record_beyond_first_page_with_same_count() {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let db = fixture_db(&store, "db").await;
+    db.apply_migrations_impl("local_cli").await.unwrap();
+    db.query("DEFINE TABLE drill SCHEMALESS; FOR $i IN 1..=130 { CREATE type::record('drill',$i) SET content = 'private-marker'; }",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let report = run(&store, inspection(&store), true);
+    std::fs::write(store.path().join("manifest.json"), report.to_string()).unwrap();
+    let db = fixture_db(&store, "copy").await;
+    db.query(
+        "UPDATE ONLY drill:130 SET content = 'private-marker-edited'",
+        None,
+        "local_cli",
+    )
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, verification(&store), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("logical manifest mismatch"),
+        "{diagnostics}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn verify_empty_primary_accepts_unchanged_bound_copy() {
+    let store = tempfile::tempdir().unwrap();
+    let db = fixture_db(&store, "db").await;
+    db.apply_migrations_impl("local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let report = run(&store, inspection(&store), true);
+    std::fs::write(store.path().join("manifest.json"), report.to_string()).unwrap();
+    assert_eq!(run(&store, verification(&store), true), report);
+}
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn verify_rejects_source_changed_since_inspection() {
+    let store = tempfile::tempdir().unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"original"}]}),
+        false,
+        true,
+    );
+    let report = run(&store, inspection(&store), true);
+    std::fs::write(store.path().join("manifest.json"), report.to_string()).unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    capture(&store, verification(&store), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("source changed since inspection"),
+        "{diagnostics}"
+    );
+}

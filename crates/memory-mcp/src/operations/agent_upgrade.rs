@@ -4,15 +4,17 @@ use crate::{
     config::SurrealConfig,
     storage::{SurrealDbClient, migrations},
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Inspection {
     namespace: String,
     database: String,
     source_sha256: String,
+    inventory_sha256: String,
     applied: usize,
     unfinished: usize,
     missing: usize,
@@ -72,23 +74,34 @@ fn tree_digest(source: &Path, copy: Option<&Path>) -> std::io::Result<[u8; 32]> 
     Ok(hash.finalize().into())
 }
 
-pub(crate) async fn inspect(
-    source: &Path,
-    destination: &Path,
-    mut config: SurrealConfig,
-) -> Result<Inspection, MemoryError> {
+fn existing_store(path: &Path) -> Result<std::path::PathBuf, MemoryError> {
     let missing =
         || MemoryError::ConfigInvalid("inspection requires an existing SurrealKV store".into());
-    let source = source.canonicalize().map_err(|_| missing())?;
+    let source = path.canonicalize().map_err(|_| missing())?;
     if !source
         .join("manifest/00000000000000000000.manifest")
         .is_file()
     {
         return Err(missing());
     }
-    let lock = fs::File::open(source.join("LOCK")).map_err(|_| missing())?;
+    Ok(source)
+}
+
+fn lock_store(source: &Path) -> Result<fs::File, MemoryError> {
+    let lock = fs::File::open(source.join("LOCK"))
+        .map_err(|_| MemoryError::Unavailable("source lock unavailable".into()))?;
     lock.try_lock()
         .map_err(|_| MemoryError::Unavailable("stop all writers before inspection".into()))?;
+    Ok(lock)
+}
+
+pub(crate) async fn inspect(
+    source: &Path,
+    destination: &Path,
+    mut config: SurrealConfig,
+) -> Result<Inspection, MemoryError> {
+    let source = existing_store(source)?;
+    let lock = lock_store(&source)?;
     let invalid =
         || MemoryError::ConfigInvalid("choose a new destination outside the source store".into());
     let parent = destination.parent().ok_or_else(invalid)?;
@@ -110,6 +123,48 @@ pub(crate) async fn inspect(
         return Err(failed());
     }
     drop(lock);
+    inventory(config, digest).await
+}
+
+pub(crate) async fn verify(
+    source: &Path,
+    destination: &Path,
+    mut config: SurrealConfig,
+    manifest: &Path,
+) -> Result<Inspection, MemoryError> {
+    use std::io::Read;
+    let invalid = || MemoryError::ConfigInvalid("invalid inspection report or binding".into());
+    let file = fs::File::open(manifest).map_err(|_| invalid())?;
+    if file.metadata().map_err(|_| invalid())?.len() > 16384 {
+        return Err(invalid());
+    }
+    let expected: Inspection = serde_json::from_reader(file.take(16385)).map_err(|_| invalid())?;
+    if expected.namespace != config.active_namespace().as_str()
+        || expected.database != config.db_name
+    {
+        return Err(invalid());
+    }
+    let source = existing_store(source)?;
+    let destination = existing_store(destination)?;
+    if source.starts_with(&destination) || destination.starts_with(&source) {
+        return Err(invalid());
+    }
+    let _lock = lock_store(&source)?;
+    let digest = tree_digest(&source, None).map_err(|_| invalid())?;
+    if hex::encode(digest) != expected.source_sha256 {
+        return Err(MemoryError::Unavailable(
+            "source changed since inspection".into(),
+        ));
+    }
+    config.data_dir = Some(destination.to_str().ok_or_else(invalid)?.to_owned());
+    let actual = inventory(config, digest).await?;
+    if actual != expected {
+        return Err(MemoryError::Unavailable("logical manifest mismatch".into()));
+    }
+    Ok(actual)
+}
+
+async fn inventory(config: SurrealConfig, digest: [u8; 32]) -> Result<Inspection, MemoryError> {
     let namespace = config.active_namespace().as_str().to_owned();
     let client = SurrealDbClient::connect(&config)
         .await
@@ -120,7 +175,10 @@ pub(crate) async fn inspect(
             "no memory ledger at the requested binding".into(),
         ));
     }
+    let inventory_sha256 = client.inventory_digest().await?;
+    client.shutdown().await?;
     Ok(Inspection {
+        inventory_sha256,
         source_sha256: hex::encode(digest),
         namespace,
         database: config.db_name,

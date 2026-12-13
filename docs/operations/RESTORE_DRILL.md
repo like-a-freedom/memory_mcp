@@ -90,3 +90,28 @@ alone cannot certify a compatible schema, successful data reconciliation
 or a safe cutover. This command does not run migrations, reconcile a remote
 deployment or open ingress. Follow the [offline acceptance criteria](../superpowers/plans/2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance)
 before considering release.
+
+### Verify the inspected copy before conversion
+
+Save the inspection JSON as a trusted, access-restricted file outside both
+stores. Keep writers stopped. Use the same binary and the same binding.
+
+```sh
+memory_mcp agent-upgrade verify \
+  --source /drill/primary --destination /drill/inspection \
+  --namespace main --database memory --manifest /drill/inspection.json
+```
+
+Verification rechecks the physical source fingerprint under the store lock.
+It scans the selected database on the copy in bounded native record ranges,
+including empty tables. Each record contributes its complete typed CBOR v2
+value, including its ID, link endpoints and any policy fields, to a SHA-256
+digest. The manifest contains the aggregate digest, not individual records.
+See the [SurrealDB SELECT range documentation](https://surrealdb.com/docs/reference/query-language/statements/select).
+
+Exit zero means the binding, original fingerprint, migration counts and
+logical inventory agree with the trusted report. A changed input requires
+a new inspection. A mismatched copy must stay offline. This compares current
+records before transformation. It does not check historical engine versions,
+schema definitions, external registry grants or the correctness of a later
+identity mapping.

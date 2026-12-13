@@ -4,4 +4,4 @@ mod control;
 #[cfg(feature = "control-plane")]
 pub use control::*;
 
-pub(crate) use super::agent_upgrade::inspect;
+pub(crate) use super::agent_upgrade::{inspect, verify};

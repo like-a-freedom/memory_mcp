@@ -368,14 +368,24 @@ pub struct SurrealdbV4MaintenanceArgs {
 #[derive(Debug, Subcommand)]
 pub enum AgentUpgrade {
     /// Copy an offline SurrealKV store and inspect its ledger without applying migrations.
-    Inspect {
+    Inspect(UpgradeBinding),
+    /// Compare a working copy against the original offline inspection report.
+    Verify {
+        #[command(flatten)]
+        binding: UpgradeBinding,
         #[arg(long)]
-        source: PathBuf,
-        #[arg(long)]
-        destination: PathBuf,
-        #[arg(long)]
-        namespace: String,
-        #[arg(long)]
-        database: String,
+        manifest: PathBuf,
     },
+}
+
+#[derive(Debug, Args)]
+pub struct UpgradeBinding {
+    #[arg(long)]
+    pub source: PathBuf,
+    #[arg(long)]
+    pub destination: PathBuf,
+    #[arg(long)]
+    pub namespace: String,
+    #[arg(long)]
+    pub database: String,
 }
