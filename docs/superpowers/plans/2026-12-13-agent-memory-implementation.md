@@ -478,7 +478,7 @@ authorization must be implemented before it is exposed.
 
 ### 11. Expose candidate MCP and settle asynchronous work
 
-- [ ] M/tests/agent_wire.rs — initialize and list in both protocol paths and both transports. Assert
+- [x] M/tests/agent_wire.rs — initialize and list in both protocol paths and both transports. Assert
   exactly remember, recall and retract in candidate, legacy eight in A/B. Test malformed arguments,
   response schemas, text fallback, guidance, no mandatory polling and interrupted task replay. Check
   advertised and actual error code, field and retryability for invalid envelope, per-item refusal,

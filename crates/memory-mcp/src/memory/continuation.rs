@@ -77,6 +77,8 @@ pub(crate) struct RecallPayload<'a> {
     conflicts: &'a [[super::api::ConflictQuote; 2]],
     #[serde(skip_serializing_if = "Option::is_none")]
     cursor: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    guidance: Option<&'static str>,
 }
 
 impl SourcePage {
@@ -102,6 +104,10 @@ impl SourcePage {
                 .filter(|s| !matches!(s, SubjectMatch::Unbound)),
             conflicts: &read.conflicts,
             cursor: self.cursor.as_deref(),
+            guidance: self
+                .cursor
+                .as_ref()
+                .map(|_| "Call recall with cursor alone to continue."),
         }
     }
 

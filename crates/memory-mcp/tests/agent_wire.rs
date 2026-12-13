@@ -8,7 +8,11 @@ use tokio::io::{BufReader, DuplexStream};
 
 #[path = "common/agent_stdio.rs"]
 mod agent_stdio;
-use agent_stdio::{exchange, request};
+use agent_stdio::request;
+
+async fn exchange(io: &mut BufReader<DuplexStream>, method: &str, params: Value) -> Value {
+    agent_stdio::frame(io, method, params).await.0
+}
 
 #[tokio::test]
 async fn modern_catalog_matches_the_built_artifact() {
@@ -650,4 +654,43 @@ async fn candidate_http_independent_unkeyed_submissions() {
         first["result"]["taskId"].as_str().expect("first"),
         second["result"]["taskId"].as_str().expect("second")
     );
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_framed_recall_preserves_escaped_citations() {
+    let mcp = MemoryMcp::new(common::make_service().await);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let content = "🪴\"\\Ж".repeat(2200);
+    let saved = call(&mut io, "remember", json!({"items":[{"content":content}]})).await;
+    let id = saved["results"][0]["id"].as_str().expect("stored");
+    let (reply, bytes) = agent_stdio::framed_request(
+        &mut io,
+        "tools/call",
+        json!({"name":"recall","arguments":{"ids":[id],"detail":"full"}}),
+    )
+    .await;
+    let page = &reply["result"]["structuredContent"];
+    let fallback = reply["result"]["content"][0]["text"]
+        .as_str()
+        .expect("text");
+    assert_eq!(serde_json::from_str::<Value>(fallback).unwrap(), *page);
+    assert!(fallback.len() <= 32768);
+    assert!(
+        bytes > 32768,
+        "full JSON-RPC frame includes both representations"
+    );
+    eprintln!("recall payload={} stdio frame={bytes}", fallback.len());
+    let cursor = page["cursor"].as_str().expect("next page");
+    assert_eq!(
+        page["guidance"],
+        "Call recall with cursor alone to continue."
+    );
+    let next = call(&mut io, "recall", json!({"cursor":cursor})).await;
+    assert!(next.get("guidance").is_none());
+    let text = |value: &Value| value["items"][0]["content"].as_str().unwrap().to_owned();
+    assert_eq!(text(page) + &text(&next), content);
+    worker.abort();
 }
