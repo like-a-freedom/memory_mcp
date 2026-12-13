@@ -397,7 +397,7 @@ authorization must be implemented before it is exposed.
   claim, retract a whole source, replay overlapping IDs, withdraw during extraction and rebuild.
   Verify location survives, an independent witness remains valid and original reasons survive
   retries.
-- [ ] In S/knowledge/{api,claims,close_store,revisions}.rs and new S/memory/capabilities/retract.rs
+- [x] In S/knowledge/{api,claims,close_store,revisions}.rs and new S/memory/capabilities/retract.rs
   validate authority and target applicability. Ordinary correction must not grant withdrawal,
   arbitrary historical rewrite or cross-source suppression. Reject unauthorized or ambiguous
   targeted corrections without a partial mutation. Apply

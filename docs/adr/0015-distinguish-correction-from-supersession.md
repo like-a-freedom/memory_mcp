@@ -59,3 +59,12 @@ new episode and the corrected claim. The transaction writes those IDs in
 that order. Use the unique revision number to check this relationship
 before limiting results. Preserve observation time in provenance. A
 standalone date hint on ordinary text does not establish this relationship.
+
+Represent the effective end of a scheduled predecessor through the committed
+directional relation and the successor's inclusive start. Knowledge applies
+that exclusive end only when both the relation and its authorized endpoints
+are visible at the selected revision. The old fact remains historical at
+the transition. Mutating its original end in place would change earlier
+snapshots and could close other assertions from the same fact. An ordinary
+overlapping contradiction has no directed end and both sides stay disputed.
+The withdrawal port independently authorizes any subsequent withdrawal.

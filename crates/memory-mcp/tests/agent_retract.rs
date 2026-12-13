@@ -1100,3 +1100,41 @@ async fn targeted_correction_rejects_withdrawn_basis() {
         json!([])
     );
 }
+
+#[async_trait::async_trait]
+impl RetractAuthority for Connector {
+    async fn withdrawal_tags(&self) -> Result<Vec<String>, memory_mcp::MemoryError> {
+        Err(memory_mcp::MemoryError::Auth(
+            "withdrawal grant required".into(),
+        ))
+    }
+}
+
+#[tokio::test]
+async fn successful_correction_does_not_confer_withdrawal_authority() {
+    let (db, service, claim) = budget_claim().await;
+    let actor = Connector("fs:budget");
+    let results = remember_batch(
+        &service,
+        &actor,
+        &RememberBatch {
+            items: vec![correction(&claim)],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("correct");
+    let [Stored(replacement)] = results.as_slice() else {
+        panic!("expected correction")
+    };
+    let store = EpisodeStoreClient::new(db.clone(), "org");
+    let denied = retract(
+        &store,
+        &actor,
+        std::slice::from_ref(replacement),
+        "not allowed",
+    )
+    .await;
+    assert!(matches!(denied, Err(memory_mcp::MemoryError::Auth(_))));
+    assert_eq!(db.query("SELECT VALUE public_id FROM agent_source_identity WHERE withdrawal_revision IS NOT NONE",None,"org").await.expect("withdrawals"),json!([]));
+}

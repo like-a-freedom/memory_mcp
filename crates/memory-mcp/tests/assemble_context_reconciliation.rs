@@ -334,6 +334,15 @@ async fn historical_context_projects_only_relations_visible_at_its_revision() {
         after
             .items
             .iter()
+            .any(|item| item.source_episode == "episode:temporal-sup-1"
+                && item.evidence_status
+                    == Some(memory_mcp::models::SnapshotEvidenceStatus::Historical)),
+        "the old interval ends exactly at the successor start"
+    );
+    assert!(
+        after
+            .items
+            .iter()
             .any(|item| item.source_episode == "episode:temporal-sup-2"
                 && item.evidence_status
                     == Some(memory_mcp::models::SnapshotEvidenceStatus::Current))
@@ -524,6 +533,33 @@ async fn historical_context_ignores_relations_from_facts_not_valid_at_the_reques
             })
         }),
         "a future-valid contradiction must not be exposed in the May 1 context"
+    );
+    let overlapping = AssembleContextCapability::assemble_context_temporal_from_service(
+        &service,
+        request("North Depot location"),
+        memory_mcp::models::TemporalContextQuery {
+            valid_at: Some(Utc.with_ymd_and_hms(2026, 5, 9, 10, 0, 0).unwrap()),
+            known_at: None,
+            known_revision: Some(items.metadata.expect("snapshot").snapshot.known_revision),
+        },
+    )
+    .await
+    .expect("overlap");
+    let mut disputed = overlapping
+        .items
+        .iter()
+        .filter(|item| {
+            item.evidence_status == Some(memory_mcp::models::SnapshotEvidenceStatus::Conflicting)
+        })
+        .map(|item| item.source_episode.as_str())
+        .collect::<Vec<_>>();
+    disputed.sort_unstable();
+    assert_eq!(
+        disputed,
+        [
+            "episode:location-after-update",
+            "episode:location-before-update"
+        ]
     );
 }
 
