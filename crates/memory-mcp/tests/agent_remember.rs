@@ -672,3 +672,48 @@ async fn http_event_failure_rolls_back_source_and_receipt() {
         );
     }
 }
+
+#[tokio::test]
+async fn unkeyed_requests_always_reserve_independent_identities() {
+    let store = store().await;
+    let payload = json!({"items": [{"content":"identical"}]});
+    let first = store
+        .reserve_fresh_remember("owner", &payload)
+        .await
+        .expect("first request");
+    let second = store
+        .reserve_fresh_remember("owner", &payload)
+        .await
+        .expect("second request");
+    assert_ne!(first, second);
+}
+
+#[tokio::test]
+async fn supplied_key_cannot_collide_with_an_unkeyed_operation() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let store = RequestStoreClient::new(db.clone(), "tenant");
+    let payload = json!({"items": [{"content":"identical"}]});
+    let fresh = store
+        .reserve_fresh_remember("owner", &payload)
+        .await
+        .expect("fresh request");
+    let rows = db
+        .query(
+            "SELECT retry_key FROM agent_request WHERE request_id = $id",
+            Some(json!({"id": fresh})),
+            "tenant",
+        )
+        .await
+        .expect("inspect generated key");
+    let generated = rows[0]["retry_key"].as_str().expect("generated key");
+    let keyed = store
+        .reserve_remember("owner", generated, &payload)
+        .await
+        .expect("keyed request");
+    assert_ne!(fresh, keyed);
+}

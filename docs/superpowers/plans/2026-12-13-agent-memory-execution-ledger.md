@@ -18,6 +18,13 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 
 ## Evidence log
 
+- 2026-12-13, stage 05: request reservations now allocate a fresh identity when the
+  retry key is absent. Keyed and internally generated keys occupy separate prefixes; real-store
+  tests cover independent identical requests and a supplied key equal to a generated key. This
+  remains internal and does not implement quota or replay authorization. Existing lifecycle
+  projection jobs are not yet reused: their current load-then-update leasing has not established
+  exclusive claims or atomic enqueue with the source. Those guarantees remain open.
+
 - 2026-12-13, stage 05: extended the internal item transaction to include the HTTP
   outbox event. The real-store suite passed 14 scenarios, including one event after replay
   and rollback of source, identity, revision and receipt when event insertion fails. This

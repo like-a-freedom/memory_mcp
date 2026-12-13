@@ -30,6 +30,30 @@ impl RequestStoreClient {
         key: &str,
         payload: &Value,
     ) -> Result<String, MemoryError> {
+        if key.trim().is_empty() {
+            return Err(MemoryError::Validation(
+                "request owner and retry key must not be blank".into(),
+            ));
+        }
+        self.reserve(owner, &format!("keyed:{key}"), payload).await
+    }
+
+    /// Allocate an independent operation identity when no retry key is supplied.
+    pub async fn reserve_fresh_remember(
+        &self,
+        owner: &str,
+        payload: &Value,
+    ) -> Result<String, MemoryError> {
+        let key = format!("fresh:{}", uuid::Uuid::new_v4().simple());
+        self.reserve(owner, &key, payload).await
+    }
+
+    async fn reserve(
+        &self,
+        owner: &str,
+        key: &str,
+        payload: &Value,
+    ) -> Result<String, MemoryError> {
         if owner.trim().is_empty() || key.trim().is_empty() {
             return Err(MemoryError::Validation(
                 "request owner and retry key must not be blank".into(),
