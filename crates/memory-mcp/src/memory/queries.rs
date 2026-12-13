@@ -105,9 +105,12 @@ pub(crate) fn build_select_episodes_at_revision_query(
     known_revision: i64,
     query_contains: Option<&str>,
     limit: i32,
+    allowed_tags: Option<&[String]>,
 ) -> (String, Value) {
     let mut clauses = vec![AT_REVISION.to_string()];
+    clauses.push(crate::knowledge::queries::READABLE_TAGS.to_owned());
     let mut vars = serde_json::Map::from_iter([
+        ("allowed_tags".to_string(), json!(allowed_tags)),
         ("valid_at".to_string(), json!(valid_at)),
         ("known_revision".to_string(), json!(known_revision)),
         ("limit".to_string(), json!(limit.max(1))),
@@ -221,7 +224,7 @@ mod tests {
     #[test]
     fn revision_bounded_episode_query_uses_valid_time_and_committed_revision() {
         let (sql, vars) =
-            build_select_episodes_at_revision_query("2026-05-13T00:00:00Z", 7, None, 11);
+            build_select_episodes_at_revision_query("2026-05-13T00:00:00Z", 7, None, 11, None);
 
         assert!(sql.contains("known_revision IS NOT NONE"));
         assert!(sql.contains("known_revision <= $known_revision"));

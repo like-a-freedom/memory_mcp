@@ -174,6 +174,7 @@ impl KnowledgeStoreClient {
         query: Option<&str>,
         fact_types: &[String],
         limit: i32,
+        allowed_tags: Option<&[String]>,
     ) -> Result<(Vec<Value>, bool), MemoryError> {
         let requested_limit = limit.clamp(1, 250);
         let (sql, vars) = crate::knowledge::queries::build_select_facts_at_revision_query(
@@ -182,6 +183,7 @@ impl KnowledgeStoreClient {
             query,
             requested_limit + 1,
             fact_types,
+            allowed_tags,
         );
         let mut rows = self.db.query_rows(&sql, Some(vars)).await?;
         let truncated = rows.len() > requested_limit as usize;

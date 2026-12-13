@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{self, Value};
 use sha2::{Digest, Sha256};
 
+use super::queries::READABLE_TAGS;
 use crate::error::MemoryError;
 use crate::models::claim::{Claim, ClaimIdentityVersion, ClaimJob, ClaimRelation};
 use crate::models::{EpisodeId, FactId};
@@ -60,8 +61,6 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
 
 // Filter both endpoints before relation and counterpart limits. A denied
 // successor must not leave a one-sided relation on its visible predecessor.
-const READABLE_TAGS: &str = "($allowed_tags IS NULL OR policy_tags IS NONE
-    OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)";
 static READABLE_CLAIM: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     format!("($allowed_tags IS NULL OR ({READABLE_TAGS}
         AND array::len((SELECT VALUE fact_id FROM fact WHERE fact_id = $parent.source_fact_id

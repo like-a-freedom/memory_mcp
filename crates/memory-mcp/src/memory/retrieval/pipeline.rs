@@ -74,6 +74,7 @@ pub(super) async fn assemble_revision_bounded_context(
     let query_opt = (!cleaned_query.is_empty()).then_some(cleaned_query.as_str());
     let query_terms = query_opt.map_or_default(crate::shared::search::search_query_terms);
     let budget = request.budget.clamp(1, 250);
+    let access = request.access.clone().unwrap_or_default();
     let (mut records, mut scan_truncated) = service
         .knowledge_store()
         .select_facts_at_revision(
@@ -82,6 +83,7 @@ pub(super) async fn assemble_revision_bounded_context(
             query_opt,
             &normalized_fact_types,
             super::lexical::lexical_candidate_limit(budget),
+            access.allowed_tags.as_deref(),
         )
         .await?;
     // Full-question FTS can miss a visible fact when question framing words
@@ -90,12 +92,18 @@ pub(super) async fn assemble_revision_bounded_context(
     if query_opt.is_some() {
         let (scanned, truncated) = service
             .knowledge_store()
-            .select_facts_at_revision(valid_at, known_revision, None, &normalized_fact_types, 250)
+            .select_facts_at_revision(
+                valid_at,
+                known_revision,
+                None,
+                &normalized_fact_types,
+                250,
+                access.allowed_tags.as_deref(),
+            )
             .await?;
         records.extend(scanned);
         scan_truncated |= truncated;
     }
-    let access = request.access.clone().unwrap_or_default();
     let admit = |records| {
         let ranked = super::lexical::rank_lexical_records(records, &query_terms);
         let mut facts =
@@ -140,6 +148,7 @@ pub(super) async fn assemble_revision_bounded_context(
                     Some(&subject_query),
                     &normalized_fact_types,
                     super::lexical::lexical_candidate_limit(budget),
+                    access.allowed_tags.as_deref(),
                 )
                 .await?;
             scan_truncated |= truncated;
@@ -328,6 +337,7 @@ async fn historical_episode_fallback(
     const HISTORICAL_EPISODE_SCAN_LIMIT: i32 = 250;
 
     let valid_at_iso = crate::shared::temporal::normalize_dt(valid_at);
+    let access = request.access.clone().unwrap_or_default();
     let (records, scan_truncated) = service
         .episode_context_store()
         .select_episodes_at_revision(
@@ -335,9 +345,9 @@ async fn historical_episode_fallback(
             known_revision,
             None,
             HISTORICAL_EPISODE_SCAN_LIMIT,
+            access.allowed_tags.as_deref(),
         )
         .await?;
-    let access = request.access.clone().unwrap_or_default();
     let mut episodes = super::filtering::filter_episodes_by_constraints(records, &access);
     service
         .episode_context_store()

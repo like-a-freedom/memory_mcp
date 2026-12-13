@@ -30,6 +30,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 08.1–2 partial. RED hidden_candidates_are_indistinguishable_from_absence_at_scan_limit and hidden_episodes_do_not_displace_raw_evidence_or_signal_truncation returned empty results after inserting 251 restricted rows at a fixed fixture revision. GREEN both entire responses match the baseline after applying tags before LIMIT on direct, scan, subject and episode paths. Explicit grant control and scoped Clippy passed. Rechecked the fact case after deduplicating the SELECT. This covers tag visibility, not all derived dependencies.
+
 - 2026-12-13, 08.2 partial. Strengthened temporal_relation_reads_do_not_hydrate_policy_denied_counterparts failed with a one-sided supersession. Pushed claim, episode, fact and relation tag checks before bounded selection in the Surreal adapter. GREEN named regression, withdrawn_counterpart_cannot_consume_the_only_relation_slot and explicit_empty_grants_exclude_private_counterevidence with a positive private grant control. Scoped Clippy passed. The macOS lib-test linker warned about compact unwind table size.
 
 - 2026-12-13, 08.1–2 partial. RED agent_evidence explicit_empty_grants_exclude_private_counterevidence exposed Conflicting instead of Current. GREEN after preserving None versus Some(empty) across current and strict relation reads. Full restricted responses equal, unrestricted control retains the contradiction. Named temporal_relation_reads_do_not_hydrate_policy_denied_counterparts and scoped Clippy passed. Review still requires pre-limit policy filtering and hidden versus absent parity for directional relations.

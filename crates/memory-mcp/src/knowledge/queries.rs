@@ -20,6 +20,9 @@ use crate::storage::GraphDirection;
 use crate::storage::helpers::normalize_surreal_json;
 use crate::storage::queries::build_set_assignments;
 
+pub(crate) const READABLE_TAGS: &str = "($allowed_tags IS NULL OR policy_tags IS NONE
+    OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)";
+
 // Start at a source identity. A missing, withdrawn or partially withdrawn
 // parent makes the entire raw derivation unsafe. Overflow and cycles fail closed.
 const CHECK_BASIS_LEVEL: &str = "|$edges, $step| {
@@ -93,6 +96,7 @@ pub(crate) fn build_select_facts_at_revision_query(
     query_contains: Option<&str>,
     limit: i32,
     fact_types: &[String],
+    allowed_tags: Option<&[String]>,
 ) -> (String, Value) {
     // Historical candidate discovery must not depend on `index_keys`: the
     // embedding/reindex jobs can rewrite that mutable projection after the
@@ -107,11 +111,17 @@ pub(crate) fn build_select_facts_at_revision_query(
         "t_valid <= type::datetime($valid_at)".to_string(),
         "(closed_revision IS NONE OR closed_revision > $known_revision OR t_invalid IS NONE OR t_invalid > type::datetime($valid_at))".to_string(),
     ];
+    clauses.push(READABLE_TAGS.to_owned());
     let mut vars = serde_json::Map::from_iter([
+        ("allowed_tags".to_string(), json!(allowed_tags)),
         ("valid_at".to_string(), json!(valid_at)),
         ("known_revision".to_string(), json!(known_revision)),
         ("limit".to_string(), json!(limit.max(1))),
     ]);
+    clauses.push(format!(
+        "($allowed_tags IS NULL OR array::len((SELECT VALUE episode_id FROM episode
+        WHERE episode_id = $parent.source_episode AND !{READABLE_TAGS} LIMIT 1)) = 0)"
+    ));
     if !fact_types.is_empty() {
         clauses.push("fact_type IN $fact_types".to_string());
         vars.insert("fact_types".to_string(), json!(fact_types));
@@ -122,22 +132,14 @@ pub(crate) fn build_select_facts_at_revision_query(
         let query_literal = surreal_string_literal(query);
         clauses.push(format!("content @1@ {query_literal}"));
         vars.insert("query".to_string(), json!(query));
-        (
-            format!(
-                "SELECT {projection} FROM fact WHERE {} ORDER BY t_valid DESC, fact_id ASC LIMIT $limit",
-                clauses.join(" AND ")
-            ),
-            Value::Object(vars),
-        )
-    } else {
-        (
-            format!(
-                "SELECT {projection} FROM fact WHERE {} ORDER BY t_valid DESC, fact_id ASC LIMIT $limit",
-                clauses.join(" AND ")
-            ),
-            Value::Object(vars),
-        )
     }
+    (
+        format!(
+            "SELECT {projection} FROM fact WHERE {} ORDER BY t_valid DESC, fact_id ASC LIMIT $limit",
+            clauses.join(" AND ")
+        ),
+        Value::Object(vars),
+    )
 }
 
 /// The temporal columns a fact carries, and an edge's, which are the same.
@@ -729,6 +731,7 @@ mod tests {
             Some("archive cobalt"),
             11,
             &[],
+            None,
         );
 
         assert!(sql.contains("known_revision <= $known_revision"));
