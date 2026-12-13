@@ -288,3 +288,74 @@ async fn http_task_second_key_on_same_account_cannot_read_or_cancel() {
         "episode:stub"
     );
 }
+
+async fn check_key(grants: &[&str], expected: &[&str]) {
+    use serde_json::json;
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let (router, key) = agent_http::candidate_key(grants).await;
+    let list = agent_http::request(&router, &key, "tools/list", "", json!({})).await;
+    let names = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, expected);
+    let status = async |name: &str, args: serde_json::Value| {
+        let (status, body) = agent_http::response(
+            &router,
+            &key,
+            "tools/call",
+            name,
+            json!({"name":name,"arguments":args}),
+        )
+        .await;
+        assert_eq!(
+            status.as_u16(),
+            if expected.contains(&name) { 200 } else { 403 },
+            "{name}"
+        );
+        assert_eq!(
+            body["result"]["structuredContent"].is_object(),
+            expected.contains(&name),
+            "{name}"
+        );
+        assert_ne!(body["result"]["isError"], true, "{name}");
+    };
+    status("recall", json!({"query":"Atlas"})).await;
+    status("remember", json!({"items":[{"content":"Atlas"}]})).await;
+    status("retract", json!({"ids":["src_absent"],"reason":"retired"})).await;
+}
+
+macro_rules! key_case {
+    ($name:ident,$grants:expr,$expected:expr) => {
+        #[tokio::test]
+        #[ignore = "candidate build"]
+        async fn $name() {
+            check_key($grants, $expected).await;
+        }
+    };
+}
+key_case!(candidate_key_read, &["memory:read"], &["recall"]);
+key_case!(candidate_key_write, &["memory:write"], &["remember"]);
+key_case!(candidate_key_retract, &["memory:retract"], &["retract"]);
+key_case!(
+    candidate_key_read_write,
+    &["memory:read", "memory:write"],
+    &["recall", "remember"]
+);
+key_case!(
+    candidate_key_read_retract,
+    &["memory:read", "memory:retract"],
+    &["recall", "retract"]
+);
+key_case!(
+    candidate_key_write_retract,
+    &["memory:write", "memory:retract"],
+    &["remember", "retract"]
+);
+key_case!(
+    candidate_key_full,
+    &["memory:read", "memory:write", "memory:retract"],
+    &["recall", "remember", "retract"]
+);

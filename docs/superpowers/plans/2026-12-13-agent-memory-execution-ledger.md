@@ -4,7 +4,7 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 30 of 61 plan checkboxes complete, 31 of 61 remain open
+Checklist progress on 2026-12-14: 30 of 61 plan checkboxes complete, 31 of 61 remain open
 (50.8%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
@@ -31,6 +31,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 12.1 partial. A write-only API key initially discovered all
+  three tools. Candidate HTTP now narrows the request router. All seven
+  candidate_key_ combinations passed through the authenticated HTTP router
+  for discovery and direct dispatch (21 calls). Full-grant HTTP catalog passed
+  under both protocols. Scoped Clippy passed. OIDC and stdio matrix remain.
 
 - 2026-12-13, 11.3 complete on fixtures. Pre-045 missing-kind task
   drained by control extraction dispatch with a controlled extractor, one

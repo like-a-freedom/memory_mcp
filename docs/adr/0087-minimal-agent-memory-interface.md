@@ -156,6 +156,11 @@ Mixed-permission app sessions require all grants locally. Unknown and empty
 grants reject startup before storage initialization. This policy applies to
 MCP invocations only. See [local setup](../../README.md).
 
+The candidate HTTP catalog is the subset allowed by the current credential.
+Filter only the per-request router clone so a restricted client cannot change
+another client's view on a shared tenant runtime. Keep direct authorization
+checks for calls made without discovery.
+
 HTTP tasks require the originating operation's grant. Control extraction and
 candidate remember tasks both require write, including for the result. The request
 binds the durable adapter to a digest of tenant, account, credential kind and

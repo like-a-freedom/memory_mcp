@@ -3,8 +3,19 @@ pub async fn request(
     key: &str,
     method: &str,
     name: &str,
-    mut params: serde_json::Value,
+    params: serde_json::Value,
 ) -> serde_json::Value {
+    let (status, result) = response(router, key, method, name, params).await;
+    assert!(status.is_success(), "{method} failed with {status}");
+    result
+}
+pub async fn response(
+    router: &axum::Router,
+    key: &str,
+    method: &str,
+    name: &str,
+    mut params: serde_json::Value,
+) -> (axum::http::StatusCode, serde_json::Value) {
     use serde_json::json;
 
     params["_meta"] = json!({
@@ -21,7 +32,9 @@ pub async fn legacy(
     method: &str,
     params: serde_json::Value,
 ) -> serde_json::Value {
-    exchange(router, key, method, "", params, "2025-11-25").await
+    exchange(router, key, method, "", params, "2025-11-25")
+        .await
+        .1
 }
 async fn exchange(
     router: &axum::Router,
@@ -30,7 +43,7 @@ async fn exchange(
     name: &str,
     params: serde_json::Value,
     version: &str,
-) -> serde_json::Value {
+) -> (axum::http::StatusCode, serde_json::Value) {
     use serde_json::json;
     use tower_service::Service;
     let mut request = axum::http::Request::builder()
@@ -58,6 +71,9 @@ async fn exchange(
     .expect("HTTP deadline")
     .expect("response");
     let status = response.status();
+    if !status.is_success() {
+        return (status, serde_json::Value::Null);
+    }
     let body = axum::body::to_bytes(response.into_body(), 65536)
         .await
         .expect("body");
@@ -66,5 +82,30 @@ async fn exchange(
         .lines()
         .find_map(|line| line.strip_prefix("data: "))
         .unwrap_or(text);
-    serde_json::from_str(json).unwrap_or_else(|_| panic!("invalid response {status}: {text}"))
+    (
+        status,
+        serde_json::from_str(json).unwrap_or_else(|_| panic!("invalid response {status}: {text}")),
+    )
+}
+
+pub async fn candidate_key(grants: &[&str]) -> (axum::Router, String) {
+    use memory_mcp::http::{
+        router::build_router, test_bootstrap::apply_bootstrap_entries,
+        test_state::HttpStateTestBuilder,
+    };
+    let state = HttpStateTestBuilder::new().await.build().await.unwrap();
+    let id = "ak_01234567-89ab-4cde-8f01-23456789abcd";
+    let secret = "conformancesuite0123456789abcdef";
+    apply_bootstrap_entries(&state, &format!("test=mem_sk_{id}_{secret}"))
+        .await
+        .unwrap();
+    let keys = state.registry.api_keys();
+    let mut scoped = keys.find_api_key(id).await.unwrap().unwrap();
+    scoped.id = "ak_21234567-89ab-4cde-8f01-23456789abcd".into();
+    scoped.grants = grants.iter().map(|grant| grant.to_string()).collect();
+    keys.write_api_key(&scoped).await.unwrap();
+    (
+        build_router(state, None).unwrap(),
+        format!("mem_sk_{}_{secret}", scoped.id),
+    )
 }

@@ -213,12 +213,16 @@ impl MemoryMcp {
     }
 
     pub(crate) fn with_stdio_grants(mut self, grants: super::access::StdioGrants) -> Self {
+        self.retain_tools(|name| grants.permits(name));
+        self
+    }
+
+    fn retain_tools(&mut self, permits: impl Fn(&str) -> bool) {
         for tool in self.tool_router.list_all() {
-            if !grants.permits(&tool.name) {
+            if !permits(&tool.name) {
                 self.tool_router.remove_route(&tool.name);
             }
         }
-        self
     }
 
     pub fn recall_pages(&self) -> &crate::memory::api::RecallPages {
@@ -286,6 +290,11 @@ impl MemoryMcp {
         principal: crate::http::principal::AuthenticatedPrincipal,
         authenticator: std::sync::Arc<crate::http::principal::auth::Authenticator>,
     ) -> Self {
+        if Self::candidate() {
+            self.retain_tools(|name| {
+                super::access::tool_scope(name).is_some_and(|scope| principal.permits(scope))
+            });
+        }
         self.subscription_principal = Some(principal);
         self.subscription_authenticator = Some(authenticator);
         self

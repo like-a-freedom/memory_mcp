@@ -149,7 +149,9 @@ async fn http_queue(
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
 async fn http_catalog_matches_the_built_artifact() {
-    let (router, key) = http_fixture().await;
+    let (router, key) =
+        agent_http::candidate_key(&["memory:read", "memory:write", "memory:retract"]).await;
+    let key = key.as_str();
     let discovery = agent_http::request(&router, key, "server/discover", "", json!({})).await;
     assert_eq!(discovery["result"]["resultType"], "complete", "{discovery}");
 
