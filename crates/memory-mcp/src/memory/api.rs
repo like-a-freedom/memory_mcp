@@ -162,6 +162,8 @@ pub struct ObservationSelection {
 pub enum SourceLimitation {
     UnversionedSources,
     UnversionedProcessing,
+    ProcessingPending,
+    ProcessingFailed,
     IncompleteCitation,
     UnverifiedBasis,
     AmbiguousAxis,
@@ -340,18 +342,61 @@ impl super::episode_store::ObservationSnapshot<'_> {
         visibility: &PolicyTagVisibility,
         ids: &[String],
     ) -> Result<SourceRead<Vec<Option<RecalledObservation>>>, MemoryError> {
-        if ids.is_empty() {
+        self.addressed_sources(visibility, ids, false).await
+    }
+
+    pub(super) async fn addressed_sources(
+        &self,
+        visibility: &PolicyTagVisibility,
+        ids: &[String],
+        live_processing: bool,
+    ) -> Result<SourceRead<Vec<Option<RecalledObservation>>>, MemoryError> {
+        if ids.is_empty() || !bounded_ids(ids) {
             return Err(MemoryError::Validation(
-                "supply at least one source ID".into(),
+                "invalid addressed selection".into(),
             ));
         }
-        let mut positions = Vec::with_capacity(ids.len());
-        for id in ids {
-            positions.push(recall_observation(self, visibility, id).await?);
+        let mut first = std::collections::HashMap::new();
+        let mut sources = Vec::with_capacity(ids.len());
+        for (index, id) in ids.iter().enumerate() {
+            let source = if *first.entry(id).or_insert(index) == index {
+                visible_observation(self, visibility, id).await?
+            } else {
+                None
+            };
+            sources.push(source);
+        }
+        if live_processing {
+            self.attach_current_processing(sources.iter_mut().flatten())
+                .await?;
+        }
+        // Move each body once and only clone it for an explicit repeated position.
+        let mut positions: Vec<Option<RecalledObservation>> = Vec::with_capacity(ids.len());
+        for (index, source) in sources.into_iter().enumerate() {
+            let original = first[&ids[index]];
+            positions.push(if original == index {
+                source.map(RecalledObservation::from_candidate)
+            } else {
+                positions[original].clone()
+            });
         }
         let mut read = self.source_read(positions);
-        read.limitations
-            .push(SourceLimitation::UnversionedProcessing);
+        if !live_processing {
+            read.limitations
+                .push(SourceLimitation::UnversionedProcessing);
+        } else {
+            for source in read.selection.iter().flatten() {
+                let limitation = match source.processing {
+                    Some(ObservationProcessing::Pending) => SourceLimitation::ProcessingPending,
+                    Some(ObservationProcessing::Failed) => SourceLimitation::ProcessingFailed,
+                    Some(ObservationProcessing::Complete { .. }) => continue,
+                    None => SourceLimitation::UnversionedProcessing,
+                };
+                if !read.limitations.contains(&limitation) {
+                    read.limitations.push(limitation)
+                }
+            }
+        }
         self.attach_conflicts(read, visibility, |selected| {
             selected.iter().flatten().collect()
         })
@@ -537,7 +582,19 @@ pub async fn recall_observation(
     visibility: &(impl ObservationVisibility + ?Sized),
     public_id: &str,
 ) -> Result<Option<RecalledObservation>, MemoryError> {
-    let Some(mut source) = reader
+    let Some(mut source) = visible_observation(reader, visibility, public_id).await? else {
+        return Ok(None);
+    };
+    source.processing = reader.load_processing(&source.episode.episode_id).await?;
+    Ok(Some(RecalledObservation::from_candidate(source)))
+}
+
+async fn visible_observation(
+    reader: &(impl ObservationReader + ?Sized),
+    visibility: &(impl ObservationVisibility + ?Sized),
+    public_id: &str,
+) -> Result<Option<ObservationCandidate>, MemoryError> {
+    let Some(source) = reader
         .read_observation(visibility.basis_tags(), public_id)
         .await?
     else {
@@ -546,8 +603,7 @@ pub async fn recall_observation(
     if !visibility.may_read(&source.episode).await? {
         return Ok(None);
     }
-    source.processing = reader.load_processing(&source.episode.episode_id).await?;
-    Ok(Some(RecalledObservation::from_candidate(source)))
+    Ok(Some(source))
 }
 
 /// Admit one source observation.

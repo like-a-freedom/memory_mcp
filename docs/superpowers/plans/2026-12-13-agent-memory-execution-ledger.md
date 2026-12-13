@@ -32,6 +32,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 03.3 and 11.1–2 partial. processing_is_live_only_on_initial_addressed_read
+  first returned no job status. It now reports pending for both repeated positions,
+  with processing_pending. Snapshot replay omits live state. One existing versioned
+  job query runs after access checks for distinct IDs. Rechecked the SurrealDB 4.x
+  [SELECT reference](https://surrealdb.com/docs/reference/query-language/statements/select).
+  Recording-window regression, independent validation of the addressed reply and
+  scoped Clippy passed. Claim search and claim-addressed examples remain open.
+
 - 2026-12-13, 11.1–2 partial. addressed_output initially exposed null attribution
   fields and an empty reference list. Typed page rendering now omits both and uses
   the same serialized representation for sizing and discovery. Actual remember and

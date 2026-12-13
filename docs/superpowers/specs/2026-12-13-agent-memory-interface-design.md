@@ -300,7 +300,11 @@ One observation, immediately readable by the returned source ID.
 
 Addressed recall before extraction finishes. Coverage concerns what could
 be established for the request. A raw observation cannot stand in for an
-extracted claim.
+extracted claim. The first addressed read without temporal cutoffs may report
+current job state for visible sources. A repeated ID has the same state within
+the page. Jobs have no versioned history. Snapshot, continuation and explicit
+time reads therefore omit mutable processing state and disclose
+`unversioned_processing` on addressed pages.
 
 ```json
 {"ids":["source_123"]}

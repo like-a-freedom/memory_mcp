@@ -293,6 +293,20 @@ pub struct ObservationSnapshot<'a> {
 }
 
 impl ObservationSnapshot<'_> {
+    /// One version-scoped lookup for already authorized, distinct sources.
+    pub(super) async fn attach_current_processing<'a>(
+        &self,
+        sources: impl Iterator<Item = &'a mut super::api::ObservationCandidate>,
+    ) -> Result<(), MemoryError> {
+        self.store
+            .attach_processing(
+                sources
+                    .map(|s| (s.episode.episode_id.as_str(), &mut s.processing))
+                    .collect(),
+            )
+            .await
+    }
+
     pub(super) async fn conflicts(
         &self,
         ids: Vec<&str>,

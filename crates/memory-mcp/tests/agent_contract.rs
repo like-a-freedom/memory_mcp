@@ -192,3 +192,39 @@ async fn addressed_output() {
         "object"
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn processing_is_live_only_on_initial_addressed_read() {
+    let mut client = Client::new().await;
+    let stored = client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Atlas uses PostgreSQL in production."}]}),
+        )
+        .await;
+    let id = stored["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("assigned id");
+    let page = client.call("recall", json!({"ids":[id,id]})).await;
+    let payload = &page["structuredContent"];
+    assert_eq!(payload["items"][0]["processing"], "pending", "{payload}");
+    assert_eq!(payload["items"][1]["processing"], "pending");
+    assert!(
+        payload["limitations"]
+            .as_array()
+            .expect("limitations")
+            .contains(&json!("processing_pending"))
+    );
+    let replay = client
+        .call("recall", json!({"ids":[id],"snapshot":payload["snapshot"]}))
+        .await;
+    let replay = &replay["structuredContent"];
+    assert!(replay["items"][0].get("processing").is_none());
+    assert!(
+        replay["limitations"]
+            .as_array()
+            .expect("limitations")
+            .contains(&json!("unversioned_processing"))
+    );
+}

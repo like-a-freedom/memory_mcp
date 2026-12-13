@@ -298,6 +298,14 @@ impl RecallPages {
                 }
             }
         }
+        // Mutable job state is only meaningful on the initial, unconstrained read.
+        let live_processing = matches!(
+            boundary,
+            RecallBoundary::Times {
+                valid_at: None,
+                known_at: None
+            }
+        );
         let (view, key) = match boundary {
             RecallBoundary::Snapshot(key) => (self.pinned(owner, &key).await?, Some(key)),
             RecallBoundary::Times { valid_at, known_at } => (
@@ -313,7 +321,12 @@ impl RecallPages {
         };
         let view = view.using_window(window);
         let (read, ids, search) = match selector {
-            RecallSelector::Ids(ids) => (view.read_sources(access, &ids).await?, ids, None),
+            RecallSelector::Ids(ids) => (
+                view.addressed_sources(access, &ids, live_processing)
+                    .await?,
+                ids,
+                None,
+            ),
             RecallSelector::Query(query) => {
                 let found = view.search_sources(access, &query, 64).await?;
                 let ids = found
