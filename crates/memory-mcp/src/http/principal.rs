@@ -67,6 +67,37 @@ pub enum AuthenticatedPrincipal {
 }
 
 impl AuthenticatedPrincipal {
+    /// Stable across replicas, distinct across keys and linked OIDC identities.
+    /// No bearer material or raw subject is retained in tenant task records.
+    pub(crate) fn memory_actor(
+        &self,
+        identity_index: &[u8; 32],
+    ) -> Result<String, crate::MemoryError> {
+        use sha2::{Digest, Sha256};
+        let credential = match self {
+            Self::ApiKey { key_id, .. } => key_id.clone(),
+            #[cfg(feature = "control-plane")]
+            Self::Oidc {
+                issuer, subject, ..
+            } => hex::encode(crate::control::oidc::identity_subject_verifier(
+                identity_index,
+                issuer,
+                subject,
+            )?),
+        };
+        let mut digest = Sha256::new();
+        for field in [
+            self.account().tenant_id.as_str(),
+            self.account_id(),
+            self.credential_kind(),
+            &credential,
+        ] {
+            digest.update((field.len() as u64).to_be_bytes());
+            digest.update(field.as_bytes());
+        }
+        Ok(hex::encode(digest.finalize()))
+    }
+
     pub fn account_id(&self) -> &str {
         match self {
             Self::ApiKey { account, .. } => &account.id,

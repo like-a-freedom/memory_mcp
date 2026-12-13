@@ -263,7 +263,9 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
             _ => None,
         },
         ("tools/call", Some("ingest" | "extract" | "resolve" | "open_app" | "remember"))
-        | ("tasks/cancel", _) => Some(Specific(MEMORY_WRITE_SCOPE)),
+        | ("tasks/cancel" | "tasks/get" | "tasks/update" | "tasks/list" | "tasks/result", _) => {
+            Some(Specific(MEMORY_WRITE_SCOPE))
+        }
         (
             "resources/list"
             | "resources/templates/list"
@@ -272,9 +274,6 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
             | "skills/get"
             | "prompts/list"
             | "prompts/get"
-            | "tasks/list"
-            | "tasks/get"
-            | "tasks/result"
             | "subscriptions/listen",
             _,
         ) => Some(Specific(MEMORY_READ_SCOPE)),
@@ -689,6 +688,28 @@ mod tests {
     async fn write_only_oauth_token_can_initialize() {
         assert_eq!(
             scoped_method("memory:write", "initialize", None)
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn task_scope_read_only_cannot_fetch_write_results() {
+        assert_eq!(
+            scoped_method("memory:read", "tasks/get", Some("task"))
+                .await
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn task_scope_writer_can_poll_write_results() {
+        assert_eq!(
+            scoped_method("memory:write", "tasks/get", Some("task"))
                 .await
                 .status(),
             StatusCode::OK

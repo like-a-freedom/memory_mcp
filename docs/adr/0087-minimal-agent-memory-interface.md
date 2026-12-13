@@ -149,6 +149,16 @@ candidate interface and owner-authorized issuance of withdrawal grants remain in
 decision derives from the product authorization boundary and the
 [issuance workflow](../../crates/memory-mcp/src/provisioning/api.rs).
 
+HTTP tasks require the originating operation's grant. Current extraction and
+planned remember tasks both require write, including for the result. The request
+binds the durable adapter to a digest of tenant, account, credential kind and
+key ID or keyed OIDC identity. Separate keys on one account must never coalesce
+submissions, read each other's results or cancel each other's tasks. Credential
+rotation with a new key ID requires a fresh submission. Operator tasks stay private.
+The existing flexible tenant task parameters hold server-assigned ownership
+outside client arguments. Drain tasks before upgrade. Rows without verified
+ownership can finish internally but cannot be claimed by an MCP caller.
+
 Persist explicit grants per API key in the control registry. Migrate valid
 legacy keys to existing read and write access only. Preserve expiry and
 revocation. Missing grants after migration fail closed. An authenticated

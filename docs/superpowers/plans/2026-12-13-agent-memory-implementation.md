@@ -522,8 +522,8 @@ a different account remains independent. Migration 063 and agent_authority now v
 withdrawal policy, transactional revocation, downgrade conflicts and competing key issuance.
 The issuing transaction rechecks the current tenant plan and account state.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
-creates read/write keys; explicit owner-authorized retract issuance remains pending. This does not enable the candidate interface: task ownership and authorization
-checks, comprehensive action-path verification, and transport wiring remain open.
+creates read/write keys; explicit owner-authorized retract issuance remains pending. This does not enable the candidate interface: extract task ownership and write-only result access
+are covered. Remember task reauthorization, action-path verification and transport wiring remain open.
 
 - [ ] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
   other supported credential and local policy. Test discovery and initialization separately from

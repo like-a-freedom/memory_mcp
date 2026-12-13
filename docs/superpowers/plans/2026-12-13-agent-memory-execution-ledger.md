@@ -31,6 +31,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 12.1–2 partial. HTTP task ownership now survives separate dispatches.
+  Seven filtered library cases cover actor-specific deduplication, foreign cancellation,
+  operator task isolation, owner cancellation and OAuth write scope. The HTTP
+  http_task_second_key_on_same_account case exercises real routing, tenant storage,
+  worker decoding with a controlled extractor and completed payload retrieval.
+  A second key received -32602 before and after completion. Scoped Clippy passed.
+  This covers extract. Remember worker authorization belongs to 11 and 12.
+
 - 2026-12-13, 12.2 partial. The modern server/discover returned 403 for write-only
   OAuth despite allowing initialize. Both now require any explicit memory permission.
   Green write_only_oauth_can_discover_the_modern_server, signed_oauth_token_without_memory_scope

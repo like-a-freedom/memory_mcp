@@ -104,6 +104,9 @@ Addressed source reads expose processing status independently of coverage.
 Apply the [credential upgrade policy](../../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
 Use separate read, write and withdrawal grants. Recheck authorization for
 tasks, resources, app actions and replay as well as direct tool calls.
+Task access requires both the original actor and the originating grant.
+A write-only key can poll its own write. Other keys on the same account
+receive the same response as for an unknown task.
 
 Resolve authority before selection. In local mode use the configured Active
 Namespace. In HTTP resolve the authenticated tenant through the registry

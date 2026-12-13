@@ -1213,6 +1213,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn mcp_task_owner_isolates_identical_submissions_and_replay() {
+        use crate::bootstrap::integration::durable_tasks::DurableTaskAdapter;
+        use crate::provisioning::api::DurableTaskPort;
+        let store = Arc::new(fresh_store().await);
+        let first = DurableTaskAdapter::new(store.clone(), "key-a".into());
+        let second = DurableTaskAdapter::new(store.clone(), "key-b".into());
+        let args = json!({"episode_id":"episode:1"});
+        let id = first.enqueue("same".into(), args.clone()).await.unwrap();
+        let other = second.enqueue("same".into(), args.clone()).await.unwrap();
+        assert_ne!(id, other);
+        assert!(second.load(&id).await.unwrap().is_none());
+        let peer = DurableTaskAdapter::new(store, "key-a".into());
+        assert_eq!(peer.enqueue("same".into(), args).await.unwrap(), id);
+        assert!(peer.load(&id).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn mcp_task_foreign_cancellation_does_not_change_state() {
+        use crate::bootstrap::integration::durable_tasks::DurableTaskAdapter;
+        use crate::provisioning::api::DurableTaskPort;
+        let store = Arc::new(fresh_store().await);
+        let first = DurableTaskAdapter::new(store.clone(), "key-a".into());
+        let second = DurableTaskAdapter::new(store.clone(), "key-b".into());
+        let id = first.enqueue("same".into(), json!({})).await.unwrap();
+        assert!(matches!(
+            second.set_cancellation_intent(&id).await,
+            Err(MemoryError::NotFound(_))
+        ));
+        assert_eq!(
+            store.load(&id).await.unwrap().unwrap().state,
+            TaskState::Queued
+        );
+    }
+
+    #[tokio::test]
     async fn mcp_adapter_does_not_expose_operator_tasks() {
         use crate::provisioning::api::DurableTaskPort;
         let store = Arc::new(fresh_store().await);
@@ -1220,7 +1255,10 @@ mod tests {
             .enqueue(TASK_KIND_REEMBED, "operator-task", json!({}))
             .await
             .unwrap();
-        let adapter = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(store);
+        let adapter = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(
+            store,
+            "a".into(),
+        );
         assert!(adapter.load(&id).await.unwrap().is_none());
     }
 
@@ -1232,8 +1270,10 @@ mod tests {
             .enqueue(TASK_KIND_REEMBED, "operator-task", json!({}))
             .await
             .unwrap();
-        let adapter =
-            crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(store.clone());
+        let adapter = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(
+            store.clone(),
+            "a".into(),
+        );
         assert!(matches!(
             adapter.set_cancellation_intent(&id).await,
             Err(MemoryError::NotFound(_))
@@ -1248,12 +1288,14 @@ mod tests {
     async fn mcp_adapter_can_cancel_extract_tasks() {
         use crate::provisioning::api::DurableTaskPort;
         let store = Arc::new(fresh_store().await);
-        let id = store
-            .enqueue(TASK_KIND_EXTRACT, "extract-task", json!({}))
+        let adapter = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(
+            store.clone(),
+            "a".into(),
+        );
+        let id = adapter
+            .enqueue("extract-task".into(), json!({}))
             .await
             .unwrap();
-        let adapter =
-            crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(store.clone());
         adapter.set_cancellation_intent(&id).await.unwrap();
         assert_eq!(
             store.load(&id).await.unwrap().unwrap().state,

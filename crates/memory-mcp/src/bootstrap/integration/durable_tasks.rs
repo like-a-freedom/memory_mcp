@@ -6,11 +6,21 @@ use crate::provisioning::api::{DurableTaskPort, TaskView};
 
 pub(crate) struct DurableTaskAdapter {
     store: Arc<dyn TaskStore>,
+    owner: String,
 }
 
 impl DurableTaskAdapter {
-    pub(crate) fn new(store: Arc<dyn TaskStore>) -> Self {
-        Self { store }
+    pub(crate) fn new(store: Arc<dyn TaskStore>, owner: String) -> Self {
+        Self { store, owner }
+    }
+
+    fn owns(&self, record: &crate::http::tasks::state::TenantTaskRecord) -> bool {
+        record.kind == TASK_KIND_EXTRACT
+            && record
+                .params
+                .get("owner")
+                .and_then(serde_json::Value::as_str)
+                == Some(self.owner.as_str())
     }
 }
 
@@ -26,7 +36,11 @@ impl DurableTaskPort for DurableTaskAdapter {
         // control-plane path (Task 4), so the `DurableTaskPort` signature
         // stays unchanged and no MCP-visible behaviour moves.
         self.store
-            .enqueue(TASK_KIND_EXTRACT, &fingerprint, params)
+            .enqueue(
+                TASK_KIND_EXTRACT,
+                &format!("{}:{fingerprint}", self.owner),
+                serde_json::json!({"owner":self.owner,"arguments":params}),
+            )
             .await
     }
 
@@ -35,7 +49,7 @@ impl DurableTaskPort for DurableTaskAdapter {
             .store
             .load(task_id)
             .await?
-            .filter(|record| record.kind == TASK_KIND_EXTRACT)
+            .filter(|record| self.owns(record))
             .map(|record| TaskView {
                 task_id: record.id,
                 state: task_state(record.state),
@@ -53,7 +67,7 @@ impl DurableTaskPort for DurableTaskAdapter {
             .store
             .load(task_id)
             .await?
-            .is_none_or(|record| record.kind != TASK_KIND_EXTRACT)
+            .is_none_or(|record| !self.owns(&record))
         {
             return Err(MemoryError::NotFound(format!("task {task_id} not found")));
         }

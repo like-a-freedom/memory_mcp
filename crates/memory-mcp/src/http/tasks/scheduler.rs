@@ -372,7 +372,8 @@ async fn execute_extract_task(
     // an argument rather than a second copy of the function.
     let extraction: Result<serde_json::Value, crate::mcp::ToolFailure> = async {
         let params: crate::tools::params::ExtractParams =
-            serde_json::from_value(record.params.clone()).map_err(|error| {
+            // Unowned pre-upgrade rows still drain, but cannot be read through MCP.
+            serde_json::from_value(record.params.get("arguments").unwrap_or(&record.params).clone()).map_err(|error| {
                 crate::mcp::ToolFailure::Protocol(rmcp::ErrorData::internal_error(
                     format!("invalid durable extract parameters: {error}"),
                     None,

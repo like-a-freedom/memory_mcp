@@ -137,22 +137,35 @@ pub async fn mcp_handler(
     };
     let is_subscription = is_subscription_request(&req);
     let runtime = guard_ref.runtime().clone();
-    let mut request_handler = runtime.mcp_service.clone();
-    // Attach subscription authorization when the principal
-    // is available. The auth middleware inserts it into
-    // request extensions before this handler runs.
-    if let Some(principal) = req
+    let Some(principal) = req
         .extensions()
         .get::<super::principal::AuthenticatedPrincipal>()
         .cloned()
-    {
-        request_handler = request_handler
-            .with_subscription_authorization(principal, state.authenticator.clone())
-            .with_subscription_limits(
-                state.config.subscription_queue_capacity,
-                state.config.subscription_auth_recheck,
-            );
+    else {
+        return axum::response::IntoResponse::into_response(axum::http::StatusCode::UNAUTHORIZED);
+    };
+    if principal.account().tenant_id != runtime.tenant_id {
+        return axum::response::IntoResponse::into_response(axum::http::StatusCode::FORBIDDEN);
     }
+    let Ok(owner) = principal.memory_actor(&state.config.keys.identity_index) else {
+        return axum::response::IntoResponse::into_response(
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+        );
+    };
+    // Only the tenant store is shared. Each dispatch binds a fresh credential.
+    let tasks = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(
+        runtime.task_store.clone(),
+        owner,
+    );
+    let request_handler = runtime
+        .mcp_service
+        .clone()
+        .with_durable_tasks(Arc::new(tasks))
+        .with_subscription_authorization(principal, state.authenticator.clone())
+        .with_subscription_limits(
+            state.config.subscription_queue_capacity,
+            state.config.subscription_auth_recheck,
+        );
     let shutdown = state.shutdown.token();
     let server_config = build_server_config(&state.config);
     let response = dispatch_mcp_request(
