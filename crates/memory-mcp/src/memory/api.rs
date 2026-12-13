@@ -62,6 +62,22 @@ pub trait ObservationReader: Send + Sync {
     ) -> Result<Option<crate::models::Episode>, MemoryError>;
 }
 
+/// A storage candidate is still subject to the current source-visibility policy.
+pub struct ObservationSearchCandidate {
+    pub source_id: String,
+    pub episode: crate::models::Episode,
+}
+
+#[async_trait::async_trait]
+pub trait ObservationSearch: Send + Sync {
+    async fn search_observations(
+        &self,
+        query: &str,
+        allowed_tags: &[String],
+        limit: usize,
+    ) -> Result<Vec<ObservationSearchCandidate>, MemoryError>;
+}
+
 /// Trusted, caller-specific source visibility decision.
 #[async_trait::async_trait]
 pub trait ObservationVisibility: Send + Sync {
@@ -82,6 +98,10 @@ impl PolicyTagVisibility {
                 ..Default::default()
             },
         }
+    }
+
+    fn allowed_tags(&self) -> &[String] {
+        self.access.allowed_tags.as_deref().unwrap_or_default()
     }
 }
 
@@ -105,6 +125,45 @@ pub struct RecalledObservation {
     pub recorded_at: DateTime<Utc>,
 }
 
+impl RecalledObservation {
+    fn from_episode(source_id: String, episode: crate::models::Episode) -> Self {
+        Self {
+            source_id,
+            content: episode.content,
+            observed_at: episode.t_ref,
+            recorded_at: episode.t_ingested,
+        }
+    }
+}
+
+/// Search currently visible sources. Operation grants, withdrawal and historical
+/// selection must be enforced before this internal use case is exposed.
+pub async fn search_observations(
+    search: &(impl ObservationSearch + ?Sized),
+    visibility: &PolicyTagVisibility,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<RecalledObservation>, MemoryError> {
+    if query.trim().is_empty() || limit == 0 {
+        return Err(MemoryError::Validation(
+            "search query and limit must not be empty".into(),
+        ));
+    }
+    let candidates = search
+        .search_observations(query, visibility.allowed_tags(), limit)
+        .await?;
+    let mut results = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        if visibility.may_read(&candidate.episode).await? {
+            results.push(RecalledObservation::from_episode(
+                candidate.source_id,
+                candidate.episode,
+            ));
+        }
+    }
+    Ok(results)
+}
+
 /// Resolve one source without distinguishing absent from inaccessible entries.
 /// The caller must enforce the operation grant and withdrawal policy before
 /// exposing this internal result through a transport.
@@ -119,12 +178,10 @@ pub async fn recall_observation(
     if !visibility.may_read(&source).await? {
         return Ok(None);
     }
-    Ok(Some(RecalledObservation {
-        source_id: public_id.to_owned(),
-        content: source.content,
-        observed_at: source.t_ref,
-        recorded_at: source.t_ingested,
-    }))
+    Ok(Some(RecalledObservation::from_episode(
+        public_id.to_owned(),
+        source,
+    )))
 }
 
 /// Admit one source observation.
@@ -673,6 +730,53 @@ mod addressed_observation_tests {
             source_lineage: None,
             source_context: None,
         }
+    }
+
+    #[tokio::test]
+    async fn search_rechecks_visibility_before_returning_a_storage_candidate() {
+        struct Search;
+        #[async_trait::async_trait]
+        impl ObservationSearch for Search {
+            async fn search_observations(
+                &self,
+                _: &str,
+                _: &[String],
+                _: usize,
+            ) -> Result<Vec<ObservationSearchCandidate>, MemoryError> {
+                Ok(vec![ObservationSearchCandidate {
+                    source_id: "src_private".into(),
+                    episode: source(),
+                }])
+            }
+        }
+        let results = search_observations(
+            &Search,
+            &PolicyTagVisibility::new(vec!["public".into()]),
+            "original",
+            1,
+        )
+        .await
+        .expect("search");
+        assert!(results.is_empty());
+    }
+
+    #[tokio::test]
+    async fn blank_search_is_rejected_before_storage_access() {
+        struct Search;
+        #[async_trait::async_trait]
+        impl ObservationSearch for Search {
+            async fn search_observations(
+                &self,
+                _: &str,
+                _: &[String],
+                _: usize,
+            ) -> Result<Vec<ObservationSearchCandidate>, MemoryError> {
+                panic!("blank query must not access storage")
+            }
+        }
+        let result =
+            search_observations(&Search, &PolicyTagVisibility::new(vec![]), " \n", 1).await;
+        assert!(matches!(result, Err(MemoryError::Validation(_))));
     }
 
     #[tokio::test]

@@ -861,7 +861,7 @@ async fn admission_returns_an_addressable_durable_source() {
 
 #[tokio::test]
 async fn undated_observation_is_searchable_without_extraction() {
-    use memory_mcp::memory::api::remember_observation;
+    use memory_mcp::memory::api::{PolicyTagVisibility, remember_observation, search_observations};
     use memory_mcp::service::MemoryService;
 
     let db = database().await;
@@ -871,8 +871,7 @@ async fn undated_observation_is_searchable_without_extraction() {
         .await
         .expect("admit observation");
     let reader = EpisodeStoreClient::new(db, "tenant");
-    let found = reader
-        .search_agent_observations("батарея", &[], 10)
+    let found = search_observations(&reader, &PolicyTagVisibility::new(vec![]), "батарея", 10)
         .await
         .expect("search sources");
     assert_eq!(found.len(), 1);
@@ -883,6 +882,7 @@ async fn undated_observation_is_searchable_without_extraction() {
 
 #[tokio::test]
 async fn source_search_filters_restricted_and_unmapped_rows_before_limit() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
     let db = database().await;
     let store = EpisodeStoreClient::new(db, "tenant");
     for (episode_id, public_id, tags) in [
@@ -904,8 +904,7 @@ async fn source_search_filters_restricted_and_unmapped_rows_before_limit() {
         )
         .await
         .expect("store unmapped legacy source");
-    let found = store
-        .search_agent_observations("uniquequery", &[], 1)
+    let found = search_observations(&store, &PolicyTagVisibility::new(vec![]), "uniquequery", 1)
         .await
         .expect("search");
     assert_eq!(found.len(), 1);
@@ -914,16 +913,21 @@ async fn source_search_filters_restricted_and_unmapped_rows_before_limit() {
 
 #[tokio::test]
 async fn source_search_includes_a_source_with_an_allowed_tag() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
     let db = database().await;
     let store = EpisodeStoreClient::new(db, "tenant");
     store.create_agent_observation("episode:tagged", "src_tagged", json!({
         "episode_id": "episode:tagged", "source_type": "observation", "source_id": "tagged",
         "content": "protectedquery", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": ["team:blue"]
     })).await.expect("store observation");
-    let found = store
-        .search_agent_observations("protectedquery", &["team:blue".into()], 1)
-        .await
-        .expect("search");
+    let found = search_observations(
+        &store,
+        &PolicyTagVisibility::new(vec!["team:blue".into()]),
+        "protectedquery",
+        1,
+    )
+    .await
+    .expect("search");
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].source_id, "src_tagged");
 }

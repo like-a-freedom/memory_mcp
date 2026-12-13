@@ -10,13 +10,23 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
-| 05 | Partial | Internal indexed source search is available on the storage adapter, with tag and identity filtering; it is not yet a recall use case or transport operation. Keyed requests, lexical lifecycle and authorization remain open. |
+| 05 | Partial | Internal indexed source search is connected to a narrow Memory use case with tag and identity filtering; full recall, transport binding, keyed requests, lexical lifecycle and authorization remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 05: source search was connected to the Memory API through a narrow port.
+  An integration test first failed to compile because the use case did not exist; after wiring,
+  the full `agent_storage` target passed 30 cases through the real store. The use case rechecks
+  tag visibility on candidates before returning them. Five controlled API tests passed, including
+  rejection of blank queries before storage and a restricted candidate returned by a faulty adapter.
+  The focused integration test passed again after review; package clippy passed with all targets
+  and the CI feature set. Workspace clippy remains a release gate.
+  This is not the final authorized `recall`:
+  current grants, durable withdrawal, temporal selection, continuation and transport are still open.
 
 - 2026-12-13, stage 05: a real-store test first failed to compile because source search was absent.
   Migration 060 adds an episode full-text index using the existing analyzer; the internal search

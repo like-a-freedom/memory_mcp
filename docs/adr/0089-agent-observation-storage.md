@@ -49,10 +49,11 @@ transport contract: grants, request-key replay, batch outcomes and historical-so
 remain open. The existing UUID dependency is enabled for local builds as well as HTTP.
 
 Migration 060 adds a native full-text index over episode content using the existing multilingual
-analyzer. The internal search accepts an explicit trusted tag set, filters inaccessible and
-unmapped sources before limiting results, and resolves public identities through the existing
-unique mapping. It does not expose a transport operation or replace operation grants, withdrawal,
-re-authorization or historical mapping. Adding the index to a populated store entails an index
+analyzer. The internal search use case takes a trusted tag policy, filters inaccessible and
+unmapped sources before limiting results, resolves public identities through the existing
+unique mapping and rechecks visibility before disclosure. It does not expose a transport operation
+or replace operation grants, withdrawal, re-authorization or historical mapping. Adding the index
+to a populated store entails an index
 build; its duration and recovery must be verified in the offline upgrade rehearsal before release.
 See the SurrealDB [full-text index reference](https://surrealdb.com/docs/learn/data-models/full-text-search/search-indexes)
 and [correlated subquery reference](https://surrealdb.com/docs/learn/querying/concepts-and-guides/subqueries-and-advanced-patterns).
