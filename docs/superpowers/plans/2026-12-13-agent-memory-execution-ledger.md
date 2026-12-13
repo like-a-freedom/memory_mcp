@@ -18,6 +18,10 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 
 ## Evidence log
 
+- 2026-12-13, stage 05: the isolated SurrealKV scenario with HTTP outbox now also searches an
+  undated source after closing and reopening the disk store. The targeted test passed; it covers
+  graceful reopening, not a process crash, extraction-worker failure or keyed request recovery.
+
 - 2026-12-13, stage 05: source search was connected to the Memory API through a narrow port.
   An integration test first failed to compile because the use case did not exist; after wiring,
   the full `agent_storage` target passed 30 cases through the real store. The use case rechecks

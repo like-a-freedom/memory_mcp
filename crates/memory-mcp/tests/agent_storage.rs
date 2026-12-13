@@ -750,6 +750,7 @@ async fn rejected_outbox_event_rolls_back_observation_identity_and_revision() {
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
 async fn http_observation_and_its_identity_survive_surreal_kv_restart_and_replay() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
     async fn open(path: &std::path::Path) -> Arc<SurrealDbClient> {
         let raw = surrealdb::Surreal::new::<surrealdb::engine::local::SurrealKv>(
             path.to_string_lossy().to_string(),
@@ -803,6 +804,12 @@ async fn http_observation_and_its_identity_survive_surreal_kv_restart_and_replay
     assert_eq!(source["content"], "persisted original");
     assert_eq!(source["known_revision"], 1);
     assert!(source.get("t_ref").is_none_or(serde_json::Value::is_null));
+    let matches = search_observations(&store, &PolicyTagVisibility::new(vec![]), "persisted", 10)
+        .await
+        .expect("search after restart");
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].source_id, "src_restart");
+    assert_eq!(matches[0].content, "persisted original");
     store
         .create_agent_observation_with_event(
             "episode:restart",
