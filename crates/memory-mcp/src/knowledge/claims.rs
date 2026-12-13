@@ -306,24 +306,80 @@ impl SurrealClaimStore {
         }
     }
 
-    /// Keep a projection and its stable public identity in the same commit.
-    async fn persist_claim(&self, claim: &Claim) -> Result<(), MemoryError> {
-        const IDENTITY_SQL: &str = "\
-            LET $__assertion_claim = SELECT VALUE claim_id FROM type::record('claim', $__assertion_record_key); \
-            IF array::len($__assertion_claim) != 1 OR $__assertion_claim[0] != $__assertion_claim_id { THROW 'claim projection is unavailable'; }; \
-            LET $__assertion_matches = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $__assertion_key LIMIT 1; \
+    const IDENTITY_SQL: &str = "\
+            FOR $mapping IN $__assertion_mappings { LET $__assertion_claim = SELECT VALUE claim_id FROM type::record('claim', $mapping.record_key); \
+            IF array::len($__assertion_claim) != 1 OR $__assertion_claim[0] != $mapping.claim_id { THROW 'claim projection is unavailable'; }; \
+            LET $__assertion_matches = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $mapping.key LIMIT 1; \
             IF array::len($__assertion_matches) = 0 { \
-                CREATE agent_assertion_identity SET public_id = $__assertion_new_id, assertion_key = $__assertion_key; \
+                CREATE agent_assertion_identity SET public_id = $mapping.new_id, assertion_key = $mapping.key; \
             }; \
-            LET $__assertion_identity = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $__assertion_key LIMIT 1; \
+            LET $__assertion_identity = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $mapping.key LIMIT 1; \
             IF array::len($__assertion_identity) != 1 { THROW 'assertion identity is unavailable'; }; \
-            LET $__assertion_link = SELECT VALUE public_id FROM agent_assertion_projection WHERE claim_id = $__assertion_claim_id LIMIT 1; \
+            LET $__assertion_link = SELECT VALUE public_id FROM agent_assertion_projection WHERE claim_id = $mapping.claim_id LIMIT 1; \
             IF array::len($__assertion_link) = 0 { \
-                CREATE agent_assertion_projection SET claim_id = $__assertion_claim_id, public_id = $__assertion_identity[0]; \
+                CREATE agent_assertion_projection SET claim_id = $mapping.claim_id, public_id = $__assertion_identity[0]; \
             } ELSE { \
                 IF $__assertion_link[0] != $__assertion_identity[0] { THROW 'claim projection identity conflict'; }; \
-            };";
+            }; };";
 
+    fn assertion_mapping(claim_id: &str, key: &str) -> Result<Value, MemoryError> {
+        let record_key = claim_id
+            .strip_prefix("claim:")
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| {
+                MemoryError::Storage("claim projection has an invalid record id".into())
+            })?;
+        Ok(serde_json::json!({
+            "key":key, "claim_id":claim_id, "record_key":record_key,
+            "new_id":format!("claim_{}", uuid::Uuid::new_v4().simple())
+        }))
+    }
+
+    pub(crate) async fn map_existing_assertions(&self) -> Result<(), MemoryError> {
+        let mut after = None::<String>;
+        loop {
+            let sql = if after.is_some() {
+                "SELECT *, record::id(id) AS record_key FROM claim WHERE id > type::record('claim', $after) ORDER BY id LIMIT 128"
+            } else {
+                "SELECT *, record::id(id) AS record_key FROM claim ORDER BY id LIMIT 128"
+            };
+            let page = self
+                .db
+                .query(sql, Some(serde_json::json!({"after":after})))
+                .await?;
+            let Value::Array(rows) = page else {
+                return Err(MemoryError::Storage("invalid claim page".into()));
+            };
+            if rows.is_empty() {
+                return Ok(());
+            }
+            let mut mappings = Vec::with_capacity(rows.len());
+            for mut row in rows {
+                let Value::String(key) = row["record_key"].take() else {
+                    return Err(MemoryError::Storage("unsupported claim key".into()));
+                };
+                let claim: Claim = serde_json::from_value(row)
+                    .map_err(|_| MemoryError::Storage("invalid historical claim".into()))?;
+                if key.is_empty() || claim.claim_id.as_ref() != format!("claim:{key}") {
+                    return Err(MemoryError::Storage("claim identity mismatch".into()));
+                }
+                mappings.push(Self::assertion_mapping(
+                    claim.claim_id.as_ref(),
+                    &stable_assertion_key(&claim),
+                )?);
+                after = Some(key);
+            }
+            self.db
+                .transaction_query(
+                    Self::IDENTITY_SQL,
+                    Some(serde_json::json!({"__assertion_mappings":mappings})),
+                )
+                .await?;
+        }
+    }
+
+    /// Keep a projection and its stable public identity in the same commit.
+    async fn persist_claim(&self, claim: &Claim) -> Result<(), MemoryError> {
         let key = stable_assertion_key(claim);
         let claim_id = claim.claim_id.as_ref();
         let content = Self::serialize(claim)?;
@@ -333,32 +389,30 @@ impl SurrealClaimStore {
             crate::knowledge::queries::CLAIM_TEMPORAL_FIELDS,
             crate::knowledge::revisions::KnowledgeRevisionKind::Claim,
         )?;
-        let vars = vars.as_object_mut().ok_or_else(|| {
+        let bindings = vars.as_object_mut().ok_or_else(|| {
             MemoryError::Storage("claim projection bindings are not an object".into())
         })?;
-        vars.insert("__assertion_key".into(), key.clone().into());
-        vars.insert("__assertion_claim_id".into(), claim_id.into());
-        let record_key = claim_id.strip_prefix("claim:").ok_or_else(|| {
-            MemoryError::Storage("claim projection has an invalid record id".into())
-        })?;
-        vars.insert("__assertion_record_key".into(), record_key.into());
-        vars.insert(
-            "__assertion_new_id".into(),
-            format!("claim_{}", uuid::Uuid::new_v4().simple()).into(),
+        bindings.insert(
+            "__assertion_mappings".into(),
+            Value::Array(vec![Self::assertion_mapping(claim_id, &key)?]),
         );
-        let vars = Value::Object(vars.clone());
 
         if self.claim_matches_existing(claim_id, &key).await? {
-            return self.db.transaction_query(IDENTITY_SQL, Some(vars)).await;
+            return self
+                .db
+                .transaction_query(Self::IDENTITY_SQL, Some(vars))
+                .await;
         }
 
         let revision_sql = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
-        let script = format!("{revision_sql}; {IDENTITY_SQL}");
+        let script = format!("{revision_sql}; {}", Self::IDENTITY_SQL);
         match self.db.transaction_query(&script, Some(vars.clone())).await {
             Ok(()) => Ok(()),
             Err(error) if is_already_exists_error(&error) => {
                 if self.claim_matches_existing(claim_id, &key).await? {
-                    self.db.transaction_query(IDENTITY_SQL, Some(vars)).await
+                    self.db
+                        .transaction_query(Self::IDENTITY_SQL, Some(vars))
+                        .await
                 } else {
                     Err(error)
                 }
@@ -1815,6 +1869,124 @@ mod tests {
             .await;
 
         assert!(result.is_err());
+    }
+
+    // Integration: historical mapping must preserve source bytes, unknown history and old links.
+    #[tokio::test]
+    async fn offline_identity_mapping_replays_without_rewriting_history() {
+        let store = embedded_claim_store().await;
+        store.db.query("CREATE episode:⟨old-one⟩ SET episode_id='episode:old-one', source_type='document', source_id='legacy', content='  café ', t_ingested=time::now(), policy_tags=['private']",None).await.expect("legacy episode");
+        let claim = fact_claim("old-one", "fact:one", "episode:old-one");
+        store
+            .db
+            .create(
+                "claim:old-one",
+                SurrealClaimStore::serialize(&claim).unwrap(),
+                crate::knowledge::queries::CLAIM_TEMPORAL_FIELDS,
+            )
+            .await
+            .unwrap();
+        let before = store
+            .db
+            .select_one("episode:old-one")
+            .await
+            .unwrap()
+            .unwrap();
+        let snapshot = || async {
+            store.db.query("RETURN [(SELECT VALUE public_id FROM agent_source_identity), (SELECT VALUE public_id FROM agent_assertion_projection)]", None).await.unwrap()
+        };
+        crate::storage::map_historical_identities(&store.db)
+            .await
+            .unwrap();
+        let ids = snapshot().await;
+        assert!(ids[0][0].as_str().unwrap().starts_with("src_"));
+        assert!(ids[1][0].as_str().unwrap().starts_with("claim_"));
+        crate::storage::map_historical_identities(&store.db)
+            .await
+            .unwrap();
+        assert_eq!(snapshot().await, ids);
+        assert_eq!(
+            store
+                .db
+                .select_one("episode:old-one")
+                .await
+                .unwrap()
+                .unwrap(),
+            before
+        );
+        assert_eq!(
+            store
+                .db
+                .query("SELECT * FROM knowledge_revision", None)
+                .await
+                .unwrap(),
+            serde_json::json!([])
+        );
+    }
+
+    #[tokio::test]
+    async fn offline_identity_mapping_resumes_after_second_page_failure() {
+        let store = embedded_claim_store().await;
+        let ids = (0..129)
+            .map(|id| format!("old-{id:03}"))
+            .collect::<Vec<_>>();
+        store.db.query("FOR $key IN $keys {
+            CREATE type::record('episode', $key) SET episode_id='episode:' + $key,
+            source_type='document', source_id=$key, content='same', t_ingested=time::now(), policy_tags=[];
+        }",Some(serde_json::json!({"keys":ids}))).await.unwrap();
+        store.db.query("DEFINE FIELD OVERWRITE episode_id ON agent_source_identity TYPE string ASSERT $value != 'episode:old-128'",None).await.unwrap();
+        assert!(
+            crate::storage::map_historical_identities(&store.db)
+                .await
+                .is_err()
+        );
+        let snapshot = || async {
+            store
+                .db
+                .query(
+                    "SELECT episode_id, public_id FROM agent_source_identity ORDER BY episode_id",
+                    None,
+                )
+                .await
+                .unwrap()
+        };
+        let first = snapshot().await;
+        assert_eq!(first.as_array().unwrap().len(), 128);
+        store
+            .db
+            .query(
+                "DEFINE FIELD OVERWRITE episode_id ON agent_source_identity TYPE string",
+                None,
+            )
+            .await
+            .unwrap();
+        crate::storage::map_historical_identities(&store.db)
+            .await
+            .unwrap();
+        let all = snapshot().await;
+        let rows = all.as_array().unwrap();
+        assert_eq!(rows.len(), 129);
+        assert_eq!(&rows[..128], first.as_array().unwrap());
+        assert_eq!(rows[128]["episode_id"], "episode:old-128");
+    }
+
+    #[tokio::test]
+    async fn offline_identity_mapping_rejects_misdirected_episode() {
+        let store = embedded_claim_store().await;
+        store.db.query("CREATE episode:one SET episode_id='episode:other', source_type='document', source_id='legacy', content='private', t_ingested=time::now(), policy_tags=[]",None).await.unwrap();
+        assert!(
+            crate::storage::map_historical_identities(&store.db)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            store
+                .db
+                .query("SELECT * FROM agent_source_identity", None)
+                .await
+                .unwrap(),
+            serde_json::json!([])
+        );
     }
 
     // Integration: a previously persisted projection can acquire its mapping on replay.

@@ -18,7 +18,7 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
-| 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
+| 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy mapping reconciliation, durable authorization, recovery and canonical wiring remain open. |
 | 05 | Partial | Internal indexed source search, scoped request reservation and an atomic source/receipt slice with HTTP outbox exist. Full remember orchestration, enrichment, reference checks, batch orchestration, full recall and authorization remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
@@ -26,6 +26,15 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 04, item 2 of 4, partial. The offline storage API now maps existing
+  episodes and persisted claims in a bound copy. Three isolated offline_identity_mapping
+  scenarios verified stable replay with unchanged episode and revision history, rejection of
+  a mismatched episode key, and recovery by rescanning after an injected failure on row 129.
+  Three related assertion regressions passed for projection continuity, concurrent writes
+  and rollback on link failure. The mapping pass has no operator entry point yet. Stage 15
+  owns that integration and full reconciliation, including orphan detection. Changed or
+  split assertion lineage is still open. No live database was accessed.
 
 - 2026-12-13, stage 04, checklist item 2 of 4, partial: claim projection now writes a
   versioned assertion identity and projection link in the same revision transaction. A

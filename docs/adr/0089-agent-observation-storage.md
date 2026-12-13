@@ -63,8 +63,20 @@ assigned identities by this migration; a matching replay can attach one without 
 The `v1:` key uses SHA-256 over recursively key-sorted JSON; its fixture pins the encoding.
 Changing the basis or encoding requires a new key version and an explicit continuity migration.
 
+The offline mapping pass operates on one bound, quiescent copy after catalog upgrade.
+It scans episodes and persisted claims in record order, comparing the original string
+key returned by [record::id](https://surrealdb.com/docs/reference/query-language/functions/database-functions/record)
+with the stored domain ID. Unsupported keys or mismatches stop conversion. Each
+[FOR loop](https://surrealdb.com/docs/reference/query-language/statements/for) runs
+inside one transaction per page of up to 128 records. Repeating the pass scans from
+the beginning and preserves committed mappings. The pass neither re-extracts facts
+nor assigns historical revisions. Only the identity tables receive writes.
+The stage 15 operator workflow must supply the store fingerprint, writer fence,
+journal, complete relationship reconciliation and readiness decision. A successful
+mapping pass alone cannot authorize cutover.
+
 This establishes only exact continuity for a surviving source fact. It does not resolve a
-changed or split fact, backfill every old claim, authorize access, or serialize projection
+changed or split fact, prove complete historical coverage, authorize access, or serialize projection
 publication with withdrawal. Do not expose claim-targeted reads or mutations until those
 paths are implemented and checked. Namespace isolation, unique indexes and rollback require
 real-store tests, not merely an inference from SurrealDB's documentation on

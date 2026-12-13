@@ -111,6 +111,46 @@ impl EpisodeStoreClient {
         self.db.select_one(record_id).await
     }
 
+    pub(crate) async fn map_existing_sources(&self) -> Result<(), MemoryError> {
+        let mut after = None::<String>;
+        loop {
+            let sql = if after.is_some() {
+                "SELECT id, record::id(id) AS record_key, episode_id FROM episode WHERE id > type::record('episode', $after) ORDER BY id LIMIT 128"
+            } else {
+                "SELECT id, record::id(id) AS record_key, episode_id FROM episode ORDER BY id LIMIT 128"
+            };
+            let page = self.db.query(sql, Some(json!({"after":after}))).await?;
+            let rows = page
+                .as_array()
+                .ok_or_else(|| MemoryError::Storage("invalid episode page".into()))?;
+            if rows.is_empty() {
+                return Ok(());
+            }
+            let mut mappings = Vec::with_capacity(rows.len());
+            for row in rows {
+                let key = row["record_key"]
+                    .as_str()
+                    .filter(|key| !key.is_empty())
+                    .ok_or_else(|| MemoryError::Storage("unsupported episode key".into()))?;
+                let episode_id = format!("episode:{key}");
+                if row["episode_id"] != episode_id {
+                    return Err(MemoryError::Storage("episode identity mismatch".into()));
+                }
+                mappings.push(json!({"episode_id":episode_id, "public_id":format!("src_{}", uuid::Uuid::new_v4().simple())}));
+                after = Some(key.to_owned());
+            }
+            self.db.transaction_query(
+                "FOR $item IN $mappings {
+                    LET $existing = SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $item.episode_id;
+                    IF array::len($existing) = 0 {
+                        CREATE agent_source_identity CONTENT $item;
+                    } ELSE IF array::len($existing) != 1 OR !string::starts_with($existing[0], 'src_') {
+                        THROW 'invalid source identity';
+                    };
+                }", Some(json!({"mappings":mappings}))).await?;
+        }
+    }
+
     /// Resolve a source identity within the bound namespace. The returned
     /// record is internal; callers must apply current visibility policy before
     /// disclosing any source data.
