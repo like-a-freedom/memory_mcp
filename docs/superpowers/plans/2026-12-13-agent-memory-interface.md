@@ -15,6 +15,13 @@ before final qualification. Reserve production switching for task 16.
 The letters A, B and C used for experimental arms in the engineering plan
 identify comparison builds independently of these phases.
 
+
+> Scope update, 2026-12-13: the existing `eval-harness` is tied to legacy contracts. Its
+> redesign and comparative experiments are deferred to a separate work package; product
+> implementation and product-owned tests continue. The qualification criteria below remain
+> release gates and cannot be claimed satisfied by the legacy evaluator. See the
+> [implementation plan](2026-12-13-agent-memory-implementation.md#evaluation-scope-change-2026-12-13).
+
 ## 0. Align project documentation
 
 Inventory the entire project documentation, including architecture, glossary,

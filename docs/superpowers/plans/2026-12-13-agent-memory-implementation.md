@@ -6,9 +6,25 @@
 
 **Architecture** — extend Memory and Knowledge in the existing modular monolith. One authorized operation serves each transport. Keep operator capabilities separately reachable. Use native SurrealDB tenant namespaces.
 
-**Tech stack** — Rust 1.100.0 minimum, rolling stable, rmcp, SurrealDB, existing memory-eval and a Python standard-library catalog probe.
+**Tech stack** — Rust 1.100.0 minimum, rolling stable, rmcp and SurrealDB. Evaluation tooling is deferred as described below.
 
 **Spec** — [contract and examples](../specs/2026-12-13-agent-memory-interface-design.md), [sequence and promotion criteria](2026-12-13-agent-memory-interface.md), [research and counterexamples](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md). Design baseline c67953d5. Tasks below are proposed work. Only the catalog diagnostic and its script tests have run for the proposed comparison.
+
+## Evaluation scope change (2026-12-13)
+
+The existing `eval-harness` is coupled to the old contracts. Its redesign and all
+changes to that crate are outside this implementation scope and require a separate
+future work package against the final contracts. Items 01–02 and the comparative
+parts of 14 below describe deferred evaluation work, not prerequisites for starting
+03–13 and the isolated migration rehearsal in 15. Do not adapt the old evaluator,
+add compatibility scaffolding solely for it, or treat its existing results as
+qualification of the new interface. Product-owned unit, integration, transport,
+isolation and migration tests remain in scope and are required as each slice lands.
+
+This scope change does not waive the quality or data-preservation gates. A release or
+production cutover in 16 remains blocked until an independently suitable evaluation
+is designed, executed and reviewed, all required evidence is available, and the
+maintenance procedure succeeds. Existing deployed binaries and data remain intact.
 
 ## Global constraints
 
@@ -100,12 +116,11 @@ changed behavior before closing a task.
 
 ## Execution map
 
-Numbers identify work packages. Execute 00 → 01 (fixtures and instrumentation) → 02 (validate
-scoring) → 01 (incumbent pilot) → 02 (freeze feasible design) → 03 → 04 → 05 → 06 → 07 → 09 → 08 →
-10 → 12 (policy) → 11 (dispatch) → 12 (transport matrix) → 13 → 15 (build and rehearse) → 14 (final
-qualification) → 16. Start migration fixtures in 04. Test only in isolated environments through 15.
-Build B as an evaluation-only adapter after shared capabilities exist. No candidate endpoint is
-reachable before its policy is wired.
+Numbers identify work packages. Execute the in-scope slices 03 → 04 → 05 → 06 → 07 → 09 → 08 →
+10 → 12 (policy) → 11 (dispatch) → 12 (transport matrix) → 13 → 15 (build and rehearse).
+Tasks 01–02 and comparative qualification in 14 are deferred as described above. Task 16 remains
+blocked on their eventual replacement and its evidence. Start migration fixtures in 04. Test only in
+isolated environments through 15. No candidate endpoint is reachable before its policy is wired.
 
 Run the matching command from the root for each cycle. Set TEST to the integration file stem, CASE
 to a specific test and FILTER to the owning module or case. Confirm at least one intended case ran.
@@ -114,7 +129,6 @@ Run the entire target without the name filter after the slice.
 ```sh
 cargo gc test -p memory_mcp --locked --lib "$FILTER"
 cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test "$TEST" "$CASE"
-cargo gc test -p eval-harness --locked --lib "$FILTER"
 ```
 
 For feature-specific units use the matching feature set. Keep controlled unit cases in the owning
@@ -239,7 +253,28 @@ target set (503 total `.md` files). Repeat the inventory against release HEAD to
   limit−1, limit and limit+1 including escaped Unicode. Bound the largest possible receipt before
   admission so an acknowledged batch can always return all positions.
 
+
+**Initial admission slice.** The Memory API now validates a single nonblank observation,
+forwards its original text to an injected writer and returns its assigned source identity
+at index zero. A writer error is not acknowledged. The writer is a controlled boundary
+only and is not wired to durable storage or either transport; no searchability, batch,
+authorization or recovery guarantee follows from this slice. The `observation_admission_tests`
+unit target passed three cases. This does not complete task 03.
+
 ### 04. Prove persistence and identity before accepting writes
+
+**Initial storage inspection.** `episode` requires `source_type`, `source_id`, `content`,
+`t_ref` and `t_ingested`. Its legacy source index is not unique, and the current ingestion
+path derives an episode ID from source type, source ID and `t_ref`. Migration 056 adds an
+optional `known_revision` and a database-local revision ledger. `EpisodeStoreClient::create`
+uses the revision transaction; HTTP also has a transaction with an outbox event. These
+mechanisms do not by themselves establish opaque public identities, batch retry, source/job
+atomicity or unknown observation-time semantics. Do not equate transaction time with an
+unknown observation time. Resolve these invariants and test them on isolated stores before
+wiring `remember` to either transport. Existing `knowledge_revisions` integration tests
+cover ordered concurrent commits and rejection without clock advancement; they do not prove
+the new admission contract. The full `knowledge_revisions` integration target passed 12 tests
+on the existing schema, including the SurrealKV restart and concurrent-writer cases.
 
 - [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text
