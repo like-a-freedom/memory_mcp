@@ -305,6 +305,32 @@ pub(crate) fn copy_http_store(
     })
 }
 
+async fn require_empty_extras(
+    engine: &super::registry::PrivilegedEngine,
+    mut actual: std::collections::BTreeSet<String>,
+    allowed: &[(&str, &str)],
+) -> Result<(), MemoryError> {
+    // Standalone v4 creates main/main. Startup can also create the
+    // configured probe binding. Neither may hide any application tables.
+    for &(ns, db) in allowed {
+        if actual.remove(ns) {
+            engine.require_database(ns, db).await?;
+            let default = engine.bind_namespace(ns, db).await?;
+            if default.inventory().await?.tables().next().is_some() {
+                return Err(MemoryError::Unavailable(
+                    "unexpected tables in unregistered database".into(),
+                ));
+            }
+        }
+    }
+    if !actual.is_empty() {
+        return Err(MemoryError::Unavailable(
+            "unregistered tenant namespace".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) async fn inspect_bindings(
     store: &super::registry::SurrealRegistryStore,
     engine: &super::registry::PrivilegedEngine,
@@ -327,6 +353,11 @@ pub(crate) async fn inspect_bindings(
     let mut actual: BTreeSet<_> = engine.list_namespaces().await?.into_iter().collect();
     if shared {
         actual.remove(store.namespace());
+    } else {
+        let registry = store.privileged_engine();
+        let mut extras: BTreeSet<_> = registry.list_namespaces().await?.into_iter().collect();
+        extras.remove(store.namespace());
+        require_empty_extras(&registry, extras, &[("main", "main")]).await?;
     }
     let mut cursor = None;
     let mut tenants = Vec::new();
@@ -384,27 +415,15 @@ pub(crate) async fn inspect_bindings(
             break;
         }
     }
-    // Standalone v4 creates main/main. Startup can also create the
-    // configured probe binding. Neither may hide any application tables.
-    for (ns, db) in [
-        ("main", "main"),
-        (target.namespace.trim(), target.database.trim()),
-    ] {
-        if actual.remove(ns) {
-            engine.require_database(ns, db).await?;
-            let default = engine.bind_namespace(ns, db).await?;
-            if default.inventory().await?.tables().next().is_some() {
-                return Err(MemoryError::Unavailable(
-                    "unexpected tables in unregistered database".into(),
-                ));
-            }
-        }
-    }
-    if !actual.is_empty() {
-        return Err(MemoryError::Unavailable(
-            "unregistered tenant namespace".into(),
-        ));
-    }
+    require_empty_extras(
+        engine,
+        actual,
+        &[
+            ("main", "main"),
+            (target.namespace.trim(), target.database.trim()),
+        ],
+    )
+    .await?;
     let binding = hex::encode(Sha256::digest(
         json!([store.namespace(), store.database()]).to_string(),
     ));

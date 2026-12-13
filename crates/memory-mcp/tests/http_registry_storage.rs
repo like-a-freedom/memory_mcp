@@ -861,6 +861,21 @@ async fn http_conversion_resumes_after_failed_tenant_mapping() {
     db.shutdown().await.unwrap();
 }
 
+fn split_config(dir: &tempfile::TempDir) -> HttpConfig {
+    let mut cfg = HttpConfig::default_for_test();
+    for (db, ns) in [
+        (&mut cfg.control_db, "control"),
+        (&mut cfg.tenant_db, "tenant"),
+    ] {
+        db.url = format!("surrealkv://{}", dir.path().join(ns).display());
+        db.username = "root".into();
+        db.password = "root".into();
+        db.namespace = ns.into();
+        db.database = ns.into();
+    }
+    cfg
+}
+
 #[tokio::test]
 async fn split_http_conversion_reopens_the_matched_registry_and_tenant_pair() {
     use memory_mcp::http::leases::migration::{
@@ -874,17 +889,7 @@ async fn split_http_conversion_reopens_the_matched_registry_and_tenant_pair() {
     let dir = tempfile::tempdir().unwrap();
     let path = |name: &str| dir.path().join(name);
     let url = |name: &str| format!("surrealkv://{}", path(name).display());
-    let mut cfg = HttpConfig::default_for_test();
-    for (db, ns) in [
-        (&mut cfg.control_db, "control"),
-        (&mut cfg.tenant_db, "tenant"),
-    ] {
-        db.url = url(ns);
-        db.username = "root".into();
-        db.password = "root".into();
-        db.namespace = ns.into();
-        db.database = ns.into();
-    }
+    let mut cfg = split_config(&dir);
     let store = SurrealRegistryStore::connect(&cfg.control_db)
         .await
         .unwrap();
@@ -1130,4 +1135,42 @@ async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
     drop(converted);
     let (_rollback, url) = serve("original");
     run(&url, "verify", "before");
+}
+
+#[tokio::test]
+async fn split_inventory_rejects_stray_tenant_on_control_engine() {
+    use memory_mcp::http::registry::SurrealRegistryStore;
+    use memory_mcp::storage::DbClient;
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = split_config(&dir);
+    let store = SurrealRegistryStore::connect(&cfg.control_db)
+        .await
+        .unwrap();
+    let stray = store
+        .privileged_engine()
+        .bind_namespace("tns_missing", "memory")
+        .await
+        .unwrap();
+    stray
+        .query("DEFINE TABLE episode SCHEMALESS", None, "tns_missing")
+        .await
+        .unwrap();
+    stray.shutdown().await.unwrap();
+    drop(stray);
+    drop(store);
+    let engine = SurrealRegistryStore::connect_engine(&cfg.tenant_db)
+        .await
+        .unwrap();
+    engine
+        .bind_namespace("tenant", "tenant")
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+    drop(engine);
+    let error = HttpProductionComposition::inspect_agent_storage(&cfg)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("unregistered"), "{error}");
 }

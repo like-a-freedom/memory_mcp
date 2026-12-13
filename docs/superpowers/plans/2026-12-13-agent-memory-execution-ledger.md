@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.1 partial. split_inventory_rejects_stray_tenant_on_control_engine originally returned an empty tenant list despite an unregistered namespace in the separate registry store. Both engines now reconcile extra namespaces. Negative test, positive split conversion with repeat and focused HTTP Clippy passed.
+
 - 2026-12-14, 15.1, 15.3–4 partial. remote_surrealkv_restore_reopens_converted_and_original_stores passed with a disposable Docker SurrealDB 4.1.0 server, suspended legacy tenant, missing source mapping and retained outbox offset. Inspected over WebSocket, stopped the server, converted a private copy, then verified converted and original reports on separately restarted servers. Focused HTTP Clippy passed. No live remote mutation or production backup tested.
 
 - 2026-12-14, 15.1–2 partial. dedicated_remote_inventory_blocks_future_tenant_schema reproduced a suspended tenant with version 999 passing inspection. The same test now rejects it on a fresh WebSocket SurrealDB 4.1.0 via the existing replica range. Focused HTTP Clippy passed.
