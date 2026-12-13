@@ -1,0 +1,30 @@
+# Agent memory execution ledger
+
+The [implementation plan](2026-12-13-agent-memory-implementation.md) governs scope and ordering.
+A partial slice is not a completed task. Tests use isolated databases; no production migration or
+cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
+
+| Stage | Status | Evidence and remaining work |
+| --- | --- | --- |
+| 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
+| 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
+| 03 | Partial | Controlled single-observation admission validates blank input and preserves original text. Durable and transport integration remain open. |
+| 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
+| 05–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
+| 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
+| 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
+
+## Evidence log
+
+- 2026-12-13, stage 04: `agent_storage::rejected_outbox_event_rolls_back_observation_identity_and_revision`
+  exercises a real isolated embedded SurrealDB with the HTTP feature set. A temporary field assertion
+  rejects event insertion and the test checks no acknowledgment, episode, public identity, revision,
+  or event. The existing transaction passed. As a sensitivity control, changing the assertion to
+  accept the event made the test fail at the expected acknowledgment check; the rejection was then
+  restored. This proves neither durable-job atomicity nor crash recovery, which belong to stage 05.
+- 2026-12-13, stage 12: `agent_key_issuance_race` passed two real embedded SurrealDB scenarios:
+  a stale same-account authority update conflicts with issuance and a different account remains
+  independent. `http_local_admin::two_administrators_racing_the_last_key_slot_issue_exactly_one_key`
+  passed, as did six `agent_key_grant_upgrade` cases. The `memory_mcp` all-targets Clippy check
+  passed with `fs-watch,mcp-apps,streamable-http,test-fixtures`; this is not the final workspace gate.

@@ -2,6 +2,8 @@
 
 > For agentic workers use executing-plans task by task. Check boxes only against recorded evidence.
 
+Execution status and evidence: [execution ledger](2026-12-13-agent-memory-execution-ledger.md).
+
 **Goal** — provide capture, evidence recall and explicit withdrawal on both transports without losing production history, quality or tenant isolation.
 
 **Architecture** — extend Memory and Knowledge in the existing modular monolith. One authorized operation serves each transport. Keep operator capabilities separately reachable. Use native SurrealDB tenant namespaces.

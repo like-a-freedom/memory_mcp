@@ -674,3 +674,57 @@ async fn upgrading_unknown_legacy_revision_does_not_invent_history() {
     );
     assert_eq!(source["content"], "unknown history");
 }
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn rejected_outbox_event_rolls_back_observation_identity_and_revision() {
+    let db = database().await;
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox");
+    db.query("DEFINE FIELD OVERWRITE change_kind ON tenant_change_event TYPE string ASSERT $value != 'episode_created'", None, "tenant")
+        .await.expect("inject event rejection");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let result = store.create_agent_observation_with_event(
+        "episode:rejected", "src_rejected",
+        json!({"episode_id":"episode:rejected", "source_type":"observation", "source_id":"rejected", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}),
+        "ui://memory/apps/ingestion_review"
+    ).await;
+    assert!(
+        result.is_err(),
+        "event failure must not acknowledge the observation"
+    );
+    assert!(
+        db.select_one("episode:rejected", "tenant")
+            .await
+            .expect("read episode")
+            .is_none()
+    );
+    let mappings = db
+        .query(
+            "SELECT * FROM agent_source_identity WHERE public_id = 'src_rejected'",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read identities");
+    assert_eq!(mappings, json!([]));
+    let revisions = db
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    assert_eq!(revisions, json!([]));
+    let events = db
+        .query("SELECT * FROM tenant_change_event", None, "tenant")
+        .await
+        .expect("read events");
+    assert_eq!(events, json!([]));
+}
