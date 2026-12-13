@@ -18,13 +18,24 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | 05.3 capture scenarios complete, 05.1–2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Worker recovery, complete item and reference semantics, replay authorization and transport remain open. |
+| 05 | 05.3 capture scenarios complete, 05.1–2 and 05.4 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Worker recovery, complete item and reference semantics, replay authorization and transport remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 05.1 and 05.4 partial. The store granted a third lease
+  after two crashes with a two-attempt budget. A second red assertion
+  caught a refused claim replacing the last real lease timestamp.
+  One conditional [SurrealDB 4.x UPDATE MERGE](https://surrealdb.com/docs/reference/query-language/statements/update#merge-clause)
+  now counts an expired lease once and preserves the last actual lease
+  at exhaustion. Five cases passed under `--test agent_memory_store_integration
+  -- expired_projection_ projection_failure_is_retried_until_its_configured_limit`.
+  These use controlled lease timestamps. End-to-end source worker crash and
+  delayed authorization remain open. Targeted Clippy for the preceding
+  processing read change (`b4dab6b0`) passed.
 
 - 2026-12-13, 05.4 partial. After reopening SurrealKV, the first addressed
   read lacked the pending status. Both paths now load the current version's

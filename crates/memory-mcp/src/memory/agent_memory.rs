@@ -252,13 +252,29 @@ impl AgentMemoryStore {
     ) -> Result<bool, MemoryError> {
         validate_projection_lease(job_id, lease_owner, now, expires_at)?;
         let rows = self.client.query(
-            "UPDATE type::record('event_projection_job', $job_id) SET status = 'leased', lease_owner = $owner, leased_at = $now, lease_expires_at = $expires WHERE status = 'pending' OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now)) RETURN AFTER",
+            "UPDATE type::record('event_projection_job', $job_id) MERGE
+             IF status = 'leased' AND attempts + 1 >= max_attempts THEN
+                { status: 'dead_letter', attempts: attempts + 1, last_error: 'lease_expired', dead_lettered_at: $now }
+             ELSE
+                { status: 'leased', lease_owner: $owner, leased_at: $now, lease_expires_at: $expires,
+                  attempts: IF status = 'leased' THEN attempts + 1 ELSE attempts END,
+                  last_error: IF status = 'leased' THEN 'lease_expired' ELSE last_error END }
+             END
+             WHERE status = 'pending' OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now))
+             RETURN status",
             Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "expires": expires_at})),
         ).await?;
         let rows = rows
             .as_array()
             .ok_or_else(|| MemoryError::Storage("lease update returned invalid rows".into()))?;
-        Ok(!rows.is_empty())
+        match rows.first().and_then(|row| row["status"].as_str()) {
+            Some("leased") => Ok(true),
+            Some("dead_letter") => Ok(false),
+            None if rows.is_empty() => Ok(false),
+            _ => Err(MemoryError::Storage(
+                "invalid projection claim status".into(),
+            )),
+        }
     }
 
     /// Extend only the current, unexpired lease, never shortening it.

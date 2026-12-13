@@ -646,3 +646,49 @@ async fn active_projection_owner_can_renew_but_a_stale_owner_cannot() {
             .expect("complete")
     );
 }
+
+#[tokio::test]
+async fn expired_projection_leases_exhaust_the_same_budget_as_explicit_failures() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    let mut job = make_job("job-crash", "evt-1");
+    job.max_attempts = 2;
+    store.create_job(&job).await.expect("create");
+    let start = "2026-07-23T00:00:00Z";
+    let first = "2026-07-23T00:01:00Z";
+    let second = "2026-07-23T00:02:00Z";
+    let third = "2026-07-23T00:03:00Z";
+    assert!(
+        store
+            .claim_projection_job("job-crash", "initial", start, first)
+            .await
+            .expect("claim")
+    );
+    assert!(
+        store
+            .claim_projection_job("job-crash", "restart", first, second)
+            .await
+            .expect("reclaim")
+    );
+    assert!(
+        !store
+            .claim_projection_job("job-crash", "excess", second, third)
+            .await
+            .expect("exhausted")
+    );
+    let terminal = store
+        .load_job("job-crash")
+        .await
+        .expect("load")
+        .expect("job");
+    assert_eq!(terminal.attempts, 2);
+    assert_eq!(terminal.leased_at.as_deref(), Some(first));
+    assert_eq!(terminal.status, "dead_letter");
+    assert_eq!(terminal.dead_lettered_at.as_deref(), Some(second));
+    assert!(
+        store
+            .load_pending_jobs(third, 1)
+            .await
+            .expect("queue")
+            .is_empty()
+    );
+}
