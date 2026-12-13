@@ -700,3 +700,26 @@ async fn ready_tenant_installs_assertion_identity_without_losing_legacy_facts() 
     assert!(projection_schema.contains("agent_assertion_projection_claim"));
     assert!(projection_schema.contains("agent_assertion_projection_public"));
 }
+
+#[tokio::test]
+async fn http_assertion_catalog_drift_blocks_admission() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    let changed = db.query(
+        "UPDATE script_migration:⟨067_agent_assertion_identity_surql⟩ SET checksum = 'foreign' RETURN VALUE checksum",
+        None, namespace,
+    ).await.expect("alter registered assertion migration");
+    assert_eq!(changed, serde_json::json!(["foreign"]));
+
+    let error = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .err()
+        .expect("drift must block admission");
+    assert!(
+        error
+            .to_string()
+            .contains("067_agent_assertion_identity.surql")
+            && error.to_string().contains("modified"),
+        "{error}"
+    );
+}

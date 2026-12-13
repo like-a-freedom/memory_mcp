@@ -27,6 +27,16 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 
 ## Evidence log
 
+- 2026-12-13, 04.4 partial. Both catalog drift cases passed with
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_storage --test http_ready_schema_upgrade -- assertion_catalog_drift`.
+  Each changed the existing 067 checksum and verified that admission failed for
+  that migration. With the same features, `--lib -- lost_http_acknowledgement`
+  passed. The injected post-commit error fired exactly once and the caller
+  recovered the stored outcome by request and index with a single event.
+  The Knowledge revision script checks the idempotency key before mutation
+  inside each transaction attempt. The process-kill case belongs to 05.1.
+  Default profile verification remains open.
+
 - 2026-12-13, 04.4 partial. The original episode path, single observation and
   receipted item now share one HTTP outbox commit. Five selected tests passed
   across the episode store, agent_storage and agent_remember (atomic creation,

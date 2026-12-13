@@ -1104,3 +1104,26 @@ async fn same_key_with_changed_payload_is_rejected() {
         .await;
     assert!(matches!(result, Err(memory_mcp::MemoryError::Conflict(_))));
 }
+
+#[tokio::test]
+async fn embedded_assertion_catalog_drift_blocks_admission() {
+    let db = database().await;
+    let namespace = "tenant";
+    let changed = db.query(
+        "UPDATE script_migration:⟨067_agent_assertion_identity_surql⟩ SET checksum = 'foreign' RETURN VALUE checksum",
+        None, namespace,
+    ).await.expect("alter registered assertion migration");
+    assert_eq!(changed, serde_json::json!(["foreign"]));
+
+    let error = db
+        .apply_migrations(namespace)
+        .await
+        .expect_err("drift must block admission");
+    assert!(
+        error
+            .to_string()
+            .contains("067_agent_assertion_identity.surql")
+            && error.to_string().contains("modified"),
+        "{error}"
+    );
+}

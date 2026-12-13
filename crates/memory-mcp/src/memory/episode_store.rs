@@ -916,6 +916,47 @@ mod tests {
 
     #[cfg(feature = "streamable-http")]
     #[tokio::test]
+    async fn lost_http_acknowledgement_recovers_the_committed_item_receipt() {
+        use crate::memory::request_store::RequestStoreClient;
+        use crate::platform::fault_injection::{FailOnceAt, FaultPoint};
+        use crate::storage::BoundDbClient;
+
+        let db = make_db().await;
+        let request = RequestStoreClient::new(db.clone(), "org")
+            .reserve_remember("owner", "retry", &json!({"items":[{"content":"original"}]}))
+            .await
+            .expect("reserve");
+        let fault = Arc::new(FailOnceAt::new(FaultPoint::OutboxMutationCommitted));
+        let mut bound = BoundDbClient::new(db.clone(), "org");
+        bound.set_fault_injector(fault.clone());
+        let outcome = EpisodeStoreClient::from_bound(bound)
+            .create_agent_observation_with_receipt_and_event(
+                &request,
+                0,
+                "episode:lost",
+                "src_lost",
+                json!({"episode_id":"episode:lost","source_type":"observation",
+                       "source_id":"lost","content":"original","policy_tags":[],
+                       "t_ingested":"2026-01-01T00:00:00Z"}),
+                "ui://memory/apps/ingestion_review",
+            )
+            .await
+            .expect("recover by request and position after commit");
+        assert_eq!(fault.consumed(), 1);
+        assert_eq!(outcome, super::AgentItemOutcome::Stored("src_lost".into()));
+        let events = db
+            .query(
+                "SELECT VALUE change_kind FROM tenant_change_event",
+                None,
+                "org",
+            )
+            .await
+            .expect("outbox");
+        assert_eq!(events, json!(["episode_created"]));
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
     async fn create_with_event_commits_episode_revision_and_event_atomically() {
         let db_client = make_db().await;
         let store = EpisodeStoreClient::new(db_client.clone(), "org");
