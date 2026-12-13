@@ -255,6 +255,17 @@ impl MemoryMcp {
             )));
         }
 
+        if app == "graph" {
+            let state = crate::knowledge::graph_traversal::GraphSessionState::from_payload(
+                &session.payload,
+            )
+            .map_err(|_| resource_not_found(session_id))?;
+            self.service
+                .visible_graph()
+                .check_session(&state)
+                .await
+                .map_err(|err| ToolFailure::from(err).error_data().clone())?;
+        }
         if app == "ingestion_review" {
             let bundle: crate::memory::lifecycle_types::IngestionReviewBundle =
                 serde::Deserialize::deserialize(&session.payload)
@@ -368,7 +379,7 @@ impl MemoryMcp {
         max_depth: i32,
     ) -> Result<Value, ToolFailure> {
         let cutoff = as_of.and_then(parse_datetime).unwrap_or_else(Utc::now);
-        let store = self.service.knowledge_graph_store();
+        let store = self.service.visible_graph();
         crate::service::graph_payload(&store, from_entity_id, to_entity_id, cutoff, max_depth)
             .await
             .map_err(ToolFailure::from)

@@ -3016,6 +3016,101 @@ mod tests {
     }
 
     #[cfg(feature = "mcp-apps")]
+    async fn withdrawn_graph() -> (MemoryMcp, OpenAppParams, String, String) {
+        use crate::memory::api::{RetractOutcome, WithdrawalStore};
+        let db = test_db_client().await;
+        db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='report', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
+        let service =
+            MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
+        let mcp = MemoryMcp::new(service);
+        let from = create_test_entity(&mcp, "Graph Source").await;
+        let to = create_test_entity(&mcp, "Graph Target").await;
+        let mut attributes = crate::models::EdgeAttributes::inferred();
+        attributes.provenance = crate::models::Provenance::agent_observation("episode:report");
+        mcp.service
+            .relate(&from, "knows", &to, attributes)
+            .await
+            .expect("relate");
+        let params = serde_json::from_value(
+            serde_json::json!({"app":"graph","from_entity_id":from,"to_entity_id":to}),
+        )
+        .expect("params");
+        let opened = mcp.open_graph_app(&params).await.expect("open");
+        let payload = mcp
+            .read_app_resource_payload("graph", &opened.session_id)
+            .await
+            .expect("visible");
+        let edge = payload["graph"]["edges"][0]["edge_id"]
+            .as_str()
+            .expect("edge")
+            .to_owned();
+        let store = crate::storage::EpisodeStoreClient::new(db, "org");
+        assert_eq!(
+            store
+                .withdraw("src_report", "retired", &[])
+                .await
+                .expect("withdraw"),
+            RetractOutcome::Retracted
+        );
+        (mcp, params, opened.session_id, edge)
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn withdrawn_graph_hides_session() {
+        let (mcp, _, session, _) = withdrawn_graph().await;
+        assert!(
+            mcp.read_app_resource_payload("graph", &session)
+                .await
+                .is_err()
+        );
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn withdrawn_graph_filters_new_path() {
+        let (mcp, params, _, _) = withdrawn_graph().await;
+        let opened = mcp.open_graph_app(&params).await.expect("open");
+        let payload = mcp
+            .read_app_resource_payload("graph", &opened.session_id)
+            .await
+            .expect("visible");
+        assert_eq!(payload["graph"]["path_found"], false);
+        assert_eq!(payload["neighbors"]["from"]["edges"], serde_json::json!([]));
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn withdrawn_graph_blocks_details() {
+        let (mcp, _, session, edge) = withdrawn_graph().await;
+        let params = serde_json::from_value(
+            serde_json::json!({"session_id":session,"action":"open_edge_details","target_id":edge}),
+        )
+        .expect("params");
+        assert!(mcp.app_command(Parameters(params)).await.is_err());
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn withdrawn_graph_blocks_context() {
+        let (mcp, _, session, _) = withdrawn_graph().await;
+        let params = serde_json::from_value(
+            serde_json::json!({"session_id":session,"action":"use_path_as_context"}),
+        )
+        .expect("params");
+        assert!(mcp.app_command(Parameters(params)).await.is_err());
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
+    async fn inspector_rejects_episode_as_entity_after_withdrawal() {
+        let (mcp, _, _, _) = withdrawn_graph().await;
+        let params=serde_json::from_value(serde_json::json!({"app":"inspector","target_type":"entity","target_id":"episode:report"})).expect("params");
+        assert!(mcp.open_inspector_app(&params).await.is_err());
+    }
+
+    #[cfg(feature = "mcp-apps")]
     #[tokio::test]
     async fn withdrawal_blocks_inspector_open_and_previously_issued_resource() {
         use crate::memory::api::{RetractOutcome, WithdrawalStore};

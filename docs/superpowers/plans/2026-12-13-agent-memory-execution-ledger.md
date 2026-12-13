@@ -28,6 +28,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. Four red graph regressions reached withdrawn
+  edges via a new path, a stored session, edge details and context preview.
+  An additional red inspector test returned an episode as an entity. Seven
+  handler tests passed after filtering before traversal, checking stored
+  edge IDs in batches and requiring typed IDs. The embedded manual-edge
+  expansion control and scoped Clippy passed. Lifecycle dashboard and
+  publication ordering still require verification.
+
 - 2026-12-13, 07.3 partial. Four red durable review cases exposed reads,
   reopens, approvals and commits after withdrawal. All four passed with
   cancellation and ordinary commit controls (six handler tests, scoped

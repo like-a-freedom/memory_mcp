@@ -57,6 +57,7 @@ impl KnowledgeGraphStore {
     }
 
     pub async fn select_entity(&self, entity_id: &str) -> Result<Option<Value>, MemoryError> {
+        crate::storage::require_record_kind(entity_id, "entity")?;
         self.db.select_one(entity_id).await
     }
 
@@ -124,7 +125,16 @@ impl KnowledgeGraphStore {
             .await
     }
 
+    #[cfg(feature = "mcp-apps")]
+    pub(crate) async fn edge_sources(&self, keys: &[&str]) -> Result<Vec<Value>, MemoryError> {
+        self.db.query_rows(
+            "SELECT provenance.source_episode_id AS source_episode FROM $keys.map(|$key| type::record('edge', $key))",
+            Some(json!({"keys": keys})),
+        ).await
+    }
+
     pub async fn select_edge(&self, edge_id: &str) -> Result<Option<Value>, MemoryError> {
+        crate::storage::require_record_kind(edge_id, "edge")?;
         self.db.select_one(edge_id).await
     }
 

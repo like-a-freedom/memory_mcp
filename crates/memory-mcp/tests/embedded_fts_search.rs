@@ -206,8 +206,11 @@ async fn graph_app_expansion_preserves_edge_identity_and_details()
         .await?;
 
     let graph_store = KnowledgeGraphStore::new(db_client, "org");
+    let graph = memory_mcp::memory::api::VisibleGraph::new(
+        memory_mcp::storage::BoundDbClient::new(service.db_client_for_port(), "org"),
+    );
     let expansion = memory_mcp::service::apps::graph_neighbor_expansion(
-        &graph_store,
+        &graph,
         &source_id,
         "outgoing",
         1,

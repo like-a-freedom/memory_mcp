@@ -391,3 +391,18 @@ Rebuild their views under current source visibility on each read. A session
 identifier can outlive a withdrawal. Rechecking only the detail text would
 still disclose changes through counts, so filter before comparing snapshots.
 This costs another fact scan on diff reads.
+
+Review sessions retain edits. Recheck the draft and its items before returning
+them, and check approved sources before the first write. Keep cancellation
+available even after withdrawal. The preflight does not close the race with a
+concurrent withdrawal.
+
+Graph traversal needs source visibility before visiting a neighbor. Otherwise
+a hidden edge can choose the path even when removed from the final list.
+Recheck saved paths, expansions, neighbors and selected edges in batches using
+[record identifiers](https://surrealdb.com/docs/reference/query-language/functions/database-functions/type)
+and a [SELECT projection](https://surrealdb.com/docs/reference/query-language/statements/select).
+Refuse stale sessions when an edge is unavailable. Reopening computes a fresh
+route. Keep explicit manual edges without an episode eligible. Require the
+expected record kind for detail reads so an entity lookup cannot return a
+source episode.

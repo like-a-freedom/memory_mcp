@@ -653,7 +653,7 @@ fn execute_expand_neighbors<'a>(
             .and_then(parse_datetime)
             .unwrap_or_else(chrono::Utc::now);
         let expansion = crate::service::graph_neighbor_expansion(
-            &ctx.service.knowledge_graph_store(),
+            &ctx.service.visible_graph(),
             target_id,
             direction,
             *depth,
@@ -687,8 +687,8 @@ fn execute_open_edge_details<'a>(
         };
         let edge = ctx
             .service
-            .knowledge_graph_store()
-            .select_edge(edge_id)
+            .visible_graph()
+            .edge(edge_id)
             .await
             .map_err(mcp_error)?
             .ok_or_else(|| invalid_params(format!("Unknown graph edge: {edge_id}")))?;
@@ -718,6 +718,11 @@ fn execute_use_path_as_context<'a>(
             return Err(internal("validated app command did not match action"));
         };
         let mut state = decode_graph_session(ctx)?;
+        ctx.service
+            .visible_graph()
+            .check_session(&state)
+            .await
+            .map_err(mcp_error)?;
         let node_names = state
             .graph
             .nodes

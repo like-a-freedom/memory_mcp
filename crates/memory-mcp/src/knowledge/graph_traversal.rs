@@ -6,11 +6,7 @@
 //! traversal to sit next to its caller. ADR-0060 moved the reads out to
 //! `memory/retrieval/graph_reads.rs` and left the traversal behind.
 //!
-//! The traversal is parameterised on `&KnowledgeGraphStore` rather than on
-//! `&impl GraphContext`: the port existed so the container could supply the
-//! store, and once the traversal no longer needs the container there is
-//! nothing to abstract over. The `GraphContext` impls stay in
-//! `service/apps/graph.rs` for the two readers that still use them.
+//! Filter before visiting a neighbor so a hidden edge cannot select a path.
 
 use std::collections::{HashSet, VecDeque};
 
@@ -19,13 +15,25 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::error::MemoryError;
-use crate::knowledge::graph_store::KnowledgeGraphStore;
+
 use crate::shared::temporal::normalize_dt;
 use crate::storage::GraphDirection;
 
 // ---------------------------------------------------------------------------
 // Graph traversal for app sessions
 // ---------------------------------------------------------------------------
+
+/// Only eligible edges participate in graph traversal.
+#[async_trait::async_trait]
+pub trait GraphRead: Sync {
+    async fn select_entity(&self, id: &str) -> Result<Option<Value>, MemoryError>;
+    async fn select_graph_edge_neighbors(
+        &self,
+        node: &str,
+        cutoff: &str,
+        direction: GraphDirection,
+    ) -> Result<Vec<Value>, MemoryError>;
+}
 
 /// Result of a BFS path search between two entities.
 #[derive(Debug, Clone)]
@@ -82,6 +90,25 @@ impl GraphSessionState {
         })
     }
 
+    #[cfg(feature = "mcp-apps")]
+    pub(crate) fn edge_ids(&self) -> Result<std::collections::BTreeSet<&str>, MemoryError> {
+        let expansions = [&self.neighbors.from, &self.neighbors.to]
+            .into_iter()
+            .chain(&self.expansions)
+            .flat_map(|group| group["edges"].as_array().into_iter().flatten());
+        self.graph
+            .edges
+            .iter()
+            .chain(expansions)
+            .chain((!self.selected_edge.is_null()).then_some(&self.selected_edge))
+            .map(|edge| {
+                edge["edge_id"]
+                    .as_str()
+                    .ok_or_else(|| MemoryError::NotFound("Graph edge unavailable".into()))
+            })
+            .collect()
+    }
+
     pub(crate) fn to_payload(&self) -> Result<Value, MemoryError> {
         serde_json::to_value(self).map_err(|error| {
             MemoryError::Storage(format!(
@@ -106,7 +133,7 @@ pub fn edge_neighbor(record: &Value, direction: GraphDirection) -> Option<String
 
 /// Returns a JSON snapshot of an entity (entity_id + canonical_name).
 pub async fn entity_snapshot(
-    store: &KnowledgeGraphStore,
+    store: &impl GraphRead,
     entity_id: &str,
 ) -> Result<Value, MemoryError> {
     let record = store.select_entity(entity_id).await?;
@@ -126,7 +153,7 @@ pub async fn entity_snapshot(
 
 /// BFS path finding between two entities in the knowledge graph.
 pub async fn graph_path_snapshot(
-    store: &KnowledgeGraphStore,
+    store: &impl GraphRead,
     from_entity_id: &str,
     to_entity_id: &str,
     cutoff: DateTime<Utc>,
@@ -199,7 +226,7 @@ pub async fn graph_path_snapshot(
 
 /// BFS neighbor expansion from a target entity.
 pub async fn graph_neighbor_expansion(
-    store: &KnowledgeGraphStore,
+    store: &impl GraphRead,
     target_id: &str,
     direction: &str,
     depth: i32,
@@ -260,7 +287,7 @@ pub async fn graph_neighbor_expansion(
 
 /// Builds the full graph payload: path + neighbor expansion for both endpoints.
 pub async fn graph_payload(
-    store: &KnowledgeGraphStore,
+    store: &impl GraphRead,
     from_entity_id: &str,
     to_entity_id: &str,
     cutoff: DateTime<Utc>,

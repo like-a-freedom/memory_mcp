@@ -545,7 +545,7 @@ pub fn build_select_graph_edge_neighbors_query(
 
     (
         format!(
-            "SELECT edge_id, id, in, out, relation, origin, confidence, t_valid, t_ingested FROM edge WHERE {predicate} AND {BI_TEMPORAL_WHERE} ORDER BY in ASC, out ASC, t_valid DESC"
+            "SELECT edge_id, id, in, out, relation, origin, confidence, t_valid, t_ingested, provenance.source_episode_id AS source_episode FROM edge WHERE {predicate} AND {BI_TEMPORAL_WHERE} ORDER BY in ASC, out ASC, t_valid DESC"
         ),
         vars,
     )

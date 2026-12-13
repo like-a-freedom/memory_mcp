@@ -29,6 +29,13 @@ impl MemoryService {
         self.active_namespace.clone()
     }
 
+    pub(crate) fn visible_graph(&self) -> crate::memory::api::VisibleGraph {
+        crate::memory::api::VisibleGraph::new(crate::storage::BoundDbClient::new(
+            self.db_client_for_port(),
+            self.namespace_for_port(),
+        ))
+    }
+
     /// The knowledge-owned graph store: entities, communities and
     /// edges.
     pub(crate) fn knowledge_graph_store(
