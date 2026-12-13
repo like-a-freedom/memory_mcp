@@ -11,6 +11,7 @@
 //! behind the owner infra layer; a cross-owner optimized read
 //! is only exposed through an explicit provider contract.
 
+pub use super::support::{Acquisition, Support, SupportAssessment, Witness, assess_support};
 use serde_json::Value;
 
 use crate::error::MemoryError;
@@ -505,18 +506,24 @@ pub(crate) async fn temporal_relations_from_store(
             } else {
                 (None, None)
             };
-            // A contradiction describes two claims that are simultaneously
-            // relevant at the requested valid time. Relation rows are
-            // transaction-versioned, while claims are filtered by both the
-            // requested revision and their valid-time interval. If only one
-            // participant survives that valid-time filter, the relation must
-            // not make the remaining fact look conflicting. Access-filtered
-            // participants were recorded as unresolved above and keep the
-            // item's evidence status unknown.
-            if relation.outcome == crate::models::claim::ClaimRelationOutcome::Contradiction
-                && participants.len() < 2
-            {
-                continue;
+            // A persisted contradiction can outlive its applicability.
+            // Recheck both authorized grounds, including qualifiers and units.
+            // Legacy projections have no attested acquisition event.
+            if relation.outcome == crate::models::claim::ClaimRelationOutcome::Contradiction {
+                let [left, right] = side_claims.as_slice() else {
+                    continue;
+                };
+                if participants.len() < 2 {
+                    continue;
+                }
+                let visible = [*left, *right].map(|claim| Witness {
+                    claim,
+                    trust: crate::models::TrustClass::LegacyUnknown,
+                    acquisition: Acquisition::Unknown,
+                });
+                if assess_support(left, query.cutoff, &visible).support != Support::Disputed {
+                    continue;
+                }
             }
             batch.relations.push(RelationForFact {
                 relation_id: relation.claim_relation_id.to_string(),

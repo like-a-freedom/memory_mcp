@@ -2956,15 +2956,23 @@ mod tests {
         );
     }
 
+    // Distinct values for the same subject and applicable interval.
+    fn competing_claim(name: &str, value: i64) -> Claim {
+        let mut claim = fact_claim(name, &format!("fact:{name}"), &format!("ep:{name}"));
+        claim.subject_key = "entity:shared".into();
+        claim.subject.subject_key = claim.subject_key.clone();
+        claim.slot_fingerprint = "test:test:__none__:1:entity:shared".into();
+        claim.value = crate::models::claim::ClaimValue::Integer(value);
+        claim.valid_from = Some(chrono::DateTime::UNIX_EPOCH);
+        claim
+    }
+
     #[tokio::test]
     async fn omits_direction_for_undirected_outcomes() {
         let store = embedded_claim_store().await;
         seed_claims(
             &store,
-            vec![
-                fact_claim("a", "fact:a", "ep:a"),
-                fact_claim("b", "fact:b", "ep:b"),
-            ],
+            vec![competing_claim("a", 1), competing_claim("b", 2)],
         )
         .await;
         seed_relation(
@@ -3312,7 +3320,7 @@ mod tests {
 
         let (store, query_count) = embedded_counting_claim_store().await;
         let cutoff = chrono::Utc.with_ymd_and_hms(2026, 3, 1, 0, 0, 0).unwrap();
-        let mut root = fact_claim("batch-root", "fact:batch-root", "ep:batch-root");
+        let mut root = competing_claim("batch-root", 0);
         root.t_ingested = cutoff;
         let mut claims = vec![root];
         let mut relations = Vec::new();
@@ -3323,7 +3331,7 @@ mod tests {
             let claim_id = format!("batch-counterpart-{suffix}");
             let fact_id = format!("fact:{claim_id}");
             let episode_id = format!("ep:{claim_id}");
-            let mut claim = fact_claim(&claim_id, &fact_id, &episode_id);
+            let mut claim = competing_claim(&claim_id, index + 1);
             claim.t_ingested = cutoff;
             claims.push(claim);
 
@@ -3463,7 +3471,7 @@ mod tests {
             let name = format!("depth-{index}");
             let fact_id = format!("fact:{name}");
             let episode_id = format!("ep:{name}");
-            let mut claim = fact_claim(&name, &fact_id, &episode_id);
+            let mut claim = competing_claim(&name, index);
             claim.t_ingested = cutoff;
             claims.push(claim);
             facts.push(test_fact(&fact_id, &episode_id, &name, cutoff, &[]));

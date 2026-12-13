@@ -65,6 +65,27 @@ Require a controlled ablation for each optional enhancement. Reject added
 complexity without demonstrated benefit. The [research review](../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md)
 records transfer limits. Integrity and authorization hold in every arm.
 
+### Acquisition evidence in the Knowledge read path
+
+A verified measurement needs both a trusted acquisition event and a
+verified upstream basis. Two reports quoting the same probe have one
+basis. A personal preference requires an authenticated statement by the
+subject. Measurement authority cannot establish a preference. Preserve the
+claim references on both sides even when only one side has a verified basis.
+
+The read policy accepts only the caller's authorized snapshot. It traverses
+at most seven levels and 64 parents per frontier, aligned with the source
+dependency checks. A cycle, an unavailable parent or a changed assertion
+makes a derivation incomplete. Never use such a derivation to settle or
+manufacture a conflict. Report incompleteness without identifying the cause
+or an inaccessible parent.
+
+Existing claim rows lack acquisition attestations. Treat them as unknown
+and recheck persisted contradictions against applicable assertions at
+read time. Only trusted adapters can supply a stronger basis. The MCP
+interface accepts no acquisition or trust arguments. Public support labels
+remain gated on comparative qualification.
+
 ## Visibility after withdrawal
 
 [Validity Is Not Visibility (EMNLP, Table 4)](https://aclanthology.org/2026.emnlp-main.260.pdf)

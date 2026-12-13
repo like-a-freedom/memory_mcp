@@ -33,8 +33,7 @@ async fn audit(memory: &common::TestMemory, tags: Option<Vec<String>>) -> Contex
     .expect("snapshot")
 }
 
-#[tokio::test]
-async fn explicit_empty_grants_exclude_private_counterevidence() {
+async fn conflicting_budget() -> common::TestMemory {
     let mut memory = common::TestMemory::new(false).await;
     memory.service = common::exposing_claims(memory.service).expect("evidence");
     for (id, value) in [("base", 30), ("challenge", 55)] {
@@ -49,6 +48,24 @@ async fn explicit_empty_grants_exclude_private_counterevidence() {
         )
         .await;
     }
+    memory
+}
+
+#[tokio::test]
+async fn stale_contradiction_cannot_turn_a_plan_into_an_actual_result() {
+    let memory = conflicting_budget().await;
+    // Simulate an older relation projection which overlooked a qualifier.
+    memory.db_client.query("UPDATE claim SET qualifiers = { status: 'planned' } WHERE source_episode_id = 'episode:challenge'",None,"org").await.expect("legacy projection");
+    let result = audit(&memory, None).await;
+    assert_eq!(result.items.len(), 2);
+    assert!(result.items.iter().all(|i| i.evidence_status
+        != Some(SnapshotEvidenceStatus::Conflicting)
+        && i.reconciliation.is_none()));
+}
+
+#[tokio::test]
+async fn explicit_empty_grants_exclude_private_counterevidence() {
+    let memory = conflicting_budget().await;
     memory
         .db_client
         .query(
@@ -141,4 +158,293 @@ async fn hidden_episodes_do_not_displace_raw_evidence_or_signal_truncation() {
         };",Some(serde_json::json!({"revision":revision})),"org").await.expect("seed hidden episodes");
     let hidden = audit(&memory, Some(vec![])).await;
     assert_eq!(hidden, absent);
+}
+
+mod support {
+    use memory_mcp::knowledge::api::{Acquisition, Support, Witness, assess_support};
+    use memory_mcp::models::{EpisodeId, FactId, TrustClass, claim::*};
+    use std::collections::BTreeMap;
+
+    fn assertion(id: &str, dimension: &str, value: i64) -> Claim {
+        let schema_ref = ClaimSchemaRef::new(ClaimSchemaFamily::Attribute, 1);
+        let key = ComparisonKey::new(
+            schema_ref,
+            BTreeMap::from([("dimension".into(), dimension.into())]),
+        )
+        .expect("key");
+        let at = "2026-03-01T00:00:00Z".parse().expect("instant");
+        build_claim(ClaimBuildInput {
+            namespace: "org",
+            source_fact_id: &FactId::from(format!("fact:{id}")),
+            source_episode_id: &EpisodeId::from(format!("episode:{id}")),
+            policy_tags: &[],
+            extractor_fingerprint: &ExtractorFingerprint::compute(1, "test"),
+            t_ingested: at,
+            draft: ClaimDraft {
+                schema_ref,
+                subject: ClaimSlot {
+                    identity_version: ClaimIdentityVersion::V2,
+                    namespace: "org".into(),
+                    scope: None,
+                    project_identity: None,
+                    access_policy_fingerprint: PolicyFingerprint::compute_v2(&[]),
+                    schema_ref,
+                    subject_key: "atlas".into(),
+                    comparison_key_hash: ComparisonKeyHash::compute(&key),
+                    qualifier_hash: QualifierHash::compute(&BTreeMap::new()),
+                },
+                comparison_key: key,
+                qualifiers: BTreeMap::new(),
+                value: ClaimValue::Integer(value),
+                cardinality: ClaimCardinality::SingleValued,
+                observed_at: at,
+                valid_from: Some(at),
+                valid_to: None,
+                validity_source: ClaimValiditySource::Explicit,
+                source_lineage: None,
+                source_span: None,
+            },
+        })
+        .expect("claim")
+    }
+
+    fn measured<'a>(claim: &'a Claim, event: &'a str, basis: &'a str) -> Witness<'a> {
+        Witness {
+            claim,
+            trust: TrustClass::LifecycleEvidence,
+            acquisition: Acquisition::Measurement { event, basis },
+        }
+    }
+
+    #[test]
+    fn identical_independent_measurements_corroborate() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[measured(&a, "1", "x"), measured(&b, "2", "y")],
+        );
+        assert_eq!(report.support, Support::Corroborated);
+        assert_eq!(report.grounds.len(), 2);
+    }
+
+    #[test]
+    fn different_events_quoting_one_probe_share_a_basis() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[measured(&a, "1", "x"), measured(&b, "2", "x")],
+        );
+        assert_eq!(report.support, Support::Supported);
+    }
+
+    #[test]
+    fn twenty_copies_retain_attribution_without_promoting_a_probe() {
+        let a = assertion("a", "deployment", 1);
+        let copies: Vec<_> = (0..20)
+            .map(|id| assertion(&id.to_string(), "deployment", 1))
+            .collect();
+        let parents = [a.claim_id.clone()];
+        let mut evidence = vec![measured(&a, "1", "x")];
+        evidence.extend(copies.iter().map(|claim| Witness {
+            claim,
+            trust: TrustClass::LifecycleEvidence,
+            acquisition: Acquisition::Derived(&parents),
+        }));
+        let report = assess_support(&a, a.observed_at, &evidence);
+        assert_eq!(report.support, Support::Supported);
+        assert_eq!(report.grounds.len(), 21);
+        assert!(!report.partial);
+    }
+
+    #[test]
+    fn conflict_outranks_ten_independent_measurements() {
+        let probes: Vec<_> = (0..10)
+            .map(|id| assertion(&id.to_string(), "deployment", 1))
+            .collect();
+        let other = assertion("other", "deployment", 2);
+        let mut evidence: Vec<_> = probes
+            .iter()
+            .map(|p| measured(p, p.claim_id.as_ref(), p.source_episode_id.as_ref()))
+            .collect();
+        evidence.push(measured(&other, "challenge", "other"));
+        let report = assess_support(&probes[0], other.observed_at, &evidence);
+        assert_eq!(report.support, Support::Disputed);
+        assert_eq!(report.grounds.len(), 10);
+        assert_eq!(report.alternatives, vec![other.claim_id]);
+    }
+
+    #[test]
+    fn decision_is_not_evidence_of_deployment() {
+        let deployment = assertion("a", "deployment", 1);
+        let plan = assertion("b", "decision", 1);
+        let report = assess_support(&deployment, plan.observed_at, &[measured(&plan, "1", "x")]);
+        assert_eq!(report.support, Support::Unverified);
+        assert!(report.grounds.is_empty());
+    }
+    #[test]
+    fn circular_summaries_do_not_establish_a_basis() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[
+                Witness {
+                    claim: &a,
+                    trust: TrustClass::LifecycleEvidence,
+                    acquisition: Acquisition::Derived(std::slice::from_ref(&b.claim_id)),
+                },
+                Witness {
+                    claim: &b,
+                    trust: TrustClass::LifecycleEvidence,
+                    acquisition: Acquisition::Derived(std::slice::from_ref(&a.claim_id)),
+                },
+            ],
+        );
+        assert!(report.partial);
+        assert_eq!(report.support, Support::Unverified);
+    }
+    #[test]
+    fn verified_personal_preference_is_sufficient() {
+        let a = assertion("a", "preference", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[Witness {
+                claim: &a,
+                trust: TrustClass::LifecycleEvidence,
+                acquisition: Acquisition::Preference { actor: "atlas" },
+            }],
+        );
+        assert_eq!(report.support, Support::Supported);
+    }
+    #[test]
+    fn unknown_copy_does_not_promote_a_verified_source() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[
+                measured(&a, "1", "x"),
+                Witness {
+                    claim: &b,
+                    trust: TrustClass::LifecycleEvidence,
+                    acquisition: Acquisition::Unknown,
+                },
+            ],
+        );
+        assert_eq!(report.support, Support::Supported);
+    }
+    #[test]
+    fn agent_declared_measurement_has_no_authority() {
+        let a = assertion("a", "deployment", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[Witness {
+                trust: TrustClass::AgentInference,
+                ..measured(&a, "1", "x")
+            }],
+        );
+        assert_eq!(report.support, Support::Unverified);
+    }
+    #[test]
+    fn incompatible_units_neither_support_nor_dispute() {
+        let quantity = |id: &str, unit: &str| {
+            let mut c = assertion(id, "capacity", 1);
+            c.value = ClaimValue::Quantity {
+                value: CanonicalDecimal::parse("1").expect("quantity"),
+                unit: CanonicalUnit {
+                    family: unit.into(),
+                    symbol: unit.into(),
+                },
+            };
+            c
+        };
+        let a = quantity("a", "kg");
+        let b = quantity("b", "s");
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[measured(&a, "1", "x"), measured(&b, "2", "y")],
+        );
+        assert_eq!(report.grounds, vec![a.claim_id]);
+        assert!(report.alternatives.is_empty());
+    }
+    #[test]
+    fn revoked_basis_cannot_survive_through_a_summary() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        let report = assess_support(
+            &b,
+            b.observed_at,
+            &[Witness {
+                claim: &b,
+                trust: TrustClass::LifecycleEvidence,
+                acquisition: Acquisition::Derived(&[a.claim_id]),
+            }],
+        );
+        assert!(report.partial);
+        assert_eq!(report.support, Support::Unverified);
+    }
+    #[test]
+    fn unresolved_derivation_cannot_manufacture_a_conflict() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 2);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[
+                measured(&a, "1", "x"),
+                Witness {
+                    claim: &b,
+                    trust: TrustClass::LifecycleEvidence,
+                    acquisition: Acquisition::Derived(&[]),
+                },
+            ],
+        );
+        assert_eq!(report.support, Support::Supported);
+        assert!(report.partial);
+    }
+    #[test]
+    fn measurement_cannot_establish_a_personal_preference() {
+        let a = assertion("a", "preference", 1);
+        let report = assess_support(&a, a.observed_at, &[measured(&a, "1", "x")]);
+        assert_eq!(report.support, Support::Unverified);
+    }
+    #[test]
+    fn one_acquisition_cannot_be_split_to_invent_independence() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[measured(&a, "same", "x"), measured(&b, "same", "y")],
+        );
+        assert_eq!(report.support, Support::Supported);
+    }
+    #[test]
+    fn contradictory_summary_is_not_a_second_observation() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 2);
+        let report = assess_support(
+            &a,
+            a.observed_at,
+            &[
+                measured(&a, "1", "x"),
+                Witness {
+                    claim: &b,
+                    trust: TrustClass::LifecycleEvidence,
+                    acquisition: Acquisition::Derived(std::slice::from_ref(&a.claim_id)),
+                },
+            ],
+        );
+        assert_eq!(report.support, Support::Supported);
+        assert!(report.partial);
+    }
 }

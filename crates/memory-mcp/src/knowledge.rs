@@ -30,6 +30,7 @@ pub mod graph_traversal;
 pub mod infra;
 mod knowledge_store;
 pub mod queries;
+mod support;
 mod triple_store;
 
 pub(crate) use close_store::{CloseStoreClient, CloseTimestamps, build_close_query};
