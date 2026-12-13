@@ -44,6 +44,10 @@ fn unauthorized_response(
         );
         let scope = request
             .and_then(required_scope)
+            .and_then(|requirement| match requirement {
+                ScopeRequirement::Specific(scope) => Some(scope),
+                ScopeRequirement::AnyMemory => None,
+            })
             .map(|scope| format!(", scope=\"{scope}\""))
             .unwrap_or_default();
         if let Ok(value) = axum::http::HeaderValue::from_str(&format!(
@@ -173,16 +177,21 @@ pub async fn authorize_scope(
         let Some(required) = required_scope(request) else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        if !scope
-            .split_ascii_whitespace()
-            .any(|grant| grant == required)
-        {
+        let permitted = scope.split_ascii_whitespace().any(|grant| match required {
+            ScopeRequirement::Specific(required) => grant == required,
+            ScopeRequirement::AnyMemory => crate::http::principal::MEMORY_SCOPES.contains(&grant),
+        });
+        if !permitted {
             let metadata = format!(
                 "{}/.well-known/oauth-protected-resource",
                 state.config.public_base_url.trim_end_matches('/')
             );
+            let scope_parameter = match required {
+                ScopeRequirement::Specific(scope) => format!(", scope=\"{scope}\""),
+                ScopeRequirement::AnyMemory => String::new(),
+            };
             let challenge = format!(
-                "Bearer error=\"insufficient_scope\", scope=\"{required}\", resource_metadata=\"{metadata}\""
+                "Bearer error=\"insufficient_scope\"{scope_parameter}, resource_metadata=\"{metadata}\""
             );
             let mut response = StatusCode::FORBIDDEN.into_response();
             if let Ok(value) = axum::http::HeaderValue::from_str(&challenge) {
@@ -199,11 +208,22 @@ pub async fn authorize_scope(
 }
 
 #[cfg(feature = "control-plane")]
-fn required_scope(request: &super::ValidatedMcpRequest) -> Option<&'static str> {
+#[derive(Clone, Copy)]
+enum ScopeRequirement {
+    AnyMemory,
+    Specific(&'static str),
+}
+
+#[cfg(feature = "control-plane")]
+fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequirement> {
     use crate::http::principal::{MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_WRITE_SCOPE};
+    use ScopeRequirement::{AnyMemory, Specific};
     match (request.method.as_str(), request.name.as_deref()) {
-        ("tools/call", Some("assemble_context" | "explain" | "recall")) => Some(MEMORY_READ_SCOPE),
-        ("tools/call", Some("retract")) => Some(MEMORY_RETRACT_SCOPE),
+        ("initialize" | "notifications/initialized" | "ping" | "tools/list", _) => Some(AnyMemory),
+        ("tools/call", Some("assemble_context" | "explain" | "recall")) => {
+            Some(Specific(MEMORY_READ_SCOPE))
+        }
+        ("tools/call", Some("retract")) => Some(Specific(MEMORY_RETRACT_SCOPE)),
         (
             "tools/call",
             Some(
@@ -211,13 +231,9 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<&'static str> 
                 | "remember",
             ),
         )
-        | ("tasks/cancel", _) => Some(MEMORY_WRITE_SCOPE),
+        | ("tasks/cancel", _) => Some(Specific(MEMORY_WRITE_SCOPE)),
         (
-            "initialize"
-            | "notifications/initialized"
-            | "ping"
-            | "server/discover"
-            | "tools/list"
+            "server/discover"
             | "resources/list"
             | "resources/templates/list"
             | "resources/read"
@@ -230,7 +246,7 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<&'static str> 
             | "tasks/result"
             | "subscriptions/listen",
             _,
-        ) => Some(MEMORY_READ_SCOPE),
+        ) => Some(Specific(MEMORY_READ_SCOPE)),
         _ => None,
     }
 }
@@ -429,6 +445,11 @@ mod tests {
 
     #[cfg(feature = "control-plane")]
     async fn scoped_request(scope: &str, name: &str) -> Response {
+        scoped_method(scope, "tools/call", Some(name)).await
+    }
+
+    #[cfg(feature = "control-plane")]
+    async fn scoped_method(scope: &str, method: &str, name: Option<&str>) -> Response {
         use crate::http::registry::models::{Account, AccountStatus};
         let principal = crate::http::principal::AuthenticatedPrincipal::Oidc {
             account: Arc::new(Account {
@@ -451,8 +472,8 @@ mod tests {
         req.extensions_mut().insert(principal);
         req.extensions_mut()
             .insert(super::super::ValidatedMcpRequest {
-                method: "tools/call".into(),
-                name: Some(name.into()),
+                method: method.into(),
+                name: name.map(str::to_owned),
                 subscription: false,
                 ingest_source_bytes: None,
             });
@@ -545,6 +566,39 @@ mod tests {
                 .contains(
                     "resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""
                 )
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn write_only_oauth_token_can_initialize() {
+        assert_eq!(
+            scoped_method("memory:write", "initialize", None)
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn retract_only_oauth_token_can_discover_tools() {
+        assert_eq!(
+            scoped_method("memory:retract", "tools/list", None)
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oauth_token_without_memory_scope_cannot_initialize() {
+        assert_eq!(
+            scoped_method("unrelated", "initialize", None)
+                .await
+                .status(),
+            StatusCode::FORBIDDEN
         );
     }
 

@@ -496,7 +496,8 @@ authorization must be implemented before it is exposed.
 
 **Partial progress:** OIDC scope routing recognizes the candidate `recall`, `remember` and
 `retract` names, protected-resource metadata advertises the same scope constants, and OAuth
-rejects unknown operations. This does not enable the candidate interface: API-key grant
+rejects unknown operations. Initialization and tool listing accept any explicitly granted memory
+scope without granting read access. This does not enable the candidate interface: API-key grant
 persistence and migration, universal fail-closed routing, task ownership and authorization
 checks, and transport wiring remain open.
 
