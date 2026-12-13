@@ -370,3 +370,72 @@ fn reject_empty_window_after_offset_conversion() {
         .is_err()
     );
 }
+
+#[tokio::test]
+async fn november_event_is_distinct_from_observation_recording_and_effect() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, WindowAxis, recall_observation, search_observations,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = tied_clock().await;
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    for (id, content) in [
+        ("decision", "Atlas decision occurred on 2098-11-15."),
+        ("undated", "Atlas decision takes effect in February."),
+        ("invalid", "Atlas decision occurred on 2098-11-31."),
+        ("negative", "No Atlas decision occurred on 2098-11-15."),
+        ("partial", "Atlas decision occurred on 2098-11."),
+        (
+            "multiple",
+            "Atlas vote occurred on 2098-11-15. Atlas decision occurred on 2098-12-01.",
+        ),
+    ] {
+        let record = format!("episode:{id}");
+        store.create_agent_observation(&record,&format!("src_{id}"),serde_json::json!({
+            "episode_id":record,"source_type":"observation","source_id":id,"content":content,
+            "t_ref":"2098-12-01T00:00:00Z","t_ingested":"2099-01-01T00:00:00Z",
+            "valid_from_hint":"2099-02-01T00:00:00Z","policy_tags":[]
+        })).await.expect("seed");
+    }
+    let access = PolicyTagVisibility::new(vec![]);
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery {
+            valid_at: Some("2099-03-01T00:00:00Z".parse().expect("as of")),
+            ..Default::default()
+        })
+        .await
+        .expect("pin")
+        .with_window(
+            Some(WindowAxis::Event),
+            Some("2098-11-01"),
+            Some("2098-12-01"),
+            "Atlas decision",
+        )
+        .expect("event");
+    let hits = search_observations(&pinned, &access, "Atlas decision", 6)
+        .await
+        .expect("search");
+    let [hit] = hits.items.as_slice() else {
+        panic!("missing November decision")
+    };
+    assert_eq!(hit.source_id, "src_decision");
+    assert_eq!(
+        hit.observed_at,
+        Some("2098-12-01T00:00:00Z".parse().expect("observed"))
+    );
+    assert_eq!(hit.recorded_at, Some(pinned.boundary().known_at));
+    let february = pinned
+        .with_window(
+            Some(WindowAxis::Event),
+            Some("2099-02-01"),
+            Some("2099-03-01"),
+            "",
+        )
+        .expect("event");
+    assert!(
+        recall_observation(&february, &access, "src_undated")
+            .await
+            .expect("read")
+            .is_none()
+    );
+}

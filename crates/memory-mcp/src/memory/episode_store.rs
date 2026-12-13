@@ -312,6 +312,20 @@ impl ObservationScope for ObservationSnapshot<'_> {
     }
 }
 
+// A single dated occurrence can qualify a whole raw source. Never combine
+// a query hit in one statement with a date in another. Day precision requires
+// the complete UTC day to fit inside the requested interval.
+const OCCURRENCE_DAY: &str = r"{
+    LET $text = string::lowercase(string::trim(content));
+    IF !string::matches($text, /^[a-zа-яё0-9 _-]+ (occurred on|happened on|произошло|произошла|произошел|произошёл) [0-9]{4}-[0-9]{2}-[0-9]{2}[.]?$/)
+        OR string::matches($text, /(^| )(not|never|no|if|не|если)( |$)/) { RETURN false; };
+    LET $day = string::split(string::split($text, '.')[0], ' ').last();
+    IF !string::is_datetime($day) { RETURN false; };
+    LET $start = type::datetime($day);
+    RETURN ($window_from IS NULL OR $start >= type::datetime($window_from))
+        AND ($window_before IS NULL OR $start + 1d <= type::datetime($window_before));
+}";
+
 fn temporal_filter(snapshot: Option<&ObservationSnapshot<'_>>, vars: &mut Value) -> String {
     let Some(view) = snapshot else {
         return "true".into();
@@ -324,8 +338,11 @@ fn temporal_filter(snapshot: Option<&ObservationSnapshot<'_>>, vars: &mut Value)
     };
     let instant = match window.axis {
         None => return filter,
-        // A raw source has no attested per-event timestamp.
-        Some(WindowAxis::Event) => return "false".into(),
+        Some(WindowAxis::Event) => {
+            vars["window_from"] = json!(window.from);
+            vars["window_before"] = json!(window.before);
+            return format!("{filter} AND {OCCURRENCE_DAY}");
+        }
         Some(WindowAxis::Observation) => {
             filter.push_str(" AND t_ref IS NOT NONE AND t_ref IS NOT NULL");
             "t_ref"
