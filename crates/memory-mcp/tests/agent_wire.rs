@@ -109,13 +109,28 @@ mod agent_http;
 
 #[cfg(feature = "streamable-http")]
 async fn http_fixture() -> (axum::Router, &'static str) {
+    let (router, key, _) =
+        http_queue(memory_mcp::http::config::HttpConfig::default_for_test()).await;
+    (router, key)
+}
+
+#[cfg(feature = "streamable-http")]
+async fn http_queue(
+    config: memory_mcp::http::config::HttpConfig,
+) -> (
+    axum::Router,
+    &'static str,
+    memory_mcp::http::registry::RegistryHandle,
+) {
     use memory_mcp::http::{
         registry::RegistryHandle, router::build_router, test_bootstrap::apply_bootstrap_entries,
         test_state::HttpStateTestBuilder,
     };
+    let registry = RegistryHandle::in_memory_with_default_mem_engine().await;
     let state = HttpStateTestBuilder::new()
         .await
-        .with_registry(RegistryHandle::in_memory_with_default_mem_engine().await)
+        .with_config(config)
+        .with_registry(registry.clone())
         .build()
         .await
         .expect("state");
@@ -124,7 +139,7 @@ async fn http_fixture() -> (axum::Router, &'static str) {
         .await
         .expect("seed");
     let router = build_router(state, None).expect("router");
-    (router, key)
+    (router, key, registry)
 }
 
 #[cfg(feature = "streamable-http")]
@@ -366,4 +381,104 @@ async fn candidate_local_task_converges_with_synchronous_keyed_write() {
     let mut io = BufReader::new(client);
     assert_eq!(call(&mut io, "remember", args).await, result);
     worker.abort();
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_queued_remember_survives_disconnect() {
+    use memory_mcp::http::{
+        leases::scheduler::MaintenanceSchedule, tasks::scheduler::scheduler_job_with_options,
+    };
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, registry) = http_queue(config).await;
+    let params = json!({"name":"remember","arguments":{"items":[{"content":"Atlas uses PostgreSQL."},{"content":" "}],"idempotency_key":"atlas"}});
+    let started = agent_http::request(&router, key, "tools/call", "remember", params.clone()).await;
+    let id = started["result"]["taskId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{started}"));
+    let retry = agent_http::request(&router, key, "tools/call", "remember", params).await;
+    assert_eq!(retry["result"]["taskId"], id);
+    scheduler_job_with_options(Default::default())
+        .invoke(
+            registry,
+            std::sync::Arc::new(MaintenanceSchedule::default()),
+        )
+        .await
+        .expect("dispatch");
+    let reply = agent_http::request(&router, key, "tasks/get", id, json!({"taskId":id})).await;
+    assert_eq!(reply["result"]["status"], "completed", "{reply}");
+    let results = &reply["result"]["result"]["structuredContent"]["results"];
+    assert_eq!(results[0]["status"], "stored", "{reply}");
+    assert_eq!(results[1]["status"], "rejected");
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_revoked_worker_cannot_write_or_poison_retry() {
+    use memory_mcp::http::{
+        leases::scheduler::MaintenanceSchedule, tasks::scheduler::scheduler_job_with_options,
+    };
+    use memory_mcp::storage::DbClient;
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, registry) = http_queue(config).await;
+    let params = json!({"name":"remember","arguments":{"items":[{"content":"Atlas uses PostgreSQL."}],"idempotency_key":"atlas"}});
+    let started = agent_http::request(&router, key, "tools/call", "remember", params.clone()).await;
+    let id = started["result"]["taskId"].as_str().expect("task");
+    let keys = registry.api_keys();
+    let original = keys
+        .find_api_key("ak_01234567-89ab-4cde-8f01-23456789abcd")
+        .await
+        .unwrap()
+        .unwrap();
+    keys.revoke_api_key(&original.account_id, &original.id)
+        .await
+        .unwrap();
+    scheduler_job_with_options(Default::default())
+        .invoke(
+            registry.clone(),
+            std::sync::Arc::new(MaintenanceSchedule::default()),
+        )
+        .await
+        .expect("dispatch");
+    let account = registry
+        .accounts()
+        .find_account_by_id(&original.account_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let tenant = registry
+        .tenants()
+        .find_tenant_by_id(&account.tenant_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let db = registry
+        .tenant_engine()
+        .unwrap()
+        .bind(&tenant)
+        .await
+        .unwrap();
+    assert_eq!(
+        db.query(
+            "SELECT VALUE id FROM episode",
+            None,
+            &tenant.namespace_binding.namespace
+        )
+        .await
+        .unwrap(),
+        json!([])
+    );
+    use memory_mcp::http::tasks::{
+        state::{TaskState, TaskStore},
+        worker::DurableTaskStore,
+    };
+    let bound = memory_mcp::storage::BoundDbClient::new(db, tenant.namespace_binding.namespace);
+    let queue = DurableTaskStore::new(std::sync::Arc::new(bound), tenant.id);
+    let row = queue.load(id).await.unwrap().unwrap();
+    assert_eq!(row.state, TaskState::Failed);
+    assert!(row.result.is_none());
 }

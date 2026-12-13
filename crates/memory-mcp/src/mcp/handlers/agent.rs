@@ -21,12 +21,15 @@ fn invalid(field: &str, message: &str) -> CallToolResult {
 }
 
 impl MemoryMcp {
-    pub(super) fn local_remember_tasks(&self) -> bool {
-        #[cfg(feature = "streamable-http")]
-        if self.tenant_id.is_some() || self.durable_tasks.is_some() {
+    pub(super) fn remember_tasks(&self) -> bool {
+        if !Self::candidate() || !self.permitted("remember") {
             return false;
         }
-        Self::candidate() && !self.modern_protocol_only && self.permitted("remember")
+        #[cfg(feature = "streamable-http")]
+        if self.tenant_id.is_some() || self.durable_tasks.is_some() {
+            return self.tenant_id.is_some() && self.durable_tasks.is_some();
+        }
+        !self.modern_protocol_only
     }
 
     fn sync_limit(&self) -> usize {
@@ -44,12 +47,28 @@ impl MemoryMcp {
         &self,
         raw: Value,
     ) -> Result<CallToolResponse, ErrorData> {
-        let (batch, bytes) = match parse_remember(raw, self.sync_limit().max(8 * 1024 * 1024)) {
+        let (batch, encoded) = match parse_remember(raw, self.sync_limit().max(8 * 1024 * 1024)) {
             Ok(parsed) => parsed,
             Err((field, message)) => return Ok(invalid(field, message).into()),
         };
-        if bytes <= self.sync_limit() {
-            return Ok(self.execute_remember(self, &batch).await.into());
+        if encoded.len() <= self.sync_limit() {
+            return Ok(execute_remember(self.service.as_ref(), self, &batch)
+                .await
+                .into());
+        }
+        #[cfg(feature = "streamable-http")]
+        if let Some(store) = self.durable_tasks.as_deref() {
+            if let Err(error) = self.require("remember").await {
+                return Ok(failure(error).into());
+            }
+            let args = Value::String(encoded);
+            let fingerprint = if batch.idempotency_key.is_some() {
+                super::durable_task_fingerprint("remember", &args)
+            } else {
+                format!("remember:{}", uuid::Uuid::new_v4())
+            };
+            // Keep malformed positions, explicit nulls and numeric types intact.
+            return super::enqueue_durable(store, fingerprint, args).await;
         }
         let server = self.clone();
         let task = self.tasks.spawn(TaskOptions::new(), move |context| {
@@ -58,30 +77,13 @@ impl MemoryMcp {
                     server: &server,
                     context: &context,
                 };
-                Ok(server.execute_remember(&actor, &batch).await)
+                Ok(execute_remember(server.service.as_ref(), &actor, &batch).await)
             })
         });
         Ok(CallToolResponse::Task(CreateTaskResult::new(task)))
     }
 
-    async fn execute_remember(
-        &self,
-        actor: &dyn RememberAuthority,
-        batch: &SubmittedBatch<Position>,
-    ) -> CallToolResult {
-        let outcomes = match remember_batch(self.service.as_ref(), actor, batch).await {
-            Ok(items) => items,
-            Err(e) => return failure(e),
-        };
-        let results = outcomes
-            .into_iter()
-            .enumerate()
-            .map(WriteReceipt::from_outcome)
-            .collect();
-        Receipts { results }.response()
-    }
-
-    pub(super) fn candidate() -> bool {
+    pub(crate) fn candidate() -> bool {
         cfg!(feature = "test-fixtures")
             && option_env!("MEMORY_MCP_AGENT_CATALOG") == Some("candidate")
     }
@@ -107,7 +109,7 @@ impl MemoryMcp {
         true
     }
 
-    async fn require(&self, tool: &str) -> Result<(), MemoryError> {
+    pub(super) async fn require(&self, tool: &str) -> Result<(), MemoryError> {
         if self.permitted(tool) {
             #[cfg(feature = "streamable-http")]
             if let Some(p) = &self.subscription_principal {
@@ -122,6 +124,23 @@ impl MemoryMcp {
         }
         Err(MemoryError::Auth("Operation unavailable".into()))
     }
+}
+
+pub(crate) async fn execute_remember(
+    writer: &impl crate::memory::api::BatchWriter,
+    actor: &dyn RememberAuthority,
+    batch: &SubmittedBatch<Position>,
+) -> CallToolResult {
+    let outcomes = match remember_batch(writer, actor, batch).await {
+        Ok(items) => items,
+        Err(e) => return failure(e),
+    };
+    let results = outcomes
+        .into_iter()
+        .enumerate()
+        .map(WriteReceipt::from_outcome)
+        .collect();
+    Receipts { results }.response()
 }
 
 struct LocalTask<'a> {
@@ -213,7 +232,7 @@ impl MemoryMcp {
             Ok((batch, _)) => batch,
             Err((field, message)) => return Ok(invalid(field, message)),
         };
-        Ok(self.execute_remember(self, &batch).await)
+        Ok(execute_remember(self.service.as_ref(), self, &batch).await)
     }
 
     #[tool(description="Read evidence using query, ids, or cursor alone. Reuse snapshot to pin a refined selection.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]

@@ -182,9 +182,9 @@ impl BatchPosition for Position {
 pub(crate) fn parse_remember(
     raw: Value,
     limit: usize,
-) -> Result<(SubmittedBatch<Position>, usize), (&'static str, &'static str)> {
-    let bytes = raw.to_string().len();
-    if bytes > limit {
+) -> Result<(SubmittedBatch<Position>, String), (&'static str, &'static str)> {
+    let encoded = raw.to_string();
+    if encoded.len() > limit {
         return Err(("items", "Reduce the request size."));
     }
     if raw.get("idempotency_key").is_some_and(|v| {
@@ -219,7 +219,7 @@ pub(crate) fn parse_remember(
             items: batch.items.into_iter().map(Position::decode).collect(),
             idempotency_key: batch.idempotency_key,
         },
-        bytes,
+        encoded,
     ))
 }
 

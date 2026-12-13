@@ -209,12 +209,15 @@ server because JSON Schema counts characters. Limits are 128 bytes per ID,
 512 per retry key, 4096 per query or withdrawal reason and 256 KiB per
 observation content. The synchronous remember cap applies to reserialized
 arguments including JSON escaping. Transport framing has separate limits.
-Small writes stay synchronous even with Tasks. A local client negotiating
+Small writes stay synchronous even with Tasks. A client negotiating
 Tasks may exceed the synchronous threshold up to a trial 8 MiB argument
 limit. A higher configured synchronous limit still applies. Unsupported
 oversize requests fail before reservation. Cancellation stops new items at
 item boundaries. Recover committed positions after process loss by submitting
-the same batch and retry key again. Local task handles are process-local.
+the same batch and retry key again. Local task handles are process-local. HTTP tasks survive disconnects in the
+bound tenant namespace. Workers validate current account, key binding and
+grants or original OIDC expiry before processing. A revoked credential must
+not publish a reusable success.
 Qualification must still measure these values under 03.4.
 
 Only runtime checks can establish current grants, reference visibility,

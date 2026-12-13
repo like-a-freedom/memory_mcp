@@ -24,13 +24,23 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
-| 11 | 11.2 complete, 11.1 and 11.3 partial | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Remaining wire errors, framing and 11.3 task behavior still open. |
+| 11 | 11.2 complete, 11.1 and 11.3 partial | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery and task retention still open. |
 | 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 11.3 partial. candidate_http_queued_remember_survives_disconnect
+  initially got an oversize refusal. The actual HTTP router and maintenance job
+  now return a single keyed task and ordered stored/rejected receipts.
+  candidate_http_revoked_worker initially found Completed after revocation.
+  Now Failed, no task result and no episode. Synchronous HTTP and local Tasks
+  regressions, three scoped credential/ownership cases and scoped Clippy passed.
+  HTTP uses one credential-bound task kind per catalog. No verifier, bearer
+  or raw OIDC subject is persisted. Crash cancellation recovery, retention
+  and replay checks remain open.
 
 - 2026-12-13, 05.2 and 11.3 partial. Both remember_lease_blocks_stale_
   scenarios previously committed through an obsolete handle. Reclaim by the

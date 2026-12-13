@@ -157,6 +157,11 @@ pub async fn mcp_handler(
         runtime.task_store.clone(),
         owner.clone(),
     );
+    let tasks = if crate::mcp::MemoryMcp::candidate() {
+        tasks.for_remember(&principal)
+    } else {
+        tasks
+    };
     let request_handler = runtime
         .mcp_service
         .clone()

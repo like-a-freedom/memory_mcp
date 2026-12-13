@@ -5,6 +5,8 @@
 //! executes through the same `MemoryService` tool path as a request, then
 //! commits its terminal outcome through the fenced `TaskStore` API.
 
+mod remember;
+
 use std::sync::Arc;
 
 use crate::error::MemoryError;
@@ -12,7 +14,9 @@ use crate::http::leases::scheduler::{MaintenanceJob, MaintenanceSchedule, Schedu
 use crate::http::registry::RegistryHandle;
 use crate::platform::fault_injection::{FaultInjector, FaultPoint};
 
-use crate::http::tasks::state::{TASK_KIND_EXTRACT, TASK_KIND_REEMBED, TaskStore};
+use crate::http::tasks::state::{
+    TASK_KIND_EXTRACT, TASK_KIND_REEMBED, TASK_KIND_REMEMBER, TaskStore,
+};
 use crate::http::tasks::worker::DurableTaskStore;
 use crate::storage::client::BoundDbClient;
 
@@ -183,6 +187,7 @@ async fn retry_reconcile_and_retain_with_policy(
         match execute_one_task(
             &task_store,
             TaskExecutionContext {
+                registry: Some(registry),
                 db,
                 namespace: &tenant.namespace_binding.namespace,
                 fault_injector: fault_injector.as_ref(),
@@ -282,6 +287,7 @@ fn log_retention_error(op: &'static str, tenant_id: &str, error: &MemoryError) {
 }
 
 struct TaskExecutionContext<'a> {
+    registry: Option<&'a RegistryHandle>,
     db: Arc<dyn crate::storage::client::DbClient>,
     namespace: &'a str,
     fault_injector: &'a dyn FaultInjector,
@@ -309,6 +315,7 @@ async fn execute_one_task(
         return task_store.cancel_before_commit_fenced(&handle).await;
     }
     match record.kind.as_str() {
+        TASK_KIND_REMEMBER => remember::execute(task_store, &handle, &record, execution).await,
         TASK_KIND_EXTRACT => execute_extract_task(task_store, &handle, &record, execution).await,
         TASK_KIND_REEMBED => {
             // A reembed needs the deployment's provider. A tick with no policy
@@ -336,11 +343,7 @@ async fn execute_one_task(
             )
             .await
         }
-        // Fail closed. An unrecognised kind is never decoded as whichever
-        // payload happens to fit: the only two kinds that exist are the two
-        // above, and guessing would run a maintenance task as an extraction (or
-        // an extraction as a destructive whole-namespace rewrite). Naming the
-        // kind is what makes the row diagnosable instead of mysterious.
+        // Never guess a durable payload type.
         other => {
             task_store
                 .fail_fenced(
@@ -881,6 +884,7 @@ pub async fn execute_one_task_with_entity_extractor_for_test(
     execute_one_task(
         task_store,
         TaskExecutionContext {
+            registry: None,
             db,
             namespace,
             fault_injector: fault_injector.as_ref(),
@@ -910,6 +914,7 @@ pub async fn execute_one_task_with_policy(
     execute_one_task(
         task_store,
         TaskExecutionContext {
+            registry: None,
             db,
             namespace,
             fault_injector: fault_injector.as_ref(),

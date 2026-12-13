@@ -25,9 +25,9 @@ impl From<&crate::http::registry::models::KeyedVerifier> for KeyVerifierBinding 
 }
 
 impl KeyVerifierBinding {
-    pub(crate) fn matches(&self, verifier: &crate::http::registry::models::KeyedVerifier) -> bool {
-        use subtle::ConstantTimeEq;
-        self.0.ct_eq(&verifier.0).into()
+    fn digest(&self) -> String {
+        use sha2::Digest;
+        hex::encode(sha2::Sha256::digest(self.0))
     }
 }
 

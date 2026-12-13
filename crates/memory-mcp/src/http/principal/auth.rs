@@ -240,48 +240,99 @@ impl Authenticator {
     }
 
     pub async fn is_current(&self, principal: &AuthenticatedPrincipal) -> bool {
-        let now = Utc::now();
-        match principal {
+        GrantBinding::from(principal)
+            .current(
+                self.accounts.as_ref(),
+                self.api_keys.as_ref(),
+                &principal.account().tenant_id,
+            )
+            .await
+    }
+}
+
+/// A queued operation retains neither a bearer, its verifier nor an OIDC subject.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub(crate) struct GrantBinding {
+    account_id: String,
+    credential: Credential,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+enum Credential {
+    Key {
+        id: String,
+        digest: String,
+        grants: Vec<String>,
+    },
+    Oidc {
+        expires_at: u64,
+        grants: Vec<String>,
+    },
+}
+
+impl From<&AuthenticatedPrincipal> for GrantBinding {
+    fn from(principal: &AuthenticatedPrincipal) -> Self {
+        let credential = match principal {
             AuthenticatedPrincipal::ApiKey {
-                account,
                 key_id,
                 grants,
                 verifier_binding,
-            } => {
-                let key = self.api_keys.find_api_key(key_id).await.ok().flatten();
-                let current = self
-                    .accounts
-                    .find_account_by_id(&account.id)
-                    .await
-                    .ok()
-                    .flatten();
-                let key_ok = key.is_some_and(|k| {
-                    k.account_id == account.id
-                        && is_key_current(&k, now)
-                        && k.grants == *grants
-                        && verifier_binding.matches(&k.verifier)
-                });
-                let account_ok = current.is_some_and(|a| {
-                    a.status == AccountStatus::Active && a.tenant_id == account.tenant_id
-                });
-                key_ok && account_ok
-            }
+                ..
+            } => Credential::Key {
+                id: key_id.clone(),
+                digest: verifier_binding.digest(),
+                grants: grants.clone(),
+            },
             #[cfg(feature = "control-plane")]
             AuthenticatedPrincipal::Oidc {
-                account,
-                expires_at,
-                ..
-            } => {
-                u64::try_from(now.timestamp()).is_ok_and(|seconds| seconds < *expires_at)
-                    && self
-                        .accounts
-                        .find_account_by_id(&account.id)
-                        .await
-                        .ok()
-                        .flatten()
-                        .is_some_and(|a| {
-                            a.status == AccountStatus::Active && a.tenant_id == account.tenant_id
-                        })
+                expires_at, scope, ..
+            } => Credential::Oidc {
+                expires_at: *expires_at,
+                grants: scope.split_ascii_whitespace().map(str::to_owned).collect(),
+            },
+        };
+        Self {
+            account_id: principal.account_id().into(),
+            credential,
+        }
+    }
+}
+
+impl GrantBinding {
+    pub(crate) fn permits(&self, scope: &str) -> bool {
+        let (Credential::Key { grants, .. } | Credential::Oidc { grants, .. }) = &self.credential;
+        grants.iter().any(|grant| grant == scope)
+    }
+
+    pub(crate) async fn current(
+        &self,
+        accounts: &dyn AccountStore,
+        keys: &dyn ApiKeyStore,
+        tenant_id: &str,
+    ) -> bool {
+        use subtle::ConstantTimeEq;
+        let Ok(Some(account)) = accounts.find_account_by_id(&self.account_id).await else {
+            return false;
+        };
+        if account.status != AccountStatus::Active || account.tenant_id != tenant_id {
+            return false;
+        }
+        match &self.credential {
+            Credential::Key { id, digest, grants } => {
+                let Ok(Some(key)) = keys.find_api_key(id).await else {
+                    return false;
+                };
+                key.account_id == self.account_id
+                    && is_key_current(&key, Utc::now())
+                    && key.grants == *grants
+                    && bool::from(
+                        digest
+                            .as_bytes()
+                            .ct_eq(KeyVerifierBinding::from(&key.verifier).digest().as_bytes()),
+                    )
+            }
+            Credential::Oidc { expires_at, .. } => {
+                u64::try_from(Utc::now().timestamp()).is_ok_and(|seconds| seconds < *expires_at)
             }
         }
     }

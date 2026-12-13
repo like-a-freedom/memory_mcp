@@ -41,6 +41,8 @@ use super::session;
 use crate::service::apps::session::SessionManager;
 
 mod agent;
+#[cfg(feature = "streamable-http")]
+pub(crate) use agent::execute_remember;
 mod apps;
 #[cfg(all(test, feature = "streamable-http", feature = "test-fixtures"))]
 mod http_shutdown_tests;
@@ -508,6 +510,32 @@ impl MemoryMcp {
 }
 
 #[cfg(feature = "streamable-http")]
+async fn enqueue_durable(
+    store: &dyn crate::provisioning::api::DurableTaskPort,
+    fingerprint: String,
+    params: serde_json::Value,
+) -> Result<CallToolResponse, ErrorData> {
+    use crate::provisioning::api::{EnqueueTaskCommand, enqueue_task, task_view};
+    let id = enqueue_task(
+        store,
+        EnqueueTaskCommand {
+            fingerprint,
+            params,
+        },
+    )
+    .await
+    .map_err(|_| ErrorData::internal_error("failed to enqueue task", None))?;
+    let record = task_view(store, &id)
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(|| ErrorData::internal_error("enqueued task unavailable", None))?;
+    Ok(CallToolResponse::Task(CreateTaskResult::new(
+        durable_task_descriptor(&record),
+    )))
+}
+
+#[cfg(feature = "streamable-http")]
 fn durable_task_fingerprint(tool_name: &str, params: &serde_json::Value) -> String {
     let mut hasher = Sha256::new();
     hasher.update(tool_name.as_bytes());
@@ -758,7 +786,7 @@ impl ServerHandler for MemoryMcp {
     fn get_info(&self) -> ServerConfig {
         let mut info = if Self::candidate() {
             let builder = ServerCapabilities::builder().enable_tools();
-            ServerConfig::new(if self.local_remember_tasks() {
+            ServerConfig::new(if self.remember_tasks() {
                 builder.enable_tasks().build()
             } else {
                 builder.build()
@@ -828,7 +856,7 @@ impl ServerHandler for MemoryMcp {
                         .client_capabilities()
                         .is_some_and(|caps| caps.supports_tasks());
 
-                if request.name == "remember" && client_supports_tasks && self.local_remember_tasks() {
+                if request.name == "remember" && client_supports_tasks && self.remember_tasks() {
                     let arguments = serde_json::Value::Object(request.arguments.unwrap_or_default());
                     return self.negotiated_remember(arguments).await;
                 }
@@ -864,34 +892,7 @@ impl ServerHandler for MemoryMcp {
                             )
                         })?;
                         let fingerprint = durable_task_fingerprint(&request.name, &task_params);
-                        let task_id = crate::provisioning::api::enqueue_task(
-                            task_store.as_ref(),
-                            crate::provisioning::api::EnqueueTaskCommand {
-                                fingerprint,
-                                params: task_params,
-                            },
-                        )
-                        .await
-                        .map_err(|error| {
-                            ErrorData::internal_error(
-                                format!("failed to enqueue extract task: {error}"),
-                                None,
-                            )
-                        })?;
-                        let record =
-                            crate::provisioning::api::task_view(task_store.as_ref(), &task_id)
-                                .await
-                                .map_err(|error| {
-                                    ErrorData::internal_error(
-                                        format!("failed to load task: {error}"),
-                                        None,
-                                    )
-                                })?
-                                .ok_or_else(|| {
-                                    ErrorData::internal_error("enqueued task not found", None)
-                                })?;
-                        let seed = durable_task_descriptor(&record);
-                        return Ok(CallToolResponse::Task(CreateTaskResult::new(seed)));
+                        return enqueue_durable(task_store.as_ref(), fingerprint, task_params).await;
                     }
 
                     // In-memory fallback (stdio, tests without durable overlay).
@@ -955,7 +956,8 @@ impl ServerHandler for MemoryMcp {
         request: GetTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetTaskResult, ErrorData> {
-        if Self::candidate() && !self.local_remember_tasks() {
+        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
+        {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }
         request_execution::RequestExecution::from_context(&context)
@@ -980,7 +982,11 @@ impl ServerHandler for MemoryMcp {
                             let result = record.result.ok_or_else(|| {
                                 ErrorData::internal_error("completed task has no result", None)
                             })?;
-                            let result = if result.get("mcp_tool_error_v1").is_some() {
+                            let result = if Self::candidate() {
+                                serde_json::from_value::<CallToolResult>(result).map_err(|_| {
+                                    ErrorData::internal_error("invalid remember result", None)
+                                })?
+                            } else if result.get("mcp_tool_error_v1").is_some() {
                                 let error: crate::mcp::DurableToolError =
                                     serde_json::from_value(result).map_err(|error| {
                                         ErrorData::internal_error(
@@ -1039,7 +1045,8 @@ impl ServerHandler for MemoryMcp {
         request: UpdateTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        if Self::candidate() && !self.local_remember_tasks() {
+        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
+        {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }
         request_execution::RequestExecution::from_context(&context)
@@ -1073,7 +1080,8 @@ impl ServerHandler for MemoryMcp {
         request: CancelTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        if Self::candidate() && !self.local_remember_tasks() {
+        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
+        {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }
         request_execution::RequestExecution::from_context(&context)

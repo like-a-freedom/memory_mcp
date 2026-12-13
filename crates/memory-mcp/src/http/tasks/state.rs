@@ -19,6 +19,9 @@ use crate::error::MemoryError;
 /// the default a reader must supply for an absent field.
 pub const TASK_KIND_EXTRACT: &str = "extract";
 
+/// Agent observations settle per position in the request ledger.
+pub const TASK_KIND_REMEMBER: &str = "remember";
+
 /// The durable kind of a whole-namespace re-embedding task.
 ///
 /// One spelling for the discriminator, shared by the route that enqueues it

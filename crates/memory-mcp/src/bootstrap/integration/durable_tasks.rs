@@ -1,21 +1,42 @@
 use std::sync::Arc;
 
 use crate::MemoryError;
-use crate::http::tasks::state::{TASK_KIND_EXTRACT, TaskState, TaskStore};
+use crate::http::tasks::state::{TASK_KIND_EXTRACT, TASK_KIND_REMEMBER, TaskState, TaskStore};
 use crate::provisioning::api::{DurableTaskPort, TaskView};
 
 pub(crate) struct DurableTaskAdapter {
     store: Arc<dyn TaskStore>,
     owner: String,
+    grant: Option<crate::http::principal::auth::GrantBinding>,
 }
 
 impl DurableTaskAdapter {
     pub(crate) fn new(store: Arc<dyn TaskStore>, owner: String) -> Self {
-        Self { store, owner }
+        Self {
+            store,
+            owner,
+            grant: None,
+        }
+    }
+
+    pub(crate) fn for_remember(
+        mut self,
+        principal: &crate::http::principal::AuthenticatedPrincipal,
+    ) -> Self {
+        self.grant = Some(principal.into());
+        self
+    }
+
+    fn kind(&self) -> &'static str {
+        if self.grant.is_some() {
+            TASK_KIND_REMEMBER
+        } else {
+            TASK_KIND_EXTRACT
+        }
     }
 
     fn owns(&self, record: &crate::http::tasks::state::TenantTaskRecord) -> bool {
-        record.kind == TASK_KIND_EXTRACT
+        record.kind == self.kind()
             && record
                 .params
                 .get("owner")
@@ -31,15 +52,15 @@ impl DurableTaskPort for DurableTaskAdapter {
         fingerprint: String,
         params: serde_json::Value,
     ) -> Result<String, MemoryError> {
-        // Every durable task reachable through the MCP surface is an
-        // extraction; the operator-triggered reembed arrives on its own
-        // control-plane path (Task 4), so the `DurableTaskPort` signature
-        // stays unchanged and no MCP-visible behaviour moves.
+        let mut envelope = serde_json::json!({"owner":self.owner,"arguments":params});
+        if let Some(grant) = &self.grant {
+            envelope["grant"] = serde_json::json!(grant);
+        }
         self.store
             .enqueue(
-                TASK_KIND_EXTRACT,
+                self.kind(),
                 &format!("{}:{fingerprint}", self.owner),
-                serde_json::json!({"owner":self.owner,"arguments":params}),
+                envelope,
             )
             .await
     }
