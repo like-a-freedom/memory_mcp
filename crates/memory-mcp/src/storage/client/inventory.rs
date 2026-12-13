@@ -142,7 +142,30 @@ impl super::BoundDbClient {
         if broken != serde_json::json!([[], [], [], []]) {
             return Err(MemoryError::Unavailable("orphaned identity mapping".into()));
         }
-        self.verify_withdrawals().await
+        self.verify_withdrawals().await?;
+        self.verify_revision_clock().await
+    }
+
+    async fn verify_revision_clock(&self) -> Result<(), MemoryError> {
+        // Migration 056 enforces unique integer revisions. N distinct entries
+        // in 1..=N prove continuity without shipping the ledger to the client.
+        let result = self.query(r"
+            SELECT VALUE true FROM knowledge_revision_clock:active WHERE
+                latest_revision >= 0
+                AND latest_revision = ((SELECT VALUE count() FROM knowledge_revision GROUP ALL)[0] ?? 0)
+                AND array::len((SELECT VALUE true FROM knowledge_revision WHERE
+                    revision < 1 OR revision > $parent.latest_revision LIMIT 1)) = 0
+                AND (latest_revision = 0 OR
+                    (SELECT VALUE recorded_at FROM knowledge_revision WHERE
+                        revision = $parent.latest_revision LIMIT 1) = [last_recorded_at])",
+            None,
+        ).await.map_err(|_| incomplete())?;
+        if result != serde_json::json!([true]) {
+            return Err(MemoryError::Unavailable(
+                "inconsistent knowledge revision ledger".into(),
+            ));
+        }
+        Ok(())
     }
 
     // A byte-identical copy can still contain an orphaned withdrawal or a

@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.4–5 partial. A ledger containing revisions 1 and 3 passed rehearsal with clock 3. It now fails. Empty legacy and intact withdrawal histories pass. The nonunique_revision_index_blocks_history_verification case demonstrated that a non-unique replacement index was accepted. Readiness now requires the unique revision index and integer clock and revision fields. Focused Clippy passed.
+
 - 2026-12-14, 15.4 partial. Rehearsal accepted a missing source withdrawal revision and an erased source withdrawal with a surviving audit row. Both CLI cases now pass on the intact copy and reject the damaged original during rehearsal. Reverse checks also cover claim withdrawals and now propagate missing-table errors. Focused CLI Clippy passed. Full historical ledger and derived-data reconciliation remain open.
 
 - 2026-12-14, 15.3 complete for isolated SurrealKV destinations. Resume previously accepted a mismatched catalog digest. Both operators now pin the initial schema, ordered migration names and bytes, and dimension. HTTP also pins its actual expansion iterator. resume_after_failed_page_keeps_committed_source_ids rejected changed metadata without advancing 128 committed rows and then completed all 130 on a matching retry. http_conversion_resumes_after_failed_tenant_mapping and focused Clippy passed. Unsupported online destinations remain refused.

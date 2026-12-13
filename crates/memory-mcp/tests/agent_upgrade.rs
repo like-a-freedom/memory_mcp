@@ -125,3 +125,24 @@ async fn registry_startup_refuses_memory_before_creating_tables() {
     );
     assert_eq!(catalog().await, before);
 }
+
+#[tokio::test]
+async fn nonunique_revision_index_blocks_history_verification() {
+    let db = SurrealDbClient::connect_in_memory("upgrade", "main", "warn")
+        .await
+        .unwrap();
+    db.apply_migrations_impl("main").await.unwrap();
+    db.query(
+        "REMOVE INDEX knowledge_revision_number ON knowledge_revision;
+        DEFINE INDEX knowledge_revision_number ON knowledge_revision FIELDS revision;",
+        None,
+        "main",
+    )
+    .await
+    .unwrap();
+    let err = db.apply_migrations_impl("main").await.unwrap_err();
+    assert!(
+        err.to_string().contains("knowledge_revision_number"),
+        "{err}"
+    );
+}

@@ -290,3 +290,9 @@ compatible server and verify against the pre-conversion report. The focused
 Docker test `remote_surrealkv_restore_reopens_converted_and_original_stores`
 exercises this boundary on disposable data. It does not qualify a backup
 provider, distributed storage, hosted services or post-write rollback.
+
+During conversion the revision clock must match the unique, contiguous
+knowledge ledger from revision 1 through its latest revision, including
+the final timestamp. A zero clock with no revision rows is valid for an
+older store. A gap requires investigation against the backup. Never
+renumber records or synthesize missing history.

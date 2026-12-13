@@ -706,3 +706,26 @@ async fn verify_damaged_withdrawal(damage: &str) {
         "{diagnostics}"
     );
 }
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn rehearse_rejects_a_gap_below_the_current_revision() {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let db = fixture_db(&store, "db").await;
+    db.apply_migrations_impl("local_cli").await.unwrap();
+    db.query("LET $now = time::now();
+        UPDATE knowledge_revision_clock:active SET latest_revision=3,last_recorded_at=$now;
+        FOR $n IN [1,3] {
+            CREATE knowledge_revision SET revision=$n,recorded_at=$now,operation_kind='episode_stored',
+                affected_record_ids=['episode:old'], idempotency_key='legacy:' + <string>$n;
+        };",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, offline_copy(&store, "rehearse", "copy"), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("inconsistent knowledge revision ledger"),
+        "{diagnostics}"
+    );
+}

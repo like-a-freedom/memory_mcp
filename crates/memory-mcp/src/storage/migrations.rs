@@ -919,6 +919,7 @@ pub(crate) async fn verify_schema_readiness(
 
 fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "knowledge_revision" => &[("knowledge_revision_number", "fields revision unique")],
         "agent_source_dependency" => &[
             (
                 "agent_source_dependency_pair",
@@ -998,6 +999,8 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "knowledge_revision" => &[("revision", "int")],
+        "knowledge_revision_clock" => &[("latest_revision", "int")],
         "claim" => &[("corrected_by", "option<string>")],
         "agent_source_dependency" => &[("source_id", "string"), ("target_source_id", "string")],
         "event_projection_job" => &[
@@ -1076,6 +1079,7 @@ fn schema_definition_matches(
     expected_selector: &str,
 ) -> bool {
     if table == "fact_access"
+        || table == "knowledge_revision"
         || table == "agent_source_identity"
         || table == "agent_request"
         || table == "agent_request_item"
