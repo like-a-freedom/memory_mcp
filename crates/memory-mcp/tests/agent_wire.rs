@@ -240,3 +240,77 @@ async fn candidate_retract_limit_precedes_first_mutation() {
     );
     worker.abort();
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_discovery_excludes_legacy_surfaces() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let mcp = MemoryMcp::new(common::make_service().await);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let discover = request(&mut io, "server/discover", json!({})).await;
+    assert!(discover["result"].is_object(), "{discover}");
+    let list = request(&mut io, "tools/list", json!({})).await;
+    let combined = format!("{discover}{list}");
+    for name in [
+        "assemble_context",
+        "invalidate",
+        "open_app",
+        "app_command",
+        "ingest",
+        "extract",
+        "resolve",
+        "explain",
+    ] {
+        assert!(!combined.contains(name), "legacy name {name}");
+    }
+    let recall = list["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .find(|t| t["name"] == "recall")
+        .expect("recall");
+    assert_eq!(recall["annotations"]["readOnlyHint"], true);
+    let resources = request(&mut io, "resources/list", json!({})).await;
+    assert_eq!(resources["result"]["resources"], json!([]), "{resources}");
+    let templates = request(&mut io, "resources/templates/list", json!({})).await;
+    assert_eq!(
+        templates["result"]["resourceTemplates"],
+        json!([]),
+        "{templates}"
+    );
+    let skills = request(&mut io, "skills/list", json!({})).await;
+    assert_eq!(skills["error"]["code"], -32601, "{skills}");
+    let read = request(
+        &mut io,
+        "resources/read",
+        json!({"uri":"skill://memory-recall/SKILL.md"}),
+    )
+    .await;
+    assert!(read["error"].is_object(), "{read}");
+    let old = request(
+        &mut io,
+        "tools/call",
+        json!({"name":"ingest","arguments":{"content":"hidden"}}),
+    )
+    .await;
+    assert!(old["error"].is_object(), "{old}");
+    worker.abort();
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_discovery_refuses_resource_subscription() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let (router, key) = http_fixture().await;
+    let filter = rmcp::model::SubscriptionFilter::builder()
+        .resource_subscription("ui://memory/app/graph/closed-session")
+        .build();
+    let params = serde_json::to_value(rmcp::model::SubscriptionsListenRequestParams::new(filter))
+        .expect("subscription");
+    let reply = agent_http::request(&router, key, "subscriptions/listen", "", params).await;
+    assert_eq!(reply["error"]["code"], -32602, "{reply}");
+    assert_eq!(reply["error"]["message"], "subscription is not authorized");
+}

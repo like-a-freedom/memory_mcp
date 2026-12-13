@@ -1249,3 +1249,30 @@ fn stdio_grants_read_only_cannot_submit_task_outside_router() {
     assert!(denied.get("error").is_some(), "{denied}");
     server.close();
 }
+
+#[test]
+#[ignore = "candidate build"]
+fn candidate_read_only_process_accepts_recall_and_refuses_both_mutations() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let mut server = StdioServer::with_grants(Some("memory:read"));
+    server.initialize();
+    let list = server.request(2, "tools/list", json!({}));
+    let read = server.call_tool(3, "recall", json!({"query":"Atlas"}));
+    let write = server.call_tool(4, "remember", json!({"items":[{"content":"Atlas"}]}));
+    let withdraw = server.call_tool(
+        5,
+        "retract",
+        json!({"ids":["src_absent"],"reason":"retired"}),
+    );
+    server.close();
+    let tools = list["result"]["tools"].as_array().expect("tools");
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "recall");
+    assert_eq!(
+        read["result"]["structuredContent"]["items"],
+        json!([]),
+        "{read}"
+    );
+    assert!(write["error"].is_object(), "{write}");
+    assert!(withdraw["error"].is_object(), "{withdraw}");
+}

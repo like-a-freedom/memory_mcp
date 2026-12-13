@@ -485,7 +485,7 @@ authorization must be implemented before it is exposed.
   retry-key conflict, unavailable target and unusable handles. Include full protocol framing when
   measuring transport size. Apply the citation budget to serialized tool payloads before transport
   framing per ADR-0084.
-- [ ] In S/mcp/{handlers,params,parsers,response,resources,skills}.rs,
+- [x] In S/mcp/{handlers,params,parsers,response,resources,skills}.rs,
   S/mcp/handlers/request_execution.rs and S/tools add thin adapters. Select catalog at composition
   time in evaluation builds. Bind recall to read-only behavior. Ensure generic discovery, resource
   subscriptions and tool descriptions cannot expose legacy names in C.

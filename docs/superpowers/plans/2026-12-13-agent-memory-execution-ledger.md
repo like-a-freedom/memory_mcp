@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 26 of 61 plan checkboxes complete, 35 of 61 remain open
-(57.4%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 27 of 61 plan checkboxes complete, 34 of 61 remain open
+(55.7%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -24,13 +24,21 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
-| 11 | 11.1–2 partial | Candidate stdio catalog and synchronous lifecycle verified. Transport matrix, schemas, edge cases and 11.3 remain open. |
+| 11 | 11.2 complete, 11.1 partial | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Remaining wire errors, framing and 11.3 task behavior still open. |
 | 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 11.2 complete. Two candidate_discovery cases cover generic discovery,
+  tool descriptions, direct legacy invocation, empty resource and template listings,
+  disabled skills (-32601), resource refusal and HTTP subscription rejection. An actual
+  stdio child with only memory:read listed just recall and returned an empty search
+  while refusing remember and retract. Scoped Clippy passed. Catalog selection and
+  suppression happen before legacy resource, skill and task handlers can run. No
+  duplicate parser or handler was added inside those modules.
 
 - 2026-12-13, 03.3 and 11.1–2 partial. processing_is_live_only_on_initial_addressed_read
   first returned no job status. It now reports pending for both repeated positions,
