@@ -289,9 +289,10 @@ IDs, concurrent sources, namespace isolation, schema index readiness, indexed lo
 replay and a pre-upgrade fixture with an unknown revision. This is not yet a complete
 `remember`: old-source mapping, authorization, restart recovery and transport wiring remain
 open; the internal admission slice now generates IDs and stores unknown observation time.
-Migration 058 creates an empty mapping
-for existing stores; the release must not claim historical sources are addressable until their
-mapping and reconciliation are implemented and verified.
+Migration 058 creates an empty mapping for existing stores. The offline mapping pass
+now attaches IDs on isolated copies. Release still requires stage 15 reconciliation.
+See the [execution ledger](2026-12-13-agent-memory-execution-ledger.md) for the item 2
+continuity boundary and item 3 atomicity and control migration evidence.
 Migration 059 now permits a missing observation time and retains existing timestamps in
 the upgrade fixture. Episode parsing preserves the unknown value and bounded legacy windows
 do not report it as a match. Legacy extraction currently refuses it before writing derived
@@ -316,7 +317,7 @@ authorization must be implemented before it is exposed.
   to durable source or assertion identities. Preserve projection lineage across rebuilt claims. Use
   unique public ID and unique (kind, stable identity) within a binding. Never expose record keys.
   Keep versioned mapping for old IDs.
-- [ ] For each following slice persist only the missing state it demonstrates. In 04 implement the
+- [x] For each following slice persist only the missing state it demonstrates. In 04 implement the
   first source commit and atomicity proof using an abort before the durable event or receipt. Defer
   key, job and reference failures to 05, alias failures to 06 and withdrawal failures to 07. Design
   the control migration here and exercise its credential backfill with 12. For keyed requests

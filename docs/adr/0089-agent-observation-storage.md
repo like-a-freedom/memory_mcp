@@ -52,6 +52,13 @@ the exact historical view.
 
 ## Open implementation questions
 
+Memory issues an opaque `src_v1_` identifier with an independent random UUID for
+both first admission and historical episodes lacking a mapping. The version identifies
+the original one-to-one episode mapping. Existing opaque IDs remain unchanged and are
+resolved by exact lookup. Never reconstruct record keys from public IDs. A malformed
+mapping fails conversion. Addressed reads verify the stored episode ID and lexical
+search checks both the record key and the shape of the public ID before disclosure.
+
 Migration 067 adds an internal, versioned assertion-key mapping and one-to-many projection
 links. The existing claim writer commits a new projection, its revision, its opaque public
 identity and the projection link in one tenant transaction. The first key version uses the

@@ -23,6 +23,11 @@ use crate::storage::{BoundDbClient, DbClient};
 
 const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
+/// The version describes the durable mapping. Callers treat the whole ID as opaque.
+pub(super) fn new_source_id() -> String {
+    format!("src_v1_{}", uuid::Uuid::new_v4().simple())
+}
+
 fn valid_source_id(id: &str) -> bool {
     id.strip_prefix("src_").is_some_and(|suffix| {
         !suffix.is_empty()
@@ -145,7 +150,7 @@ impl EpisodeStoreClient {
                 if row["episode_id"] != episode_id {
                     return Err(MemoryError::Storage("episode identity mismatch".into()));
                 }
-                mappings.push(json!({"episode_id":episode_id, "public_id":format!("src_{}", uuid::Uuid::new_v4().simple())}));
+                mappings.push(json!({"episode_id":episode_id, "public_id":new_source_id()}));
                 after = Some(key.to_owned());
             }
             self.db.transaction_query(

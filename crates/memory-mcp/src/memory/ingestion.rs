@@ -277,7 +277,7 @@ impl crate::memory::api::ObservationWriter for IngestionService {
             ));
         }
         let episode_id = format!("episode:{}", uuid::Uuid::new_v4().simple());
-        let source_id = format!("src_{}", uuid::Uuid::new_v4().simple());
+        let source_id = super::episode_store::new_source_id();
         let record = json!({
             "episode_id": episode_id,
             "source_type": "observation",
@@ -352,7 +352,7 @@ mod tests {
         let row = state.as_ref().expect("source committed");
         assert_eq!(row["content"], "  café\n");
         assert_eq!(row["__agent_public_id"], result.source_id);
-        assert!(result.source_id.starts_with("src_"));
+        assert!(result.source_id.starts_with("src_v1_"));
         assert!(row.get("t_ref").is_none());
     }
 

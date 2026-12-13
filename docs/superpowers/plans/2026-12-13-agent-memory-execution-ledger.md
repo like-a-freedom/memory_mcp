@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 5 of 61 plan checkboxes complete; 56 of 61 remain open
-(91.8%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 6 of 61 plan checkboxes complete, 55 of 61 remain open
+(90.2%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -26,6 +26,22 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 04.2. The historical replay case failed when it required versioned
+  source mapping. New admissions and unmapped episodes now share one v1 generator.
+  The eight cases selected by `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --lib source_integrity_ -- offline_identity_mapping_ admitted_observation_returns_the_identity_of_the_committed_source`
+  passed. Already issued IDs survive conversion. Keep 04.2 open for review of
+  changed and split evidence across extractor versions.
+- 2026-12-13, 04.3 complete for the scope explicitly assigned to 04. Reviewed
+  `agent_storage::rejected_outbox_event_rolls_back_observation_identity_and_revision`
+  and its recorded run below. The failed event leaves no source, mapping, revision,
+  clock advance or event. The separate receipt failure is covered by
+  `agent_remember::receipt_failure_rolls_back_source_identity_and_revision`.
+  [ADR-0087](../../adr/0087-minimal-agent-memory-interface.md#credential-upgrade)
+  and control migration 060 define the legacy-key boundary and atomic marker.
+  The recorded six registry scenarios include replay, missing marker and expired keys.
+  Item 4 still requires interrupted upgrade evidence. Keep the assigned work on
+  retry, aliases, withdrawal and issuance in 05, 06, 07 and 12 respectively.
 
 - 2026-12-13, 04.2. Three source_integrity_ cases failed before the fix. Search and
   offline conversion accepted a public ID containing an episode key, and addressed

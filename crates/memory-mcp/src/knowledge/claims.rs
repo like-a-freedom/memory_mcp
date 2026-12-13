@@ -1899,7 +1899,7 @@ mod tests {
             .await
             .unwrap();
         let ids = snapshot().await;
-        assert!(ids[0][0].as_str().unwrap().starts_with("src_"));
+        assert!(ids[0][0].as_str().unwrap().starts_with("src_v1_"));
         assert!(ids[1][0].as_str().unwrap().starts_with("claim_"));
         crate::storage::map_historical_identities(&store.db)
             .await
