@@ -186,26 +186,32 @@ async fn upgrade_preserves_legacy_key_and_backfills_only_existing_permissions() 
     db.query("CREATE api_key:expired SET id = 'expired', account_id = 'account', name = 'expired', verifier = 'abcd', status = 'active', created_at = d'2020-01-01T00:00:00Z', expires_at = d'2021-01-01T00:00:00Z', version = 3;")
         .await.expect("seed expired key").check().expect("valid expired key");
 
-    store.apply_migrations().await.expect("upgrade registry");
+    db.query("CREATE api_key:revoked SET id = 'revoked', account_id = 'account', name = 'revoked', verifier = 'ef01', status = 'revoked', created_at = d'2025-01-01T00:00:00Z', version = 9;")
+        .await.expect("seed revoked key").check().expect("valid revoked key");
 
-    let mut response = db
-        .query("SELECT * FROM api_key:legacy;")
-        .await
-        .expect("read key");
-    let key: Option<Value> = response.take(0).expect("decode key");
-    let key = key.expect("key retained");
-    assert_eq!(key["grants"], json!(["memory:read", "memory:write"]));
-    assert_eq!(key["status"], "active");
-    assert_eq!(key["version"], 7);
-    assert_eq!(key["verifier"], "abcd");
-    let mut response = db
-        .query("SELECT * FROM api_key:expired;")
-        .await
-        .expect("read expired key");
-    let expired: Option<Value> = response.take(0).expect("decode expired key");
-    let expired = expired.expect("expired key retained");
-    assert!(expired.get("grants").is_none());
-    assert_eq!(expired["version"], 3);
+    async fn keys(db: &Surreal<Db>) -> Vec<Value> {
+        db.query("SELECT * FROM api_key ORDER BY name")
+            .await
+            .expect("read credentials")
+            .take(0)
+            .expect("decode credentials")
+    }
+    let mut expected = keys(&db).await;
+    assert_eq!(expected.len(), 3);
+    let active = expected
+        .iter_mut()
+        .find(|row| row["name"] == "old")
+        .expect("active legacy key");
+    active["grants"] = json!(["memory:read", "memory:write"]);
+
+    store.apply_migrations().await.expect("upgrade registry");
+    assert_eq!(keys(&db).await, expected, "only eligible grants may change");
+    store.apply_migrations().await.expect("repeat upgrade");
+    assert_eq!(
+        keys(&db).await,
+        expected,
+        "repeat must preserve every credential field"
+    );
 }
 
 async fn interrupted_grant_fixture() -> (Arc<Surreal<Db>>, SurrealRegistryStore) {

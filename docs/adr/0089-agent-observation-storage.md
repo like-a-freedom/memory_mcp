@@ -50,7 +50,7 @@ the exact historical view.
   isolated restored copy and reconcile old and new identity, content and relationships
   before any cutover. Do not run a conversion against the production store during development.
 
-## Open implementation questions
+## Storage decisions and remaining work
 
 Memory issues an opaque `src_v1_` identifier with an independent random UUID for
 both first admission and historical episodes lacking a mapping. The version identifies
@@ -115,8 +115,11 @@ return the committed outcome on replay. Existing successful receipts are preserv
 create no source, revision or event. An omitted rejection field uses SurrealDB `NONE`, not JSON
 `NULL`, as required by its [optional type](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null).
 The real-store tests cover replay, concurrent decisions and graceful restart; they do not prove
-process-kill recovery. This is still an internal partial path: enrichment work, reference validation,
-batch orchestration and authorization are not connected.
+process-kill recovery. The Knowledge transaction checks the stable revision key before
+advancing the clock or publishing an event. The item writer resolves an ambiguous result
+by reading the committed receipt for that request and position. A missing receipt cannot
+produce a success. The post-commit fault fixture verifies this on the HTTP item path.
+Batch orchestration and authorization remain open.
 
 Migration 064 adds an optional lease-owner token to the existing lifecycle projection job. A
 conditional update claims a pending or expired job; completion and failure transitions require
@@ -126,9 +129,8 @@ changing the job state after a replacement takes ownership. SurrealDB documents 
 [updates](https://surrealdb.com/docs/reference/query-language/statements/update) and transaction
 [conflicts](https://surrealdb.com/docs/learn/querying/concepts-and-guides/transactions); real-store
 tests are required because documentation does not prove this runtime's concurrency behavior.
-This does not fence writes made by extraction itself. The queue is not yet a `remember`
-enrichment path: atomic source/job enqueue, idempotent extraction, authorization and HTTP worker
-wiring remain open.
+This does not fence writes made by extraction itself. Idempotent extraction,
+authorization and HTTP worker wiring remain open.
 
 Migration 065 extends that queue to represent source-specific enrichment without inventing a
 lifecycle event. The existing episode transaction writes the source, public identity, revision,
@@ -172,8 +174,8 @@ only a storage encoding. The episode model and parser now retain the optional ti
 bounded legacy windows do not claim that undated episodes match. The legacy extraction
 path refuses an undated source before producing entities or dated facts because the fact
 and edge schemas still require a validity time. This is a temporary conservative boundary,
-not the final enrichment design. Current lexical database selection, historical coverage
-and the new recall path still require implementation and verification before the new writer
+not the final enrichment design. Authorized lexical retrieval, historical coverage
+and the new recall path still require end-to-end verification before the new writer
 is reachable from an agent or this change is released. Transaction time must not be
 substituted for observation time, and unknown historical values must not be invented.
 

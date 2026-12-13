@@ -4,21 +4,20 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 7 of 61 plan checkboxes complete, 54 of 61 remain open
-(88.5%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 8 of 61 plan checkboxes complete, 53 of 61 remain open
+(86.9%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Ordering correction: stage 05 work started while stage 04 still had open acceptance criteria.
-Finish and verify the current source-reference slice, then resume stage 04 before beginning
-further stage 05 work. Completed slices do not by themselves close either stage.
+Stage 04 storage verification is complete. Resume at 05.1. The pending stage 03
+items depend on later use cases and transport tests as recorded in the plan.
 
 | Stage | Status | Evidence and remaining work |
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
-| 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy mapping reconciliation, durable authorization, recovery and canonical wiring remain open. |
+| 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | Partial | Internal indexed source search, scoped request reservation and an atomic source/receipt slice with HTTP outbox exist. Full remember orchestration, enrichment, reference checks, batch orchestration, full recall and authorization remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
@@ -26,6 +25,16 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 04.4 complete for the storage boundary. In addition to
+  `05150485`, `e66fe12b` and `87210107`, two single-case runs passed.
+  `cargo gc test -p memory_mcp --locked --test agent_storage -- source_identity_and_revision_are_committed_with_original_source`
+  confirmed default local storage commits without the HTTP outbox table.
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_key_grant_upgrade -- upgrade_preserves_legacy_key`
+  compared complete active, revoked and expired key records before and after
+  upgrade and rerun. Only the active key gained read/write. See 05 for batch
+  recovery, 06–07 for atomic alias and correction writes, 11 for subscriptions,
+  12 for runtime grants and 15 for operational migration.
 
 - 2026-12-13, 04.4 partial. Both catalog drift cases passed with
   `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_storage --test http_ready_schema_upgrade -- assertion_catalog_drift`.

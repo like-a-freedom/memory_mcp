@@ -42,6 +42,13 @@ async fn source_identity_and_revision_are_committed_with_original_source() {
         .await
         .expect("query source")
         .expect("source exists");
+    let catalog = db
+        .query("INFO FOR DB", None, "tenant")
+        .await
+        .expect("local catalog");
+    let tables = catalog[0]["tables"].as_object().expect("table definitions");
+    assert!(tables.contains_key("episode"));
+    assert!(!tables.contains_key("tenant_change_event"));
     assert_eq!(episode["content"], original);
     assert_eq!(episode["known_revision"], 1);
     let mapping = db

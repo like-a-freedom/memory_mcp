@@ -287,7 +287,7 @@ A first storage slice now commits an episode, its public identity mapping and re
 one transaction, with the HTTP outbox event in the same commit. Isolated tests cover conflicting
 IDs, concurrent sources, namespace isolation, schema index readiness, indexed lookup, HTTP
 replay and a pre-upgrade fixture with an unknown revision. This is not yet a complete
-`remember`: old-source mapping, authorization, restart recovery and transport wiring remain
+`remember`: production reconciliation, authorization, crash recovery and transport wiring remain
 open; the internal admission slice now generates IDs and stores unknown observation time.
 Migration 058 creates an empty mapping for existing stores. The offline mapping pass
 now attaches IDs on isolated copies. Release still requires stage 15 reconciliation.
@@ -326,7 +326,7 @@ authorization must be implemented before it is exposed.
   dependencies indexed both ways, scoped alias assertions, durable withdrawal by stable target and
   covering revision, and recoverable enrichment work unique by source and processing version. Keep
   provenance separate from trust. Reuse existing jobs only if atomic enqueue and restart are proven.
-- [ ] Extend the existing S/memory/episode_store.rs create and HTTP-only create_with_event paths
+- [x] Extend the existing S/memory/episode_store.rs create and HTTP-only create_with_event paths
   around the same prepared episode mutation. Keep the revision in both and the durable HTTP outbox
   event in the HTTP commit only. Test default stdio without an outbox and HTTP event publication
   after commit, never after abort. In 11 verify subscription invalidation through the real
