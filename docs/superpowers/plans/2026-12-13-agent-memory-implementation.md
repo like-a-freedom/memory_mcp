@@ -291,6 +291,10 @@ the upgrade fixture. Episode parsing preserves the unknown value and bounded leg
 do not report it as a match. Legacy extraction currently refuses it before writing derived
 data. The new interface must not be exposed until current retrieval, enrichment, temporal
 filtering and uncertainty reporting handle unknown times end to end.
+The namespace-bound storage adapter now resolves a public source ID to its episode,
+including an undated source, and reports a broken mapping as an integrity error. This
+internal read is not an authorized `recall`: policy checks, non-disclosing outcomes,
+withdrawal, temporal boundaries and lexical retrieval remain to be wired and tested.
 
 - [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text

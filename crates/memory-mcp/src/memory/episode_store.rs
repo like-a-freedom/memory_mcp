@@ -47,6 +47,38 @@ impl EpisodeStoreClient {
         self.db.select_one(record_id).await
     }
 
+    /// Resolve a source identity within the bound namespace. The returned
+    /// record is internal; callers must apply current visibility policy before
+    /// disclosing any source data.
+    pub async fn select_agent_observation(
+        &self,
+        public_id: &str,
+    ) -> Result<Option<Value>, MemoryError> {
+        let rows = self
+            .db
+            .query(
+                "SELECT episode_id FROM agent_source_identity WHERE public_id = $public_id LIMIT 1",
+                Some(json!({"public_id": public_id})),
+            )
+            .await?;
+        let rows = rows.as_array().ok_or_else(|| {
+            MemoryError::Storage("source identity lookup returned invalid rows".into())
+        })?;
+        let Some(row) = rows.first() else {
+            return Ok(None);
+        };
+        let record_id = row
+            .get("episode_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                MemoryError::Storage("source identity has invalid episode mapping".into())
+            })?;
+        let source = self.select_episode(record_id).await?.ok_or_else(|| {
+            MemoryError::Storage("source identity points to a missing episode".into())
+        })?;
+        Ok(Some(source))
+    }
+
     /// Returns the total number of episodes in the bound Active Namespace.
     pub async fn count_episodes(&self) -> Result<i32, MemoryError> {
         let result = self

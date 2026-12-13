@@ -86,6 +86,62 @@ async fn omitted_observation_time_is_stored_as_unknown() {
 }
 
 #[tokio::test]
+async fn committed_undated_source_is_addressable_by_public_identity() {
+    let db = database().await;
+    let writer = EpisodeStoreClient::new(db.clone(), "tenant");
+    writer
+        .create_agent_observation(
+            "episode:addressed",
+            "src_addressed",
+            json!({
+                "episode_id": "episode:addressed", "source_type": "observation",
+                "source_id": "addressed", "content": "original undated observation",
+                "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("store source");
+    let reader = EpisodeStoreClient::new(db, "tenant");
+    let source = reader
+        .select_agent_observation("src_addressed")
+        .await
+        .expect("read source")
+        .expect("source exists");
+    assert_eq!(source["content"], "original undated observation");
+    assert!(source.get("t_ref").is_none_or(serde_json::Value::is_null));
+}
+
+#[tokio::test]
+async fn missing_public_source_identity_is_unavailable() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    assert!(
+        store
+            .select_agent_observation("src_absent")
+            .await
+            .expect("lookup")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn orphaned_public_source_identity_is_reported_as_storage_failure() {
+    let db = database().await;
+    db.query(
+        "CREATE agent_source_identity SET public_id = 'src_orphan', episode_id = 'episode:missing'",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("create corrupt mapping fixture");
+    let store = EpisodeStoreClient::new(db, "tenant");
+    assert!(matches!(
+        store.select_agent_observation("src_orphan").await,
+        Err(memory_mcp::error::MemoryError::Storage(_))
+    ));
+}
+
+#[tokio::test]
 async fn reused_public_identity_rolls_back_second_source_and_revision() {
     let db = database().await;
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
@@ -522,6 +578,22 @@ async fn equal_public_ids_are_isolated_by_surreal_namespaces() {
         .expect("source b");
     assert_eq!(row_a["content"], "tenant A");
     assert_eq!(row_b["content"], "tenant B");
+    assert_eq!(
+        store_a
+            .select_agent_observation("src_same")
+            .await
+            .expect("public read a")
+            .expect("source a")["content"],
+        "tenant A"
+    );
+    assert_eq!(
+        store_b
+            .select_agent_observation("src_same")
+            .await
+            .expect("public read b")
+            .expect("source b")["content"],
+        "tenant B"
+    );
     assert!(a.select_one("episode:same", "tenant_b").await.is_err());
 }
 
