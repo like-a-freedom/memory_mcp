@@ -196,29 +196,16 @@ use agent_http::request as task_request;
 
 #[tokio::test]
 async fn http_task_second_key_on_same_account_cannot_read_or_cancel() {
-    use memory_mcp::http::{
-        registry::RegistryHandle, router::build_router, test_bootstrap::apply_bootstrap_entries,
-        test_state::HttpStateTestBuilder,
-    };
+    use memory_mcp::http::router::build_router;
     use serde_json::json;
-    let state = HttpStateTestBuilder::new()
+    let (state, peer, bearer) = agent_http::key_pair(&["memory:write"], None).await;
+    let second = state
+        .registry
+        .api_keys()
+        .find_api_key(agent_http::SCOPED_ID)
         .await
-        .with_registry(RegistryHandle::in_memory_with_default_mem_engine().await)
-        .build()
-        .await
-        .expect("state");
-    let id = "ak_01234567-89ab-4cde-8f01-23456789abcd";
-    let secret = "conformancesuite0123456789abcdef";
-    let peer = format!("mem_sk_{id}_{secret}");
-    apply_bootstrap_entries(&state, &format!("test={peer}"))
-        .await
-        .expect("seed");
-    let keys = state.registry.api_keys();
-    let mut second = keys.find_api_key(id).await.expect("key").expect("present");
-    second.id = "ak_21234567-89ab-4cde-8f01-23456789abcd".into();
-    second.grants = vec!["memory:write".into()];
-    keys.write_api_key(&second).await.expect("second");
-    let bearer = format!("mem_sk_{}_{secret}", second.id);
+        .unwrap()
+        .unwrap();
     let account = state
         .registry
         .accounts()
@@ -339,3 +326,49 @@ macro_rules! key_case {
 #[path = "common/grant_cases.rs"]
 mod grant_cases;
 grant_cases::grant_cases!(key_case);
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_task_owner_after_revocation() {
+    use memory_mcp::http::{router::build_router, tasks::scheduler::scheduler_job_with_options};
+    use serde_json::json;
+    let (state, peer, writer) = agent_http::key_pair(&["memory:write"], Some(30)).await;
+    let registry = state.registry.clone();
+    let router = build_router(state, None).unwrap();
+    let args = json!({"name":"remember","arguments":{"items":[{"content":"Atlas"}],"idempotency_key":"probe"}});
+    let started = task_request(&router, &writer, "tools/call", "remember", args.clone()).await;
+    let id = started["result"]["taskId"].as_str().expect("task");
+    let params = json!({"taskId":id});
+    let foreign = task_request(&router, &peer, "tasks/cancel", id, params.clone()).await;
+    assert_eq!(foreign["error"]["code"], -32602);
+    scheduler_job_with_options(Default::default())
+        .invoke(registry.clone(), Default::default())
+        .await
+        .unwrap();
+    let hidden = task_request(&router, &peer, "tasks/get", id, params.clone()).await;
+    assert_eq!(hidden["error"]["code"], -32602);
+    let owned = task_request(&router, &writer, "tasks/get", id, params.clone()).await;
+    assert_eq!(
+        owned["result"]["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{owned}"
+    );
+    let keys = registry.api_keys();
+    let key = keys
+        .find_api_key(agent_http::SCOPED_ID)
+        .await
+        .unwrap()
+        .unwrap();
+    keys.revoke_api_key(&key.account_id, &key.id).await.unwrap();
+    assert_eq!(
+        agent_http::response(&router, &writer, "tasks/get", id, params)
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        agent_http::response(&router, &writer, "tools/call", "remember", args)
+            .await
+            .0,
+        401
+    );
+}

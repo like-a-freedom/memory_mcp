@@ -88,12 +88,33 @@ async fn exchange(
     )
 }
 
+pub const SCOPED_ID: &str = "ak_21234567-89ab-4cde-8f01-23456789abcd";
+
 pub async fn candidate_key(grants: &[&str]) -> (axum::Router, String) {
+    let (state, _, scoped) = key_pair(grants, None).await;
+    (
+        memory_mcp::http::router::build_router(state, None).unwrap(),
+        scoped,
+    )
+}
+
+pub async fn key_pair(
+    grants: &[&str],
+    limit: Option<usize>,
+) -> (std::sync::Arc<memory_mcp::http::HttpState>, String, String) {
     use memory_mcp::http::{
-        router::build_router, test_bootstrap::apply_bootstrap_entries,
-        test_state::HttpStateTestBuilder,
+        test_bootstrap::apply_bootstrap_entries, test_state::HttpStateTestBuilder,
     };
-    let state = HttpStateTestBuilder::new().await.build().await.unwrap();
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    if let Some(limit) = limit {
+        config.task_sync_max_bytes = limit;
+    }
+    let state = HttpStateTestBuilder::new()
+        .await
+        .with_config(config)
+        .build()
+        .await
+        .unwrap();
     let id = "ak_01234567-89ab-4cde-8f01-23456789abcd";
     let secret = "conformancesuite0123456789abcdef";
     apply_bootstrap_entries(&state, &format!("test=mem_sk_{id}_{secret}"))
@@ -101,11 +122,12 @@ pub async fn candidate_key(grants: &[&str]) -> (axum::Router, String) {
         .unwrap();
     let keys = state.registry.api_keys();
     let mut scoped = keys.find_api_key(id).await.unwrap().unwrap();
-    scoped.id = "ak_21234567-89ab-4cde-8f01-23456789abcd".into();
+    scoped.id = SCOPED_ID.into();
     scoped.grants = grants.iter().map(|grant| grant.to_string()).collect();
     keys.write_api_key(&scoped).await.unwrap();
     (
-        build_router(state, None).unwrap(),
+        state,
+        format!("mem_sk_{id}_{secret}"),
         format!("mem_sk_{}_{secret}", scoped.id),
     )
 }

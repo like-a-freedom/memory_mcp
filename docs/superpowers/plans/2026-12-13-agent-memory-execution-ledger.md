@@ -32,6 +32,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 12.1 partial. candidate_task_owner_after_revocation passed with
+  a write-only API key and a second key on the same account. The peer could
+  neither cancel nor retrieve the task. After scheduler completion the owner
+  read the receipt, then revocation denied both retrieval and keyed retry.
+  The control http_task_second_key_on_same_account_cannot_read_or_cancel
+  case and scoped candidate Clippy passed.
+
 - 2026-12-14, 12.1 partial. Shared grant_cases now enumerates the seven
   nonempty grant combinations. candidate_signed_grants_on_one_tenant_runtime
   used a local signing provider and a single HTTP child to check initialization,
