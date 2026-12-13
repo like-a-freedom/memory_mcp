@@ -1608,6 +1608,71 @@ mod tests {
         assert_ne!(links[0]["claim_id"], links[1]["claim_id"]);
     }
 
+    // Integration: the projection and its public identity persist across a SurrealKV reopen.
+    #[tokio::test]
+    async fn rebuilt_claim_keeps_public_identity_after_surreal_kv_restart() {
+        async fn open(path: &std::path::Path) -> Arc<crate::storage::SurrealDbClient> {
+            let raw = surrealdb::Surreal::new::<surrealdb::engine::local::SurrealKv>(
+                path.to_string_lossy().to_string(),
+            )
+            .await
+            .expect("open isolated SurrealKV");
+            raw.use_ns("org")
+                .use_db("memory")
+                .await
+                .expect("bind database");
+            let db = Arc::new(crate::storage::SurrealDbClient::from_prebound(
+                raw, "org", "error",
+            ));
+            db.apply_migrations("org").await.expect("apply migrations");
+            db
+        }
+
+        let directory = tempfile::tempdir().expect("temporary database");
+        let db = open(directory.path()).await;
+        let store = SurrealClaimStore::new(db.clone(), "org");
+        let original = fact_claim("one", "fact:one", "episode:one");
+        seed_claims(&store, vec![original.clone()]).await;
+        let identity_before = store
+            .db
+            .query("SELECT VALUE public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("read original identity");
+        assert_eq!(identity_before.as_array().expect("identity rows").len(), 1);
+        drop(store);
+        db.shutdown().await.expect("close first database");
+        drop(db);
+
+        let db = open(directory.path()).await;
+        let store = SurrealClaimStore::new(db.clone(), "org");
+        let mut rebuilt = original;
+        rebuilt.claim_id = crate::models::ClaimId::from_raw("claim:rebuilt".to_string());
+        rebuilt.extractor_fingerprint =
+            crate::models::claim::ExtractorFingerprint::compute(2, "new-extractor");
+        rebuilt.derivation.extractor_fingerprint = rebuilt.extractor_fingerprint.clone();
+        seed_claims(&store, vec![rebuilt]).await;
+        let identity_after = store
+            .db
+            .query("SELECT VALUE public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("read identity after restart");
+        let links = store
+            .db
+            .query(
+                "SELECT public_id FROM agent_assertion_projection ORDER BY claim_id",
+                None,
+            )
+            .await
+            .expect("read projection links after restart");
+        assert_eq!(identity_after, identity_before);
+        let links = links.as_array().expect("projection rows");
+        assert_eq!(links.len(), 2);
+        assert_eq!(links[0]["public_id"], identity_before[0]);
+        assert_eq!(links[1]["public_id"], identity_before[0]);
+        drop(store);
+        db.shutdown().await.expect("close reopened database");
+    }
+
     // Integration: independent clients observe absent projections before racing to commit.
     #[tokio::test]
     async fn concurrent_reprojections_converge_on_one_assertion_identity() {

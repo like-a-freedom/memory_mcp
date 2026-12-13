@@ -46,6 +46,12 @@ further stage 05 work. Completed slices do not by themselves close either stage.
   A subsequent isolated in-memory test raced two independently bound clients after both observed
   absent claim records; both projections committed and resolved to one identity. This does not
   force overlapping identity lookups or prove remote-server and process-crash behavior.
+  A separate isolated SurrealKV test closed and reopened the database before rebuilding a claim;
+  the original opaque ID and its link survived, and the new projection linked to that same ID.
+  This proves graceful reopen only,
+  not abrupt process death, power loss, or migration of existing unmapped claims. The existing
+  fact backfill schedules projection jobs but does not establish that all previously projected
+  claims acquire identities; a separate reconciled mapping upgrade remains required.
   The existing batched temporal-relation scenario exposed a regression for claim IDs containing
   hyphens: the one-argument `type::record` treated the full ID as SurrealQL syntax. The fix uses
   the documented two-argument record constructor with separate table and key; the scenario is
