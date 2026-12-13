@@ -934,3 +934,91 @@ async fn excessive_ancestry_is_rejected_before_storing_an_unreadable_summary() {
         json!([])
     );
 }
+
+fn budget_request() -> memory_mcp::models::AssembleContextRequest {
+    memory_mcp::models::AssembleContextRequest {
+        query: "Atlas budget".into(),
+        as_of: None,
+        budget: 8,
+        fact_types: vec![],
+        view_mode: None,
+        window_start: None,
+        window_end: None,
+        access: None,
+        compact: false,
+    }
+}
+
+async fn corrected_budget() -> (MemoryService, i64) {
+    let (db, service, claim) = budget_claim().await;
+    let results = remember_batch(
+        &service,
+        &Connector("fs:budget"),
+        &RememberBatch {
+            items: vec![correction(&claim)],
+            idempotency_key: Some("fix".into()),
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(matches!(results.as_slice(), [Stored(_)]));
+    let state = db
+        .query(
+            "SELECT VALUE closed_revision FROM claim WHERE corrected_by IS NOT NONE",
+            None,
+            "org",
+        )
+        .await
+        .expect("closure");
+    (service, state[0].as_i64().expect("revision"))
+}
+
+#[tokio::test]
+async fn correction_boundary_current_recall_uses_replacement() {
+    use memory_mcp::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability;
+    let (service, _) = corrected_budget().await;
+    let items =
+        AssembleContextCapability::assemble_context_from_service(&service, budget_request())
+            .await
+            .expect("current");
+    let values = items
+        .iter()
+        .map(|item| item.content.as_str())
+        .collect::<Vec<_>>();
+    assert!(
+        !values.iter().any(|v| v.contains("value: 20")),
+        "{values:?}"
+    );
+    assert!(values.iter().any(|v| v.contains("value: 30")), "{values:?}");
+}
+
+#[tokio::test]
+async fn correction_boundary_preserves_only_prior_knowledge_before_closure() {
+    use memory_mcp::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability;
+    let (service, revision) = corrected_budget().await;
+    let read = |known_revision| {
+        AssembleContextCapability::assemble_context_temporal_from_service(
+            &service,
+            budget_request(),
+            memory_mcp::models::TemporalContextQuery {
+                valid_at: Some("2026-03-01T00:00:00Z".parse().expect("fixed valid time")),
+                known_at: None,
+                known_revision: Some(known_revision),
+            },
+        )
+    };
+    let before = read(revision - 1).await.expect("prior");
+    assert!(before.items.iter().any(|v| v.content.contains("value: 20")));
+    assert!(!before.items.iter().any(|v| v.content.contains("value: 30")));
+    let after = read(revision).await.expect("at closure");
+    let values = after
+        .items
+        .iter()
+        .map(|item| item.content.as_str())
+        .collect::<Vec<_>>();
+    assert!(
+        !values.iter().any(|v| v.contains("value: 20")),
+        "{values:?}"
+    );
+    assert!(values.iter().any(|v| v.contains("value: 30")), "{values:?}");
+}

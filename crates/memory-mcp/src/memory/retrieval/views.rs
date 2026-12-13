@@ -223,7 +223,7 @@ pub(crate) async fn build_facets_view(
 
     service
         .episode_context_store()
-        .retain_visible_sources(&mut records, access, |row| {
+        .retain_recall_sources(&mut records, access, None, |row| {
             row["episode_id"].as_str().unwrap_or_default()
         })
         .await?;
@@ -332,7 +332,7 @@ pub(crate) async fn build_wake_up_view(
 
     service
         .episode_context_store()
-        .retain_visible_sources(&mut facts, params.access, |fact| &fact.source_episode)
+        .retain_recall_sources(&mut facts, params.access, None, |fact| &fact.source_episode)
         .await?;
     facts.sort_by(|left, right| {
         let left_persona = left.policy_tags.iter().any(|tag| tag == "persona");

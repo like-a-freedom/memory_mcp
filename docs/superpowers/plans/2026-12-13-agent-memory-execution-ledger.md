@@ -28,6 +28,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.2 partial. Both current recall and the closure revision
+  returned only Atlas budget 20 after a correction to 30. The same valid
+  time now yields 20 before the revision and 30 at closure. Current recall
+  returns 30. Three agent_retract tests, two withdrawal controls and scoped
+  Clippy passed. Explicit observation timing and the start boundary still
+  need separate verification.
+
 - 2026-12-13, 07.3 partial. Four red graph regressions reached withdrawn
   edges via a new path, a stored session, edge details and context preview.
   An additional red inspector test returned an episode as an entity. Seven

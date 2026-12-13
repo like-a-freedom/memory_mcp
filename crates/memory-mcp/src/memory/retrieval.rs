@@ -302,7 +302,9 @@ async fn assemble_context_inner(
     let cache_generation = match pipeline::check_cache(ctx, &params.cache_key).await {
         crate::platform::context_cache::ContextCacheLookup::Hit(mut cached) => {
             ctx.episode_context_store()
-                .retain_visible_sources(&mut cached, &params.access, |item| &item.source_episode)
+                .retain_recall_sources(&mut cached, &params.access, None, |item| {
+                    &item.source_episode
+                })
                 .await?;
             #[cfg(feature = "eval-support")]
             diagnostics::record_phase(trace, "access_heat.started");
@@ -470,7 +472,9 @@ async fn assemble_context_inner(
     }
 
     ctx.episode_context_store()
-        .retain_visible_sources(&mut results, &params.access, |item| &item.source_episode)
+        .retain_recall_sources(&mut results, &params.access, None, |item| {
+            &item.source_episode
+        })
         .await?;
     let timeline_mode = params.resolved_view_mode_opt.as_deref() == Some("timeline")
         || (params.resolved_view_mode_opt.is_none() && params.query_flags.wants_timeline);

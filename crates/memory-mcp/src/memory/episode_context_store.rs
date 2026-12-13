@@ -43,6 +43,22 @@ struct SourcePositionWindow {
     last: i64,
 }
 
+enum SourceView {
+    Evidence,
+    Recall(Option<i64>),
+}
+
+// Follow the existing fact_source_episode and claim_source_projection_idx
+// keys in one batch. Never emit an unredacted episode as a corrected answer.
+static RECALL_BLOCKED: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "RETURN array::union(({}), (SELECT VALUE source_episode_id FROM claim
+            WHERE source_fact_id IN (SELECT VALUE fact_id FROM fact WHERE source_episode IN $candidates.episode_id)
+            AND corrected_by IS NOT NONE AND ($known_revision IS NULL OR closed_revision <= $known_revision)))",
+        super::episode_store::WITHHELD_SOURCES.as_str()
+    )
+});
+
 /// Read-side store for the `episode` table during context assembly.
 #[derive(Clone)]
 pub struct EpisodeContextStore {
@@ -60,16 +76,43 @@ impl EpisodeContextStore {
         Self { db }
     }
 
-    /// Recheck current withdrawal even for past snapshots. A fact or quote
-    /// cannot safely stand in for the unredacted episode after partial withdrawal.
     pub(crate) async fn retain_visible_sources<T>(
         &self,
         candidates: &mut Vec<T>,
         access: &crate::models::AccessPayload,
         source: impl Fn(&T) -> &str,
     ) -> Result<(), MemoryError> {
+        self.retain_sources(candidates, access, SourceView::Evidence, source)
+            .await
+    }
+
+    /// Correction closes knowledge from its commit onward. Withdrawal
+    /// remains current even when the requested knowledge revision is old.
+    pub(super) async fn retain_recall_sources<T>(
+        &self,
+        candidates: &mut Vec<T>,
+        access: &crate::models::AccessPayload,
+        known_revision: Option<i64>,
+        source: impl Fn(&T) -> &str,
+    ) -> Result<(), MemoryError> {
+        self.retain_sources(
+            candidates,
+            access,
+            SourceView::Recall(known_revision),
+            source,
+        )
+        .await
+    }
+
+    async fn retain_sources<T>(
+        &self,
+        candidates: &mut Vec<T>,
+        access: &crate::models::AccessPayload,
+        view: SourceView,
+        source: impl Fn(&T) -> &str,
+    ) -> Result<(), MemoryError> {
         let withheld = self
-            .withheld_sources(candidates.iter().map(&source), access)
+            .blocked_sources(candidates.iter().map(&source), access, view)
             .await?;
         candidates.retain(|candidate| !withheld.contains(source(candidate)));
         Ok(())
@@ -80,7 +123,21 @@ impl EpisodeContextStore {
         sources: impl Iterator<Item = &'a str>,
         access: &crate::models::AccessPayload,
     ) -> Result<std::collections::HashSet<String>, MemoryError> {
+        self.blocked_sources(sources, access, SourceView::Evidence)
+            .await
+    }
+
+    async fn blocked_sources<'a>(
+        &self,
+        sources: impl Iterator<Item = &'a str>,
+        access: &crate::models::AccessPayload,
+        view: SourceView,
+    ) -> Result<std::collections::HashSet<String>, MemoryError> {
         use std::collections::{BTreeSet, HashSet};
+        let (query, known_revision) = match view {
+            SourceView::Evidence => (super::episode_store::WITHHELD_SOURCES.as_str(), None),
+            SourceView::Recall(revision) => (RECALL_BLOCKED.as_str(), revision),
+        };
         let ids = sources.filter(|id| !id.is_empty()).collect::<BTreeSet<_>>();
         let mut withheld = HashSet::new();
         for chunk in ids.into_iter().collect::<Vec<_>>().chunks(250) {
@@ -88,11 +145,14 @@ impl EpisodeContextStore {
                 .iter()
                 .map(|id| json!({"episode_id":id}))
                 .collect::<Vec<_>>();
-            let rows = self.db.query(&super::episode_store::WITHHELD_SOURCES,Some(json!({
-                "candidates": inputs, "allowed_tags": access.allowed_tags.as_deref().unwrap_or_default()
-            }))).await?;
+            let vars = json!({
+                "known_revision": known_revision,
+                "candidates": inputs,
+                "allowed_tags": access.allowed_tags.as_deref().unwrap_or_default()
+            });
+            let rows = self.db.query(query, Some(vars)).await?;
             let blocked: Vec<String> = serde_json::from_value(rows)
-                .map_err(|_| MemoryError::Storage("invalid withdrawal selection".into()))?;
+                .map_err(|_| MemoryError::Storage("invalid source visibility selection".into()))?;
             withheld.extend(blocked);
         }
         Ok(withheld)

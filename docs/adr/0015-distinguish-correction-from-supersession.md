@@ -44,3 +44,11 @@ The server records the new pair policy as `builtin/v2`. This does not rewrite
 persisted v1 decisions. Reconcile historical results during isolated migration
 rehearsal before relying on them. A public target reference still needs its own
 authorization and atomic acceptance checks.
+
+For raw recall, combine current withdrawal and correction at the requested
+knowledge revision in one [set union](https://surrealdb.com/docs/reference/query-language/functions/database-functions/array).
+An open parent fact can contain a closed assertion. Suppress unredacted
+answers from that episode once corrected, including fallback and cache reads.
+Keep evidence available for authorized inspection and leave sibling claims
+open. This deliberately sacrifices raw sibling text until a safe projection
+can separate the assertions.

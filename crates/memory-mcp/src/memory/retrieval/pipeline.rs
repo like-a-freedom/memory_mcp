@@ -166,7 +166,9 @@ pub(super) async fn assemble_revision_bounded_context(
     }
     service
         .episode_context_store()
-        .retain_visible_sources(&mut facts, &access, |fact| &fact.source_episode)
+        .retain_recall_sources(&mut facts, &access, Some(known_revision), |fact| {
+            &fact.source_episode
+        })
         .await?;
     facts.truncate(budget as usize);
 
@@ -351,7 +353,9 @@ async fn historical_episode_fallback(
     let mut episodes = super::filtering::filter_episodes_by_constraints(records, &access);
     service
         .episode_context_store()
-        .retain_visible_sources(&mut episodes, &access, |episode| &episode.episode_id)
+        .retain_recall_sources(&mut episodes, &access, Some(known_revision), |episode| {
+            &episode.episode_id
+        })
         .await?;
     let query_terms = query.map_or_default(crate::shared::search::search_query_terms);
     episodes.retain(|episode| {
@@ -644,7 +648,7 @@ pub(super) async fn assemble_default_context(
     let mut ranked = rank_fact_channels(service, &params, channels).await?;
     service
         .episode_context_store()
-        .retain_visible_sources(&mut ranked, params.access, |candidate| {
+        .retain_recall_sources(&mut ranked, params.access, None, |candidate| {
             &candidate.fact.source_episode
         })
         .await?;
@@ -805,7 +809,7 @@ async fn append_source_answers(
     );
     service
         .episode_context_store()
-        .retain_visible_sources(&mut neighborhoods, params.access, |episode| {
+        .retain_recall_sources(&mut neighborhoods, params.access, None, |episode| {
             &episode.episode_id
         })
         .await?;
