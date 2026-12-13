@@ -26,6 +26,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.3 partial. `batch_observation_time_rejects_only_the_invalid_position_and_preserves_the_instant`
+  initially accepted 2025-02-29. Item validation now uses the shared RFC 3339 parser.
+  An invalid timestamp rejects only that position. Addressed reads recover
+  2024-02-29T10:00:00+03:00 as 07:00 UTC and leave an omitted time unknown.
+  Three tests passed with
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_remember -- batch_observation_time batch_source_refusals_are_indistinguishable recover_after_process_kill_at_item_zero`.
+
 - 2026-12-13, 05.2–3 partial. `batch_source_replay_hides_the_receipt_while_reference_access_is_lost`
   initially exposed the prior stored ID to an owner without current reference access.
   Ruling: withhold the receipt while access is absent — a historical success cannot

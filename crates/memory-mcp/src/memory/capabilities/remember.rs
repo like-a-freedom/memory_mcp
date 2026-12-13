@@ -1,12 +1,61 @@
 //! Internal admission for a batch of source observations.
 use crate::error::MemoryError;
-use crate::memory::episode_store::AgentItemOutcome;
+use crate::memory::episode_store::{AgentItemOutcome, ItemRejection};
 
 #[derive(Debug, serde::Serialize)]
 pub struct RememberItem {
     pub content: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub based_on: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed_at: Option<String>,
+}
+
+pub(crate) struct ValidatedObservation<'a> {
+    pub content: &'a str,
+    pub observed_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub references: &'a [String],
+}
+
+impl RememberItem {
+    pub(crate) fn validate(
+        &self,
+        visible: &std::collections::HashSet<String>,
+    ) -> Result<ValidatedObservation<'_>, ItemRejection> {
+        if self.content.trim().is_empty()
+            || crate::models::contains_credential_material(&self.content)
+        {
+            return Err(ItemRejection {
+                code: "invalid_content".into(),
+                message: "Observation content cannot be accepted".into(),
+                field: Some("content".into()),
+            });
+        }
+        let observed_at = self
+            .observed_at
+            .as_deref()
+            .map(|value| {
+                crate::shared::temporal::parse_iso(value).ok_or_else(|| ItemRejection {
+                    code: "invalid_timestamp".into(),
+                    message: "Supply a valid observation time.".into(),
+                    field: Some("observed_at".into()),
+                })
+            })
+            .transpose()?;
+        let references = self.based_on.as_deref().unwrap_or_default();
+        if references.iter().any(|id| !visible.contains(id)) {
+            return Err(ItemRejection {
+                code: "reference_unavailable".into(),
+                message: "Use accessible evidence already stored in memory".into(),
+                field: Some("based_on".into()),
+            });
+        }
+        Ok(ValidatedObservation {
+            content: &self.content,
+            observed_at,
+            references,
+        })
+    }
 }
 
 impl From<&str> for RememberItem {
@@ -14,6 +63,7 @@ impl From<&str> for RememberItem {
         Self {
             content: content.to_owned(),
             based_on: None,
+            observed_at: None,
         }
     }
 }

@@ -288,9 +288,7 @@ impl super::api::BatchWriter for IngestionService {
         authority: &dyn super::api::RememberAuthority,
         command: &super::api::RememberBatch,
     ) -> Result<Vec<super::episode_store::AgentItemOutcome>, MemoryError> {
-        use super::episode_store::{
-            AgentItemInput, AgentItemOutcome, ItemRejection, SourceReferences,
-        };
+        use super::episode_store::{AgentItemInput, AgentItemOutcome, SourceReferences};
         let owner = authority.owner();
         // One caller-bucket charge per submission, including a replay.
         self.rate_limiter.check_access(Some(&AccessPayload {
@@ -321,42 +319,29 @@ impl super::api::BatchWriter for IngestionService {
         };
         let mut results = Vec::with_capacity(command.items.len());
         for (index, item) in command.items.iter().enumerate() {
-            let content = &item.content;
             if index > 0 {
                 authority.authorize().await?;
             }
-            let references = item.based_on.as_deref().unwrap_or_default();
-            let rejection = if content.trim().is_empty()
-                || crate::models::contains_credential_material(content)
-            {
-                Some(ItemRejection {
-                    code: "invalid_content".into(),
-                    message: "Observation content cannot be accepted".into(),
-                    field: Some("content".into()),
-                })
-            } else if references.iter().any(|id| !visible.contains(id)) {
-                Some(ItemRejection {
-                    code: "reference_unavailable".into(),
-                    message: "Use accessible evidence already stored in memory".into(),
-                    field: Some("based_on".into()),
-                })
-            } else {
-                None
+            let observation = match item.validate(&visible) {
+                Ok(observation) => observation,
+                Err(reason) => {
+                    let outcome = self
+                        .episode_store
+                        .reject_agent_observation(&request, index, reason.clone())
+                        .await?;
+                    // A previously stored receipt wins in storage, but current access
+                    // still governs what this caller can see.
+                    results.push(match outcome {
+                        AgentItemOutcome::Stored(_) => AgentItemOutcome::Rejected(reason),
+                        rejected => rejected,
+                    });
+                    continue;
+                }
             };
-            if let Some(reason) = rejection {
-                let outcome = self
-                    .episode_store
-                    .reject_agent_observation(&request, index, reason.clone())
-                    .await?;
-                // A previously stored receipt wins in storage, but current access
-                // still governs what this caller can see.
-                results.push(match outcome {
-                    AgentItemOutcome::Stored(_) => AgentItemOutcome::Rejected(reason),
-                    rejected => rejected,
-                });
-                continue;
+            let (episode_id, source_id, mut record) = observation_record(observation.content);
+            if let Some(time) = observation.observed_at {
+                record["t_ref"] = json!(normalize_dt(time));
             }
-            let (episode_id, source_id, record) = observation_record(content);
             let input = AgentItemInput {
                 request_id: &request,
                 item_index: index,
@@ -364,7 +349,7 @@ impl super::api::BatchWriter for IngestionService {
                 public_id: &source_id,
                 content: record,
                 references: SourceReferences {
-                    source_ids: references,
+                    source_ids: observation.references,
                     allowed_tags: tags.unwrap_or_default(),
                 },
             };

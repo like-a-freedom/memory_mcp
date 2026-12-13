@@ -607,8 +607,8 @@ async fn reference_fixture() -> (Arc<SurrealDbClient>, memory_mcp::service::Memo
 
 fn dependent_item(id: &str) -> memory_mcp::memory::api::RememberItem {
     memory_mcp::memory::api::RememberItem {
-        content: "follow-up".into(),
         based_on: Some(vec![id.into()]),
+        .."follow-up".into()
     }
 }
 
@@ -727,6 +727,73 @@ async fn batch_source_replay_hides_the_receipt_while_reference_access_is_lost() 
             .await
             .expect("restored access"),
         original
+    );
+}
+
+#[tokio::test]
+async fn batch_observation_time_rejects_only_the_invalid_position_and_preserves_the_instant() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RememberBatch, RememberItem, recall_observation, remember_batch,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
+    let db = request_database().await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = RememberBatch {
+        items: vec![
+            RememberItem {
+                observed_at: Some("2025-02-29T10:00:00Z".into()),
+                .."invalid".into()
+            },
+            RememberItem {
+                observed_at: Some("2024-02-29T10:00:00+03:00".into()),
+                .."dated".into()
+            },
+            "unknown".into(),
+        ],
+        idempotency_key: Some("retry".into()),
+    };
+    let results = remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("admit batch");
+    let [Rejected(reason), Stored(dated), Stored(unknown)] = results.as_slice() else {
+        panic!("only the invalid date must be refused")
+    };
+    assert_eq!(reason.code, "invalid_timestamp");
+    assert_eq!(reason.field.as_deref(), Some("observed_at"));
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let visibility = PolicyTagVisibility::new(vec![]);
+    let read = recall_observation(&store, &visibility, dated)
+        .await
+        .expect("lookup")
+        .expect("dated");
+    assert_eq!(
+        read.observed_at,
+        Some("2024-02-29T07:00:00Z".parse().expect("expected time"))
+    );
+    assert_eq!(
+        recall_observation(&store, &visibility, unknown)
+            .await
+            .expect("lookup")
+            .expect("undated")
+            .observed_at,
+        None
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE content FROM episode ORDER BY content",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("sources"),
+        json!(["dated", "unknown"])
     );
 }
 
