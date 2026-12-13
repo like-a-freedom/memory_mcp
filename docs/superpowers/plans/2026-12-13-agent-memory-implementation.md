@@ -336,7 +336,14 @@ authorization must be implemented before it is exposed.
   verified old schema only. Preserve revocation, expiry, ownership, verifier and key ID. Test
   pre-upgrade, interrupted backfill, missing grants in the new schema, duplicate replay and no-op
   rerun. Keep this control upgrade independent of the optional tenant conversion. Rehearse on
-  pre-change fixtures now.
+  pre-change fixtures now. The registry migration runner executes migration SQL and marks its
+  ledger complete in separate operations: a retry must not infer that every missing grant belongs
+  to a legacy key after the backfill has committed. Design an atomic, durable backfill marker and
+  prevent new issuance until the verified transition completes. SurrealDB's
+  [field documentation](https://surrealdb.com/docs/reference/query-language/statements/define/field)
+  states that `DEFAULT` does not backfill existing records and that adding a required field to a
+  populated SCHEMAFULL table at compatibility level 4 requires an explicit migration. Verify the
+  selected syntax against the project's pinned engine in real-store integration tests.
 
 ### 05. Commit observations and recover safely
 
