@@ -284,8 +284,20 @@ impl SurrealTenantMigrations {
                     .iter()
                     .chain(crate::storage::migrations::READY_HTTP_EXPANSIONS)
                 {
-                    client.execute_migration_script(sql, namespace).await?;
-                    if *migration_name == "042_tenant_change_event.surql" {
+                    if *migration_name != "042_tenant_change_event.surql" {
+                        client.execute_migration_script(sql, namespace).await?;
+                    } else {
+                        // 042 predates retention. Only replay its DDL. The outbox
+                        // owner initializes or advances the counter without ever
+                        // resetting offsets that outlive the retained event log.
+                        let (sequence, event) = sql
+                            .split_once("UPSERT tenant_change_sequence:default SET value = 0;")
+                            .ok_or_else(|| {
+                                MemoryError::Storage("unexpected outbox initializer".into())
+                            })?;
+                        client
+                            .execute_migration_script(&format!("{sequence}{event}"), namespace)
+                            .await?;
                         let outbox_client: Arc<dyn crate::storage::client::DbClient> =
                             client.clone();
                         let outbox = crate::storage::client::BoundDbClient::new(

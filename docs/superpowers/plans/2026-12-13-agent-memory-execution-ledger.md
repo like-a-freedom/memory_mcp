@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.5 partial. Replaying HTTP migration 042 reset a retained outbox offset from 1341 to zero once event history was gone. The adapter now runs the unchanged schema DDL and leaves initialization to the monotonic outbox transaction. Both named replay tests passed with and without retained events. Focused Clippy clean.
+
 - 2026-12-14, 15.5 partial. Added full HTTP restore verification and separate API-key verification under 060-read-write-v1. On a dedicated SurrealDB 4.1.0 WebSocket fixture with active and expired legacy keys, full verification passed before migration and failed after the change. Grant verification passed the authorized transition and refused a subsequently inserted withdrawal grant. The inspection listed one reissuance fingerprint without the credential name. Focused HTTP Clippy clean.
 
 - 2026-12-14, 15.1–2 partial. HTTP agent-upgrade inspect checks registry and tenant inventories including suspended tenants. The first isolated WebSocket test on SurrealDB 4.1.0 created a missing namespace while selecting a nonexistent registry. Membership is now checked via [INFO](https://surrealdb.com/docs/reference/query-language/statements/info) before [USE](https://surrealdb.com/docs/reference/query-language/statements/use). Repeated remote reports matched and rejection left the namespace list unchanged. Two embedded tests passed for CLI coverage and a stray database in a known namespace. Focused HTTP Clippy clean.

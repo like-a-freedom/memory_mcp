@@ -503,3 +503,35 @@ async fn concurrent_first_commits_allocate_distinct_sequences() {
     assert_eq!(rows[0]["event_seq"], 1);
     assert_eq!(rows[1]["event_seq"], 2);
 }
+
+#[tokio::test]
+async fn replay_after_event_retention_keeps_the_acknowledged_sequence() {
+    let store = SurrealRegistryStore::connect_in_memory("control", "registry")
+        .await
+        .unwrap();
+    let engine = store.privileged_engine();
+    let migrations = SurrealTenantMigrations::new(engine.clone());
+    let ns = "tns_retained";
+    migrations.ensure_namespace(ns, "memory").await.unwrap();
+    migrations.apply_migrations(ns, "memory").await.unwrap();
+    let client = engine.bind_to_test_namespace(ns).await;
+    // Retention removed all events, but clients still hold the last acknowledged offset.
+    client
+        .query(
+            "UPDATE tenant_change_sequence:default SET value=1341",
+            None,
+            ns,
+        )
+        .await
+        .unwrap();
+    migrations.apply_migrations(ns, "memory").await.unwrap();
+    let seq = client
+        .query(
+            "SELECT VALUE value FROM tenant_change_sequence:default",
+            None,
+            ns,
+        )
+        .await
+        .unwrap();
+    assert_eq!(seq, serde_json::json!([1341]));
+}
