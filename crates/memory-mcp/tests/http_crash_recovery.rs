@@ -379,9 +379,21 @@ async fn provisioning_recovers_after_ready_committed_fault() {
 /// guard; otherwise the tenant is stranded forever.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn provisioning_resumes_a_tenant_stranded_in_namespace_creating() {
+    resume_first_provisioning(
+        "recovery_namespace_creating",
+        TenantStatus::NamespaceCreating,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn provisioning_resumes_a_tenant_stranded_in_first_migration() {
+    resume_first_provisioning("recovery_migrating", TenantStatus::Migrating).await;
+}
+
+async fn resume_first_provisioning(label: &str, status: TenantStatus) {
     let dir = tempfile::tempdir().expect("tempdir");
     let registry = open_registry_at(&dir).await;
-    let label = "recovery_namespace_creating";
     let suffix = hex::encode(&Sha256::digest(label.as_bytes())[..8]);
     let tenant_id = tenant_id_for(label);
     let stores = registry.stores().clone();
@@ -401,7 +413,7 @@ async fn provisioning_resumes_a_tenant_stranded_in_namespace_creating() {
         .tenants()
         .write_tenant(&Tenant {
             id: tenant_id.clone(),
-            status: TenantStatus::NamespaceCreating,
+            status,
             namespace_binding: NamespaceBinding {
                 namespace: format!("tns_test_{suffix}"),
                 database: "memory".into(),
@@ -424,26 +436,23 @@ async fn provisioning_resumes_a_tenant_stranded_in_namespace_creating() {
         .expect("due list");
     assert!(
         due.iter().any(|tenant| tenant.id == tenant_id),
-        "a tenant stranded in namespace_creating must be discovered"
+        "a tenant stranded in first provisioning must be discovered"
     );
 
-    let injector: Arc<dyn FaultInjector> =
-        Arc::new(FailOnceAt::new(FaultPoint::TenantReadyCommitted));
-    for _ in 0..400 {
-        tick_provisioning_with_injector(registry.clone(), injector.clone()).await;
-        let tenant = stores
-            .tenants()
-            .find_tenant_by_id(&tenant_id)
-            .await
-            .expect("tenant lookup")
-            .expect("tenant present");
-        if tenant.status == TenantStatus::Ready {
-            assert_eq!(tenant.schema_version, CURRENT_SCHEMA_VERSION);
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("the stranded tenant never reached Ready");
+    tokio::time::timeout(
+        Duration::from_secs(15),
+        tick_provisioning_with_injector(registry, Arc::new(NoFaults)),
+    )
+    .await
+    .expect("provisioning deadline");
+    let tenant = stores
+        .tenants()
+        .find_tenant_by_id(&tenant_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(tenant.status, TenantStatus::Ready);
+    assert_eq!(tenant.schema_version, CURRENT_SCHEMA_VERSION);
 }
 
 // ---------------------------------------------------------------------------

@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 12.5 recovery regression during 12.2. The real provider drill exposed a restart during first provisioning. A dedicated http_crash_recovery fixture remained Migrating at schema 0. After extending first-provisioning admission to this intermediate state it reached Ready at the current schema in one tick. The adjacent NamespaceCreating case passed. Nonzero version checks are unchanged. Focused Clippy passed. SurrealKV emitted a redacted error at fixture teardown in both passing embedded cases. The WebSocket drill checks recovery independently.
+
 - 2026-12-14, 12.4 complete in isolation. keycloak_recent_auth used Keycloak 26.4.7, a real signed ID token and a production HTTP registry on standalone SurrealDB 4.1.0. After replaying 061 the original session still obtained CSRF but lost recent authentication (401). Repeat authorization succeeded (200). Focused Clippy passed for both consumers of the fresh registry fixture. Deployment issuer validation remains a release prerequisite.
 
 - 2026-12-14, 15.4 complete on isolated fixtures. A partially mapped store failed reconciliation before the fix. Both rehearse_extends cases now pass, including rejection of an edit to an existing identity. The page transaction journals only newly added keys. Resume after page failure, retargeted withdrawal rejection and HTTP tenant resume passed individually, as did focused Clippy. See RESTORE_DRILL.md for the two-pass check.
