@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.4 partial. Rehearsal accepted a missing source withdrawal revision and an erased source withdrawal with a surviving audit row. Both CLI cases now pass on the intact copy and reject the damaged original during rehearsal. Reverse checks also cover claim withdrawals and now propagate missing-table errors. Focused CLI Clippy passed. Full historical ledger and derived-data reconciliation remain open.
+
 - 2026-12-14, 15.3 complete for isolated SurrealKV destinations. Resume previously accepted a mismatched catalog digest. Both operators now pin the initial schema, ordered migration names and bytes, and dimension. HTTP also pins its actual expansion iterator. resume_after_failed_page_keeps_committed_source_ids rejected changed metadata without advancing 128 committed rows and then completed all 130 on a matching retry. http_conversion_resumes_after_failed_tenant_mapping and focused Clippy passed. Unsupported online destinations remain refused.
 
 - 2026-12-14, 15.2 complete for supported catalogs. The memory migration path previously accepted a registry ledger. Both startup_refuses_ cases now assert an explicit role mismatch and unchanged INFO FOR DB. Focused Clippy passed. Along with unknown-version and unfinished conversion fences, missing store refusal and unchanged current-schema reruns above, this covers read-only detection before admission. Compatible additive migrations follow ADR-0011.

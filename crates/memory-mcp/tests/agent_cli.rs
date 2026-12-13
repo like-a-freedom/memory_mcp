@@ -661,3 +661,48 @@ fn interrupted_disk_copy_preserves_source_and_refuses_resume() {
     capture(&store, conversion(&store, "resume"), false);
     assert_eq!(before, run(&store, inspect_into(&store, "recheck"), true));
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_missing_withdrawal_revision() {
+    verify_damaged_withdrawal("DELETE knowledge_revision WHERE operation_kind='source_withdrawn'")
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_resurrected_source() {
+    verify_damaged_withdrawal("UPDATE agent_source_identity SET withdrawal_revision=NONE, withdrawal_reason=NONE, withdrawal_attempt=NONE, withdrawn_at=NONE").await;
+}
+
+async fn verify_damaged_withdrawal(damage: &str) {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let receipt = invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    let id = &receipt["results"][0]["id"];
+    let result = invoke(
+        &store,
+        "retract",
+        json!({"ids":[id],"reason":"obsolete"}),
+        false,
+        true,
+    );
+    assert_eq!(result["results"][0]["status"], "retracted");
+    run(&store, offline_copy(&store, "rehearse", "intact"), true);
+    let db = fixture_db(&store, "db").await;
+    db.query(damage, None, "local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, offline_copy(&store, "rehearse", "copy"), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("inconsistent withdrawal audit"),
+        "{diagnostics}"
+    );
+}

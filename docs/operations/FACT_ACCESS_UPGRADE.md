@@ -56,3 +56,18 @@ The integration test exercises application upgrade and access writes, an offline
 ```bash
 cargo test -p memory_mcp --test fact_access_native_upgrade --locked
 ```
+
+## Agent memory conversion boundary
+
+Keep migration 057 and its counter reconciliation separate from the
+[offline agent conversion](RESTORE_DRILL.md#convert-and-resume-an-isolated-embedded-primary).
+When 057 is needed, complete it on the isolated restore and check access
+values against the fenced backup before recording a new conversion baseline.
+The agent converter requires the existing fact and access rows to remain
+identical. An unexplained change blocks promotion. Never drop side-table
+data or overwrite a newer count to satisfy the comparison.
+
+Rehearsal also checks public identity links and matches source and claim
+withdrawals against their recorded revisions in both directions. An audit
+failure requires investigating the original record and the backup under
+the same binding. Do not invent missing revisions or reactivate a record.

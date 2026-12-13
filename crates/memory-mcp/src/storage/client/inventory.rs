@@ -120,7 +120,7 @@ impl super::BoundDbClient {
     /// Mapping walks validate every owner in the forward direction. Check
     /// reverse links too, including historical projections and withdrawn rows.
     pub(crate) async fn verify_identity_links(&self) -> Result<(), MemoryError> {
-        let broken = self.query_row_groups(r"
+        let broken = self.query(r"
             RETURN [
                 (SELECT VALUE true FROM agent_source_identity WHERE
                     !string::starts_with(episode_id, 'episode:')
@@ -138,9 +138,40 @@ impl super::BoundDbClient {
                 (SELECT VALUE true FROM claim WHERE
                     array::len((SELECT VALUE id FROM agent_source_identity WHERE episode_id=$parent.source_episode_id LIMIT 1))=0
                     LIMIT 1)
-            ]",None,4).await.map_err(|_|incomplete())?;
-        if broken.iter().any(|rows| !rows.is_empty()) {
+            ]",None).await.map_err(|_|incomplete())?;
+        if broken != serde_json::json!([[], [], [], []]) {
             return Err(MemoryError::Unavailable("orphaned identity mapping".into()));
+        }
+        self.verify_withdrawals().await
+    }
+
+    // A byte-identical copy can still contain an orphaned withdrawal or a
+    // reactivated record. Both directions must agree before retiring handles.
+    async fn verify_withdrawals(&self) -> Result<(), MemoryError> {
+        let broken = self.query(r"
+            RETURN [
+                (SELECT VALUE true FROM agent_source_identity WHERE withdrawal_revision IS NOT NONE
+                    AND (SELECT VALUE affected_record_ids FROM knowledge_revision
+                        WHERE revision = $parent.withdrawal_revision AND operation_kind = 'source_withdrawn'
+                        AND recorded_at = $parent.withdrawn_at LIMIT 1) != [[public_id]] LIMIT 1),
+                (SELECT VALUE true FROM agent_claim_withdrawal WHERE
+                    (SELECT VALUE affected_record_ids FROM knowledge_revision
+                        WHERE revision = $parent.revision AND operation_kind = 'claim_withdrawn'
+                        AND recorded_at = $parent.withdrawn_at LIMIT 1) != [[record::id(id)]]
+                    OR array::len((SELECT VALUE id FROM agent_assertion_identity
+                        WHERE public_id = record::id($parent.id) LIMIT 1)) = 0 LIMIT 1),
+                (SELECT VALUE true FROM knowledge_revision WHERE operation_kind = 'source_withdrawn'
+                    AND (SELECT VALUE withdrawal_revision FROM agent_source_identity
+                        WHERE public_id = $parent.affected_record_ids[0] LIMIT 1) != [revision] LIMIT 1),
+                (SELECT VALUE true FROM knowledge_revision WHERE operation_kind = 'claim_withdrawn'
+                    AND (SELECT VALUE revision FROM agent_claim_withdrawal
+                        WHERE id = type::record('agent_claim_withdrawal',$parent.affected_record_ids[0])
+                        LIMIT 1) != [revision] LIMIT 1)
+            ]",None).await.map_err(|_|incomplete())?;
+        if broken != serde_json::json!([[], [], [], []]) {
+            return Err(MemoryError::Unavailable(
+                "inconsistent withdrawal audit".into(),
+            ));
         }
         Ok(())
     }
