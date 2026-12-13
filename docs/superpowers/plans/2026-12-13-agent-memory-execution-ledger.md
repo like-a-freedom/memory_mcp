@@ -27,6 +27,23 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 
 ## Evidence log
 
+- 2026-12-13, stage 04, checklist item 2 of 4, partial: claim projection now writes a
+  versioned assertion identity and projection link in the same revision transaction. A
+  matching projection from another extractor retains the public identity; independent sources
+  do not merge. A colliding internal claim ID with different assertion data is refused. Isolated
+  SurrealDB tests cover identity/link insertion rollback, namespace isolation, legacy replay,
+  invalidated-projection replay and a pinned v1 encoding. An HTTP ready-tenant fixture upgrades
+  the catalog and retains an existing fact. The package library Clippy check passed with the CI
+  feature set; the package also passed `cargo gc check --no-default-features --locked`. The final
+  workspace gate remains open. Exact continuity is currently limited to
+  unchanged source-fact identity and matching assertion attributes. Changed/split fact lineage,
+  old-claim backfill, concurrent assertion writers, authorization, withdrawal fencing and public
+  read/mutation wiring remain open. No production migration was performed. The checkbox remains
+  unchecked until the entire criterion is met.
+  Review also found that the stored `claim_id` could disagree with the actual record ID. A
+  regression failed with that check removed and passed after the check was restored; both the
+  existing-record read and the transaction now reject the mismatch.
+
 - 2026-12-13, stage 04, checklist item 2 of 4: review found that the existing `claim_id`
   includes the extractor fingerprint, source fact and canonical payload, so it cannot itself
   serve as a stable public assertion identity across rebuilt projections. The optional source

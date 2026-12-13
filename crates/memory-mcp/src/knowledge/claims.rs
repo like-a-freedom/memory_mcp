@@ -5,6 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{self, Value};
+use sha2::{Digest, Sha256};
 
 use crate::error::MemoryError;
 use crate::models::claim::{Claim, ClaimIdentityVersion, ClaimJob, ClaimRelation};
@@ -18,9 +19,41 @@ const REVISION_VISIBLE_FACT_IDS: &str = "SELECT VALUE fact_id FROM fact WHERE \
          OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)) \
     AND t_valid <= type::datetime($cutoff)";
 
-/// True when the error reports a duplicate deterministic record ID. For claim
-/// projection this is an idempotent no-op (repeat projection of an identical
-/// claim), not a failure.
+/// A conservative identity for the same attributed assertion across projection versions.
+/// Changes in evidence, interpretation, scope or time deliberately produce a different key.
+fn stable_assertion_key(claim: &Claim) -> String {
+    let mut basis = serde_json::json!({
+        "version": 1,
+        "source_fact_id": claim.source_fact_id,
+        "source_episode_id": claim.source_episode_id,
+        "namespace": claim.namespace,
+        "scope": claim.scope,
+        "project": claim.project,
+        "project_identity": claim.project_identity,
+        "policy_tags": claim.policy_tags,
+        "schema_family": claim.schema_family,
+        "schema_version": claim.schema_version,
+        "subject_key": claim.subject_key,
+        "comparison_key": claim.comparison_key,
+        "qualifiers": claim.qualifiers,
+        "value": claim.value,
+        "cardinality": claim.cardinality,
+        "observed_at": claim.observed_at,
+        "valid_from": claim.valid_from,
+        "valid_to": claim.valid_to,
+        "validity_source": claim.validity_source,
+        "source_lineage": claim.source_lineage,
+        "source_span": claim.source_span,
+    });
+    basis.sort_all_objects();
+    format!(
+        "v1:{}",
+        hex::encode(Sha256::digest(basis.to_string().as_bytes()))
+    )
+}
+
+/// True when the error reports a duplicate deterministic record ID. A claim
+/// replay still verifies the stored assertion before treating it as identical.
 fn is_already_exists_error(err: &MemoryError) -> bool {
     matches!(
         err,
@@ -271,6 +304,78 @@ impl SurrealClaimStore {
             serde_json::Value::Array(mut arr) if !arr.is_empty() => Some(arr.remove(0)),
             _ => None,
         }
+    }
+
+    /// Keep a projection and its stable public identity in the same commit.
+    async fn persist_claim(&self, claim: &Claim) -> Result<(), MemoryError> {
+        const IDENTITY_SQL: &str = "\
+            LET $__assertion_claim = SELECT VALUE claim_id FROM type::record($__assertion_claim_id); \
+            IF array::len($__assertion_claim) != 1 OR $__assertion_claim[0] != $__assertion_claim_id { THROW 'claim projection is unavailable'; }; \
+            LET $__assertion_matches = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $__assertion_key LIMIT 1; \
+            IF array::len($__assertion_matches) = 0 { \
+                CREATE agent_assertion_identity SET public_id = $__assertion_new_id, assertion_key = $__assertion_key; \
+            }; \
+            LET $__assertion_identity = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $__assertion_key LIMIT 1; \
+            IF array::len($__assertion_identity) != 1 { THROW 'assertion identity is unavailable'; }; \
+            LET $__assertion_link = SELECT VALUE public_id FROM agent_assertion_projection WHERE claim_id = $__assertion_claim_id LIMIT 1; \
+            IF array::len($__assertion_link) = 0 { \
+                CREATE agent_assertion_projection SET claim_id = $__assertion_claim_id, public_id = $__assertion_identity[0]; \
+            } ELSE { \
+                IF $__assertion_link[0] != $__assertion_identity[0] { THROW 'claim projection identity conflict'; }; \
+            };";
+
+        let key = stable_assertion_key(claim);
+        let claim_id = claim.claim_id.as_ref();
+        let content = Self::serialize(claim)?;
+        let (mutation, mut vars, _) = crate::knowledge::revisions::prepare_create(
+            claim_id,
+            content,
+            crate::knowledge::queries::CLAIM_TEMPORAL_FIELDS,
+            crate::knowledge::revisions::KnowledgeRevisionKind::Claim,
+        )?;
+        let vars = vars.as_object_mut().ok_or_else(|| {
+            MemoryError::Storage("claim projection bindings are not an object".into())
+        })?;
+        vars.insert("__assertion_key".into(), key.clone().into());
+        vars.insert("__assertion_claim_id".into(), claim_id.into());
+        vars.insert(
+            "__assertion_new_id".into(),
+            format!("claim_{}", uuid::Uuid::new_v4().simple()).into(),
+        );
+        let vars = Value::Object(vars.clone());
+
+        if self.claim_matches_existing(claim_id, &key).await? {
+            return self.db.transaction_query(IDENTITY_SQL, Some(vars)).await;
+        }
+
+        let revision_sql = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
+        let script = format!("{revision_sql}; {IDENTITY_SQL}");
+        match self.db.transaction_query(&script, Some(vars.clone())).await {
+            Ok(()) => Ok(()),
+            Err(error) if is_already_exists_error(&error) => {
+                if self.claim_matches_existing(claim_id, &key).await? {
+                    self.db.transaction_query(IDENTITY_SQL, Some(vars)).await
+                } else {
+                    Err(error)
+                }
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    async fn claim_matches_existing(&self, claim_id: &str, key: &str) -> Result<bool, MemoryError> {
+        let Some(value) = self.db.select_one(claim_id).await? else {
+            return Ok(false);
+        };
+        let existing: Claim = serde_json::from_value(value).map_err(|error| {
+            MemoryError::Storage(format!("existing claim deserialization: {error}"))
+        })?;
+        if existing.claim_id.as_ref() != claim_id || stable_assertion_key(&existing) != key {
+            return Err(MemoryError::Conflict(
+                "claim projection identity conflict".into(),
+            ));
+        }
+        Ok(true)
     }
 
     fn candidate_query_sql(after_claim_id: bool) -> &'static str {
@@ -572,24 +677,7 @@ impl ClaimStore for SurrealClaimStore {
         request: PersistProjectionRequest,
     ) -> Result<(), MemoryError> {
         for claim in &request.claims {
-            let content = serde_json::to_value(claim)
-                .map_err(|e| MemoryError::Storage(format!("serialize claim: {e}")))?;
-            if let Err(err) = crate::knowledge::revisions::create(
-                &self.db,
-                claim.claim_id.as_ref(),
-                content,
-                crate::knowledge::queries::CLAIM_TEMPORAL_FIELDS,
-                crate::knowledge::revisions::KnowledgeRevisionKind::Claim,
-            )
-            .await
-            {
-                // CREATE never overwrites, so a collision is an idempotent
-                // no-op (repeat projection of a deterministic claim), not a
-                // failure — and an invalidated claim stays invalidated.
-                if !is_already_exists_error(&err) {
-                    return Err(MemoryError::Storage(format!("persist claim: {err}")));
-                }
-            }
+            self.persist_claim(claim).await?;
         }
         for job in &request.jobs {
             let content = serde_json::to_value(job)
@@ -1426,6 +1514,341 @@ mod tests {
             t_ingested: chrono::Utc::now(),
             t_invalid_ingested: None,
         }
+    }
+
+    #[test]
+    fn assertion_identity_survives_reprojection_with_another_extractor() {
+        let original = fact_claim("one", "fact:one", "episode:one");
+        let mut rebuilt = original.clone();
+        rebuilt.claim_id = crate::models::ClaimId::from_raw("claim:rebuilt".to_string());
+        rebuilt.extractor_fingerprint =
+            crate::models::claim::ExtractorFingerprint::compute(2, "new-extractor");
+        rebuilt.derivation.extractor_fingerprint = rebuilt.extractor_fingerprint.clone();
+        rebuilt.t_ingested += chrono::Duration::seconds(1);
+
+        assert_eq!(
+            stable_assertion_key(&original),
+            stable_assertion_key(&rebuilt)
+        );
+    }
+
+    #[test]
+    fn assertion_identity_v1_encoding_remains_compatible() {
+        let mut claim = fact_claim("one", "fact:one", "episode:one");
+        claim.observed_at = chrono::DateTime::parse_from_rfc3339("2026-01-01T00:00:00Z")
+            .expect("fixed time")
+            .to_utc();
+        assert_eq!(
+            stable_assertion_key(&claim),
+            "v1:a8a231893db3d113f1b7b4f208cd0548de96ce1c3fcbd644dfcaa80eb7301905"
+        );
+    }
+
+    #[test]
+    fn assertion_identity_does_not_merge_different_subjects_from_one_fact() {
+        let original = fact_claim("one", "fact:one", "episode:one");
+        let mut other = original.clone();
+        other.subject_key = "entity:other".to_string();
+
+        assert_ne!(
+            stable_assertion_key(&original),
+            stable_assertion_key(&other)
+        );
+    }
+
+    // Integration: this exercises the actual claim writer and isolated SurrealDB.
+    #[tokio::test]
+    async fn rebuilt_claims_keep_one_public_identity_and_both_projection_links() {
+        let store = embedded_claim_store().await;
+        let original = fact_claim("one", "fact:one", "episode:one");
+        let mut rebuilt = original.clone();
+        rebuilt.claim_id = crate::models::ClaimId::from_raw("claim:rebuilt".to_string());
+        rebuilt.extractor_fingerprint =
+            crate::models::claim::ExtractorFingerprint::compute(2, "new-extractor");
+        rebuilt.derivation.extractor_fingerprint = rebuilt.extractor_fingerprint.clone();
+        rebuilt.t_ingested += chrono::Duration::seconds(1);
+
+        seed_claims(&store, vec![original, rebuilt]).await;
+
+        let identities = store
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("identities");
+        let links = store
+            .db
+            .query(
+                "SELECT claim_id, public_id FROM agent_assertion_projection ORDER BY claim_id",
+                None,
+            )
+            .await
+            .expect("projection links");
+        let identities = identities.as_array().expect("identity rows");
+        let links = links.as_array().expect("projection rows");
+        assert_eq!(identities.len(), 1);
+        assert_eq!(links.len(), 2);
+        let public_id = identities[0]["public_id"].as_str().expect("public id");
+        assert!(public_id.starts_with("claim_"));
+        assert!(!public_id.contains(':'));
+        assert_eq!(links[0]["public_id"], identities[0]["public_id"]);
+        assert_eq!(links[1]["public_id"], identities[0]["public_id"]);
+        assert_ne!(links[0]["claim_id"], links[1]["claim_id"]);
+    }
+
+    // Integration: equal assertions from independent source facts remain separate evidence.
+    #[tokio::test]
+    async fn independent_sources_keep_distinct_assertion_identities() {
+        let store = embedded_claim_store().await;
+        let original = fact_claim("one", "fact:one", "episode:one");
+        let mut independent = original.clone();
+        independent.claim_id = crate::models::ClaimId::from_raw("claim:two".to_string());
+        independent.source_fact_id = FactId::from("fact:two");
+        independent.source_episode_id = EpisodeId::from("episode:two");
+        independent.derivation.source_fact_id = independent.source_fact_id.clone();
+        independent.derivation.source_episode_id = independent.source_episode_id.clone();
+
+        seed_claims(&store, vec![original, independent]).await;
+
+        let identities = store
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("identities");
+        assert_eq!(identities.as_array().expect("identity rows").len(), 2);
+    }
+
+    // Integration: a projection ID collision must not transfer an identity.
+    #[tokio::test]
+    async fn colliding_claim_id_cannot_be_attached_to_a_different_assertion() {
+        let store = embedded_claim_store().await;
+        let original = fact_claim("one", "fact:one", "episode:one");
+        let mut conflicting = original.clone();
+        conflicting.subject_key = "entity:other".to_string();
+        seed_claims(&store, vec![original]).await;
+
+        let result = store
+            .persist_projection(PersistProjectionRequest {
+                claims: vec![conflicting],
+                jobs: vec![],
+            })
+            .await;
+
+        assert!(result.is_err());
+        let identities = store
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("identities");
+        assert_eq!(identities.as_array().expect("identity rows").len(), 1);
+    }
+
+    // Integration: a corrupted claim-id field must not be linked as another record.
+    #[tokio::test]
+    async fn mismatched_stored_claim_id_refuses_identity_replay() {
+        let store = embedded_claim_store().await;
+        let claim = fact_claim("one", "fact:one", "episode:one");
+        seed_claims(&store, vec![claim.clone()]).await;
+        store
+            .db
+            .query("UPDATE claim:one SET claim_id = 'claim:other'", None)
+            .await
+            .expect("corrupt fixture");
+
+        let result = store
+            .persist_projection(PersistProjectionRequest {
+                claims: vec![claim],
+                jobs: vec![],
+            })
+            .await;
+
+        assert!(result.is_err());
+    }
+
+    // Integration: a previously persisted projection can acquire its mapping on replay.
+    #[tokio::test]
+    async fn legacy_claim_replay_creates_identity_without_another_revision() {
+        let store = embedded_claim_store().await;
+        let mut claim = fact_claim("legacy", "fact:one", "episode:one");
+        claim.value = crate::models::claim::ClaimValue::Text(
+            crate::models::claim::NormalizedText::new("attributed source text"),
+        );
+        crate::knowledge::revisions::create(
+            &store.db,
+            claim.claim_id.as_ref(),
+            SurrealClaimStore::serialize(&claim).expect("serialize claim"),
+            crate::knowledge::queries::CLAIM_TEMPORAL_FIELDS,
+            crate::knowledge::revisions::KnowledgeRevisionKind::Claim,
+        )
+        .await
+        .expect("persist preexisting projection");
+
+        seed_claims(&store, vec![claim.clone()]).await;
+        seed_claims(&store, vec![claim]).await;
+
+        let revisions = store
+            .db
+            .query("SELECT * FROM knowledge_revision", None)
+            .await
+            .expect("revisions");
+        let identities = store
+            .db
+            .query("SELECT * FROM agent_assertion_identity", None)
+            .await
+            .expect("identities");
+        let links = store
+            .db
+            .query("SELECT * FROM agent_assertion_projection", None)
+            .await
+            .expect("links");
+        assert_eq!(revisions.as_array().expect("revision rows").len(), 1);
+        assert_eq!(identities.as_array().expect("identity rows").len(), 1);
+        assert_eq!(links.as_array().expect("link rows").len(), 1);
+    }
+
+    // Integration: replay cannot revive a previously invalidated projection.
+    #[tokio::test]
+    async fn invalidated_claim_replay_keeps_its_invalidation() {
+        let store = embedded_claim_store().await;
+        let claim = fact_claim("invalidated", "fact:one", "episode:one");
+        seed_claims(&store, vec![claim.clone()]).await;
+        store
+            .db
+            .query(
+                "UPDATE claim:invalidated SET t_invalid_ingested = d'2026-01-02T00:00:00Z'",
+                None,
+            )
+            .await
+            .expect("invalidate projection");
+
+        seed_claims(&store, vec![claim]).await;
+
+        let stored = store
+            .db
+            .select_one("claim:invalidated")
+            .await
+            .expect("read projection")
+            .expect("projection exists");
+        assert!(
+            stored
+                .get("t_invalid_ingested")
+                .is_some_and(|value| !value.is_null())
+        );
+    }
+
+    // Integration: identical projections in separate Surreal namespaces never share an identity.
+    #[tokio::test]
+    async fn assertion_identity_is_isolated_by_bound_namespace() {
+        use surrealdb::engine::local::Mem;
+        let root = surrealdb::Surreal::new::<Mem>(())
+            .await
+            .expect("shared engine");
+        let first = root.clone();
+        first
+            .use_ns("one")
+            .use_db("memory")
+            .await
+            .expect("bind one");
+        let second = root.clone();
+        second
+            .use_ns("two")
+            .use_db("memory")
+            .await
+            .expect("bind two");
+        let first = Arc::new(crate::storage::SurrealDbClient::from_prebound_mem(
+            first, "one", "error",
+        ));
+        let second = Arc::new(crate::storage::SurrealDbClient::from_prebound_mem(
+            second, "two", "error",
+        ));
+        first.apply_migrations("one").await.expect("migrate one");
+        second.apply_migrations("two").await.expect("migrate two");
+        let one = SurrealClaimStore::new(first, "one");
+        let two = SurrealClaimStore::new(second, "two");
+        let claim = fact_claim("one", "fact:one", "episode:one");
+        seed_claims(&one, vec![claim.clone()]).await;
+        let before = two
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("other namespace");
+        assert!(before.as_array().expect("identity rows").is_empty());
+
+        seed_claims(&two, vec![claim]).await;
+        let left = one
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("first identity");
+        let right = two
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("second identity");
+        assert_ne!(left[0]["public_id"], right[0]["public_id"]);
+    }
+
+    // Integration: a failed identity write cannot publish a claim or revision.
+    #[tokio::test]
+    async fn assertion_identity_failure_rolls_back_claim_and_revision() {
+        let store = embedded_claim_store().await;
+        store.db.query("DEFINE FIELD OVERWRITE assertion_key ON agent_assertion_identity TYPE string ASSERT false", None).await.expect("inject failure");
+        let result = store
+            .persist_projection(PersistProjectionRequest {
+                claims: vec![fact_claim("one", "fact:one", "episode:one")],
+                jobs: vec![],
+            })
+            .await;
+
+        assert!(result.is_err());
+        assert!(
+            store
+                .db
+                .select_one("claim:one")
+                .await
+                .expect("claim lookup")
+                .is_none()
+        );
+        let revisions = store
+            .db
+            .query("SELECT * FROM knowledge_revision", None)
+            .await
+            .expect("revisions");
+        assert!(revisions.as_array().expect("revision rows").is_empty());
+    }
+
+    // Integration: failure after creating the identity must roll it back as well.
+    #[tokio::test]
+    async fn assertion_link_failure_rolls_back_claim_identity_and_revision() {
+        let store = embedded_claim_store().await;
+        store.db.query("DEFINE FIELD OVERWRITE public_id ON agent_assertion_projection TYPE string ASSERT false", None).await.expect("inject failure");
+        let result = store
+            .persist_projection(PersistProjectionRequest {
+                claims: vec![fact_claim("one", "fact:one", "episode:one")],
+                jobs: vec![],
+            })
+            .await;
+
+        assert!(result.is_err());
+        assert!(
+            store
+                .db
+                .select_one("claim:one")
+                .await
+                .expect("claim lookup")
+                .is_none()
+        );
+        let identities = store
+            .db
+            .query("SELECT * FROM agent_assertion_identity", None)
+            .await
+            .expect("identities");
+        let revisions = store
+            .db
+            .query("SELECT * FROM knowledge_revision", None)
+            .await
+            .expect("revisions");
+        assert!(identities.as_array().expect("identity rows").is_empty());
+        assert!(revisions.as_array().expect("revision rows").is_empty());
     }
 
     /// A relation row. `left_fact_id` / `right_fact_id` are left `None` so the

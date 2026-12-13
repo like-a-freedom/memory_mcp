@@ -206,6 +206,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "066_agent_source_dependency.surql",
             sql: include_str!("../../migrations/066_agent_source_dependency.surql"),
         },
+        MigrationScript {
+            file_name: "067_agent_assertion_identity.surql",
+            sql: include_str!("../../migrations/067_agent_assertion_identity.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -255,6 +259,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "064_agent_projection_lease.surql"
                 | "065_agent_enrichment_job.surql"
                 | "066_agent_source_dependency.surql"
+                | "067_agent_assertion_identity.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -474,6 +479,8 @@ pub const EXPECTED_SCHEMA_TABLES: &[&str] = &[
     "agent_request",
     "agent_request_item",
     "agent_source_dependency",
+    "agent_assertion_identity",
+    "agent_assertion_projection",
 ];
 
 const EXPECTED_SCHEMA_ANALYZERS: &[&str] = &["memory_fts", "memory_fts_ru"];
@@ -782,6 +789,17 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
                 "fields owner_id, operation, retry_key unique",
             ),
         ],
+        "agent_assertion_identity" => &[
+            ("agent_assertion_public", "fields public_id unique"),
+            ("agent_assertion_key", "fields assertion_key unique"),
+        ],
+        "agent_assertion_projection" => &[
+            ("agent_assertion_projection_claim", "fields claim_id unique"),
+            (
+                "agent_assertion_projection_public",
+                "fields public_id, claim_id",
+            ),
+        ],
         "agent_source_identity" => &[
             ("agent_source_public", "fields public_id unique"),
             ("agent_source_episode", "fields episode_id unique"),
@@ -836,6 +854,8 @@ fn required_context_field_types(table: &str) -> &'static [(&'static str, &'stati
             ("retry_key", "string"),
             ("payload_digest", "string"),
         ],
+        "agent_assertion_identity" => &[("public_id", "string"), ("assertion_key", "string")],
+        "agent_assertion_projection" => &[("claim_id", "string"), ("public_id", "string")],
         "agent_source_identity" => &[("public_id", "string"), ("episode_id", "string")],
         "episode" => &[
             ("source_group", "string"),
@@ -862,6 +882,8 @@ fn schema_definition_matches(
         || table == "agent_request"
         || table == "agent_request_item"
         || table == "agent_source_dependency"
+        || table == "agent_assertion_identity"
+        || table == "agent_assertion_projection"
     {
         // INFO renders the complete column list and appends any non-default
         // index kind before the optional comment.
@@ -1345,6 +1367,8 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
             "retry_key",
             "payload_digest",
         ],
+        "agent_assertion_identity" => &["public_id", "assertion_key"],
+        "agent_assertion_projection" => &["claim_id", "public_id"],
         "agent_source_identity" => &["public_id", "episode_id"],
         "agent_source_dependency" => &["source_id", "target_source_id"],
         "fact_access" => &["source_episode", "access_count", "last_accessed"],
@@ -1607,6 +1631,11 @@ fn required_schema_indexes(table: &str) -> &'static [&'static str] {
     match table {
         "agent_request_item" => &["agent_request_item_position"],
         "agent_request" => &["agent_request_identity", "agent_request_key"],
+        "agent_assertion_identity" => &["agent_assertion_public", "agent_assertion_key"],
+        "agent_assertion_projection" => &[
+            "agent_assertion_projection_claim",
+            "agent_assertion_projection_public",
+        ],
         "agent_source_identity" => &["agent_source_public", "agent_source_episode"],
         "agent_source_dependency" => &[
             "agent_source_dependency_pair",

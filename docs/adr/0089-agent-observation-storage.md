@@ -40,11 +40,36 @@ the exact historical view.
 - Existing rows with unknown revision remain unknown. Compatibility reads must preserve
   their documented partial coverage rather than synthesizing a revision. Rebuilding derived
   indexes must not change source identity, withdrawal or access boundaries.
+- Claim projection IDs are not durable assertion identities: they include the extractor
+  fingerprint. Continuity across extractor versions can be established when the persisted
+  source fact and the complete relevant assertion attributes match; a changed or unavailable
+  basis is not evidence that two assertions are the same. Preserve old projection links and
+  do not publish an ambiguous rebuild in a way that bypasses an earlier withdrawal. The
+  identity mapping and withdrawal enforcement remain implementation and release gates.
 - A conversion, if needed, is append-only with respect to migration history. Rehearse on an
   isolated restored copy and reconcile old and new identity, content and relationships
   before any cutover. Do not run a conversion against the production store during development.
 
 ## Open implementation questions
+
+Migration 067 adds an internal, versioned assertion-key mapping and one-to-many projection
+links. The existing claim writer commits a new projection, its revision, its opaque public
+identity and the projection link in one tenant transaction. The first key version uses the
+source fact and episode together with the persisted assertion's scope, policy, content,
+time and provenance, while excluding the extractor fingerprint and ingestion time. A replay
+of an existing projection checks the stored assertion before attaching its mapping; an ID
+collision with different assertion data is refused. Existing claims are not rewritten or
+assigned identities by this migration; a matching replay can attach one without a new revision.
+The `v1:` key uses SHA-256 over recursively key-sorted JSON; its fixture pins the encoding.
+Changing the basis or encoding requires a new key version and an explicit continuity migration.
+
+This establishes only exact continuity for a surviving source fact. It does not resolve a
+changed or split fact, backfill every old claim, authorize access, or serialize projection
+publication with withdrawal. Do not expose claim-targeted reads or mutations until those
+paths are implemented and checked. Namespace isolation, unique indexes and rollback require
+real-store tests, not merely an inference from SurrealDB's documentation on
+[transactions](https://surrealdb.com/docs/reference/query-language/statements/begin) and
+[indexes](https://surrealdb.com/docs/reference/query-language/statements/define/indexes).
 
 The initial single-observation admission now uses the existing ingestion service and episode
 transaction. It assigns independent random internal and public identities, retains the original

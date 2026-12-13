@@ -91,6 +91,8 @@ impl TableOwner for KnowledgeTables {
         "claim_job",
         "claim_key_alias",
         "claim_policy",
+        "agent_assertion_identity",
+        "agent_assertion_projection",
         "triple",
         "entity_extraction_projection",
         "event_projection_job",

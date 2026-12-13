@@ -668,3 +668,35 @@ async fn ready_tenant_installs_source_dependencies_without_losing_sources() {
     assert!(indexes.contains("agent_source_dependency_pair"));
     assert!(indexes.contains("agent_source_dependency_target"));
 }
+
+#[tokio::test]
+async fn ready_tenant_installs_assertion_identity_without_losing_legacy_facts() {
+    let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query("REMOVE TABLE agent_assertion_projection; REMOVE TABLE agent_assertion_identity; DELETE script_migration:⟨067_agent_assertion_identity_surql⟩", None, namespace).await.expect("rewind assertion identity schema");
+
+    let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade before admission");
+    drop(runtime);
+    let fact = db
+        .select_one("fact:ready_schema_probe", namespace)
+        .await
+        .expect("read fact")
+        .expect("legacy fact remains");
+    assert_eq!(fact["content"], "preserve this fact");
+    let identity_schema = db
+        .query("INFO FOR TABLE agent_assertion_identity", None, namespace)
+        .await
+        .expect("identity schema")
+        .to_string();
+    let projection_schema = db
+        .query("INFO FOR TABLE agent_assertion_projection", None, namespace)
+        .await
+        .expect("projection schema")
+        .to_string();
+    assert!(identity_schema.contains("agent_assertion_key"));
+    assert!(identity_schema.contains("agent_assertion_public"));
+    assert!(projection_schema.contains("agent_assertion_projection_claim"));
+    assert!(projection_schema.contains("agent_assertion_projection_public"));
+}
