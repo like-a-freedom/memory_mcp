@@ -1789,13 +1789,13 @@ the audit trail already carries them under a keyed fingerprint.
 
 The lifecycle scripts in `hooks/` capture a session snapshot when an agent run
 ends and an emergency snapshot before context compaction. They read the
-environment, launch the server themselves, and are configured entirely through
+environment, invoke the local CLI once via `import session`, and are configured entirely through
 variables. [`hooks/README.md`](hooks/README.md) is the contract of record,
 including the editor-by-editor hook matrix.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `MEMORY_MCP_SERVER_CMD` | `cargo run --quiet --bin memory_mcp` | Shell command that launches the server the hook ingests into. Runs through a shell, so quoting is yours to control |
+| `MEMORY_MCP_SERVER_CMD` | `cargo run --quiet --bin memory_mcp --` | CLI command prefix. Quoted arguments are split without a shell. The hook appends `import session` and sends the snapshot on stdin |
 | `MEMORY_MCP_SERVER_CWD` | the repository root, else the editor's working directory | Working directory for that server process, and the anchor for the default `SURREALDB_DATA_DIR` |
 | `MEMORY_HOOK_CONTENT` | unset | Explicit snapshot text. Wins over the transcript and over the hook payload |
 | `MEMORY_HOOK_MAX_TRANSCRIPT_LINES` | `80` | How many trailing lines to copy from the transcript path in the payload. Must be an integer — a non-numeric value fails the hook |
@@ -1803,10 +1803,9 @@ including the editor-by-editor hook matrix.
 | `MEMORY_HOOK_POLICY_TAGS` | event-specific: `hook:stop,session_summary` and `hook:precompact,session_summary,emergency_save` | Replaces the default tag list entirely. An explicitly empty value yields an empty tag list; leave the variable unset to keep the event default |
 | `MEMORY_HOOK_VERBOSE` | unset; `1` enables | Print one success line per invocation |
 
-The scripts also inject server defaults with `setdefault`, so they never override
-a value you exported: `SURREALDB_DB_NAME=memory`, `SURREALDB_EMBEDDED=true`,
-`SURREALDB_NAMESPACE=main`, `SURREALDB_USERNAME=root`, `SURREALDB_PASSWORD=root`,
-`SURREALDB_DATA_DIR=<server cwd>/data/surrealdb`, `RUST_LOG=error`.
+The hooks default to database `memory` in namespace `main`. Without
+`SURREALDB_URL` they default to embedded storage under
+`<server cwd>/data/surrealdb`. Exported settings take precedence.
 
 Four variables are **internal to the scripts and not operator-settable** — each
 script hard-exports them, so an exported value of the same name is ignored:
@@ -2784,8 +2783,9 @@ flowchart LR
     Capture --> Store[("Bi-temporal memory")]
     Store --> Recall
 
-    Stop["memory_stop_hook.sh"] --> Capture
-    Precompact["memory_precompact_hook.sh"] --> Capture
+    Stop["memory_stop_hook.sh"] --> Import["import session"]
+    Precompact["memory_precompact_hook.sh"] --> Import
+    Import --> Store
 ```
 
 The lifecycle integration deliberately reuses the normal retrieval and

@@ -14,7 +14,7 @@ fn repository_root() -> PathBuf {
         .unwrap()
 }
 
-fn fake_stdio_server(temp: &TempDir) -> PathBuf {
+fn fake_cli(temp: &TempDir) -> PathBuf {
     let script = temp.path().join("fake-memory-server.py");
     std::fs::write(
         &script,
@@ -23,19 +23,11 @@ import json
 import os
 import sys
 
-for line in sys.stdin:
-    request = json.loads(line)
-    method = request.get("method")
-    request_id = request.get("id")
-    if method == "initialize":
-        result = {"serverInfo": {"name": "source-authority-test", "version": "1"}}
-    elif method == "tools/call":
-        with open(os.environ["MEMORY_SOURCE_AUTHORITY_CAPTURE"], "w", encoding="utf-8") as handle:
-            json.dump(request["params"]["arguments"], handle)
-        result = {"structuredContent": {"status": "success", "result": "episode:test"}}
-    else:
-        continue
-    print(json.dumps({"jsonrpc": "2.0", "id": request_id, "result": result}), flush=True)
+assert sys.argv[1:3] == ["import", "session"]
+assert "--source-id" not in sys.argv
+with open(os.environ["MEMORY_SOURCE_AUTHORITY_CAPTURE"], "x", encoding="utf-8") as handle:
+    json.dump({"content":sys.stdin.read(), "source_type":sys.argv[sys.argv.index("--source-type")+1]}, handle)
+print(json.dumps({"status":"success","result":"episode:test"}))
 "##,
     )
     .expect("write fake stdio server");
@@ -49,8 +41,8 @@ for line in sys.stdin:
 
 fn run_stop_hook(content: &str) -> Value {
     let temp = TempDir::new().expect("create hook test directory");
-    let capture = temp.path().join("ingest-arguments.json");
-    let fake_server = fake_stdio_server(&temp);
+    let capture = temp.path().join("session-arguments.json");
+    let fake_server = fake_cli(&temp);
     let server_command = format!("python3 '{}'", fake_server.display());
     let hook = repository_root().join("hooks/memory_stop_hook.sh");
 
@@ -60,6 +52,7 @@ fn run_stop_hook(content: &str) -> Value {
         .env("MEMORY_MCP_SERVER_CMD", server_command)
         .env("MEMORY_MCP_SERVER_CWD", repository_root())
         .env("MEMORY_SOURCE_AUTHORITY_CAPTURE", &capture)
+        .stdin(std::process::Stdio::null())
         .env("MEMORY_HOOK_CONTENT", content)
         .output()
         .expect("run actual stop hook script");
@@ -68,12 +61,12 @@ fn run_stop_hook(content: &str) -> Value {
         "stop hook failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    serde_json::from_slice(&std::fs::read(capture).expect("captured ingest arguments"))
+    serde_json::from_slice(&std::fs::read(capture).expect("captured session arguments"))
         .expect("captured arguments are JSON")
 }
 
 #[test]
-fn stop_hook_sends_an_existing_path_as_literal_ingest_content() {
+fn stop_hook_sends_an_existing_path_as_literal_session_content() {
     let source = TempDir::new().expect("create source directory");
     let path = source.path().join("private-source-canary.txt");
     let secret_file_contents = "the hook must not read this local file";
@@ -89,7 +82,7 @@ fn stop_hook_sends_an_existing_path_as_literal_ingest_content() {
 }
 
 #[test]
-fn stop_hook_sends_a_loopback_url_as_literal_ingest_content() {
+fn stop_hook_sends_a_loopback_url_as_literal_session_content() {
     let literal_url = "http://127.0.0.1:9/agent-hook-reference";
 
     let arguments = run_stop_hook(literal_url);

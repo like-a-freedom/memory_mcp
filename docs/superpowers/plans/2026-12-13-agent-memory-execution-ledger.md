@@ -33,6 +33,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 13.1–2 partial. Commit 1a1dd1d4 enabled shared source
+  publication. Precompact failed against the candidate with tool not found.
+  Both entry points now run one bounded import session command using literal
+  stdin. precompact_hook_imports_a_recallable_literal passed with an explicit
+  empty tag list. Default session tags remain restricted. Two stop hook
+  probes verified literal path and URL content and single invocation.
+  Scoped Clippy passed. Lifecycle and remote operator checks remain open.
+
 - 2026-12-14, 13.1–2 partial. Both operator file import and inbox
   processing produced zero recall hits before the change. The shared write
   now commits a public source identity alongside the episode revision.

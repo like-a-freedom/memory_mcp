@@ -50,6 +50,15 @@ pub struct OperatorImportArgs {
 
 #[derive(Debug, Clone, PartialEq, Eq, Subcommand)]
 pub enum OperatorImportOperation {
+    /// Capture one literal session summary from stdin without reading paths or URLs.
+    Session {
+        #[arg(long, default_value = "session_summary")]
+        source_type: String,
+        #[arg(long)]
+        t_ref: String,
+        #[arg(long = "policy-tag")]
+        policy_tags: Vec<String>,
+    },
     /// Read one file beneath an explicitly selected root directory.
     File {
         /// Absolute directory that bounds the import.

@@ -35,7 +35,7 @@ pub async fn run(service: &MemoryService, args: IngestArgs) -> Result<(), Memory
     Ok(())
 }
 
-fn read_stdin_content() -> Result<String, MemoryError> {
+pub(super) fn read_stdin_content() -> Result<String, MemoryError> {
     let mut bytes = Vec::new();
     std::io::stdin()
         .lock()

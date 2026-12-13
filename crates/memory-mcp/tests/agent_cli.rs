@@ -32,7 +32,11 @@ fn local_command(store: &TempDir, verb: &str) -> Command {
     command
 }
 
-fn run(store: &TempDir, mut command: Command, success: bool) -> Value {
+fn run(store: &TempDir, command: Command, success: bool) -> Value {
+    serde_json::from_slice(&capture(store, command, success)).expect("CLI JSON")
+}
+
+fn capture(store: &TempDir, mut command: Command, success: bool) -> Vec<u8> {
     let verb = command
         .get_args()
         .next()
@@ -61,8 +65,7 @@ fn run(store: &TempDir, mut command: Command, success: bool) -> Value {
     let diagnostics = std::fs::read_to_string(err).unwrap();
     assert!(!diagnostics.contains("private-marker"));
     assert_eq!(status.success(), success, "{diagnostics}");
-    serde_json::from_slice(&std::fs::read(out).unwrap())
-        .unwrap_or_else(|e| panic!("{verb}: {e}, {diagnostics}"))
+    std::fs::read(out).unwrap()
 }
 
 #[test]
@@ -159,4 +162,36 @@ fn imported_file_is_recallable_once_after_retry() {
     assert_eq!(page["items"].as_array().unwrap().len(), 1, "{page}");
     assert_eq!(page["items"][0]["content"], format!("Chunk 1/1\n{content}"));
     assert!(page["items"][0]["id"].as_str().unwrap().starts_with("src_"));
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "candidate build"]
+fn precompact_hook_imports_a_recallable_literal() {
+    let store = tempfile::tempdir().unwrap();
+    let mut command = Command::new("bash");
+    command
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../hooks/memory_precompact_hook.sh"
+        ))
+        .env_clear()
+        .current_dir(store.path())
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("SURREALDB_EMBEDDED", "true")
+        .env("SURREALDB_DATA_DIR", store.path().join("db"))
+        .env("SURREALDB_NAMESPACE", "local_cli")
+        .env("EMBEDDINGS_ENABLED", "false")
+        .env("NER_EXTRACTOR", "regex")
+        .env("MEMORY_MCP_SERVER_CMD", env!("CARGO_BIN_EXE_memory_mcp"))
+        .env("MEMORY_MCP_SERVER_CWD", store.path())
+        .env("MEMORY_HOOK_CONTENT", "Zephyr private-marker")
+        .env("MEMORY_HOOK_POLICY_TAGS", "")
+        .stdin(Stdio::null());
+    assert!(capture(&store, command, true).is_empty());
+    let page = invoke(&store, "recall", json!({"query":"Zephyr"}), false, true);
+    assert_eq!(page["items"].as_array().unwrap().len(), 1, "{page}");
+    let body = page["items"][0]["content"].as_str().unwrap();
+    assert!(body.starts_with("Hook event: precompact"));
+    assert!(body.ends_with("Zephyr private-marker"));
 }

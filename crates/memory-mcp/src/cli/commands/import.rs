@@ -23,6 +23,17 @@ const MAX_OPERATOR_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
 pub async fn run(service: &MemoryService, args: OperatorImportArgs) -> Result<(), MemoryError> {
     let (source_type, source_id, content, t_ref, policy_tags) = match args.operation {
+        OperatorImportOperation::Session {
+            source_type,
+            t_ref,
+            policy_tags,
+        } => {
+            let content = tokio::task::spawn_blocking(super::ingest::read_stdin_content)
+                .await
+                .map_err(|_| MemoryError::Transient("session input unavailable".into()))??;
+            let source_id = format!("session-{}", stable_transport_source_id(&content));
+            (source_type, source_id, content, t_ref, policy_tags)
+        }
         OperatorImportOperation::File {
             root,
             path,

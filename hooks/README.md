@@ -1,8 +1,8 @@
 # Hook scripts for memory capture
 
-These scripts persist lightweight session snapshots into `memory_mcp` by calling the existing `ingest` MCP tool over the server's stdio transport.
+These scripts persist lightweight session snapshots into `memory_mcp` through one local `memory_mcp import session` invocation. Keep both shell entry points alongside `memory_capture.py`.
 
-They are intentionally deterministic:
+Each capture uses the following inputs and constraints.
 
 - no external LLMs
 - no new MCP tools
@@ -25,7 +25,7 @@ If you simply:
 
 the scripts will work with these defaults:
 
-- start the MCP server with `cargo run --quiet --bin memory_mcp`
+- invoke the CLI with `cargo run --quiet --bin memory_mcp --`
 - run that command from the repository root
 - use the server's Active Namespace (default `main`)
 - store the entry as `source_type="session_summary"`
@@ -37,11 +37,11 @@ That means environment variables are mainly for **power users**: custom binary p
 
 ## What gets ingested
 
-Both scripts call `ingest` with:
+Both scripts call `import session` with the following defaults.
 
 - `source_type = "session_summary"` by default
 
-- deterministic `source_id` based on hook event + session id + content hash
+- the CLI derives `source_id` from the exact UTF-8 snapshot, including the event, capture time and supplied session fields. A new capture has a new timestamp.
 - default `policy_tags`:
   - stop: `hook:stop,session_summary`
   - precompact: `hook:precompact,session_summary,emergency_save`
@@ -68,7 +68,7 @@ These are the only variables most teams will ever need.
 | Variable | Default | Expected values | Purpose / when to use |
 | --- | --- | --- | --- |
 
-| `MEMORY_MCP_SERVER_CMD` | `cargo run --quiet --bin memory_mcp` | Any shell command that starts this MCP server, for example `cargo run --quiet --bin memory_mcp` or `./target/release/memory_mcp` | Use this when you want the hook to start a prebuilt binary, a wrapper script, or a differently located command instead of `cargo run`. |
+| `MEMORY_MCP_SERVER_CMD` | `cargo run --quiet --bin memory_mcp --` | CLI command prefix such as `./target/release/memory_mcp` | The hook splits quoted arguments without a shell and appends `import session` and metadata. Remove any `serve` suffix. Cargo prefixes require the final `--`. |
 | `MEMORY_MCP_SERVER_CWD` | repo root | Directory path | The working directory used when launching `MEMORY_MCP_SERVER_CMD`. Usually keep the default. Change it only if your command depends on relative paths, a nearby `Cargo.toml`, local data files, or `.env` resolution from another directory. |
 
 ### Power-user overrides
@@ -80,39 +80,19 @@ These knobs are useful for debugging, manual runs, CI, or special classification
 | `MEMORY_HOOK_CONTENT` | unset | Any non-empty text string | Forces the exact content that will be ingested. If set, it wins over transcript extraction and stdin fallback. Best for manual invocations, tests, CI jobs, or “save this exact summary” flows. |
 | `MEMORY_HOOK_MAX_TRANSCRIPT_LINES` | `80` | Positive integer such as `20`, `50`, `80`, `200` | Limits how many trailing lines are copied from `transcript_path` / `transcriptPath`. Lower values reduce noise and token volume; higher values preserve more context from long sessions. Only matters when the hook payload includes a transcript file path. |
 | `MEMORY_HOOK_VERBOSE` | unset | `1` to enable, otherwise leave unset | Prints a short success message to stdout after ingest. Useful for manual testing or CI logs. It does **not** change what gets stored. |
-| `MEMORY_HOOK_SOURCE_TYPE` | `session_summary` | Any non-empty semantic source label such as `session_summary`, `document`, `email`, `conversation` | Overrides the `source_type` sent to `ingest`. In this repository the value is just a semantic label, not an enum hardcoded by the hooks. For normal hook usage, keep `session_summary`. Change it only if you intentionally want these records classified differently. |
+| `MEMORY_HOOK_SOURCE_TYPE` | `session_summary` | Any non-empty semantic source label such as `session_summary`, `document`, `email`, `conversation` | Overrides the `source_type` sent to `import session`. In this repository the value is just a semantic label, not an enum hardcoded by the hooks. For normal hook usage, keep `session_summary`. Change it only if you intentionally want these records classified differently. |
 | `MEMORY_HOOK_POLICY_TAGS` | Event-specific defaults | Comma-separated tag list such as `hook:stop,session_summary` or `hook:precompact,session_summary,emergency_save,team:core` | Replaces the default policy tags with your own full list. Use this only if you have downstream filtering, compliance, or routing logic that depends on custom tags. |
 
 ### Server / database defaults
 
-If SurrealDB env vars are absent, both scripts fall back to local embedded defaults:
+Both scripts default to database `memory` in namespace `main`. Without
+`SURREALDB_URL` they default to embedded storage under
+`<server cwd>/data/surrealdb`. Exported settings take precedence.
 
-- `SURREALDB_DB_NAME=memory`
-- `SURREALDB_EMBEDDED=true`
-- `SURREALDB_NAMESPACE=main` (unless already set for the process)
-- `SURREALDB_USERNAME=root`
-- `SURREALDB_PASSWORD=root`
-- `SURREALDB_DATA_DIR=<repo>/data/surrealdb`
-- `RUST_LOG=error`
-
-You usually do **not** need to set these in the hook configuration either.
-
-They are normal server-level settings, not hook-level UX knobs. The hooks only provide these defaults so they can work out of the box on a local checkout.
-
-They are injected with `setdefault`, so an exported value always wins.
-
-### Script-internal variables
-
-Four names are exported by the scripts themselves and are **not** operator
-settings. Each script hard-exports them before running its Python body, so
-setting any of them in your editor or shell has no effect:
-
-| Variable | Set to |
-| --- | --- |
-| `MEMORY_HOOK_EVENT` | `stop` or `precompact`, depending on the script |
-| `MEMORY_HOOK_DEFAULT_POLICY_TAGS` | The event's fallback tag list |
-| `MEMORY_HOOK_REPO_ROOT` | The repository root, used as a fallback for `MEMORY_MCP_SERVER_CWD` |
-| `MEMORY_HOOK_INPUT_JSON` | The raw hook payload read from stdin |
+Default policy tags restrict access. Untagged agent reads cannot see these
+sessions. Set `MEMORY_HOOK_POLICY_TAGS` to an explicitly empty string only
+when the captured material may be shared with untagged readers in the
+active namespace. Source text stays on stdin and never selects a file or URL.
 
 ## One-time setup
 
@@ -324,7 +304,7 @@ MEMORY_HOOK_CONTENT="Implemented filesystem ingestion and validated fs-watch tes
 
 ## Internal lifecycle CLI subcommands
 
-In addition to the ordinary `ingest` path used by these hook scripts,
+In addition to the `import session` path used by these hook scripts,
 the server exposes two hidden CLI subcommands for selective lifecycle
 capture and recall with policy classification:
 
@@ -338,13 +318,13 @@ hook contract, including all environment variables, payload schemas, and
 editor-by-editor configuration examples, is documented inline in this
 README.
 
-The ordinary `ingest` path used by the scripts in this directory is
+The `import session` path used by the scripts in this directory is
 always available and works without lifecycle configuration.
 
 ## Notes
 
-- The scripts speak newline-delimited JSON-RPC over stdio and perform the minimal MCP handshake: `initialize` → `notifications/initialized` → `tools/call`.
-- They use `protocolVersion = "2025-06-18"`, which matches the protocol versions supported by the current `rmcp` dependency in this repository.
+- Each hook waits up to 15 seconds for a successful import receipt. A failure exits nonzero and leaves capture unconfirmed. Use a prebuilt binary to avoid compilation during the hook.
+- No separate extraction command or MCP handshake runs.
 - If you prefer a prebuilt binary, set `MEMORY_MCP_SERVER_CMD="./target/release/memory_mcp"` after `cargo build --release`.
 - `MEMORY_MCP_SERVER_CWD` is usually only relevant together with a custom `MEMORY_MCP_SERVER_CMD`; if you are using the scripts from this repository as-is, leave it alone.
 - `PreCompact` hooks are intentionally non-blocking in Claude Code; these scripts only persist state and exit `0` on success.
