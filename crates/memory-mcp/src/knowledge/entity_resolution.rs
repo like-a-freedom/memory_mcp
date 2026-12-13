@@ -11,7 +11,8 @@ use crate::knowledge::entity_service::EntityService;
 use crate::models::EntityCandidate;
 
 /// A source-attributed name assertion, independent of global entity merges.
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct IdentityAssertion {
     pub name: String,
     pub aliases: Vec<String>,

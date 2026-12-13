@@ -176,17 +176,11 @@ pub async fn authorize_scope(
         let Some(required) = required_scope(request) else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        let matches = |grant: &str| match required {
-            ScopeRequirement::Specific(required) => grant == required,
-            ScopeRequirement::AnyMemory => crate::http::principal::MEMORY_SCOPES.contains(&grant),
-        };
-        let permitted = match principal {
-            crate::http::principal::AuthenticatedPrincipal::Oidc { scope, .. } => {
-                scope.split_ascii_whitespace().any(matches)
-            }
-            crate::http::principal::AuthenticatedPrincipal::ApiKey { grants, .. } => {
-                grants.iter().any(|grant| matches(grant))
-            }
+        let permitted = match required {
+            ScopeRequirement::Specific(required) => principal.permits(required),
+            ScopeRequirement::AnyMemory => crate::http::principal::MEMORY_SCOPES
+                .iter()
+                .any(|grant| principal.permits(grant)),
         };
         if !permitted {
             if matches!(

@@ -98,6 +98,16 @@ impl AuthenticatedPrincipal {
         Ok(hex::encode(digest.finalize()))
     }
 
+    pub(crate) fn permits(&self, required: &str) -> bool {
+        match self {
+            #[cfg(feature = "control-plane")]
+            Self::Oidc { scope, .. } => scope
+                .split_ascii_whitespace()
+                .any(|grant| grant == required),
+            Self::ApiKey { grants, .. } => grants.iter().any(|grant| grant == required),
+        }
+    }
+
     pub fn account_id(&self) -> &str {
         match self {
             Self::ApiKey { account, .. } => &account.id,

@@ -155,12 +155,13 @@ pub async fn mcp_handler(
     // Only the tenant store is shared. Each dispatch binds a fresh credential.
     let tasks = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(
         runtime.task_store.clone(),
-        owner,
+        owner.clone(),
     );
     let request_handler = runtime
         .mcp_service
         .clone()
         .with_durable_tasks(Arc::new(tasks))
+        .with_memory_actor(owner)
         .with_subscription_authorization(principal, state.authenticator.clone())
         .with_subscription_limits(
             state.config.subscription_queue_capacity,

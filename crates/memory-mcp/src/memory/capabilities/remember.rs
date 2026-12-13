@@ -4,7 +4,8 @@ use crate::memory::episode_store::{AgentItemOutcome, ItemRejection};
 
 pub use crate::knowledge::entity_resolution::IdentityAssertion;
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RememberItem {
     pub content: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -143,7 +144,8 @@ impl From<&str> for RememberItem {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct RememberBatch {
     pub items: Vec<RememberItem>,
     pub idempotency_key: Option<String>,

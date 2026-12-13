@@ -33,7 +33,15 @@ fn too_large() -> MemoryError {
 fn public_item(item: Option<&RecalledObservation>) -> serde_json::Value {
     item.map_or_else(
         || serde_json::json!({"status":"unavailable"}),
-        |i| serde_json::json!(i),
+        |i| {
+            let mut item = serde_json::json!(i);
+            if let Some(fields) = item.as_object_mut() {
+                fields.remove("source_id");
+                fields.insert("id".into(), i.source_id.clone().into());
+                fields.retain(|_, v| !v.is_null());
+            }
+            item
+        },
     )
 }
 

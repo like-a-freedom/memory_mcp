@@ -24,12 +24,21 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
-| 11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 11 | 11.1–2 partial | Candidate stdio catalog and synchronous lifecycle verified. Transport matrix, schemas, edge cases and 11.3 remain open. |
+| 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 11.1–2 partial. The modern stdio catalog returned eight names in the
+  candidate before routing and the lifecycle had no tool payload. Both agent_wire
+  cases pass with test-fixtures and MEMORY_MCP_AGENT_CATALOG=candidate at compile time.
+  The lifecycle checks text fallback, mixed receipts, immediate addressed recall,
+  withdrawal replay and suppression. Scoped Clippy passed. Candidate-only trial
+  limits are 64 items and 256 KiB per source within the synchronous byte cap.
+  Qualification must measure these limits. No change to release catalog selection.
 
 - 2026-12-13, 12.2 partial. Both stdio_grants_ tests failed before router filtering
   (eight visible tools and an accepted write task under read-only configuration).

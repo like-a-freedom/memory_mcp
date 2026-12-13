@@ -40,6 +40,7 @@ use super::session;
 #[cfg(feature = "mcp-apps")]
 use crate::service::apps::session::SessionManager;
 
+mod agent;
 mod apps;
 #[cfg(all(test, feature = "streamable-http", feature = "test-fixtures"))]
 mod http_shutdown_tests;
@@ -131,6 +132,8 @@ pub struct MemoryMcp {
     /// accepted from MCP arguments and is absent for stdio.
     #[cfg(feature = "streamable-http")]
     tenant_id: Option<String>,
+    #[cfg(feature = "streamable-http")]
+    memory_actor: Option<String>,
     /// Durable plan loaded from the control Registry for this tenant. It is
     /// attached by the runtime builder and never comes from MCP arguments.
     #[cfg(feature = "streamable-http")]
@@ -186,6 +189,8 @@ impl MemoryMcp {
             #[cfg(feature = "streamable-http")]
             tenant_id: None,
             #[cfg(feature = "streamable-http")]
+            memory_actor: None,
+            #[cfg(feature = "streamable-http")]
             tenant_plan: None,
             #[cfg(feature = "streamable-http")]
             extraction_semaphore: None,
@@ -196,7 +201,11 @@ impl MemoryMcp {
             #[cfg(feature = "streamable-http")]
             task_sync_max_bytes: crate::http::config::DEFAULT_TASK_SYNC_MAX_BYTES,
             tasks: TaskManager::new(),
-            tool_router: Self::tool_router(),
+            tool_router: if Self::candidate() {
+                Self::agent_router()
+            } else {
+                Self::tool_router()
+            },
             modern_protocol_only: false,
         }
     }
@@ -326,6 +335,11 @@ impl MemoryMcp {
         shutdown: tokio_util::sync::CancellationToken,
         requested: Option<&rmcp::model::SubscriptionFilter>,
     ) -> Result<SubscriptionMcp, crate::error::MemoryError> {
+        if Self::candidate() {
+            return Err(crate::MemoryError::Validation(
+                "Subscriptions unavailable".into(),
+            ));
+        }
         let mut deps = SubscriptionStreamDeps::from_memory_mcp(self, shutdown);
         // rmcp removes resource subscriptions when Apps are disabled because
         // this profile does not advertise resource update notifications.
@@ -742,7 +756,9 @@ async fn extract_response(
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for MemoryMcp {
     fn get_info(&self) -> ServerConfig {
-        let mut info = if self.modern_protocol_only {
+        let mut info = if Self::candidate() {
+            ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+        } else if self.modern_protocol_only {
             self.build_http_server_config()
         } else {
             Self::build_server_config()
@@ -929,6 +945,9 @@ impl ServerHandler for MemoryMcp {
         request: GetTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetTaskResult, ErrorData> {
+        if Self::candidate() {
+            return Err(ErrorData::invalid_request("Operation unavailable", None));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Durable overlay: try TaskStore first, fall back to in-memory.
@@ -1010,6 +1029,9 @@ impl ServerHandler for MemoryMcp {
         request: UpdateTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
+        if Self::candidate() {
+            return Err(ErrorData::invalid_request("Operation unavailable", None));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Durable extract tasks do not issue input requests. Ignore
@@ -1041,6 +1063,9 @@ impl ServerHandler for MemoryMcp {
         request: CancelTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
+        if Self::candidate() {
+            return Err(ErrorData::invalid_request("Operation unavailable", None));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Durable overlay: delegate to TaskStore::set_cancellation_intent.
@@ -1075,6 +1100,9 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
+        if Self::candidate() {
+            return Ok(ListResourcesResult::with_all_items(vec![]));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 if request.and_then(|p| p.cursor).is_some() {
@@ -1101,6 +1129,9 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        if Self::candidate() {
+            return Ok(ListResourceTemplatesResult::with_all_items(vec![]));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 if request.and_then(|p| p.cursor).is_some() {
@@ -1123,6 +1154,9 @@ impl ServerHandler for MemoryMcp {
         request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
+        if Self::candidate() {
+            return Err(ErrorData::invalid_request("Operation unavailable", None));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 if let Some(content) = super::skills::read(&request.uri) {
@@ -1138,6 +1172,9 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<rmcp::model::ListSkillsResult, ErrorData> {
+        if Self::candidate() {
+            return Ok(rmcp::model::ListSkillsResult::with_all_items(vec![]));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 if request.and_then(|p| p.cursor).is_some() {
@@ -1155,6 +1192,9 @@ impl ServerHandler for MemoryMcp {
         request: rmcp::model::GetSkillRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<rmcp::model::GetSkillResult, ErrorData> {
+        if Self::candidate() {
+            return Err(ErrorData::invalid_request("Operation unavailable", None));
+        }
         request_execution::RequestExecution::from_context(&context)
             .run(async { super::skills::get(&request.uri) })
             .await
@@ -1164,6 +1204,9 @@ impl ServerHandler for MemoryMcp {
         &self,
         requested: &rmcp::model::SubscriptionFilter,
     ) -> Option<rmcp::model::SubscriptionFilter> {
+        if Self::candidate() {
+            return None;
+        }
         #[cfg(feature = "streamable-http")]
         if self.subscription_store.is_some() {
             return accepted_subscription_filter(true, self.tenant_id.as_deref(), requested);
@@ -1176,6 +1219,9 @@ impl ServerHandler for MemoryMcp {
         &self,
         context: rmcp::service::SubscriptionContext,
     ) -> Result<(), rmcp::ErrorData> {
+        if Self::candidate() {
+            return Err(ErrorData::invalid_request("Operation unavailable", None));
+        }
         #[cfg(feature = "streamable-http")]
         if self.subscription_store.is_some() {
             let deps = SubscriptionStreamDeps::from_memory_mcp(
