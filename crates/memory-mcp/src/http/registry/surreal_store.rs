@@ -1360,6 +1360,7 @@ impl SurrealRegistryStore {
                 &[],
             ),
             ("api_key_grant_upgrade", &["completed_at"], &[]),
+            ("api_key_authority", &["revision"], &[]),
             ("oidc_auth_time_upgrade", &["completed_at"], &[]),
             (
                 "external_identity",
@@ -2811,7 +2812,7 @@ impl ApiKeyStore for SurrealRegistryStore {
         let status = serde_json::to_value(key.status)
             .map_err(|error| MemoryError::Storage(format!("encode key status: {error}")))?;
         let sql = format!(
-            "BEGIN TRANSACTION; LET $active = SELECT count() AS count FROM api_key WHERE account_id = $account_id AND status = 'active' AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL; IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }}; CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version, grants = $grants; COMMIT TRANSACTION;"
+            "BEGIN TRANSACTION; UPSERT type::record('api_key_authority', $account_id) SET revision = (revision ?? 0) + 1; LET $active = SELECT count() AS count FROM api_key WHERE account_id = $account_id AND status = 'active' AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL; IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }}; CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version, grants = $grants; COMMIT TRANSACTION;"
         );
         self.handle()
             .query_json(

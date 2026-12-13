@@ -508,7 +508,11 @@ scope without granting read access. API-key grants are now persisted, read afres
 and checked by HTTP middleware. The control migration backfills eligible legacy keys with read and
 write only and uses a transactional marker to prevent replay from granting later malformed keys.
 Long-lived API-key principals also retain a redacted verifier binding, so a credential rotation
-invalidates an existing principal even when its grants do not change.
+invalidates an existing principal even when its grants do not change. Both HTTP key-issuance
+paths now update a shared per-account authority record in their issuance transaction. A real
+embedded SurrealDB test confirms that a stale transaction modifying the same record conflicts;
+a different account remains independent. This fence does not yet implement account policy or
+prove policy downgrade and issuance together; those requirements remain open below.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
 creates read/write keys; explicit owner-authorized retract issuance and its account policy are not
 implemented. This does not enable the candidate interface: task ownership and authorization

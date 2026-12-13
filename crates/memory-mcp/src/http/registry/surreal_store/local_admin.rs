@@ -1613,6 +1613,7 @@ impl LocalAdminStore for SurrealRegistryStore {
             LET $op = (SELECT request_fingerprint, result_resource_id FROM local_admin_operation WHERE admin_id = $admin_id AND operation_kind = 'key_issue' AND idempotency_id = $operation_id LIMIT 1);
             IF array::len($op) > 0 AND $op[0].request_fingerprint != $fingerprint { THROW 'idempotency_conflict'; };
             IF array::len($op) = 0 {
+                UPSERT type::record('api_key_authority', $account_id) SET revision = (revision ?? 0) + 1;
                 LET $account = (SELECT tenant_id, status FROM account WHERE id = type::record('account', $account_id) LIMIT 1);
                 IF array::len($account) = 0 { THROW 'state_conflict'; };
                 IF $account[0].status != 'active' { THROW 'state_conflict'; };
