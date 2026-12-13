@@ -287,8 +287,10 @@ restart recovery and production wiring are still open. Migration 058 creates an 
 for existing stores; the release must not claim historical sources are addressable until their
 mapping and reconciliation are implemented and verified.
 Migration 059 now permits a missing observation time and retains existing timestamps in
-the upgrade fixture. This storage-only step must not be exposed until parsing, extraction,
-current retrieval, temporal filtering and uncertainty reporting handle unknown times.
+the upgrade fixture. Episode parsing preserves the unknown value and bounded legacy windows
+do not report it as a match. Legacy extraction currently refuses it before writing derived
+data. The new interface must not be exposed until current retrieval, enrichment, temporal
+filtering and uncertainty reporting handle unknown times end to end.
 
 - [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text

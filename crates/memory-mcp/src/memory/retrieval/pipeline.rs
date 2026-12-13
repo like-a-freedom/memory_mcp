@@ -348,10 +348,7 @@ async fn historical_episode_fallback(
     let query_terms = query.map_or_default(crate::shared::search::search_query_terms);
     episodes.retain(|episode| {
         super::admission::candidate_matches_explicit_query_subject(&request.query, &episode.content)
-            && request
-                .window_start
-                .is_none_or(|start| episode.t_ref >= start)
-            && request.window_end.is_none_or(|end| episode.t_ref <= end)
+            && episode.within_legacy_observation_window(request.window_start, request.window_end)
     });
     let episodes = super::lexical::rank_episodes_by_query(
         episodes,
@@ -1087,10 +1084,8 @@ async fn append_source_answers(
                 !super::admission::source_episode_has_hard_query_conflict(
                     &query_evidence,
                     &episode.content,
-                ) && !params
-                    .window_start
-                    .is_some_and(|start| episode.t_ref < start)
-                    && !params.window_end.is_some_and(|end| episode.t_ref > end)
+                ) && episode
+                    .within_legacy_observation_window(params.window_start, params.window_end)
                     && !items
                         .iter()
                         .any(|item| item.source_episode == episode.episode_id)
@@ -1122,11 +1117,7 @@ async fn append_source_answers(
             ) {
                 continue;
             }
-            if params
-                .window_start
-                .is_some_and(|start| episode.t_ref < start)
-                || params.window_end.is_some_and(|end| episode.t_ref > end)
-            {
+            if !episode.within_legacy_observation_window(params.window_start, params.window_end) {
                 continue;
             }
             if items

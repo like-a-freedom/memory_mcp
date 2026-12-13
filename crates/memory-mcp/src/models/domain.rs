@@ -58,7 +58,7 @@ pub struct Episode {
     pub source_type: String,
     pub source_id: String,
     pub content: String,
-    pub t_ref: DateTime<Utc>,
+    pub t_ref: Option<DateTime<Utc>>,
     pub t_ingested: DateTime<Utc>,
     pub scope: String,
     pub visibility_scope: String,
@@ -73,7 +73,33 @@ pub struct Episode {
     pub source_context: Option<SourceContext>,
 }
 
-impl Episode {}
+impl Episode {
+    /// Require a known observation time for legacy projections that cannot
+    /// represent an unknown validity boundary.
+    pub(crate) fn known_observation_time(
+        &self,
+    ) -> Result<DateTime<Utc>, crate::error::MemoryError> {
+        self.t_ref.ok_or_else(|| {
+            crate::error::MemoryError::Validation(
+                "observation time is unknown; dated projection is unavailable".into(),
+            )
+        })
+    }
+
+    /// Legacy windows use inclusive ends; unknown times cannot establish membership.
+    pub(crate) fn within_legacy_observation_window(
+        &self,
+        start: Option<DateTime<Utc>>,
+        end: Option<DateTime<Utc>>,
+    ) -> bool {
+        if start.is_none() && end.is_none() {
+            return true;
+        }
+        self.t_ref.is_some_and(|time| {
+            start.is_none_or(|bound| time >= bound) && end.is_none_or(|bound| time <= bound)
+        })
+    }
+}
 
 /// An entity represents a canonical named thing.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

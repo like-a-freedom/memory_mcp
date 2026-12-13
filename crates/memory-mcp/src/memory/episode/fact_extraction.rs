@@ -94,7 +94,7 @@ pub(super) async fn add_extracted_fact(
             content,
             quote,
             &episode.episode_id,
-            episode.t_ref,
+            episode.known_observation_time()?,
             0.7,
             entity_links.to_vec(),
             episode.policy_tags.clone(),
@@ -448,7 +448,7 @@ async fn store_mentioned_in(
             strength: 1.0,
             confidence: 0.9,
             provenance: crate::models::Provenance::agent_observation(episode_id),
-            t_valid: episode.t_ref,
+            t_valid: episode.known_observation_time()?,
             t_ingested,
             t_invalid: None,
             t_invalid_ingested: None,
@@ -484,7 +484,7 @@ async fn store_involved_in(
                 strength: 0.8,
                 confidence: 0.85,
                 provenance: crate::models::Provenance::agent_observation(episode_id),
-                t_valid: episode.t_ref,
+                t_valid: episode.known_observation_time()?,
                 t_ingested,
                 t_invalid: None,
                 t_invalid_ingested: None,
@@ -522,6 +522,10 @@ pub async fn extract_from_episode(
 
     let episode = episode_from_record(&record)
         .ok_or_else(|| MemoryError::NotFound("episode_id not found".into()))?;
+
+    // The existing fact and edge models require a validity time. Refuse before
+    // entity extraction can persist anything, rather than inventing a date.
+    episode.known_observation_time()?;
 
     crate::knowledge::api::validate_entity_extraction_input(
         service.entity_extractor.as_ref(),
@@ -750,7 +754,7 @@ mod tests {
             source_type: "requirement".to_string(),
             source_id: "summary-1".to_string(),
             content: "July 2025 planning summary: platform integrations ready, stakeholder approvals pending, response workflow scoped.".to_string(),
-            t_ref: Utc::now(),
+            t_ref: Some(Utc::now()),
             t_ingested: Utc::now(),
             scope: "org".to_string(),
             visibility_scope: String::new(),
@@ -792,7 +796,7 @@ mod tests {
             source_type: "requirement".to_string(),
             source_id: "summary-1".to_string(),
             content: "July 2025 planning summary: platform integrations ready.".to_string(),
-            t_ref: Utc::now(),
+            t_ref: Some(Utc::now()),
             t_ingested: Utc::now(),
             scope: "org".to_string(),
             visibility_scope: String::new(),

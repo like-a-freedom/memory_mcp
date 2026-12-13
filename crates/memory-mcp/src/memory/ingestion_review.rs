@@ -92,7 +92,7 @@ pub async fn prepare_ingestion_review(
         source_episode: episode.episode_id.clone(),
         entity_links: Vec::new(),
         confidence: 0.8,
-        t_valid: episode.t_ref,
+        t_valid: episode.known_observation_time()?,
         reason: None,
     };
     let items = vec![item];

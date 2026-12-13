@@ -43,9 +43,13 @@ the exact historical view.
 
 Migration 059 widens `t_ref` to `option<datetime>` without rewriting existing values. A
 real-store test covers a missing time and an upgrade from the prior required type. This is
-only a storage encoding: existing episode parsing, search ordering, extraction and historical
-queries still assume a known time. They must be redesigned and verified before the new
-writer is reachable from an agent or this change is released. Transaction time must not be
+only a storage encoding. The episode model and parser now retain the optional time;
+bounded legacy windows do not claim that undated episodes match. The legacy extraction
+path refuses an undated source before producing entities or dated facts because the fact
+and edge schemas still require a validity time. This is a temporary conservative boundary,
+not the final enrichment design. Current lexical database selection, historical coverage
+and the new recall path still require implementation and verification before the new writer
+is reachable from an agent or this change is released. Transaction time must not be
 substituted for observation time, and unknown historical values must not be invented.
 
 ## SurrealDB reference

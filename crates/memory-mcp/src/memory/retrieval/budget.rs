@@ -893,14 +893,10 @@ pub(super) async fn collect_episode_fallback_items(
             super::admission::episode_candidate_is_rerankable_at_reference_time(
                 query_evidence,
                 content,
-                Some(episode.t_ref),
+                episode.t_ref,
             )
         } else {
-            episode_candidate_is_admitted_at_reference_time(
-                query_evidence,
-                content,
-                Some(episode.t_ref),
-            )
+            episode_candidate_is_admitted_at_reference_time(query_evidence, content, episode.t_ref)
         }
     });
 

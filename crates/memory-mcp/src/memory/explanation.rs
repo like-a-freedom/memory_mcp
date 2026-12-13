@@ -461,7 +461,7 @@ impl ExplanationService {
                 },
                 quote: resolved_item.item.quote,
                 source_episode: resolved_item.item.source_episode,
-                t_ref: Some(episode.t_ref),
+                t_ref: episode.t_ref,
                 t_ingested: Some(episode.t_ingested),
                 provenance: explain_provenance,
                 citation_context: Some(episode.content.clone()),
@@ -697,7 +697,7 @@ impl ExplanationService {
         sources.push(ProvenanceSource {
             episode_id: primary_episode.episode_id.clone(),
             episode_content: primary_episode.content.clone(),
-            episode_t_ref: normalize_dt(primary_episode.t_ref),
+            episode_t_ref: primary_episode.t_ref.map(normalize_dt),
             relationship: "direct".to_string(),
             entity_path: None,
         });
@@ -721,7 +721,7 @@ impl ExplanationService {
                 sources.push(ProvenanceSource {
                     episode_id: ep.episode_id.clone(),
                     episode_content: ep.content.clone(),
-                    episode_t_ref: normalize_dt(ep.t_ref),
+                    episode_t_ref: ep.t_ref.map(normalize_dt),
                     relationship: "linked".to_string(),
                     entity_path: Some(format!("{} -> {}", primary_episode.episode_id, entity_id)),
                 });

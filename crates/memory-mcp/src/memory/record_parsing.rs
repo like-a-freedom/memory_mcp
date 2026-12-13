@@ -26,7 +26,10 @@ pub fn episode_from_record(record: &serde_json::Map<String, Value>) -> Option<Ep
         source_type: json_string(record.get("source_type")?)?.to_string(),
         source_id: json_string(record.get("source_id")?)?.to_string(),
         content: json_string(record.get("content")?)?.to_string(),
-        t_ref: parse_iso(json_string(record.get("t_ref")?)?)?,
+        t_ref: match record.get("t_ref") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(parse_iso(json_string(value)?)?),
+        },
         t_ingested: parse_iso(json_string(record.get("t_ingested")?)?)?,
         // Legacy partition fields are optional in the scope-free schema. They
         // remain readable for old records but are never used for routing.
@@ -84,6 +87,21 @@ mod tests {
         assert_eq!(episode.scope, "org");
         assert_eq!(episode.visibility_scope, "org");
         assert_eq!(episode.policy_tags, vec!["tag1", "tag2"]);
+    }
+
+    #[test]
+    fn episode_without_observation_time_remains_readable_without_inventing_one() {
+        let record = json!({
+            "episode_id": "episode:unknown-time",
+            "source_type": "observation",
+            "source_id": "unknown-time",
+            "content": "original source",
+            "t_ingested": "2026-10-14T10:00:00Z"
+        });
+        let episode = episode_from_record(record.as_object().expect("object record"))
+            .expect("an undated episode is still readable");
+        assert_eq!(episode.content, "original source");
+        assert_eq!(episode.t_ref, None);
     }
 
     #[test]

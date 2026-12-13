@@ -141,7 +141,8 @@ pub struct ProvenanceSource {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub episode_content: String,
     /// Source episode timestamp.
-    pub episode_t_ref: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub episode_t_ref: Option<String>,
     /// Relationship to fact: "direct" (created fact) or "linked" (via entity).
     pub relationship: String,
     /// Entity link path (if relationship is "linked").

@@ -74,8 +74,10 @@ where
                 "source_type": episode.source_type,
                 "source_id": episode.source_id,
                 "episode_fallback": true,
-                "reference_time": episode.t_ref,
             });
+            if let Some(time) = episode.t_ref {
+                provenance["reference_time"] = json!(time);
+            }
             if let Some(source_context) = &episode.source_context {
                 provenance["source_context"] = json!({
                     "group": source_context.group,
@@ -181,8 +183,10 @@ fn episode_fallback_confidence(
         (lexical_score / query_terms.len() as f64).clamp(0.0, 1.0)
     };
 
-    let age_days = (cutoff - episode.t_ref).num_seconds().abs() as f64 / 86_400.0;
-    let recency_factor = (1.0 / (1.0 + age_days / 180.0)).clamp(0.0, 1.0);
+    let recency_factor = episode.t_ref.map_or(0.0, |time| {
+        let age_days = (cutoff - time).num_seconds().abs() as f64 / 86_400.0;
+        (1.0 / (1.0 + age_days / 180.0)).clamp(0.0, 1.0)
+    });
 
     let confidence = if query_terms.is_empty() {
         0.25 + (0.25 * recency_factor)
@@ -202,11 +206,7 @@ fn apply_episode_time_window(
         return;
     }
 
-    episodes.retain(|episode| {
-        let after_start = window_start.is_none_or(|start| episode.t_ref >= start);
-        let before_end = window_end.is_none_or(|end| episode.t_ref <= end);
-        after_start && before_end
-    });
+    episodes.retain(|episode| episode.within_legacy_observation_window(window_start, window_end));
 }
 
 pub(crate) async fn build_facets_view(
@@ -230,7 +230,7 @@ pub(crate) async fn build_facets_view(
         let Some(episode) = crate::memory::record_parsing::episode_from_record(map) else {
             continue;
         };
-        if episode.t_ref > cutoff
+        if episode.t_ref.is_none_or(|time| time > cutoff)
             || episode.t_ingested > cutoff
             || !episode_record_allowed(&record, access)
         {
@@ -471,6 +471,57 @@ mod tests {
         "fallback".to_string()
     }
 
+    fn undated_source(cutoff: DateTime<Utc>) -> Episode {
+        Episode {
+            episode_id: "episode:undated".into(),
+            source_type: "observation".into(),
+            source_id: "undated".into(),
+            content: "An observation without a declared date".into(),
+            t_ref: None,
+            t_ingested: cutoff,
+            scope: String::new(),
+            visibility_scope: String::new(),
+            policy_tags: Vec::new(),
+            source_lineage: None,
+            source_context: None,
+        }
+    }
+
+    #[test]
+    fn undated_source_is_included_in_unbounded_fallback_without_a_reference_time() {
+        let cutoff = Utc.with_ymd_and_hms(2026, 4, 13, 12, 0, 0).unwrap();
+        let items = build_episode_fallback_items(EpisodeFallbackParams {
+            episodes: vec![undated_source(cutoff)],
+            query_opt: Some("observation"),
+            semantic_available: false,
+            cutoff,
+            window_start: None,
+            window_end: None,
+            timeline_mode: false,
+            budget: 5,
+            fallback_rationale_fn: fallback_rationale,
+        });
+        assert_eq!(items.len(), 1);
+        assert!(items[0].provenance.get("reference_time").is_none());
+    }
+
+    #[test]
+    fn undated_source_is_not_presented_as_matching_a_bounded_window() {
+        let cutoff = Utc.with_ymd_and_hms(2026, 4, 13, 12, 0, 0).unwrap();
+        let items = build_episode_fallback_items(EpisodeFallbackParams {
+            episodes: vec![undated_source(cutoff)],
+            query_opt: Some("observation"),
+            semantic_available: false,
+            cutoff,
+            window_start: Some(cutoff),
+            window_end: None,
+            timeline_mode: false,
+            budget: 5,
+            fallback_rationale_fn: fallback_rationale,
+        });
+        assert!(items.is_empty());
+    }
+
     #[test]
     fn build_episode_fallback_items_preserves_input_order_for_query_mode() {
         let cutoff = Utc.with_ymd_and_hms(2026, 4, 13, 12, 0, 0).unwrap();
@@ -482,7 +533,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "fallback-exact".to_string(),
                     content: "Platform planning notes July 2025: release scope, integrations, and response workflow updates.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 14, 10, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 14, 10, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -495,7 +546,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "fallback-generic".to_string(),
                     content: "Platform notes July 2025 with rollout reminders.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 15, 10, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 15, 10, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -529,7 +580,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "duplicate-source".to_string(),
                     content: "Release checklist summary with archive review notes.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 14, 10, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 14, 10, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -543,7 +594,7 @@ mod tests {
                     source_id: "duplicate-source".to_string(),
                     content: "Release checklist summary with revised archive review notes."
                         .to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 14, 11, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 14, 11, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -556,7 +607,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "content-a".to_string(),
                     content: "Shared duplicate summary body for archive review.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 15, 10, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 15, 10, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -569,7 +620,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "content-b".to_string(),
                     content: "Shared duplicate summary body for archive review.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 15, 11, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 15, 11, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -603,7 +654,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "strong-match".to_string(),
                     content: "Release checklist and archive review planning notes.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 14, 10, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 14, 10, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),
@@ -616,7 +667,7 @@ mod tests {
                     source_type: "meeting".to_string(),
                     source_id: "weak-match".to_string(),
                     content: "Planning notes with one checklist mention.".to_string(),
-                    t_ref: Utc.with_ymd_and_hms(2025, 7, 10, 10, 0, 0).unwrap(),
+                    t_ref: Some(Utc.with_ymd_and_hms(2025, 7, 10, 10, 0, 0).unwrap()),
                     t_ingested: cutoff,
                     scope: "org".to_string(),
                     visibility_scope: String::new(),

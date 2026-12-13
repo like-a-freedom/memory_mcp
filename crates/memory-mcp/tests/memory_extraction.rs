@@ -18,6 +18,45 @@ use memory_mcp::memory::api::{
 use memory_mcp::models::ExtractResult;
 use serde_json::Value;
 
+#[tokio::test]
+async fn undated_source_does_not_create_dated_facts_or_entities() {
+    let (service, db) = common::make_service_with_client().await;
+    let store = memory_mcp::storage::EpisodeStoreClient::new(db.clone(), "org");
+    store
+        .create_agent_observation(
+            "episode:undated-extract",
+            "src_undated_extract",
+            serde_json::json!({
+                "episode_id": "episode:undated-extract", "source_type": "observation",
+                "source_id": "undated-extract", "content": "Alice works for Example Corp.",
+                "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("store original source");
+    let error =
+        ExtractCapability::extract_from_service(&service, "episode:undated-extract", None, None)
+            .await
+            .expect_err("dated projection must not invent a validity time");
+    assert!(error.to_string().contains("observation time is unknown"));
+    let entities = db
+        .query("SELECT * FROM entity", None, "org")
+        .await
+        .expect("read entities");
+    let facts = db
+        .query("SELECT * FROM fact", None, "org")
+        .await
+        .expect("read facts");
+    assert_eq!(entities, serde_json::json!([]));
+    assert_eq!(facts, serde_json::json!([]));
+    assert!(
+        db.select_one("episode:undated-extract", "org")
+            .await
+            .expect("read source")
+            .is_some()
+    );
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ExtractionCall {
     episode_id: String,
