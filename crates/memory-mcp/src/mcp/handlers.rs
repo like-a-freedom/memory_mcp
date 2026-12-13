@@ -757,7 +757,12 @@ async fn extract_response(
 impl ServerHandler for MemoryMcp {
     fn get_info(&self) -> ServerConfig {
         let mut info = if Self::candidate() {
-            ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            let builder = ServerCapabilities::builder().enable_tools();
+            ServerConfig::new(if self.local_remember_tasks() {
+                builder.enable_tasks().build()
+            } else {
+                builder.build()
+            })
         } else if self.modern_protocol_only {
             self.build_http_server_config()
         } else {
@@ -822,6 +827,11 @@ impl ServerHandler for MemoryMcp {
                     && context
                         .client_capabilities()
                         .is_some_and(|caps| caps.supports_tasks());
+
+                if request.name == "remember" && client_supports_tasks && self.local_remember_tasks() {
+                    let arguments = serde_json::Value::Object(request.arguments.unwrap_or_default());
+                    return self.negotiated_remember(arguments).await;
+                }
 
                 #[cfg(feature = "streamable-http")]
                 if request.name == "extract" && !client_supports_tasks {
@@ -945,7 +955,7 @@ impl ServerHandler for MemoryMcp {
         request: GetTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetTaskResult, ErrorData> {
-        if Self::candidate() {
+        if Self::candidate() && !self.local_remember_tasks() {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }
         request_execution::RequestExecution::from_context(&context)
@@ -1029,7 +1039,7 @@ impl ServerHandler for MemoryMcp {
         request: UpdateTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        if Self::candidate() {
+        if Self::candidate() && !self.local_remember_tasks() {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }
         request_execution::RequestExecution::from_context(&context)
@@ -1063,7 +1073,7 @@ impl ServerHandler for MemoryMcp {
         request: CancelTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        if Self::candidate() {
+        if Self::candidate() && !self.local_remember_tasks() {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }
         request_execution::RequestExecution::from_context(&context)

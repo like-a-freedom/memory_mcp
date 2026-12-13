@@ -182,8 +182,9 @@ impl BatchPosition for Position {
 pub(crate) fn parse_remember(
     raw: Value,
     limit: usize,
-) -> Result<SubmittedBatch<Position>, (&'static str, &'static str)> {
-    if raw.to_string().len() > limit {
+) -> Result<(SubmittedBatch<Position>, usize), (&'static str, &'static str)> {
+    let bytes = raw.to_string().len();
+    if bytes > limit {
         return Err(("items", "Reduce the request size."));
     }
     if raw.get("idempotency_key").is_some_and(|v| {
@@ -213,10 +214,13 @@ pub(crate) fn parse_remember(
             "Supply 1 to 64 observations of at most 256 KiB of content each.",
         ));
     }
-    Ok(SubmittedBatch {
-        items: batch.items.into_iter().map(Position::decode).collect(),
-        idempotency_key: batch.idempotency_key,
-    })
+    Ok((
+        SubmittedBatch {
+            items: batch.items.into_iter().map(Position::decode).collect(),
+            idempotency_key: batch.idempotency_key,
+        },
+        bytes,
+    ))
 }
 
 /// Parameters for the `ingest` tool.

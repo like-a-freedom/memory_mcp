@@ -319,3 +319,51 @@ async fn candidate_discovery_refuses_resource_subscription() {
     assert_eq!(reply["error"]["code"], -32602, "{reply}");
     assert_eq!(reply["error"]["message"], "subscription is not authorized");
 }
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_local_task_converges_with_synchronous_keyed_write() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let service = common::make_service().await;
+    let mcp = MemoryMcp::new(service.clone()).with_task_sync_max_bytes(80);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let args = json!({"items":[{"content":"Atlas uses PostgreSQL in production."},{"content":" "}],"idempotency_key":"probe"});
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+        "io.modelcontextprotocol/clientInfo":{"name":"task","version":"1"},
+        "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+    });
+    let started = exchange(
+        &mut io,
+        "tools/call",
+        json!({"name":"remember","arguments":args,"_meta":meta}),
+    )
+    .await;
+    let task = started["result"]["taskId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{started}"));
+    let result = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        loop {
+            let reply = exchange(&mut io, "tasks/get", json!({"taskId":task,"_meta":meta})).await;
+            match reply["result"]["status"].as_str() {
+                Some("completed") => break reply["result"]["result"]["structuredContent"].clone(),
+                Some("working") => tokio::task::yield_now().await,
+                _ => panic!("{reply}"),
+            }
+        }
+    })
+    .await
+    .expect("task deadline");
+    assert_eq!(result["results"][0]["status"], "stored", "{result}");
+    assert_eq!(result["results"][1]["status"], "rejected");
+    worker.abort();
+    let mcp = MemoryMcp::new(service);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    assert_eq!(call(&mut io, "remember", args).await, result);
+    worker.abort();
+}

@@ -2375,3 +2375,78 @@ async fn source_worker_cannot_commit_across_an_ancestor_withdrawal() {
     assert_eq!(result, json!([{"unpublished":true}]));
     assert_eq!(db.query("SELECT VALUE withdrawal_reason FROM agent_source_identity WHERE public_id='src_parent'",None,"tenant").await.expect("withdrawn"),json!(["withdraw upstream"]));
 }
+
+struct InterruptedTask {
+    task: &'static str,
+    remaining: std::sync::atomic::AtomicUsize,
+}
+#[async_trait::async_trait]
+impl memory_mcp::memory::api::RememberAuthority for InterruptedTask {
+    fn owner(&self) -> &str {
+        "owner"
+    }
+    fn task_id(&self) -> Option<&str> {
+        Some(self.task)
+    }
+    fn cancellation_requested(&self) -> bool {
+        self.remaining
+            .try_update(
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+                |n| n.checked_sub(1),
+            )
+            .is_err()
+    }
+    async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn cancelled_task_replay_recovers_only_committed_positions() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::{Stored, Unfinished};
+    let db = request_database().await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let batch = RememberBatch {
+        items: vec!["first".into(), "second".into()],
+        idempotency_key: None,
+    };
+    let task = InterruptedTask {
+        task: "operation-A",
+        remaining: 1.into(),
+    };
+    let first = remember_batch(&service, &task, &batch)
+        .await
+        .expect("partial");
+    assert!(matches!(first.as_slice(), [Stored(_), Unfinished]));
+    let replay = remember_batch(&service, &task, &batch)
+        .await
+        .expect("recover");
+    assert_eq!(replay, first);
+    assert_eq!(
+        db.query(
+            "SELECT VALUE item_index FROM agent_request_item",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("ledger"),
+        json!([0])
+    );
+    let independent = InterruptedTask {
+        task: "operation-B",
+        remaining: 2.into(),
+    };
+    let next = remember_batch(&service, &independent, &batch)
+        .await
+        .expect("independent");
+    assert_ne!(next[0], first[0]);
+}

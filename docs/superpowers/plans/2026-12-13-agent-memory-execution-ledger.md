@@ -24,13 +24,20 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
-| 11 | 11.2 complete, 11.1 partial | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Remaining wire errors, framing and 11.3 task behavior still open. |
+| 11 | 11.2 complete, 11.1 and 11.3 partial | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Remaining wire errors, framing and 11.3 task behavior still open. |
 | 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 05.2 and 11.3 partial. candidate_local_task_converges_with_synchronous_keyed_write
+  failed on oversize admission, then returned the same stored and rejected receipts
+  through Tasks and sync. cancelled_task_replay_recovers_only_committed_positions
+  first lost the stored position, now returns stored and unfinished. Reference
+  revocation regression and scoped Clippy passed. Task IDs isolate independent
+  unkeyed calls. HTTP leasing, recovery and grant checks remain open.
 
 - 2026-12-13, 11.1 partial. handle_refusal and candidate_malformed_item both failed
   on missing error fields, then passed with cursor, snapshot and idempotency_key

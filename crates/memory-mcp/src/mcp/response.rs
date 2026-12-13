@@ -143,6 +143,9 @@ impl<T: serde::Serialize> Receipts<T> {
 #[derive(serde::Serialize, schemars::JsonSchema)]
 #[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
 pub(super) enum WriteReceipt {
+    Unfinished {
+        index: usize,
+    },
     Stored {
         index: usize,
         id: String,
@@ -161,6 +164,7 @@ impl WriteReceipt {
     ) -> Self {
         use crate::memory::episode_store::AgentItemOutcome;
         match outcome {
+            AgentItemOutcome::Unfinished => Self::Unfinished { index },
             AgentItemOutcome::Stored(id) => Self::Stored {
                 index,
                 id,

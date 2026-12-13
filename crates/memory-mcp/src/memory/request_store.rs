@@ -51,6 +51,15 @@ impl RequestStoreClient {
         self.reserve(owner, &key, payload).await
     }
 
+    pub(super) async fn reserve_task(
+        &self,
+        owner: &str,
+        task: &str,
+        payload: &Value,
+    ) -> Result<String, MemoryError> {
+        self.reserve(owner, &format!("task:{task}"), payload).await
+    }
+
     async fn reserve(
         &self,
         owner: &str,

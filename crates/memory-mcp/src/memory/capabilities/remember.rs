@@ -184,6 +184,13 @@ impl BatchPosition for RememberItem {
 #[async_trait::async_trait]
 pub trait RememberAuthority: Send + Sync {
     fn owner(&self) -> &str;
+    /// Only the execution host can assign an operation ID and signal cancellation.
+    fn task_id(&self) -> Option<&str> {
+        None
+    }
+    fn cancellation_requested(&self) -> bool {
+        false
+    }
     /// Optional stable integration context for attributing name assertions.
     /// This is server metadata and never grants access or selects storage.
     fn project_context(&self) -> Option<&str> {

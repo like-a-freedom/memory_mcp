@@ -117,6 +117,8 @@ pub struct ItemRejection {
 /// The immutable result of one reserved request position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentItemOutcome {
+    /// This position was never started and has no terminal receipt.
+    Unfinished,
     Stored(String),
     StoredWithWarning {
         source_id: String,
@@ -1090,7 +1092,7 @@ impl EpisodeStoreClient {
                     source_id: source, ..
                 },
             ) => Some(source.as_str()),
-            Some(AgentItemOutcome::Rejected(_)) => return Ok(None),
+            Some(AgentItemOutcome::Rejected(_) | AgentItemOutcome::Unfinished) => return Ok(None),
             None => None,
         };
         crate::knowledge::claims::CorrectionTarget::resolve(

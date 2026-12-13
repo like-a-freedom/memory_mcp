@@ -314,9 +314,10 @@ impl super::api::BatchWriter for IngestionService {
         {
             payload["correction_lineage"] = json!(lineage);
         }
-        let request = match &command.idempotency_key {
-            Some(key) => self.requests.reserve_remember(owner, key, &payload).await?,
-            None => {
+        let request = match (&command.idempotency_key, authority.task_id()) {
+            (None, Some(task)) => self.requests.reserve_task(owner, task, &payload).await?,
+            (Some(key), _) => self.requests.reserve_remember(owner, key, &payload).await?,
+            (None, None) => {
                 self.requests
                     .reserve_fresh_remember(owner, &payload)
                     .await?
@@ -341,24 +342,35 @@ impl super::api::BatchWriter for IngestionService {
             if index > 0 {
                 authority.authorize().await?;
             }
-            let item = match item.observation() {
-                Ok(item) => item,
-                Err(reason) => {
-                    results.push(
-                        self.episode_store
-                            .reject_agent_observation(&request, index, reason)
-                            .await?,
-                    );
-                    continue;
+            // A cancellation can arrive after this operation committed a prefix
+            // on a previous worker. Never publish or reject a new position here.
+            let recovered = if authority.cancellation_requested() {
+                match self
+                    .episode_store
+                    .read_agent_item_outcome(&request, index)
+                    .await?
+                {
+                    Some(stored @ AgentItemOutcome::Stored(_)) => Some(stored),
+                    other => {
+                        results.push(other.unwrap_or(AgentItemOutcome::Unfinished));
+                        continue;
+                    }
                 }
+            } else {
+                None
             };
-            let mut validated = item.validate(&visible);
-            let start = validated.as_ref().ok().and_then(|v| v.valid_from);
+            let mut validated = item.observation().and_then(|item| item.validate(&visible));
+            let correction_item = validated.as_ref().ok().and_then(|v| {
+                v.item
+                    .corrects
+                    .as_deref()
+                    .map(|id| (id, v.item.content.as_str(), v.valid_from))
+            });
             let resolve = || async {
-                match (item.corrects.as_deref(), lineage, tags) {
-                    (Some(id), Some(lineage), Some(_)) => {
+                match (correction_item, lineage, tags) {
+                    (Some((id, content, start)), Some(lineage), Some(_)) => {
                         self.episode_store
-                            .correction_target(id, lineage, &item.content, start, &request, index)
+                            .correction_target(id, lineage, content, start, &request, index)
                             .await
                     }
                     _ => Ok(None),
@@ -371,7 +383,7 @@ impl super::api::BatchWriter for IngestionService {
                     "Supply an accessible claim and an authorized correction of the same attribute."
                         .into(),
             };
-            let correction = if validated.is_ok() && item.corrects.is_some() {
+            let correction = if correction_item.is_some() {
                 let target = resolve().await?;
                 if target.is_none() {
                     validated = Err(unavailable());
@@ -382,6 +394,10 @@ impl super::api::BatchWriter for IngestionService {
             };
             let observation = match validated {
                 Ok(observation) => observation,
+                Err(reason) if recovered.is_some() => {
+                    results.push(AgentItemOutcome::Rejected(reason));
+                    continue;
+                }
                 Err(reason) => {
                     let outcome = self
                         .episode_store
@@ -399,54 +415,59 @@ impl super::api::BatchWriter for IngestionService {
                     continue;
                 }
             };
-            let (episode_id, source_id, mut record) = observation_record(&observation.item.content);
-            for (field, value) in [
-                ("agent_interpretation", &observation.item.interpretation),
-                ("declared_origin", &observation.item.origin),
-                ("external_source_ref", &observation.item.source_ref),
-            ] {
-                if let Some(text) = value {
-                    record[field] = json!(text);
+            let item = observation.item;
+            let result = if let Some(stored) = recovered {
+                Ok(stored)
+            } else {
+                let (episode_id, source_id, mut record) =
+                    observation_record(&observation.item.content);
+                for (field, value) in [
+                    ("agent_interpretation", &observation.item.interpretation),
+                    ("declared_origin", &observation.item.origin),
+                    ("external_source_ref", &observation.item.source_ref),
+                ] {
+                    if let Some(text) = value {
+                        record[field] = json!(text);
+                    }
                 }
-            }
-            if let Some(origin) = origin {
-                record["name_origin"] = json!(origin);
-            }
-            if let Some(identity) = &observation.item.identity {
-                record["identity_name"] = json!(identity.name);
-                record["identity_aliases"] = json!(identity.aliases);
-                record["identity_keys"] = json!(observation.identity_keys);
-            }
-            if let Some(target) = &correction {
-                record["source_lineage"] = json!(lineage);
-                record["valid_from_hint"] = json!(normalize_dt(target.start));
-            } else if let Some(time) = observation.valid_from {
-                record["valid_from_hint"] = json!(normalize_dt(time));
-            }
-            if let Some(time) = observation.observed_at {
-                record["t_ref"] = json!(normalize_dt(time));
-            }
-            let input = AgentItemInput {
-                request_id: &request,
-                item_index: index,
-                record_id: &episode_id,
-                public_id: &source_id,
-                content: record,
-                references: SourceReferences {
-                    source_ids: observation.references,
-                    allowed_tags: tags.unwrap_or_default(),
-                },
+                if let Some(origin) = origin {
+                    record["name_origin"] = json!(origin);
+                }
+                if let Some(identity) = &observation.item.identity {
+                    record["identity_name"] = json!(identity.name);
+                    record["identity_aliases"] = json!(identity.aliases);
+                    record["identity_keys"] = json!(observation.identity_keys);
+                }
+                if let Some(target) = &correction {
+                    record["source_lineage"] = json!(lineage);
+                    record["valid_from_hint"] = json!(normalize_dt(target.start));
+                } else if let Some(time) = observation.valid_from {
+                    record["valid_from_hint"] = json!(normalize_dt(time));
+                }
+                if let Some(time) = observation.observed_at {
+                    record["t_ref"] = json!(normalize_dt(time));
+                }
+                let input = AgentItemInput {
+                    request_id: &request,
+                    item_index: index,
+                    record_id: &episode_id,
+                    public_id: &source_id,
+                    content: record,
+                    references: SourceReferences {
+                        source_ids: observation.references,
+                        allowed_tags: tags.unwrap_or_default(),
+                    },
+                };
+                #[cfg(feature = "streamable-http")]
+                let resource = self
+                    .outbox_enabled
+                    .then_some("ui://memory/apps/ingestion_review");
+                #[cfg(not(feature = "streamable-http"))]
+                let resource = None;
+                self.episode_store
+                    .commit_agent_observation_with_receipt(input, resource, correction)
+                    .await
             };
-            #[cfg(feature = "streamable-http")]
-            let resource = self
-                .outbox_enabled
-                .then_some("ui://memory/apps/ingestion_review");
-            #[cfg(not(feature = "streamable-http"))]
-            let resource = None;
-            let result = self
-                .episode_store
-                .commit_agent_observation_with_receipt(input, resource, correction)
-                .await;
             // Another correction may have won after admission. Only a fresh
             // negative lookup makes this terminal. Keep storage failures retryable.
             if result.is_err()
