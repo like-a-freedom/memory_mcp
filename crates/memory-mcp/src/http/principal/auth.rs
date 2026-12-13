@@ -245,6 +245,7 @@ impl Authenticator {
                 self.accounts.as_ref(),
                 self.api_keys.as_ref(),
                 &principal.account().tenant_id,
+                None,
             )
             .await
     }
@@ -262,11 +263,11 @@ enum Credential {
     Key {
         id: String,
         digest: String,
-        grants: Vec<String>,
     },
     Oidc {
         expires_at: u64,
-        grants: Vec<String>,
+        write: bool,
+        references: bool,
     },
 }
 
@@ -280,15 +281,13 @@ impl From<&AuthenticatedPrincipal> for GrantBinding {
                 ..
             } => Credential::Key {
                 id: key_id.clone(),
-                digest: verifier_binding.digest(),
-                grants: grants.clone(),
+                digest: verifier_binding.digest(grants),
             },
             #[cfg(feature = "control-plane")]
-            AuthenticatedPrincipal::Oidc {
-                expires_at, scope, ..
-            } => Credential::Oidc {
+            AuthenticatedPrincipal::Oidc { expires_at, .. } => Credential::Oidc {
                 expires_at: *expires_at,
-                grants: scope.split_ascii_whitespace().map(str::to_owned).collect(),
+                write: principal.permits(super::MEMORY_WRITE_SCOPE),
+                references: principal.permits(super::MEMORY_READ_SCOPE),
             },
         };
         Self {
@@ -299,16 +298,12 @@ impl From<&AuthenticatedPrincipal> for GrantBinding {
 }
 
 impl GrantBinding {
-    pub(crate) fn permits(&self, scope: &str) -> bool {
-        let (Credential::Key { grants, .. } | Credential::Oidc { grants, .. }) = &self.credential;
-        grants.iter().any(|grant| grant == scope)
-    }
-
     pub(crate) async fn current(
         &self,
         accounts: &dyn AccountStore,
         keys: &dyn ApiKeyStore,
         tenant_id: &str,
+        required: Option<&str>,
     ) -> bool {
         use subtle::ConstantTimeEq;
         let Ok(Some(account)) = accounts.find_account_by_id(&self.account_id).await else {
@@ -318,21 +313,35 @@ impl GrantBinding {
             return false;
         }
         match &self.credential {
-            Credential::Key { id, digest, grants } => {
+            Credential::Key { id, digest } => {
                 let Ok(Some(key)) = keys.find_api_key(id).await else {
                     return false;
                 };
                 key.account_id == self.account_id
                     && is_key_current(&key, Utc::now())
-                    && key.grants == *grants
+                    && required.is_none_or(|scope| key.grants.iter().any(|grant| grant == scope))
                     && bool::from(
-                        digest
-                            .as_bytes()
-                            .ct_eq(KeyVerifierBinding::from(&key.verifier).digest().as_bytes()),
+                        digest.as_bytes().ct_eq(
+                            KeyVerifierBinding::from(&key.verifier)
+                                .digest(&key.grants)
+                                .as_bytes(),
+                        ),
                     )
             }
-            Credential::Oidc { expires_at, .. } => {
-                u64::try_from(Utc::now().timestamp()).is_ok_and(|seconds| seconds < *expires_at)
+            Credential::Oidc {
+                expires_at,
+                write,
+                references,
+            } => {
+                let allowed = match required {
+                    None => true,
+                    Some(super::MEMORY_WRITE_SCOPE) => *write,
+                    Some(super::MEMORY_READ_SCOPE) => *references,
+                    _ => false,
+                };
+                allowed
+                    && u64::try_from(Utc::now().timestamp())
+                        .is_ok_and(|seconds| seconds < *expires_at)
             }
         }
     }

@@ -32,6 +32,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.3 / 12.5 review. A tenant task initially contained
+  API-key scope strings, contrary to 04. Now the key binding is a digest
+  over the verifier and length-delimited grants. Worker permissions come
+  from the current registry key. The OIDC path retains expiry and scoped
+  operation decisions without a raw subject, bearer or scope string.
+  HTTP revocation, expired worker recovery and scoped Clippy passed.
+
 - 2026-12-13, 11.3 partial. candidate_http_recover_cancelled_prefix_and_resume
   previously returned cancelled without committed receipts after losing a worker.
   A fresh scheduler now recovers stored and unfinished from the item ledger,

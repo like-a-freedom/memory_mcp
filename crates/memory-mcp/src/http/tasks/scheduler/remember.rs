@@ -10,6 +10,7 @@ struct Authority<'a> {
     handle: &'a TaskHandle,
     grant: GrantBinding,
     cancelled: bool,
+    references: bool,
     accounts: Arc<dyn AccountStore>,
     keys: Arc<dyn ApiKeyStore>,
 }
@@ -20,9 +21,7 @@ impl RememberAuthority for Authority<'_> {
         self.owner
     }
     fn reference_tags(&self) -> Option<&[String]> {
-        self.grant
-            .permits(crate::http::principal::MEMORY_READ_SCOPE)
-            .then_some(&[])
+        self.references.then_some(&[])
     }
     fn cancellation_requested(&self) -> bool {
         self.cancelled
@@ -39,15 +38,13 @@ impl RememberAuthority for Authority<'_> {
     async fn authorize(&self) -> Result<(), MemoryError> {
         if self
             .grant
-            .permits(crate::http::principal::MEMORY_WRITE_SCOPE)
-            && self
-                .grant
-                .current(
-                    self.accounts.as_ref(),
-                    self.keys.as_ref(),
-                    &self.handle.tenant_id,
-                )
-                .await
+            .current(
+                self.accounts.as_ref(),
+                self.keys.as_ref(),
+                &self.handle.tenant_id,
+                Some(crate::http::principal::MEMORY_WRITE_SCOPE),
+            )
+            .await
         {
             Ok(())
         } else {
@@ -81,13 +78,19 @@ pub(super) async fn execute(
             )
             .await;
     };
+    let accounts = registry.accounts();
+    let keys = registry.api_keys();
+    let grant: GrantBinding = grant;
+    let references=batch.items.iter().any(|item| matches!(item,crate::tools::params::Position::Observation(value) if value.based_on.is_some() || value.corrects.is_some()))
+        && grant.current(accounts.as_ref(),keys.as_ref(),&handle.tenant_id,Some(crate::http::principal::MEMORY_READ_SCOPE)).await;
     let mut actor = Authority {
+        references,
         cancelled: record.cancellation_intent,
         owner,
         handle,
         grant,
-        accounts: registry.accounts(),
-        keys: registry.api_keys(),
+        accounts,
+        keys,
     };
     let writer = crate::memory::ingestion::IngestionService::new(
         execution.db,

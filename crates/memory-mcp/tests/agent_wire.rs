@@ -462,6 +462,10 @@ async fn candidate_http_revoked_worker_cannot_write_or_poison_retry() {
     let bound = memory_mcp::storage::BoundDbClient::new(db, tenant.namespace_binding.namespace);
     let queue = DurableTaskStore::new(std::sync::Arc::new(bound), tenant.id);
     let row = queue.load(id).await.unwrap().unwrap();
+    assert!(
+        !row.params.to_string().contains("memory:write"),
+        "registry grants must not enter tenant storage"
+    );
     assert_eq!(row.state, TaskState::Failed);
     assert!(row.result.is_none());
 }

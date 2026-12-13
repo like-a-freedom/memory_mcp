@@ -25,9 +25,15 @@ impl From<&crate::http::registry::models::KeyedVerifier> for KeyVerifierBinding 
 }
 
 impl KeyVerifierBinding {
-    fn digest(&self) -> String {
+    fn digest(&self, grants: &[String]) -> String {
         use sha2::Digest;
-        hex::encode(sha2::Sha256::digest(self.0))
+        let mut digest = sha2::Sha256::new();
+        digest.update(self.0);
+        for grant in grants {
+            digest.update((grant.len() as u64).to_be_bytes());
+            digest.update(grant.as_bytes());
+        }
+        hex::encode(digest.finalize())
     }
 }
 
