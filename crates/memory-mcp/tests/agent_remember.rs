@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use memory_mcp::memory::request_store::RequestStoreClient;
-use memory_mcp::storage::{DbClient, SurrealDbClient};
+use memory_mcp::storage::{DbClient, EpisodeStoreClient, SurrealDbClient};
 use serde_json::json;
 
 struct ConcurrentLookup {
     inner: Arc<SurrealDbClient>,
     barrier: Arc<tokio::sync::Barrier>,
     first: std::sync::atomic::AtomicBool,
+    target: &'static str,
 }
 
 #[async_trait::async_trait]
@@ -51,7 +52,7 @@ impl DbClient for ConcurrentLookup {
         namespace: &str,
     ) -> Result<serde_json::Value, memory_mcp::MemoryError> {
         let result = self.inner.query(sql, vars, namespace).await?;
-        if sql.starts_with("SELECT request_id, payload_digest FROM agent_request")
+        if sql.starts_with(self.target)
             && !self.first.swap(true, std::sync::atomic::Ordering::SeqCst)
         {
             assert!(
@@ -164,6 +165,7 @@ async fn concurrent_retries_resolve_to_one_request_identity() {
             inner: first,
             barrier: barrier.clone(),
             first: std::sync::atomic::AtomicBool::new(false),
+            target: "SELECT request_id, payload_digest FROM agent_request",
         }),
         "tenant",
     );
@@ -172,6 +174,7 @@ async fn concurrent_retries_resolve_to_one_request_identity() {
             inner: second,
             barrier,
             first: std::sync::atomic::AtomicBool::new(false),
+            target: "SELECT request_id, payload_digest FROM agent_request",
         }),
         "tenant",
     );
@@ -254,6 +257,19 @@ async fn reserved_request_survives_surreal_kv_restart() {
         .reserve_remember("owner", "retry", &payload)
         .await
         .expect("reserve");
+    let source = EpisodeStoreClient::new(db.clone(), "tenant")
+        .create_agent_observation_with_receipt(
+            &first,
+            0,
+            "episode:first",
+            "src_first",
+            json!({
+                "episode_id": "episode:first", "source_type": "observation", "source_id": "first",
+                "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("commit item");
     drop(store);
     db.shutdown().await.expect("shutdown");
     drop(db);
@@ -264,6 +280,29 @@ async fn reserved_request_survives_surreal_kv_restart() {
         .await
         .expect("replay");
     assert_eq!(first, replay);
+    let replayed_source = EpisodeStoreClient::new(reopened.clone(), "tenant")
+        .create_agent_observation_with_receipt(
+            &replay,
+            0,
+            "episode:second",
+            "src_second",
+            json!({
+                "episode_id": "episode:second", "source_type": "observation", "source_id": "second",
+                "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("replay item after reopen");
+    assert_eq!(source, replayed_source);
+    let revisions = reopened
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    assert_eq!(revisions, json!([1]));
     drop(store);
     reopened
         .shutdown()
@@ -289,4 +328,224 @@ async fn request_key_without_unique_index_blocks_schema_readiness() {
         .await
         .expect_err("missing uniqueness must block readiness");
     assert!(error.to_string().contains("agent_request_key"));
+}
+
+#[tokio::test]
+async fn committed_item_replay_returns_original_source_without_duplicate_revision() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let requests = RequestStoreClient::new(db.clone(), "tenant");
+    let request = requests
+        .reserve_remember(
+            "owner",
+            "retry",
+            &json!({"items": [{"content": "original"}]}),
+        )
+        .await
+        .expect("reserve request");
+    let sources = EpisodeStoreClient::new(db.clone(), "tenant");
+    let first = sources
+        .create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:first",
+            "src_first",
+            json!({
+                "episode_id": "episode:first", "source_type": "observation", "source_id": "first",
+                "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("commit first item");
+    let replay = sources
+        .create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:second",
+            "src_second",
+            json!({
+                "episode_id": "episode:second", "source_type": "observation", "source_id": "second",
+                "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await
+        .expect("replay item");
+    assert_eq!(first, "src_first");
+    assert_eq!(replay, first);
+    let revisions = db
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    assert_eq!(revisions, json!([1]));
+    assert!(
+        db.select_one("episode:second", "tenant")
+            .await
+            .expect("query duplicate")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn receipt_failure_rolls_back_source_identity_and_revision() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember(
+            "owner",
+            "retry",
+            &json!({"items": [{"content":"original"}]}),
+        )
+        .await
+        .expect("reserve request");
+    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE string ASSERT $value != 'src_broken'", None, "tenant")
+        .await.expect("inject receipt refusal");
+    let result = EpisodeStoreClient::new(db.clone(), "tenant")
+        .create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:broken",
+            "src_broken",
+            json!({
+                "episode_id": "episode:broken", "source_type": "observation", "source_id": "broken",
+                "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+            }),
+        )
+        .await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:broken", "tenant")
+            .await
+            .expect("read source")
+            .is_none()
+    );
+    let mappings = db
+        .query("SELECT * FROM agent_source_identity", None, "tenant")
+        .await
+        .expect("read mappings");
+    let receipts = db
+        .query("SELECT * FROM agent_request_item", None, "tenant")
+        .await
+        .expect("read receipts");
+    let revisions = db
+        .query("SELECT * FROM knowledge_revision", None, "tenant")
+        .await
+        .expect("read revisions");
+    assert_eq!(mappings, json!([]));
+    assert_eq!(receipts, json!([]));
+    assert_eq!(revisions, json!([]));
+}
+
+#[tokio::test]
+async fn item_cannot_commit_without_a_reserved_request() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let result = EpisodeStoreClient::new(db.clone(), "tenant")
+        .create_agent_observation_with_receipt("req_missing", 0, "episode:missing", "src_missing", json!({
+            "episode_id": "episode:missing", "source_type": "observation", "source_id": "missing",
+            "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+        })).await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:missing", "tenant")
+            .await
+            .expect("read source")
+            .is_none()
+    );
+    let revisions = db
+        .query("SELECT * FROM knowledge_revision", None, "tenant")
+        .await
+        .expect("read revisions");
+    assert_eq!(revisions, json!([]));
+}
+
+#[tokio::test]
+async fn concurrent_item_attempts_commit_one_source_and_receipt() {
+    let root = surrealdb::Surreal::new::<surrealdb::engine::local::Mem>(())
+        .await
+        .expect("open engine");
+    let a = root.clone();
+    a.use_ns("tenant").use_db("memory").await.expect("bind a");
+    let b = root.clone();
+    b.use_ns("tenant").use_db("memory").await.expect("bind b");
+    let a = Arc::new(SurrealDbClient::from_prebound_mem(a, "tenant", "warn"));
+    let b = Arc::new(SurrealDbClient::from_prebound_mem(b, "tenant", "warn"));
+    a.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(a.clone(), "tenant")
+        .reserve_remember(
+            "owner",
+            "retry",
+            &json!({"items": [{"content":"original"}]}),
+        )
+        .await
+        .expect("reserve");
+    let barrier = Arc::new(tokio::sync::Barrier::new(2));
+    let first = EpisodeStoreClient::new(
+        Arc::new(ConcurrentLookup {
+            inner: a.clone(),
+            barrier: barrier.clone(),
+            first: std::sync::atomic::AtomicBool::new(false),
+            target: "SELECT source_id FROM agent_request_item",
+        }),
+        "tenant",
+    );
+    let second = EpisodeStoreClient::new(
+        Arc::new(ConcurrentLookup {
+            inner: b,
+            barrier,
+            first: std::sync::atomic::AtomicBool::new(false),
+            target: "SELECT source_id FROM agent_request_item",
+        }),
+        "tenant",
+    );
+    let content = |episode: &str| json!({"episode_id": episode, "source_type": "observation", "source_id": episode, "content": "original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []});
+    let (a_result, b_result) = tokio::join!(
+        first.create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:first",
+            "src_first",
+            content("episode:first")
+        ),
+        second.create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:second",
+            "src_second",
+            content("episode:second")
+        ),
+    );
+    assert_eq!(
+        a_result.expect("first attempt"),
+        b_result.expect("second attempt")
+    );
+    let revisions = a
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    let receipts = a
+        .query("SELECT * FROM agent_request_item", None, "tenant")
+        .await
+        .expect("read receipts");
+    assert_eq!(revisions, json!([1]));
+    assert_eq!(receipts.as_array().expect("receipts").len(), 1);
 }

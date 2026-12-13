@@ -186,6 +186,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "061_agent_request_reservation.surql",
             sql: include_str!("../../migrations/061_agent_request_reservation.surql"),
         },
+        MigrationScript {
+            file_name: "062_agent_request_item.surql",
+            sql: include_str!("../../migrations/062_agent_request_item.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -230,6 +234,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "059_optional_observation_time.surql"
                 | "060_agent_observation_search.surql"
                 | "061_agent_request_reservation.surql"
+                | "062_agent_request_item.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -447,6 +452,7 @@ pub const EXPECTED_SCHEMA_TABLES: &[&str] = &[
     "fact_access",
     "agent_source_identity",
     "agent_request",
+    "agent_request_item",
 ];
 
 const EXPECTED_SCHEMA_ANALYZERS: &[&str] = &["memory_fts", "memory_fts_ru"];
@@ -730,6 +736,10 @@ pub(crate) async fn verify_schema_readiness(
 
 fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "agent_request_item" => &[(
+            "agent_request_item_position",
+            "fields request_id, item_index unique",
+        )],
         "agent_request" => &[
             ("agent_request_identity", "fields request_id unique"),
             (
@@ -770,6 +780,11 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "agent_request_item" => &[
+            ("request_id", "string"),
+            ("item_index", "int"),
+            ("source_id", "string"),
+        ],
         "agent_request" => &[
             ("request_id", "string"),
             ("owner_id", "string"),
@@ -798,7 +813,11 @@ fn schema_definition_matches(
     index: &str,
     expected_selector: &str,
 ) -> bool {
-    if table == "fact_access" || table == "agent_source_identity" || table == "agent_request" {
+    if table == "fact_access"
+        || table == "agent_source_identity"
+        || table == "agent_request"
+        || table == "agent_request_item"
+    {
         // INFO renders the complete column list and appends any non-default
         // index kind before the optional comment.
         let definition = schema_text(definition);
@@ -1266,6 +1285,7 @@ async fn mark_migration_applied(
 
 fn required_schema_fields(table: &str) -> &'static [&'static str] {
     match table {
+        "agent_request_item" => &["request_id", "item_index", "source_id"],
         "agent_request" => &[
             "request_id",
             "owner_id",
@@ -1529,6 +1549,7 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
 
 fn required_schema_indexes(table: &str) -> &'static [&'static str] {
     match table {
+        "agent_request_item" => &["agent_request_item_position"],
         "agent_request" => &["agent_request_identity", "agent_request_key"],
         "agent_source_identity" => &["agent_source_public", "agent_source_episode"],
         "fact_access" => &["fact_access_source_recent"],

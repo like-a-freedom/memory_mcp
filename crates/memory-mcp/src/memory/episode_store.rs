@@ -300,6 +300,79 @@ impl EpisodeStoreClient {
             .await
     }
 
+    /// Internal stdio-style item commit. Callers must reserve and authorize the
+    /// request first. HTTP outbox, reference validation and enrichment are not
+    /// part of this initial slice; it must not be exposed as `remember` yet.
+    pub async fn create_agent_observation_with_receipt(
+        &self,
+        request_id: &str,
+        item_index: usize,
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+    ) -> Result<String, MemoryError> {
+        let index = i64::try_from(item_index)
+            .map_err(|_| MemoryError::Validation("item index is too large".into()))?;
+        if let Some(source_id) = self.read_agent_item_receipt(request_id, index).await? {
+            return Ok(source_id);
+        }
+        let (source_sql, mut variables, _) =
+            Self::prepare_agent_observation(record_id, public_id, content)?;
+        let bindings = variables.as_object_mut().ok_or_else(|| {
+            MemoryError::Storage("episode mutation bindings must be an object".into())
+        })?;
+        bindings.insert("__agent_request_id".into(), json!(request_id));
+        bindings.insert("__agent_item_index".into(), json!(index));
+        let mutation = format!(
+            "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
+             IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
+             LET $__receipt = SELECT VALUE source_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
+             IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
+             {source_sql}; \
+             CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id"
+        );
+        let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
+        let write = self.db.transaction_query(&script, Some(variables)).await;
+        match self.read_agent_item_receipt(request_id, index).await? {
+            Some(source_id) => Ok(source_id),
+            None => match write {
+                Err(error) => Err(error),
+                Ok(()) => Err(MemoryError::Storage(
+                    "committed item receipt is missing".into(),
+                )),
+            },
+        }
+    }
+
+    async fn read_agent_item_receipt(
+        &self,
+        request_id: &str,
+        item_index: i64,
+    ) -> Result<Option<String>, MemoryError> {
+        let rows = self.db.query(
+            "SELECT source_id FROM agent_request_item WHERE request_id = $request_id AND item_index = $item_index LIMIT 1",
+            Some(json!({"request_id": request_id, "item_index": item_index})),
+        ).await?;
+        let rows = rows.as_array().ok_or_else(|| {
+            MemoryError::Storage("item receipt lookup returned invalid rows".into())
+        })?;
+        let Some(row) = rows.first() else {
+            return Ok(None);
+        };
+        let source_id = row
+            .get("source_id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| {
+                MemoryError::Storage("item receipt source identity is invalid".into())
+            })?;
+        if self.select_agent_observation(source_id).await?.is_none() {
+            return Err(MemoryError::Storage(
+                "item receipt points to a missing source".into(),
+            ));
+        }
+        Ok(Some(source_id.to_owned()))
+    }
+
     /// Commit an observation and its change event in the same transaction.
     #[cfg(feature = "streamable-http")]
     pub async fn create_agent_observation_with_event(
