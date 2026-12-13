@@ -312,54 +312,6 @@ async fn committed_item_has_one_durable_enrichment_job_even_after_replay() {
 }
 
 #[tokio::test]
-async fn enrichment_job_failure_rolls_back_the_source_receipt_and_revision() {
-    let db = Arc::new(
-        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
-            .await
-            .expect("open store"),
-    );
-    db.apply_migrations("tenant").await.expect("migrate");
-    let request = RequestStoreClient::new(db.clone(), "tenant")
-        .reserve_remember("owner", "retry", &json!({"items":[{"content":"original"}]}))
-        .await
-        .expect("reserve request");
-    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1", None, "tenant").await.expect("inject failure");
-    let result = EpisodeStoreClient::new(db.clone(), "tenant").create_agent_observation_with_receipt(&request, 0, "episode:broken", "src_broken", json!({"episode_id":"episode:broken", "source_type":"observation", "source_id":"broken", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await;
-    assert!(result.is_err());
-    // Read each owner table directly so a failed multi-statement write cannot hide a partial commit.
-    assert!(
-        db.select_one("episode:broken", "tenant")
-            .await
-            .expect("source lookup")
-            .is_none()
-    );
-    assert_eq!(
-        db.query("SELECT * FROM agent_source_identity", None, "tenant")
-            .await
-            .expect("identities"),
-        json!([])
-    );
-    assert_eq!(
-        db.query("SELECT * FROM agent_request_item", None, "tenant")
-            .await
-            .expect("receipts"),
-        json!([])
-    );
-    assert_eq!(
-        db.query("SELECT * FROM knowledge_revision", None, "tenant")
-            .await
-            .expect("revisions"),
-        json!([])
-    );
-    assert_eq!(
-        db.query("SELECT * FROM event_projection_job", None, "tenant")
-            .await
-            .expect("jobs"),
-        json!([])
-    );
-}
-
-#[tokio::test]
 async fn database_rejects_duplicate_enrichment_for_source_and_version() {
     let db = Arc::new(
         SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
@@ -416,19 +368,6 @@ async fn same_owner_and_payload_reuses_the_reserved_request() {
         .await
         .expect("replay");
     assert_eq!(first, replay);
-}
-
-#[tokio::test]
-async fn same_key_with_changed_payload_is_rejected() {
-    let store = store().await;
-    store
-        .reserve_remember("owner", "retry", &json!({"items":[{"content":"one"}]}))
-        .await
-        .expect("first reservation");
-    let result = store
-        .reserve_remember("owner", "retry", &json!({"items":[{"content":"two"}]}))
-        .await;
-    assert!(matches!(result, Err(memory_mcp::MemoryError::Conflict(_))));
 }
 
 #[tokio::test]

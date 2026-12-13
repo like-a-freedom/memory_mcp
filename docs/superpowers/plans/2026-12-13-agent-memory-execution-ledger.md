@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 4 of 61 plan checkboxes complete; 57 of 61 remain open
-(93.4%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 5 of 61 plan checkboxes complete; 56 of 61 remain open
+(91.8%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -26,6 +26,15 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 04, checklist item 1 of 4: `agent_storage` covers concurrent distinct
+  observations, equal text without a key, unknown legacy revision, public identity collision,
+  changed payload under a retry key and an injected failure during job insertion. The last
+  verifies that source, identity, revision, receipt and job all roll back. The two latter
+  scenarios were moved from `agent_remember` to the plan's specified target without duplication.
+  ADR-0089 records the legacy schema and missing invariants; its initial decision preceded the
+  source identity migration. Both isolated-store targets passed: 32 and 31 tests respectively.
+  This does not establish process-crash recovery or complete assertion identity lineage.
 
 - 2026-12-13, stage 05, checklist item 2 of 4: migration 066 adds source dependencies with
   forward and reverse indexes. In an isolated store, an authorized source reference is committed

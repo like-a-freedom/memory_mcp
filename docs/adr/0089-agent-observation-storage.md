@@ -13,6 +13,11 @@ record ID from the source type, source ID and reference time. Migration 056 adds
 records. The episode store commits a new record and revision together. The HTTP path can
 also include an outbox event in the tenant transaction.
 
+Migration 055 adds optional source grouping and position, with a non-unique context index;
+these fields do not establish durable public identity or dependency lineage. Migration 057
+keeps mutable fact-access counters in a separate table and records a backfill cursor; access
+activity is not evidence of source provenance or claim identity.
+
 The `knowledge_revisions` integration target passed on the current checkout, including
 concurrent writes, rejection without clock advancement and a SurrealKV restart. These tests
 characterize the existing writer; they do not prove the new observation contract. The

@@ -307,7 +307,7 @@ explicit trusted allowed-tag set, rather than treating omitted metadata as autho
 It has no transport binding yet; durable withdrawal, operation grants and race-safe
 authorization must be implemented before it is exposed.
 
-- [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
+- [x] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text
   observations. Inspect M/migrations/055*, 056*, 057*, S/storage/migrations.rs,
   S/knowledge/{claims,revisions}.rs and S/memory/episode_store.rs. Record existing fields and
