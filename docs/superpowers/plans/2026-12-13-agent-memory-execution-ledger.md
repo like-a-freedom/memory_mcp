@@ -32,6 +32,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 03.3 partial. Three new public adapter cases passed.
+  example_alias_and_procedure checks separate interpretation and a cited alias,
+  example_window_refinement_and_continuation uses issued handles and verifies
+  offsets, and example_claim_withdrawal_replay reuses a real projected claim.
+  Scoped Clippy passed. Positive claim search and addressed claim output
+  still require verification. The support label stays gated by 14.
+
 - 2026-12-14, 12.6 complete. candidate_task_downgrade_hides_prior_reference_receipt
   reproduced a stored receipt on a downgraded credential against the durable
   registry. Matching the grant on load, cancel and queue reuse now hides the

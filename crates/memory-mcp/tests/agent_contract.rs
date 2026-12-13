@@ -20,7 +20,10 @@ impl Drop for Client {
 impl Client {
     async fn new() -> Self {
         assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
-        let mcp = MemoryMcp::new(common::make_service().await);
+        Self::with_service(common::make_service().await)
+    }
+    fn with_service(service: memory_mcp::service::MemoryService) -> Self {
+        let mcp = MemoryMcp::new(service);
         let (server, client) = tokio::io::duplex(128 * 1024);
         let worker = tokio::spawn(async move {
             let service = mcp.serve(server).await.expect("serve");
@@ -251,4 +254,87 @@ async fn handle_refusal() {
     assert_eq!(error["field"], "snapshot");
     assert_eq!(error["retryable"], false);
     assert!(!error.to_string().contains("snapshot_A"));
+}
+
+#[path = "common/budget_claim.rs"]
+mod claim_fixture;
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn example_claim_withdrawal_replay() {
+    let (_db, service, claim) = claim_fixture::budget_claim().await;
+    let mut client = Client::with_service(service);
+    let args = json!({"ids":[claim],"reason":"The probe was connected to staging."});
+    let first = client.call("retract", args.clone()).await;
+    assert_eq!(
+        first["structuredContent"],
+        json!({"results":[{"id":claim,"status":"retracted"}]})
+    );
+    let replay = client.call("retract", args).await;
+    assert_eq!(
+        replay["structuredContent"],
+        json!({"results":[{"id":claim,"status":"already_retracted"}]})
+    );
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn example_alias_and_procedure() {
+    let mut client = Client::new().await;
+    let text = "Atlas staging rebuild failed while the writer was active. It succeeded after the writer stopped.";
+    let interpretation = "Check for active writers before a rebuild.";
+    let saved=client.call("remember",json!({"items":[
+         {"content":"Observer 47 is Mara Hale.","identity":{"name":"Mara Hale","aliases":["Observer 47"]}},
+         {"content":text,"interpretation":interpretation}
+    ]})).await;
+    let ids = &saved["structuredContent"]["results"];
+    let result = client.call("recall", json!({"query":"Observer 47"})).await;
+    let binding = &result["structuredContent"]["subject"]["Resolved"]["bindings"][0];
+    assert_eq!(binding["name"], "Mara Hale", "{result}");
+    assert_eq!(binding["source_id"], ids[0]["id"]);
+    let procedure = client.call("recall", json!({"ids":[ids[1]["id"]]})).await;
+    let item = &procedure["structuredContent"]["items"][0];
+    assert_eq!(item["content"], text);
+    assert_eq!(item["attribution"]["interpretation"], interpretation);
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn example_window_refinement_and_continuation() {
+    let mut client = Client::new().await;
+    let content = "Atlas deployment observations production database ".repeat(120);
+    let saved = client
+        .call(
+            "remember",
+            json!({"items":[{"content":content,"observed_at":"2026-11-18T12:00:00Z"}]}),
+        )
+        .await;
+    let id = saved["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("stored");
+    let result=client.call("recall",json!({"query":"Atlas deployment observations","window":{"from":"2026-11-01","before":"2026-12-01","axis":"observation"}})).await;
+    let page = &result["structuredContent"];
+    assert_eq!(page["items"][0]["id"], id, "{page}");
+    assert_eq!(page["window"]["axis"], "observation");
+    let refined = client
+        .call(
+            "recall",
+            json!({"query":"Atlas production database","snapshot":page["snapshot"]}),
+        )
+        .await;
+    let next = &refined["structuredContent"];
+    assert_eq!(next["items"][0]["id"], id, "{next}");
+    let more = client
+        .call("recall", json!({"cursor":next["cursor"]}))
+        .await;
+    let continuation = &more["structuredContent"];
+    assert_eq!(continuation["items"][0]["id"], id, "{continuation}");
+    assert_eq!(
+        continuation["source_offset"],
+        next["items"][0]["content"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .count()
+    );
 }
