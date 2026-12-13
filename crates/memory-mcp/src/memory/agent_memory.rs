@@ -210,7 +210,7 @@ impl AgentMemoryStore {
         now: &str,
         limit: i32,
     ) -> Result<Vec<EventProjectionJobRecord>, MemoryError> {
-        let sql = "SELECT * FROM event_projection_job WHERE status = 'pending' OR (status = 'leased' AND lease_expires_at <= type::datetime($now)) LIMIT $limit";
+        let sql = "SELECT * FROM event_projection_job WHERE status = 'pending' OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now)) LIMIT $limit";
         let rows = self
             .client
             .query(sql, Some(serde_json::json!({"now": now, "limit": limit})))

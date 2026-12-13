@@ -226,3 +226,47 @@ async fn lifecycle_capture_wiring_returns_capture_when_enabled() {
     .with_lifecycle_enabled(true);
     assert!(service.lifecycle_capture().is_some());
 }
+
+#[tokio::test]
+async fn expired_projection_lease_is_available_for_recovery() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    let mut job = make_job("job-expired", "evt-1");
+    job.status = "leased".into();
+    job.lease_expires_at = Some("2026-07-23T00:00:00Z".into());
+    store.create_job(&job).await.expect("create leased job");
+    let available = store
+        .load_pending_jobs("2026-07-23T00:00:01Z", 50)
+        .await
+        .expect("load recoverable jobs");
+    assert_eq!(available.len(), 1);
+    assert_eq!(available[0].job_id, "job-expired");
+}
+
+#[tokio::test]
+async fn unexpired_projection_lease_is_not_available_for_recovery() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    let mut job = make_job("job-active", "evt-1");
+    job.status = "leased".into();
+    job.lease_expires_at = Some("2026-07-23T00:00:02Z".into());
+    store.create_job(&job).await.expect("create leased job");
+    let available = store
+        .load_pending_jobs("2026-07-23T00:00:01Z", 50)
+        .await
+        .expect("load recoverable jobs");
+    assert!(available.is_empty());
+}
+
+#[tokio::test]
+async fn projection_lease_expiry_uses_instant_not_text_order() {
+    let store = AgentMemoryStore::new(std::sync::Arc::new(setup_client().await), "test");
+    let mut job = make_job("job-offset", "evt-1");
+    job.status = "leased".into();
+    job.lease_expires_at = Some("2026-07-23T03:00:00+03:00".into());
+    store.create_job(&job).await.expect("create leased job");
+    let available = store
+        .load_pending_jobs("2026-07-23T00:00:01Z", 50)
+        .await
+        .expect("load recoverable jobs");
+    assert_eq!(available.len(), 1);
+    assert_eq!(available[0].job_id, "job-offset");
+}

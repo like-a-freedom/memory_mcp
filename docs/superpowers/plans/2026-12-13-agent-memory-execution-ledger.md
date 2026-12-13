@@ -18,6 +18,15 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 
 ## Evidence log
 
+- 2026-12-13, stage 05: existing lifecycle worker recovery compared a string lease
+  expiry to a datetime, treating even unexpired leases as eligible. The real-store regression
+  failed before the fix; expired, unexpired and offset-equivalent instants now pass after explicit
+  datetime conversion, along with all nine lifecycle store integration tests. This fixes selection
+  only. Atomic lease ownership, stale-worker fencing, source/job atomic enqueue, unknown-time
+  extraction and HTTP worker wiring are not established; the queue is not yet reused by `remember`.
+  The existing string representation is retained to avoid altering stored production data; see
+  the SurrealDB [datetime reference](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/datetimes).
+
 - 2026-12-13, stage 05: migration 063 extends the unique item receipt with terminal
   rejections, retaining existing successful receipts. On isolated SurrealDB 4.1 the 23-case
   request suite passed, including original-reason replay, no source for rejection, a concurrent
