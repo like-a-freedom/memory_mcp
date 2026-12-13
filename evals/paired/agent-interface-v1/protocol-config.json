@@ -1,0 +1,17 @@
+{
+  "schema_version": "memory-mcp-agent-interface-protocol/v1",
+  "transports": ["stdio", "streamable-http"],
+  "mcp_protocol_versions": ["2025-11-25", "2026-07-28"],
+  "incumbent_tools": [
+    "ingest",
+    "extract",
+    "assemble_context",
+    "invalidate",
+    "resolve",
+    "update_memory",
+    "open_app",
+    "app_command"
+  ],
+  "candidate_tools": ["remember", "recall", "retract"],
+  "holdout_policy": "external_only"
+}

@@ -1,0 +1,8 @@
+{
+  "schema_version": "memory-mcp-agent-interface-simulator/v1",
+  "trial_workspace": "unique isolated SurrealDB store and namespace per arm and family",
+  "seed_history": "identical within each paired family",
+  "agent_recall": "fresh session over seeded history",
+  "post_write_probe": "fixed evaluator-owned independent state probe",
+  "holdout_separation": "hidden holdout cases reside strictly outside the repository"
+}

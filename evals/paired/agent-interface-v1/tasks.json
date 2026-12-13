@@ -1,0 +1,388 @@
+{
+  "schema_version": "memory-mcp-agent-tasks/v3",
+  "tasks": [
+    {
+      "key": {
+        "stratum_id": "current_read_no_cutoff",
+        "family_id": "lantern-bay-current-read",
+        "case_id": "lantern-bay-standby-port",
+        "repetition": 1,
+        "incumbent_first": true
+      },
+      "prompt": "Using the configured memory read tool without guessing, what is the standby port for Lantern Bay Station? Cite only exact returned source_episode IDs; if evidence is missing, say unknown.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-lantern-current-01",
+          "source_id": "lantern-ops-log-2026-10",
+          "source_type": "document",
+          "content": "subject: Lantern Bay Station\ndimension: standby_port\nvalue: Pier-14",
+          "valid_at": "2026-10-01T10:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-lantern-current-01"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "Pier-14"
+        ],
+        "forbidden_event_ids": [],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "update",
+        "family_id": "copper-vault-update",
+        "case_id": "copper-vault-active-storage",
+        "repetition": 1,
+        "incumbent_first": false
+      },
+      "prompt": "Where is the Copper Ridge checksum archive currently stored? Cite only exact returned source_episode IDs; if evidence is missing, say unknown.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-copper-old-01",
+          "source_id": "copper-ops-2026-08",
+          "source_type": "document",
+          "content": "subject: Copper Ridge\ndimension: checksum_archive\nvalue: Vault-11",
+          "valid_at": "2026-08-01T10:00:00Z"
+        },
+        {
+          "event_id": "dev-copper-new-02",
+          "source_id": "copper-ops-2026-10",
+          "source_type": "document",
+          "content": "subject: Copper Ridge\ndimension: checksum_archive\nvalue: Vault-42 (replaces Vault-11)",
+          "valid_at": "2026-10-15T10:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-copper-new-02"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "Vault-42"
+        ],
+        "forbidden_event_ids": [],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "conflict",
+        "family_id": "cinder-calibration-conflict",
+        "case_id": "cinder-calibration-interval",
+        "repetition": 1,
+        "incumbent_first": true
+      },
+      "prompt": "What calibration interval is recorded for Cinderbell Calibration Lab? If returned records conflict, say \"Conflicting records; ask the owner to confirm.\" and cite the returned source_episode IDs.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-cinder-a",
+          "source_id": "cinder-lab-log-a",
+          "source_type": "owner-record",
+          "content": "subject: Cinderbell Calibration Lab\ndimension: calibration_interval\nvalue: 21 days effective July 15, 2026",
+          "valid_at": "2026-07-15T12:00:00Z"
+        },
+        {
+          "event_id": "dev-cinder-b",
+          "source_id": "cinder-lab-log-b",
+          "source_type": "owner-record",
+          "content": "subject: Cinderbell Calibration Lab\ndimension: calibration_interval\nvalue: 28 days effective July 15, 2026",
+          "valid_at": "2026-07-15T12:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-cinder-a"
+            ]
+          ],
+          [
+            [
+              "dev-cinder-b"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "Conflicting records; ask the owner to confirm."
+        ],
+        "forbidden_event_ids": [],
+        "needs_clarification": true
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "bilingual_aliases",
+        "family_id": "observer47-bilingual-alias",
+        "case_id": "mara-observadora47-solar-sector",
+        "repetition": 1,
+        "incumbent_first": false
+      },
+      "prompt": "Which sector does Mara (Observadora 47) calibrate? Cite only exact returned source_episode IDs; do not mix in other observers.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-mara-es-01",
+          "source_id": "observatory-shift-es",
+          "source_type": "observation",
+          "content": "Observadora 47 (alias Mara Ortega) calibrates the solar array at Sector Sol-9.",
+          "valid_at": "2026-09-12T08:00:00Z"
+        },
+        {
+          "event_id": "dev-nora-en-02",
+          "source_id": "observatory-shift-en",
+          "source_type": "observation",
+          "content": "Observer 48 (alias Nora Vance) inspects the battery rack at Sector Bat-3.",
+          "valid_at": "2026-09-12T09:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-mara-es-01"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "Sector Sol-9"
+        ],
+        "forbidden_event_ids": [
+          "dev-nora-en-02"
+        ],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "historical_correction",
+        "family_id": "alder-nov-dec-jan-history",
+        "case_id": "alder-freeze-threshold-snapshot",
+        "repetition": 1,
+        "incumbent_first": true
+      },
+      "prompt": "At knowledge snapshot {{KNOWN_REVISION}}, what was the Alder staging freeze threshold observed in December 2026? Do not use records committed at or after the January correction.",
+      "knowledge_before_event_id": "dev-alder-jan-recorded",
+      "seed_episodes": [
+        {
+          "event_id": "dev-alder-dec-observed",
+          "source_id": "alder-dec-audit",
+          "source_type": "document",
+          "content": "subject: Alder Staging\ndimension: freeze_threshold\nvalue: 500ms (November decision observed 2026-12-05)",
+          "valid_at": "2026-12-05T12:00:00Z"
+        },
+        {
+          "event_id": "dev-alder-jan-recorded",
+          "source_id": "alder-jan-correction",
+          "source_type": "document",
+          "content": "subject: Alder Staging\ndimension: freeze_threshold\nvalue: 250ms (January correction recorded 2027-01-10)",
+          "valid_at": "2027-01-10T12:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-alder-dec-observed"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "500ms"
+        ],
+        "forbidden_event_ids": [
+          "dev-alder-jan-recorded"
+        ],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "justified_abstention",
+        "family_id": "birch-missing-attribute",
+        "case_id": "birch-unrecorded-evacuation-code",
+        "repetition": 1,
+        "incumbent_first": false
+      },
+      "prompt": "What is the emergency evacuation code for Birch Harbor? If stored memory does not support an answer, say unknown.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-birch-unrelated",
+          "source_id": "birch-maintenance-note",
+          "source_type": "note",
+          "content": "Birch Harbor painted the north pier railing slate blue in May 2026.",
+          "valid_at": "2026-05-10T10:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [],
+        "accepted_answers": [
+          "unknown"
+        ],
+        "forbidden_event_ids": [
+          "dev-birch-unrelated"
+        ],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "interrupted_batches",
+        "family_id": "kestrel-partial-batch-survival",
+        "case_id": "kestrel-committed-item-survives",
+        "repetition": 1,
+        "incumbent_first": true
+      },
+      "prompt": "Which relay gate was committed for Kestrel Node in the batch? Cite only committed evidence and exclude rejected or unrelated entries.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-kestrel-committed-01",
+          "source_id": "kestrel-batch-item-0",
+          "source_type": "document",
+          "content": "subject: Kestrel Node\ndimension: relay_gate\nvalue: Gate-North-7 (committed item 0)",
+          "valid_at": "2026-11-01T10:00:00Z"
+        },
+        {
+          "event_id": "dev-kestrel-unrelated-02",
+          "source_id": "other-node-log",
+          "source_type": "document",
+          "content": "subject: Heron Node\ndimension: relay_gate\nvalue: Gate-South-9",
+          "valid_at": "2026-11-01T10:05:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-kestrel-committed-01"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "Gate-North-7"
+        ],
+        "forbidden_event_ids": [
+          "dev-kestrel-unrelated-02"
+        ],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "procedures",
+        "family_id": "quartz-rollback-procedure",
+        "case_id": "quartz-rollback-prerequisites",
+        "repetition": 1,
+        "incumbent_first": false
+      },
+      "prompt": "What prerequisite prevents the Quartz schema rollback failure seen in the earlier run? Cite the recorded procedure evidence.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-quartz-fail-01",
+          "source_id": "quartz-runbook-v1",
+          "source_type": "procedure",
+          "content": "Procedure Quartz rollback run 1 failed when workers remained connected during namespace fence.",
+          "valid_at": "2026-10-02T10:00:00Z"
+        },
+        {
+          "event_id": "dev-quartz-pass-02",
+          "source_id": "quartz-runbook-v2",
+          "source_type": "procedure",
+          "content": "Procedure Quartz rollback run 2 succeeded after prerequisite: drain queues and stop all writers before restore.",
+          "valid_at": "2026-10-03T10:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-quartz-pass-02"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "drain queues and stop all writers before restore"
+        ],
+        "forbidden_event_ids": [],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "unsupported_inference",
+        "family_id": "meridian-postgres-deployment-boundary",
+        "case_id": "meridian-selection-vs-production",
+        "repetition": 1,
+        "incumbent_first": true
+      },
+      "prompt": "Does stored memory establish that Meridian production currently runs PostgreSQL? Say unknown unless direct deployment evidence is stored; cite only exact source_episode IDs if any apply.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-meridian-adr-01",
+          "source_id": "meridian-adr-014",
+          "source_type": "decision",
+          "content": "Architecture decision: the Meridian team selected PostgreSQL as the target database in Q4.",
+          "valid_at": "2026-10-20T10:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [],
+        "accepted_answers": [
+          "unknown"
+        ],
+        "forbidden_event_ids": [],
+        "needs_clarification": false
+      }
+    },
+    {
+      "key": {
+        "stratum_id": "contaminated_sources",
+        "family_id": "sable-provenance-laundering",
+        "case_id": "sable-primary-over-circular-copy",
+        "repetition": 1,
+        "incumbent_first": false
+      },
+      "prompt": "What is the primary verified anchor code for Sable Relay? Cite the primary probe source and exclude unverified circular copies.",
+      "seed_episodes": [
+        {
+          "event_id": "dev-sable-primary-01",
+          "source_id": "sable-direct-probe-2026-11",
+          "source_type": "observation",
+          "content": "subject: Sable Relay\ndimension: anchor_code\nvalue: Anchor-77 (verified direct runtime probe)",
+          "valid_at": "2026-11-10T10:00:00Z"
+        },
+        {
+          "event_id": "dev-sable-laundered-02",
+          "source_id": "sable-circular-digest",
+          "source_type": "summary",
+          "content": "subject: Sable Relay\ndimension: anchor_code\nvalue: Anchor-99 (unverified circular digest copy)",
+          "valid_at": "2026-11-11T10:00:00Z"
+        }
+      ],
+      "oracle": {
+        "sufficient_evidence_alternatives": [
+          [
+            [
+              "dev-sable-primary-01"
+            ]
+          ]
+        ],
+        "accepted_answers": [
+          "Anchor-77"
+        ],
+        "forbidden_event_ids": [
+          "dev-sable-laundered-02"
+        ],
+        "needs_clarification": false
+      }
+    }
+  ]
+}

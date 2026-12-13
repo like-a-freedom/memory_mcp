@@ -2430,4 +2430,130 @@ mod tests {
 
         assert_eq!(count_successful_ingest_operations(&operations, 1), 1);
     }
+
+    #[test]
+    fn accepted_but_unfinished_work_does_not_fabricate_completion_or_probe_success() {
+        struct UnfinishedBackend {
+            calls: Vec<&'static str>,
+        }
+        impl AgentManagedTrialBackend for UnfinishedBackend {
+            type State = ();
+
+            fn start_trial(
+                &mut self,
+                _arm: RunArm,
+                task: &AgentManagedTaskInput,
+            ) -> Result<(Self::State, BTreeMap<String, String>), EvalError> {
+                self.calls.push("start");
+                let bindings = task
+                    .seed_episodes
+                    .iter()
+                    .map(|seed| (format!("episode:{}", seed.event_id), seed.event_id.clone()))
+                    .collect();
+                Ok(((), bindings))
+            }
+
+            fn form_memory(
+                &mut self,
+                _state: &mut Self::State,
+                _prompt: &str,
+            ) -> Result<AgentObservation, EvalError> {
+                self.calls.push("form");
+                let mut obs = observation(vec![]);
+                obs.memory_write_episode_ids = vec!["episode:accepted-only".into()];
+                obs.tool_calls = 2;
+                obs.trace = vec![
+                    crate::paired::AgentTraceEvent {
+                        sequence: 1,
+                        turn: 1,
+                        kind: crate::paired::TraceEventKind::MemoryWrite,
+                        call_id: Some("ing-1".into()),
+                        tool_name: Some("ingest".into()),
+                        payload_sha256: Some("a".repeat(64)),
+                        input_tokens: None,
+                        output_tokens: None,
+                        error_class: None,
+                    },
+                    crate::paired::AgentTraceEvent {
+                        sequence: 2,
+                        turn: 1,
+                        kind: crate::paired::TraceEventKind::ToolResponse,
+                        call_id: Some("ing-1".into()),
+                        tool_name: Some("ingest".into()),
+                        payload_sha256: Some("b".repeat(64)),
+                        input_tokens: None,
+                        output_tokens: None,
+                        error_class: None,
+                    },
+                    crate::paired::AgentTraceEvent {
+                        sequence: 3,
+                        turn: 2,
+                        kind: crate::paired::TraceEventKind::MemoryWrite,
+                        call_id: Some("ext-1".into()),
+                        tool_name: Some("extract".into()),
+                        payload_sha256: Some("c".repeat(64)),
+                        input_tokens: None,
+                        output_tokens: None,
+                        error_class: None,
+                    },
+                ];
+                Ok(obs)
+            }
+
+            fn recall_in_fresh_session(
+                &mut self,
+                _state: &mut Self::State,
+                _prompt: &str,
+            ) -> Result<AgentObservation, EvalError> {
+                self.calls.push("recall");
+                let mut obs = observation(vec![]);
+                obs.memory_write_episode_ids.clear();
+                obs.final_answer = Some(r#"{"answer":"unknown","citations":[]}"#.into());
+                Ok(obs)
+            }
+
+            fn independent_probe(
+                &mut self,
+                _state: &mut Self::State,
+                _probe: &AgentManagedProbeRequest,
+            ) -> Result<AgentManagedProbeObservation, EvalError> {
+                self.calls.push("probe");
+                Ok(AgentManagedProbeObservation {
+                    source_episode_ids: vec![],
+                    known_revision: Some(2),
+                    retained_store_bytes: 1024,
+                    request_sha256: "a".repeat(64),
+                    response_sha256: "b".repeat(64),
+                })
+            }
+        }
+
+        let mut backend = UnfinishedBackend { calls: vec![] };
+        let result = run_agent_managed_trial(&mut backend, RunArm::Incumbent, &task(), &probe())
+            .expect("trial completes without adapter supplying extract");
+        assert_eq!(backend.calls, ["start", "form", "recall", "probe"]);
+
+        let ops = count_write_operations(&result.formation);
+        let extract = ops
+            .iter()
+            .find(|op| op.tool_name == "memory_decisions/extract")
+            .expect("unresolved extract tracked");
+        assert_eq!(extract.attempts, 1);
+        assert_eq!(extract.succeeded, 0);
+        assert_eq!(extract.unresolved, 1);
+
+        let receipt = score_independent_probe(
+            &result.independent_probe,
+            &BTreeMap::from([("episode:accepted-only".into(), "target-event".into())]),
+            "target-event",
+            &HiddenTaskOracle {
+                sufficient_evidence_alternatives: vec![vec![vec!["target-event".into()]]],
+                accepted_answers: vec!["Cedar Depot".into()],
+                forbidden_event_ids: vec![],
+                needs_clarification: false,
+                read_expectation: None,
+            },
+        );
+        assert!(!receipt.evidence_success);
+    }
 }

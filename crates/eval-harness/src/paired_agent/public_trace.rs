@@ -161,3 +161,71 @@ impl PublicSyntheticTrace {
 fn hash(value: &Value) -> Result<String, EvalError> {
     Ok(sha256(&serde_json::to_vec(value)?))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    struct RejectingSession {
+        schemas: Value,
+        calls: Vec<String>,
+    }
+
+    impl MemoryToolSession for RejectingSession {
+        fn tool_schemas(&self) -> &Value {
+            &self.schemas
+        }
+
+        fn limit_deadline(&mut self, _deadline: std::time::Instant) {}
+
+        fn call_tool(&mut self, name: &str, _arguments: Value) -> Result<Value, EvalError> {
+            self.calls.push(name.to_owned());
+            Err(EvalError::Suite("unauthorized transient read".into()))
+        }
+    }
+
+    fn test_identity(schemas: &Value) -> SyntheticTraceIdentity {
+        SyntheticTraceIdentity {
+            plan_sha256: "a".repeat(64),
+            product_binary_sha256: "b".repeat(64),
+            tool_schema_sha256: hash(schemas).expect("schema hash"),
+            key: CaseTrialKey {
+                stratum_id: "public".into(),
+                family_id: "auth".into(),
+                case_id: "unauthorized-transient-read".into(),
+                repetition: 0,
+                incumbent_first: true,
+            },
+            arm: RunArm::Incumbent,
+            phase: "recall".into(),
+        }
+    }
+
+    #[test]
+    fn unauthorized_transient_read_records_failure_and_rejects_disallowed_tools() {
+        let schemas = json!([]);
+        let identity = test_identity(&schemas);
+        let mut session_backend = RejectingSession {
+            schemas: schemas.clone(),
+            calls: vec![],
+        };
+        let mut session = PublicSyntheticSession::new(&mut session_backend, identity.clone())
+            .expect("create session");
+        assert!(
+            session
+                .call_tool("assemble_context", json!({"query": "hidden note"}))
+                .is_err()
+        );
+        let trace = session.finish();
+        trace.validate().expect("failed transient call is valid record");
+        assert!(trace.calls[0].call_failed);
+        assert!(trace.calls[0].response.is_none());
+
+        let mut forbidden = trace.clone();
+        forbidden.calls[0].tool = "resolve".into();
+        let err = forbidden.replay_for(&identity, &mut session_backend);
+        assert!(err.is_err());
+        assert_eq!(session_backend.calls.len(), 1);
+    }
+}

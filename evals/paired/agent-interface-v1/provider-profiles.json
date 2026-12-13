@@ -1,0 +1,54 @@
+{
+  "schema_version": "memory-mcp-agent-interface-provider-profiles/v1",
+  "profiles": [
+    {
+      "profile_id": "stdio-provider-off-chat-completions",
+      "transport": "stdio",
+      "runner": "openai-compatible-chat-completions",
+      "memory_env": {
+        "SURREALDB_EMBEDDED": "true",
+        "SURREALDB_DB_NAME": "memory_decisions",
+        "SURREALDB_NAMESPACE": "main",
+        "NER_EXTRACTOR": "regex",
+        "EMBEDDINGS_ENABLED": "false",
+        "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence"
+      }
+    },
+    {
+      "profile_id": "stdio-provider-off-codex",
+      "transport": "stdio",
+      "runner": "codex-cli",
+      "memory_env": {
+        "SURREALDB_EMBEDDED": "true",
+        "SURREALDB_DB_NAME": "memory_decisions",
+        "SURREALDB_NAMESPACE": "main",
+        "NER_EXTRACTOR": "regex",
+        "EMBEDDINGS_ENABLED": "false",
+        "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence"
+      }
+    },
+    {
+      "profile_id": "http-provider-off-chat-completions",
+      "transport": "streamable-http",
+      "runner": "openai-compatible-chat-completions",
+      "memory_env": {
+        "NER_EXTRACTOR": "regex",
+        "EMBEDDINGS_ENABLED": "false",
+        "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence"
+      }
+    },
+    {
+      "profile_id": "stdio-provider-on-eval-models",
+      "transport": "stdio",
+      "runner": "openai-compatible-chat-completions",
+      "memory_env": {
+        "SURREALDB_EMBEDDED": "true",
+        "SURREALDB_DB_NAME": "memory_decisions",
+        "SURREALDB_NAMESPACE": "main",
+        "NER_EXTRACTOR": "gliner",
+        "EMBEDDINGS_ENABLED": "true",
+        "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence"
+      }
+    }
+  ]
+}

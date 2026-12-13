@@ -1,0 +1,15 @@
+{
+  "schema_version": "memory-mcp-agent-interface-holdout-policy/v1",
+  "development_examples_in_repo": true,
+  "hidden_holdout_in_repo": false,
+  "hidden_holdout_env_var": "MEMORY_EVAL_HOLDOUT_DIR",
+  "disjoint_families_required": true,
+  "disjoint_entities_and_values_required": true,
+  "freeze_before_holdout_execution": [
+    "tasks.json",
+    "probes.json",
+    "oracle.json",
+    "provider-profiles.json",
+    "plan.json"
+  ]
+}

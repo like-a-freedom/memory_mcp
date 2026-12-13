@@ -1,0 +1,364 @@
+{
+  "http_2025_11_25": {
+    "binary_sha256": "ccf7188bcea4e75b34fba24593f5b33f013358ad302f213f33f1df41c2250b67",
+    "catalog_bytes": 36702,
+    "catalog_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+    "count": 8,
+    "protocol": "2025-11-25",
+    "server": {
+      "name": "rmcp",
+      "version": "3.13.0"
+    },
+    "tools": {
+      "app_command": {
+        "output_schema_bytes": 2954,
+        "required": [
+          "session_id",
+          "action"
+        ],
+        "schema_bytes": 1654,
+        "tool_bytes": 5487,
+        "top_level_fields": 13
+      },
+      "assemble_context": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "query"
+        ],
+        "schema_bytes": 1580,
+        "tool_bytes": 4938,
+        "top_level_fields": 11
+      },
+      "explain": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "context_items"
+        ],
+        "schema_bytes": 1141,
+        "tool_bytes": 3819,
+        "top_level_fields": 6
+      },
+      "extract": {
+        "output_schema_bytes": 5061,
+        "required": [],
+        "schema_bytes": 1186,
+        "tool_bytes": 7378,
+        "top_level_fields": 8
+      },
+      "ingest": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "source_type",
+          "source_id",
+          "content",
+          "t_ref"
+        ],
+        "schema_bytes": 1053,
+        "tool_bytes": 3745,
+        "top_level_fields": 8
+      },
+      "invalidate": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "fact_id",
+          "reason",
+          "t_invalid"
+        ],
+        "schema_bytes": 527,
+        "tool_bytes": 3110,
+        "top_level_fields": 3
+      },
+      "open_app": {
+        "output_schema_bytes": 2609,
+        "required": [
+          "app"
+        ],
+        "schema_bytes": 1758,
+        "tool_bytes": 5119,
+        "top_level_fields": 16
+      },
+      "resolve": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "entity_type",
+          "canonical_name"
+        ],
+        "schema_bytes": 462,
+        "tool_bytes": 3097,
+        "top_level_fields": 3
+      }
+    },
+    "transport": "streamable-http"
+  },
+  "http_2026_07_28": {
+    "binary_sha256": "ccf7188bcea4e75b34fba24593f5b33f013358ad302f213f33f1df41c2250b67",
+    "catalog_bytes": 36702,
+    "catalog_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+    "count": 8,
+    "protocol": "2026-07-28",
+    "server": {
+      "name": "memory_mcp_http",
+      "protocol": "2026-07-28"
+    },
+    "tools": {
+      "app_command": {
+        "output_schema_bytes": 2954,
+        "required": [
+          "session_id",
+          "action"
+        ],
+        "schema_bytes": 1654,
+        "tool_bytes": 5487,
+        "top_level_fields": 13
+      },
+      "assemble_context": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "query"
+        ],
+        "schema_bytes": 1580,
+        "tool_bytes": 4938,
+        "top_level_fields": 11
+      },
+      "explain": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "context_items"
+        ],
+        "schema_bytes": 1141,
+        "tool_bytes": 3819,
+        "top_level_fields": 6
+      },
+      "extract": {
+        "output_schema_bytes": 5061,
+        "required": [],
+        "schema_bytes": 1186,
+        "tool_bytes": 7378,
+        "top_level_fields": 8
+      },
+      "ingest": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "source_type",
+          "source_id",
+          "content",
+          "t_ref"
+        ],
+        "schema_bytes": 1053,
+        "tool_bytes": 3745,
+        "top_level_fields": 8
+      },
+      "invalidate": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "fact_id",
+          "reason",
+          "t_invalid"
+        ],
+        "schema_bytes": 527,
+        "tool_bytes": 3110,
+        "top_level_fields": 3
+      },
+      "open_app": {
+        "output_schema_bytes": 2609,
+        "required": [
+          "app"
+        ],
+        "schema_bytes": 1758,
+        "tool_bytes": 5119,
+        "top_level_fields": 16
+      },
+      "resolve": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "entity_type",
+          "canonical_name"
+        ],
+        "schema_bytes": 462,
+        "tool_bytes": 3097,
+        "top_level_fields": 3
+      }
+    },
+    "transport": "streamable-http"
+  },
+  "stdio_2025_11_25": {
+    "binary_sha256": "d92dc21f4f9ec8ad99c5e66234f20f6ff260522ac2f6500a06e9196057ecedc4",
+    "catalog_bytes": 36702,
+    "catalog_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+    "count": 8,
+    "protocol": "2025-11-25",
+    "server": {
+      "name": "rmcp",
+      "version": "3.13.0"
+    },
+    "tools": {
+      "app_command": {
+        "output_schema_bytes": 2954,
+        "required": [
+          "session_id",
+          "action"
+        ],
+        "schema_bytes": 1654,
+        "tool_bytes": 5487,
+        "top_level_fields": 13
+      },
+      "assemble_context": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "query"
+        ],
+        "schema_bytes": 1580,
+        "tool_bytes": 4938,
+        "top_level_fields": 11
+      },
+      "explain": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "context_items"
+        ],
+        "schema_bytes": 1141,
+        "tool_bytes": 3819,
+        "top_level_fields": 6
+      },
+      "extract": {
+        "output_schema_bytes": 5061,
+        "required": [],
+        "schema_bytes": 1186,
+        "tool_bytes": 7378,
+        "top_level_fields": 8
+      },
+      "ingest": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "source_type",
+          "source_id",
+          "content",
+          "t_ref"
+        ],
+        "schema_bytes": 1053,
+        "tool_bytes": 3745,
+        "top_level_fields": 8
+      },
+      "invalidate": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "fact_id",
+          "reason",
+          "t_invalid"
+        ],
+        "schema_bytes": 527,
+        "tool_bytes": 3110,
+        "top_level_fields": 3
+      },
+      "open_app": {
+        "output_schema_bytes": 2609,
+        "required": [
+          "app"
+        ],
+        "schema_bytes": 1758,
+        "tool_bytes": 5119,
+        "top_level_fields": 16
+      },
+      "resolve": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "entity_type",
+          "canonical_name"
+        ],
+        "schema_bytes": 462,
+        "tool_bytes": 3097,
+        "top_level_fields": 3
+      }
+    }
+  },
+  "stdio_2026_07_28": {
+    "binary_sha256": "d92dc21f4f9ec8ad99c5e66234f20f6ff260522ac2f6500a06e9196057ecedc4",
+    "catalog_bytes": 36702,
+    "catalog_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+    "count": 8,
+    "protocol": "2026-07-28",
+    "server": {
+      "name": "rmcp",
+      "protocol": "2026-07-28"
+    },
+    "tools": {
+      "app_command": {
+        "output_schema_bytes": 2954,
+        "required": [
+          "session_id",
+          "action"
+        ],
+        "schema_bytes": 1654,
+        "tool_bytes": 5487,
+        "top_level_fields": 13
+      },
+      "assemble_context": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "query"
+        ],
+        "schema_bytes": 1580,
+        "tool_bytes": 4938,
+        "top_level_fields": 11
+      },
+      "explain": {
+        "output_schema_bytes": 2036,
+        "required": [
+          "context_items"
+        ],
+        "schema_bytes": 1141,
+        "tool_bytes": 3819,
+        "top_level_fields": 6
+      },
+      "extract": {
+        "output_schema_bytes": 5061,
+        "required": [],
+        "schema_bytes": 1186,
+        "tool_bytes": 7378,
+        "top_level_fields": 8
+      },
+      "ingest": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "source_type",
+          "source_id",
+          "content",
+          "t_ref"
+        ],
+        "schema_bytes": 1053,
+        "tool_bytes": 3745,
+        "top_level_fields": 8
+      },
+      "invalidate": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "fact_id",
+          "reason",
+          "t_invalid"
+        ],
+        "schema_bytes": 527,
+        "tool_bytes": 3110,
+        "top_level_fields": 3
+      },
+      "open_app": {
+        "output_schema_bytes": 2609,
+        "required": [
+          "app"
+        ],
+        "schema_bytes": 1758,
+        "tool_bytes": 5119,
+        "top_level_fields": 16
+      },
+      "resolve": {
+        "output_schema_bytes": 2052,
+        "required": [
+          "entity_type",
+          "canonical_name"
+        ],
+        "schema_bytes": 462,
+        "tool_bytes": 3097,
+        "top_level_fields": 3
+      }
+    }
+  }
+}

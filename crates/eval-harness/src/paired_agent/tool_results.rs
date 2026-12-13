@@ -127,6 +127,9 @@ fn episode_id_from_ingest_payload(value: &Value) -> Option<String> {
 
 pub(crate) fn read_result(result: &Value) -> (super::MemoryReadOutcome, Option<u32>) {
     use super::MemoryReadOutcome;
+    if is_tool_error(result) {
+        return (MemoryReadOutcome::Failed, None);
+    }
     let count = read_payload(result)
         .and_then(|payload| payload.get("result"))
         .and_then(Value::as_array)
@@ -426,6 +429,9 @@ pub(crate) fn read_evidence(
     result: &Value,
     requested_cutoff_sha256: Option<String>,
 ) -> Option<super::MemoryReadEvidence> {
+    if is_tool_error(result) {
+        return None;
+    }
     let payload = read_payload(result)?;
     let items = payload.get("result")?.as_array()?;
     let mut source_episode_ids = Vec::with_capacity(items.len());
@@ -462,6 +468,15 @@ pub(crate) fn read_evidence(
     })
 }
 
+fn is_tool_error(result: &Value) -> bool {
+    let tool_result = result
+        .get("result")
+        .or_else(|| result.get("payload"))
+        .unwrap_or(result);
+    result.get("isError").and_then(Value::as_bool) == Some(true)
+        || tool_result.get("isError").and_then(Value::as_bool) == Some(true)
+}
+
 fn read_payload(result: &Value) -> Option<&Value> {
     let tool_result = result
         .get("result")
@@ -491,13 +506,7 @@ pub(crate) fn read_fact_source_pairs(result: &Value) -> Vec<(String, String)> {
 }
 
 pub(crate) fn successful_read_fact_source_pairs(result: &Value) -> Vec<(String, String)> {
-    let tool_result = result
-        .get("result")
-        .or_else(|| result.get("payload"))
-        .unwrap_or(result);
-    if result.get("isError").and_then(Value::as_bool) == Some(true)
-        || tool_result.get("isError").and_then(Value::as_bool) == Some(true)
-    {
+    if is_tool_error(result) {
         return Vec::new();
     }
     let Some(payload) = read_payload(result) else {
@@ -817,5 +826,65 @@ mod tests {
             Some("092c00268b464dfd95c1624f4019859171028b88271f5c69b9bb29536ec8b33f")
         );
         assert!(!serialized.contains("2026-05-01"));
+    }
+
+    #[test]
+    fn successful_rpc_with_missing_evidence_produces_no_evidence_and_preserves_workflows() {
+        let missing_evidence = json!({
+            "jsonrpc": "2.0",
+            "id": 9,
+            "result": {
+                "isError": false,
+                "structuredContent": {
+                    "status": "success",
+                    "result": [{"fact_id": "fact:one", "content": "orphan item without source"}],
+                    "context": {"completeness": "partial"}
+                }
+            }
+        });
+        assert!(read_evidence(&missing_evidence, None).is_none());
+        assert!(successful_read_fact_source_pairs(&missing_evidence).is_empty());
+
+        let incomplete_extract = json!({
+            "result": {
+                "isError": false,
+                "structuredContent": {
+                    "status": "success",
+                    "episode_id": "episode:inline-1",
+                    "facts": [{"statement": "Only statement", "source_quote": "  "}]
+                }
+            }
+        });
+        assert!(!has_complete_fact_evidence(&incomplete_extract));
+
+        let mut ingested = BTreeSet::new();
+        collect_ingested_episode_id(
+            &json!({"structuredContent": {"result": "episode:ingest-1"}}),
+            &mut ingested,
+        );
+        assert_eq!(ingested, BTreeSet::from(["episode:ingest-1".to_owned()]));
+
+        let mut inline = BTreeSet::new();
+        collect_inline_extracted_episode_id(&incomplete_extract, &mut inline);
+        assert_eq!(inline, BTreeSet::from(["episode:inline-1".to_owned()]));
+    }
+
+    #[test]
+    fn unauthorized_error_tool_result_cannot_yield_read_evidence() {
+        let unauthorized = json!({
+            "jsonrpc": "2.0",
+            "id": 10,
+            "result": {
+                "isError": true,
+                "structuredContent": {
+                    "error": "unauthorized",
+                    "result": [{"fact_id": "fact:hidden", "source_episode": "episode:hidden"}]
+                }
+            }
+        });
+
+        assert_eq!(read_result(&unauthorized), (MemoryReadOutcome::Failed, None));
+        assert!(read_evidence(&unauthorized, None).is_none());
+        assert!(successful_read_fact_source_pairs(&unauthorized).is_empty());
     }
 }

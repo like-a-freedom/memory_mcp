@@ -1615,4 +1615,58 @@ mod tests {
                 .is_err()
         );
     }
+
+    #[test]
+    fn correct_alternate_evidence_succeeds_while_forbidden_addition_fails() {
+        let input = ProbeInput {
+            schema_version: "memory-mcp-independent-probe/v1".into(),
+            query: "fixed question".into(),
+            principal: "fixture-reader".into(),
+            valid_at: DateTime::parse_from_rfc3339("2026-05-01T10:00:00Z")
+                .unwrap()
+                .with_timezone(&Utc),
+            known_revision: 3,
+            context_budget: 2,
+            history_sha256: "a".repeat(64),
+            claim_rollout_stage: "shadow".into(),
+        };
+        let oracle = ProbeOracle {
+            sufficient_evidence_alternatives: vec![
+                vec![vec!["event-primary".into()]],
+                vec![vec!["event-alternate".into()]],
+            ],
+            forbidden_event_ids: vec!["event-prohibited".into()],
+            required_claim_annotations: vec![],
+            required_claim_annotation_alternatives: vec![],
+        };
+        let product = "b".repeat(64);
+        let input_sha256 = input.sha256().unwrap();
+        let mut observation = ProbeObservation {
+            input_sha256: input_sha256.clone(),
+            product_sha256: product.clone(),
+            source_event_ids: vec!["event-alternate".into()],
+            claim_annotations: vec![],
+            budget_used: 1,
+            completed: true,
+        };
+        let passing = crate::independent_probe::score_probe(
+            &input,
+            &oracle,
+            Some(&observation),
+            &product,
+        )
+        .expect("score alternate");
+        assert!(passing.evidence_success);
+
+        observation.source_event_ids.push("event-prohibited".into());
+        observation.budget_used = 2;
+        let failing = crate::independent_probe::score_probe(
+            &input,
+            &oracle,
+            Some(&observation),
+            &product,
+        )
+        .expect("score contaminated");
+        assert!(!failing.evidence_success);
+    }
 }

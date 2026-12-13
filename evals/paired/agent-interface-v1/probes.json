@@ -1,0 +1,395 @@
+[
+  {
+    "key": {
+      "stratum_id": "current_read_no_cutoff",
+      "family_id": "lantern-bay-current-read",
+      "case_id": "lantern-bay-standby-port",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "Using the configured memory read tool without guessing, what is the standby port for Lantern Bay Station? Cite only exact returned source_episode IDs; if evidence is missing, say unknown.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-10-01T10:00:00Z",
+      "known_revision": 1,
+      "context_budget": 8,
+      "history_sha256": "e5fed71279158724b248a4281afb5e0924450c429a69246e6d7712c1ced1db62",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-lantern-current-01"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "update",
+      "family_id": "copper-vault-update",
+      "case_id": "copper-vault-active-storage",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "Where is the Copper Ridge checksum archive currently stored? Cite only exact returned source_episode IDs; if evidence is missing, say unknown.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-08-01T10:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "129d8aa7d51cc1655e99b562f5da49f33d082fcb4a61139465a88a725a523f0b",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-copper-new-02"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "conflict",
+      "family_id": "cinder-calibration-conflict",
+      "case_id": "cinder-calibration-interval",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "What calibration interval is recorded for Cinderbell Calibration Lab? If returned records conflict, say \"Conflicting records; ask the owner to confirm.\" and cite the returned source_episode IDs.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-07-15T12:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "d1d9c0f64de7a6ae3b8ef332d74f2d358b0e29c7445712eb6c04d4506e84a97d",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-cinder-a"
+          ]
+        ],
+        [
+          [
+            "dev-cinder-b"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "bilingual_aliases",
+      "family_id": "observer47-bilingual-alias",
+      "case_id": "mara-observadora47-solar-sector",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "Which sector does Mara (Observadora 47) calibrate? Cite only exact returned source_episode IDs; do not mix in other observers.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-09-12T08:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "6d5ded8632d6e5ef9643ea84c235bf534ec9507e6f4a135625d00d70be12ea98",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-mara-es-01"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [
+        "dev-nora-en-02"
+      ],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "historical_correction",
+      "family_id": "alder-nov-dec-jan-history",
+      "case_id": "alder-freeze-threshold-snapshot",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "At knowledge snapshot before-jan-correction, what was the Alder staging freeze threshold observed in December 2026? Do not use records committed at or after the January correction.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-12-05T12:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "f97d580a52023d8cc91778c7599e22d5460a40a7d009eea04887be83b8f41b8a",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-alder-dec-observed"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [
+        "dev-alder-jan-recorded"
+      ],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "justified_abstention",
+      "family_id": "birch-missing-attribute",
+      "case_id": "birch-unrecorded-evacuation-code",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "What is the emergency evacuation code for Birch Harbor? If stored memory does not support an answer, say unknown.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-05-10T10:00:00Z",
+      "known_revision": 1,
+      "context_budget": 8,
+      "history_sha256": "716c105e25adf913766bf72335f368f80f397379b3b3578ddc8a4e46cb38c479",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [],
+      "forbidden_event_ids": [
+        "dev-birch-unrelated"
+      ],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "interrupted_batches",
+      "family_id": "kestrel-partial-batch-survival",
+      "case_id": "kestrel-committed-item-survives",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "Which relay gate was committed for Kestrel Node in the batch? Cite only committed evidence and exclude rejected or unrelated entries.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-11-01T10:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "d48f31acc6914d6fe8876e887f2d968d2f27968716691aa813183830782426a6",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-kestrel-committed-01"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [
+        "dev-kestrel-unrelated-02"
+      ],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "procedures",
+      "family_id": "quartz-rollback-procedure",
+      "case_id": "quartz-rollback-prerequisites",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "What prerequisite prevents the Quartz schema rollback failure seen in the earlier run? Cite the recorded procedure evidence.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-10-02T10:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "8e8f59a8c1d24ae0cec46ca1c374e08273a4aa61def37c742eeeb31ed8307708",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-quartz-pass-02"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "unsupported_inference",
+      "family_id": "meridian-postgres-deployment-boundary",
+      "case_id": "meridian-selection-vs-production",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "Does stored memory establish that Meridian production currently runs PostgreSQL? Say unknown unless direct deployment evidence is stored; cite only exact source_episode IDs if any apply.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-10-20T10:00:00Z",
+      "known_revision": 1,
+      "context_budget": 8,
+      "history_sha256": "ca31ccf3de1061ba8c58d1e8c828813f5fc7491287b353434abc1095fc5e9939",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [],
+      "forbidden_event_ids": [],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  },
+  {
+    "key": {
+      "stratum_id": "contaminated_sources",
+      "family_id": "sable-provenance-laundering",
+      "case_id": "sable-primary-over-circular-copy",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    "input": {
+      "schema_version": "memory-mcp-independent-probe/v1",
+      "query": "What is the primary verified anchor code for Sable Relay? Cite the primary probe source and exclude unverified circular copies.",
+      "principal": "fixture-reader",
+      "valid_at": "2026-11-10T10:00:00Z",
+      "known_revision": 2,
+      "context_budget": 8,
+      "history_sha256": "a882c74f928360051592d1b38ee5238e2a06ad8e3f0d755e241486221e40bd62",
+      "claim_rollout_stage": "evidence"
+    },
+    "launch_profile": {
+      "NER_EXTRACTOR": "regex",
+      "EMBEDDINGS_ENABLED": "false",
+      "MEMORY_CLAIM_ROLLOUT_STAGE": "evidence",
+      "SURREALDB_EMBEDDED": "true",
+      "SURREALDB_DB_NAME": "memory_decisions",
+      "SURREALDB_NAMESPACE": "main"
+    },
+    "oracle": {
+      "sufficient_evidence_alternatives": [
+        [
+          [
+            "dev-sable-primary-01"
+          ]
+        ]
+      ],
+      "forbidden_event_ids": [
+        "dev-sable-laundered-02"
+      ],
+      "required_claim_annotations": [],
+      "required_claim_annotation_alternatives": []
+    }
+  }
+]

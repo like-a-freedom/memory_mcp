@@ -1,0 +1,138 @@
+{
+  "schema_version": "memory-mcp-agent-plan/v2",
+  "plan_id": "agent-interface-v1-development-pilot",
+  "stage": "development_pilot",
+  "expected_trials": [
+    {
+      "stratum_id": "current_read_no_cutoff",
+      "family_id": "lantern-bay-current-read",
+      "case_id": "lantern-bay-standby-port",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    {
+      "stratum_id": "update",
+      "family_id": "copper-vault-update",
+      "case_id": "copper-vault-active-storage",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    {
+      "stratum_id": "conflict",
+      "family_id": "cinder-calibration-conflict",
+      "case_id": "cinder-calibration-interval",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    {
+      "stratum_id": "bilingual_aliases",
+      "family_id": "observer47-bilingual-alias",
+      "case_id": "mara-observadora47-solar-sector",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    {
+      "stratum_id": "historical_correction",
+      "family_id": "alder-nov-dec-jan-history",
+      "case_id": "alder-freeze-threshold-snapshot",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    {
+      "stratum_id": "justified_abstention",
+      "family_id": "birch-missing-attribute",
+      "case_id": "birch-unrecorded-evacuation-code",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    {
+      "stratum_id": "interrupted_batches",
+      "family_id": "kestrel-partial-batch-survival",
+      "case_id": "kestrel-committed-item-survives",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    {
+      "stratum_id": "procedures",
+      "family_id": "quartz-rollback-procedure",
+      "case_id": "quartz-rollback-prerequisites",
+      "repetition": 1,
+      "incumbent_first": false
+    },
+    {
+      "stratum_id": "unsupported_inference",
+      "family_id": "meridian-postgres-deployment-boundary",
+      "case_id": "meridian-selection-vs-production",
+      "repetition": 1,
+      "incumbent_first": true
+    },
+    {
+      "stratum_id": "contaminated_sources",
+      "family_id": "sable-provenance-laundering",
+      "case_id": "sable-primary-over-circular-copy",
+      "repetition": 1,
+      "incumbent_first": false
+    }
+  ],
+  "planned_independent_families": 10,
+  "shared_identity": {
+    "agent_runner": "openai-compatible-chat-completions",
+    "agent_version": "development-pilot-pinned-v1",
+    "model": "development-pilot-model-pending",
+    "model_identity_protocol": {
+      "method": "same_alias_within_invocation",
+      "max_duration_seconds": 7200
+    },
+    "system_prompt_sha256": "58574b7cf0e11d320edff826444626ebcc19ce48cdbe16c75124ed9f793f0a47",
+    "task_prompt_sha256": "7102bec5e9ac6ceed5dc18f6b79b58acda7510ef365b323e944ca8b8101c2530",
+    "host_policy_sha256": "2b690ef627e58a0ad23dff6abb702f965658f3409d2ee0b5cb61155b9c017604",
+    "transport": "stdio",
+    "retry_policy_sha256": "7001ba39a70c4567bfa8640f34c2f76f0d12c4494ec2f3d30e3576187d221642",
+    "reader_config_sha256": "f5e1b47f18d853d53fa9c2083890097a6901e76eedf514ba513de961974afa5a",
+    "judge_config_sha256": null,
+    "corpus_sha256": "2b7ca9271370003145f4e7b5b7e58f35f79dbfd7c7353ba0d5f589a3fa175774",
+    "oracle_sha256": "1be3e0e3f927aacf287b88872216977a5de91c6493a831ec7438b7cc5998fe5e",
+    "clock_id": "macos-utc-wall-clock-v1",
+    "simulator_sha256": "f7b6bef4934afe5bcc74d802f8e5976ded0d10d12bf124383594de457d4e0bf3",
+    "provider_fingerprints": {
+      "memory_eval_cli": "1d54eba599681442d326ab3be0919c7b8738a701a64be2621fddec956b6d6d84",
+      "chat_completions_sampling_config": "3b2fe7c1b91fdc708128dc1e9af14ab6db580cbf1e2e3dcaec6e619198518b37",
+      "chat_completions_request_parameters_config": "d0884f217d7d3661f19a7596c4aafdaed3ee34e259fa57b93e386c714da740b0"
+    },
+    "context_budget_tokens": 15360,
+    "tool_call_budget": 8,
+    "turn_budget": 8,
+    "output_token_budget": 1024,
+    "wall_time_budget_ms": 120000,
+    "hardware_class": "macos-arm64"
+  },
+  "incumbent_product": {
+    "revision": "bba15eda",
+    "binary_sha256": "d92dc21f4f9ec8ad99c5e66234f20f6ff260522ac2f6500a06e9196057ecedc4",
+    "product_config_sha256": "78c8c70aa498fede9e7b5f896cf66500971b7e10db0c65c0c059f5b043883f86",
+    "tool_schema_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+    "enabled_features": [
+      "fs-watch"
+    ],
+    "claim_rollout_stage": "evidence"
+  },
+  "candidate_product": {
+    "revision": "bba15eda",
+    "binary_sha256": "d92dc21f4f9ec8ad99c5e66234f20f6ff260522ac2f6500a06e9196057ecedc4",
+    "product_config_sha256": "78c8c70aa498fede9e7b5f896cf66500971b7e10db0c65c0c059f5b043883f86",
+    "tool_schema_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+    "enabled_features": [
+      "fs-watch"
+    ],
+    "claim_rollout_stage": "evidence"
+  },
+  "declared_tool_schema_change": null,
+  "bootstrap": {
+    "seed": 2026121301,
+    "draws": 10000,
+    "confidence_level_basis_points": 9500
+  },
+  "pilot_report_sha256": null,
+  "power_analysis_sha256": null,
+  "promotion_criteria": null
+}
