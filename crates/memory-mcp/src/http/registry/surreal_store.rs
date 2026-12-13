@@ -1081,11 +1081,13 @@ impl SurrealRegistryStore {
     }
 
     async fn inspect_registry_catalog(&self) -> Result<(), MemoryError> {
-        if !self
-            .registry_tables()
-            .await?
-            .contains_key("migration_ledger")
-        {
+        let tables = self.registry_tables().await?;
+        if tables.contains_key("agent_upgrade_journal") {
+            return Err(MemoryError::Unavailable(
+                "unfinished offline conversion of HTTP storage".into(),
+            ));
+        }
+        if !tables.contains_key("migration_ledger") {
             return Ok(());
         }
         let scripts = super::migrations::REGISTRY_MIGRATIONS;

@@ -729,3 +729,25 @@ async fn http_rehearsal_maps_identical_episode_ids_in_ready_and_suspended_namesp
     );
     b.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires a fresh dedicated loopback SurrealDB server"]
+async fn dedicated_remote_conversion_fences_all_http_writers() {
+    use memory_mcp::storage::DbClient;
+    let (url, engine) = fresh_remote_target().await;
+    let config = offline_http_target(url, false).await;
+    let control = engine.bind_namespace("control", "control").await.unwrap();
+    control
+        .query(
+            "DEFINE TABLE agent_upgrade_journal SCHEMALESS",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    let result = HttpProductionComposition::connect(&config).await;
+    let Err(error) = result else {
+        panic!("HTTP runtime accepted an interrupted conversion")
+    };
+    assert!(error.to_string().contains("offline conversion"), "{error}");
+}

@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.2 partial. HTTP startup initially accepted a control registry containing an unfinished conversion journal. The single dedicated loopback WebSocket test now proves refusal during registry preflight before normal catalog application.
+
 - 2026-12-14, 15.3–4 partial. The HTTP rehearsal command now copies a stopped shared engine and checks every binding against its protected manifest before tenant maintenance. One CLI test mapped the same historical episode key in ready and suspended namespaces to distinct public IDs, preserved offset 1341 and suspended status, rechecked the original report and read the reopened destination. Focused HTTP Clippy clean. The control registry must already be current.
 
 - 2026-12-14, 15.5 partial. Replaying HTTP migration 042 reset a retained outbox offset from 1341 to zero once event history was gone. The adapter now runs the unchanged schema DDL and leaves initialization to the monotonic outbox transaction. Both named replay tests passed with and without retained events. Focused Clippy clean.
