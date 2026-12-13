@@ -480,3 +480,46 @@ async fn lifecycle_background_worker_runtime_spawns_and_shuts_down_cleanly() {
     runtime.shutdown().await;
     // If we get here without hanging, the test passes.
 }
+
+#[tokio::test]
+async fn lifecycle_recall_respects_withdrawal_across_sessions() {
+    use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
+    use memory_mcp::storage::{DbClient, EpisodeStoreClient};
+    let (service, db) = common::make_service_with_client().await;
+    let service = service.with_lifecycle_enabled(true);
+    let episode = common::ingest_episode(
+        &service,
+        "atlas",
+        "subject: Atlas; dimension: budget; value: 42000",
+    )
+    .await;
+    db.query(
+        "CREATE agent_source_identity SET public_id='src_atlas', episode_id=$episode",
+        Some(serde_json::json!({"episode":episode})),
+        "org",
+    )
+    .await
+    .expect("map");
+    let event = recall_event("Atlas budget");
+    let recall = async |session: &str| {
+        let result = service
+            .recall_lifecycle_event(&event, &lifecycle_ctx(session))
+            .await
+            .expect("recall");
+        let Some(LifecycleRecallResult::Recalled { items, .. }) = result else {
+            panic!("expected recall")
+        };
+        items
+    };
+    let before = recall("before").await;
+    assert!(before.iter().any(|item| item.content.contains("42000")));
+    let store = EpisodeStoreClient::new(db, "org");
+    assert_eq!(
+        store
+            .withdraw("src_atlas", "retired", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    assert!(recall("after").await.is_empty());
+}

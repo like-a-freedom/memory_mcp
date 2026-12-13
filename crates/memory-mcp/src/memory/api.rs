@@ -52,6 +52,33 @@ pub trait ObservationWriter: Send + Sync {
     ) -> Result<String, MemoryError>;
 }
 
+/// A stored app session cannot grant access to previously rendered source text.
+pub(crate) async fn inspect_source_record(
+    sources: &super::EpisodeContextStore,
+    record: crate::storage::RecordLookup,
+) -> Result<Option<serde_json::Value>, MemoryError> {
+    let Some(record) = record else {
+        return Ok(None);
+    };
+    let Some(source) = record
+        .get("source_episode")
+        .or_else(|| record.get("episode_id"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|id| !id.is_empty())
+    else {
+        return Ok(None);
+    };
+    let withheld = sources
+        .withheld_sources(
+            std::iter::once(source),
+            &crate::models::AccessPayload::default(),
+        )
+        .await?;
+    Ok(withheld
+        .is_empty()
+        .then_some(serde_json::Value::Object(record)))
+}
+
 /// The first accepted observation and its assigned durable source identity.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObservationReceipt {

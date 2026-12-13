@@ -251,6 +251,18 @@ impl MemoryMcp {
             )));
         }
 
+        if app == "inspector" {
+            let target = &session.payload["target"];
+            let unavailable = || resource_not_found(session_id);
+            return self
+                .inspector_payload(
+                    target["target_type"].as_str().ok_or_else(unavailable)?,
+                    target["target_id"].as_str().ok_or_else(unavailable)?,
+                    target["as_of"].as_str(),
+                )
+                .await
+                .map_err(|err| err.error_data().clone());
+        }
         Ok(session.payload)
     }
 
@@ -271,21 +283,18 @@ impl MemoryMcp {
                     .map_err(ToolFailure::from)?;
                 (record, Some(namespace.clone()))
             }
-            "fact" => {
-                let record = self
-                    .service
-                    .find_fact_record(target_id)
-                    .await
-                    .map_err(ToolFailure::from)?;
-                (record.map(Value::Object), Some(namespace.clone()))
-            }
-            "episode" => {
-                let record = self
-                    .service
-                    .find_episode_record(target_id)
-                    .await
-                    .map_err(ToolFailure::from)?;
-                (record.map(Value::Object), Some(namespace.clone()))
+            "fact" | "episode" => {
+                let record = if target_type == "fact" {
+                    self.service.find_fact_record(target_id).await?
+                } else {
+                    self.service.find_episode_record(target_id).await?
+                };
+                let sources = crate::memory::EpisodeContextStore::new(
+                    self.service.db_client_for_port(),
+                    namespace.clone(),
+                );
+                let visible = crate::memory::api::inspect_source_record(&sources, record).await?;
+                (visible, Some(namespace.clone()))
             }
             other => {
                 return Err(Self::invalid_params(format!(
@@ -357,8 +366,15 @@ impl MemoryMcp {
         let payload = self
             .inspector_payload(target_type, target_id, params.as_of.as_deref())
             .await?;
-        self.create_session("inspector", params.ttl_seconds, payload)
-            .await
+        let mut opened = self
+            .create_session(
+                "inspector",
+                params.ttl_seconds,
+                json!({"target":payload["target"]}),
+            )
+            .await?;
+        opened.fallback = payload;
+        Ok(opened)
     }
 
     #[cfg(feature = "mcp-apps")]

@@ -2966,6 +2966,38 @@ mod tests {
 
     #[cfg(feature = "mcp-apps")]
     #[tokio::test]
+    async fn withdrawal_blocks_inspector_open_and_previously_issued_resource() {
+        use crate::memory::api::{RetractOutcome, WithdrawalStore};
+        let db = test_db_client().await;
+        db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='confidential report', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
+        let service =
+            MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
+        let mcp = MemoryMcp::new(service);
+        let params: OpenAppParams = serde_json::from_value(serde_json::json!({"app":"inspector","target_type":"episode","target_id":"episode:report"})).expect("params");
+        let opened = mcp.open_inspector_app(&params).await.expect("open");
+        let read = || mcp.read_app_resource_payload("inspector", &opened.session_id);
+        assert_eq!(
+            read().await.expect("before")["record"]["content"],
+            "confidential report"
+        );
+        let store = crate::storage::EpisodeStoreClient::new(db, "org");
+        assert_eq!(
+            store
+                .withdraw("src_report", "retired", &[])
+                .await
+                .expect("withdraw"),
+            RetractOutcome::Retracted
+        );
+        assert!(read().await.is_err(), "cached payload leaked");
+        assert!(
+            mcp.open_inspector_app(&params).await.is_err(),
+            "new inspector leaked"
+        );
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
     async fn open_app_inspector_returns_session_backed_envelope() {
         let mcp = create_test_mcp().await;
         let entity_id = create_test_entity(&mcp, "Inspector Alice").await;

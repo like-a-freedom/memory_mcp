@@ -28,6 +28,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. A lifecycle recall across distinct sessions
+  returned the fact before withdrawal and no items after. A previously issued
+  inspector resource leaked the original episode. Inspector sessions now store
+  the target only and reload it through the same visibility check as fresh
+  opens. Three focused handler tests passed, including transient error handling,
+  with the library unwind warning. Scoped Clippy passed. Durable HTTP sessions
+  and other app types still require separate evidence.
+
 - 2026-12-13, 07.3 partial. Two failing explain tests returned direct and
   linked source text after withdrawal. The primary check now runs before
   collecting shared entity links, and linked episodes use the same bounded
