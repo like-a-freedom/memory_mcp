@@ -150,6 +150,9 @@ pub struct HttpConfig {
     pub task_retention_secs: u64,
     pub task_queue_capacity: usize,
     pub task_sync_max_bytes: usize,
+    /// Dedicated operator instance. None selects the ordinary catalog.
+    #[serde(default)]
+    pub operator_key_ids: Option<Vec<String>>,
     pub control_db: SurrealTargetConfig,
     pub tenant_db: SurrealTargetConfig,
     /// Acknowledges the remote v4 catalog and index-maintenance window.
@@ -739,6 +742,11 @@ impl HttpConfig {
             task_retention_secs,
             task_queue_capacity,
             task_sync_max_bytes,
+            operator_key_ids: if std::env::var_os("MEMORY_MCP_HTTP_OPERATOR_KEY_IDS").is_some() {
+                Some(parse_csv("MEMORY_MCP_HTTP_OPERATOR_KEY_IDS")?)
+            } else {
+                None
+            },
             control_db,
             tenant_db,
             allow_remote_v4_index_rebuild,
@@ -816,6 +824,7 @@ impl HttpConfig {
             task_retention_secs: DEFAULT_TASK_RETENTION_SECS,
             task_queue_capacity: DEFAULT_TASK_QUEUE_CAPACITY,
             task_sync_max_bytes: DEFAULT_TASK_SYNC_MAX_BYTES,
+            operator_key_ids: None,
             control_db,
             tenant_db,
             allow_remote_v4_index_rebuild: false,
@@ -925,6 +934,7 @@ mod tests {
             "MEMORY_MCP_HTTP_SECRET_KEY",
             "MEMORY_MCP_HTTP_AUTH_METHODS",
             "MEMORY_MCP_HTTP_OPERATOR_IDENTITIES",
+            "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
             "MEMORY_MCP_HTTP_MAX_INGESTED_BYTES",
             "MEMORY_MCP_HTTP_MAX_EPISODE_COUNT",
             "MEMORY_MCP_HTTP_INGEST_PER_MINUTE",

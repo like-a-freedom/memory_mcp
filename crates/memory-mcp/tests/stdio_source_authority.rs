@@ -28,11 +28,23 @@ impl StdioServer {
     }
 
     fn in_store(grants: Option<&str>, namespace: &str, store: Option<&std::path::Path>) -> Self {
+        Self::configured(grants, namespace, store, None)
+    }
+
+    fn configured(
+        grants: Option<&str>,
+        namespace: &str,
+        store: Option<&std::path::Path>,
+        catalog: Option<&str>,
+    ) -> Self {
         let temp = tempfile::tempdir().expect("temporary server directory");
         let log_path = temp.path().join("server.log");
         let binary = env!("CARGO_BIN_EXE_memory_mcp");
         let mut command = Command::new(binary);
         command.env_clear();
+        if let Some(catalog) = catalog {
+            command.env("MEMORY_MCP_STDIO_CATALOG", catalog);
+        }
         if let Some(grants) = grants {
             command.env("MEMORY_MCP_STDIO_GRANTS", grants);
         }
@@ -1369,4 +1381,32 @@ fn candidate_local_store_same_namespace_distinct_paths() {
     assert_eq!(read_marker(&mut beta, &id)["status"], "unavailable");
     alpha.close();
     beta.close();
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+#[ignore = "candidate build"]
+fn operator_stdio_is_separate_from_agent_routes() {
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
+    server.initialize();
+    let list = server.request(2, "tools/list", json!({}));
+    let names = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["app_command", "open_app", "resolve"]);
+    let denied = server.call_tool(3, "remember", json!({"items":[{"content":"blocked"}]}));
+    assert!(denied.get("error").is_some(), "{denied}");
+    let opened = server.call_tool(
+        4,
+        "open_app",
+        json!({"app":"ingestion_review","source_text":"Atlas session draft."}),
+    );
+    assert!(
+        opened["result"]["structuredContent"]["result"]["session_id"].is_string(),
+        "{opened}"
+    );
+    server.close();
 }

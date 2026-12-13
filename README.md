@@ -2797,3 +2797,27 @@ See:
 - [Hook scripts contract](hooks/README.md): transport, environment variables, editor-by-editor configuration, and hidden lifecycle CLI subcommands
 - [Evaluation Results](docs/evals/AGENT_MEMORY_LIFECYCLE.md)
 - [Procedural Memory](docs/evals/PROCEDURAL_MEMORY.md)
+
+### Candidate operator connections
+
+These settings apply to the isolated candidate built with
+`MEMORY_MCP_AGENT_CATALOG=candidate`, `test-fixtures` and `mcp-apps`.
+Use a separate connection for interactive work. The operator catalog
+contains `open_app`, `app_command` and `resolve`. The usual candidate
+connection keeps `remember`, `recall` and `retract` subject to grants.
+
+* For stdio launch `MEMORY_MCP_STDIO_CATALOG=operator memory_mcp serve`.
+  Keep all three local grants. Never open the same embedded directory
+  concurrently from two processes.
+* For HTTP include `streamable-http`. Set `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS`
+  on a dedicated instance to a comma-separated list of public `ak_<uuid>`
+  IDs. Restart after changing the list. Connect to that instance's
+  `/mcp` endpoint with the corresponding bearer API key. Keep secrets
+  out of the list. Each key needs `memory:read` and `memory:write`.
+  Archive and decay actions additionally require `memory:retract`.
+  OIDC bearers and unlisted keys cannot use this instance.
+* For manual resolution pass `canonical_name`, `entity_type` and optional
+  `aliases` to `resolve`. Inspect the resulting ID with `open_app`,
+  `app="inspector"`, `target_type="entity"` and `target_id`. Read the
+  returned resource URI with the same credential. A different key on
+  the account cannot resume or close the session.

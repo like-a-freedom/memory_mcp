@@ -102,13 +102,20 @@ pub async fn key_pair(
     grants: &[&str],
     limit: Option<usize>,
 ) -> (std::sync::Arc<memory_mcp::http::HttpState>, String, String) {
-    use memory_mcp::http::{
-        test_bootstrap::apply_bootstrap_entries, test_state::HttpStateTestBuilder,
-    };
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
     if let Some(limit) = limit {
         config.task_sync_max_bytes = limit;
     }
+    configured_keys(grants, config).await
+}
+
+pub async fn configured_keys(
+    grants: &[&str],
+    config: memory_mcp::http::config::HttpConfig,
+) -> (std::sync::Arc<memory_mcp::http::HttpState>, String, String) {
+    use memory_mcp::http::{
+        test_bootstrap::apply_bootstrap_entries, test_state::HttpStateTestBuilder,
+    };
     let state = HttpStateTestBuilder::new()
         .await
         .with_config(config)

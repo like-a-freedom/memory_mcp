@@ -173,6 +173,17 @@ pub async fn authorize_scope(
         let Some(request) = req.extensions().get::<super::ValidatedMcpRequest>() else {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         };
+        if let Some(keys) = &state.config.operator_key_ids {
+            use crate::http::principal::{
+                AuthenticatedPrincipal, MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE,
+            };
+            if !matches!(principal,AuthenticatedPrincipal::ApiKey{key_id,..} if keys.contains(key_id))
+                || !principal.permits(MEMORY_READ_SCOPE)
+                || !principal.permits(MEMORY_WRITE_SCOPE)
+            {
+                return StatusCode::FORBIDDEN.into_response();
+            }
+        }
         let Some(required) = required_scope(request) else {
             return StatusCode::FORBIDDEN.into_response();
         };

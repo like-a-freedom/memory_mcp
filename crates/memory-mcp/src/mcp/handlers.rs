@@ -212,7 +212,20 @@ impl MemoryMcp {
         }
     }
 
+    pub(crate) fn with_operator_catalog(mut self) -> Self {
+        self.tool_router = Self::tool_router();
+        self.retain_tools(|name| matches!(name, "open_app" | "app_command" | "resolve"));
+        self
+    }
+
+    fn operator_catalog(&self) -> bool {
+        Self::candidate() && self.tool_router.has_route("open_app")
+    }
+
     pub(crate) fn with_stdio_grants(mut self, grants: super::access::StdioGrants) -> Self {
+        if grants.operator {
+            self = self.with_operator_catalog();
+        }
         self.retain_tools(|name| grants.permits(name));
         self
     }
@@ -290,7 +303,7 @@ impl MemoryMcp {
         principal: crate::http::principal::AuthenticatedPrincipal,
         authenticator: std::sync::Arc<crate::http::principal::auth::Authenticator>,
     ) -> Self {
-        if Self::candidate() {
+        if Self::candidate() && !self.operator_catalog() {
             self.retain_tools(|name| {
                 super::access::tool_scope(name).is_some_and(|scope| principal.permits(scope))
             });
@@ -793,7 +806,14 @@ async fn extract_response(
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for MemoryMcp {
     fn get_info(&self) -> ServerConfig {
-        let mut info = if Self::candidate() {
+        let mut info = if self.operator_catalog() {
+            ServerConfig::new(
+                ServerCapabilities::builder()
+                    .enable_tools()
+                    .enable_resources()
+                    .build(),
+            )
+        } else if Self::candidate() {
             let builder = ServerCapabilities::builder().enable_tools();
             ServerConfig::new(if self.remember_tasks() {
                 builder.enable_tasks().build()
@@ -837,6 +857,9 @@ impl ServerHandler for MemoryMcp {
                 // Task admission must observe the same router as tools/list.
                 if !self.tool_router.has_route(&request.name) {
                     return self.tool_router.call(ToolCallContext::new(self, request, context)).await;
+                }
+                if self.operator_catalog() {
+                    self.require(&request.name).await.map_err(super::mcp_error)?;
                 }
                 let allowed = {
                     let mut window = self.tool_call_window.lock().unwrap_or_else(|e| e.into_inner());
@@ -1127,6 +1150,11 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
+        #[cfg(feature = "mcp-apps")]
+        if self.operator_catalog() {
+            self.require("open_app").await.map_err(super::mcp_error)?;
+            return Ok(Self::list_resources_result());
+        }
         if Self::candidate() {
             return Ok(ListResourcesResult::with_all_items(vec![]));
         }
@@ -1156,6 +1184,11 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        #[cfg(feature = "mcp-apps")]
+        if self.operator_catalog() {
+            self.require("open_app").await.map_err(super::mcp_error)?;
+            return Ok(Self::list_resource_templates_result());
+        }
         if Self::candidate() {
             return Ok(ListResourceTemplatesResult::with_all_items(vec![]));
         }
@@ -1181,6 +1214,11 @@ impl ServerHandler for MemoryMcp {
         request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
+        #[cfg(feature = "mcp-apps")]
+        if self.operator_catalog() {
+            self.require("open_app").await.map_err(super::mcp_error)?;
+            return Ok(self.read_resource_result(request).await?.into());
+        }
         if Self::candidate() {
             return Err(ErrorData::invalid_request("Operation unavailable", None));
         }

@@ -656,3 +656,116 @@ async fn candidate_writer_denied_indirect_withdrawal() {
         "{attempt}"
     );
 }
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn operator_catalog_requires_explicit_key_for_manual_resolution() {
+    use serde_json::json;
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.operator_key_ids = Some(vec![agent_http::SCOPED_ID.into()]);
+    let (state, ordinary, operator) =
+        agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
+    let router = memory_mcp::http::router::build_router(state, None).unwrap();
+    let args = json!({"name":"resolve","arguments":{"canonical_name":"Atlas","entity_type":"project","aliases":["Atlas DB"]}});
+    let (status, _) =
+        agent_http::response(&router, &ordinary, "tools/call", "resolve", args.clone()).await;
+    assert_eq!(status.as_u16(), 403);
+    let list = agent_http::request(&router, &operator, "tools/list", "", json!({})).await;
+    let names = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["app_command", "open_app", "resolve"]);
+    let result = agent_http::request(&router, &operator, "tools/call", "resolve", args).await;
+    assert!(
+        result["result"]["structuredContent"]["result"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("entity:")),
+        "{result}"
+    );
+    let entity = &result["result"]["structuredContent"]["result"];
+    let opened = invoke(
+        &router,
+        &operator,
+        "open_app",
+        json!({"app":"inspector","target_type":"entity","target_id":entity}),
+    )
+    .await;
+    let uri = opened["result"]["resource_uri"]
+        .as_str()
+        .expect("inspector resource");
+    let view = agent_http::request(
+        &router,
+        &operator,
+        "resources/read",
+        uri,
+        json!({"uri":uri}),
+    )
+    .await;
+    assert!(
+        view["result"]["contents"].to_string().contains("Atlas"),
+        "{view}"
+    );
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn operator_session_is_private_to_its_opening_key() {
+    use serde_json::json;
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.operator_key_ids = Some(vec![
+        agent_http::SCOPED_ID.into(),
+        "ak_01234567-89ab-4cde-8f01-23456789abcd".into(),
+    ]);
+    let (state, peer, operator) =
+        agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
+    let router = memory_mcp::http::router::build_router(state, None).unwrap();
+    let opened = invoke(
+        &router,
+        &operator,
+        "open_app",
+        json!({"app":"ingestion_review","source_text":"Atlas session draft."}),
+    )
+    .await;
+    let id = opened["result"]["session_id"].as_str().expect("session");
+    let uri = opened["result"]["resource_uri"].as_str().expect("resource");
+    let close =
+        json!({"name":"app_command","arguments":{"session_id":id,"action":"close_session"}});
+    let foreign =
+        agent_http::request(&router, &peer, "tools/call", "app_command", close.clone()).await;
+    assert!(
+        foreign["result"]["isError"] == true || foreign["error"].is_object(),
+        "{foreign}"
+    );
+    let hidden =
+        agent_http::request(&router, &peer, "resources/read", uri, json!({"uri":uri})).await;
+    assert!(hidden["error"].is_object(), "{hidden}");
+    assert!(!hidden.to_string().contains("Atlas"));
+    let own = agent_http::request(
+        &router,
+        &operator,
+        "resources/read",
+        uri,
+        json!({"uri":uri}),
+    )
+    .await;
+    assert!(own["result"]["contents"].is_array(), "{own}");
+    let closed = agent_http::request(&router, &operator, "tools/call", "app_command", close).await;
+    assert!(
+        closed["result"]["structuredContent"].is_object(),
+        "{closed}"
+    );
+    let expired = agent_http::request(
+        &router,
+        &operator,
+        "resources/read",
+        uri,
+        json!({"uri":uri}),
+    )
+    .await;
+    assert!(expired["error"].is_object(), "{expired}");
+}

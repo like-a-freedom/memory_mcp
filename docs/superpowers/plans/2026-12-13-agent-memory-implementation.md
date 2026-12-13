@@ -586,7 +586,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   lifecycle commands in S/service/cli/ and S/memory/agent_memory/. Route S/service/fs_watch/ and
   hooks/ through shared semantics and trusted source identity. Do not silently reinterpret legacy
   invalidate as claim withdrawal.
-- [ ] Move open_app and app_command behind a separate explicitly configured operator catalog using
+- [x] Move open_app and app_command behind a separate explicitly configured operator catalog using
   S/mcp/handlers/apps.rs and S/http/app_sessions/. Preserve authorized remote inspection and manual
   resolution without adding tools to the agent catalog. Expose manual resolution in that operator
   catalog through S/memory/api.rs resolve_entity with a separate operator check. Existing app

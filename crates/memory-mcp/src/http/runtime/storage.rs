@@ -29,6 +29,7 @@ pub struct RuntimeOptions {
     pub task_retention_secs: i64,
     pub task_queue_capacity: usize,
     pub task_sync_max_bytes: usize,
+    pub operator_catalog: bool,
     pub cache_limits: crate::config::CacheLimits,
     /// The fault injector the scheduler copies into the task worker.
     /// Production uses [`NoFaults`]; tests substitute a `FailOnceAt`.
@@ -161,6 +162,7 @@ impl Default for RuntimeOptions {
         Self {
             task_retention_secs: crate::http::config::DEFAULT_TASK_RETENTION_SECS as i64,
             task_queue_capacity: crate::http::config::DEFAULT_TASK_QUEUE_CAPACITY,
+            operator_catalog: false,
             task_sync_max_bytes: crate::http::config::DEFAULT_TASK_SYNC_MAX_BYTES,
             cache_limits: crate::config::CacheLimits::profile_default(),
             fault_injector: Arc::new(NoFaults),
@@ -191,6 +193,7 @@ impl RuntimeOptions {
         Self {
             task_retention_secs,
             task_queue_capacity: config.task_queue_capacity,
+            operator_catalog: config.operator_key_ids.is_some(),
             task_sync_max_bytes: config.task_sync_max_bytes,
             fault_injector: Arc::new(NoFaults),
             ..Self::default()
@@ -508,6 +511,9 @@ impl TenantRuntime {
             .with_tenant_plan(plan)
             .with_task_sync_max_bytes(options.task_sync_max_bytes);
 
+        if options.operator_catalog {
+            mcp_service = mcp_service.with_operator_catalog();
+        }
         // Wire durable backends. The stdio path never reaches
         // this function (it uses the test pool), so the
         // feature-gated overlay is unconditional here.

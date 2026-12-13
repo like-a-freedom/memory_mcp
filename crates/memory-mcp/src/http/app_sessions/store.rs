@@ -51,6 +51,7 @@ pub struct AppSessionRecord {
 pub struct AppSessionStore {
     db: Arc<BoundDbClient>,
     outbox_enabled: bool,
+    owner: Option<String>,
 }
 
 impl AppSessionStore {
@@ -58,6 +59,24 @@ impl AppSessionStore {
         Self {
             db,
             outbox_enabled: false,
+            owner: None,
+        }
+    }
+
+    /// One request-local binding. Control sessions have no operator owner.
+    #[cfg(feature = "mcp-apps")]
+    pub(crate) fn for_operator(&self, actor: &str) -> Self {
+        Self {
+            db: self.db.clone(),
+            outbox_enabled: self.outbox_enabled,
+            owner: Some(actor.to_owned()),
+        }
+    }
+
+    fn stored_payload(&self, payload: Value) -> Value {
+        match &self.owner {
+            Some(actor) => serde_json::json!({"operator_owner":actor,"state":payload}),
+            None => payload,
         }
     }
 
@@ -119,7 +138,7 @@ impl AppSessionStore {
                     "handle": handle,
                     "tenant_id": tenant_id,
                     "app": app,
-                    "payload": payload,
+                    "payload": self.stored_payload(payload),
                     "max_open": i64::from(max_open_per_tenant),
                     "now": Self::to_surreal_datetime(now),
                     "idle_expiry": Self::to_surreal_datetime(idle_expiry),
@@ -158,8 +177,8 @@ impl AppSessionStore {
         let result = self
             .db
             .query(
-                "SELECT * FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND absolute_expiry > time::now() LIMIT 1;",
-                Some(serde_json::json!({"tenant_id": tenant_id, "handle": handle})),
+                "SELECT * FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND absolute_expiry > time::now() LIMIT 1;",
+                Some(serde_json::json!({"tenant_id": tenant_id, "handle": handle,"owner":self.owner})),
             )
             .await?;
         let rows: Vec<Value> = serde_json::from_value(result)
@@ -191,7 +210,14 @@ impl AppSessionStore {
                 .unwrap_or_default()
                 .to_owned(),
             version: row.get("version").and_then(Value::as_u64).unwrap_or(0),
-            payload: row.get("payload").cloned().unwrap_or(Value::Null),
+            payload: if self.owner.is_some() {
+                row["payload"]
+                    .get("state")
+                    .cloned()
+                    .ok_or_else(|| MemoryError::Storage("invalid operator session".into()))?
+            } else {
+                row.get("payload").cloned().unwrap_or(Value::Null)
+            },
             idle_expiry: parse_datetime("idle_expiry")?,
             absolute_expiry: parse_datetime("absolute_expiry")?,
         }))
@@ -221,12 +247,13 @@ impl AppSessionStore {
         let result = self
             .db
             .query(
-                "UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND version = $expected AND absolute_expiry > type::datetime($now) RETURN version;",
+                "UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > type::datetime($now) RETURN version;",
                 Some(serde_json::json!({
                     "tenant_id": tenant_id,
                     "handle": handle,
                     "expected": expected_version,
-                    "mutation": mutation,
+                    "mutation": self.stored_payload(mutation),
+                    "owner": self.owner,
                     "new_idle": Self::to_surreal_datetime(new_idle),
                     "now": Self::to_surreal_datetime(now),
                 })),
@@ -267,12 +294,13 @@ impl AppSessionStore {
         let new_idle = now + chrono::Duration::seconds(IDLE_EXPIRY_SECS);
         let resource_id = format!("ui://memory/app/{}/{handle}", current.app);
         let mutation = crate::platform::persistence::outbox::TenantMutation::new(
-            "LET $updated = UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND version = $expected AND absolute_expiry > type::datetime($now) RETURN AFTER; IF array::len($updated) = 0 { THROW 'app_session version conflict'; }",
+            "LET $updated = UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > type::datetime($now) RETURN AFTER; IF array::len($updated) = 0 { THROW 'app_session version conflict'; }",
             serde_json::json!({
                 "tenant_id": tenant_id,
                 "handle": handle,
                 "expected": expected_version,
-                "mutation": mutation,
+                "mutation": self.stored_payload(mutation),
+                "owner": self.owner,
                 "new_idle": Self::to_surreal_datetime(new_idle),
                 "now": Self::to_surreal_datetime(now),
             }),
@@ -308,8 +336,8 @@ impl AppSessionStore {
                 return Ok(());
             };
             let mutation = crate::platform::persistence::outbox::TenantMutation::new(
-                "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle",
-                serde_json::json!({"tenant_id": tenant_id, "handle": handle}),
+                "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner",
+                serde_json::json!({"tenant_id": tenant_id, "handle": handle,"owner":self.owner}),
             )?;
             return crate::platform::persistence::outbox::commit_tenant_mutation_with_event(
                 &self.db,
@@ -327,8 +355,8 @@ impl AppSessionStore {
         }
         self.db
             .query(
-                "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle;",
-                Some(serde_json::json!({ "tenant_id": tenant_id, "handle": handle })),
+                "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner;",
+                Some(serde_json::json!({ "tenant_id": tenant_id, "handle": handle, "owner":self.owner })),
             )
             .await?;
         Ok(())

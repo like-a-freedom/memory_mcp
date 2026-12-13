@@ -90,6 +90,12 @@ impl MemoryMcp {
 
     #[cfg(feature = "streamable-http")]
     pub(crate) fn with_memory_actor(mut self, actor: String) -> Self {
+        #[cfg(feature = "mcp-apps")]
+        if self.operator_catalog()
+            && let Some(store) = &self.durable_app_sessions
+        {
+            self.durable_app_sessions = Some(std::sync::Arc::new(store.for_operator(&actor)));
+        }
         self.memory_actor = Some(actor);
         self
     }

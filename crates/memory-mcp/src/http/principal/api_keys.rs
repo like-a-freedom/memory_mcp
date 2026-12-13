@@ -94,7 +94,7 @@ impl ApiKeyCredential {
     }
 }
 
-fn is_canonical_uuid(s: &str) -> bool {
+pub(crate) fn is_canonical_uuid(s: &str) -> bool {
     let bytes = s.as_bytes();
     if bytes.len() != 36 {
         return false;

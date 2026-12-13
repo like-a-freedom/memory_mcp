@@ -271,3 +271,26 @@ process crash or failed cleanup, other replicas can still validate unexpired
 entries against current access. Expired entries cannot resume and are
 collected at the next admission. No knowledge revision or outbox event is
 created by these cache writes.
+
+## Operator catalog and session ownership
+
+The candidate keeps manual entity resolution and interactive review on a
+separate server instance. Its only tools are `resolve`, `open_app` and
+`app_command`. A process setting selects the catalog before MCP traffic.
+There is no tool argument, URL or request header for switching catalogs.
+The existing resolution adapter calls the Memory use case. App inspection
+uses the existing resource views and current visibility checks.
+
+A read/write agent credential alone must never authorize manual merges.
+HTTP operator instances accept only explicitly listed API key IDs with
+both read and write. Action-specific withdrawal checks still apply.
+The browser operator identity list carries no data-plane privileges.
+This keeps OIDC sign-in and ordinary key issuance independent of operator
+access. Locally the process owner must opt in and retain all three grants.
+
+A two-key regression demonstrated that a second key on the same account
+could close the first key's session. Session state now includes the
+opening actor digest inside the flexible payload. Check it in the storage
+predicate on load, update and close, including the outbox transaction.
+The tenant-wide quota remains shared. Unbound control sessions cannot
+be claimed by operators. See [connection settings](../../README.md#candidate-operator-connections).
