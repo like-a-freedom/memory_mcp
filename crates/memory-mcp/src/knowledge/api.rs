@@ -241,7 +241,7 @@ pub(crate) struct TemporalRelationsQuery {
     /// timestamp selector used by current retrieval.
     pub known_revision: Option<i64>,
     pub cutoff: chrono::DateTime<chrono::Utc>,
-    pub policy_tags: Vec<String>,
+    pub policy_tags: Option<Vec<String>>,
     pub counterpart_limit: usize,
     pub max_relation_depth: usize,
 }
@@ -265,9 +265,11 @@ pub(crate) const TEMPORAL_RELATION_MAX_COUNTERPARTS: usize = 32;
 pub(crate) const TEMPORAL_RELATION_MAX_DEPTH: usize = 4;
 const TEMPORAL_RELATION_MAX_BATCH_ROWS: usize = 256;
 
-fn relation_tags_allowed(record_tags: &[String], allowed_tags: &[String]) -> bool {
-    allowed_tags.is_empty()
-        || record_tags.is_empty()
+fn relation_tags_allowed(record_tags: &[String], allowed_tags: Option<&[String]>) -> bool {
+    let Some(allowed_tags) = allowed_tags else {
+        return true;
+    };
+    record_tags.is_empty()
         || record_tags
             .iter()
             .any(|tag| allowed_tags.iter().any(|allowed| allowed == tag))
@@ -333,7 +335,7 @@ pub(crate) async fn temporal_relations_from_store(
         }
         let claims = claims
             .into_iter()
-            .filter(|claim| relation_tags_allowed(&claim.policy_tags, &query.policy_tags))
+            .filter(|claim| relation_tags_allowed(&claim.policy_tags, query.policy_tags.as_deref()))
             .collect::<Vec<_>>();
         for claim in &claims {
             if initial_fact_ids.contains(&claim.source_fact_id) {
@@ -366,7 +368,9 @@ pub(crate) async fn temporal_relations_from_store(
         }
         let relations = relations
             .into_iter()
-            .filter(|relation| relation_tags_allowed(&relation.policy_tags, &query.policy_tags))
+            .filter(|relation| {
+                relation_tags_allowed(&relation.policy_tags, query.policy_tags.as_deref())
+            })
             .collect::<Vec<_>>();
         if relations.is_empty() {
             continue;
@@ -397,7 +401,7 @@ pub(crate) async fn temporal_relations_from_store(
         }
         let allowed_claim_ids = related_claims
             .iter()
-            .filter(|claim| relation_tags_allowed(&claim.policy_tags, &query.policy_tags))
+            .filter(|claim| relation_tags_allowed(&claim.policy_tags, query.policy_tags.as_deref()))
             .map(|claim| claim.claim_id.to_string())
             .collect::<std::collections::HashSet<_>>();
         let claim_by_id = related_claims
@@ -430,7 +434,9 @@ pub(crate) async fn temporal_relations_from_store(
                 .await?;
             let mut allowed_facts = facts
                 .into_iter()
-                .filter(|fact| relation_tags_allowed(&fact.policy_tags, &query.policy_tags))
+                .filter(|fact| {
+                    relation_tags_allowed(&fact.policy_tags, query.policy_tags.as_deref())
+                })
                 .collect::<Vec<_>>();
             allowed_facts.sort_by_key(|fact| fact.fact_id.to_string());
             if allowed_facts.len() > remaining {

@@ -491,7 +491,7 @@ async fn assemble_context_inner(
         ctx,
         &mut results,
         params.cutoff,
-        params.access.allowed_tags.clone().unwrap_or_default(),
+        params.access.allowed_tags.clone(),
     )
     .await?;
     results = ranking::deduplicate_admitted_view(results, &duplicate_groups);
@@ -586,7 +586,7 @@ async fn attach_reconciliation(
     ctx: &RetrievalContext,
     items: &mut [AssembledContextItem],
     cutoff: chrono::DateTime<chrono::Utc>,
-    policy_tags: Vec<String>,
+    policy_tags: Option<Vec<String>>,
 ) -> Result<Vec<std::collections::BTreeSet<String>>, MemoryError> {
     // Dedup on the borrow, not on a fresh `FactId` per item: this runs on
     // every cache miss, and allocating one String per element to discover an

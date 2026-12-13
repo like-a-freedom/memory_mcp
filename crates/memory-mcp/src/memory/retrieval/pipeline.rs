@@ -236,8 +236,7 @@ pub(super) async fn assemble_revision_bounded_context(
                 policy_tags: request
                     .access
                     .as_ref()
-                    .and_then(|access| access.allowed_tags.clone())
-                    .unwrap_or_default(),
+                    .and_then(|access| access.allowed_tags.clone()),
                 counterpart_limit: crate::knowledge::api::TEMPORAL_RELATION_MAX_COUNTERPARTS,
                 max_relation_depth: crate::knowledge::api::TEMPORAL_RELATION_MAX_DEPTH,
             },
@@ -1647,7 +1646,7 @@ async fn project_current_candidates(
             fact_ids: fact_ids.clone(),
             known_revision: None,
             cutoff: params.cutoff,
-            policy_tags: params.access.allowed_tags.clone().unwrap_or_default(),
+            policy_tags: params.access.allowed_tags.clone(),
             counterpart_limit: crate::knowledge::api::TEMPORAL_RELATION_MAX_COUNTERPARTS,
             max_relation_depth: crate::knowledge::api::TEMPORAL_RELATION_MAX_DEPTH,
         },

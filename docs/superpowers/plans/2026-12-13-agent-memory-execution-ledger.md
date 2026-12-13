@@ -22,12 +22,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
-| 08, 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 08 | Partial | Explicit tag restrictions reach relation traversal. Pre-limit visibility, support provenance and rendering remain open. |
+| 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 08.1–2 partial. RED agent_evidence explicit_empty_grants_exclude_private_counterevidence exposed Conflicting instead of Current. GREEN after preserving None versus Some(empty) across current and strict relation reads. Full restricted responses equal, unrestricted control retains the contradiction. Named temporal_relation_reads_do_not_hydrate_policy_denied_counterparts and scoped Clippy passed. Review still requires pre-limit policy filtering and hidden versus absent parity for directional relations.
 
 - 2026-12-13, 09.2 local source selection. RED missing snapshot methods, GREEN agent_recall ambiguous_range_preserves_candidates_and_discloses_partial_coverage and addressed_sources_report_effective_window_and_unavailable_positions, scoped Clippy clean. Both reads reuse the pinned boundary. Unapplied ranges and unversioned paths have explicit limitations independent of hidden row counts. Event matching remains limited to explicit occurrence days. No MCP exposure yet. Review found loss of explicit empty tag restrictions in historical relation traversal, addressed next in 08.
 
