@@ -27,6 +27,14 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 
 ## Evidence log
 
+- 2026-12-13, stage 04, checklist item 2 of 4: review found that the existing `claim_id`
+  includes the extractor fingerprint, source fact and canonical payload, so it cannot itself
+  serve as a stable public assertion identity across rebuilt projections. The optional source
+  span is provenance only and can cover an entire input, so it is not sufficient as a unique
+  assertion key. Stable claim mapping, explicit continuity and ambiguous-rebuild handling
+  remain unimplemented; do not expose claim IDs or claim-targeted withdrawal on this basis.
+  The existing source identity mapping does not close this item.
+
 - 2026-12-13, stage 04, checklist item 1 of 4: `agent_storage` covers concurrent distinct
   observations, equal text without a key, unknown legacy revision, public identity collision,
   changed payload under a retry key and an injected failure during job insertion. The last
