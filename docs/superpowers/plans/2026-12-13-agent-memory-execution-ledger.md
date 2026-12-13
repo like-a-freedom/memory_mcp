@@ -42,6 +42,8 @@ Open dependencies at 43/61:
 
 ## Evidence log
 
+- 2026-12-14, 03.4 partial. Four direct Memory API checks reached the writer or withdrawal adapter with 65 positions, a final 262145-byte source, a 513-byte key or a 4097-byte reason. Shared preflight now rejects each before any write. The four admission_rejects cases and six trial_boundary wire cases passed, as did focused Clippy. No change to the trial values.
+
 - 2026-12-14, 03.4 and 13.4 partial. nested_identity_ends_at_alias_strings_without_losing_sibling_positions verified the deepest valid identity path and rejection of nested arrays without losing adjacent receipts. Updated the three candidate skills with tested trial limits. The single modern_stdio_skill_manifests_match_served_resources case passed against the rebuilt binary. Scoped Clippy passed. Comparative measurements remain out of scope.
 
 - 2026-12-14, 03.4 partial. The reference_admission case originally returned lookup errors for 129-byte IDs and 65 references. Bound them before lookup at the typed batch position. The per-observation array uses the provisional 64-ID ceiling. Verified 127/128/129 bytes, 63/64/65 positions and six trial_boundary cases for retry key, query, reason, content, item and selection counts. negotiated_boundary checked synchronous versus Tasks at escaped argument lengths. A maximum escaped withdrawal preserved all 64 positions within 128 KiB on stdio. The controlled clock expiry_and_rebinding passed at 899/900/901 seconds. Scoped Clippy passed. These checks do not qualify the limits against workloads.

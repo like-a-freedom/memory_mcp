@@ -170,10 +170,16 @@ pub type RememberBatch = SubmittedBatch<RememberItem>;
 
 /// Keep the submitted position in the retry digest even when decoding failed.
 pub trait BatchPosition: serde::Serialize + Sync {
+    /// Source size is checked even when an unrelated field is malformed.
+    fn content_bytes(&self) -> usize;
     fn observation(&self) -> Result<&RememberItem, ItemRejection>;
 }
 
 impl BatchPosition for RememberItem {
+    fn content_bytes(&self) -> usize {
+        self.content.len()
+    }
+
     fn observation(&self) -> Result<&RememberItem, ItemRejection> {
         // The batch reader gathers references before checking item visibility.
         // Bound both lookup paths without discarding malformed retry positions.
@@ -251,14 +257,16 @@ pub async fn remember_batch<T: BatchPosition>(
     command: &SubmittedBatch<T>,
 ) -> Result<Vec<AgentItemOutcome>, MemoryError> {
     if authority.owner().trim().is_empty()
-        || command.items.is_empty()
+        || !crate::memory::api::bounded_observations(
+            command.items.iter().map(BatchPosition::content_bytes),
+        )
         || command
             .idempotency_key
             .as_deref()
-            .is_some_and(|key| key.trim().is_empty())
+            .is_some_and(|key| !crate::memory::api::valid_retry_key(key))
     {
         return Err(MemoryError::Validation(
-            "remember requires an owner, items and a nonblank key if supplied".into(),
+            "invalid remember owner, batch size, source size or retry key".into(),
         ));
     }
     authority.authorize().await?;

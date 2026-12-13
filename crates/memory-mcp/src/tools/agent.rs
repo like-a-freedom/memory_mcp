@@ -161,7 +161,7 @@ pub(crate) async fn withdraw(
             "Supply 1 to 64 nonblank IDs of at most 128 bytes each.",
         ));
     }
-    if args.reason.trim().is_empty() || args.reason.len() > 4096 {
+    if !crate::memory::api::valid_withdrawal_reason(&args.reason) {
         return Err(AgentError::invalid(
             "reason",
             "Supply a nonblank reason of at most 4096 bytes.",

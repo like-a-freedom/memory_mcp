@@ -464,6 +464,19 @@ pub trait ObservationSearch: Send + Sync {
     ) -> Result<Vec<ObservationCandidate>, MemoryError>;
 }
 
+pub(crate) fn valid_retry_key(key: &str) -> bool {
+    !key.trim().is_empty() && key.len() <= 512
+}
+
+pub(crate) fn valid_withdrawal_reason(reason: &str) -> bool {
+    !reason.trim().is_empty() && reason.len() <= 4096
+}
+
+/// Bound every receipt position before queue admission or reservation.
+pub(crate) fn bounded_observations(mut sizes: impl ExactSizeIterator<Item = usize>) -> bool {
+    (1..=64).contains(&sizes.len()) && sizes.all(|bytes| bytes <= 256 * 1024)
+}
+
 /// Bound work and the maximum echoed ID bytes before processing a selection.
 pub(crate) fn bounded_ids(ids: &[String]) -> bool {
     ids.len() <= 64

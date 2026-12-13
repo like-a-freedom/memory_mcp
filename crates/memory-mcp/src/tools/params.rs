@@ -145,6 +145,13 @@ impl Position {
 }
 
 impl BatchPosition for Position {
+    fn content_bytes(&self) -> usize {
+        match self {
+            Self::Observation(item) => item.content_bytes(),
+            Self::Malformed(value) => value["content"].as_str().map_or(0, str::len),
+        }
+    }
+
     fn observation(&self) -> Result<&RememberItem, ItemRejection> {
         match self {
             Self::Observation(item) => item.observation(),
@@ -187,10 +194,10 @@ pub(crate) fn parse_remember(
     if encoded.len() > limit {
         return Err(("items", "Reduce the request size."));
     }
-    if raw.get("idempotency_key").is_some_and(|v| {
-        !v.as_str()
-            .is_some_and(|k| !k.trim().is_empty() && k.len() <= 512)
-    }) {
+    if raw
+        .get("idempotency_key")
+        .is_some_and(|v| !v.as_str().is_some_and(crate::memory::api::valid_retry_key))
+    {
         return Err((
             "idempotency_key",
             "Supply a nonblank retry key of at most 512 bytes.",
@@ -202,13 +209,12 @@ pub(crate) fn parse_remember(
             "Supply an items array and optional idempotency_key.",
         )
     })?;
-    if batch.items.is_empty()
-        || batch.items.len() > 64
-        || batch
+    if !crate::memory::api::bounded_observations(
+        batch
             .items
             .iter()
-            .any(|i| i["content"].as_str().is_some_and(|c| c.len() > 256 * 1024))
-    {
+            .map(|item| item["content"].as_str().map_or(0, str::len)),
+    ) {
         return Err((
             "items",
             "Supply 1 to 64 observations of at most 256 KiB of content each.",

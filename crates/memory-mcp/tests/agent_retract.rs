@@ -1197,3 +1197,79 @@ async fn withdrawn_edge_cannot_drive_map_or_stored_community()
     assert!(eligible.iter().any(|edge| edge["relation"] == "knows"));
     Ok(())
 }
+
+// Exercise typed callers that do not pass through MCP argument decoding.
+mod admission {
+    use super::*;
+    use memory_mcp::MemoryError;
+    use memory_mcp::memory::api::{
+        BatchPosition, BatchWriter, RetractOutcome, SubmittedBatch, WithdrawalStore,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome;
+
+    struct NoWrites;
+
+    #[async_trait::async_trait]
+    impl BatchWriter for NoWrites {
+        async fn write_batch<T: BatchPosition>(
+            &self,
+            _: &dyn RememberAuthority,
+            _: &SubmittedBatch<T>,
+        ) -> Result<Vec<AgentItemOutcome>, MemoryError> {
+            panic!("invalid batch reached the writer")
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl WithdrawalStore for NoWrites {
+        async fn withdraw(
+            &self,
+            _: &str,
+            _: &str,
+            _: &[String],
+        ) -> Result<RetractOutcome, MemoryError> {
+            panic!("invalid reason reached withdrawal")
+        }
+    }
+
+    async fn refused(items: Vec<RememberItem>, idempotency_key: Option<String>) {
+        let response = remember_batch(
+            &NoWrites,
+            &Local,
+            &RememberBatch {
+                items,
+                idempotency_key,
+            },
+        )
+        .await;
+        assert!(matches!(response, Err(MemoryError::Validation(_))));
+    }
+
+    #[tokio::test]
+    async fn admission_rejects_more_than_64_receipts() {
+        refused((0..65).map(|_| "Atlas".into()).collect(), None).await;
+    }
+
+    #[tokio::test]
+    async fn admission_rejects_oversized_final_source_before_first_write() {
+        let content = format!("{}x", "я".repeat(128 * 1024));
+        refused(vec!["Atlas".into(), content.as_str().into()], None).await;
+    }
+
+    #[tokio::test]
+    async fn admission_rejects_oversized_retry_key_before_reservation() {
+        refused(vec!["Atlas".into()], Some(format!("{}x", "я".repeat(256)))).await;
+    }
+
+    #[tokio::test]
+    async fn admission_rejects_oversized_reason_before_withdrawal() {
+        let response = retract(
+            &NoWrites,
+            &Local,
+            &["src_target".into()],
+            &format!("{}x", "я".repeat(2048)),
+        )
+        .await;
+        assert!(matches!(response, Err(MemoryError::Validation(_))));
+    }
+}

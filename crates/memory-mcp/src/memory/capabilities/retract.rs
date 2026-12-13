@@ -31,9 +31,12 @@ pub async fn retract(
     ids: &[String],
     reason: &str,
 ) -> Result<Vec<RetractOutcome>, MemoryError> {
-    if ids.is_empty() || !crate::memory::api::bounded_ids(ids) || reason.trim().is_empty() {
+    if ids.is_empty()
+        || !crate::memory::api::bounded_ids(ids)
+        || !crate::memory::api::valid_withdrawal_reason(reason)
+    {
         return Err(MemoryError::Validation(
-            "retract requires ids and a nonblank reason".into(),
+            "retract requires bounded ids and a nonblank reason of at most 4096 bytes".into(),
         ));
     }
     let mut results = Vec::with_capacity(ids.len());
