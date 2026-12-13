@@ -1405,7 +1405,7 @@ impl SurrealRegistryStore {
                 &[],
             ),
             ("api_key_grant_upgrade", &["completed_at"], &[]),
-            ("api_key_authority", &["revision"], &[]),
+            ("api_key_authority", &["revision", "allow_retract"], &[]),
             ("oidc_auth_time_upgrade", &["completed_at"], &[]),
             (
                 "external_identity",
@@ -1532,6 +1532,14 @@ impl SurrealRegistryStore {
             let info = rows.into_iter().next().ok_or_else(|| {
                 MemoryError::Storage(format!("registry schema has no info for table {table}"))
             })?;
+            if *table == "api_key_authority"
+                && info.pointer("/events/revoke_withdrawal_keys").is_none()
+            {
+                return Err(MemoryError::Storage(
+                    "registry schema is missing event revoke_withdrawal_keys on api_key_authority"
+                        .into(),
+                ));
+            }
             let fields = info
                 .get("fields")
                 .and_then(Value::as_object)
@@ -2736,6 +2744,7 @@ impl ApiKeyStore for SurrealRegistryStore {
             .transpose()
     }
 
+    #[cfg(any(test, feature = "test-fixtures"))]
     async fn write_api_key(&self, key: &ApiKey) -> Result<(), MemoryError> {
         let expires_assignment = if key.expires_at.is_some() {
             "expires_at = type::datetime($expires_at)"
@@ -2845,7 +2854,18 @@ impl ApiKeyStore for SurrealRegistryStore {
         let status = serde_json::to_value(key.status)
             .map_err(|error| MemoryError::Storage(format!("encode key status: {error}")))?;
         let sql = format!(
-            "BEGIN TRANSACTION; UPSERT type::record('api_key_authority', $account_id) SET revision = (revision ?? 0) + 1; LET $active = SELECT count() AS count FROM api_key WHERE account_id = $account_id AND status = 'active' AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL; IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }}; CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version, grants = $grants; COMMIT TRANSACTION;"
+            "BEGIN TRANSACTION;
+             LET $authority = UPSERT type::record('api_key_authority', $account_id)
+                 SET revision = (revision ?? 0) + 1 RETURN allow_retract;
+             IF $withdrawal AND $authority[0].allow_retract != true {{ THROW 'withdrawal issuance denied'; }};
+             LET $active = SELECT count() AS count FROM api_key
+                 WHERE account_id = $account_id AND status = 'active'
+                 AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL;
+             IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }};
+             CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id,
+                 name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at),
+                 {expires_assignment}, {used_assignment}, version = $version, grants = $grants;
+             COMMIT TRANSACTION;"
         );
         self.handle()
             .query_json(
@@ -2861,11 +2881,15 @@ impl ApiKeyStore for SurrealRegistryStore {
                     "last_used_at": key.last_used_at.map(|value| value.to_rfc3339()),
                     "version": key.version,
                     "grants": key.grants,
+                    "withdrawal": key.grants.iter().any(|g|g==crate::models::registry::MEMORY_RETRACT_SCOPE),
                     "max_active": max_active,
                 })),
             )
             .await
             .map_err(|err| match err {
+                MemoryError::Storage(message) if message.contains("withdrawal issuance denied") => {
+                    MemoryError::Auth("issuance denied".into())
+                }
                 MemoryError::Storage(message)
                     if message.contains("active API key limit reached") =>
                 {

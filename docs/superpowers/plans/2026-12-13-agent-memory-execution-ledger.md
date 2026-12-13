@@ -31,6 +31,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 12.1–3 partial. Missing policy formerly issued a withdrawal key.
+  Removal left it active. Red/green agent_authority verifies both fixes, account
+  isolation, downtime on event drift and the final slot. agent_key_issuance_race
+  verifies concurrent policy downgrade conflicts. Scoped Clippy passed. Raw key
+  creation is fixture-only. The OIDC cap still needs transaction-time verification.
+  No public withdrawal issuance, external provider rehearsal or production changes.
+
 - 2026-12-13, 10.3 complete with e315d41e. Initial compilation failed on missing
   RecallParams and RecallPages::recall. Green recall_selector_conflicts and
   recall_cursor_preserves_window cover sibling rejection, cutoffs, window replay

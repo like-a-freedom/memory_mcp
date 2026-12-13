@@ -164,8 +164,17 @@ OIDC browser authentication requests `max_age=600` and requires the signed ID to
 to be present and within that window. The provider's time, not cookie creation time, becomes the
 session's authentication time, including on invitation acceptance. Missing, stale, malformed or
 future claims are refused. This follows [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest).
-The provider must support this contract; deployments need synchronized clocks. The account policy
-and owner-authorized withdrawal issuance in task 12 remain incomplete.
+The provider must support this contract; deployments need synchronized clocks. The owner-authenticated issuance route remains pending in task 12.
+
+Control migration `063_api_key_withdrawal_policy` adds optional `allow_retract` to
+the per-account issuance fence. Only explicit true permits a withdrawal key.
+Changing true to false or removing the decision revokes active withdrawal keys
+in a [synchronous event](https://surrealdb.com/docs/reference/query-language/statements/define/event).
+Revoking the entire credential avoids silently changing its meaning or reviving
+it on later opt-in. Ordinary keys retain their grants. Both issuance paths
+write the same record so concurrent policy changes conflict under
+[snapshot isolation](https://surrealdb.com/docs/reference/query-language/statements/begin#isolation-level).
+The migration enables no account by default. See the [runbook](../operations/CREDENTIAL_ROTATION.md#withdrawal-key-policy).
 
 Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
 before enabling the candidate. A control upgrade can be required even when

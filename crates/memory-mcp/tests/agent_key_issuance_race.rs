@@ -15,7 +15,7 @@ async fn issuance_conflicts_with_a_concurrent_authority_change() {
         .await
         .expect("bind registry");
     store.apply_migrations().await.expect("migrate registry");
-    db.query("CREATE api_key_authority:account SET revision = 0;")
+    db.query("CREATE api_key_authority:account SET revision = 0, allow_retract = true;")
         .await
         .expect("seed fence")
         .check()
@@ -37,14 +37,14 @@ async fn issuance_conflicts_with_a_concurrent_authority_change() {
         expires_at: None,
         last_used_at: None,
         version: 0,
-        grants: vec!["memory:read".into()],
+        grants: vec!["memory:retract".into()],
     };
     store
         .create_api_key_if_below_limit(&key, 1)
         .await
         .expect("issue key");
     let update = transaction
-        .query("UPDATE api_key_authority:account SET revision += 1;")
+        .query("UPDATE api_key_authority:account SET revision += 1, allow_retract = false;")
         .await
         .expect("update response")
         .check();

@@ -23,6 +23,7 @@ pub const REGISTRY_MIGRATIONS: &[&str] = &[
     "060_api_key_grants",
     "061_oidc_auth_time_upgrade",
     "062_api_key_authority",
+    "063_api_key_withdrawal_policy",
 ];
 
 /// Migration ids the registry needs. The actual SQL is in the

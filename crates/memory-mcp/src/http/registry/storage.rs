@@ -336,6 +336,7 @@ pub trait TenantStore: Send + Sync + 'static {
 pub trait ApiKeyStore: Send + Sync + 'static {
     async fn find_api_key(&self, key_id: &str) -> Result<Option<ApiKey>, MemoryError>;
 
+    #[cfg(any(test, feature = "test-fixtures"))]
     async fn write_api_key(&self, key: &ApiKey) -> Result<(), MemoryError>;
 
     async fn list_api_keys(&self, account_id: &str) -> Result<Vec<ApiKeyMeta>, MemoryError>;
@@ -1593,6 +1594,7 @@ impl ApiKeyStore for InMemoryStore {
             .cloned())
     }
 
+    #[cfg(any(test, feature = "test-fixtures"))]
     async fn write_api_key(&self, key: &ApiKey) -> Result<(), MemoryError> {
         let mut keys = self.lock_api_keys();
         if keys.iter().any(|stored| stored.id == key.id) {
@@ -1660,6 +1662,14 @@ impl ApiKeyStore for InMemoryStore {
         key: &ApiKey,
         max_active: u32,
     ) -> Result<(), MemoryError> {
+        // The in-memory registry has no trusted account policy.
+        if key
+            .grants
+            .iter()
+            .any(|g| g == crate::models::registry::MEMORY_RETRACT_SCOPE)
+        {
+            return Err(MemoryError::Auth("issuance denied".into()));
+        }
         let mut keys = self.lock_api_keys();
         let now = chrono::Utc::now();
         let active = keys

@@ -41,3 +41,22 @@ The control-plane test seeds a session via its test fixture and exercises the
 cookie/key path; the isolation test re-provisions tenants and exercises the
 rotated API-key pepper. Record deployment and commit manually when this
 runbook is used for a remote deployment.
+
+## Withdrawal key policy
+
+Use the trusted control registry during maintenance. Verify the selected account
+and identity binding first. Bind the exact account identifier as a string and
+the authorized decision as a boolean. Keep withdrawal disabled until the
+owner-authenticated issuance path and provider rehearsal are complete.
+
+```surql
+UPSERT type::record('api_key_authority', $account_id)
+    SET revision = (revision ?? 0) + 1, allow_retract = $decision
+    RETURN revision, allow_retract;
+```
+
+Check the returned revision and decision. On conflict reread the record and
+reconcile concurrent changes before retrying. Disabling withdrawal permanently
+revokes each active key carrying that grant, including any other grants on the
+same credential. Verify revocation in the account key inventory. Issue separate
+ordinary keys for continuing workloads. Re-enabling requires fresh credentials.

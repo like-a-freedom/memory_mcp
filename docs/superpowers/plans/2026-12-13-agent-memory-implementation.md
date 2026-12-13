@@ -518,11 +518,11 @@ Long-lived API-key principals also retain a redacted verifier binding, so a cred
 invalidates an existing principal even when its grants do not change. Both HTTP key-issuance
 paths now update a shared per-account authority record in their issuance transaction. A real
 embedded SurrealDB test confirms that a stale transaction modifying the same record conflicts;
-a different account remains independent. This fence does not yet implement account policy or
-prove policy downgrade and issuance together; those requirements remain open below.
+a different account remains independent. Migration 063 and agent_authority now verify explicit
+withdrawal policy, transactional revocation, downgrade conflicts and competing key issuance.
+The OIDC plan limit still comes from a pre-transaction read.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
-creates read/write keys; explicit owner-authorized retract issuance and its account policy are not
-implemented. This does not enable the candidate interface: task ownership and authorization
+creates read/write keys; explicit owner-authorized retract issuance remains pending. This does not enable the candidate interface: task ownership and authorization
 checks, comprehensive action-path verification, and transport wiring remain open.
 
 - [ ] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
