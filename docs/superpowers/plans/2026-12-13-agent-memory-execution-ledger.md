@@ -32,6 +32,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 03.3 and 11.1–2 partial. The stdio selector_contract caught explicit
+  null window axes being interpreted as omission. After rejecting nested nulls the
+  named test passed. Independent Draft 2020-12 validation of tools/list caught cursor
+  plus query and cursor plus ids passing the initial oneOf. After moving the sole-field
+  rule to dependentSchemas all 16 selector probes matched expectations. Scoped Clippy passed.
+
 - 2026-12-13, 03.2 complete, 11.1–2 partial. The 129-byte second target originally
   allowed withdrawal of the first source. The candidate now refuses the envelope with
   field ids and addressed recall proves no mutation. Selection and withdrawal share

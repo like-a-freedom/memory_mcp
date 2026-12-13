@@ -15,23 +15,46 @@ use crate::memory::api::{
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend(
+    "oneOf"=[{"required":["query"]},{"required":["ids"]},{"required":["cursor"]}],
+    "dependentSchemas"={"cursor":{"maxProperties":1}},
+    "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
+))]
 pub struct RecallParams {
+    #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
+    #[schemars(default,with="Vec<String>",skip_serializing_if="Option::is_none", extend("minItems"=1,"maxItems"=64))]
     ids: Option<Vec<String>>,
+    #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     cursor: Option<String>,
+    #[schemars(
+        default,
+        with = "RecallDetail",
+        skip_serializing_if = "Option::is_none"
+    )]
     detail: Option<RecallDetail>,
+    #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     snapshot: Option<String>,
-    #[schemars(with = "Option<String>")]
+    #[schemars(default,with="String",skip_serializing_if="Option::is_none", extend("format"="date-time"))]
     valid_at: Option<chrono::DateTime<chrono::Utc>>,
-    #[schemars(with = "Option<String>")]
+    #[schemars(default,with="String",skip_serializing_if="Option::is_none", extend("format"="date-time"))]
     known_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[schemars(
+        default,
+        with = "RecallWindow",
+        skip_serializing_if = "Option::is_none"
+    )]
     window: Option<RecallWindow>,
 }
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(extend("anyOf"=[{"required":["from"]},{"required":["before"]}]))]
 struct RecallWindow {
+    #[schemars(default, with = "WindowAxis", skip_serializing_if = "Option::is_none")]
     axis: Option<WindowAxis>,
+    #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     from: Option<String>,
+    #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     before: Option<String>,
 }
 impl RecallParams {
@@ -41,7 +64,11 @@ impl RecallParams {
         };
         let fields = value.as_object().ok_or_else(invalid)?;
         if fields.contains_key("cursor") && fields.len() != 1
-            || fields.values().any(serde_json::Value::is_null)
+            || fields.values().any(Value::is_null)
+            || fields
+                .get("window")
+                .and_then(Value::as_object)
+                .is_some_and(|window| window.values().any(Value::is_null))
         {
             return Err(invalid());
         }
