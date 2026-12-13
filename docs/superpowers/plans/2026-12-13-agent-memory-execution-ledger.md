@@ -4,12 +4,12 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 9 of 61 plan checkboxes complete, 52 of 61 remain open
-(85.2%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 11 of 61 plan checkboxes complete, 50 of 61 remain open
+(82.0%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Stage 04 storage verification is complete. 05.1–2 and 05.4 share the remaining recovery work. The pending stage 03
+Stage 04 storage verification is complete. 05.2 remains open for task convergence and authenticated bindings. The pending stage 03
 items depend on later use cases and transport tests as recorded in the plan.
 
 | Stage | Status | Evidence and remaining work |
@@ -18,13 +18,33 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | 05.3 capture scenarios complete, 05.1–2 and 05.4 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Worker recovery, complete item and reference semantics, replay authorization and transport remain open. |
+| 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 05.1 and 05.4 complete for local storage and processing.
+  Both new worker tests initially failed because the worker never loaded the
+  source. A separate failing case showed that event completion could bypass
+  publication. Local jobs now publish exact NER ranges and completion together
+  under a live lease. No facts, dates or alias authority are inferred. See
+  [ADR-0089](../../adr/0089-agent-observation-storage.md#local-source-processing-v1).
+  The child process is killed after source selection. After reopening the store,
+  the test expires its orphaned lease, recovers a single output, reads the
+  original name span and confirms a further pass does nothing. A policy change
+  after the read prevents publication. A real pass with a held lease and a
+  denied final attempt now produces all three states for second-session ID
+  and lexical reads. The earlier quota-denial and per-submission charge
+  evidence below still applies. No charge is made by the source worker.
+  Two focused green runs with CI features (overlapping cases):
+  - `--test agent_remember -- source_worker_ observation_processing_after_reopen observation_processing_lookup committed_item_has_one_durable_enrichment_job reserved_request_survives_surreal_kv_restart http_item_replay_emits_one_event recover_after_process_kill_at_item_zero` (8).
+  - `--test agent_remember --test agent_memory_store_integration -- source_worker_ expired_projection_owner_cannot_complete observation_processing_after_reopen concurrent_retries_resolve concurrent_item_attempts concurrent_rejection_and_storage changing_one_byte_in_a_later_item unkeyed_requests_always` (10).
+  - Clippy for the library and both targets passed with warnings denied.
+    HTTP jobs remain held. Verify withdrawal races in 07, sync/task convergence
+    in 11, tenant authority in 12 and binding-specific activation in 15.
 
 - 2026-12-13, 05.4 partial. A restricted addressed lookup exposed a
   processing error where an absent ID returned unavailable. Reproduced

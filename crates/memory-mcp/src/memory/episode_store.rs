@@ -76,6 +76,73 @@ pub struct AgentItemInput<'a> {
     pub references: SourceReferences<'a>,
 }
 
+// The local worker has no access to tagged, inactive or archived sources.
+// Use the same predicate before NER and inside the conditional publication.
+const LOCAL_SOURCE: &str = "FROM type::record('episode', $key) WHERE episode_id = $episode \
+    AND source_type = 'observation' AND policy_tags = [] AND archived_at IS NONE \
+    AND (status IS NONE OR status = 'active') \
+    AND array::len((SELECT VALUE public_id FROM agent_source_identity \
+        WHERE episode_id = $episode AND public_id = $public LIMIT 1)) = 1";
+
+pub(crate) struct EnrichmentInput {
+    pub(crate) content: String,
+    bindings: Value,
+}
+
+impl EpisodeStoreClient {
+    pub(crate) async fn enrichment_input(
+        &self,
+        job: &crate::storage::EventProjectionJobRecord,
+    ) -> Result<EnrichmentInput, MemoryError> {
+        let unavailable = || MemoryError::Storage("source unavailable for enrichment".into());
+        if job.processing_version != Some(AGENT_ENRICHMENT_VERSION) || job.event_id.is_some() {
+            return Err(unavailable());
+        }
+        let public = job
+            .job_id
+            .strip_prefix(&format!("remember:v{AGENT_ENRICHMENT_VERSION}:"))
+            .filter(|id| valid_source_id(id))
+            .ok_or_else(unavailable)?;
+        let episode = job.episode_id.as_deref().ok_or_else(unavailable)?;
+        let key = episode.strip_prefix("episode:").ok_or_else(unavailable)?;
+        let bindings = json!({"key": key, "public":public, "episode":episode, "job":job.job_id, "version": AGENT_ENRICHMENT_VERSION});
+        let rows = self
+            .db
+            .query(
+                &format!("SELECT VALUE content {LOCAL_SOURCE}"),
+                Some(bindings.clone()),
+            )
+            .await?;
+        let content = rows[0].as_str().ok_or_else(unavailable)?.to_owned();
+        Ok(EnrichmentInput { content, bindings })
+    }
+
+    pub(crate) async fn publish_mentions(
+        &self,
+        source: EnrichmentInput,
+        owner: &str,
+        mentions: Vec<(usize, usize)>,
+    ) -> Result<(), MemoryError> {
+        let mut vars = source.bindings;
+        vars["content"] = Value::String(source.content);
+        vars["owner"] = json!(owner);
+        vars["spans"] = json!(mentions);
+        let rows = self.db.query(&format!(
+            "UPDATE type::record('event_projection_job', $job) SET mentions = $spans, status = 'completed', completed_at = <string>time::now()
+             WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > time::now()
+             AND job_id = $job AND episode_id = $episode AND processing_version = $version AND event_id IS NONE
+             AND array::len((SELECT VALUE episode_id {LOCAL_SOURCE} AND content = $content)) = 1 RETURN job_id"
+        ), Some(vars)).await?;
+        if rows.as_array().is_some_and(|r| r.len() == 1) {
+            Ok(())
+        } else {
+            Err(MemoryError::Storage(
+                "source or lease unavailable at publication".into(),
+            ))
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct EpisodeStoreClient {
     db: BoundDbClient,
@@ -289,13 +356,14 @@ impl EpisodeStoreClient {
         }
         let ids = positions.keys().copied().collect::<Vec<_>>();
         let rows = self.db.query(
-            "SELECT episode_id, status FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version",
+            "SELECT episode_id, status, mentions FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version",
             Some(json!({"ids":ids, "version": AGENT_ENRICHMENT_VERSION})),
         ).await?;
         #[derive(serde::Deserialize)]
         struct JobState {
             episode_id: String,
             status: String,
+            mentions: Option<Vec<(usize, usize)>>,
         }
         let states: Vec<JobState> = serde_json::from_value(rows)
             .map_err(|_| MemoryError::Storage("invalid observation processing rows".into()))?;
@@ -305,7 +373,11 @@ impl EpisodeStoreClient {
             })?;
             *slot = Some(match state.status.as_str() {
                 "pending" | "awaiting_policy" | "leased" => ObservationProcessing::Pending,
-                "completed" => ObservationProcessing::Complete,
+                "completed" => ObservationProcessing::Complete {
+                    mentions: state.mentions.ok_or_else(|| {
+                        MemoryError::Storage("missing observation processing output".into())
+                    })?,
+                },
                 "dead_letter" => ObservationProcessing::Failed,
                 _ => {
                     return Err(MemoryError::Storage(
@@ -620,6 +692,14 @@ impl EpisodeStoreClient {
             "__agent_job_max_attempts".into(),
             json!(crate::platform::durable_work::DEFAULT_MAX_ATTEMPTS),
         );
+        bindings.insert(
+            "__agent_job_status".into(),
+            json!(if resource_id.is_some() {
+                "awaiting_policy"
+            } else {
+                "pending"
+            }),
+        );
         let mutation = format!(
             "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
@@ -632,7 +712,7 @@ impl EpisodeStoreClient {
              {source_sql}; \
              FOR $__ref IN $__agent_source_refs {{ CREATE agent_source_dependency SET source_id = $__agent_public_id, target_source_id = $__ref; }}; \
              CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id; \
-             CREATE type::record('event_projection_job', $__agent_job_id) SET job_id = $__agent_job_id, episode_id = $__agent_episode_id, processing_version = $__agent_job_version, status = 'awaiting_policy', attempts = 0, max_attempts = $__agent_job_max_attempts, origin_kind = 'unknown', created_at = $__agent_job_created_at"
+             CREATE type::record('event_projection_job', $__agent_job_id) SET job_id = $__agent_job_id, episode_id = $__agent_episode_id, processing_version = $__agent_job_version, status = $__agent_job_status, attempts = 0, max_attempts = $__agent_job_max_attempts, origin_kind = 'unknown', created_at = $__agent_job_created_at"
         );
         #[cfg(feature = "streamable-http")]
         let write = if let Some(resource_id) = resource_id {

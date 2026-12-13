@@ -354,7 +354,7 @@ authorization must be implemented before it is exposed.
 
 ### 05. Commit observations and recover safely
 
-- [ ] M/tests/agent_remember.rs — kill after item 0 commits, replay in a new session, change one
+- [x] M/tests/agent_remember.rs — kill after item 0 commits, replay in a new session, change one
   byte under the same key, retry concurrently, omit key, force quota denial, crash enrichment.
   Verify one charge per accepted operation under the chosen quota policy. The existing ingestion
   port already charges.
@@ -372,7 +372,7 @@ authorization must be implemented before it is exposed.
   a source saying “planned”, an interpretation claiming “deployed”, a contradicted value, an
   invented dependency and one unavailable reference. Repeat with all providers off. Verify source
   preservation, no inferred authority and no partial writes on reference failure.
-- [ ] First deliver minimal authorized ID and lexical reads in S/memory/api.rs and
+- [x] First deliver minimal authorized ID and lexical reads in S/memory/api.rs and
   S/memory/retrieval/lexical.rs, then extend S/memory/capabilities/extract.rs and
   S/memory/lifecycle_workers.rs for idempotent restart and bounded retries. Prove addressed and
   lexical reads from a second session with extraction paused, failed and complete. Recheck

@@ -296,7 +296,7 @@ impl AgentMemoryStore {
         Ok(!rows.is_empty())
     }
 
-    /// Complete only the still-current, unexpired lease.
+    /// Complete a lifecycle event. Source jobs must publish under their own visibility guard.
     pub async fn complete_projection_job(
         &self,
         job_id: &str,
@@ -304,7 +304,7 @@ impl AgentMemoryStore {
         now: &str,
     ) -> Result<bool, MemoryError> {
         let rows = self.client.query(
-            "UPDATE type::record('event_projection_job', $job_id) SET status = 'completed', completed_at = $now WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) RETURN AFTER",
+            "UPDATE type::record('event_projection_job', $job_id) SET status = 'completed', completed_at = $now WHERE processing_version IS NONE AND event_id IS NOT NONE AND status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) RETURN AFTER",
             Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now})),
         ).await?;
         let rows = rows.as_array().ok_or_else(|| {

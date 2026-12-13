@@ -1,14 +1,6 @@
-//! Projection logic for accepted lifecycle events.
-//!
-//! This module contains the pure projection pass that leases pending
-//! `event_projection_job` records, runs the existing extraction path on the
-//! linked episode, and marks jobs complete or dead-letters them on retry
-//! exhaustion. The worker runtime (`worker.rs`) calls `run_projection_pass`
-//! on each poll tick.
-//!
-//! No new LLM or second extraction implementation lives here — the projection
-//! reuses `ExtractCapability::extract_with` to propagate origin through
-//! provenance.
+//! Lease and renew projection work. Lifecycle events use fact extraction.
+//! Locally admitted observations publish exact source mentions with the
+//! terminal job state. HTTP jobs remain held for tenant authorization.
 
 use std::sync::Arc;
 
@@ -89,7 +81,7 @@ async fn run_projection_pass_with(service: &ProjectionHandles<'_>) -> Result<usi
         {
             continue;
         }
-        let work = process_one_job(service, &store, &job);
+        let work = process_one_job(service, &store, &job, &lease_owner);
         tokio::pin!(work);
         let period = std::time::Duration::from_secs(durable_work::DEFAULT_LEASE_SECS / 3);
         let mut heartbeat = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
@@ -115,6 +107,7 @@ async fn run_projection_pass_with(service: &ProjectionHandles<'_>) -> Result<usi
         };
         let finished_at = crate::shared::temporal::normalize_dt(chrono::Utc::now());
         match result {
+            Ok(()) if job.processing_version.is_some() => projected += 1,
             Ok(()) => {
                 if store
                     .complete_projection_job(&job.job_id, &lease_owner, &finished_at)
@@ -138,15 +131,26 @@ async fn run_projection_pass_with(service: &ProjectionHandles<'_>) -> Result<usi
     Ok(projected)
 }
 
-/// Project a claimed job; the caller records completion or failure under the lease.
+/// Source publication includes completion. Lifecycle events finish in the caller.
 async fn process_one_job(
     service: &ProjectionHandles<'_>,
     store: &crate::storage::AgentMemoryStore,
     job: &EventProjectionJobRecord,
+    owner: &str,
 ) -> Result<(), MemoryError> {
-    let event_id = job.event_id.as_ref().ok_or_else(|| {
-        MemoryError::Storage("source enrichment is not yet admitted to the lifecycle worker".into())
-    })?;
+    if job.processing_version.is_some() {
+        return crate::memory::lifecycle_workers::enrich_observation(
+            &service.deps.episode_store(),
+            service.deps.entity_extractor.clone(),
+            job,
+            owner,
+        )
+        .await;
+    }
+    let event_id = job
+        .event_id
+        .as_ref()
+        .ok_or_else(|| MemoryError::Storage("missing lifecycle event identity".into()))?;
     let event = load_event(store, event_id).await?;
     if event.disposition != "accepted" {
         return Ok(());

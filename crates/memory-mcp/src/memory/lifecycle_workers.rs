@@ -94,6 +94,23 @@ impl From<&LifecycleConfig> for LifecyclePolicy {
     }
 }
 
+/// Process one locally admitted observation under its live projection lease.
+/// No historical fact extraction or global alias writes occur on this path.
+pub(crate) async fn enrich_observation(
+    store: &crate::memory::episode_store::EpisodeStoreClient,
+    extractor: Arc<dyn crate::knowledge::entity_extraction::EntityExtractor>,
+    job: &crate::storage::EventProjectionJobRecord,
+    owner: &str,
+) -> Result<(), crate::error::MemoryError> {
+    let source = store.enrichment_input(job).await?;
+    let mentions = super::capabilities::extract::extract_mentions(extractor, &source.content)
+        .await
+        .map_err(|_| {
+            crate::error::MemoryError::Storage("source mention extraction failed".into())
+        })?;
+    store.publish_mentions(source, owner, mentions).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -110,7 +110,7 @@ impl PolicyTagVisibility {
         }
     }
 
-    fn allowed_tags(&self) -> &[String] {
+    pub(super) fn allowed_tags(&self) -> &[String] {
         self.access.allowed_tags.as_deref().unwrap_or_default()
     }
 }
@@ -127,10 +127,13 @@ impl ObservationVisibility for PolicyTagVisibility {
 }
 
 /// Background processing is independent of source durability.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ObservationProcessing {
     Pending,
-    Complete,
+    /// First exact match per name as half-open UTF-8 byte ranges in the source.
+    Complete {
+        mentions: Vec<(usize, usize)>,
+    },
     Failed,
 }
 
@@ -174,16 +177,12 @@ pub async fn search_observations(
             "search query and limit must not be empty".into(),
         ));
     }
-    let candidates = search
-        .search_observations(query, visibility.allowed_tags(), limit)
-        .await?;
-    let mut results = Vec::with_capacity(candidates.len());
-    for candidate in candidates {
-        if visibility.may_read(&candidate.episode).await? {
-            results.push(RecalledObservation::from_candidate(candidate));
-        }
-    }
-    Ok(results)
+    let candidates =
+        super::retrieval::select_visible_observations(search, visibility, query, limit).await?;
+    Ok(candidates
+        .into_iter()
+        .map(RecalledObservation::from_candidate)
+        .collect())
 }
 
 /// Resolve one source without distinguishing absent from inaccessible entries.

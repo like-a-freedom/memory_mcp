@@ -137,8 +137,8 @@ changing the job state after a replacement takes ownership. SurrealDB documents 
 [updates](https://surrealdb.com/docs/reference/query-language/statements/update) and transaction
 [conflicts](https://surrealdb.com/docs/learn/querying/concepts-and-guides/transactions); real-store
 tests are required because documentation does not prove this runtime's concurrency behavior.
-This does not fence writes made by extraction itself. Idempotent extraction,
-authorization and HTTP worker wiring remain open.
+The event lease alone cannot fence individual writes made by legacy fact extraction.
+Source jobs use the conditional publication described below.
 
 Migration 065 extends that queue to represent source-specific enrichment without inventing a
 lifecycle event. The existing episode transaction writes the source, public identity, revision,
@@ -146,9 +146,10 @@ item receipt and a versioned job together; HTTP also commits its outbox event in
 transaction. The unique `(episode_id, processing_version)` index prevents duplicate work for
 the same source and version. Legacy lifecycle jobs have no processing version; the pinned engine
 upgrade fixture verifies that multiple old jobs for the same episode survive index creation.
-New jobs are deliberately held in `awaiting_policy`: the current lifecycle extractor is not yet
-safe to run them without reauthorization, idempotent output and unknown-time handling. This is
-an internal intermediate state, not a released enrichment feature. The index build on existing
+HTTP jobs stay in `awaiting_policy` until a tenant-authorized worker is wired in stage 12.
+Local submissions enter `pending`. Pre-existing held jobs must be classified by binding
+during rehearsal before activation. Never infer local authority from an absent event ID.
+The index build on existing
 data and its recovery still require the offline production-scale migration rehearsal. SurrealDB
 documents [optional fields and unique indexes](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
 and [transaction rollback and concurrent conflicts](https://surrealdb.com/docs/reference/query-language/statements/begin);
@@ -194,6 +195,30 @@ not the final enrichment design. Authorized lexical retrieval, historical covera
 and the new recall path still require end-to-end verification before the new writer
 is reachable from an agent or this change is released. Transaction time must not be
 substituted for observation time, and unknown historical values must not be invented.
+
+## Local source processing v1
+
+The local lifecycle worker runs the configured NER adapter over the unmodified observation.
+Retain the first exact occurrence of each detected name as a deduplicated half-open UTF-8
+byte range. An empty set is a valid result. This narrow result can be checked against the
+source without inventing a date, merging identities or creating a claim. It cannot establish
+independent support under [ADR-0088](0088-agent-reasoning-and-evidence-boundaries.md).
+Completion means this processing version finished. It says nothing about claim coverage.
+
+Before extraction and again during publication, require the mapped active, unarchived,
+untagged source within the bound database. A single conditional
+[UPDATE](https://surrealdb.com/docs/reference/query-language/statements/update)
+checks unchanged content, identity, version and unexpired ownership, and commits the spans
+and terminal status together in the existing schemaless job record. Event completion cannot
+bypass this check. Expired leases consume the same attempt budget as explicit failures.
+Readers obtain the output only for the current version after source selection. A missing
+job is unknown. A failed job leaves the original source searchable. Job retention must
+preserve the current output or rebuild it before claiming completion again.
+
+The isolated test kills a worker after source selection, reopens SurrealKV and advances
+lease expiry explicitly. Another test restricts the source between selection and publication.
+This establishes a recheck at publication. An overlapping withdrawal transaction must
+also fence the job in stage 07. The local predicate alone cannot authorize an HTTP tenant.
 
 ## Source annotations
 

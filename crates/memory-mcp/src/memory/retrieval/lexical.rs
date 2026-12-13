@@ -16,6 +16,30 @@ use crate::storage::value_helpers::{json_f64, json_string};
 
 use super::filtering::{fact_record_matches_type, raw_array, raw_object};
 
+use crate::memory::api::{
+    ObservationCandidate, ObservationSearch, ObservationVisibility, PolicyTagVisibility,
+};
+
+/// Push trusted tags into storage before LIMIT, then independently check
+/// each returned episode against the same source policy.
+pub(in crate::memory) async fn select_visible_observations(
+    search: &(impl ObservationSearch + ?Sized),
+    visibility: &PolicyTagVisibility,
+    query: &str,
+    limit: usize,
+) -> Result<Vec<ObservationCandidate>, MemoryError> {
+    let candidates = search
+        .search_observations(query, visibility.allowed_tags(), limit)
+        .await?;
+    let mut results = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        if visibility.may_read(&candidate.episode).await? {
+            results.push(candidate);
+        }
+    }
+    Ok(results)
+}
+
 #[derive(Debug)]
 pub(crate) struct LexicalQueryResult {
     pub(crate) records: Vec<Value>,
