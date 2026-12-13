@@ -564,7 +564,7 @@ verified in isolated tests. The 12.1 credential matrix passed. The wider action-
   unverified sessions stale without deleting them. Verify the upgraded production-equivalent
   registry and a real supported provider during the cutover rehearsal; account policy and issuance
   remain separate unfinished work.
-- [ ] In S/http/{principal,runtime/pool,runtime/storage}.rs and composition roots derive the binding
+- [x] In S/http/{principal,runtime/pool,runtime/storage}.rs and composition roots derive the binding
   only from trusted state. Check task and resource ownership at use time. Test two HTTP tenants and
   two local processes using different namespaces on the same permitted engine as well as separate
   local stores. Project hints affect ranking only. Repeat isolation through caches, derived jobs and

@@ -422,49 +422,58 @@ async fn invoke(
     reply["result"]["structuredContent"].clone()
 }
 
-#[tokio::test]
-#[ignore = "candidate build"]
-async fn candidate_namespace_collision_survives_eviction() {
+async fn seed_collision(
+    state: &memory_mcp::http::HttpState,
+    token: &str,
+    content: &str,
+) -> memory_mcp::http::registry::models::Tenant {
     use memory_mcp::memory::request_store::RequestStoreClient;
     use memory_mcp::storage::EpisodeStoreClient;
     use serde_json::json;
+    let key = memory_mcp::http::principal::api_keys::ApiKeyCredential::parse(token).unwrap();
+    let account = state
+        .registry
+        .api_keys()
+        .find_api_key(key.key_id())
+        .await
+        .unwrap()
+        .unwrap()
+        .account_id;
+    let (db, tenant) = agent_http::task_tenant(&state.registry, &account).await;
+    let ns = tenant.namespace_binding.namespace.clone();
+    let request = RequestStoreClient::new(db.clone(), &ns)
+        .reserve_remember("same", "key", &json!({"items":[{"content":content}]}))
+        .await
+        .unwrap();
+    let episode = json!({
+        "episode_id":"episode:collision", "source_type":"observation",
+        "source_id":"collision", "content":content,
+        "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
+    });
+    EpisodeStoreClient::new(db, &ns)
+        .create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:collision",
+            "src_same",
+            episode,
+        )
+        .await
+        .unwrap();
+    tenant
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_namespace_collision_survives_eviction() {
+    use serde_json::json;
     let (state, router) = tenants().await;
-    let seed = async |token: &str, content: &str| {
-        let key = memory_mcp::http::principal::api_keys::ApiKeyCredential::parse(token).unwrap();
-        let account = state
-            .registry
-            .api_keys()
-            .find_api_key(key.key_id())
-            .await
-            .unwrap()
-            .unwrap()
-            .account_id;
-        let (db, tenant) = agent_http::task_tenant(&state.registry, &account).await;
-        let ns = tenant.namespace_binding.namespace;
-        let request = RequestStoreClient::new(db.clone(), &ns)
-            .reserve_remember("same", "key", &json!({"items":[{"content":content}]}))
-            .await
-            .unwrap();
-        let episode = json!({
-            "episode_id":"episode:collision", "source_type":"observation",
-            "source_id":"collision", "content":content,
-            "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
-        });
-        EpisodeStoreClient::new(db, &ns)
-            .create_agent_observation_with_receipt(
-                &request,
-                0,
-                "episode:collision",
-                "src_same",
-                episode,
-            )
-            .await
-            .unwrap();
-        ns
-    };
-    let alpha = seed(ALPHA, "alpha only").await;
-    let beta = seed(BETA, "beta only").await;
-    assert_ne!(alpha, beta);
+    let alpha = seed_collision(&state, ALPHA, "alpha only").await;
+    let beta = seed_collision(&state, BETA, "beta only").await;
+    assert_ne!(
+        alpha.namespace_binding.namespace,
+        beta.namespace_binding.namespace
+    );
     let read = async |key: &str| {
         invoke(&router, key, "recall", json!({"ids":["src_same"]})).await["items"][0]["content"]
             .clone()
@@ -500,4 +509,29 @@ async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
     assert_eq!(items[0]["error"], items[1]["error"]);
     let after = invoke(&router, BETA, "recall", json!({"query":"Observer 47"})).await;
     assert_eq!(after["items"], json!([]), "{after}");
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_namespace_projection_only_advances_its_own_job() {
+    use serde_json::json;
+    let (state, router) = tenants().await;
+    let alpha = seed_collision(&state, ALPHA, "Mara Hale lives in Paris.").await;
+    seed_collision(&state, BETA, "Other text").await;
+    let guard = state.pool.acquire_or_wait(&alpha).await.unwrap();
+    let service = guard.runtime().mcp_service.service();
+    assert_eq!(
+        memory_mcp::service::agent_memory::run_projection_pass(service.as_ref())
+            .await
+            .unwrap(),
+        1
+    );
+    drop(guard);
+    let processing = async |key: &str| {
+        let reply = invoke(&router, key, "recall", json!({"ids":["src_same"]})).await;
+        reply["items"][0]["processing"].clone()
+    };
+    assert_eq!(processing(BETA).await, "pending");
+    let done = processing(ALPHA).await;
+    assert!(done["complete"]["mentions"].is_array(), "{done}");
 }
