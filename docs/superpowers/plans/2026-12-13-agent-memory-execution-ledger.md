@@ -32,6 +32,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 12.5 partial. Both candidate_local_store_ tests passed in
+  33.10s, 39 unrelated cases filtered out. Two simultaneous processes with
+  the same namespace and separate temporary stores could not share a source.
+  Sequential processes opening one embedded store under different namespaces
+  persisted independent writes with the same retry key. Reopening the first
+  namespace recovered its original text. Scoped Clippy passed. This does
+  not claim concurrent access to one embedded directory.
+
 - 2026-12-14, 12.2 partial. HTTP candidate_issue_read_only_key_cannot_write
   reproduced a write with HTTP 200 after explicitly requesting read only.
   Propagating the validated selection through provisioning and registry

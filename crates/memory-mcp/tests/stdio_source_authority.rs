@@ -24,6 +24,10 @@ impl StdioServer {
     }
 
     fn with_grants(grants: Option<&str>) -> Self {
+        Self::in_store(grants, "org", None)
+    }
+
+    fn in_store(grants: Option<&str>, namespace: &str, store: Option<&std::path::Path>) -> Self {
         let temp = tempfile::tempdir().expect("temporary server directory");
         let log_path = temp.path().join("server.log");
         let binary = env!("CARGO_BIN_EXE_memory_mcp");
@@ -35,9 +39,12 @@ impl StdioServer {
         let mut child = command
             .arg("serve")
             .env("SURREALDB_EMBEDDED", "true")
-            .env("SURREALDB_DATA_DIR", temp.path().join("db"))
+            .env(
+                "SURREALDB_DATA_DIR",
+                store.unwrap_or(temp.path()).join("db"),
+            )
             .env("SURREALDB_DB_NAME", "stdio_source_authority")
-            .env("SURREALDB_NAMESPACE", "org")
+            .env("SURREALDB_NAMESPACE", namespace)
             .env("SURREALDB_USERNAME", "root")
             .env("SURREALDB_PASSWORD", "root")
             .env("EMBEDDINGS_ENABLED", "false")
@@ -1300,4 +1307,66 @@ fn check_stdio_grants(grants: &[&str], expected: &[&str]) {
     verify("recall", &read);
     verify("remember", &write);
     verify("retract", &withdraw);
+}
+
+fn scoped_process(store: &TempDir, namespace: &str) -> StdioServer {
+    let mut server = StdioServer::in_store(
+        Some("memory:read,memory:write"),
+        namespace,
+        Some(store.path()),
+    );
+    server.initialize();
+    server
+}
+
+fn write_marker(server: &mut StdioServer, content: &str) -> String {
+    let reply = server.call_tool(
+        2,
+        "remember",
+        json!({"items":[{"content":content}],"idempotency_key":"same"}),
+    );
+    reply["result"]["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{reply}"))
+        .to_owned()
+}
+
+fn read_marker(server: &mut StdioServer, id: &str) -> Value {
+    let reply = server.call_tool(3, "recall", json!({"ids":[id]}));
+    reply["result"]["structuredContent"]["items"][0].clone()
+}
+
+#[test]
+#[ignore = "candidate build"]
+fn candidate_local_store_shared_path_distinct_namespaces() {
+    // Reopen sequentially. The embedded engine has one file owner at a time.
+    let store = tempfile::tempdir().unwrap();
+    let mut alpha = scoped_process(&store, "alpha");
+    let id = write_marker(&mut alpha, "alpha observation");
+    alpha.close();
+    let mut beta = scoped_process(&store, "beta");
+    let other = write_marker(&mut beta, "beta observation");
+    assert_ne!(other, id);
+    assert_eq!(read_marker(&mut beta, &id)["status"], "unavailable");
+    beta.close();
+    let mut reopened = scoped_process(&store, "alpha");
+    assert_eq!(
+        read_marker(&mut reopened, &id)["content"],
+        "alpha observation"
+    );
+    reopened.close();
+}
+
+#[test]
+#[ignore = "candidate build"]
+fn candidate_local_store_same_namespace_distinct_paths() {
+    let first = tempfile::tempdir().unwrap();
+    let second = tempfile::tempdir().unwrap();
+    let mut alpha = scoped_process(&first, "org");
+    let mut beta = scoped_process(&second, "org");
+    let id = write_marker(&mut alpha, "alpha observation");
+    assert_eq!(read_marker(&mut alpha, &id)["content"], "alpha observation");
+    assert_eq!(read_marker(&mut beta, &id)["status"], "unavailable");
+    alpha.close();
+    beta.close();
 }
