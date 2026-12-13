@@ -127,6 +127,34 @@ pub struct SurrealTenantMigrations {
     allow_remote_v4_index_rebuild: bool,
 }
 
+pub(crate) fn http_migrations() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
+    const HTTP_MIGRATIONS: &[(&str, &str)] = &[
+        (
+            "040_app_sessions.surql",
+            include_str!("../../../migrations/040_app_sessions.surql"),
+        ),
+        (
+            "041_tenant_tasks.surql",
+            include_str!("../../../migrations/041_tenant_tasks.surql"),
+        ),
+        (
+            "042_tenant_change_event.surql",
+            include_str!("../../../migrations/042_tenant_change_event.surql"),
+        ),
+        (
+            "043_tenant_task_unique_fingerprint.surql",
+            include_str!("../../../migrations/043_tenant_task_unique_fingerprint.surql"),
+        ),
+        (
+            "044_task_artifacts.surql",
+            include_str!("../../../migrations/044_task_artifacts.surql"),
+        ),
+    ];
+    HTTP_MIGRATIONS
+        .iter()
+        .chain(crate::storage::migrations::READY_HTTP_EXPANSIONS)
+}
+
 impl SurrealTenantMigrations {
     pub fn new(engine: crate::http::registry::PrivilegedEngine) -> Self {
         Self {
@@ -329,34 +357,7 @@ impl SurrealTenantMigrations {
             intent,
             || async {
                 client.apply_migrations_impl(namespace).await?;
-                const HTTP_MIGRATIONS: &[(&str, &str)] = &[
-                    (
-                        "040_app_sessions.surql",
-                        include_str!("../../../migrations/040_app_sessions.surql"),
-                    ),
-                    (
-                        "041_tenant_tasks.surql",
-                        include_str!("../../../migrations/041_tenant_tasks.surql"),
-                    ),
-                    (
-                        "042_tenant_change_event.surql",
-                        include_str!("../../../migrations/042_tenant_change_event.surql"),
-                    ),
-                    (
-                        "043_tenant_task_unique_fingerprint.surql",
-                        include_str!(
-                            "../../../migrations/043_tenant_task_unique_fingerprint.surql"
-                        ),
-                    ),
-                    (
-                        "044_task_artifacts.surql",
-                        include_str!("../../../migrations/044_task_artifacts.surql"),
-                    ),
-                ];
-                for (migration_name, sql) in HTTP_MIGRATIONS
-                    .iter()
-                    .chain(crate::storage::migrations::READY_HTTP_EXPANSIONS)
-                {
+                for (migration_name, sql) in http_migrations() {
                     if *migration_name != "042_tenant_change_event.surql" {
                         client.execute_migration_script(sql, namespace).await?;
                     } else {

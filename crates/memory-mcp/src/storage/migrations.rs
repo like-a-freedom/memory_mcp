@@ -270,6 +270,30 @@ pub(crate) const READY_HTTP_EXPANSIONS: &[(&str, &str)] = &[(
     include_str!("../../migrations/045_tenant_task_kind.surql"),
 )];
 
+/// Pin all scripts that the offline writer can execute, in execution order.
+pub(crate) fn conversion_digest(
+    dimension: usize,
+    extra: impl IntoIterator<Item = (&'static str, &'static str)>,
+) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"agent-upgrade-v1");
+    hash.update((dimension as u64).to_be_bytes());
+    let initial = (
+        "__Initial.surql",
+        include_str!("../../migrations/__Initial.surql"),
+    );
+    for (name, sql) in std::iter::once(initial)
+        .chain(versioned_migrations().iter().map(|m| (m.file_name, m.sql)))
+        .chain(extra)
+    {
+        for field in [name, sql] {
+            hash.update((field.len() as u64).to_be_bytes());
+            hash.update(field.as_bytes());
+        }
+    }
+    hex::encode(hash.finalize())
+}
+
 /// Stable identity for the catalog slice that makes an HTTP tenant safe to
 /// admit. A process-local successful-verification cache keys on this digest so
 /// a runtime eviction does not replay every migration query for the same

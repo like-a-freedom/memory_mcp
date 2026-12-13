@@ -504,6 +504,25 @@ async fn resume_after_failed_page_keeps_committed_source_ids() {
     )
     .await
     .unwrap();
+    db.query(
+        "UPDATE agent_upgrade_journal:primary SET catalog_sha256='different-build'",
+        None,
+        "local_cli",
+    )
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, conversion(&store, "resume"), false);
+    let db = fixture_db(&store, "copy").await;
+    assert_eq!(db.query(ids, None, "local_cli").await.unwrap(), first);
+    db.query(
+        "UPDATE agent_upgrade_journal:primary SET catalog_sha256=$digest",
+        Some(json!({"digest":progress["catalog_sha256"]})),
+        "local_cli",
+    )
+    .await
+    .unwrap();
     db.shutdown().await.unwrap();
     drop(db);
     let result = run(&store, conversion(&store, "resume"), true);

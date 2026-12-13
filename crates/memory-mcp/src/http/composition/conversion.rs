@@ -41,9 +41,16 @@ impl HttpProductionComposition {
             .bind_namespace(store.namespace(), store.database())
             .await?;
         let control = BoundDbClient::new(db.clone(), store.namespace());
-        let fingerprint = json!({"format":1,"source":hex::encode(copies.source),
-            "manifest":hex::encode(Sha256::digest(expected.to_string())),
-            "target":migrations::ready_schema_catalog_digest()});
+        let target = migrations::conversion_digest(
+            crate::config::DEFAULT_EMBEDDING_DIMENSION,
+            crate::http::leases::migration::http_migrations().copied(),
+        );
+        let fingerprint = json!({
+            "format": 1,
+            "source": hex::encode(copies.source),
+            "manifest": hex::encode(Sha256::digest(expected.to_string())),
+            "target": target,
+        });
         let journal = if resume {
             let row = control
                 .select_one("agent_upgrade_journal:http")

@@ -314,6 +314,7 @@ pub(crate) async fn upgrade_copy(
     let before = if let Some(report) = expected {
         let binding = serde_json::to_string(&report).map_err(|_| invalid())?;
         let target = migrations::versioned_migrations().len();
+        let catalog = migrations::conversion_digest(db.migration_embedding_dimension(), []);
         if report.unfinished != 0
             || report.applied == 0
             || report.applied.checked_add(report.missing) != Some(target)
@@ -325,7 +326,11 @@ pub(crate) async fn upgrade_copy(
                 .select_one("agent_upgrade_journal:primary")
                 .await?
                 .ok_or_else(invalid)?;
-            if row["binding"] != binding || row["target"] != target || row["format"] != 1 {
+            if row["binding"] != binding
+                || row["target"] != target
+                || row["format"] != 1
+                || row["catalog_sha256"] != catalog
+            {
                 return Err(invalid());
             }
             let original: Inventory =
@@ -345,8 +350,8 @@ pub(crate) async fn upgrade_copy(
             }
             let original = serde_json::to_string(&current).map_err(|_| invalid())?;
             bound.transaction_query("DEFINE TABLE agent_upgrade_journal SCHEMALESS;
-                CREATE agent_upgrade_journal:primary SET format=1, binding=$binding, original=$original, target=$target, phase='schema';",
-                Some(serde_json::json!({"binding":binding,"original":original,"target":target}))).await?;
+                CREATE agent_upgrade_journal:primary SET format=1, binding=$binding, original=$original, target=$target, catalog_sha256=$catalog, phase='schema';",
+                Some(serde_json::json!({"binding":binding,"original":original,"target":target,"catalog":catalog}))).await?;
             current
         }
     } else {

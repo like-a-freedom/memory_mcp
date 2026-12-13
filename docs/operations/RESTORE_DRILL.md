@@ -156,7 +156,9 @@ memory_mcp agent-upgrade convert --source /drill/primary --destination /drill/co
 If mapping was interrupted, use the same arguments with `resume` in place of
 `convert`. Keep the original inspect report. The temporary database journal
 pins the binding, original inventory, source fingerprint and schema versions.
-Each 128-row page commits its mappings, last key and ordered public-ID digest
+Both primary and HTTP journals pin the ordered migration names, SQL bytes
+and migration embedding dimension. Rehearse again on a fresh isolated copy
+if any of them change. Each 128-row page commits its mappings, last key and ordered public-ID digest
 together. Resume scans from the start to validate earlier digests before
 extending the mapping. Normal startup refuses an unfinished journal.
 A failed physical copy, ambiguous DDL, mismatched digest, or missing journal

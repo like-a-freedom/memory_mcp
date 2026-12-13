@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 38 of 61 plan checkboxes complete, 23 of 61 remain open
-(37.7%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 39 of 61 plan checkboxes complete, 22 of 61 remain open
+(36.1%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -26,12 +26,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
-| 15 | 15.1–2 complete, 15.3–5 partial | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Account policies and remote post-write recovery remain open. |
+| 15 | 15.1–3 complete, 15.4–5 partial | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Account policies and remote post-write recovery remain open. |
 | 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 15.3 complete for isolated SurrealKV destinations. Resume previously accepted a mismatched catalog digest. Both operators now pin the initial schema, ordered migration names and bytes, and dimension. HTTP also pins its actual expansion iterator. resume_after_failed_page_keeps_committed_source_ids rejected changed metadata without advancing 128 committed rows and then completed all 130 on a matching retry. http_conversion_resumes_after_failed_tenant_mapping and focused Clippy passed. Unsupported online destinations remain refused.
 
 - 2026-12-14, 15.2 complete for supported catalogs. The memory migration path previously accepted a registry ledger. Both startup_refuses_ cases now assert an explicit role mismatch and unchanged INFO FOR DB. Focused Clippy passed. Along with unknown-version and unfinished conversion fences, missing store refusal and unchanged current-schema reruns above, this covers read-only detection before admission. Compatible additive migrations follow ADR-0011.
 
