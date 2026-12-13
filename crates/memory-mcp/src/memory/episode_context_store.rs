@@ -68,12 +68,20 @@ impl EpisodeContextStore {
         access: &crate::models::AccessPayload,
         source: impl Fn(&T) -> &str,
     ) -> Result<(), MemoryError> {
+        let withheld = self
+            .withheld_sources(candidates.iter().map(&source), access)
+            .await?;
+        candidates.retain(|candidate| !withheld.contains(source(candidate)));
+        Ok(())
+    }
+
+    pub(super) async fn withheld_sources<'a>(
+        &self,
+        sources: impl Iterator<Item = &'a str>,
+        access: &crate::models::AccessPayload,
+    ) -> Result<std::collections::HashSet<String>, MemoryError> {
         use std::collections::{BTreeSet, HashSet};
-        let ids = candidates
-            .iter()
-            .map(&source)
-            .filter(|id| !id.is_empty())
-            .collect::<BTreeSet<_>>();
+        let ids = sources.filter(|id| !id.is_empty()).collect::<BTreeSet<_>>();
         let mut withheld = HashSet::new();
         for chunk in ids.into_iter().collect::<Vec<_>>().chunks(250) {
             let inputs = chunk
@@ -87,8 +95,7 @@ impl EpisodeContextStore {
                 .map_err(|_| MemoryError::Storage("invalid withdrawal selection".into()))?;
             withheld.extend(blocked);
         }
-        candidates.retain(|candidate| !withheld.contains(source(candidate)));
-        Ok(())
+        Ok(withheld)
     }
 
     /// Full scan of the `episode` table.

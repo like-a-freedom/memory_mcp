@@ -234,11 +234,32 @@ impl ExplanationService {
         let mut episode_cache: HashMap<String, Option<crate::models::Episode>> = HashMap::new();
         let mut fact_cache: HashMap<String, crate::storage::RecordLookup> = HashMap::new();
 
+        let sources = crate::memory::EpisodeContextStore::from_bound(self.db.clone());
+        let withheld = sources
+            .withheld_sources(
+                request
+                    .context_pack
+                    .iter()
+                    .map(|item| item.source_episode.as_str()),
+                &access_policy,
+            )
+            .await?;
         for item in request.context_pack {
             if item.source_episode.is_empty() {
                 return Err(MemoryError::Validation(
                     "source_episode is required for explain items".into(),
                 ));
+            }
+            if withheld.contains(&item.source_episode) {
+                // Use the ordinary unavailable outcome without allowing the
+                // fact to contribute entity links to other items in the pack.
+                resolved.push(ResolvedItem {
+                    item,
+                    episode: None,
+                    fact_record: None,
+                    entity_links: vec![],
+                });
+                continue;
             }
             // A source_episode that is not an episode is not an
             // error: explain reports what it can and leaves the
@@ -529,11 +550,12 @@ impl ExplanationService {
         entity_id: &str,
         access: &AccessPayload,
     ) -> Result<Vec<crate::models::Episode>, MemoryError> {
-        let rows = crate::memory::EpisodeContextStore::from_bound(self.db.clone())
+        let sources = crate::memory::EpisodeContextStore::from_bound(self.db.clone());
+        let rows = sources
             .select_episodes_via_entity(entity_id, access.allowed_tags.as_deref())
             .await?;
 
-        let episodes: Vec<crate::models::Episode> = rows
+        let mut episodes: Vec<crate::models::Episode> = rows
             .iter()
             .filter(|value| {
                 crate::memory::retrieval::filtering::episode_record_allowed(value, access)
@@ -544,6 +566,9 @@ impl ExplanationService {
             })
             .collect();
 
+        sources
+            .retain_visible_sources(&mut episodes, access, |ep| &ep.episode_id)
+            .await?;
         Ok(episodes)
     }
 
@@ -885,7 +910,7 @@ mod tests {
             _vars: Option<Value>,
             _ns: &str,
         ) -> Result<Value, MemoryError> {
-            if sql.contains("FROM edge") {
+            if sql.contains("FROM edge") || sql.contains("FROM $candidates") {
                 Ok(Value::Array(Vec::new()))
             } else {
                 Ok(Value::Null)
@@ -1008,7 +1033,7 @@ mod tests {
             _vars: Option<Value>,
             _ns: &str,
         ) -> Result<Value, MemoryError> {
-            if sql.contains("FROM edge") {
+            if sql.contains("FROM edge") || sql.contains("FROM $candidates") {
                 Ok(Value::Array(Vec::new()))
             } else {
                 Ok(Value::Null)

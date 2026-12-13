@@ -359,8 +359,16 @@ async fn explain_includes_linked_episodes_via_shared_entity() {
     assert!(has_linked, "Should have a linked provenance source");
 }
 
-#[tokio::test]
-async fn explain_returns_all_allowed_lineage_without_restricted_sources() {
+struct Lineage {
+    service: memory_mcp::service::MemoryService,
+    db: std::sync::Arc<memory_mcp::storage::SurrealDbClient>,
+    request: ExplainRequest,
+    access: AccessPayload,
+    direct: String,
+    linked: String,
+}
+
+async fn lineage() -> Lineage {
     let (service, db_client) = common::make_service_with_client().await;
     let t_ref = Utc::now();
     let scope = "org";
@@ -468,6 +476,80 @@ async fn explain_returns_all_allowed_lineage_without_restricted_sources() {
         ..AccessPayload::default()
     };
 
+    Lineage {
+        service,
+        db: db_client,
+        request,
+        access,
+        direct: direct_episode_id.clone(),
+        linked: source_ids["lineage-b"].0.clone(),
+    }
+}
+
+impl Lineage {
+    async fn withdraw(&self, episode: &str) {
+        use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
+        self.db
+            .query(
+                "CREATE agent_source_identity SET public_id='src_report', episode_id=$episode",
+                Some(json!({"episode":episode})),
+                "org",
+            )
+            .await
+            .expect("map");
+        let store = memory_mcp::storage::EpisodeStoreClient::new(self.db.clone(), "org");
+        assert_eq!(
+            store
+                .withdraw("src_report", "retired", &["visible".into()])
+                .await
+                .expect("withdraw"),
+            RetractOutcome::Retracted
+        );
+    }
+
+    async fn explain(&self) -> ExplainItem {
+        ExplainCapability::explain_from_service(
+            &self.service,
+            self.request.clone(),
+            Some(self.access.clone()),
+        )
+        .await
+        .expect("explain")
+        .remove(0)
+    }
+}
+
+#[tokio::test]
+async fn withdrawn_direct_citation_is_no_longer_enriched() {
+    let fixture = lineage().await;
+    assert_eq!(fixture.explain().await.all_sources.len(), 2);
+    fixture.withdraw(&fixture.direct).await;
+    let item = fixture.explain().await;
+    assert!(item.all_sources.is_empty());
+    assert!(item.citation_context.is_none());
+    assert!(item.graph_insights.is_none());
+    assert_eq!(item.provenance, json!({}));
+}
+
+#[tokio::test]
+async fn withdrawn_linked_citation_preserves_the_direct_source() {
+    let fixture = lineage().await;
+    fixture.withdraw(&fixture.linked).await;
+    let item = fixture.explain().await;
+    assert_eq!(item.all_sources.len(), 1);
+    assert_eq!(item.all_sources[0].episode_id, fixture.direct);
+}
+
+#[tokio::test]
+async fn explain_returns_all_allowed_lineage_without_restricted_sources() {
+    let Lineage {
+        service,
+        request,
+        access,
+        direct,
+        linked,
+        ..
+    } = lineage().await;
     let result = ExplainCapability::explain_from_service(&service, request, Some(access))
         .await
         .expect("explain completed");
@@ -479,10 +561,7 @@ async fn explain_returns_all_allowed_lineage_without_restricted_sources() {
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(
         sources,
-        std::collections::BTreeSet::from([
-            source_ids.get("lineage-a").unwrap().0.as_str(),
-            source_ids.get("lineage-b").unwrap().0.as_str(),
-        ]),
+        std::collections::BTreeSet::from([direct.as_str(), linked.as_str(),]),
         "explain should return every accessible lineage episode and no restricted one"
     );
 }

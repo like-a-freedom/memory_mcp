@@ -28,6 +28,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. Two failing explain tests returned direct and
+  linked source text after withdrawal. The primary check now runs before
+  collecting shared entity links, and linked episodes use the same bounded
+  source check as retrieval. Four focused provenance cases passed along with
+  two batch lookup regressions and scoped Clippy. The linker warned about
+  unwind size. The existing unknown-source response still echoes the caller's
+  own input without storage enrichment. Public replacement belongs to 11.
+
 - 2026-12-13, 07.3 partial. Current and revision-bounded context returned
   the withdrawn Atlas budget in two failing tests. Both passed after checking
   source visibility before selection and including the namespace revision in
