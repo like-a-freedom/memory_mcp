@@ -769,3 +769,20 @@ async fn operator_session_is_private_to_its_opening_key() {
     .await;
     assert!(expired["error"].is_object(), "{expired}");
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_write_only_discovery_omits_read_capabilities() {
+    let (router, key) = agent_http::candidate_key(&["memory:write"]).await;
+    let discovery =
+        agent_http::request(&router, &key, "server/discover", "", serde_json::json!({})).await;
+    let caps = &discovery["result"]["capabilities"];
+    assert!(caps["tools"].is_object(), "{discovery}");
+    assert!(
+        caps["extensions"]
+            .get("io.modelcontextprotocol/skills")
+            .is_none()
+            && caps.get("resources").is_none(),
+        "{caps}"
+    );
+}

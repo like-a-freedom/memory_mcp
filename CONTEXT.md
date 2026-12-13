@@ -1,5 +1,10 @@
 # Context — Memory MCP
 
+> The isolated three-tool candidate uses [candidate guidance](skills/candidate/README.md).
+> Use `remember`, `recall` and `retract` according to the connection's grants.
+> Keep the incumbent catalog and its instructions paired until qualification.
+
+
 > Shared context document for the memory_mcp codebase. This file records the
 > canonical vocabulary, architectural seams, and non-negotiable constraints
 > that every contributor and agent must follow.

@@ -100,7 +100,20 @@ impl MemoryMcp {
         self
     }
 
-    fn permitted(&self, tool: &str) -> bool {
+    pub(super) async fn skill_catalog(
+        &self,
+    ) -> Result<crate::mcp::skills::Catalog, rmcp::ErrorData> {
+        use crate::mcp::skills::Catalog;
+        if !Self::candidate() {
+            return Ok(Catalog::control());
+        }
+        self.require("recall")
+            .await
+            .map_err(crate::mcp::mcp_error)?;
+        Ok(Catalog::candidate(|tool| self.permitted(tool)))
+    }
+
+    pub(super) fn permitted(&self, tool: &str) -> bool {
         if !self.tool_router.has_route(tool) {
             return false;
         }

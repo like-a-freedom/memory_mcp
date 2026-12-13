@@ -2798,6 +2798,11 @@ See:
 - [Evaluation Results](docs/evals/AGENT_MEMORY_LIFECYCLE.md)
 - [Procedural Memory](docs/evals/PROCEDURAL_MEMORY.md)
 
+
+> The isolated three-tool candidate uses [candidate guidance](skills/candidate/README.md).
+> Use `remember`, `recall` and `retract` according to the connection's grants.
+> Keep the incumbent catalog and its instructions paired until qualification.
+
 ### Candidate operator connections
 
 These settings apply to the isolated candidate built with

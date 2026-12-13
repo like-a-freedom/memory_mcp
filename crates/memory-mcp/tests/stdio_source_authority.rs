@@ -1410,3 +1410,27 @@ fn operator_stdio_is_separate_from_agent_routes() {
     );
     server.close();
 }
+
+#[test]
+#[ignore = "candidate build"]
+fn candidate_read_only_guidance_hides_mutations() {
+    let mut server = StdioServer::with_grants(Some("memory:read"));
+    let meta = json!({
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
+        "io.modelcontextprotocol/clientCapabilities": {}
+    });
+    let listing = server.request(1, "skills/list", json!({"_meta": meta}));
+    let hidden = server.request(
+        2,
+        "resources/read",
+        json!({"_meta": meta,"uri":"skill://memory-capture/SKILL.md"}),
+    );
+    server.close();
+    let skills = listing["result"]["skills"]
+        .as_array()
+        .expect("skill catalog");
+    assert_eq!(skills.len(), 1);
+    assert_eq!(skills[0]["uri"], "skill://memory-recall/SKILL.md");
+    assert!(hidden["error"].is_object());
+}

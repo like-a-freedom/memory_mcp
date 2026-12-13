@@ -67,45 +67,93 @@ fn skill(entry: &Entry) -> Skill {
         ),
     )
 }
-pub(super) fn list() -> Vec<Skill> {
-    ENTRIES.iter().map(skill).collect()
-}
-pub(super) fn get(uri: &str) -> Result<GetSkillResult, ErrorData> {
-    ENTRIES
-        .iter()
-        .find(|entry| uri == format!("skill://{}/SKILL.md", entry.name))
-        .map(|entry| GetSkillResult::new(skill(entry)))
-        .ok_or_else(|| ErrorData::invalid_params("unknown skill", None))
-}
-pub(super) fn resources() -> Vec<Resource> {
-    ENTRIES
-        .iter()
-        .flat_map(|entry| {
-            files(entry).into_iter().map(move |(uri, _)| {
-                if uri.ends_with("/SKILL.md") {
-                    Resource::new(uri, entry.name)
-                        .with_description(entry.description)
-                        .with_mime_type("text/markdown")
-                } else {
-                    Resource::new(uri.clone(), uri).with_mime_type("text/markdown")
-                }
+const CANDIDATE: &[(&str, Entry)] = &[
+    (
+        "remember",
+        Entry {
+            name: "memory-capture",
+            description: "Save literal source material and check individual receipts.",
+            body: include_str!("../../../../skills/candidate/memory-capture/SKILL.md"),
+            reference: None,
+        },
+    ),
+    (
+        "recall",
+        Entry {
+            name: "memory-recall",
+            description: "Retrieve attributable evidence and check coverage.",
+            body: include_str!("../../../../skills/candidate/memory-recall/SKILL.md"),
+            reference: Some(include_str!(
+                "../../../../skills/candidate/memory-recall/references/temporal.md"
+            )),
+        },
+    ),
+    (
+        "retract",
+        Entry {
+            name: "memory-maintenance",
+            description: "Withdraw a specific source or claim while preserving history.",
+            body: include_str!("../../../../skills/candidate/memory-maintenance/SKILL.md"),
+            reference: None,
+        },
+    ),
+];
+
+pub(super) struct Catalog(Vec<&'static Entry>);
+
+impl Catalog {
+    pub(super) fn control() -> Self {
+        Self(ENTRIES.iter().collect())
+    }
+    pub(super) fn candidate(permitted: impl Fn(&str) -> bool) -> Self {
+        Self(
+            CANDIDATE
+                .iter()
+                .filter_map(|(tool, entry)| permitted(tool).then_some(entry))
+                .collect(),
+        )
+    }
+    pub(super) fn list(self) -> Vec<Skill> {
+        self.0.into_iter().map(skill).collect()
+    }
+    pub(super) fn get(self, uri: &str) -> Result<GetSkillResult, ErrorData> {
+        self.0
+            .into_iter()
+            .find(|entry| uri == format!("skill://{}/SKILL.md", entry.name))
+            .map(|entry| GetSkillResult::new(skill(entry)))
+            .ok_or_else(|| ErrorData::invalid_params("unknown skill", None))
+    }
+    pub(super) fn resources(self) -> Vec<Resource> {
+        self.0
+            .into_iter()
+            .flat_map(|entry| {
+                files(entry).into_iter().map(move |(uri, _)| {
+                    if uri.ends_with("/SKILL.md") {
+                        Resource::new(uri, entry.name)
+                            .with_description(entry.description)
+                            .with_mime_type("text/markdown")
+                    } else {
+                        Resource::new(uri.clone(), uri).with_mime_type("text/markdown")
+                    }
+                })
             })
-        })
-        .collect()
-}
-pub(super) fn read(uri: &str) -> Option<ResourceContents> {
-    ENTRIES
-        .iter()
-        .flat_map(files)
-        .find(|(file_uri, _)| file_uri == uri)
-        .map(|(_, text)| ResourceContents::text(text, uri).with_mime_type("text/markdown"))
+            .collect()
+    }
+    pub(super) fn read(self, uri: &str) -> Option<ResourceContents> {
+        self.0
+            .into_iter()
+            .flat_map(files)
+            .find(|(file_uri, _)| file_uri == uri)
+            .map(|(_, text)| ResourceContents::text(text, uri).with_mime_type("text/markdown"))
+    }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn skill_resource_exposes_frontmatter_metadata() {
-        let resource = resources()
+        let resource = Catalog::control()
+            .resources()
             .into_iter()
             .find(|resource| resource.uri == "skill://memory-recall/SKILL.md")
             .expect("listed skill");
@@ -117,7 +165,10 @@ mod tests {
     }
     #[test]
     fn skill_manifests_match_served_files_and_frontmatter() {
-        for entry in ENTRIES {
+        for entry in ENTRIES
+            .iter()
+            .chain(CANDIDATE.iter().map(|(_, entry)| entry))
+        {
             let skill = skill(entry);
             skill.validate().expect("valid manifest");
             assert!(entry.body.starts_with(&format!(
@@ -136,7 +187,11 @@ mod tests {
                 file.verify(bytes.as_bytes()).expect("matching digest");
             }
         }
-        assert!(read("skill://memory-recall/../SKILL.md").is_none());
-        assert!(get("skill://unknown/SKILL.md").is_err());
+        assert!(
+            Catalog::control()
+                .read("skill://memory-recall/../SKILL.md")
+                .is_none()
+        );
+        assert!(Catalog::control().get("skill://unknown/SKILL.md").is_err());
     }
 }

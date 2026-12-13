@@ -815,10 +815,15 @@ impl ServerHandler for MemoryMcp {
             )
         } else if Self::candidate() {
             let builder = ServerCapabilities::builder().enable_tools();
-            ServerConfig::new(if self.remember_tasks() {
-                builder.enable_tasks().build()
-            } else {
-                builder.build()
+            ServerConfig::new(match (self.permitted("recall"), self.remember_tasks()) {
+                (true, true) => builder
+                    .enable_resources()
+                    .enable_skills()
+                    .enable_tasks()
+                    .build(),
+                (true, false) => builder.enable_resources().enable_skills().build(),
+                (false, true) => builder.enable_tasks().build(),
+                (false, false) => builder.build(),
             })
         } else if self.modern_protocol_only {
             self.build_http_server_config()
@@ -1155,24 +1160,23 @@ impl ServerHandler for MemoryMcp {
             self.require("open_app").await.map_err(super::mcp_error)?;
             return Ok(Self::list_resources_result());
         }
-        if Self::candidate() {
-            return Ok(ListResourcesResult::with_all_items(vec![]));
-        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 if request.and_then(|p| p.cursor).is_some() {
                     return Err(ErrorData::invalid_params("invalid cursor", None));
                 }
+                let skills = self.skill_catalog().await?.resources();
+                if Self::candidate() {
+                    return Ok(ListResourcesResult::with_all_items(skills));
+                }
                 #[cfg(not(feature = "mcp-apps"))]
                 {
-                    Ok(ListResourcesResult::with_all_items(
-                        super::skills::resources(),
-                    ))
+                    Ok(ListResourcesResult::with_all_items(skills))
                 }
                 #[cfg(feature = "mcp-apps")]
                 {
                     let mut resources = Self::list_resources_result();
-                    resources.resources.extend(super::skills::resources());
+                    resources.resources.extend(skills);
                     Ok(resources)
                 }
             })
@@ -1219,13 +1223,13 @@ impl ServerHandler for MemoryMcp {
             self.require("open_app").await.map_err(super::mcp_error)?;
             return Ok(self.read_resource_result(request).await?.into());
         }
-        if Self::candidate() {
-            return Err(ErrorData::invalid_request("Operation unavailable", None));
-        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
-                if let Some(content) = super::skills::read(&request.uri) {
+                if let Some(content) = self.skill_catalog().await?.read(&request.uri) {
                     return Ok(rmcp::model::ReadResourceResult::new(vec![content]).into());
+                }
+                if Self::candidate() {
+                    return Err(ErrorData::invalid_params("unknown resource", None));
                 }
                 self.read_resource_result(request).await.map(Into::into)
             })
@@ -1237,16 +1241,13 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<rmcp::model::ListSkillsResult, ErrorData> {
-        if Self::candidate() {
-            return Ok(rmcp::model::ListSkillsResult::with_all_items(vec![]));
-        }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 if request.and_then(|p| p.cursor).is_some() {
                     return Err(ErrorData::invalid_params("invalid cursor", None));
                 }
                 Ok(rmcp::model::ListSkillsResult::with_all_items(
-                    super::skills::list(),
+                    self.skill_catalog().await?.list(),
                 ))
             })
             .await
@@ -1257,11 +1258,8 @@ impl ServerHandler for MemoryMcp {
         request: rmcp::model::GetSkillRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<rmcp::model::GetSkillResult, ErrorData> {
-        if Self::candidate() {
-            return Err(ErrorData::invalid_request("Operation unavailable", None));
-        }
         request_execution::RequestExecution::from_context(&context)
-            .run(async { super::skills::get(&request.uri) })
+            .run(async { self.skill_catalog().await?.get(&request.uri) })
             .await
     }
 

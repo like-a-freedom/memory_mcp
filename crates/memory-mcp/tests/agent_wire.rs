@@ -299,7 +299,11 @@ async fn candidate_discovery_excludes_legacy_surfaces() {
         .expect("recall");
     assert_eq!(recall["annotations"]["readOnlyHint"], true);
     let resources = request(&mut io, "resources/list", json!({})).await;
-    assert_eq!(resources["result"]["resources"], json!([]), "{resources}");
+    assert_eq!(
+        resources["result"]["resources"].as_array().unwrap().len(),
+        4,
+        "{resources}"
+    );
     let templates = request(&mut io, "resources/templates/list", json!({})).await;
     assert_eq!(
         templates["result"]["resourceTemplates"],
@@ -307,14 +311,28 @@ async fn candidate_discovery_excludes_legacy_surfaces() {
         "{templates}"
     );
     let skills = request(&mut io, "skills/list", json!({})).await;
-    assert_eq!(skills["error"]["code"], -32601, "{skills}");
+    assert_eq!(
+        skills["result"]["skills"].as_array().unwrap().len(),
+        3,
+        "{skills}"
+    );
     let read = request(
         &mut io,
         "resources/read",
         json!({"uri":"skill://memory-recall/SKILL.md"}),
     )
     .await;
-    assert!(read["error"].is_object(), "{read}");
+    let guidance = read["result"]["contents"][0]["text"]
+        .as_str()
+        .expect("recall skill");
+    assert!(guidance.contains("recall") && !guidance.contains("assemble_context"));
+    let old_skill = request(
+        &mut io,
+        "skills/get",
+        json!({"uri":"skill://memory-identity/SKILL.md"}),
+    )
+    .await;
+    assert!(old_skill["error"].is_object());
     let old = request(
         &mut io,
         "tools/call",

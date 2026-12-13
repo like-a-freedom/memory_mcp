@@ -1,0 +1,14 @@
+---
+name: memory-maintenance
+description: Withdraw a specific source or claim while preserving history.
+---
+
+Use `retract` only with explicit authority. Confirm the target and scope. Withdrawing an entire source can affect several claims. Prefer the specific claim ID for a disputed assertion.
+
+Replace the placeholder with a verified public ID.
+
+```json
+{"ids":["claim_REPLACE"],"reason":"superseded"}
+```
+
+Check each result. `already_retracted` needs no repeat. `unavailable` does not reveal whether the target exists. Withdrawal preserves the audit trail and does not erase stored content.

@@ -1,5 +1,10 @@
 # AGENTS.md — Memory MCP
 
+> The isolated three-tool candidate uses [candidate guidance](skills/candidate/README.md).
+> Use `remember`, `recall` and `retract` according to the connection's grants.
+> Keep the incumbent catalog and its instructions paired until qualification.
+
+
 Rust-based MCP server for agent long-term memory. Two composition roots share the same protocol-agnostic capabilities: `memory_mcp` (CLI and stdio MCP) and `memory_mcp_http` (multi-user Streamable HTTP SaaS). The server ingests episodes, extracts entities and facts, resolves aliases, and assembles context with bi-temporal validity. The workspace MSRV (`rust-version`) is `1.100.0`; `rust-toolchain.toml` selects rolling `stable`. Docker uses the official rolling `rust:slim-trixie` tags, and the CI setup action also selects `stable`. `cargo run -p xtask -- check-toolchain-pin` verifies those channel selectors agree. The stable compiler may advance without a repository change. See [README.md](README.md) for setup.
 
 ## Code Navigation

@@ -1,0 +1,14 @@
+---
+name: memory-capture
+description: Save literal source material and check individual receipts.
+---
+
+Call `remember` once for a batch of authorized observations.
+
+```json
+{"items":[{"content":"Atlas uses PostgreSQL."}]}
+```
+
+Preserve exact source text. Put your inference in `interpretation` and give known evidence IDs in `based_on`. URLs and paths are literal text. Include `observed_at` only when known. Omit unknown fields.
+
+Read every position in `results`. A `stored` receipt identifies a source. It does not certify its statements or guarantee enrichment. After an uncertain response, retry the same request with the original `idempotency_key` if supplied. Reusing the key with edited content conflicts. Submit corrected failures separately.

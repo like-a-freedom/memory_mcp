@@ -25,13 +25,23 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
-| 13 | 13.1 and 13.3 complete, 13.2 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and guidance remain open. |
+| 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
 | 15 | Pending | No production migration or release. |
 | 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 13.4 partial. Candidate discovery initially returned no
+  resources. The wire test now sees three grant-filtered skills and four
+  resources with full grants. Two stdio cases verified manifest digests,
+  direct read refusal and the read-only subset. The HTTP write-only case
+  caught skills and resources advertised without read authority, then passed.
+  Checked actual remember, recall and retract help and targeted Clippy.
+  Candidate resources are embedded at compilation. The operator and shell
+  instructions live in skills/candidate. No new prompt endpoint. Control
+  skills unchanged. Comparative qualification remains deferred.
 
 - 2026-12-14, 13.1 complete. The named offline remember process failed
   on the worker NER selector before the change and stored a receipt afterward.
