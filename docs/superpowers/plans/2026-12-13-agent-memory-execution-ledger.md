@@ -28,6 +28,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. With a one-row limit the historical relation
+  query returned claim:hidden instead of claim:open. Both endpoint records
+  now have to pass withdrawal checks before LIMIT, current reads and active
+  counts. Three focused Knowledge tests, two assemble_context_reconciliation
+  boundary tests and library Clippy passed. The library linker warned about
+  unwind size. This does not yet cover raw fact or episode fallback in the
+  retrieval pipeline. Checklist unchanged.
+
 - 2026-12-13, 07.3 partial. Four red tests exposed indirect raw disclosure,
   a storage error during keyed replay, ignored changes in upstream tags and
   acceptance of a chain too deep to read. The internal observation paths now

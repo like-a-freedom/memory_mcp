@@ -64,6 +64,23 @@ const ACTIVE_SUPPORT: &str = "array::len((SELECT VALUE revision FROM agent_claim
     AND array::len((SELECT VALUE public_id FROM agent_source_identity
     WHERE episode_id = $parent.source_episode_id AND withdrawal_revision IS NOT NONE LIMIT 1)) = 0";
 
+// A surviving endpoint alone must not disclose a withdrawn counterpart
+// or let its relation displace a visible one at the page boundary.
+fn eligible_relation(endpoints: &str) -> String {
+    format!(
+        "(SELECT VALUE claim_id FROM
+        type::record('claim', string::slice($parent.left_claim_id, 6)),
+        type::record('claim', string::slice($parent.right_claim_id, 6))
+        WHERE ({endpoints}) AND {ACTIVE_SUPPORT})
+        CONTAINSALL [left_claim_id, right_claim_id]"
+    )
+}
+
+fn current_relation() -> String {
+    let endpoints = eligible_relation("corrected_by IS NONE");
+    format!("(t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL) AND {endpoints}")
+}
+
 /// Resolve an immutable projection, then recheck its access dependencies both
 /// at commit and before disclosing the winning attempt (including on replay).
 pub(crate) async fn withdraw_assertion(
@@ -775,13 +792,18 @@ impl SurrealClaimStore {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
+        let endpoints = eligible_relation(if known_revision.is_some() {
+            "corrected_by IS NONE OR closed_revision > $known_revision"
+        } else {
+            "corrected_by IS NONE OR t_invalid_ingested > type::datetime($cutoff)"
+        });
         // A scheduled successor may already be known. Exclude its relation before
         // LIMIT until the change takes effect. An absent counterpart alone is
         // insufficient evidence of a future change (it might be restricted).
         let sql = format!(
             "SELECT * FROM claim_relation \
              WHERE (left_claim_id IN $claim_ids OR right_claim_id IN $claim_ids) \
-             AND ({transaction_visibility}) \
+             AND ({transaction_visibility}) AND {endpoints} \
              AND (outcome != 'supersession' OR successor_claim_id IS NONE \
                   OR array::len((SELECT VALUE claim_id FROM type::record('claim', string::slice($parent.successor_claim_id, 6)) \
                        WHERE claim_id = $parent.successor_claim_id AND valid_from > type::datetime($cutoff))) = 0) \
@@ -1036,9 +1058,12 @@ impl ClaimStore for SurrealClaimStore {
         q: RelationsForFactsQuery<'_>,
     ) -> Result<Vec<ClaimRelation>, MemoryError> {
         let fact_ids: Vec<&str> = q.fact_ids.iter().map(|f| f.as_ref()).collect();
-        let sql = "SELECT * FROM claim_relation WHERE (left_fact_id IN $fact_ids OR right_fact_id IN $fact_ids) AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL)";
+        let sql = format!(
+            "SELECT * FROM claim_relation WHERE (left_fact_id IN $fact_ids OR right_fact_id IN $fact_ids) AND {}",
+            current_relation()
+        );
         let vars = serde_json::json!({"fact_ids": fact_ids});
-        let result = self.db.query(sql, Some(vars)).await?;
+        let result = self.db.query(&sql, Some(vars)).await?;
         let records = Self::deserialize_vec(result);
         records
             .into_iter()
@@ -1050,8 +1075,11 @@ impl ClaimStore for SurrealClaimStore {
     }
 
     async fn count_active_relations(&self) -> Result<Vec<ActiveRelationCount>, MemoryError> {
-        let sql = "SELECT schema_family, outcome, count() AS count FROM claim_relation WHERE t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL GROUP BY schema_family, outcome";
-        let result = self.db.query(sql, None).await?;
+        let sql = format!(
+            "SELECT schema_family, outcome, count() AS count FROM claim_relation WHERE {} GROUP BY schema_family, outcome",
+            current_relation()
+        );
+        let result = self.db.query(&sql, None).await?;
         let records = Self::deserialize_vec(result);
         records
             .into_iter()
@@ -2709,6 +2737,52 @@ mod tests {
         .await
         .expect("temporal relation query succeeds");
         crate::knowledge::api::visible_temporal_relations_for_facts(&batch, &fact_ids)
+    }
+
+    #[tokio::test]
+    async fn withdrawn_counterpart_cannot_consume_the_only_relation_slot() {
+        let store = embedded_claim_store().await;
+        seed_claims(
+            &store,
+            vec![
+                fact_claim("base", "fact:base", "episode:base"),
+                fact_claim("hidden", "fact:hidden", "episode:hidden"),
+                fact_claim("open", "fact:open", "episode:open"),
+            ],
+        )
+        .await;
+        for (name, other) in [("a", "hidden"), ("b", "open")] {
+            let mut relation = fact_relation(
+                name,
+                "base",
+                other,
+                crate::models::claim::ClaimRelationOutcome::Supersession,
+                Some("base"),
+                Some(other),
+                None,
+            );
+            relation.left_fact_id = Some(FactId::from("fact:base"));
+            relation.right_fact_id = Some(FactId::from(format!("fact:{other}")));
+            relation.schema_family = Some(crate::models::claim::ClaimSchemaFamily::Attribute);
+            seed_relation(&store, &relation).await;
+        }
+        store.db.query("CREATE agent_source_identity SET public_id='src_hidden',episode_id='episode:hidden',withdrawal_revision=1",None).await.expect("withdraw");
+        let facts = [FactId::from("fact:base")];
+        let historical = store
+            .relations_by_claim_ids_at(&["claim:base".into()], "2030-01-01T00:00:00Z", None, 1)
+            .await
+            .expect("snapshot");
+        assert_eq!(historical.len(), 1);
+        assert_eq!(historical[0].right_claim_id.as_ref(), "claim:open");
+        let current = store
+            .select_relations_for_facts(RelationsForFactsQuery { fact_ids: &facts })
+            .await
+            .expect("current");
+        assert_eq!(current.len(), 1);
+        assert_eq!(current[0].right_claim_id.as_ref(), "claim:open");
+        let counts = store.count_active_relations().await.expect("counts");
+        assert_eq!(counts.len(), 1);
+        assert_eq!(counts[0].count, 1);
     }
 
     #[tokio::test]
