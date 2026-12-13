@@ -83,6 +83,16 @@ with its position, source ID on success, status and actionable warnings
 or errors. A stored receipt confirms persistence and search eligibility.
 Read derived claims through recall when the task requires verification.
 
+For the trial catalog, budget for both structured JSON and the MCP text
+copy. At 64 positions, the HTTP task fixture fits 64 KiB with correction
+refusals because the server returns bounded errors and omits submitted text.
+Withdrawal echoes each ID. A control byte can take six bytes in structured
+JSON and seven in the escaped text copy. At 64 × 128 bytes this costs up to
+106,496 bytes for ID payloads alone. The HTTP withdrawal fixture therefore
+reads up to 128 KiB and checks both copies for equality. These are fixture
+budgets with short request IDs, not negotiated client limits. Recheck framing
+and client limits before freezing admission thresholds.
+
 An optional request-level `idempotency_key` permits safe resumption after
 interruption. A replay of the same request returns recorded outcomes in
 input order and resumes unfinished work. Reuse with changed input conflicts.

@@ -781,3 +781,68 @@ async fn candidate_oversized_without_negotiation_does_not_reserve_key() {
     assert_eq!(result["results"][0]["status"], "stored");
     worker.abort();
 }
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_maximum_receipts_preserve_every_position() {
+    use memory_mcp::http::{
+        leases::scheduler::MaintenanceSchedule, tasks::scheduler::scheduler_job_with_options,
+    };
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, registry) = http_queue(config).await;
+    // The correction refusal is the longest current server-defined item error.
+    // Submitted text and references must not be copied into receipts.
+    let item = json!({"content":"я\"\\private-marker".repeat(12),"corrects":"\u{1}".repeat(128)});
+    let params =
+        json!({"name":"remember","arguments":{"items":vec![item;64],"idempotency_key":"max"}});
+    let started = agent_http::request(&router, key, "tools/call", "remember", params).await;
+    let id = started["result"]["taskId"].as_str().expect("task");
+    scheduler_job_with_options(Default::default())
+        .invoke(
+            registry,
+            std::sync::Arc::new(MaintenanceSchedule::default()),
+        )
+        .await
+        .expect("dispatch");
+    let reply = agent_http::request(&router, key, "tasks/get", id, json!({"taskId":id})).await;
+    assert_eq!(reply["result"]["status"], "completed");
+    let results = reply["result"]["result"]["structuredContent"]["results"]
+        .as_array()
+        .expect("receipts");
+    assert_eq!(results.len(), 64);
+    assert!(
+        results
+            .iter()
+            .enumerate()
+            .all(|(index, row)| row["index"] == index
+                && row["error"]["code"] == "correction_unavailable")
+    );
+    let wire = reply.to_string();
+    assert!(!wire.contains("private-marker"));
+    assert!(wire.len() <= 64 * 1024, "{} bytes", wire.len());
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_maximum_withdrawal_preserves_escaped_ids() {
+    let (router, key) = agent_http::candidate_key(&["memory:retract"]).await;
+    let ids = vec!["\u{1}".repeat(128); 64];
+    let params = json!({"name":"retract","arguments":{"ids":ids,"reason":"retired"}});
+    let reply = agent_http::request(&router, &key, "tools/call", "retract", params).await;
+    let mirror: Value =
+        serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(mirror, reply["result"]["structuredContent"]);
+    let results = reply["result"]["structuredContent"]["results"]
+        .as_array()
+        .expect("receipts");
+    assert_eq!(results.len(), 64);
+    assert!(
+        results
+            .iter()
+            .zip(ids)
+            .all(|(item, id)| item["id"] == id && item["status"] == "unavailable")
+    );
+}

@@ -15,7 +15,7 @@ Open dependencies at 43/61:
   historical Task 01a commit `dd223a95` predates the scope exclusion and
   includes changes under `crates/eval-harness`. Those files are left untouched
   and do not count as acceptance evidence.
-- 03.4 needs workload measurements and final receipt sizing. 13.4 needs the
+- 03.4 has provisional receipt bounds and needs workload qualification. 13.4 needs the
   comparative guidance run. 13.2 needs approval for local access to the
   existing optional encryption dependency. HTTP-enabled CLI continuation works.
 - 16 (3 items) requires qualification, the final artifact and the owner's
@@ -25,7 +25,7 @@ Open dependencies at 43/61:
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
-| 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 has provisional admission and TTL boundary coverage. Nested alias shape verified. Worst-case receipt bounds and workload measurements remain open. |
+| 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 has provisional admission and TTL boundary coverage. Nested alias shape verified. Trial receipt bounds checked. Workload measurements remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
@@ -41,6 +41,8 @@ Open dependencies at 43/61:
 | 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 03.4 partial. Candidate HTTP `candidate_http_maximum_receipts_preserve_every_position` passed with 64 correction refusals through the worker and tasks/get. `candidate_http_maximum_withdrawal_preserves_escaped_ids` initially exceeded the test reader’s 64 KiB on HTTP 200. With a 128 KiB fixture budget for retract alone, both representations preserved 64 escaped IDs. No transport limit changed. Focused agent_wire Clippy passed. See ADR-0087 for sizing. Workload qualification remains open.
 
 - 2026-12-14, 03.4 partial. Four direct Memory API checks reached the writer or withdrawal adapter with 65 positions, a final 262145-byte source, a 513-byte key or a 4097-byte reason. Shared preflight now rejects each before any write. The four admission_rejects cases and six trial_boundary wire cases passed, as did focused Clippy. No change to the trial values.
 

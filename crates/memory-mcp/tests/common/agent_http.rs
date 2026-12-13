@@ -74,7 +74,14 @@ async fn exchange(
     if !status.is_success() {
         return (status, serde_json::Value::Null);
     }
-    let body = axum::body::to_bytes(response.into_body(), 65536)
+    // A withdrawal echoes 64 IDs of 128 bytes each. A control byte takes
+    // six bytes in structured JSON and seven in the escaped text mirror.
+    let response_budget = if method == "tools/call" && name == "retract" {
+        128 * 1024
+    } else {
+        64 * 1024
+    };
+    let body = axum::body::to_bytes(response.into_body(), response_budget)
         .await
         .expect("body");
     let text = std::str::from_utf8(&body).expect("utf8");
