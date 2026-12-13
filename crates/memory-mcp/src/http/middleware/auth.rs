@@ -43,7 +43,7 @@ fn unauthorized_response(
             state.config.public_base_url.trim_end_matches('/')
         );
         let scope = request
-            .map(required_scope)
+            .and_then(required_scope)
             .map(|scope| format!(", scope=\"{scope}\""))
             .unwrap_or_default();
         if let Ok(value) = axum::http::HeaderValue::from_str(&format!(
@@ -170,7 +170,9 @@ pub async fn authorize_scope(
         let Some(request) = req.extensions().get::<super::ValidatedMcpRequest>() else {
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         };
-        let required = required_scope(request);
+        let Some(required) = required_scope(request) else {
+            return StatusCode::FORBIDDEN.into_response();
+        };
         if !scope
             .split_ascii_whitespace()
             .any(|grant| grant == required)
@@ -197,13 +199,19 @@ pub async fn authorize_scope(
 }
 
 #[cfg(feature = "control-plane")]
-fn required_scope(request: &super::ValidatedMcpRequest) -> &'static str {
+fn required_scope(request: &super::ValidatedMcpRequest) -> Option<&'static str> {
     use crate::http::principal::{MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_WRITE_SCOPE};
     match (request.method.as_str(), request.name.as_deref()) {
-        ("tools/call", Some("assemble_context" | "explain" | "recall")) => MEMORY_READ_SCOPE,
-        ("tools/call", Some("retract")) => MEMORY_RETRACT_SCOPE,
-        ("tools/call", Some("remember")) => MEMORY_WRITE_SCOPE,
-        ("tools/call", _) | ("tasks/cancel", _) => MEMORY_WRITE_SCOPE,
+        ("tools/call", Some("assemble_context" | "explain" | "recall")) => Some(MEMORY_READ_SCOPE),
+        ("tools/call", Some("retract")) => Some(MEMORY_RETRACT_SCOPE),
+        (
+            "tools/call",
+            Some(
+                "ingest" | "extract" | "resolve" | "invalidate" | "open_app" | "app_command"
+                | "remember",
+            ),
+        )
+        | ("tasks/cancel", _) => Some(MEMORY_WRITE_SCOPE),
         (
             "initialize"
             | "notifications/initialized"
@@ -222,8 +230,8 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> &'static str {
             | "tasks/result"
             | "subscriptions/listen",
             _,
-        ) => MEMORY_READ_SCOPE,
-        _ => MEMORY_WRITE_SCOPE,
+        ) => Some(MEMORY_READ_SCOPE),
+        _ => None,
     }
 }
 
@@ -538,6 +546,14 @@ mod tests {
                     "resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""
                 )
         );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn oauth_rejects_unknown_tool_even_with_all_memory_scopes() {
+        let response =
+            scoped_request("memory:read memory:write memory:retract", "unknown_tool").await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
     #[cfg(feature = "control-plane")]

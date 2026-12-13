@@ -495,9 +495,10 @@ authorization must be implemented before it is exposed.
 ### 12. Enforce rights and namespace binding
 
 **Partial progress:** OIDC scope routing recognizes the candidate `recall`, `remember` and
-`retract` names, and protected-resource metadata advertises the same scope constants. This does
-not enable the candidate interface: API-key grant persistence and migration, fail-closed unknown
-operation routing, task ownership and authorization checks, and transport wiring remain open.
+`retract` names, protected-resource metadata advertises the same scope constants, and OAuth
+rejects unknown operations. This does not enable the candidate interface: API-key grant
+persistence and migration, universal fail-closed routing, task ownership and authorization
+checks, and transport wiring remain open.
 
 - [ ] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
   other supported credential and local policy. Test discovery and initialization separately from
