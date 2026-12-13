@@ -222,29 +222,87 @@ pub(crate) struct CheckedInventory {
     pub bindings: Vec<super::registry::models::NamespaceBinding>,
 }
 
+pub(crate) struct OfflineCopies {
+    pub control_url: String,
+    pub tenant_url: String,
+    pub source: [u8; 32],
+    pub shared: bool,
+    _locks: Vec<std::fs::File>,
+}
+
 pub(crate) fn copy_http_store(
     control: &SurrealTargetConfig,
     tenant: &SurrealTargetConfig,
     destination: &Path,
     resume: bool,
-) -> Result<(String, [u8; 32], std::fs::File), MemoryError> {
+) -> Result<OfflineCopies, MemoryError> {
+    use crate::operations::api::{copy_offline_store, open_offline_copy};
+    use sha2::{Digest, Sha256};
     let inventory = preflight_existing(control, tenant)?;
-    let StorageTarget::Embedded(source) = classify_target(control)? else {
+    let (StorageTarget::Embedded(registry), StorageTarget::Embedded(data)) =
+        (classify_target(control)?, classify_target(tenant)?)
+    else {
         return Err(MemoryError::ConfigInvalid(
-            "HTTP copy requires an embedded control store".into(),
+            "HTTP filesystem copy requires embedded stores".into(),
         ));
     };
-    if !inventory.share_control_engine_with_tenants {
-        return Err(MemoryError::ConfigInvalid(
-            "HTTP copy requires a shared embedded store".into(),
-        ));
-    }
-    let (path, digest, lock) = if resume {
-        crate::operations::api::open_offline_copy(&source, destination)?
+    let prepare = if resume {
+        open_offline_copy
     } else {
-        crate::operations::api::copy_offline_store(&source, destination)?
+        copy_offline_store
     };
-    Ok((format!("surrealkv://{path}"), digest, lock))
+    if inventory.share_control_engine_with_tenants {
+        let (path, source, lock) = prepare(&registry, destination)?;
+        let url = format!("surrealkv://{path}");
+        return Ok(OfflineCopies {
+            control_url: url.clone(),
+            tenant_url: url,
+            shared: true,
+            source,
+            _locks: vec![lock],
+        });
+    }
+    let invalid =
+        || MemoryError::ConfigInvalid("choose an isolated destination for both HTTP stores".into());
+    let root = canonical_store_path(destination)?;
+    if [&registry, &data]
+        .iter()
+        .any(|path| root.starts_with(path) || path.starts_with(&root))
+    {
+        return Err(invalid());
+    }
+    if !resume {
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(&root).map_err(|_| invalid())?;
+    }
+    let registry_copy = root.join("control");
+    let tenant_copy = root.join("tenants");
+    if resume
+        && (registry_copy.canonicalize().map_err(|_| invalid())? != registry_copy
+            || tenant_copy.canonicalize().map_err(|_| invalid())? != tenant_copy)
+    {
+        return Err(invalid());
+    }
+    let (control_path, control_digest, control_lock) = prepare(&registry, &registry_copy)?;
+    let (tenant_path, tenant_digest, tenant_lock) = prepare(&data, &tenant_copy)?;
+    let source = Sha256::new()
+        .chain_update(b"http-split-v1")
+        .chain_update(control_digest)
+        .chain_update(tenant_digest)
+        .finalize()
+        .into();
+    Ok(OfflineCopies {
+        control_url: format!("surrealkv://{control_path}"),
+        tenant_url: format!("surrealkv://{tenant_path}"),
+        shared: false,
+        source,
+        _locks: vec![control_lock, tenant_lock],
+    })
 }
 
 pub(crate) async fn inspect_bindings(

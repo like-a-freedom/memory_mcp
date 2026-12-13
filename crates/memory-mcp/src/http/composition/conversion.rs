@@ -1,4 +1,4 @@
-//! Offline conversion of a shared HTTP store. The registry fence remains
+//! Offline conversion of embedded HTTP stores. The registry fence remains
 //! until every tenant has committed and reconciled its own local transaction.
 use super::{
     HttpConfig, HttpProductionComposition, SurrealRegistryStore, SurrealTenantMigrations,
@@ -26,18 +26,22 @@ impl HttpProductionComposition {
         resume: bool,
     ) -> Result<Value, MemoryError> {
         let expected = read_inspection(manifest)?;
-        let (url, source, _lock) =
-            copy_http_store(&config.control_db, &config.tenant_db, destination, resume)?;
+        let copies = copy_http_store(&config.control_db, &config.tenant_db, destination, resume)?;
         let mut copy = config.clone();
-        copy.control_db.url = url.clone();
-        copy.tenant_db.url = url;
+        copy.control_db.url.clone_from(&copies.control_url);
+        copy.tenant_db.url.clone_from(&copies.tenant_url);
         let store = SurrealRegistryStore::connect_existing_registry(&copy.control_db).await?;
-        let engine = store.privileged_engine();
-        let db = engine
+        let engine = if copies.shared {
+            store.privileged_engine()
+        } else {
+            SurrealRegistryStore::inspect_engine(&copy.tenant_db).await?
+        };
+        let db = store
+            .privileged_engine()
             .bind_namespace(store.namespace(), store.database())
             .await?;
         let control = BoundDbClient::new(db.clone(), store.namespace());
-        let fingerprint = json!({"format":1,"source":hex::encode(source),
+        let fingerprint = json!({"format":1,"source":hex::encode(copies.source),
             "manifest":hex::encode(Sha256::digest(expected.to_string())),
             "target":migrations::ready_schema_catalog_digest()});
         let journal = if resume {
@@ -52,7 +56,8 @@ impl HttpProductionComposition {
         } else {
             Value::Null
         };
-        let checked = inspect_bindings(&store, &engine, &copy.tenant_db, true, resume).await?;
+        let checked =
+            inspect_bindings(&store, &engine, &copy.tenant_db, copies.shared, resume).await?;
         if (!resume && checked.report != expected)
             || checked.report["registry_sha256"] != expected["registry_sha256"]
             || checked.report["registry_binding_sha256"] != expected["registry_binding_sha256"]
@@ -126,7 +131,7 @@ impl HttpProductionComposition {
                 )
                 .await?;
         }
-        let after = inspect_bindings(&store, &engine, &copy.tenant_db, true, true)
+        let after = inspect_bindings(&store, &engine, &copy.tenant_db, copies.shared, true)
             .await?
             .report;
         if after["registry_sha256"] != expected["registry_sha256"]
@@ -143,6 +148,14 @@ impl HttpProductionComposition {
         control
             .transaction_query("REMOVE TABLE agent_upgrade_journal", None)
             .await?;
+        if !copies.shared
+            && let crate::http::registry::PrivilegedEngine::Local(session) = &engine
+        {
+            session
+                .shutdown()
+                .await
+                .map_err(|_| MemoryError::Storage("tenant copy shutdown failed".into()))?;
+        }
         db.shutdown().await?;
         drop(control);
         drop(db);

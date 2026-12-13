@@ -231,9 +231,9 @@ identify eligible legacy clients requiring explicit reissuance to withdraw.
 The command neither issues credentials nor authorizes withdrawal. Complete
 the separate checks for account policy, OIDC, tenant data and queued work.
 
-### Rehearse a shared embedded HTTP store
+### Rehearse embedded HTTP stores
 
-For a stopped installation with the registry and tenant namespaces on one
+For a stopped installation with the registry and tenant namespaces on a shared or split
 SurrealKV engine, first inspect the isolated restore as above. With the same
 configuration and the current control schema, run
 
@@ -242,13 +242,16 @@ memory_mcp_http agent-upgrade rehearse --manifest /drill/http-before.json \
   --destination /drill/http-rehearsal > /drill/http-after.json
 ```
 
-The destination must be new and outside the source. The command keeps the
-source locked and opens only the private copy. It compares all bindings,
+Choose a new directory outside both original stores. For shared storage,
+the destination is the converted database. For split storage, configure
+the registry at `<destination>/control` and tenants at `<destination>/tenants`.
+Keep these directories together for verification, resume and rollback.
+The command locks each source and opens only the private copies. It compares all bindings,
 checks every eligible namespace before tenant DDL, applies HTTP migrations,
 maps public identities twice and retires handles. It rejects registry changes,
 including lifecycle changes, and checks each tenant digest after reopening.
 A failed rehearsal requires another fresh copy. The command refuses remote
-or split engines. It does not update the control schema or switch traffic.
+engines. It does not update the control schema or switch traffic.
 
 For the final **isolated** conversion choose a different, new destination
 and use `agent-upgrade convert` with the same inspection manifest.

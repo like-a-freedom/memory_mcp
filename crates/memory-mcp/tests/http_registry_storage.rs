@@ -855,3 +855,114 @@ async fn http_conversion_resumes_after_failed_tenant_mapping() {
     );
     db.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+async fn split_http_conversion_reopens_the_matched_registry_and_tenant_pair() {
+    use memory_mcp::http::leases::migration::{
+        ApplyMigrations, CURRENT_SCHEMA_VERSION, SurrealTenantMigrations,
+    };
+    use memory_mcp::http::registry::{
+        SurrealRegistryStore, TenantStore,
+        models::{NamespaceBinding, Tenant},
+    };
+    use memory_mcp::storage::DbClient;
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name: &str| dir.path().join(name);
+    let url = |name: &str| format!("surrealkv://{}", path(name).display());
+    let mut cfg = HttpConfig::default_for_test();
+    for (db, ns) in [
+        (&mut cfg.control_db, "control"),
+        (&mut cfg.tenant_db, "tenant"),
+    ] {
+        db.url = url(ns);
+        db.username = "root".into();
+        db.password = "root".into();
+        db.namespace = ns.into();
+        db.database = ns.into();
+    }
+    let store = SurrealRegistryStore::connect(&cfg.control_db)
+        .await
+        .unwrap();
+    let tenant = Tenant {
+        id: "ten_split".into(),
+        status: TenantStatus::Ready,
+        namespace_binding: NamespaceBinding {
+            namespace: "tns_split".into(),
+            database: "memory".into(),
+        },
+        schema_version: CURRENT_SCHEMA_VERSION,
+        plan_version: 1,
+        retry_stage: None,
+        provisioning_lease: None,
+        created_at: chrono::Utc::now(),
+        version: 1,
+    };
+    store.write_tenant(&tenant).await.unwrap();
+    store
+        .privileged_engine()
+        .bind_namespace("control", "control")
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+    drop(store);
+    let engine = SurrealRegistryStore::connect_engine(&cfg.tenant_db)
+        .await
+        .unwrap();
+    let migrations = SurrealTenantMigrations::new(engine.clone());
+    migrations
+        .ensure_namespace("tns_split", "memory")
+        .await
+        .unwrap();
+    migrations
+        .apply_migrations("tns_split", "memory")
+        .await
+        .unwrap();
+    let client = engine.bind(&tenant).await.unwrap();
+    client.query("CREATE episode:same SET episode_id='episode:same',source_type='document',source_id='old',content='private-marker', t_ingested=time::now(),scope='tns_split',visibility_scope='private',policy_tags=[];",None,"tns_split").await.unwrap();
+    client.shutdown().await.unwrap();
+    drop(client);
+    drop(engine);
+    drop(migrations);
+    let run = |verb: &str, target: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
+        cmd.env_clear()
+            .envs(binary_env(&cfg.control_db.url))
+            .env("SURREALDB_TENANT_URL", &cfg.tenant_db.url)
+            .args(["agent-upgrade", verb]);
+        if verb != "inspect" {
+            cmd.arg("--manifest")
+                .arg(path("report.json"))
+                .arg("--destination")
+                .arg(path(target));
+        }
+        collect_binary(
+            cmd.stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        )
+    };
+    let before = run("inspect", "");
+    assert!(before.status.success());
+    std::fs::write(path("report.json"), &before.stdout).unwrap();
+    assert!(!run("convert", "tenant/nested").status.success());
+    assert!(!path("tenant/nested").exists());
+    let converted = run("convert", "copy");
+    assert!(
+        converted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&converted.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&converted.stdout).unwrap();
+    assert_eq!(before.stdout, run("inspect", "").stdout);
+    cfg.control_db.url = url("copy/control");
+    cfg.tenant_db.url = url("copy/tenants");
+    assert_eq!(
+        report,
+        HttpProductionComposition::inspect_agent_storage(&cfg)
+            .await
+            .unwrap()
+    );
+}

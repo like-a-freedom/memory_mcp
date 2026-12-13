@@ -27,7 +27,9 @@ fn log_failure(op: &str, error: &dyn std::fmt::Display) {
             serde_json::Value::String(error.to_string()),
         ),
     ]);
-    if op == "http.maintenance_failed" {
+    if op == "http.agent_upgrade_failed" {
+        event.insert("guidance".into(),serde_json::json!("Keep writers stopped. Verify the source, manifest and isolated destination before resuming. Preserve the original and backup."));
+    } else if op == "http.maintenance_failed" {
         // Static operator instructions survive redaction; backend details,
         // credentials and caller-controlled values remain in the error field.
         event.insert(
@@ -86,9 +88,9 @@ enum Command {
 enum AgentUpgrade {
     /// Reconcile the registry and tenant databases on dedicated restored targets.
     Inspect,
-    /// Rehearse tenant conversion on a fresh copy of the shared embedded store.
+    /// Rehearse tenant conversion on a fresh copy of the embedded stores.
     Rehearse(CopyArgs),
-    /// Convert a fresh shared embedded copy, checkpointing each tenant.
+    /// Convert a fresh embedded copy, checkpointing each tenant.
     Convert(CopyArgs),
     /// Resume mapping from a matching source, report and conversion journal.
     Resume(CopyArgs),
@@ -123,15 +125,19 @@ struct MaintenanceArgs {
 }
 
 async fn run_maintenance(command: Command) -> ExitCode {
+    let failure = match &command {
+        Command::AgentUpgrade { .. } => "http.agent_upgrade_failed",
+        Command::SurrealdbV4Maintenance(_) => "http.maintenance_failed",
+    };
     let cfg = match HttpConfig::from_env() {
         Ok(config) => config,
         Err(err) => {
-            log_failure("http.maintenance_failed", &err);
+            log_failure(failure, &err);
             return ExitCode::from(2);
         }
     };
     if let Err(err) = cfg.validate() {
-        log_failure("http.maintenance_failed", &err);
+        log_failure(failure, &err);
         return ExitCode::from(2);
     }
     let report=match command {
@@ -152,17 +158,17 @@ async fn run_maintenance(command: Command) -> ExitCode {
         Ok(response) => {
             let mut stdout = std::io::stdout().lock();
             if let Err(error) = serde_json::to_writer_pretty(&mut stdout, &response) {
-                log_failure("http.maintenance_failed", &error);
+                log_failure(failure, &error);
                 return ExitCode::FAILURE;
             }
             if let Err(error) = writeln!(stdout) {
-                log_failure("http.maintenance_failed", &error);
+                log_failure(failure, &error);
                 return ExitCode::FAILURE;
             }
             ExitCode::SUCCESS
         }
         Err(err) => {
-            log_failure("http.maintenance_failed", &err);
+            log_failure(failure, &err);
             ExitCode::from(2)
         }
     }
