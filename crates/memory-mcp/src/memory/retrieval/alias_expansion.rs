@@ -9,7 +9,7 @@ use crate::memory::api::{IdentityEvidence, ObservationSearch, SubjectMatch};
 
 /// Resolve an exact leading name. Never use fuzzy entity merges to transfer
 /// an attribute between observations.
-pub(super) async fn observation_subject(
+pub(in crate::memory) async fn observation_subject(
     search: &(impl ObservationSearch + ?Sized),
     tags: &[String],
     query: &str,

@@ -125,8 +125,9 @@ pub trait ObservationReader: Send + Sync {
 }
 
 /// The source of a name assertion is distinct from the source of an attribute.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct IdentityEvidence {
+    #[serde(skip_serializing)]
     pub(crate) name_origin: Option<String>,
     pub source_id: String,
     pub name: String,
@@ -134,7 +135,7 @@ pub struct IdentityEvidence {
 }
 
 /// Evidence belongs to the query, even when no attribute can be selected.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
 pub enum SubjectMatch {
     Unbound,
     Resolved {
@@ -396,7 +397,7 @@ pub enum ObservationProcessing {
 
 /// Submitted context, separate from the verbatim observation. Never
 /// interpret a declared origin or external reference as verified authority.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
 pub struct ObservationAttribution {
     pub based_on: Vec<String>,
     pub interpretation: Option<String>,

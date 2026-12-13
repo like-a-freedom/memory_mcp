@@ -1,6 +1,7 @@
 //! Local handles live only as long as their bound store. Never cache source bodies.
 use super::api::{
     PolicyTagVisibility, RecallDetail, RecalledObservation, SourceLimitation, SourceRead,
+    SubjectMatch,
 };
 use super::episode_store::EpisodeStoreClient;
 use crate::error::MemoryError;
@@ -13,6 +14,7 @@ use uuid::Uuid;
 
 type Addressed = SourceRead<Vec<Option<RecalledObservation>>>;
 pub struct SourcePage {
+    pub subject: Option<SubjectMatch>,
     pub read: Addressed,
     pub snapshot: String,
     pub cursor: Option<String>,
@@ -20,6 +22,8 @@ pub struct SourcePage {
 
 #[derive(Clone)]
 struct Cursor {
+    query: Option<String>,
+    selection_truncated: bool,
     snapshot: String,
     ids: Vec<String>,
     detail: RecallDetail,
@@ -119,6 +123,48 @@ impl LocalRecall {
         Some(value)
     }
 
+    pub async fn search(
+        &self,
+        owner: &str,
+        access: &PolicyTagVisibility,
+        query: &str,
+        detail: RecallDetail,
+        snapshot: Option<&str>,
+    ) -> Result<SourcePage, MemoryError> {
+        validate_selection(owner, &[])?;
+        if query.len() > 4096 {
+            return Err(MemoryError::Validation("query too long".into()));
+        }
+        let view = match snapshot {
+            Some(key) => self.pinned(owner, key).await?,
+            None => self.store.observation_snapshot(Default::default()).await?,
+        };
+        let found = view.search_sources(access, query, 64).await?;
+        let token = match snapshot {
+            Some(key) => key.to_owned(),
+            None => {
+                self.save(owner, Handle::Snapshot(found.snapshot.clone()))
+                    .await
+            }
+        };
+        let subject = found.selection.subject;
+        let ids = found
+            .selection
+            .items
+            .iter()
+            .map(|item| item.source_id.clone())
+            .collect::<Vec<_>>();
+        let read = SourceRead {
+            selection: found.selection.items.into_iter().map(Some).collect(),
+            conflicts: found.conflicts,
+            snapshot: found.snapshot,
+            effective_window: found.effective_window,
+            limitations: found.limitations,
+        };
+        self.first(owner, read, token, &ids, detail, Some((query, subject)))
+            .await
+    }
+
     pub async fn addressed(
         &self,
         owner: &str,
@@ -132,7 +178,7 @@ impl LocalRecall {
         let snapshot = self
             .save(owner, Handle::Snapshot(read.snapshot.clone()))
             .await;
-        self.first(owner, read, snapshot, ids, detail).await
+        self.first(owner, read, snapshot, ids, detail, None).await
     }
 
     async fn pinned(
@@ -160,7 +206,8 @@ impl LocalRecall {
             .await?
             .read_sources(access, ids)
             .await?;
-        self.first(owner, read, snapshot.into(), ids, detail).await
+        self.first(owner, read, snapshot.into(), ids, detail, None)
+            .await
     }
 
     async fn first(
@@ -170,16 +217,20 @@ impl LocalRecall {
         snapshot: String,
         ids: &[String],
         detail: RecallDetail,
+        search: Option<(&str, SubjectMatch)>,
     ) -> Result<SourcePage, MemoryError> {
+        let (query, subject) = search.unzip();
         let cursor = Cursor {
+            query: query.map(str::to_owned),
+            selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
             snapshot,
             detail,
             ids: ids.to_vec(),
-            digest: membership(&read)?,
+            digest: membership(&read, subject.as_ref())?,
             index: 0,
             offset: 0,
         };
-        self.page(owner, read, cursor).await
+        self.page(owner, read, cursor, subject).await
     }
 
     pub async fn resume(
@@ -195,11 +246,28 @@ impl LocalRecall {
             .pinned(owner, &cursor.snapshot)
             .await
             .map_err(|_| invalid_cursor())?;
-        let read = view.read_sources(access, &cursor.ids).await?;
-        if membership(&read)? != cursor.digest {
+        // Rehydrate the pinned order by reference, never by a changing search score.
+        let mut read = view.read_sources(access, &cursor.ids).await?;
+        let subject = if let Some(query) = cursor.query.as_deref() {
+            read.limitations
+                .retain(|l| *l != SourceLimitation::UnversionedProcessing);
+            if cursor.selection_truncated
+                && !read.limitations.contains(&SourceLimitation::Truncated)
+            {
+                read.limitations.push(SourceLimitation::Truncated);
+            }
+            Some(
+                super::retrieval::observation_subject(&view, access.allowed_tags(), query)
+                    .await?
+                    .1,
+            )
+        } else {
+            None
+        };
+        if membership(&read, subject.as_ref())? != cursor.digest {
             return Err(invalid_cursor());
         }
-        self.page(owner, read, cursor).await
+        self.page(owner, read, cursor, subject).await
     }
 
     async fn page(
@@ -207,6 +275,7 @@ impl LocalRecall {
         owner: &str,
         mut read: Addressed,
         mut cursor: Cursor,
+        subject: Option<SubjectMatch>,
     ) -> Result<SourcePage, MemoryError> {
         let snapshot = cursor.snapshot.clone();
         read.selection.drain(..cursor.index);
@@ -247,6 +316,7 @@ impl LocalRecall {
             None
         };
         Ok(SourcePage {
+            subject,
             read,
             snapshot,
             cursor,
@@ -255,13 +325,18 @@ impl LocalRecall {
 }
 
 // Processing can advance between pages without changing the source text.
-fn membership(read: &Addressed) -> Result<[u8; 32], MemoryError> {
+fn membership(read: &Addressed, subject: Option<&SubjectMatch>) -> Result<[u8; 32], MemoryError> {
     let mut hash = Sha256::new();
+    hash.update(serde_json::to_vec(&subject).map_err(|_| invalid_cursor())?);
     for item in &read.selection {
         if let Some(item) = item {
             hash.update([1]);
             hash.update(Sha256::digest(&item.source_id));
             hash.update(Sha256::digest(&item.content));
+            hash.update(
+                serde_json::to_vec(&(&item.attribution, item.observed_at, item.recorded_at))
+                    .map_err(|_| invalid_cursor())?,
+            );
         } else {
             hash.update([0]);
         }

@@ -218,3 +218,116 @@ async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespa
     assert_eq!(invalid.to_string(), old.to_string());
     assert!(invalid.to_string().contains("snapshot_invalidated"));
 }
+
+struct Local;
+#[async_trait::async_trait]
+impl memory_mcp::memory::api::RememberAuthority for Local {
+    fn owner(&self) -> &str {
+        "local"
+    }
+    fn reference_tags(&self) -> Option<&[String]> {
+        Some(&[])
+    }
+    async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn query_cursor_keeps_order_across_projection_and_insert_and_replays_identically() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    let memory = common::TestMemory::new(false).await;
+    let text = format!("Atlas {}", "🦀".repeat(500));
+    let receipts = remember_batch(
+        &memory.service,
+        &Local,
+        &RememberBatch {
+            items: vec!["Atlas earlier".into(), text.as_str().into()],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("store");
+    let [Stored(earlier), Stored(later)] = receipts.as_slice() else {
+        panic!("receipts")
+    };
+    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .search("local", &tags, "Atlas", RecallDetail::Brief, None)
+        .await
+        .expect("first");
+    let token = first.cursor.expect("more");
+    let [Some(head)] = first.read.selection.as_slice() else {
+        panic!("first fragment")
+    };
+    assert_eq!(&head.source_id, later);
+    assert_eq!(
+        memory_mcp::service::agent_memory::run_projection_pass(&memory.service)
+            .await
+            .expect("enrich"),
+        2
+    );
+    remember_observation(&memory.service, "Atlas new", None)
+        .await
+        .expect("insert");
+    let next = pages.resume("local", &tags, &token).await.expect("next");
+    let replay = pages.resume("local", &tags, &token).await.expect("replay");
+    assert_eq!(next.read.selection, replay.read.selection);
+    let [Some(tail), Some(last)] = next.read.selection.as_slice() else {
+        panic!("pinned order")
+    };
+    assert_eq!(&tail.source_id, later);
+    assert_eq!(&last.source_id, earlier);
+    assert_eq!(format!("{}{}", head.content, tail.content), text);
+    assert!(next.cursor.is_none());
+    let refined = pages
+        .search(
+            "local",
+            &tags,
+            "Atlas",
+            RecallDetail::Full,
+            Some(&first.snapshot),
+        )
+        .await
+        .expect("refine");
+    assert_eq!(refined.read.selection.len(), 2);
+}
+
+#[tokio::test]
+async fn changed_attribution_invalidates_a_cursor_even_when_the_text_is_identical() {
+    let memory = common::TestMemory::new(false).await;
+    let parent = remember_observation(&memory.service, "earlier", None)
+        .await
+        .expect("basis");
+    let source = remember_observation(&memory.service, &"a".repeat(400), None)
+        .await
+        .expect("report");
+    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed(
+            "local",
+            &tags,
+            std::slice::from_ref(&source.source_id),
+            RecallDetail::Brief,
+        )
+        .await
+        .expect("first");
+    memory
+        .db_client
+        .query(
+            "CREATE agent_source_dependency SET source_id=$report, target_source_id=$basis",
+            Some(serde_json::json!({"report":source.source_id,"basis":parent.source_id})),
+            "org",
+        )
+        .await
+        .expect("simulate changed attribution");
+    let result = pages
+        .resume("local", &tags, &first.cursor.expect("more"))
+        .await;
+    assert!(
+        matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated")
+    );
+}

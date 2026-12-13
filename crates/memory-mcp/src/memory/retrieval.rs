@@ -32,6 +32,7 @@ use crate::shared::temporal::normalize_dt;
 
 mod admission;
 mod alias_expansion;
+pub(super) use alias_expansion::observation_subject;
 mod budget;
 pub(super) use budget::citation_prefix;
 mod community;

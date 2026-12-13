@@ -23,13 +23,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
-| 10 | Partial | Local addressed source continuation and snapshot refinement. Query selection, delayed enrichment, HTTP replica checks and envelope limits remain open. |
+| 10 | Partial | Local addressed and query cursors, delayed enrichment and snapshot refinement verified. Live tenant eviction, HTTP replica checks and envelope limits remain open. |
 | 11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 10.1–2 partial. RED missing query continuation and undetected dependency drift on unchanged text. GREEN query_cursor_keeps_order_across_projection_and_insert_and_replays_identically and changed_attribution_invalidates_a_cursor_even_when_the_text_is_identical (2 selected, 6 filtered). Scoped Clippy passed. Pinned order is replayed by authorized source references. Alias evidence is resolved again and checked together with content, attribution, timestamps and conflict evidence. Query text is confined to bounded local state (4096 bytes), outside opaque handles. The initial local selection is limited to 64 sources with explicit truncation.
 
 - 2026-12-13, 10.1–2 partial. RED missing LocalRecall, oversized ID list accepted and no controlled expiry. GREEN agent_pages targeted six cases for scalar reconstruction across an insert, snapshot refinement, invalidation on withdrawal or foreign access, revoked grants on consumed positions, selection limits, expiry and replacement of a runtime binding. Scoped Clippy passed. Pinned revisions plus a digest of ordered visible text and conflicts avoid caching bodies. The assembled-context cache buckets time and cannot supply exact offsets or act as authority. Initial process-local limits are 64 IDs, 128 bytes per reference, 64 handles per actor and 512 per bound runtime, expiring after 15 minutes. Revisit during workload qualification.
 
