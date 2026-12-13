@@ -42,6 +42,8 @@ Open dependencies at 43/61:
 
 ## Evidence log
 
+- 2026-12-14, 03.4 partial. Three `projected_claim_quote_` cases verified Unicode brief quotes at 299/300/301 characters and incomplete_citation only on truncation. Three `candidate_task_argument_` cases verified negotiated stdio admission on escaped arguments one byte below, exactly at and one byte over 8 MiB with the default sync threshold. Malformed item isolates admission from indexing. Focused Clippy passed for both targets. HTTP body framing and workload qualification remain separate.
+
 - 2026-12-14, 03.4 partial. Candidate HTTP `candidate_http_maximum_receipts_preserve_every_position` passed with 64 correction refusals through the worker and tasks/get. `candidate_http_maximum_withdrawal_preserves_escaped_ids` initially exceeded the test reader’s 64 KiB on HTTP 200. With a 128 KiB fixture budget for retract alone, both representations preserved 64 escaped IDs. No transport limit changed. Focused agent_wire Clippy passed. See ADR-0087 for sizing. Workload qualification remains open.
 
 - 2026-12-14, 03.4 partial. Four direct Memory API checks reached the writer or withdrawal adapter with 65 positions, a final 262145-byte source, a 513-byte key or a 4097-byte reason. Shared preflight now rejects each before any write. The four admission_rejects cases and six trial_boundary wire cases passed, as did focused Clippy. No change to the trial values.

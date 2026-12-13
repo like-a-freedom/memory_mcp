@@ -448,8 +448,25 @@ async fn projected_claim_withdrawal_invalidates_pinned_access() {
 
 #[tokio::test]
 #[ignore = "candidate build"]
-async fn projected_claim_quote_honors_brief_limit() {
-    let quote = format!("{CLAIM_TEXT} {}", "Ж".repeat(300));
+async fn projected_claim_quote_below_brief_limit() {
+    check_brief_quote(299, false).await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_quote_at_brief_limit() {
+    check_brief_quote(300, false).await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_quote_above_brief_limit() {
+    check_brief_quote(301, true).await;
+}
+
+async fn check_brief_quote(length: usize, truncated: bool) {
+    let prefix = format!("{CLAIM_TEXT} \"🦀");
+    let quote = format!("{prefix}{}", "Ж".repeat(length - prefix.chars().count()));
     let (memory, _, claim) = with_projected_claim(&quote).await;
     let mut client = Client::with_service(memory.service);
     let response = client
@@ -460,11 +477,11 @@ async fn projected_claim_quote_honors_brief_limit() {
         body["items"][0]["evidence"][0]["quote"],
         quote.chars().take(300).collect::<String>()
     );
-    assert!(
+    assert_eq!(
         body["limitations"]
             .as_array()
-            .unwrap()
-            .contains(&json!("incomplete_citation"))
+            .is_some_and(|codes| codes.contains(&json!("incomplete_citation"))),
+        truncated
     );
 }
 

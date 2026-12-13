@@ -370,11 +370,7 @@ async fn candidate_local_task_converges_with_synchronous_keyed_write() {
     let worker = tokio::spawn(async move { mcp.serve(server).await });
     let mut io = BufReader::new(client);
     let args = json!({"items":[{"content":"Atlas uses PostgreSQL in production."},{"content":" "}],"idempotency_key":"probe"});
-    let meta = json!({
-        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
-        "io.modelcontextprotocol/clientInfo":{"name":"task","version":"1"},
-        "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
-    });
+    let meta = task_meta();
     let started = exchange(
         &mut io,
         "tools/call",
@@ -844,5 +840,66 @@ async fn candidate_http_maximum_withdrawal_preserves_escaped_ids() {
             .iter()
             .zip(ids)
             .all(|(item, id)| item["id"] == id && item["status"] == "unavailable")
+    );
+}
+
+#[cfg(feature = "streamable-http")]
+fn task_meta() -> Value {
+    json!({
+        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+        "io.modelcontextprotocol/clientInfo":{"name":"task","version":"1"},
+        "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+    })
+}
+
+#[cfg(feature = "streamable-http")]
+async fn negotiated_at_size(size: usize) -> Value {
+    // Invalid position isolates envelope admission from indexing large sources.
+    let mut args = json!({"items":["🦀\""]});
+    let padding = size - args.to_string().len();
+    args["items"][0] = json!(format!("🦀\"{}", "x".repeat(padding)));
+    assert_eq!(args.to_string().len(), size);
+    let mcp = MemoryMcp::new(common::make_service().await);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let reply = tokio::time::timeout(
+        std::time::Duration::from_secs(15),
+        exchange(
+            &mut io,
+            "tools/call",
+            json!({"name":"remember","arguments":args,"_meta":task_meta()}),
+        ),
+    )
+    .await
+    .expect("admission");
+    worker.abort();
+    reply
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_task_argument_below_limit() {
+    let reply = negotiated_at_size(8 * 1024 * 1024 - 1).await;
+    assert!(reply["result"]["taskId"].is_string(), "{reply}");
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_task_argument_at_limit() {
+    let reply = negotiated_at_size(8 * 1024 * 1024).await;
+    assert!(reply["result"]["taskId"].is_string(), "{reply}");
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_task_argument_above_limit() {
+    let reply = negotiated_at_size(8 * 1024 * 1024 + 1).await;
+    assert_eq!(
+        reply["result"]["structuredContent"]["code"], "invalid_arguments",
+        "{reply}"
     );
 }
