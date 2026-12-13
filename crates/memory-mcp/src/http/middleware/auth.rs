@@ -232,7 +232,10 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
     use crate::http::principal::{MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_WRITE_SCOPE};
     use ScopeRequirement::{AnyMemory, Specific};
     match (request.method.as_str(), request.name.as_deref()) {
-        ("initialize" | "notifications/initialized" | "ping" | "tools/list", _) => Some(AnyMemory),
+        (
+            "initialize" | "notifications/initialized" | "ping" | "tools/list" | "server/discover",
+            _,
+        ) => Some(AnyMemory),
         ("tools/call", Some("assemble_context" | "explain" | "recall")) => {
             Some(Specific(MEMORY_READ_SCOPE))
         }
@@ -262,8 +265,7 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
         ("tools/call", Some("ingest" | "extract" | "resolve" | "open_app" | "remember"))
         | ("tasks/cancel", _) => Some(Specific(MEMORY_WRITE_SCOPE)),
         (
-            "server/discover"
-            | "resources/list"
+            "resources/list"
             | "resources/templates/list"
             | "resources/read"
             | "skills/list"
@@ -687,6 +689,17 @@ mod tests {
     async fn write_only_oauth_token_can_initialize() {
         assert_eq!(
             scoped_method("memory:write", "initialize", None)
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn write_only_oauth_can_discover_the_modern_server() {
+        assert_eq!(
+            scoped_method("memory:write", "server/discover", None)
                 .await
                 .status(),
             StatusCode::OK

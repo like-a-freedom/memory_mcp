@@ -31,6 +31,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 12.2 partial. The modern server/discover returned 403 for write-only
+  OAuth despite allowing initialize. Both now require any explicit memory permission.
+  Green write_only_oauth_can_discover_the_modern_server, signed_oauth_token_without_memory_scope
+  and candidate_recall_requires_read_scope. Scoped library Clippy passed. No change to
+  task access before task ownership enforcement.
+
 - 2026-12-13, 12.2 and 12.4 partial. withdrawal_downgrade and expiry_invalidates
   passed on isolated registry adapters. Existing principals and warmed bearer caches
   reject expired and revoked keys across independent authenticators. Scoped Clippy passed.
