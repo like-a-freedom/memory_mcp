@@ -101,6 +101,139 @@ impl EpisodeStoreClient {
         .await
     }
 
+    fn prepare_agent_observation(
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+    ) -> Result<
+        (
+            String,
+            Value,
+            crate::knowledge::revisions::KnowledgeRevisionMetadata,
+        ),
+        MemoryError,
+    > {
+        crate::storage::require_record_kind(record_id, "episode")?;
+        let fields = content
+            .as_object()
+            .ok_or_else(|| MemoryError::Validation("episode must be an object".into()))?;
+        if fields.keys().any(|key| {
+            !matches!(
+                key.as_str(),
+                "episode_id"
+                    | "source_type"
+                    | "source_id"
+                    | "content"
+                    | "t_ref"
+                    | "t_ingested"
+                    | "policy_tags"
+                    | "source_lineage"
+                    | "source_group"
+                    | "source_position"
+            )
+        }) {
+            return Err(MemoryError::Validation(
+                "episode contains an unsupported field".into(),
+            ));
+        }
+        if content.get("episode_id").and_then(Value::as_str) != Some(record_id) {
+            return Err(MemoryError::Validation(
+                "episode identity does not match record id".into(),
+            ));
+        }
+        if !public_id.starts_with("src_")
+            || public_id.len() <= 4
+            || !public_id[4..]
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        {
+            return Err(MemoryError::Validation(
+                "invalid public source identity".into(),
+            ));
+        }
+        let (mutation_sql, mut variables, revision) = crate::knowledge::revisions::prepare_create(
+            record_id,
+            content,
+            crate::memory::queries::EPISODE_TEMPORAL_FIELDS,
+            crate::knowledge::revisions::KnowledgeRevisionKind::Episode,
+        )?;
+        let bindings = variables.as_object_mut().ok_or_else(|| {
+            MemoryError::Storage("episode mutation bindings must be an object".into())
+        })?;
+        bindings.insert("__agent_public_id".into(), json!(public_id));
+        bindings.insert("__agent_episode_id".into(), json!(record_id));
+        let source_sql = format!(
+            "{mutation_sql}; CREATE agent_source_identity SET public_id = $__agent_public_id, episode_id = $__agent_episode_id"
+        );
+        Ok((source_sql, variables, revision))
+    }
+
+    async fn read_committed_agent_observation(
+        &self,
+        record_id: &str,
+        public_id: &str,
+    ) -> Result<Value, MemoryError> {
+        let mapping = self.db.query(
+            "SELECT public_id, episode_id FROM agent_source_identity WHERE public_id = $public_id AND episode_id = $episode_id LIMIT 1",
+            Some(json!({"public_id": public_id, "episode_id": record_id})),
+        ).await?;
+        if mapping.as_array().is_none_or(Vec::is_empty) {
+            return Err(MemoryError::Conflict(
+                "source identity does not match the committed episode".into(),
+            ));
+        }
+        self.db
+            .select_one(record_id)
+            .await?
+            .ok_or_else(|| MemoryError::Storage("committed observation is missing".into()))
+    }
+
+    /// Commit an episode and its agent-facing source identity.
+    pub async fn create_agent_observation(
+        &self,
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+    ) -> Result<Value, MemoryError> {
+        let (source_sql, variables, _) =
+            Self::prepare_agent_observation(record_id, public_id, content)?;
+        let script = crate::knowledge::revisions::revision_transaction_script(&source_sql, "");
+        self.db.transaction_query(&script, Some(variables)).await?;
+        self.read_committed_agent_observation(record_id, public_id)
+            .await
+    }
+
+    /// Commit an observation and its change event in the same transaction.
+    #[cfg(feature = "streamable-http")]
+    pub async fn create_agent_observation_with_event(
+        &self,
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+        resource_id: &str,
+    ) -> Result<Value, MemoryError> {
+        let (source_sql, variables, revision) =
+            Self::prepare_agent_observation(record_id, public_id, content)?;
+        let mutation =
+            crate::platform::persistence::outbox::TenantMutation::new(source_sql, variables)?;
+        crate::platform::persistence::outbox::commit_revisioned_tenant_mutation_with_event(
+            &self.db,
+            mutation,
+            crate::platform::persistence::outbox::TenantChangeEvent {
+                sequence: 0,
+                resource_id: resource_id.to_owned(),
+                revision: 1,
+                change_kind: "episode_created".into(),
+                created_at: chrono::Utc::now(),
+            },
+            revision,
+            &self.db.fault_injector,
+        )
+        .await?;
+        self.read_committed_agent_observation(record_id, public_id)
+            .await
+    }
+
     /// Create an episode and publish its app invalidation in the same tenant
     /// transaction. This method is used only by the HTTP runtime; stdio keeps
     /// the historical direct-create path because its namespace has no outbox

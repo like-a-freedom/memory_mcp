@@ -28,6 +28,9 @@ maintenance procedure succeeds. Existing deployed binaries and data remain intac
 
 ## Global constraints
 
+- The final candidate must contain no obsolete tool surface, transitional compatibility adapters,
+  or unwired implementation. Remove old paths only after their required behavior and production
+  data have a verified replacement. Historical data is not obsolete code and must be preserved.
 - No generative model in the server. Optional embeddings, NER and non-generative decision providers
   must have a provider-off path. No inference can grant authority.
 - Preserve immutable source text, separate assertions and assessments, bitemporal reads, original
@@ -275,6 +278,14 @@ wiring `remember` to either transport. Existing `knowledge_revisions` integratio
 cover ordered concurrent commits and rejection without clock advancement; they do not prove
 the new admission contract. The full `knowledge_revisions` integration target passed 12 tests
 on the existing schema, including the SurrealKV restart and concurrent-writer cases.
+A first storage slice now commits an episode, its public identity mapping and revision in
+one transaction, with the HTTP outbox event in the same commit. Isolated tests cover conflicting
+IDs, concurrent sources, namespace isolation, schema index readiness, indexed lookup, HTTP
+replay and a pre-upgrade fixture with an unknown revision. This is not yet a complete
+`remember`: ID generation, unknown observation time, old-source mapping, authorization,
+restart recovery and production wiring are still open. Migration 058 creates an empty mapping
+for existing stores; the release must not claim historical sources are addressable until their
+mapping and reconciliation are implemented and verified.
 
 - [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text

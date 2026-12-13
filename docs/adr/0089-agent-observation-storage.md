@@ -47,3 +47,14 @@ using the existing ingestion path for the new tool. Likewise, choose the minimal
 mapping and unique constraints only after exercising concurrent create, abort and replay
 against real storage. These are engineering tasks, not permission to silently use a
 transaction timestamp as an observation timestamp or to collapse old unknown values.
+
+## SurrealDB reference
+
+The workspace pins SurrealDB 4.1.0. The official documentation describes
+[atomic multi-statement transactions](https://surrealdb.com/docs/reference/query-language/statements/begin)
+and [unique indexes and their concurrent-write behavior](https://surrealdb.com/docs/reference/query-language/statements/define/indexes).
+The index documentation also describes the 4.x restrictions on building an index in a
+transaction that already changed the indexed table. Migration 058 creates a new, empty
+mapping table and its unique indexes before any observation writes. The implementation
+must still verify behavior against the pinned engine and actual production storage profile;
+documentation alone does not establish retry or crash behavior for this project.

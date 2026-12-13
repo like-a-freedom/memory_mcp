@@ -1,0 +1,445 @@
+use std::sync::Arc;
+
+use memory_mcp::storage::{DbClient, EpisodeStoreClient, SurrealDbClient};
+use serde_json::json;
+
+async fn database() -> Arc<SurrealDbClient> {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_storage", "tenant", "warn")
+            .await
+            .expect("open isolated store"),
+    );
+    db.apply_migrations("tenant")
+        .await
+        .expect("apply migrations");
+    db
+}
+
+#[tokio::test]
+async fn source_identity_and_revision_are_committed_with_original_source() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let original = "  café\n";
+    store
+        .create_agent_observation(
+            "episode:source-one",
+            "src_opaque_one",
+            json!({
+                "episode_id": "episode:source-one",
+                "source_type": "observation",
+                "source_id": "internal-source-one",
+                "content": original,
+                "t_ref": "2026-01-01T00:00:00Z",
+                "t_ingested": "2026-01-01T00:00:00Z",
+                "policy_tags": []
+            }),
+        )
+        .await
+        .expect("commit source");
+    let episode = db
+        .select_one("episode:source-one", "tenant")
+        .await
+        .expect("query source")
+        .expect("source exists");
+    assert_eq!(episode["content"], original);
+    assert_eq!(episode["known_revision"], 1);
+    let mapping = db
+        .query(
+            "SELECT public_id, episode_id FROM agent_source_identity WHERE public_id = $public_id",
+            Some(json!({"public_id": "src_opaque_one"})),
+            "tenant",
+        )
+        .await
+        .expect("query mapping");
+    assert_eq!(
+        mapping,
+        json!([{"public_id":"src_opaque_one", "episode_id":"episode:source-one"}])
+    );
+}
+
+#[tokio::test]
+async fn reused_public_identity_rolls_back_second_source_and_revision() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let episode = |id: &str| {
+        json!({
+            "episode_id": format!("episode:{id}"),
+            "source_type": "observation",
+            "source_id": id,
+            "content": "original",
+            "t_ref": "2026-01-01T00:00:00Z",
+            "t_ingested": "2026-01-01T00:00:00Z",
+            "policy_tags": []
+        })
+    };
+    store
+        .create_agent_observation("episode:first", "src_shared", episode("first"))
+        .await
+        .expect("first source");
+    assert!(
+        store
+            .create_agent_observation("episode:second", "src_shared", episode("second"))
+            .await
+            .is_err()
+    );
+    assert!(
+        db.select_one("episode:second", "tenant")
+            .await
+            .expect("lookup")
+            .is_none()
+    );
+    let revisions = db
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision ORDER BY revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revision ledger");
+    assert_eq!(revisions, json!([1]));
+}
+
+#[tokio::test]
+async fn source_record_with_mismatched_episode_identity_is_rejected_without_writing() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let result = store
+        .create_agent_observation(
+            "episode:first",
+            "src_first",
+            json!({
+                "episode_id": "episode:different",
+                "source_type": "observation", "source_id": "first", "content": "original",
+                "t_ref": "2026-01-01T00:00:00Z", "t_ingested": "2026-01-01T00:00:00Z",
+                "policy_tags": []
+            }),
+        )
+        .await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:first", "tenant")
+            .await
+            .expect("lookup")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn concurrent_distinct_observations_keep_distinct_identities_and_revisions() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let episode = |id: &str| {
+        json!({
+            "episode_id": format!("episode:{id}"), "source_type": "observation",
+            "source_id": id, "content": "same text",
+            "t_ref": "2026-01-01T00:00:00Z", "t_ingested": "2026-01-01T00:00:00Z",
+            "policy_tags": []
+        })
+    };
+    let (a, b) = tokio::join!(
+        store.create_agent_observation("episode:a", "src_a", episode("a")),
+        store.create_agent_observation("episode:b", "src_b", episode("b")),
+    );
+    a.expect("first source");
+    b.expect("second source");
+    let mapping = db
+        .query(
+            "SELECT public_id, episode_id FROM agent_source_identity ORDER BY public_id",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read identities");
+    assert_eq!(
+        mapping,
+        json!([
+            {"public_id":"src_a", "episode_id":"episode:a"},
+            {"public_id":"src_b", "episode_id":"episode:b"}
+        ])
+    );
+    let revisions = db
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision ORDER BY revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    assert_eq!(revisions, json!([1, 2]));
+}
+
+#[tokio::test]
+async fn schema_readiness_refuses_missing_public_identity_uniqueness_index() {
+    let db = database().await;
+    db.query(
+        "REMOVE INDEX agent_source_public ON agent_source_identity",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("remove uniqueness index");
+    let error = db
+        .apply_migrations("tenant")
+        .await
+        .expect_err("missing index must block readiness");
+    assert!(error.to_string().contains("agent_source_public"));
+}
+
+#[tokio::test]
+async fn schema_readiness_refuses_nonunique_public_identity_index() {
+    let db = database().await;
+    db.query("REMOVE INDEX agent_source_public ON agent_source_identity; DEFINE INDEX agent_source_public ON agent_source_identity FIELDS public_id", None, "tenant")
+        .await.expect("replace unique index");
+    let error = db
+        .apply_migrations("tenant")
+        .await
+        .expect_err("nonunique index must block readiness");
+    assert!(error.to_string().contains("agent_source_public"));
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_observation_atomically_publishes_one_event_after_source_commit() {
+    let db = database().await;
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox schema");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let content = json!({
+        "episode_id": "episode:http", "source_type": "observation", "source_id": "http",
+        "content": "original", "t_ref": "2026-01-01T00:00:00Z",
+        "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+    });
+    store
+        .create_agent_observation_with_event(
+            "episode:http",
+            "src_http",
+            content.clone(),
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("commit with event");
+    store
+        .create_agent_observation_with_event(
+            "episode:http",
+            "src_http",
+            content,
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("replay");
+    let events = db
+        .query(
+            "SELECT VALUE change_kind FROM tenant_change_event",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("query outbox");
+    assert_eq!(events, json!(["episode_created"]));
+    let source = db
+        .select_one("episode:http", "tenant")
+        .await
+        .expect("read")
+        .expect("source");
+    assert_eq!(source["known_revision"], 1);
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_identity_collision_does_not_publish_event_or_second_source() {
+    let db = database().await;
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox schema");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let episode = |id: &str| {
+        json!({
+            "episode_id": format!("episode:{id}"), "source_type": "observation", "source_id": id,
+            "content": "original", "t_ref": "2026-01-01T00:00:00Z",
+            "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+        })
+    };
+    store
+        .create_agent_observation_with_event(
+            "episode:first",
+            "src_shared",
+            episode("first"),
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("commit first source");
+    assert!(
+        store
+            .create_agent_observation_with_event(
+                "episode:second",
+                "src_shared",
+                episode("second"),
+                "ui://memory/apps/ingestion_review"
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        db.select_one("episode:second", "tenant")
+            .await
+            .expect("read")
+            .is_none()
+    );
+    let events = db
+        .query(
+            "SELECT VALUE change_kind FROM tenant_change_event",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("query outbox");
+    assert_eq!(events, json!(["episode_created"]));
+}
+
+#[tokio::test]
+async fn source_identity_lookup_uses_unique_index() {
+    let db = database().await;
+    let plan = db.query(
+        "SELECT public_id, episode_id FROM agent_source_identity WHERE public_id = $public_id AND episode_id = $episode_id LIMIT 1 EXPLAIN",
+        Some(json!({"public_id": "src_example", "episode_id": "episode:example"})), "tenant"
+    ).await.expect("explain indexed lookup");
+    assert!(
+        plan.to_string().contains("agent_source_public")
+            || plan.to_string().contains("agent_source_episode"),
+        "unexpected query plan: {plan}"
+    );
+}
+
+#[tokio::test]
+async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
+    let db = database().await;
+    db.query(
+        "REMOVE TABLE agent_source_identity; DELETE script_migration:⟨058_agent_source_identity_surql⟩",
+        None, "tenant",
+    ).await.expect("construct pre-upgrade schema fixture");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let original = json!({
+        "episode_id": "episode:preupgrade", "source_type": "document", "source_id": "old",
+        "content": "original legacy source", "t_ref": "2026-01-01T00:00:00Z",
+        "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+    });
+    store
+        .create("episode:preupgrade", original)
+        .await
+        .expect("write old format");
+    db.apply_migrations("tenant")
+        .await
+        .expect("upgrade old store");
+    db.apply_migrations("tenant")
+        .await
+        .expect("repeat upgrade safely");
+    let source = db
+        .select_one("episode:preupgrade", "tenant")
+        .await
+        .expect("read")
+        .expect("preserved source");
+    assert_eq!(source["content"], "original legacy source");
+    assert_eq!(source["known_revision"], 1);
+    let mappings = db
+        .query("SELECT * FROM agent_source_identity", None, "tenant")
+        .await
+        .expect("read mapping");
+    assert_eq!(mappings, json!([]));
+}
+
+#[tokio::test]
+async fn source_payload_rejects_untrusted_sql_field_names_before_write() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let result = store.create_agent_observation("episode:bad-field", "src_bad_field", json!({
+        "episode_id": "episode:bad-field", "source_type": "observation", "source_id": "x",
+        "content": "original", "t_ref": "2026-01-01T00:00:00Z", "t_ingested": "2026-01-01T00:00:00Z",
+        "policy_tags": [], "invalid-field": "not an identifier"
+    })).await;
+    assert!(matches!(
+        result,
+        Err(memory_mcp::error::MemoryError::Validation(_))
+    ));
+    assert!(
+        db.select_one("episode:bad-field", "tenant")
+            .await
+            .expect("read")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn equal_public_ids_are_isolated_by_surreal_namespaces() {
+    use surrealdb::engine::local::Mem;
+    let root = surrealdb::Surreal::new::<Mem>(())
+        .await
+        .expect("open shared database engine");
+    let a = root.clone();
+    a.use_ns("tenant_a").use_db("memory").await.expect("bind a");
+    let b = root.clone();
+    b.use_ns("tenant_b").use_db("memory").await.expect("bind b");
+    let a = Arc::new(SurrealDbClient::from_prebound_mem(a, "tenant_a", "warn"));
+    let b = Arc::new(SurrealDbClient::from_prebound_mem(b, "tenant_b", "warn"));
+    a.apply_migrations("tenant_a").await.expect("migrate a");
+    b.apply_migrations("tenant_b").await.expect("migrate b");
+    let episode = |content: &str| {
+        json!({
+            "episode_id": "episode:same", "source_type": "observation", "source_id": "same",
+            "content": content, "t_ref": "2026-01-01T00:00:00Z",
+            "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+        })
+    };
+    let store_a = EpisodeStoreClient::new(a.clone(), "tenant_a");
+    let store_b = EpisodeStoreClient::new(b.clone(), "tenant_b");
+    store_a
+        .create_agent_observation("episode:same", "src_same", episode("tenant A"))
+        .await
+        .expect("write a");
+    store_b
+        .create_agent_observation("episode:same", "src_same", episode("tenant B"))
+        .await
+        .expect("write b");
+    let row_a = a
+        .select_one("episode:same", "tenant_a")
+        .await
+        .expect("read a")
+        .expect("source a");
+    let row_b = b
+        .select_one("episode:same", "tenant_b")
+        .await
+        .expect("read b")
+        .expect("source b");
+    assert_eq!(row_a["content"], "tenant A");
+    assert_eq!(row_b["content"], "tenant B");
+    assert!(a.select_one("episode:same", "tenant_b").await.is_err());
+}
+
+#[tokio::test]
+async fn upgrading_unknown_legacy_revision_does_not_invent_history() {
+    let db = database().await;
+    db.query("REMOVE TABLE agent_source_identity; DELETE script_migration:⟨058_agent_source_identity_surql⟩", None, "tenant")
+        .await.expect("construct pre-upgrade schema fixture");
+    db.query("CREATE episode:legacy_unknown SET episode_id = 'episode:legacy_unknown', source_type = 'document', source_id = 'legacy', content = 'unknown history', t_ref = type::datetime('2026-01-01T00:00:00Z'), t_ingested = type::datetime('2026-01-01T00:00:00Z'), policy_tags = []", None, "tenant")
+        .await.expect("create legacy fixture");
+    db.apply_migrations("tenant").await.expect("upgrade");
+    let source = db
+        .select_one("episode:legacy_unknown", "tenant")
+        .await
+        .expect("read")
+        .expect("source");
+    assert!(
+        source
+            .get("known_revision")
+            .is_none_or(serde_json::Value::is_null)
+    );
+    assert_eq!(source["content"], "unknown history");
+}
