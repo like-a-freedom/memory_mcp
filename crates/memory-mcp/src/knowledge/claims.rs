@@ -568,10 +568,16 @@ impl SurrealClaimStore {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
+        // A scheduled successor may already be known. Exclude its relation before
+        // LIMIT until the change takes effect. An absent counterpart alone is
+        // insufficient evidence of a future change (it might be restricted).
         let sql = format!(
             "SELECT * FROM claim_relation \
              WHERE (left_claim_id IN $claim_ids OR right_claim_id IN $claim_ids) \
              AND ({transaction_visibility}) \
+             AND (outcome != 'supersession' OR successor_claim_id IS NONE \
+                  OR array::len((SELECT VALUE claim_id FROM type::record('claim', string::slice($parent.successor_claim_id, 6)) \
+                       WHERE claim_id = $parent.successor_claim_id AND valid_from > type::datetime($cutoff))) = 0) \
              ORDER BY claim_relation_id ASC LIMIT $limit"
         );
         let result = self

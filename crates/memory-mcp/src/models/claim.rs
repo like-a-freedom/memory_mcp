@@ -645,9 +645,9 @@ pub struct Claim {
 pub enum ClaimRelationOutcome {
     /// The claim is a duplicate of another (same proposition, compatible validity).
     Duplicate,
-    /// The right claim supersedes the left.
+    /// The designated successor supersedes the predecessor.
     Supersession,
-    /// The right claim was explicitly stated as a correction of the left.
+    /// The designated successor corrects the predecessor.
     Correction,
     /// The claims contradict each other.
     Contradiction,
@@ -873,9 +873,7 @@ pub fn build_claim(input: ClaimBuildInput<'_>) -> Result<Claim, MemoryError> {
         observed_at: draft.observed_at,
         // When the source did not carry an explicit validity start, the claim
         // is valid from the moment it was observed (the fact's `t_valid`).
-        // This keeps two contradictory values observed at the same instant
-        // from landing in the Unknown branch of `validity_relation`, which
-        // would silently drop the contradiction.
+        // This keeps simultaneous conflicting observations comparable.
         valid_from: draft.valid_from.or(Some(draft.observed_at)),
         valid_to: draft.valid_to,
         validity_source: draft.validity_source,

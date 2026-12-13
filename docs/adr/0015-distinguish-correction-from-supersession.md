@@ -22,3 +22,25 @@ Accepted
 - As-of audit can distinguish what was believed before correction from what was true before a real-world change.
 - Targeted corrections do not erase unrelated claims derived from the same fact.
 - The reconciliation corpus must contain correction, supersession, contradiction, and ambiguous near-miss examples.
+
+## Implementation clarification, stage 07.2
+
+The automatic lineage path in Knowledge evaluates a pair independently of
+worker order. Canonical left and right IDs identify the pair. Only a single
+affirmative change marker identifies a replacement. Different qualifiers
+outside that marker, competing markers, or a missing lineage cannot authorize
+a directed change. In particular, a negative correction marker is insufficient.
+Use the same interval for a correction. For a transition the new start must be
+later and the earlier interval must reach it. Adjacent half-open intervals
+do not establish a contradiction. Keep overlapping, incompatible evidence
+contested in the absence of a justified winner.
+
+A known scheduled transition must not demote evidence before its effective
+instant. Filter future transitions before limiting the relation page, using
+the successor's [record ID](https://surrealdb.com/docs/reference/query-language/functions/database-functions/type)
+in a [correlated selection](https://surrealdb.com/docs/reference/query-language/statements/select).
+A missing or inaccessible successor alone cannot prove a future date.
+The server records the new pair policy as `builtin/v2`. This does not rewrite
+persisted v1 decisions. Reconcile historical results during isolated migration
+rehearsal before relying on them. A public target reference still needs its own
+authorization and atomic acceptance checks.

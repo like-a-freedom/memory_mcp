@@ -61,9 +61,7 @@ async fn exposes_supersession_on_the_predecessor_item() {
     let tm = common::TestMemory::new(false).await;
     let service = common::exposing_claims(tm.service).expect("evidence is a valid stage");
 
-    // Same lineage, distinct source ids: ADR-0008's source gate refuses
-    // automatic supersession inside one source lineage, and refuses it across
-    // lineages too. Both conditions are pinned here rather than assumed.
+    // ADR-0008 requires distinct facts in the same source lineage.
     common::ingest_lineage_episode(
         &service,
         &tm.db_client,
@@ -156,6 +154,7 @@ async fn exposes_supersession_on_the_predecessor_item() {
         })
     });
     let predecessor = predecessor.expect("the losing item names its replacement");
+    assert_eq!(predecessor.source_episode, "episode:sup-1");
     let target = predecessor
         .reconciliation
         .as_ref()
@@ -165,8 +164,10 @@ async fn exposes_supersession_on_the_predecessor_item() {
         .find_map(|relation| relation.superseded_by_fact_id.clone())
         .unwrap();
     assert!(
-        items.iter().any(|item| item.fact_id == target),
-        "the named successor must itself be in the pack, otherwise the pointer is dangling"
+        items
+            .iter()
+            .any(|item| item.fact_id == target && item.source_episode == "episode:sup-2"),
+        "the later observation must be the successor regardless of worker order"
     );
     assert_ne!(
         predecessor.fact_id, target,
@@ -285,13 +286,58 @@ async fn historical_context_projects_only_relations_visible_at_its_revision() {
             && item.evidence_status == Some(memory_mcp::models::SnapshotEvidenceStatus::Current)
     }));
 
+    // Keep knowledge fixed. The scheduled change only takes effect on June 2.
+    let effective = Utc.with_ymd_and_hms(2026, 6, 2, 10, 0, 0).unwrap();
+    let scheduled = AssembleContextCapability::assemble_context_temporal_from_service(
+        &service,
+        request("ARR"),
+        memory_mcp::models::TemporalContextQuery {
+            valid_at: Some(effective - chrono::Duration::seconds(1)),
+            ..temporal(relation_revision)
+        },
+    )
+    .await
+    .expect("scheduled change");
+    let original = scheduled
+        .items
+        .iter()
+        .find(|item| item.source_episode == "episode:temporal-sup-1")
+        .expect("original before transition");
+    assert_eq!(
+        original.evidence_status,
+        Some(memory_mcp::models::SnapshotEvidenceStatus::Current)
+    );
+    assert!(
+        original
+            .reconciliation
+            .as_ref()
+            .is_none_or(|meta| meta.relations.is_empty())
+    );
+    assert!(
+        scheduled
+            .items
+            .iter()
+            .all(|item| item.source_episode != "episode:temporal-sup-2")
+    );
+
     let after = AssembleContextCapability::assemble_context_temporal_from_service(
         &service,
         request("ARR"),
-        temporal(relation_revision),
+        memory_mcp::models::TemporalContextQuery {
+            valid_at: Some(effective),
+            ..temporal(relation_revision)
+        },
     )
     .await
-    .expect("post-relation historical context");
+    .expect("at the transition boundary");
+    assert!(
+        after
+            .items
+            .iter()
+            .any(|item| item.source_episode == "episode:temporal-sup-2"
+                && item.evidence_status
+                    == Some(memory_mcp::models::SnapshotEvidenceStatus::Current))
+    );
     assert!(after.items.iter().any(|item| {
         item.reconciliation.as_ref().is_some_and(|metadata| {
             metadata.relations.iter().any(|relation| {

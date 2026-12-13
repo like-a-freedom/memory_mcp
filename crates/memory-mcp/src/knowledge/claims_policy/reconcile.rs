@@ -164,74 +164,14 @@ fn same_proposition(left: &Claim, right: &Claim) -> bool {
     left.value == right.value && left.qualifier_hash == right.qualifier_hash
 }
 
-/// Relationship between validity intervals.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ValidityRelation {
-    /// Both have the same valid_from and valid_to.
-    Identical,
-    /// Left is strictly contained within right.
-    LeftContained,
-    /// Right is strictly contained within left.
-    RightContained,
-    /// Intervals overlap but neither contains the other.
-    Overlapping,
-    /// Intervals are disjoint.
-    Disjoint,
-}
-
-fn validity_relation(left: &Claim, right: &Claim) -> ValidityRelation {
-    // Claims with `valid_from=None` fall back to `observed_at` (the fact's
-    // `t_valid`). Without this fallback, two contradictory values observed
-    // at the same instant would land in `Unknown` and never reach the
-    // contradiction gate. `valid_to=None` means open-ended `[start, ∞)`.
-    let lf = left.valid_from.unwrap_or(left.observed_at);
-    let rf = right.valid_from.unwrap_or(right.observed_at);
-    let lt = left.valid_to;
-    let rt = right.valid_to;
-
-    match (lt, rt) {
-        (Some(lt), Some(rt)) => {
-            if lf == rf && lt == rt {
-                ValidityRelation::Identical
-            } else if lf >= rf && lt <= rt {
-                ValidityRelation::LeftContained
-            } else if rf >= lf && rt <= lt {
-                ValidityRelation::RightContained
-            } else if lf <= rt && rf <= lt {
-                ValidityRelation::Overlapping
-            } else {
-                ValidityRelation::Disjoint
-            }
-        }
-        // Left bounded, right open-ended: overlap iff left ends at or after right starts.
-        (Some(lt), None) => {
-            if lt < rf {
-                ValidityRelation::Disjoint
-            } else if lf == rf {
-                ValidityRelation::Identical
-            } else {
-                ValidityRelation::Overlapping
-            }
-        }
-        // Right bounded, left open-ended: overlap iff right ends at or after left starts.
-        (None, Some(rt)) => {
-            if rt < lf {
-                ValidityRelation::Disjoint
-            } else if lf == rf {
-                ValidityRelation::Identical
-            } else {
-                ValidityRelation::Overlapping
-            }
-        }
-        // Both open-ended: always overlap from max(start) onward.
-        (None, None) => {
-            if lf == rf {
-                ValidityRelation::Identical
-            } else {
-                ValidityRelation::Overlapping
-            }
-        }
-    }
+/// Half-open intervals. Observation time can establish a possible conflict,
+/// but cannot on its own authorize a rewrite of an earlier interval.
+fn overlaps(left: &Claim, right: &Claim) -> bool {
+    left.valid_to
+        .is_none_or(|end| right.valid_from.unwrap_or(right.observed_at) < end)
+        && right
+            .valid_to
+            .is_none_or(|end| left.valid_from.unwrap_or(left.observed_at) < end)
 }
 
 fn source_gate(left: &Claim, right: &Claim) -> bool {
@@ -240,23 +180,66 @@ fn source_gate(left: &Claim, right: &Claim) -> bool {
     // available gate is a matching, present lineage identifier on both sides.
     left.source_fact_id != right.source_fact_id
         && match (&left.source_lineage, &right.source_lineage) {
-            (Some(l), Some(r)) => l == r,
+            (Some(l), Some(r)) => !l.trim().is_empty() && l == r,
             _ => false,
         }
 }
 
-fn correction_evidence(left: &Claim, right: &Claim) -> bool {
-    left.qualifiers.contains_key("correction")
-        || right.qualifiers.contains_key("correction")
-        || left.qualifiers.contains_key("replaces")
-        || right.qualifiers.contains_key("replaces")
-}
-
-fn transition_evidence(left: &Claim, right: &Claim) -> bool {
-    left.qualifiers.contains_key("transition")
-        || right.qualifiers.contains_key("transition")
-        || left.qualifiers.contains_key("supersedes")
-        || right.qualifiers.contains_key("supersedes")
+/// Evidence belongs to the replacement, independent of which claim the worker
+/// visited first. Two competing markers cannot establish a direction.
+fn directed_change(input: &ReconciliationInput<'_>) -> Option<PersistedRelationDraft> {
+    let (left, right) = (input.left, input.right);
+    if !source_gate(left, right) || left.value == right.value {
+        return None;
+    }
+    let marker = |key: &str| matches!(key, "correction" | "replaces" | "transition" | "supersedes");
+    let mut changes = [(left, right), (right, left)]
+        .into_iter()
+        .flat_map(|(new, old)| {
+            new.qualifiers
+                .iter()
+                .filter(|(key, _)| marker(key))
+                .map(move |(key, value)| (new, old, key.as_str(), value.as_str()))
+        });
+    let (new, old, key, value) = changes.next()?;
+    if changes.next().is_some()
+        || !new
+            .qualifiers
+            .iter()
+            .filter(|(k, _)| !marker(k))
+            .eq(old.qualifiers.iter())
+    {
+        return None;
+    }
+    let (start, next) = (old.valid_from?, new.valid_from?);
+    if old.valid_to.is_some_and(|end| end <= start) || new.valid_to.is_some_and(|end| end <= next) {
+        return None;
+    }
+    let (outcome, reason, description) = match (key, value) {
+        ("correction" | "replaces", "true" | "corrected" | "correction" | "replaces")
+            if start == next && old.valid_to == new.valid_to =>
+        {
+            (
+                ClaimRelationOutcome::Correction,
+                ReconciliationReasonCode::Correction,
+                "Explicit correction within the same validity interval",
+            )
+        }
+        ("transition" | "supersedes", "true" | "transition" | "supersedes")
+            if next > start && old.valid_to.is_none_or(|end| next <= end) =>
+        {
+            (
+                ClaimRelationOutcome::Supersession,
+                ReconciliationReasonCode::Supersession,
+                "Explicit transition to a later validity interval",
+            )
+        }
+        _ => return None,
+    };
+    let mut draft = build_relation_draft(left, right, outcome, reason, description, input);
+    draft.predecessor_claim_id = Some(old.claim_id.clone());
+    draft.successor_claim_id = Some(new.claim_id.clone());
+    Some(draft)
 }
 
 // ─── Main Reconciliation Entry Point ─────────────────────────────────────────
@@ -289,32 +272,7 @@ pub(crate) fn reconcile(input: &ReconciliationInput<'_>) -> ReconciliationDecisi
         return ReconciliationDecision::Persist(Box::new(draft));
     }
 
-    // Gate 4: Correction evidence (before contradiction check)
-    if correction_evidence(left, right) && source_gate(left, right) {
-        let (pred, succ) = if left.qualifiers.contains_key("replaces") {
-            (Some(left.claim_id.clone()), Some(right.claim_id.clone()))
-        } else {
-            (Some(right.claim_id.clone()), Some(left.claim_id.clone()))
-        };
-        let draft = PersistedRelationDraft {
-            left_claim_id: canonically_order_ids(&left.claim_id, &right.claim_id).0,
-            right_claim_id: canonically_order_ids(&left.claim_id, &right.claim_id).1,
-            outcome: ClaimRelationOutcome::Correction,
-            predecessor_claim_id: pred,
-            successor_claim_id: succ,
-            reason_code: ReconciliationReasonCode::Correction,
-            evidence: ClaimRelationEvidence {
-                reason_code: "correction".to_string(),
-                description: Some("Explicit correction evidence with source gate".to_string()),
-            },
-            evaluator_version: input.evaluator_version.as_str().to_string(),
-            context_fingerprint: input.context_fingerprint.clone(),
-            evaluated_at: input.evaluated_at,
-        };
-        return ReconciliationDecision::Persist(Box::new(draft));
-    }
-
-    // Gate 5: Set-valued coexistence (no exclusivity)
+    // Gate 4: Set-valued coexistence (no exclusivity)
     // Uses the schema policy cardinality (from ClaimSchema::policy) rather
     // than the raw claim draft cardinality, so the policy layer can
     // override single-valued → set-valued for specific comparison keys.
@@ -325,51 +283,20 @@ pub(crate) fn reconcile(input: &ReconciliationInput<'_>) -> ReconciliationDecisi
         return ReconciliationDecision::Coexist;
     }
 
-    // Gate 6: Transition evidence + source gate → supersession
-    // (checked before contradiction because transition supersedes exclusivity)
-    if transition_evidence(left, right) && source_gate(left, right) {
-        let (pred, succ) = if left.qualifiers.contains_key("supersedes") {
-            (Some(left.claim_id.clone()), Some(right.claim_id.clone()))
-        } else {
-            (Some(right.claim_id.clone()), Some(left.claim_id.clone()))
-        };
-        let draft = PersistedRelationDraft {
-            left_claim_id: canonically_order_ids(&left.claim_id, &right.claim_id).0,
-            right_claim_id: canonically_order_ids(&left.claim_id, &right.claim_id).1,
-            outcome: ClaimRelationOutcome::Supersession,
-            predecessor_claim_id: pred,
-            successor_claim_id: succ,
-            reason_code: ReconciliationReasonCode::Supersession,
-            evidence: ClaimRelationEvidence {
-                reason_code: "supersession".to_string(),
-                description: Some("Explicit transition evidence with source gate".to_string()),
-            },
-            evaluator_version: input.evaluator_version.as_str().to_string(),
-            context_fingerprint: input.context_fingerprint.clone(),
-            evaluated_at: input.evaluated_at,
-        };
-        return ReconciliationDecision::Persist(Box::new(draft));
+    if let Some(change) = directed_change(input) {
+        return ReconciliationDecision::Persist(Box::new(change));
     }
-
-    // Gate 7: Mutually exclusive values + overlapping validity → contradiction
-    let vr = validity_relation(left, right);
-    match vr {
-        ValidityRelation::Identical
-        | ValidityRelation::LeftContained
-        | ValidityRelation::RightContained
-        | ValidityRelation::Overlapping => {
-            let draft = build_relation_draft(
-                left,
-                right,
-                ClaimRelationOutcome::Contradiction,
-                ReconciliationReasonCode::Contradiction,
-                "Mutually exclusive values with overlapping validity",
-                input,
-            );
-            ReconciliationDecision::Persist(Box::new(draft))
-        }
-        ValidityRelation::Disjoint => ReconciliationDecision::Coexist,
+    if !overlaps(left, right) {
+        return ReconciliationDecision::Coexist;
     }
+    ReconciliationDecision::Persist(Box::new(build_relation_draft(
+        left,
+        right,
+        ClaimRelationOutcome::Contradiction,
+        ReconciliationReasonCode::Contradiction,
+        "Mutually exclusive values with overlapping validity",
+        input,
+    )))
 }
 
 fn canonically_order_ids(a: &ClaimId, b: &ClaimId) -> (ClaimId, ClaimId) {
@@ -776,41 +703,92 @@ mod tests {
         }
     }
 
+    fn budget(id: &str, amount: i64, day: i64, evidence: &[(&str, &str)]) -> Claim {
+        let start = chrono::DateTime::UNIX_EPOCH + chrono::Duration::days(day);
+        with_lineage(
+            make_claim_with_fact(
+                id,
+                ClaimValue::Integer(amount),
+                "personal",
+                None,
+                evidence
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+                Some(start),
+                None,
+                &format!("fact:{id}"),
+            ),
+            Some("lineage:budget"),
+        )
+    }
+
+    #[test]
+    fn boundary_adjacent_intervals_are_not_contradictory() {
+        let mut old = budget("old", 20, 0, &[]);
+        let new = budget("new", 30, 1, &[]);
+        old.valid_to = new.valid_from;
+        std::assert_matches!(
+            reconcile(&default_input(&old, &new)),
+            ReconciliationDecision::Coexist
+        );
+    }
+
+    #[test]
+    fn boundary_correction_targets_the_original_even_when_compared_first() {
+        let old = budget("old", 20, 0, &[]);
+        let corrected = budget("corrected", 30, 0, &[("correction", "true")]);
+        let ReconciliationDecision::Persist(draft) = reconcile(&default_input(&old, &corrected))
+        else {
+            panic!("expected a correction")
+        };
+        assert_eq!(draft.outcome, ClaimRelationOutcome::Correction);
+        assert_eq!(draft.predecessor_claim_id, Some(old.claim_id));
+        assert_eq!(draft.successor_claim_id, Some(corrected.claim_id));
+    }
+
+    fn assert_contested(left: &Claim, right: &Claim) {
+        let ReconciliationDecision::Persist(draft) = reconcile(&default_input(left, right)) else {
+            panic!("expected persisted disagreement");
+        };
+        assert_eq!(draft.outcome, ClaimRelationOutcome::Contradiction);
+        assert_eq!(draft.reason_code, ReconciliationReasonCode::Contradiction);
+        assert_eq!(draft.predecessor_claim_id, None);
+        assert_eq!(draft.successor_claim_id, None);
+    }
+
+    #[test]
+    fn boundary_negative_correction_marker_is_not_authority() {
+        let old = budget("old", 20, 0, &[]);
+        let new = budget("new", 30, 0, &[("correction", "false")]);
+        assert_contested(&old, &new);
+    }
+
+    #[test]
+    fn boundary_different_validity_cannot_correct_the_entire_prior_interval() {
+        let old = budget("old", 20, 0, &[]);
+        let new = budget("new", 30, 1, &[("correction", "true")]);
+        assert_contested(&old, &new);
+    }
+
+    #[test]
+    fn boundary_competing_corrections_have_no_winner() {
+        let a = budget("a", 20, 0, &[("correction", "true")]);
+        let b = budget("b", 30, 0, &[("correction", "true")]);
+        assert_contested(&a, &b);
+    }
+
     #[test]
     fn correction_with_source_gate() {
-        let mut quals_left = BTreeMap::new();
-        quals_left.insert("correction".to_string(), "true".to_string());
-        let left = with_lineage(
-            make_claim_with_fact(
-                "a",
-                ClaimValue::Boolean(false),
-                "personal",
-                None,
-                quals_left,
-                None,
-                None,
-                "fact:old",
-            ),
-            Some("lineage:shared"),
-        );
-        let right = with_lineage(
-            make_claim_with_fact(
-                "b",
-                ClaimValue::Boolean(true),
-                "personal",
-                None,
-                BTreeMap::new(),
-                None,
-                None,
-                "fact:new",
-            ),
-            Some("lineage:shared"),
-        );
+        let left = budget("new", 30, 0, &[("correction", "true")]);
+        let right = budget("old", 20, 0, &[]);
         let input = default_input(&left, &right);
         match reconcile(&input) {
             ReconciliationDecision::Persist(draft) => {
                 assert_eq!(draft.outcome, ClaimRelationOutcome::Correction);
                 assert_eq!(draft.reason_code, ReconciliationReasonCode::Correction);
+                assert_eq!(draft.predecessor_claim_id, Some(right.claim_id));
+                assert_eq!(draft.successor_claim_id, Some(left.claim_id));
             }
             other => panic!("expected Persist(Correction), got {:?}", other),
         }
@@ -818,106 +796,32 @@ mod tests {
 
     #[test]
     fn correction_requires_matching_source_lineage() {
-        let mut quals_left = BTreeMap::new();
-        quals_left.insert("correction".to_string(), "true".to_string());
-        let left = with_lineage(
-            make_claim_with_fact(
-                "a",
-                ClaimValue::Boolean(false),
-                "personal",
-                None,
-                quals_left,
-                None,
-                None,
-                "fact:old",
-            ),
-            Some("lineage:a"),
+        let old = budget("old", 20, 0, &[]);
+        let new = with_lineage(
+            budget("new", 30, 0, &[("correction", "true")]),
+            Some("lineage:other"),
         );
-        let right = with_lineage(
-            make_claim_with_fact(
-                "b",
-                ClaimValue::Boolean(true),
-                "personal",
-                None,
-                BTreeMap::new(),
-                None,
-                None,
-                "fact:new",
-            ),
-            Some("lineage:b"),
-        );
-        let input = default_input(&left, &right);
-        assert!(
-            !matches!(reconcile(&input), ReconciliationDecision::Persist(ref d) if d.reason_code == ReconciliationReasonCode::Correction)
-        );
+        assert_contested(&old, &new);
     }
 
     #[test]
     fn correction_requires_present_source_lineage() {
-        let mut quals_left = BTreeMap::new();
-        quals_left.insert("correction".to_string(), "true".to_string());
-        // Both lineages absent → no automatic correction (ADR-0008).
-        let left = make_claim_with_fact(
-            "a",
-            ClaimValue::Boolean(false),
-            "personal",
-            None,
-            quals_left,
-            None,
-            None,
-            "fact:old",
-        );
-        let right = make_claim_with_fact(
-            "b",
-            ClaimValue::Boolean(true),
-            "personal",
-            None,
-            BTreeMap::new(),
-            None,
-            None,
-            "fact:new",
-        );
-        let input = default_input(&left, &right);
-        assert!(
-            !matches!(reconcile(&input), ReconciliationDecision::Persist(ref d) if d.reason_code == ReconciliationReasonCode::Correction)
-        );
+        let old = with_lineage(budget("old", 20, 0, &[]), None);
+        let new = with_lineage(budget("new", 30, 0, &[("correction", "true")]), None);
+        assert_contested(&old, &new);
     }
 
     #[test]
     fn supersession_with_transition_and_source_gate() {
-        let mut quals_left = BTreeMap::new();
-        quals_left.insert("transition".to_string(), "phase2".to_string());
-        let left = with_lineage(
-            make_claim_with_fact(
-                "a",
-                ClaimValue::Text(NormalizedText::new("old value")),
-                "personal",
-                None,
-                quals_left,
-                None,
-                None,
-                "fact:old",
-            ),
-            Some("lineage:shared"),
-        );
-        let right = with_lineage(
-            make_claim_with_fact(
-                "b",
-                ClaimValue::Text(NormalizedText::new("new value")),
-                "personal",
-                None,
-                BTreeMap::new(),
-                None,
-                None,
-                "fact:new",
-            ),
-            Some("lineage:shared"),
-        );
+        let left = budget("old", 20, 0, &[]);
+        let right = budget("new", 30, 1, &[("transition", "supersedes")]);
         let input = default_input(&left, &right);
         match reconcile(&input) {
             ReconciliationDecision::Persist(draft) => {
                 assert_eq!(draft.outcome, ClaimRelationOutcome::Supersession);
                 assert_eq!(draft.reason_code, ReconciliationReasonCode::Supersession);
+                assert_eq!(draft.predecessor_claim_id, Some(left.claim_id));
+                assert_eq!(draft.successor_claim_id, Some(right.claim_id));
             }
             other => panic!("expected Persist(Supersession), got {:?}", other),
         }
@@ -925,34 +829,10 @@ mod tests {
 
     #[test]
     fn supersession_requires_different_sources() {
-        // Same source fact → no supersession (source gate fails)
-        let mut quals = BTreeMap::new();
-        quals.insert("transition".to_string(), "v2".to_string());
-        let left = make_claim_with_fact(
-            "a",
-            ClaimValue::Text(NormalizedText::new("v1")),
-            "personal",
-            None,
-            quals.clone(),
-            None,
-            None,
-            "fact:same",
-        );
-        let right = make_claim_with_fact(
-            "b",
-            ClaimValue::Text(NormalizedText::new("v2")),
-            "personal",
-            None,
-            quals,
-            None,
-            None,
-            "fact:same",
-        );
-        let input = default_input(&left, &right);
-        // Without source gate, should fall through to contradiction or temporal ambiguity
-        assert!(
-            !matches!(reconcile(&input), ReconciliationDecision::Persist(ref d) if d.reason_code == ReconciliationReasonCode::Supersession)
-        );
+        let old = budget("old", 20, 0, &[]);
+        let mut new = budget("new", 30, 1, &[("transition", "supersedes")]);
+        new.source_fact_id = old.source_fact_id.clone();
+        assert_contested(&old, &new);
     }
 
     #[test]
@@ -987,38 +867,10 @@ mod tests {
 
     #[test]
     fn no_correction_without_source_gate() {
-        // Same source_fact_id → source_gate fails → no correction.
-        // Mutually exclusive values with overlapping validity → contradiction,
-        // not correction (correction requires the source gate).
-        let t = chrono::Utc::now();
-        let mut quals = BTreeMap::new();
-        quals.insert("correction".to_string(), "true".to_string());
-        let left = make_claim(
-            "a",
-            ClaimValue::Boolean(false),
-            "personal",
-            None,
-            quals.clone(),
-            Some(t),
-            None,
-        );
-        let right = make_claim(
-            "b",
-            ClaimValue::Boolean(true),
-            "personal",
-            None,
-            quals,
-            Some(t),
-            None,
-        );
-        let input = default_input(&left, &right);
-        match reconcile(&input) {
-            ReconciliationDecision::Persist(draft) => {
-                assert_eq!(draft.outcome, ClaimRelationOutcome::Contradiction);
-                assert_eq!(draft.reason_code, ReconciliationReasonCode::Contradiction);
-            }
-            other => panic!("expected Persist(Contradiction), got {:?}", other),
-        }
+        let old = budget("old", 20, 0, &[]);
+        let mut new = budget("new", 30, 0, &[("correction", "true")]);
+        new.source_fact_id = old.source_fact_id.clone();
+        assert_contested(&old, &new);
     }
 
     #[test]
