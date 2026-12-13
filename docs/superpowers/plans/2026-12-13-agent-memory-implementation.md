@@ -511,7 +511,7 @@ authorization must be implemented before it is exposed.
 
 ### 12. Enforce rights and namespace binding
 
-**Partial progress:** OIDC scope routing recognizes the candidate `recall`, `remember` and
+**Isolated verification:** OIDC scope routing recognizes the candidate `recall`, `remember` and
 `retract` names, protected-resource metadata advertises the same scope constants, and OAuth
 rejects unknown operations. Initialization and tool listing accept any explicitly granted memory
 scope without granting read access. API-key grants are now persisted, read afresh on cache hits,
@@ -525,7 +525,8 @@ a different account remains independent. Migration 063 and agent_authority now v
 withdrawal policy, transactional revocation, downgrade conflicts and competing key issuance.
 The issuing transaction rechecks the current tenant plan and account state.
 Existing `invalidate` and app decay/archive actions require retract. OIDC account requests can select read and/or write. Omission
-preserves the read/write default; explicit owner-authorized retract issuance remains pending. Candidate remember task reauthorization, cancellation recovery and retention are
+preserves the read/write default. Candidate withdrawal requires a recent owner session
+and explicit account policy. Candidate remember task reauthorization, cancellation recovery and retention are
 verified in isolated tests. The 12.1 credential matrix passed. Action-path checks passed in 12.6.
 
 - [x] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
@@ -533,7 +534,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   tool execution. Attempt direct call, task submission/result/cancel, alias injection, foreign
   references and retry after revocation. Include HTTP runtime eviction and identical IDs in distinct
   namespaces.
-- [ ] Fix S/http/middleware/auth.rs and S/http/oauth.rs together. Existing OIDC routing defaults
+- [x] Fix S/http/middleware/auth.rs and S/http/oauth.rs together. Existing OIDC routing defaults
   other tools to write. Explicitly map recall, remember and retract to memory:read, memory:write and
   memory:retract respectively. Derive discovery metadata and denial challenges from the same
   operation mapping. Reject unknown operations. Test task reads and cancellation by owner and
@@ -562,8 +563,8 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), and
   stores the provider time in normal and invitation sessions. Migration `061` makes existing
   unverified sessions stale without deleting them. Verify the upgraded production-equivalent
-  registry and a real supported provider during the cutover rehearsal; account policy and issuance
-  remain separate unfinished work.
+  registry and a real supported provider during the cutover rehearsal. Repeat with the deployed
+  issuer before production rollout.
 - [x] In S/http/{principal,runtime/pool,runtime/storage}.rs and composition roots derive the binding
   only from trusted state. Check task and resource ownership at use time. Test two HTTP tenants and
   two local processes using different namespaces on the same permitted engine as well as separate

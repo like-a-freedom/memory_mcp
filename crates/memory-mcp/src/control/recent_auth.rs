@@ -12,7 +12,7 @@ use super::error::ApiError;
 use super::session::ControlPlaneSession;
 
 /// Default max age for recent auth: 10 minutes.
-pub const DEFAULT_REAUTH_MAX_AGE: Duration = Duration::from_mins(10);
+pub use crate::identity::api::RECENT_AUTH_MAX_AGE as DEFAULT_REAUTH_MAX_AGE;
 
 /// Require that the session was authenticated within `max_age`.
 /// Returns `Err(ReauthRequired)` if the session is stale.

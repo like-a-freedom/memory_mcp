@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 42 of 61 plan checkboxes complete, 19 of 61 remain open
-(31.1%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 43 of 61 plan checkboxes complete, 18 of 61 remain open
+(29.5%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -27,11 +27,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
 | 15 | Complete on isolated fixtures | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. Production backup rehearsal remains in 16. |
-| 12 | 12.1 and 12.3–6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.4 verified on Keycloak and upgraded standalone registry. Owner issuance remains in 12.2. |
+| 12 | Complete on isolated fixtures | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.4 verified on Keycloak and upgraded standalone registry. Owner issuance verified end to end on that registry. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
-| 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
+| 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 12.2 complete in isolation. keycloak_recent_auth first returned 403 for a stale session and then 403 for an authorized owner. After recent-auth enforcement and scoped candidate issuance it verified missing policy 403, old session 401, explicit owner request 201, remember 403 and a structured retract response. Restarting before provisioning exposed another independent defect. Clock restoration ran ready-only 045 ahead of 041, creating a schemaless tenant_task and preventing FLEXIBLE fields. Using the existing maintenance binding without DDL restored the original restart scenario. The named clock restore and invalid_grants cases and scoped Clippy passed. No issuer or grant changes in production.
 
 - 2026-12-14, 12.5 recovery regression during 12.2. The real provider drill exposed a restart during first provisioning. A dedicated http_crash_recovery fixture remained Migrating at schema 0. After extending first-provisioning admission to this intermediate state it reached Ready at the current schema in one tick. The adjacent NamespaceCreating case passed. Nonzero version checks are unchanged. Focused Clippy passed. SurrealKV emitted a redacted error at fixture teardown in both passing embedded cases. The WebSocket drill checks recovery independently.
 

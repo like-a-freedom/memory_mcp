@@ -1311,6 +1311,67 @@ async fn keycloak_recent_auth() {
     assert_eq!(start_link(&client, &fixture, &old).await, 401);
     let fresh = keycloak_login(&client, &fixture, &issuer).await;
     assert_eq!(start_link(&client, &fixture, &fresh).await, 200);
+    let owner = tokio::time::timeout(Duration::from_secs(20), async {
+        let mut tick = tokio::time::interval(Duration::from_millis(250));
+        loop {
+            tick.tick().await;
+            let info: serde_json::Value = client
+                .get(format!("{}/api/v1/account", fixture.base_url))
+                .header("host", "localhost")
+                .header("cookie", cookie_header(&fresh).1)
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            if info["tenant_status"] == "ready" {
+                break info["account"]["id"].as_str().unwrap().to_owned();
+            }
+        }
+    })
+    .await
+    .expect("owner tenant provisioned");
+    let request = json!({"name":"withdraw","grants":["memory:retract"]});
+    let denied = issue_key(&client, &fixture.base_url, &fresh, request.clone()).await;
+    assert_eq!(denied.status(), 403);
+    control
+        .query(
+            "UPSERT type::record('api_key_authority',$owner)
+            SET revision=(revision ?? 0)+1, allow_retract=true;",
+            Some(json!({"owner":owner})),
+            "control",
+        )
+        .await
+        .unwrap();
+    let stale = issue_key(&client, &fixture.base_url, &old, request.clone()).await;
+    assert_eq!(stale.status(), 401);
+    let response = issue_key(&client, &fixture.base_url, &fresh, request).await;
+    assert_eq!(response.status(), 201);
+    let issued: serde_json::Value = response.json().await.unwrap();
+    let key = issued["secret"].as_str().unwrap();
+    let write = mcp_call(
+        &client,
+        &fixture.base_url,
+        key,
+        "tools/call",
+        json!({"name":"remember","arguments":{"items":[{"content":"refuse"}]}}),
+    )
+    .await;
+    assert_eq!(write["http_status"], 403);
+    let withdraw = mcp_call(
+        &client,
+        &fixture.base_url,
+        key,
+        "tools/call",
+        json!({"name":"retract","arguments":{"ids":["src_absent"],"reason":"retired"}}),
+    )
+    .await;
+    assert_eq!(withdraw["http_status"], 200);
+    assert!(withdraw["payload"]["result"]["structuredContent"].is_object());
+    assert_ne!(withdraw["payload"]["result"]["isError"], true);
 }
 
 async fn keycloak_login(

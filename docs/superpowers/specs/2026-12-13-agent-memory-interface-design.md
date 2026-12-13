@@ -102,7 +102,10 @@ Addressed source reads expose processing status independently of coverage.
 ### Selection and isolation
 
 Apply the [credential upgrade policy](../../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
-Use separate read, write and withdrawal grants. Recheck authorization for
+Use separate read, write and withdrawal grants. Withdrawal key issuance
+requires an explicit request through the owner session, recent authentication
+and an affirmative per-account decision at insertion. A session from before
+migration 061 requires a new login. Recheck authorization for
 tasks, resources, app actions and replay as well as direct tool calls.
 Task access requires both the original actor and the originating grant.
 A write-only key can poll its own write. After

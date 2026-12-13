@@ -201,6 +201,19 @@ pub async fn create_api_key(
         serde_json::from_slice(&bytes).map_err(|_| ApiError::BadRequest)?
     };
 
+    if req
+        .grants
+        .iter()
+        .any(|grant| grant == crate::models::registry::MEMORY_RETRACT_SCOPE)
+    {
+        if !crate::mcp::MemoryMcp::candidate() {
+            return Err(ApiError::Forbidden);
+        }
+        super::recent_auth::require_recent_auth(
+            &session,
+            super::recent_auth::DEFAULT_REAUTH_MAX_AGE,
+        )?;
+    }
     let now = chrono::Utc::now();
     let created = crate::provisioning::api::create_api_key(
         state.api_key_issuance.as_ref(),

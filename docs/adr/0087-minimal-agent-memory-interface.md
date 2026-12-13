@@ -144,8 +144,8 @@ protocol choices remain subject to comparative qualification.
 
 Implementation in progress. The [HTTP principal](../../crates/memory-mcp/src/http/principal.rs)
 carries explicit grants for both OIDC and API keys. [Scope middleware](../../crates/memory-mcp/src/http/middleware/auth.rs)
-checks these grants, including the current `invalidate` tool and destructive app actions. The
-candidate interface and owner-authorized issuance of withdrawal grants remain incomplete. This
+checks these grants, including the current `invalidate` tool and destructive app actions. Only the
+candidate allows owner-authorized issuance of withdrawal grants. This
 decision derives from the product authorization boundary and the
 [issuance workflow](../../crates/memory-mcp/src/provisioning/api.rs).
 
@@ -200,7 +200,7 @@ OIDC browser authentication requests `max_age=600` and requires the signed ID to
 to be present and within that window. The provider's time, not cookie creation time, becomes the
 session's authentication time, including on invitation acceptance. Missing, stale, malformed or
 future claims are refused. This follows [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest).
-The provider must support this contract; deployments need synchronized clocks. The owner-authenticated issuance route remains pending in task 12.
+The provider must support this contract; deployments need synchronized clocks. The [isolated rehearsal](../operations/CREDENTIAL_ROTATION.md#isolated-oidc-rehearsal) exercises Keycloak across the registry upgrade. Repeat it with the deployed issuer before enabling policy.
 
 Control migration `063_api_key_withdrawal_policy` adds optional `allow_retract` to
 the per-account issuance fence. Only explicit true permits a withdrawal key.
@@ -223,9 +223,11 @@ Control migration `060_api_key_grants` must run during a stop-the-world window: 
 server and producer before starting the upgraded control plane. It backfills only active,
 unexpired legacy keys with read and write, and commits a marker in the same transaction so a
 retry cannot grant a later key whose grants are missing. Missing grants fail closed. Existing
-keys no longer authorize `invalidate`; ordinary key issuance does not yet offer the explicit
-withdrawal grant. Do not cut over until its owner-authorization workflow and the remaining task
-and action-path tests in task 12 are implemented and verified.
+keys no longer authorize `invalidate`; ordinary key issuance excludes withdrawal by default.
+The candidate account endpoint derives the owner solely from the authenticated
+session, checks recent authentication on an explicit withdrawal request and
+delegates the policy check to the fenced registry transaction. Local administrator
+issuance cannot grant withdrawal. Deployment remains subject to qualification.
 
 Before executing 060, the registry runner checks [the API key field metadata](https://surrealdb.com/docs/reference/query-language/statements/info)
 under the migration lease. An existing grants field requires the committed marker,

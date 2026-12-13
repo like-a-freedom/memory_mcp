@@ -48,8 +48,12 @@ For the OIDC account endpoint `POST /api/v1/account/api_keys`, send
 `{"name":"reader","grants":["memory:read"]}` for a read-only credential.
 Use `["memory:write"]` for capture only. Omitting `grants` retains both
 permissions. Empty, duplicate, null and unknown grants or misspelled
-fields return HTTP 400. An explicit `memory:retract` request returns
-HTTP 403 until the withdrawal issuance gate below is satisfied.
+fields return HTTP 400. Only the candidate accepts an explicit
+`memory:retract` selection. Use the account endpoint with the owner's
+authenticated session and CSRF token. A stale authentication requires a new
+provider login (401). Missing account permission returns 403. The account
+must be active and its tenant ready. A successful response returns 201 and
+shows the credential once.
 Check the returned key ID in the account inventory before deployment.
 
 ## Withdrawal key policy
@@ -57,7 +61,7 @@ Check the returned key ID in the account inventory before deployment.
 Use the trusted control registry during maintenance. Verify the selected account
 and identity binding first. Bind the exact account identifier as a string and
 the authorized decision as a boolean. Keep withdrawal disabled until the
-owner-authenticated issuance path and provider rehearsal are complete.
+deployed issuer passes the recent-auth rehearsal and release gates are met.
 
 ```surql
 UPSERT type::record('api_key_authority', $account_id)
@@ -98,5 +102,8 @@ MEMORY_MCP_AGENT_CATALOG=candidate cargo gc test -p memory_mcp --locked \
 
 A recent-auth operation must succeed before upgrade, return 401 after 061
 while the old session can still obtain CSRF, then succeed after a new login.
+The drill then requests a withdrawal-only key before and after explicit
+account approval. It checks refusal without policy, refusal for the old
+session, successful issuance for the owner and independent data-plane grants.
 Repeat the [OIDC authentication time](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
 check against the deployment's own issuer before granting withdrawal rights.

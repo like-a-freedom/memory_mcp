@@ -55,7 +55,12 @@ async fn restore_knowledge_clock_with(
     let mut newest: Option<f64> = None;
     for tenant in &tenants {
         let namespace = tenant.namespace_binding.namespace.clone();
-        let lease = match registry.acquire_maintenance_client(tenant).await {
+        // Metrics must not run ready-schema expansions before provisioning.
+        // Defining task fields ahead of 041 creates a schemaless tenant_task.
+        let lease = match registry
+            .acquire_maintenance_namespace(&namespace, &tenant.namespace_binding.database)
+            .await
+        {
             Ok(Some(lease)) => lease,
             Ok(None) => return,
             Err(error) => {
