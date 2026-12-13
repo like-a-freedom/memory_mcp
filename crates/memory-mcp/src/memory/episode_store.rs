@@ -31,6 +31,28 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
     WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
     AND affected_record_ids[0] = $parent.episode_id";
 
+fn observation_candidate(
+    row: &Value,
+    public_id: &str,
+) -> Result<ObservationCandidate, MemoryError> {
+    let episode = row
+        .as_object()
+        .and_then(crate::memory::record_parsing::episode_from_record)
+        .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
+    let text = |key: &str| row[key].as_str().map(str::to_owned);
+    Ok(ObservationCandidate {
+        attribution: super::api::ObservationAttribution {
+            interpretation: text("agent_interpretation"),
+            declared_origin: text("declared_origin"),
+            source_ref: text("external_source_ref"),
+        },
+        recorded_at: recording(row)?,
+        processing: None,
+        source_id: public_id.to_owned(),
+        episode,
+    })
+}
+
 fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, MemoryError> {
     serde_json::from_value(row["recorded_at"].clone())
         .map_err(|_| MemoryError::Storage("invalid observation recording time".into()))
@@ -385,16 +407,7 @@ impl<T: ObservationScope> crate::memory::api::ObservationReader for T {
         else {
             return Ok(None);
         };
-        let episode = record
-            .as_object()
-            .and_then(crate::memory::record_parsing::episode_from_record)
-            .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
-        Ok(Some(ObservationCandidate {
-            recorded_at: recording(&record)?,
-            episode,
-            source_id: public_id.to_owned(),
-            processing: None,
-        }))
+        observation_candidate(&record, public_id).map(Some)
     }
 
     async fn load_processing(
@@ -635,10 +648,6 @@ impl EpisodeStoreClient {
             .ok_or_else(|| MemoryError::Storage("source search returned invalid rows".into()))?;
         let mut results = Vec::with_capacity(rows.len());
         for row in rows {
-            let episode = row
-                .as_object()
-                .and_then(crate::memory::record_parsing::episode_from_record)
-                .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
             let key = row["record_key"]
                 .as_str()
                 .ok_or_else(|| MemoryError::Storage("unsupported episode key".into()))?;
@@ -652,12 +661,7 @@ impl EpisodeStoreClient {
                 .ok_or_else(|| {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
-            results.push(ObservationCandidate {
-                recorded_at: recording(row)?,
-                processing: None,
-                source_id: public_id.to_owned(),
-                episode,
-            });
+            results.push(observation_candidate(row, public_id)?);
         }
         if snapshot.is_some() {
             return Ok(results);

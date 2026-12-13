@@ -242,6 +242,7 @@ impl super::episode_store::ObservationSnapshot<'_> {
 
 /// A storage candidate is still subject to the current source-visibility policy.
 pub struct ObservationCandidate {
+    pub attribution: ObservationAttribution,
     pub recorded_at: Option<DateTime<Utc>>,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
@@ -324,9 +325,19 @@ pub enum ObservationProcessing {
     Failed,
 }
 
+/// Submitted context, separate from the verbatim observation. Never
+/// interpret a declared origin or external reference as verified authority.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ObservationAttribution {
+    pub interpretation: Option<String>,
+    pub declared_origin: Option<String>,
+    pub source_ref: Option<String>,
+}
+
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecalledObservation {
+    pub attribution: ObservationAttribution,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub content: String,
@@ -338,12 +349,14 @@ pub struct RecalledObservation {
 impl RecalledObservation {
     pub(super) fn from_candidate(candidate: ObservationCandidate) -> Self {
         let ObservationCandidate {
+            attribution,
             source_id,
             episode,
             processing,
             recorded_at,
         } = candidate;
         Self {
+            attribution,
             source_id,
             processing,
             content: episode.content,
@@ -948,6 +961,7 @@ mod addressed_observation_tests {
             id: &str,
         ) -> Result<Option<ObservationCandidate>, MemoryError> {
             Ok(self.0.clone().map(|episode| ObservationCandidate {
+                attribution: Default::default(),
                 recorded_at: None,
                 episode,
                 source_id: id.to_owned(),
@@ -1001,6 +1015,7 @@ mod addressed_observation_tests {
                 _: usize,
             ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 Ok(vec![ObservationCandidate {
+                    attribution: Default::default(),
                     recorded_at: None,
                     processing: None,
                     source_id: "src_private".into(),

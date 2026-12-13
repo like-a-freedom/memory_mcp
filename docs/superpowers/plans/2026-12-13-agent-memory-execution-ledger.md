@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 18 of 61 plan checkboxes complete, 43 of 61 remain open
-(70.5%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 19 of 61 plan checkboxes complete, 42 of 61 remain open
+(68.9%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -22,13 +22,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
-| 08 | Partial | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Stored provenance, procedures and rendering remain open. |
+| 08 | 08.1 local scenarios complete, 08.2–3 partial | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Provenance grouping and bounded rendering remain open. |
 | 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 08.1 local scenarios complete, 08.3 partial. RED missing source attribution. GREEN procedure_recall_preserves_failure_beside_success_and_separates_interpretation on the batch writer, pinned query and addressed read. Both share one observation decoder. withdrawal_changes_only_the_assessment_whose_visible_basis_changed covers the policy with prefiltered witnesses. Actual withdrawal and re-extraction storage checks are recorded under 07 including withdrawn_budget_stays_hidden_across_rebuild_without_erasing_location_or_witness. Scoped Clippy passed. Verified acquisitions remain controlled inputs in tests. No procedure promotion or public support labels.
 
 - 2026-12-13, 08.1–2 partial. Added the Knowledge support policy and connected contradiction checks to temporal relation reads. RED missing API, stale qualifier, incomplete and inconsistent summaries, and measurement authority for preferences. GREEN named agent_evidence cases including independent versus shared measurements, twenty copies, ten versus one, incompatible units, cycles, revoked basis, unknown origin and authenticated preference. Three named storage controls passed after giving contradiction fixtures distinct values of one subject, preserving their direction, query-count, depth and breadth assertions. Scoped Clippy passed. ADR-0088 records the attestation boundary. Persisted rows still provide no verified measurement tokens. No public labels.
 

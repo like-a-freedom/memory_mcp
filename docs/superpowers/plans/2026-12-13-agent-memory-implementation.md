@@ -416,7 +416,7 @@ authorization must be implemented before it is exposed.
 
 ### 08. Produce evidence and support under current rights
 
-- [ ] M/tests/agent_evidence.rs — run the spec support table, circular summaries, 20 copies,
+- [x] M/tests/agent_evidence.rs — run the spec support table, circular summaries, 20 copies,
   independent identical probes, hidden versus absent witness, revoked base and procedures with
   opposite outcomes. Require equal observable responses for hidden and absent evidence after
   normalizing independent random handles.

@@ -230,6 +230,21 @@ mod support {
     }
 
     #[test]
+    fn withdrawal_changes_only_the_assessment_whose_visible_basis_changed() {
+        let a = assertion("a", "deployment", 1);
+        let b = assertion("b", "deployment", 1);
+        // Visibility is resolved by the store before the policy is called.
+        // A prior audit still authorized for both observations has both inputs.
+        let prior = [measured(&a, "1", "x"), measured(&b, "2", "y")];
+        let current = assess_support(&a, a.observed_at, &prior[..1]);
+        let audit = assess_support(&a, a.observed_at, &prior);
+        assert_eq!(current.support, Support::Supported);
+        assert_eq!(current.grounds, vec![a.claim_id.clone()]);
+        assert_eq!(audit.support, Support::Corroborated);
+        assert_eq!(audit.grounds.len(), 2);
+    }
+
+    #[test]
     fn different_events_quoting_one_probe_share_a_basis() {
         let a = assertion("a", "deployment", 1);
         let b = assertion("b", "deployment", 1);
@@ -447,4 +462,75 @@ mod support {
         assert_eq!(report.support, Support::Supported);
         assert!(report.partial);
     }
+}
+
+struct Local;
+#[async_trait::async_trait]
+impl memory_mcp::memory::api::RememberAuthority for Local {
+    fn owner(&self) -> &str {
+        "local"
+    }
+    async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn procedure_recall_preserves_failure_beside_success_and_separates_interpretation() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RememberBatch, RememberItem, remember_batch,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let failure = "Atlas staging rebuild failed while the writer was active.";
+    let success = "Atlas staging rebuild succeeded after the writer stopped.";
+    let command = RememberBatch {
+        items: vec![
+            RememberItem {
+                origin: Some("tool_observation".into()),
+                source_ref: Some("run-01".into()),
+                interpretation: Some("Maybe a lock race.".into()),
+                ..failure.into()
+            },
+            success.into(),
+        ],
+        idempotency_key: None,
+    };
+    let receipts = remember_batch(&memory.service, &Local, &command)
+        .await
+        .expect("save");
+    let [Stored(first), Stored(second)] = receipts.as_slice() else {
+        panic!("receipts {receipts:?}")
+    };
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot");
+    let access = PolicyTagVisibility::new(vec![]);
+    let result = view
+        .search_sources(&access, "Atlas staging rebuild", 2)
+        .await
+        .expect("recall");
+    let [new, old] = result.selection.items.as_slice() else {
+        panic!("both outcomes required")
+    };
+    assert_eq!((&new.source_id, new.content.as_str()), (second, success));
+    assert_eq!((&old.source_id, old.content.as_str()), (first, failure));
+    assert_eq!(
+        old.attribution.interpretation.as_deref(),
+        Some("Maybe a lock race.")
+    );
+    assert_eq!(
+        old.attribution.declared_origin.as_deref(),
+        Some("tool_observation")
+    );
+    assert_eq!(old.attribution.source_ref.as_deref(), Some("run-01"));
+    assert_eq!(new.attribution.interpretation, None);
+    let addressed = view
+        .read_sources(&access, std::slice::from_ref(first))
+        .await
+        .expect("addressed");
+    assert_eq!(addressed.selection[0].as_ref(), Some(old));
 }
