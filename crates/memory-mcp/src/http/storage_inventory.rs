@@ -217,12 +217,37 @@ pub(crate) fn preflight_existing(
     preflight(control, tenant)
 }
 
+pub(crate) struct CheckedInventory {
+    pub report: serde_json::Value,
+    pub bindings: Vec<super::registry::models::NamespaceBinding>,
+}
+
+pub(crate) fn copy_http_store(
+    control: &SurrealTargetConfig,
+    tenant: &SurrealTargetConfig,
+    destination: &Path,
+) -> Result<(String, std::fs::File), MemoryError> {
+    let inventory = preflight_existing(control, tenant)?;
+    let StorageTarget::Embedded(source) = classify_target(control)? else {
+        return Err(MemoryError::ConfigInvalid(
+            "HTTP copy requires an embedded control store".into(),
+        ));
+    };
+    if !inventory.share_control_engine_with_tenants {
+        return Err(MemoryError::ConfigInvalid(
+            "HTTP copy requires a shared embedded store".into(),
+        ));
+    }
+    let (path, _, lock) = crate::operations::api::copy_offline_store(&source, destination)?;
+    Ok((format!("surrealkv://{path}"), lock))
+}
+
 pub(crate) async fn inspect_bindings(
     store: &super::registry::SurrealRegistryStore,
     engine: &super::registry::PrivilegedEngine,
     target: &SurrealTargetConfig,
     shared: bool,
-) -> Result<serde_json::Value, MemoryError> {
+) -> Result<CheckedInventory, MemoryError> {
     use super::registry::models::TenantStatus;
     use crate::storage::migrations;
     use serde_json::json;
@@ -241,6 +266,7 @@ pub(crate) async fn inspect_bindings(
     }
     let mut cursor = None;
     let mut tenants = Vec::new();
+    let mut bindings = Vec::new();
     let mut seen = BTreeSet::new();
     loop {
         let page = store.offline_tenant_page(cursor.as_deref()).await?;
@@ -280,6 +306,7 @@ pub(crate) async fn inspect_bindings(
                 ));
             }
             let binding = hex::encode(Sha256::digest(json!([tenant.id, ns, db]).to_string()));
+            bindings.push(tenant.namespace_binding);
             tenants.push(json!({"binding_sha256":binding,"status":tenant.status,
                 "schema_version":tenant.schema_version,"applied":catalog.applied,
                 "inventory_sha256":client.inventory().await?.digest()}));
@@ -312,9 +339,10 @@ pub(crate) async fn inspect_bindings(
     let binding = hex::encode(Sha256::digest(
         json!([store.namespace(), store.database()]).to_string(),
     ));
-    Ok(
-        json!({"grant_upgrade":grants,"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.digest(),"tenants":tenants}),
-    )
+    Ok(CheckedInventory {
+        bindings,
+        report: json!({"grant_upgrade":grants,"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.digest(),"tenants":tenants}),
+    })
 }
 
 pub(crate) fn verify_grant_transition(

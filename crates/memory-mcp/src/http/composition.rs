@@ -61,6 +61,14 @@ pub struct HttpProductionComposition {
     pub fault_injector: Arc<dyn FaultInjector>,
 }
 
+fn read_inspection(manifest: &std::path::Path) -> Result<serde_json::Value, MemoryError> {
+    let invalid = || MemoryError::ConfigInvalid("invalid HTTP inspection manifest".into());
+    let file = std::fs::File::open(manifest).map_err(|_| invalid())?;
+    let expected: serde_json::Value =
+        serde_json::from_reader(std::io::BufReader::new(file)).map_err(|_| invalid())?;
+    Ok(expected)
+}
+
 impl HttpProductionComposition {
     /// Inventory a stopped, isolated restore. No schema application or worker startup.
     pub async fn inspect_agent_storage(
@@ -81,6 +89,75 @@ impl HttpProductionComposition {
             inventory.share_control_engine_with_tenants,
         )
         .await
+        .map(|checked| checked.report)
+    }
+
+    /// Rehearse on a new shared embedded copy. The source stays locked.
+    pub async fn rehearse_agent_storage(
+        config: &HttpConfig,
+        manifest: &std::path::Path,
+        destination: &std::path::Path,
+    ) -> Result<serde_json::Value, MemoryError> {
+        use super::storage_inventory::{copy_http_store, inspect_bindings};
+        use crate::storage::v4_maintenance::RecoveryAuthorization;
+        let expected = read_inspection(manifest)?;
+        let (url, _lock) = copy_http_store(&config.control_db, &config.tenant_db, destination)?;
+        let mut copy = config.clone();
+        copy.control_db.url = url.clone();
+        copy.tenant_db.url = url;
+        let store = SurrealRegistryStore::connect_existing_registry(&copy.control_db).await?;
+        let engine = store.privileged_engine();
+        let checked = inspect_bindings(&store, &engine, &copy.tenant_db, true).await?;
+        if checked.report != expected {
+            return Err(MemoryError::Unavailable(
+                "HTTP restore inventory mismatch".into(),
+            ));
+        }
+        store.verify_registry_schema().await?;
+        let migrations = SurrealTenantMigrations::new(engine.clone());
+        for binding in &checked.bindings {
+            migrations
+                .preflight_target_for_maintenance(
+                    &binding.namespace,
+                    &binding.database,
+                    RecoveryAuthorization::None,
+                )
+                .await?;
+        }
+        let mut digests = Vec::new();
+        for binding in &checked.bindings {
+            digests.push(migrations.rehearse_binding(binding).await?);
+        }
+        let after = inspect_bindings(&store, &engine, &copy.tenant_db, true)
+            .await?
+            .report;
+        if after["registry_sha256"] != expected["registry_sha256"]
+            || after["tenants"].as_array().is_none_or(|rows| {
+                rows.len() != digests.len()
+                    || rows
+                        .iter()
+                        .zip(digests)
+                        .any(|(row, digest)| row["inventory_sha256"] != digest)
+            })
+        {
+            return Err(MemoryError::Unavailable(
+                "HTTP reconciliation failed".into(),
+            ));
+        }
+        engine
+            .bind_namespace(store.namespace(), store.database())
+            .await?
+            .shutdown()
+            .await?;
+        drop(migrations);
+        drop(engine);
+        drop(store);
+        if Self::inspect_agent_storage(&copy).await? != after {
+            return Err(MemoryError::Unavailable(
+                "reopened HTTP inventory changed".into(),
+            ));
+        }
+        Ok(after)
     }
 
     /// Verify an unchanged restore or just the allowed 060 credential transition.
@@ -89,10 +166,7 @@ impl HttpProductionComposition {
         manifest: &std::path::Path,
         grants_only: bool,
     ) -> Result<serde_json::Value, MemoryError> {
-        let invalid = || MemoryError::ConfigInvalid("invalid HTTP inspection manifest".into());
-        let file = std::fs::File::open(manifest).map_err(|_| invalid())?;
-        let expected: serde_json::Value =
-            serde_json::from_reader(std::io::BufReader::new(file)).map_err(|_| invalid())?;
+        let expected = read_inspection(manifest)?;
         let actual = Self::inspect_agent_storage(config).await?;
         let scope = if grants_only {
             super::storage_inventory::verify_grant_transition(&expected, &actual)?;

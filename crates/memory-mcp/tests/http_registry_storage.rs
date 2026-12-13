@@ -603,3 +603,129 @@ async fn fresh_remote_target() -> (String, memory_mcp::http::registry::Privilege
     assert_eq!(engine.list_namespaces().await.unwrap(), ["main"]);
     (url, engine)
 }
+
+#[tokio::test]
+async fn http_rehearsal_maps_identical_episode_ids_in_ready_and_suspended_namespaces() {
+    use memory_mcp::http::leases::migration::CURRENT_SCHEMA_VERSION;
+    use memory_mcp::http::registry::{
+        SurrealRegistryStore,
+        models::{NamespaceBinding, Tenant},
+    };
+    use memory_mcp::storage::DbClient;
+    let dir = tempfile::tempdir().unwrap();
+    let source = format!("surrealkv://{}", dir.path().join("source").display());
+    let mut cfg = HttpConfig::default_for_test();
+    for (db, ns) in [
+        (&mut cfg.control_db, "control"),
+        (&mut cfg.tenant_db, "tenant"),
+    ] {
+        db.url = source.clone();
+        db.username = "root".into();
+        db.password = "root".into();
+        db.namespace = ns.into();
+        db.database = ns.into();
+    }
+    let comp = HttpProductionComposition::connect(&cfg).await.unwrap();
+    let engine = comp.registry.tenant_engine().unwrap();
+    for (name, status) in [("a", TenantStatus::Ready), ("b", TenantStatus::Suspended)] {
+        let ns = format!("tns_{name}");
+        let tenant = Tenant {
+            id: format!("ten_{name}"),
+            status,
+            namespace_binding: NamespaceBinding {
+                namespace: ns.clone(),
+                database: "memory".into(),
+            },
+            schema_version: CURRENT_SCHEMA_VERSION,
+            plan_version: 1,
+            retry_stage: None,
+            provisioning_lease: None,
+            created_at: chrono::Utc::now(),
+            version: 1,
+        };
+        comp.registry.tenants().write_tenant(&tenant).await.unwrap();
+        comp.tenant_migrations
+            .ensure_namespace(&ns, "memory")
+            .await
+            .unwrap();
+        comp.tenant_migrations
+            .apply_migrations(&ns, "memory")
+            .await
+            .unwrap();
+        let db = engine.bind(&tenant).await.unwrap();
+        db.query("CREATE episode:same SET episode_id='episode:same', source_type='document', source_id='old', content=$name, t_ingested=time::now(), scope=$ns,visibility_scope='private',policy_tags=[];
+          UPDATE tenant_change_sequence:default SET value=1341;
+          REMOVE TABLE agent_source_identity;
+          DELETE script_migration WHERE script_name IN ['058_agent_source_identity.surql','071_source_withdrawal.surql'];",
+          Some(serde_json::json!({"name":name,"ns":ns})),&ns).await.unwrap();
+    }
+    engine
+        .bind_namespace("control", "control")
+        .await
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+    drop(comp);
+    drop(engine);
+    let inspect = || {
+        collect_binary(
+            Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"))
+                .env_clear()
+                .envs(binary_env(&source))
+                .args(["agent-upgrade", "inspect"])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        )
+    };
+    let before = inspect();
+    assert!(before.status.success());
+    let manifest = dir.path().join("manifest.json");
+    std::fs::write(&manifest, &before.stdout).unwrap();
+    let dest = dir.path().join("copy");
+    let output = collect_binary(
+        Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"))
+            .env_clear()
+            .envs(binary_env(&source))
+            .args(["agent-upgrade", "rehearse", "--manifest"])
+            .arg(&manifest)
+            .arg("--destination")
+            .arg(&dest)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["tenants"][1]["status"], "suspended");
+    assert_eq!(inspect().stdout, before.stdout);
+    cfg.control_db.url = format!("surrealkv://{}", dest.display());
+    let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
+        .await
+        .unwrap();
+    let a = engine.bind_namespace("tns_a", "memory").await.unwrap();
+    let b = engine.bind_namespace("tns_b", "memory").await.unwrap();
+    let sql = "SELECT VALUE public_id FROM agent_source_identity WHERE episode_id='episode:same'";
+    let first = a.query(sql, None, "tns_a").await.unwrap();
+    let second = b.query(sql, None, "tns_b").await.unwrap();
+    assert!(first[0].is_string() && second[0].is_string());
+    assert_ne!(first, second);
+    assert_eq!(
+        b.query(
+            "SELECT VALUE value FROM tenant_change_sequence:default",
+            None,
+            "tns_b"
+        )
+        .await
+        .unwrap(),
+        serde_json::json!([1341])
+    );
+    b.shutdown().await.unwrap();
+}

@@ -202,6 +202,40 @@ impl SurrealTenantMigrations {
         Ok(())
     }
 
+    pub(crate) async fn rehearse_binding(
+        &self,
+        binding: &crate::models::registry::NamespaceBinding,
+    ) -> Result<String, MemoryError> {
+        use crate::operations::api::preserved_digest;
+        use crate::storage::{
+            BoundDbClient, map_identity_pages, migrations, v4_maintenance::RecoveryAuthorization,
+        };
+        let ns = &binding.namespace;
+        let db = self.engine.bind_namespace(ns, &binding.database).await?;
+        let before = db.inventory().await?;
+        self.apply_migrations_for_maintenance(ns, &binding.database, RecoveryAuthorization::None)
+            .await?;
+        migrations::verify_schema_readiness(&db, ns).await?;
+        let bound = BoundDbClient::new(db.clone(), ns);
+        let map = async || {
+            map_identity_pages(&bound, false).await?;
+            bound.verify_identity_links().await?;
+            db.inventory().await
+        };
+        let mapped = map().await?;
+        if preserved_digest(&before, &before) != preserved_digest(&mapped, &before)
+            || map().await? != mapped
+        {
+            return Err(MemoryError::Unavailable(
+                "HTTP mapping changed protected records".into(),
+            ));
+        }
+        bound
+            .transaction_query("DELETE recall_handle", None)
+            .await?;
+        Ok(mapped.finalized().digest())
+    }
+
     pub(crate) async fn apply_migrations_with_recovery(
         &self,
         namespace: &str,

@@ -230,3 +230,22 @@ pre-060 inspection. Never use the secret for this lookup. The fingerprints
 identify eligible legacy clients requiring explicit reissuance to withdraw.
 The command neither issues credentials nor authorizes withdrawal. Complete
 the separate checks for account policy, OIDC, tenant data and queued work.
+
+### Rehearse a shared embedded HTTP store
+
+For a stopped installation with the registry and tenant namespaces on one
+SurrealKV engine, first inspect the isolated restore as above. With the same
+configuration and the current control schema, run
+
+```sh
+memory_mcp_http agent-upgrade rehearse --manifest /drill/http-before.json \
+  --destination /drill/http-rehearsal > /drill/http-after.json
+```
+
+The destination must be new and outside the source. The command keeps the
+source locked and opens only the private copy. It compares all bindings,
+checks every eligible namespace before tenant DDL, applies HTTP migrations,
+maps public identities twice and retires handles. It rejects registry changes,
+including lifecycle changes, and checks each tenant digest after reopening.
+A failed rehearsal requires another fresh copy. The command refuses remote
+or split engines. It does not update the control schema or switch traffic.

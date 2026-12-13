@@ -101,6 +101,15 @@ fn copy_store(
     destination: &Path,
     mut config: SurrealConfig,
 ) -> Result<(SurrealConfig, [u8; 32], fs::File), MemoryError> {
+    let (path, digest, lock) = copy_offline_store(source, destination)?;
+    config.data_dir = Some(path);
+    Ok((config, digest, lock))
+}
+
+pub(crate) fn copy_offline_store(
+    source: &Path,
+    destination: &Path,
+) -> Result<(String, [u8; 32], fs::File), MemoryError> {
     let source = existing_store(source)?;
     let lock = lock_store(&source)?;
     let invalid =
@@ -116,14 +125,14 @@ fn copy_store(
         return Err(invalid());
     }
     let destination = parent.join(destination.file_name().ok_or_else(invalid)?);
-    config.data_dir = Some(destination.to_str().ok_or_else(invalid)?.to_owned());
+    let path = destination.to_str().ok_or_else(invalid)?.to_owned();
     let failed =
         || MemoryError::Storage("offline copy failed; discard the incomplete destination".into());
     let digest = tree_digest(&source, Some(&destination)).map_err(|_| failed())?;
     if tree_digest(&destination, None).map_err(|_| failed())? != digest {
         return Err(failed());
     }
-    Ok((config, digest, lock))
+    Ok((path, digest, lock))
 }
 
 pub(crate) async fn inspect(
@@ -215,7 +224,7 @@ fn existing_copy(
 
 // Ignore only engine maintenance bookkeeping and newly created identity
 // tables. Existing nonempty mappings, including withdrawals, must be stable.
-fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
+pub(crate) fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
     let empty: [u8; 32] = Sha256::digest([]).into();
     let mut hash = Sha256::new();
     for (name, digest) in inventory.tables() {

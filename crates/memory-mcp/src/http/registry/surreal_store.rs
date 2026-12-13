@@ -1522,7 +1522,7 @@ impl SurrealRegistryStore {
         Ok(())
     }
 
-    async fn verify_registry_schema(&self) -> Result<(), MemoryError> {
+    pub(crate) async fn verify_registry_schema(&self) -> Result<(), MemoryError> {
         const REQUIRED: &[(&str, &[&str], &[&str])] = &[
             (
                 "account",

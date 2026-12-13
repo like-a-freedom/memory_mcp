@@ -86,6 +86,13 @@ enum Command {
 enum AgentUpgrade {
     /// Reconcile the registry and tenant databases on dedicated restored targets.
     Inspect,
+    /// Rehearse tenant conversion on a fresh copy of the shared embedded store.
+    Rehearse {
+        #[arg(long)]
+        manifest: std::path::PathBuf,
+        #[arg(long)]
+        destination: std::path::PathBuf,
+    },
     /// Compare all registry and tenant inventories against the protected inspection.
     Verify(ManifestArgs),
     /// Check only the authorized API-key transition after migration 060.
@@ -122,6 +129,7 @@ async fn run_maintenance(command: Command) -> ExitCode {
     }
     let report=match command {
         Command::AgentUpgrade{action}=>match action {
+            AgentUpgrade::Rehearse{manifest,destination}=>HttpProductionComposition::rehearse_agent_storage(&cfg,&manifest,&destination).await,
             AgentUpgrade::Inspect=>HttpProductionComposition::inspect_agent_storage(&cfg).await,
             AgentUpgrade::Verify(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,false).await,
             AgentUpgrade::VerifyGrants(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,true).await,
