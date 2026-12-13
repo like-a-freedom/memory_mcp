@@ -25,8 +25,16 @@ impl crate::memory::api::RecallDetail {
 // Shared citation ceiling, measured after JSON string escaping.
 // The transport separately bounds the entire serialized response.
 pub(in crate::memory) fn citation_prefix(source: &str, limit: usize) -> (&str, usize) {
+    bounded_prefix(source, limit, 20 * 1024)
+}
+
+pub(in crate::memory) fn bounded_prefix(
+    source: &str,
+    limit: usize,
+    mut remaining_bytes: usize,
+) -> (&str, usize) {
     let mut bytes_in_source = 0;
-    let mut remaining_bytes: usize = 20 * 1024;
+    remaining_bytes = remaining_bytes.min(20 * 1024);
     let mut returned = 0;
     for scalar in source.chars().take(limit) {
         let bytes = match scalar {

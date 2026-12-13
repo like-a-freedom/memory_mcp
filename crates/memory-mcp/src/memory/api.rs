@@ -153,7 +153,8 @@ pub struct ObservationSelection {
 
 /// Scope limitations describe the selector, never the number or existence
 /// of records that the caller cannot see.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SourceLimitation {
     UnversionedSources,
     UnversionedProcessing,
@@ -385,7 +386,8 @@ impl ObservationVisibility for PolicyTagVisibility {
 }
 
 /// Background processing is independent of source durability.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ObservationProcessing {
     Pending,
     /// First exact match per name as half-open UTF-8 byte ranges in the source.
@@ -406,7 +408,7 @@ pub struct ObservationAttribution {
 }
 
 /// Addressed source output, excluding storage identifiers and policy metadata.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct RecalledObservation {
     pub attribution: ObservationAttribution,
     pub processing: Option<ObservationProcessing>,

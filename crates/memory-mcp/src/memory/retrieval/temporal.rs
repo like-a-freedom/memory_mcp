@@ -7,7 +7,8 @@ use chrono::{DateTime, Datelike, NaiveDate, Utc, Weekday};
 use crate::shared::search_lexical::is_four_digit_year;
 use crate::storage::ContextFactQuery;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum WindowAxis {
     Event,
     Observation,
@@ -16,7 +17,7 @@ pub enum WindowAxis {
 
 /// None for the axis means an unapplied range. Callers must disclose it
 /// as ambiguous and cannot treat returned candidates as confirmed matches.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EvidenceWindow {
     pub axis: Option<WindowAxis>,
     pub inferred: bool,

@@ -20,6 +20,63 @@ pub struct SourcePage {
     pub read: Addressed,
     pub snapshot: String,
     pub cursor: Option<String>,
+    pub start_index: usize,
+    pub source_offset: usize,
+}
+
+const MAX_PAYLOAD: usize = 32 * 1024;
+
+fn too_large() -> MemoryError {
+    MemoryError::Validation("Recall metadata exceeds the page budget. Narrow the selection.".into())
+}
+
+fn public_item(item: Option<&RecalledObservation>) -> serde_json::Value {
+    item.map_or_else(
+        || serde_json::json!({"status":"unavailable"}),
+        |i| serde_json::json!(i),
+    )
+}
+
+impl SourcePage {
+    fn envelope(&self) -> serde_json::Value {
+        let read = &self.read;
+        let mut result = serde_json::json!({
+            "items":[], "coverage":if read.limitations.is_empty() {"complete"} else {"partial"},
+            "limitations":read.limitations,"snapshot":self.snapshot,
+            "valid_at":read.snapshot.valid_at,"known_at":read.snapshot.known_at,
+            "start_index":self.start_index,"source_offset":self.source_offset
+        });
+        if let Some(window) = read.effective_window {
+            result["window"] = serde_json::json!(window);
+        }
+        if let Some(subject) = &self.subject
+            && !matches!(subject, SubjectMatch::Unbound)
+        {
+            result["subject"] = serde_json::json!(subject);
+        }
+        if !read.conflicts.is_empty() {
+            result["conflicts"] = serde_json::json!(read.conflicts);
+        }
+        if let Some(cursor) = &self.cursor {
+            result["cursor"] = serde_json::json!(cursor);
+        }
+        result
+    }
+
+    pub(crate) fn payload(&self) -> Result<serde_json::Value, MemoryError> {
+        let mut result = self.envelope();
+        result["items"] = serde_json::Value::Array(
+            self.read
+                .selection
+                .iter()
+                .map(|item| public_item(item.as_ref()))
+                .collect(),
+        );
+        if result.to_string().len() > MAX_PAYLOAD {
+            return Err(too_large());
+        }
+        Ok(result)
+    }
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -327,34 +384,71 @@ impl RecallPages {
                 .0;
             item.content.drain(..byte);
         }
-        let mut next = None;
-        for (index, item) in read.selection.iter_mut().enumerate() {
-            let Some(source) = item else { continue };
-            let (prefix, len) =
-                super::retrieval::citation_prefix(&source.content, cursor.detail.scalar_limit());
-            if prefix.len() < source.content.len() {
-                source.content.truncate(prefix.len());
-                cursor.index += index;
-                cursor.offset = if index == 0 { cursor.offset + len } else { len };
-                next = Some(index + 1);
-                break;
-            }
-        }
-        let cursor = if let Some(end) = next {
-            read.selection.truncate(end);
-            if !read.limitations.contains(&SourceLimitation::Truncated) {
-                read.limitations.push(SourceLimitation::Truncated);
-            }
-            Some(self.save(owner, Handle::Cursor(cursor)).await?)
-        } else {
-            None
-        };
-        Ok(SourcePage {
+        let mut page = SourcePage {
             subject,
             read,
             snapshot,
-            cursor,
-        })
+            start_index: cursor.index,
+            source_offset: cursor.offset,
+            // Reserve the longest issued handle before selecting any text.
+            cursor: Some("0".repeat(64)),
+        };
+        let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
+        if added {
+            page.read.limitations.push(SourceLimitation::Truncated);
+        }
+        let mut remaining = MAX_PAYLOAD
+            .checked_sub(page.envelope().to_string().len())
+            .ok_or_else(too_large)?;
+        let mut next = None;
+        for (index, item) in page.read.selection.iter_mut().enumerate() {
+            let body = item
+                .as_mut()
+                .map(|source| std::mem::take(&mut source.content));
+            let overhead = public_item(item.as_ref()).to_string().len() + usize::from(index > 0);
+            let room = remaining.saturating_sub(overhead);
+            if overhead > remaining {
+                if index == 0 {
+                    return Err(too_large());
+                }
+                next = Some((index, 0));
+                break;
+            }
+            if let (Some(source), Some(body)) = (item, body) {
+                let (prefix, len) =
+                    super::retrieval::bounded_prefix(&body, cursor.detail.scalar_limit(), room);
+                if prefix.len() < body.len() {
+                    if index > 0 {
+                        next = Some((index, 0));
+                        break;
+                    }
+                    if len == 0 {
+                        return Err(too_large());
+                    }
+                    source.content = prefix.to_owned();
+                    next = Some((0, cursor.offset + len));
+                    break;
+                }
+                remaining = room - (serde_json::json!(prefix).to_string().len() - 2);
+                source.content = body;
+            } else {
+                remaining = room;
+            }
+        }
+        page.cursor = if let Some((index, offset)) = next {
+            page.read
+                .selection
+                .truncate(index + usize::from(offset > 0));
+            cursor.index += index;
+            cursor.offset = offset;
+            Some(self.save(owner, Handle::Cursor(cursor)).await?)
+        } else {
+            if added {
+                page.read.limitations.pop();
+            }
+            None
+        };
+        Ok(page)
     }
 }
 

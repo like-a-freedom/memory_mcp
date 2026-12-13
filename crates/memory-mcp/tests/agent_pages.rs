@@ -445,3 +445,64 @@ async fn replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction() 
         "a retired runtime must not issue new handles"
     );
 }
+
+#[tokio::test]
+async fn escaped_items_share_the_serialized_page_budget_without_skipping_positions() {
+    let memory = common::TestMemory::new(false).await;
+    let text = "a\u{1f}".repeat(2900);
+    let source = remember_observation(&memory.service, &text, None)
+        .await
+        .expect("store");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed(
+            "local",
+            &tags,
+            &[source.source_id.clone(), source.source_id],
+            RecallDetail::Full,
+        )
+        .await
+        .expect("page");
+    assert_eq!(first.read.selection.len(), 1);
+    let payload = memory_mcp::mcp::recall_payload(&first).expect("payload");
+    assert!(payload.to_string().len() <= 32768);
+    assert_eq!(payload["items"][0]["content"], text);
+    assert_eq!(payload["coverage"], "partial");
+    assert!(payload.get("known_revision").is_none());
+    let last = pages
+        .resume("local", &tags, first.cursor.as_deref().expect("next"))
+        .await
+        .expect("resume");
+    assert!(last.cursor.is_none());
+    assert_eq!(last.read.selection.len(), 1);
+    assert_eq!(
+        last.read.selection[0].as_ref().expect("second").content,
+        text
+    );
+}
+
+#[tokio::test]
+async fn oversized_attribution_cannot_issue_an_empty_continuation() {
+    let memory = common::TestMemory::new(false).await;
+    let source = remember_observation(&memory.service, "evidence", None)
+        .await
+        .expect("store");
+    memory
+        .db_client
+        .query(
+            "UPDATE episode SET agent_interpretation=$text",
+            Some(serde_json::json!({"text":"x".repeat(32768)})),
+            "org",
+        )
+        .await
+        .expect("large attribution");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let result = pages
+        .addressed("local", &tags, &[source.source_id], RecallDetail::Brief)
+        .await;
+    assert!(
+        matches!(result,Err(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget"))
+    );
+}

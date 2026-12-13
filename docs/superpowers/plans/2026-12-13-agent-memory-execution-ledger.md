@@ -23,13 +23,20 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
-| 10 | 10.1–2 complete, 10.3 open | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits and selector checks remain open. |
+| 10 | 10.1–2 complete, 10.3 open | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limit verified locally. Selector checks remain open. |
 | 11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 10.3 partial. Red escaped_items returned two escaped 20,300-byte
+  observations in one page. Green escaped_items and unicode_cursor verify pagination,
+  exact content and public payload. oversized_attribution rejects metadata that cannot
+  fit instead of issuing an empty cursor. withdrawn_target verifies live reauthorization.
+  The memory page reserves a 64-byte handle and the MCP adapter verifies the final
+  serialized value before framing. Transport dispatch belongs to 11.
 
 - 2026-12-13, 10.1–2 complete at the runtime boundary. RED missing HTTP recall path and a cloned handler still issuing after eviction. GREEN replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction with two independent HTTP pools and two provisioned namespaces in embedded SurrealDB. ready_legacy_tenant_receives_missing_catalog_before_runtime_admission verifies additive upgrade, expiry and preserved data. recall_admission_limits_one_actor_and_the_whole_namespace_atomically exercises both retention bounds. Local Unicode, expiry and delayed projection controls passed. Scoped Clippy passed. ADR-0087 documents recovery limits. Network dispatch and operation grants remain in 11–12.
 

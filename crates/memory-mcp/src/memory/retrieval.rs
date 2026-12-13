@@ -34,7 +34,7 @@ mod admission;
 mod alias_expansion;
 pub(super) use alias_expansion::observation_subject;
 mod budget;
-pub(super) use budget::citation_prefix;
+pub(super) use budget::{bounded_prefix, citation_prefix};
 mod community;
 mod currency;
 #[cfg(feature = "eval-support")]

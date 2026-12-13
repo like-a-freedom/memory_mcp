@@ -15,7 +15,7 @@
 
 pub use handlers::*;
 pub use params::*;
-pub use response::{AppCommandResult, OpenAppResult};
+pub use response::{AppCommandResult, OpenAppResult, recall_payload};
 
 mod error;
 pub mod handlers;

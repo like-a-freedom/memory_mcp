@@ -1,5 +1,12 @@
 pub(crate) use crate::tools::response::ToolResponse;
 
+/// Measure the exact citation payload before MCP framing (ADR-0084).
+pub fn recall_payload(
+    page: &crate::memory::api::SourcePage,
+) -> Result<serde_json::Value, crate::MemoryError> {
+    page.payload()
+}
+
 /// Result payload returned by the public `open_app` launcher.
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct OpenAppResult {
