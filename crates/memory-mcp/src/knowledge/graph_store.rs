@@ -75,9 +75,45 @@ impl KnowledgeGraphStore {
     }
 
     pub async fn select_communities(&self) -> Result<Vec<Value>, MemoryError> {
+        let rows = self.all_stored_communities().await?;
+        self.visible_communities(rows).await
+    }
+
+    pub(crate) async fn all_stored_communities(&self) -> Result<Vec<Value>, MemoryError> {
         self.db
             .select_table(KnowledgeTables::table("community"))
             .await
+    }
+
+    // Stored summaries lack per-edge lineage. Even expired edges may have
+    // contributed. Check distinct members in bounded endpoint batches.
+    async fn visible_communities(&self, mut rows: Vec<Value>) -> Result<Vec<Value>, MemoryError> {
+        use super::community::parse_community_record;
+        let ids = rows
+            .iter()
+            .filter_map(parse_community_record)
+            .flat_map(|c| c.member_entities)
+            .collect::<BTreeSet<_>>();
+        let mut blocked = BTreeSet::new();
+        for batch in ids
+            .into_iter()
+            .collect::<Vec<_>>()
+            .chunks(MAX_HUB_NEIGHBOR_ENTITIES_PER_RPC)
+        {
+            let (sql, vars) = super::queries::withheld_endpoints(batch);
+            for edge in self.db.query_rows(&sql, Some(vars)).await? {
+                blocked.extend(
+                    [&edge["in"], &edge["out"]]
+                        .into_iter()
+                        .filter_map(crate::storage::value_helpers::unwrap_record_string),
+                );
+            }
+        }
+        rows.retain(|row| {
+            parse_community_record(row)
+                .is_some_and(|c| c.member_entities.iter().all(|id| !blocked.contains(id)))
+        });
+        Ok(rows)
     }
 
     pub async fn upsert_community(
@@ -335,7 +371,8 @@ impl KnowledgeGraphStore {
             crate::knowledge::queries::build_select_communities_by_member_entities_query(
                 member_entities,
             );
-        self.db.query_rows(&sql, Some(vars)).await
+        let rows = self.db.query_rows(&sql, Some(vars)).await?;
+        self.visible_communities(rows).await
     }
 
     /// Edges whose `in`/`out`/`relation` matches this triple query.

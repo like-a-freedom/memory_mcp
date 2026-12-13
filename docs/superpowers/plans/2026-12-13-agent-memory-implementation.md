@@ -406,7 +406,7 @@ authorization must be implemented before it is exposed.
   time. Close the prior knowledge projection for a correction and the prior real-world interval for
   succession. Assert the answers before and after each boundary. Unresolved ordinary evidence stays
   contested.
-- [ ] Serialize withdrawal with projection publication. Commit target, reason, revision and durable
+- [x] Serialize withdrawal with projection publication. Commit target, reason, revision and durable
   suppression together. Mark affected derivations ineligible until rechecked. Never require an
   unbounded dependency traversal inside a transaction. Test concurrent retractions, replay with a
   different reason, a foreign ID alongside valid targets and interrupted batches. Consult durable

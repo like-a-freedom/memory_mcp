@@ -48,6 +48,24 @@ pub(crate) static BASIS_VISIBLE: LazyLock<String> = LazyLock::new(|| {
     )
 });
 
+// The parent is the candidate row. Missing identities on legacy records
+// do not exempt them from a selective withdrawal.
+pub(crate) fn withheld_source(field: &str) -> String {
+    let basis = BASIS_VISIBLE.as_str();
+    format!(
+        "array::len((SELECT VALUE revision FROM agent_claim_withdrawal
+        WHERE source_episode_id = $parent.{field} LIMIT 1)) > 0
+        OR array::len((SELECT VALUE public_id FROM agent_source_identity
+            WHERE episode_id = $parent.{field}
+            AND (withdrawal_revision IS NOT NONE OR !({basis})) LIMIT 1)) > 0"
+    )
+}
+
+static EDGE_VISIBLE: LazyLock<String> = LazyLock::new(|| {
+    let withheld = withheld_source("provenance.source_episode_id");
+    format!("(provenance.source_episode_id IS NONE OR !({withheld}))")
+});
+
 pub(crate) const NONSEMANTIC_FACT_PROJECTION: &str = "fact_id, fact_type, content, quote, source_episode, t_valid, t_ingested, \
      t_invalid, t_invalid_ingested, confidence, index_keys, access_count, last_accessed, \
      entity_links, scope, policy_tags, provenance";
@@ -440,7 +458,8 @@ pub fn build_select_edges_filtered_page_query(
 ) -> (String, Value) {
     (
         format!(
-            "SELECT * FROM edge WHERE {BI_TEMPORAL_WHERE} ORDER BY in ASC, out ASC, t_valid DESC LIMIT $limit START $start"
+            "SELECT * FROM edge WHERE {BI_TEMPORAL_WHERE} AND {} ORDER BY in ASC, out ASC, t_valid DESC LIMIT $limit START $start",
+            EDGE_VISIBLE.as_str()
         ),
         json!({ "cutoff": cutoff, "limit": limit, "start": start }),
     )
@@ -471,7 +490,8 @@ pub fn build_select_edge_neighbors_query(
 
     (
         format!(
-            "SELECT in, out, relation FROM edge WHERE {predicate} AND {BI_TEMPORAL_WHERE} ORDER BY in ASC, out ASC, t_valid DESC"
+            "SELECT in, out, relation FROM edge WHERE {predicate} AND {BI_TEMPORAL_WHERE} AND {} ORDER BY in ASC, out ASC, t_valid DESC",
+            EDGE_VISIBLE.as_str()
         ),
         vars,
     )
@@ -529,31 +549,40 @@ pub fn build_select_entity_by_alias_query(alias: &str) -> (String, Value) {
     )
 }
 
-/// Build the graph-app projection: unlike retrieval's neighbor walk, the app
-/// needs a stable edge ID and summary metadata so it can open edge details.
+fn edge_endpoints(entity_ids: &[String], vars: &mut serde_json::Map<String, Value>) -> String {
+    if entity_ids.is_empty() {
+        return "false".into();
+    }
+    entity_ids
+        .iter()
+        .enumerate()
+        .map(|(index, entity_id)| {
+            let operand = bind_record_operand(entity_id, &format!("entity_{index}"), vars);
+            format!("(in = {operand} OR out = {operand})")
+        })
+        .collect::<Vec<_>>()
+        .join(" OR ")
+}
+
+pub(super) fn withheld_endpoints(entity_ids: &[String]) -> (String, Value) {
+    let mut vars = serde_json::Map::new();
+    let predicates = edge_endpoints(entity_ids, &mut vars);
+    (
+        format!(
+            "SELECT in, out FROM edge WHERE ({predicates}) AND provenance.source_episode_id IS NOT NONE AND ({})",
+            withheld_source("provenance.source_episode_id")
+        ),
+        Value::Object(vars),
+    )
+}
+
 pub fn build_select_edge_neighbors_for_entities_query(
     entity_ids: &[String],
     cutoff: &str,
 ) -> (String, Value) {
     let mut vars = serde_json::Map::new();
     vars.insert("cutoff".to_string(), json!(cutoff));
-
-    if entity_ids.is_empty() {
-        return (
-            format!("SELECT in, out, relation FROM edge WHERE false AND {BI_TEMPORAL_WHERE}"),
-            Value::Object(vars),
-        );
-    }
-
-    let predicates = entity_ids
-        .iter()
-        .enumerate()
-        .map(|(index, entity_id)| {
-            let operand = bind_record_operand(entity_id, &format!("entity_{index}"), &mut vars);
-            format!("(in = {operand} OR out = {operand})")
-        })
-        .collect::<Vec<_>>()
-        .join(" OR ");
+    let predicates = edge_endpoints(entity_ids, &mut vars);
 
     // Materialize only indexed neighbors before applying time visibility. A
     // normal nested SELECT is pushed down by the engine and rebuilds a global
@@ -562,7 +591,8 @@ pub fn build_select_edge_neighbors_for_entities_query(
     let visibility = crate::shared::temporal::visibility_clause_on_record("$edge", "$cutoff");
     (
         format!(
-            "SELECT in, out, relation FROM array::filter((SELECT in, out, relation, t_valid, t_ingested, t_invalid, t_invalid_ingested FROM edge WHERE ({predicates})), |$edge| {visibility}) ORDER BY in ASC, out ASC, t_valid DESC"
+            "SELECT in, out, relation FROM array::filter((SELECT in, out, relation, t_valid, t_ingested, t_invalid, t_invalid_ingested, provenance.source_episode_id AS source_episode FROM edge WHERE ({predicates})), |$edge| {visibility}) WHERE source_episode IS NONE OR !({}) ORDER BY in ASC, out ASC, t_valid DESC",
+            withheld_source("source_episode")
         ),
         Value::Object(vars),
     )

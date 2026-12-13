@@ -163,7 +163,11 @@ async fn rebuild_namespace_communities_with_batch_size(
     }
 
     let mut stale_deleted = 0;
-    for stale in service.knowledge_graph_store().select_communities().await? {
+    for stale in service
+        .knowledge_graph_store()
+        .all_stored_communities()
+        .await?
+    {
         let Some(community_id) = stale
             .get("community_id")
             .and_then(crate::storage::value_helpers::unwrap_record_string)

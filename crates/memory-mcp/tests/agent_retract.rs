@@ -1138,3 +1138,84 @@ async fn successful_correction_does_not_confer_withdrawal_authority() {
     assert!(matches!(denied, Err(memory_mcp::MemoryError::Auth(_))));
     assert_eq!(db.query("SELECT VALUE public_id FROM agent_source_identity WHERE withdrawal_revision IS NOT NONE",None,"org").await.expect("withdrawals"),json!([]));
 }
+
+#[tokio::test]
+async fn withdrawn_edge_cannot_drive_map_or_stored_community()
+-> Result<(), Box<dyn std::error::Error>> {
+    use memory_mcp::models::{EdgeAttributes, Provenance};
+    use memory_mcp::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability;
+    let (db, service, claim) = budget_claim().await;
+    let a = common::resolve_entity(&service, "person", "Project lead").await?;
+    let b = common::resolve_entity(&service, "person", "Budget owner").await?;
+    let c = common::resolve_entity(&service, "person", "Independent").await?;
+    service
+        .relate(
+            &a,
+            "knows",
+            &b,
+            EdgeAttributes {
+                provenance: Provenance::extraction(
+                    "episode:budget",
+                    "document",
+                    "budget",
+                    "manual",
+                ),
+                ..EdgeAttributes::inferred()
+            },
+        )
+        .await?;
+    service
+        .relate(&b, "knows", &c, EdgeAttributes::inferred())
+        .await?;
+    common::seed_community(
+        &db,
+        "org",
+        "community:team",
+        &[a.clone(), b.clone()],
+        "Budget team",
+        chrono::Utc::now(),
+    )
+    .await;
+    let map = || {
+        AssembleContextCapability::assemble_context_from_service(
+            &service,
+            memory_mcp::models::AssembleContextRequest {
+                query: String::new(),
+                view_mode: Some("map".into()),
+                ..budget_request()
+            },
+        )
+    };
+    let graph = memory_mcp::knowledge::KnowledgeGraphStore::new(db.clone(), "org");
+    let cutoff = chrono::Utc::now().to_rfc3339();
+    let neighbors =
+        || graph.select_edge_neighbors(&a, &cutoff, memory_mcp::storage::GraphDirection::Outgoing);
+    let rebuild = || graph.select_edges_filtered_page(&cutoff, 0, 10);
+    assert_eq!(neighbors().await?.len(), 1);
+    let from_budget =
+        |edge: &serde_json::Value| edge["provenance"]["source_episode_id"] == "episode:budget";
+    assert!(rebuild().await?.iter().any(from_budget));
+    let before = map().await?;
+    assert!(before.iter().any(|i| i.source_episode == a));
+    assert!(before.iter().any(|i| i.content == "Budget team"));
+    retract(
+        &EpisodeStoreClient::new(db, "org"),
+        &Local,
+        &[claim],
+        "withdraw",
+    )
+    .await?;
+    let after = map().await?;
+    assert!(!after.iter().any(|i| i.source_episode == a));
+    assert!(!after.iter().any(|i| i.content == "Budget team"));
+    assert!(
+        after
+            .iter()
+            .any(|i| i.source_episode == b && i.provenance["degree"] == 1)
+    );
+    assert!(neighbors().await?.is_empty());
+    let eligible = rebuild().await?;
+    assert!(!eligible.iter().any(from_budget));
+    assert!(eligible.iter().any(|edge| edge["relation"] == "knows"));
+    Ok(())
+}
