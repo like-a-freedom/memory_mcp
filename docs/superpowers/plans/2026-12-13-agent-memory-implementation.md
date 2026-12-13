@@ -263,7 +263,7 @@ unit target passed three cases. This does not complete task 03.
 
 ### 04. Prove persistence and identity before accepting writes
 
-**Initial storage inspection.** `episode` requires `source_type`, `source_id`, `content`,
+**Initial storage inspection.** See the proposed [storage decision](../../adr/0089-agent-observation-storage.md). `episode` requires `source_type`, `source_id`, `content`,
 `t_ref` and `t_ingested`. Its legacy source index is not unique, and the current ingestion
 path derives an episode ID from source type, source ID and `t_ref`. Migration 056 adds an
 optional `known_revision` and a database-local revision ledger. `EpisodeStoreClient::create`

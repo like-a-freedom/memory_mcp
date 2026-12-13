@@ -1,0 +1,49 @@
+# ADR-0089. Preserve source identity and unknown time in agent-memory storage
+
+Proposed on 2026-12-13 for the target in [ADR-0086](0086-agent-memory-write-and-read-semantics.md).
+The implementation and migration must demonstrate these guarantees before this decision can
+be marked accepted. The deployed format and its writers remain in service until cutover.
+
+## Existing behavior
+
+An `episode` stores source text with a required `source_type`, `source_id`, `t_ref` and
+`t_ingested`. The legacy source index is not unique. The ingestion service derives the
+record ID from the source type, source ID and reference time. Migration 056 adds optional
+`known_revision` and a database-local revision ledger without assigning revisions to old
+records. The episode store commits a new record and revision together. The HTTP path can
+also include an outbox event in the tenant transaction.
+
+The `knowledge_revisions` integration target passed on the current checkout, including
+concurrent writes, rejection without clock advancement and a SurrealKV restart. These tests
+characterize the existing writer; they do not prove the new observation contract. The
+`legacy_episode_remains_current_but_is_unknown_to_exact_history` wire test also passed,
+confirming that its legacy fixture is available to current retrieval while excluded from
+the exact historical view.
+
+## Required target properties
+
+- A source has a server-assigned opaque public identity mapped durably to its original
+  record. Identical text alone neither proves identity nor authorizes deduplication.
+- Source creation, its public identity mapping and the revision needed to acknowledge the
+  source commit atomically within the authenticated tenant's SurrealDB namespace. No caller
+  chooses a namespace. A failed or interrupted commit must not leave an acknowledged source
+  without its mapping or revision. Background work and retry records need their own tested
+  transaction boundaries as the corresponding features are introduced.
+- Preserve source bytes and existing record identities. A known observation or validity
+  time remains separate from server transaction time. An omitted observation time stays
+  unknown. Never infer historical provenance from migration or ingestion time.
+- Existing rows with unknown revision remain unknown. Compatibility reads must preserve
+  their documented partial coverage rather than synthesizing a revision. Rebuilding derived
+  indexes must not change source identity, withdrawal or access boundaries.
+- A conversion, if needed, is append-only with respect to migration history. Rehearse on an
+  isolated restored copy and reconcile old and new identity, content and relationships
+  before any cutover. Do not run a conversion against the production store during development.
+
+## Open implementation questions
+
+The existing required `t_ref` cannot by itself express unknown observation time. Select and
+prove an encoding, including legacy readers, search ordering and historical queries, before
+using the existing ingestion path for the new tool. Likewise, choose the minimal physical
+mapping and unique constraints only after exercising concurrent create, abort and replay
+against real storage. These are engineering tasks, not permission to silently use a
+transaction timestamp as an observation timestamp or to collapse old unknown values.
