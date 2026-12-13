@@ -252,7 +252,7 @@ async fn reserved_request_survives_surreal_kv_restart() {
     let directory = tempfile::tempdir().expect("temporary database");
     let db = open(directory.path()).await;
     let store = RequestStoreClient::new(db.clone(), "tenant");
-    let payload = json!({"items": [{"content": "original"}]});
+    let payload = json!({"items": [{"content": "original"}, {"content": "invalid"}]});
     let first = store
         .reserve_remember("owner", "retry", &payload)
         .await
@@ -270,6 +270,15 @@ async fn reserved_request_survives_surreal_kv_restart() {
         )
         .await
         .expect("commit item");
+    let rejection = memory_mcp::memory::episode_store::ItemRejection {
+        code: "invalid".into(),
+        message: "Invalid item".into(),
+        field: None,
+    };
+    EpisodeStoreClient::new(db.clone(), "tenant")
+        .reject_agent_observation(&first, 1, rejection.clone())
+        .await
+        .expect("record rejection");
     drop(store);
     db.shutdown().await.expect("shutdown");
     drop(db);
@@ -294,6 +303,13 @@ async fn reserved_request_survives_surreal_kv_restart() {
         .await
         .expect("replay item after reopen");
     assert_eq!(source, replayed_source);
+    assert_eq!(
+        EpisodeStoreClient::new(reopened.clone(), "tenant")
+            .read_agent_item_outcome(&replay, 1)
+            .await
+            .expect("replay rejected item"),
+        Some(memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(rejection)),
+    );
     let revisions = reopened
         .query(
             "SELECT VALUE revision FROM knowledge_revision",
@@ -374,7 +390,10 @@ async fn committed_item_replay_returns_original_source_without_duplicate_revisio
         )
         .await
         .expect("replay item");
-    assert_eq!(first, "src_first");
+    assert_eq!(
+        first,
+        memory_mcp::memory::episode_store::AgentItemOutcome::Stored("src_first".into())
+    );
     assert_eq!(replay, first);
     let revisions = db
         .query(
@@ -409,7 +428,7 @@ async fn receipt_failure_rolls_back_source_identity_and_revision() {
         )
         .await
         .expect("reserve request");
-    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE string ASSERT $value != 'src_broken'", None, "tenant")
+    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string> ASSERT $value != 'src_broken'", None, "tenant")
         .await.expect("inject receipt refusal");
     let result = EpisodeStoreClient::new(db.clone(), "tenant")
         .create_agent_observation_with_receipt(
@@ -572,7 +591,7 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
             inner: a.clone(),
             barrier: barrier.clone(),
             first: std::sync::atomic::AtomicBool::new(false),
-            target: "SELECT source_id FROM agent_request_item",
+            target: "SELECT source_id, rejection_code",
         }),
         "tenant",
     );
@@ -581,7 +600,7 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
             inner: b,
             barrier,
             first: std::sync::atomic::AtomicBool::new(false),
-            target: "SELECT source_id FROM agent_request_item",
+            target: "SELECT source_id, rejection_code",
         }),
         "tenant",
     );
@@ -716,4 +735,262 @@ async fn supplied_key_cannot_collide_with_an_unkeyed_operation() {
         .await
         .expect("keyed request");
     assert_ne!(fresh, keyed);
+}
+
+#[tokio::test]
+async fn rejected_item_replay_preserves_the_original_reason_without_a_source() {
+    use memory_mcp::memory::episode_store::{AgentItemOutcome, ItemRejection};
+
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "batch", &json!({"items": [{"observed_at":"bad"}]}))
+        .await
+        .expect("reserve");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let original = ItemRejection {
+        code: "invalid_timestamp".into(),
+        message: "Supply a valid observation time.".into(),
+        field: Some("observed_at".into()),
+    };
+    let first = store
+        .reject_agent_observation(&request, 0, original.clone())
+        .await
+        .expect("record rejection");
+    let replay = store
+        .reject_agent_observation(
+            &request,
+            0,
+            ItemRejection {
+                code: "different".into(),
+                message: "different".into(),
+                field: None,
+            },
+        )
+        .await
+        .expect("replay");
+    assert_eq!(first, AgentItemOutcome::Rejected(original));
+    assert_eq!(replay, first);
+    assert_eq!(
+        db.query("SELECT * FROM episode", None, "tenant")
+            .await
+            .expect("sources"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM knowledge_revision", None, "tenant")
+            .await
+            .expect("revisions"),
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn rejected_position_cannot_later_create_a_source() {
+    use memory_mcp::memory::episode_store::{AgentItemOutcome, ItemRejection};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "batch", &json!({"items": ["bad"]}))
+        .await
+        .expect("reserve");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store
+        .reject_agent_observation(
+            &request,
+            0,
+            ItemRejection {
+                code: "invalid".into(),
+                message: "Invalid item".into(),
+                field: None,
+            },
+        )
+        .await
+        .expect("reject");
+    let result = store.create_agent_observation_with_receipt(&request, 0, "episode:late", "src_late", json!({
+        "episode_id":"episode:late", "source_type":"observation", "source_id":"late", "content":"late", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
+    })).await;
+    assert!(matches!(result, Ok(AgentItemOutcome::Rejected(_))));
+    assert!(
+        db.select_one("episode:late", "tenant")
+            .await
+            .expect("source lookup")
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn existing_stored_position_wins_over_a_later_rejection() {
+    use memory_mcp::memory::episode_store::{AgentItemOutcome, ItemRejection};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "batch", &json!({"items": ["valid"]}))
+        .await
+        .expect("reserve");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store.create_agent_observation_with_receipt(&request, 0, "episode:valid", "src_valid", json!({
+        "episode_id":"episode:valid", "source_type":"observation", "source_id":"valid", "content":"valid", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
+    })).await.expect("commit");
+    let outcome = store
+        .reject_agent_observation(
+            &request,
+            0,
+            ItemRejection {
+                code: "invalid".into(),
+                message: "Invalid item".into(),
+                field: None,
+            },
+        )
+        .await
+        .expect("replay");
+    assert_eq!(outcome, AgentItemOutcome::Stored("src_valid".into()));
+}
+
+#[tokio::test]
+async fn rejection_cannot_be_recorded_for_an_unreserved_request() {
+    use memory_mcp::memory::episode_store::ItemRejection;
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let result = EpisodeStoreClient::new(db.clone(), "tenant")
+        .reject_agent_observation(
+            "req_missing",
+            0,
+            ItemRejection {
+                code: "invalid".into(),
+                message: "Invalid item".into(),
+                field: None,
+            },
+        )
+        .await;
+    assert!(result.is_err());
+    assert_eq!(
+        db.query("SELECT * FROM agent_request_item", None, "tenant")
+            .await
+            .expect("receipts"),
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn upgrading_legacy_receipts_preserves_stored_source_outcome() {
+    use memory_mcp::memory::episode_store::AgentItemOutcome;
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "batch", &json!({"items": ["valid"]}))
+        .await
+        .expect("reserve");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store.create_agent_observation_with_receipt(&request, 0, "episode:valid", "src_valid", json!({
+        "episode_id":"episode:valid", "source_type":"observation", "source_id":"valid", "content":"valid", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
+    })).await.expect("commit original");
+    db.query("REMOVE TABLE agent_request_item; DELETE script_migration:⟨063_agent_request_outcomes_surql⟩", None, "tenant").await.expect("rewind receipt schema");
+    db.query(
+        include_str!("../migrations/062_agent_request_item.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("restore old schema");
+    db.query("CREATE agent_request_item SET request_id = $request, item_index = 0, source_id = 'src_valid'", Some(json!({"request":request})), "tenant").await.expect("insert old receipt");
+    db.apply_migrations("tenant").await.expect("upgrade");
+    db.apply_migrations("tenant").await.expect("repeat upgrade");
+    assert_eq!(
+        store
+            .read_agent_item_outcome(&request, 0)
+            .await
+            .expect("read outcome"),
+        Some(AgentItemOutcome::Stored("src_valid".into()))
+    );
+}
+
+#[tokio::test]
+async fn concurrent_rejection_and_storage_have_one_terminal_outcome() {
+    use memory_mcp::memory::episode_store::{AgentItemOutcome, ItemRejection};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "batch", &json!({"items": ["item"]}))
+        .await
+        .expect("reserve");
+    let barrier = Arc::new(tokio::sync::Barrier::new(2));
+    let wrap = || {
+        Arc::new(ConcurrentLookup {
+            inner: db.clone(),
+            barrier: barrier.clone(),
+            first: std::sync::atomic::AtomicBool::new(false),
+            target: "SELECT source_id, rejection_code",
+        })
+    };
+    let first = EpisodeStoreClient::new(wrap(), "tenant");
+    let second = EpisodeStoreClient::new(wrap(), "tenant");
+    let (stored, rejected) = tokio::join!(
+        first.create_agent_observation_with_receipt(&request, 0, "episode:race", "src_race", json!({"episode_id":"episode:race", "source_type":"observation", "source_id":"race", "content":"race", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})),
+        second.reject_agent_observation(&request, 0, ItemRejection { code: "invalid".into(), message: "Invalid item".into(), field: None })
+    );
+    let outcome = EpisodeStoreClient::new(db.clone(), "tenant")
+        .read_agent_item_outcome(&request, 0)
+        .await
+        .expect("read")
+        .expect("outcome");
+    assert_eq!(rejected.expect("resolved rejection attempt"), outcome);
+    assert_eq!(stored.expect("resolved storage attempt"), outcome);
+    if let AgentItemOutcome::Rejected(_) = outcome {
+        assert!(
+            db.select_one("episode:race", "tenant")
+                .await
+                .expect("read source")
+                .is_none()
+        );
+    }
+    let receipts = db
+        .query("SELECT * FROM agent_request_item", None, "tenant")
+        .await
+        .expect("receipts");
+    assert_eq!(receipts.as_array().expect("rows").len(), 1);
+}
+
+#[tokio::test]
+async fn missing_rejection_field_blocks_schema_readiness() {
+    let db = SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+        .await
+        .expect("open store");
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query(
+        "REMOVE FIELD rejection_code ON agent_request_item",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("damage schema");
+    let error = db
+        .apply_migrations("tenant")
+        .await
+        .expect_err("missing outcome field must block readiness");
+    assert!(error.to_string().contains("rejection_code"));
 }

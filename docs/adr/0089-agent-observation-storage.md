@@ -54,10 +54,16 @@ server-assigned request identity; it does not store observation content in the r
 It is not yet connected to `remember`. Authorization, complete per-item processing, worker fencing
 and recovery are still required before it can establish retry safety.
 
-Migration 062 adds a unique receipt position per reserved request. The item transaction commits the source, public identity, revision and receipt together; HTTP
-adds its outbox event to that same transaction. A replay resolves the receipt to the existing
-source without another event. This is still an internal partial path: enrichment work, reference
-validation, rejected-item receipts and authorization are not connected.
+Migration 062 adds a unique receipt position per reserved request. The item transaction commits
+the source, public identity, revision and receipt together; HTTP adds its outbox event to that
+same transaction. Migration 063 widens the existing source field and adds optional rejection fields.
+The same unique position holds either a stored source or a terminal rejection, and both write paths
+return the committed outcome on replay. Existing successful receipts are preserved. Rejections
+create no source, revision or event. An omitted rejection field uses SurrealDB `NONE`, not JSON
+`NULL`, as required by its [optional type](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null).
+The real-store tests cover replay, concurrent decisions and graceful restart; they do not prove
+process-kill recovery. This is still an internal partial path: enrichment work, reference validation,
+batch orchestration and authorization are not connected.
 
 Migration 060 adds a native full-text index over episode content using the existing multilingual
 analyzer. The internal search use case takes a trusted tag policy, filters inaccessible and

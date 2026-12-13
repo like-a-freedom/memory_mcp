@@ -190,6 +190,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "062_agent_request_item.surql",
             sql: include_str!("../../migrations/062_agent_request_item.surql"),
         },
+        MigrationScript {
+            file_name: "063_agent_request_outcomes.surql",
+            sql: include_str!("../../migrations/063_agent_request_outcomes.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -235,6 +239,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "060_agent_observation_search.surql"
                 | "061_agent_request_reservation.surql"
                 | "062_agent_request_item.surql"
+                | "063_agent_request_outcomes.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -783,7 +788,10 @@ fn required_context_field_types(table: &str) -> &'static [(&'static str, &'stati
         "agent_request_item" => &[
             ("request_id", "string"),
             ("item_index", "int"),
-            ("source_id", "string"),
+            ("source_id", "option<string>"),
+            ("rejection_code", "option<string>"),
+            ("rejection_message", "option<string>"),
+            ("rejection_field", "option<string>"),
         ],
         "agent_request" => &[
             ("request_id", "string"),
@@ -1285,7 +1293,14 @@ async fn mark_migration_applied(
 
 fn required_schema_fields(table: &str) -> &'static [&'static str] {
     match table {
-        "agent_request_item" => &["request_id", "item_index", "source_id"],
+        "agent_request_item" => &[
+            "request_id",
+            "item_index",
+            "source_id",
+            "rejection_code",
+            "rejection_message",
+            "rejection_field",
+        ],
         "agent_request" => &[
             "request_id",
             "owner_id",

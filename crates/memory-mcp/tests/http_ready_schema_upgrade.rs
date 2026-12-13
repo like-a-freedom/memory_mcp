@@ -558,3 +558,32 @@ async fn ready_schema_upgrade_preserves_existing_vector_dimension_for_all_suppor
         assert_eq!(vector, vec![expected_vector.clone()]);
     }
 }
+
+#[tokio::test]
+async fn ready_tenant_upgrades_item_outcomes_before_runtime_admission() {
+    let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query("REMOVE TABLE agent_request_item; DELETE script_migration:⟨063_agent_request_outcomes_surql⟩", None, namespace).await.expect("rewind outcome schema");
+    db.query(
+        include_str!("../migrations/062_agent_request_item.surql"),
+        None,
+        namespace,
+    )
+    .await
+    .expect("restore old receipt schema");
+    let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade before admission");
+    drop(runtime);
+    let schema = db
+        .query("INFO FOR TABLE agent_request_item", None, namespace)
+        .await
+        .expect("inspect receipt schema")
+        .to_string();
+    assert!(schema.contains("rejection_code"));
+    let applied = db.query("SELECT VALUE script_name FROM script_migration WHERE script_name = '063_agent_request_outcomes.surql'", None, namespace).await.expect("inspect migration ledger");
+    assert_eq!(
+        applied,
+        serde_json::json!(["063_agent_request_outcomes.surql"])
+    );
+}
