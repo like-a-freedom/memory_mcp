@@ -175,7 +175,7 @@ impl DurableTaskStore {
         let result = self
             .db
             .query(
-                "UPDATE tenant_task SET state = IF cancellation_intent = true THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state = 'running' RETURN id",
+                "UPDATE tenant_task SET state = IF cancellation_intent = true AND (kind IS NONE OR kind != 'remember') THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state = 'running' RETURN id",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "now": Self::to_datetime(now),
@@ -246,7 +246,7 @@ impl TaskStore for DurableTaskStore {
                     WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'])[0]; \
                  IF $active >= $queue_capacity { THROW 'task queue capacity reached'; }; \
                  UPDATE tenant_task SET fingerprint = string::concat('terminal:', <string> id, ':', fingerprint) \
-                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state IN ['failed', 'cancelled', 'cancelled_before_commit'] OR (state IN ['completed', 'completed_before_cancel'] AND (type::datetime(retention_expiry) <= type::datetime($now) OR result.mcp_tool_error_v1 IS NOT NONE))) AND $kind IN ['extract', 'remember'] AND (kind = $kind OR ($kind = 'extract' AND kind IS NONE))) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
+                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state IN ['failed', 'cancelled', 'cancelled_before_commit'] OR (state IN ['completed', 'completed_before_cancel'] AND (type::datetime(retention_expiry) <= type::datetime($now) OR result.mcp_tool_error_v1 IS NOT NONE OR (kind = 'remember' AND state = 'completed_before_cancel')))) AND $kind IN ['extract', 'remember'] AND (kind = $kind OR ($kind = 'extract' AND kind IS NONE))) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
                  CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, kind = $kind, fingerprint = $fingerprint, state = 'queued', version = 1, cancellation_intent = false, params = $params, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($retention); \
                  COMMIT TRANSACTION;",
                 Some(json!({
@@ -315,7 +315,7 @@ impl TaskStore for DurableTaskStore {
         let result = self
             .db
             .query(
-                "UPDATE tenant_task SET cancellation_intent = true, version = version + 1, state = IF state = 'queued' THEN 'cancelled' ELSE IF state = 'running' THEN 'cancel_requested' ELSE state END, updated_at = type::datetime($now) WHERE id = type::record('tenant_task', $id) AND tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'];",
+                "UPDATE tenant_task SET cancellation_intent = true, version = version + 1, state = IF state = 'queued' AND kind = 'remember' AND lease_generation IS NOT NONE THEN 'queued' ELSE IF state = 'queued' THEN 'cancelled' ELSE IF state = 'running' THEN 'cancel_requested' ELSE state END, updated_at = type::datetime($now) WHERE id = type::record('tenant_task', $id) AND tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'];",
                 Some(json!({
                     "id": task_id,
                     "tenant_id": self.tenant_id.as_str(),
@@ -461,7 +461,7 @@ impl TaskStore for DurableTaskStore {
         let result = self
             .db
             .query(
-                "UPDATE tenant_task SET state = IF cancellation_intent = true THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state IN ['running', 'cancel_requested'] AND (lease_expiry IS NONE OR type::datetime(lease_expiry) <= type::datetime($now)) AND (kind = 'remember' OR id NOT IN (SELECT VALUE type::record('tenant_task', task_id) FROM task_artifact WHERE tenant_id = $tenant_id AND state = 'committed')) RETURN id;",
+                "UPDATE tenant_task SET state = IF cancellation_intent = true AND (kind IS NONE OR kind != 'remember') THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state IN ['running', 'cancel_requested'] AND (lease_expiry IS NONE OR type::datetime(lease_expiry) <= type::datetime($now)) AND (kind = 'remember' OR id NOT IN (SELECT VALUE type::record('tenant_task', task_id) FROM task_artifact WHERE tenant_id = $tenant_id AND state = 'committed')) RETURN id;",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "now": Self::to_datetime(now),
@@ -909,7 +909,7 @@ impl DurableTaskStore {
         let existing = self
             .db
             .query(
-                "SELECT id FROM tenant_task WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state NOT IN ['failed', 'cancelled', 'cancelled_before_commit'] AND (type::datetime(retention_expiry) > type::datetime($now) OR state IN ['queued', 'running', 'cancel_requested']) AND (state IN ['queued', 'running', 'cancel_requested'] OR result.mcp_tool_error_v1 IS NONE) AND (kind = NONE OR kind != 'reembed' OR state IN ['queued', 'running', 'cancel_requested']) LIMIT 1;",
+                "SELECT id FROM tenant_task WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND state NOT IN ['failed', 'cancelled', 'cancelled_before_commit'] AND (type::datetime(retention_expiry) > type::datetime($now) OR state IN ['queued', 'running', 'cancel_requested']) AND (state IN ['queued', 'running', 'cancel_requested'] OR result.mcp_tool_error_v1 IS NONE) AND (kind IS NONE OR kind != 'remember' OR state != 'completed_before_cancel') AND (kind = NONE OR kind != 'reembed' OR state IN ['queued', 'running', 'cancel_requested']) LIMIT 1;",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "fingerprint": fingerprint,

@@ -311,7 +311,7 @@ async fn execute_one_task(
     let record = task_store.load(&handle.task_id).await?.ok_or_else(|| {
         MemoryError::NotFound(format!("task {} disappeared after claim", handle.task_id))
     })?;
-    if record.cancellation_intent {
+    if record.cancellation_intent && record.kind != TASK_KIND_REMEMBER {
         return task_store.cancel_before_commit_fenced(&handle).await;
     }
     match record.kind.as_str() {

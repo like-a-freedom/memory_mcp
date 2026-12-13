@@ -9,6 +9,7 @@ struct Authority<'a> {
     owner: &'a str,
     handle: &'a TaskHandle,
     grant: GrantBinding,
+    cancelled: bool,
     accounts: Arc<dyn AccountStore>,
     keys: Arc<dyn ApiKeyStore>,
 }
@@ -22,6 +23,9 @@ impl RememberAuthority for Authority<'_> {
         self.grant
             .permits(crate::http::principal::MEMORY_READ_SCOPE)
             .then_some(&[])
+    }
+    fn cancellation_requested(&self) -> bool {
+        self.cancelled
     }
     fn lease(&self) -> Option<RememberLease<'_>> {
         Some(RememberLease {
@@ -77,7 +81,8 @@ pub(super) async fn execute(
             )
             .await;
     };
-    let actor = Authority {
+    let mut actor = Authority {
+        cancelled: record.cancellation_intent,
         owner,
         handle,
         grant,
@@ -91,7 +96,7 @@ pub(super) async fn execute(
         Arc::new(crate::platform::rate_limiter::RateLimiter::new(100, 100)),
     )
     .with_outbox();
-    let result = super::run_task_heartbeated(
+    let mut result = super::run_task_heartbeated(
         Arc::new(store.clone()),
         handle.clone(),
         crate::http::tasks::worker::TASK_LEASE_TTL_SECS,
@@ -99,6 +104,18 @@ pub(super) async fn execute(
         async { Ok(crate::mcp::handlers::execute_remember(&writer, &actor, &batch).await) },
     )
     .await?;
+    // Cancellation can race with the item transaction. Replay only the ledger
+    // under current authority when the transaction was fenced by that intent.
+    if !actor.cancelled
+        && result.is_error == Some(true)
+        && store
+            .load(&handle.task_id)
+            .await?
+            .is_some_and(|row| row.cancellation_intent)
+    {
+        actor.cancelled = true;
+        result = crate::mcp::handlers::execute_remember(&writer, &actor, &batch).await;
+    }
     if result.is_error == Some(true)
         && result
             .structured_content
@@ -114,5 +131,5 @@ pub(super) async fn execute(
     }
     let value =
         serde_json::to_value(result).map_err(|error| MemoryError::Storage(error.to_string()))?;
-    store.complete_fenced(handle, value, false).await
+    store.complete_fenced(handle, value, actor.cancelled).await
 }

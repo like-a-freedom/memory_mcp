@@ -444,24 +444,7 @@ async fn candidate_http_revoked_worker_cannot_write_or_poison_retry() {
         )
         .await
         .expect("dispatch");
-    let account = registry
-        .accounts()
-        .find_account_by_id(&original.account_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let tenant = registry
-        .tenants()
-        .find_tenant_by_id(&account.tenant_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let db = registry
-        .tenant_engine()
-        .unwrap()
-        .bind(&tenant)
-        .await
-        .unwrap();
+    let (db, tenant) = task_tenant(&registry, &original.account_id).await;
     assert_eq!(
         db.query(
             "SELECT VALUE id FROM episode",
@@ -481,4 +464,107 @@ async fn candidate_http_revoked_worker_cannot_write_or_poison_retry() {
     let row = queue.load(id).await.unwrap().unwrap();
     assert_eq!(row.state, TaskState::Failed);
     assert!(row.result.is_none());
+}
+
+#[cfg(feature = "streamable-http")]
+async fn task_tenant(
+    registry: &memory_mcp::http::registry::RegistryHandle,
+    account_id: &str,
+) -> (
+    std::sync::Arc<memory_mcp::storage::SurrealDbClient>,
+    memory_mcp::http::registry::models::Tenant,
+) {
+    let account = registry
+        .accounts()
+        .find_account_by_id(account_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let tenant = registry
+        .tenants()
+        .find_tenant_by_id(&account.tenant_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let db = registry
+        .tenant_engine()
+        .unwrap()
+        .bind(&tenant)
+        .await
+        .unwrap();
+    (db, tenant)
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_recover_cancelled_prefix_and_resume() {
+    use memory_mcp::http::{
+        leases::scheduler::MaintenanceSchedule,
+        tasks::{
+            scheduler::scheduler_job_with_options, state::TaskStore, worker::DurableTaskStore,
+        },
+    };
+    use memory_mcp::memory::request_store::RequestStoreClient;
+    use memory_mcp::storage::{BoundDbClient, DbClient, EpisodeStoreClient};
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, registry) = http_queue(config).await;
+    let items = json!([{"content":"first"},{"content":"second"}]);
+    let params = json!({"name":"remember","arguments":{"items":items,"idempotency_key":"restart"}});
+    let started = agent_http::request(&router, key, "tools/call", "remember", params.clone()).await;
+    let id = started["result"]["taskId"].as_str().expect("task");
+    let original = registry
+        .api_keys()
+        .find_api_key("ak_01234567-89ab-4cde-8f01-23456789abcd")
+        .await
+        .unwrap()
+        .unwrap();
+    let (db, tenant) = task_tenant(&registry, &original.account_id).await;
+    let ns = tenant.namespace_binding.namespace;
+    let queue = DurableTaskStore::new(
+        std::sync::Arc::new(BoundDbClient::new(db.clone(), &ns)),
+        tenant.id,
+    );
+    queue.claim_next_due("lost").await.unwrap().unwrap();
+    let row = queue.load(id).await.unwrap().unwrap();
+    let request = RequestStoreClient::new(db.clone(), &ns)
+        .reserve_remember(
+            row.params["owner"].as_str().unwrap(),
+            "restart",
+            &json!({"items":items}),
+        )
+        .await
+        .unwrap();
+    EpisodeStoreClient::new(db.clone(),&ns).create_agent_observation_with_receipt(&request,0,"episode:first","src_first",json!({"episode_id":"episode:first","source_type":"observation","source_id":"first","content":"first","t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]})).await.unwrap();
+    queue.set_cancellation_intent(id).await.unwrap();
+    db.query(
+        "UPDATE type::record('tenant_task',$id) SET lease_expiry=time::now() - 1s",
+        Some(json!({"id":id})),
+        &ns,
+    )
+    .await
+    .unwrap();
+    scheduler_job_with_options(Default::default())
+        .invoke(registry.clone(), Default::default())
+        .await
+        .expect("recovery");
+    let reply = agent_http::request(&router, key, "tasks/get", id, json!({"taskId":id})).await;
+    let results = &reply["result"]["result"]["structuredContent"]["results"];
+    assert_eq!(results[0]["id"], "src_first", "{reply}");
+    assert_eq!(results[1]["status"], "unfinished");
+    let retry = agent_http::request(&router, key, "tools/call", "remember", params).await;
+    let next = retry["result"]["taskId"].as_str().expect("retry");
+    assert_ne!(id, next);
+    scheduler_job_with_options(Default::default())
+        .invoke(
+            registry,
+            std::sync::Arc::new(MaintenanceSchedule::default()),
+        )
+        .await
+        .expect("resume");
+    let reply = agent_http::request(&router, key, "tasks/get", next, json!({"taskId":next})).await;
+    let results = &reply["result"]["result"]["structuredContent"]["results"];
+    assert_eq!(results[0]["id"], "src_first", "{reply}");
+    assert_eq!(results[1]["status"], "stored");
 }

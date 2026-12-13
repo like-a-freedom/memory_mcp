@@ -32,6 +32,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.3 partial. candidate_http_recover_cancelled_prefix_and_resume
+  previously returned cancelled without committed receipts after losing a worker.
+  A fresh scheduler now recovers stored and unfinished from the item ledger,
+  releases the partial fingerprint and completes only the missing position on
+  retry. Both cancellation recovery regressions for extract, both remember queue
+  cases and scoped Clippy passed. This is an isolated expired-lease fixture.
+
 - 2026-12-13, 11.3 partial. candidate_http_queued_remember_survives_disconnect
   initially got an oversize refusal. The actual HTTP router and maintenance job
   now return a single keyed task and ordered stored/rejected receipts.
