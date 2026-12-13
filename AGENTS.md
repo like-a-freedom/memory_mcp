@@ -62,7 +62,7 @@ Paths like `src/…` below are relative to `crates/memory-mcp/src/`.
 - Add large dependencies without feature-gating them
 
 **Ask before:**
-- Adding a new MCP tool (requires ADR — 8-tool surface frozen)
+- Adding a new MCP tool (requires ADR — deployed `v2.1.5` 8-tool surface frozen until `v3.0.0` qualification and cutover per [ADR-0087](docs/adr/0087-minimal-agent-memory-interface.md))
 - Modifying generated code or migration files
 - Changing dependencies in `Cargo.toml`
 

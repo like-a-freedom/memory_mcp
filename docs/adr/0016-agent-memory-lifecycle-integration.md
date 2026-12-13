@@ -8,6 +8,10 @@ Amended by:
 - ADR-0038 (authorizes the scope-free breaking schema revision while preserving
   the eight MCP tool names and command set; removes scope routing/enforcement;
   replaces project daily budgets with an Active-Namespace/process budget).
+- [ADR-0087](0087-minimal-agent-memory-interface.md) (supersedes the eight-tool
+  freeze in AD-2 and Consequences upon `v3.0.0` qualification and Task 16 cutover;
+  deployed `v2.1.5` remains on the eight-tool surface, and AD-3/AD-8 trust and
+  bounded-growth rules remain in force).
 
 ## Context
 

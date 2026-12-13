@@ -1,8 +1,8 @@
 # ADR-0075: Carry the existing TrustClass on claims and edges
 
 - Status: accepted — 2026-10-05
-- Related: [ADR-0074](0074-connect-the-reconciliation-relation-to-the-read-path.md)
-- Narrows, and does not extend, [ADR-0016](0016-agent-memory-lifecycle-integration.md)
+- Related: [ADR-0074](0074-connect-the-reconciliation-relation-to-the-read-path.md), [ADR-0085](0085-agent-memory-responsibilities.md), [ADR-0088](0088-agent-reasoning-and-evidence-boundaries.md)
+- Narrows, and does not extend, [ADR-0016](0016-agent-memory-lifecycle-integration.md). `TrustClass` and `TrustPolicy::may_derive` remain binding in `v3.0.0`; declared `origin` never upgrades trust.
 
 The frontier risk in this system is a trusted agent writing untrusted content
 that later becomes a hidden instruction. The repository already models trust for

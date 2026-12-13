@@ -4,7 +4,10 @@
 
 Accepted — 2026-08-12. Implemented incrementally.
 The compatibility contract and completion checklist remain the source of truth
-for any unfinished hard-break surface.
+for any unfinished hard-break surface. Confirmed for the target `v3.0.0` three-tool
+interface by [ADR-0087](0087-minimal-agent-memory-interface.md#identity-time-and-isolation):
+local deployments retain one Active Namespace and HTTP deployments bind tenants
+via registry-resolved SurrealDB namespace/database without request-level partitions.
 
 ## Context
 

@@ -23,4 +23,4 @@ Tests must state which adapters they use. Production-like tests are slightly mor
 
 ## Relationships
 
-This decision refines ADR-0011, ADR-0038, and ADR-0052. It does not change their migration, tenancy, or protocol semantics.
+This decision refines ADR-0011, ADR-0038, and ADR-0052. It does not change their migration, tenancy, or protocol semantics. Preserved for the `v3.0.0` target interface under [ADR-0087](0087-minimal-agent-memory-interface.md#identity-time-and-isolation).

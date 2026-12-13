@@ -1,6 +1,6 @@
 # ADR-0084. Bound public explain citations
 
-**Status** Accepted  
+**Status** Accepted (amended for `v3.0.0` cutover by [ADR-0087](0087-minimal-agent-memory-interface.md): the 32 KiB payload cap, verbatim citation windows, and omission disclosures carry forward into `recall` when `explain` retires from the agent surface)  
 **Date** 2026-11-24
 
 A 16,219-byte escaping-heavy episode produced a roughly 60 kB public

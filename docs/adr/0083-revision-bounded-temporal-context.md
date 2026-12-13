@@ -1,6 +1,6 @@
 # ADR-0083: Server-owned revisions and partial temporal context
 
-Status: Accepted for the authorized temporal implementation; measured acceptance is recorded separately.
+Status: Accepted for the authorized temporal implementation; measured acceptance is recorded separately. Superseded at the public `v3.0.0` agent surface upon cutover by [ADR-0086](0086-agent-memory-write-and-read-semantics.md) and [ADR-0087](0087-minimal-agent-memory-interface.md), which carry forward revision-bounded cutoffs (`valid_at`, `known_at`, opaque `snapshot`) in `recall` while retiring `as_of` and `known_revision` from the agent MCP contract.
 
 ## Context
 

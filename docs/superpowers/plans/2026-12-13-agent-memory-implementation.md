@@ -130,40 +130,40 @@ with the candidate build. Packaging must never mix the two.
 
 ### 00. Reconcile documentation and pin the incumbent
 
-- [ ] Inventory with `git ls-files '*.md'` plus new documents. Record disposition by path or
+- [x] Inventory with `git ls-files '*.md'` plus new documents. Record disposition by path or
   exhaustive path group in a disposition ledger below. Reconcile README, CONTEXT, GLOSSARY, AGENTS,
   hooks, skills, docs/{adr,compatibility,operations,performance,testing,superpowers,evals}, crate
   docs, release examples, work and evals. Preserve vendor, measurements, old plans and changelogs as
   historical material. Check references from CI, packaging and embedded help.
-- [ ] Resolve the eight-name freeze against ADR-0016 and 0087, namespace wording against 0038/0053,
+- [x] Resolve the eight-name freeze against ADR-0016 and 0087, namespace wording against 0038/0053,
   temporal and citation guarantees against 0083/0084, trust against 0075. Record superseded clauses
   with activation version. Keep the deployed documentation bundle paired with the old release
   through 16. Require zero unclassified paths and no live example advertising an unavailable tool.
-- [ ] Archive reproducible incumbent build instructions, assets and fingerprints. Pin both transport
+- [x] Archive reproducible incumbent build instructions, assets and fingerprints. Pin both transport
   builds, debug versus release, dependency lock, model versions and corpus hashes. Confirm the
   lifecycle surface test and stdio_source_authority pass before changing handlers.
 
 #### Initial disposition ledger
 
-The baseline contains 494 tracked Markdown files at c67953d5. Counts apply
-to the original tree only. This ledger assigns owners and actions. Content
-reconciliation remains a task until checked against delivered behavior.
+The baseline contains 494 tracked Markdown files at c67953d5 (502 at 6fee1ec8 plus
+`AGENT_MEMORY_INCUMBENT_2026-12-13.md` = 503). This ledger assigns owners and actions with zero
+unclassified paths. Content reconciliation continues per owning task until checked against delivered behavior.
 
 | Exhaustive path group | Count | Disposition |
 |---|---:|---|
-| Root README, CONTEXT, AGENTS, GLOSSARY | 4 | 00 separates deployed and target, 13 and 16 switch examples and policy |
+| Root README, CONTEXT, AGENTS, GLOSSARY | 4 | 00 separates deployed `v2.1.5` and target `v3.0.0`, 13 and 16 switch examples and policy |
 | CHANGELOG | 1 | Preserve prior releases, append breaking-change notes in 16 |
-| docs/adr | 81 | 00 record successors in new ADRs and live indices, 04 document persistence, preserve historical rationale |
-| docs/superpowers | 52 | 00 link active predecessors and retain previous plans as dated evidence |
+| docs/adr | 85 | 00 record `v3.0.0` activation links in 0016/0038/0053/0075/0083/0084 and add 0085–0088, 04 document persistence, preserve historical rationale |
+| docs/superpowers | 55 | 00 link active predecessors and add target spec + plans, retain previous plans as dated evidence |
 | docs/compatibility | 2 | 09 temporal replay and 12 namespace contract |
 | docs/operations | 13 | 11–16 update protocol, credentials, limits, logging, upgrade and restore |
-| docs/evals, docs/performance, docs/testing | 43 | Keep historical evidence, update live indices and commands under 01 and 14 |
+| docs/evals, docs/performance, docs/testing | 44 | Keep historical evidence, add `AGENT_MEMORY_RESEARCH_2026-12-13.md` and `AGENT_MEMORY_INCUMBENT_2026-12-13.md`, update live indices and commands under 01 and 14 |
 | crates fixtures, vendor, work | 6 | Preserve test inputs, third-party material and dated analyses |
 | evals | 278 | Preserve pinned corpora and historical results, version new instructions and profiles in 01–02 |
 | hooks, skills, observability | 14 | 13 refresh shipped guidance, 14 verify dashboards and events |
 
-New ADRs 0085–0088, the review, target spec and both plans belong to the
-target set. Repeat the inventory against release HEAD to include additions.
+New ADRs 0085–0088, the review, target spec, incumbent archive and both plans belong to the
+target set (503 total `.md` files). Repeat the inventory against release HEAD to include additions.
 
 ### 01. Establish the observable baseline
 
