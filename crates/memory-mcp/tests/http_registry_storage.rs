@@ -668,6 +668,10 @@ async fn http_rehearsal_maps_identical_episode_ids_in_ready_and_suspended_namesp
         let db = engine.bind(&tenant).await.unwrap();
         seed_legacy_episode(db.as_ref(), &ns, name).await;
     }
+    let pending = engine.bind_namespace("tns_b", "memory").await.unwrap();
+    pending.query("CREATE tenant_task:queued SET tenant_id='ten_b', fingerprint='legacy', state='queued', version=1, cancellation_intent=false, params={episode_id:'episode:same'}, created_at=time::now(), updated_at=time::now(), retention_expiry=time::now()+1h;
+        CREATE event_projection_job:pending SET job_id='pending', event_id='pending', episode_id='episode:same', status='pending', attempts=0, max_attempts=5, origin_kind='lifecycle_adapter', created_at='2026-01-01T00:00:00Z';",None,"tns_b").await.unwrap();
+    drop(pending);
     engine
         .bind_namespace("control", "control")
         .await
@@ -736,7 +740,41 @@ async fn http_rehearsal_maps_identical_episode_ids_in_ready_and_suspended_namesp
         .unwrap(),
         serde_json::json!([1341])
     );
+    assert_eq!(
+        b.query("SELECT VALUE state FROM tenant_task:queued", None, "tns_b")
+            .await
+            .unwrap(),
+        serde_json::json!(["queued"])
+    );
+    assert_eq!(
+        b.query(
+            "SELECT VALUE status FROM event_projection_job:pending",
+            None,
+            "tns_b"
+        )
+        .await
+        .unwrap(),
+        serde_json::json!(["pending"])
+    );
+
+    // Exchange equal-key payloads while retaining both counts and bindings.
+    a.query("UPDATE episode:same SET content='b'", None, "tns_a")
+        .await
+        .unwrap();
+    b.query("UPDATE episode:same SET content='a'", None, "tns_b")
+        .await
+        .unwrap();
     b.shutdown().await.unwrap();
+    drop((a, b, engine));
+    cfg.tenant_db.url.clone_from(&cfg.control_db.url);
+    std::fs::write(&manifest, output.stdout).unwrap();
+    let err = HttpProductionComposition::verify_agent_storage(&cfg, &manifest, false)
+        .await
+        .unwrap_err();
+    assert!(
+        err.to_string().contains("HTTP restore inventory mismatch"),
+        "{err}"
+    );
 }
 
 #[tokio::test]

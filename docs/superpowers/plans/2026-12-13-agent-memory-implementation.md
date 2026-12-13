@@ -627,7 +627,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
 
 ### 15. Automate offline conversion and prove recovery
 
-- [ ] M/tests/agent_upgrade.rs — test old embedded and remote fixtures, empty and swapped stores,
+- [x] M/tests/agent_upgrade.rs — test old embedded and remote fixtures, empty and swapped stores,
   cold/suspended tenants, pending jobs, unknown versions, disk failure, interrupted conversion,
   rerun, restore and acknowledged writes after reopening. Extend claim_migration_upgrade and
   surrealdb4_maintenance_contract where applicable.
