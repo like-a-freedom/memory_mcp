@@ -149,6 +149,13 @@ candidate interface and owner-authorized issuance of withdrawal grants remain in
 decision derives from the product authorization boundary and the
 [issuance workflow](../../crates/memory-mcp/src/provisioning/api.rs).
 
+The local process owner sets `MEMORY_MCP_STDIO_GRANTS` before startup.
+An unset value preserves the existing trusted local profile. A configured
+subset removes unauthorized routes before discovery and before task admission.
+Mixed-permission app sessions require all grants locally. Unknown and empty
+grants reject startup before storage initialization. This policy applies to
+MCP invocations only. See [local setup](../../README.md).
+
 HTTP tasks require the originating operation's grant. Current extraction and
 planned remember tasks both require write, including for the result. The request
 binds the durable adapter to a digest of tenant, account, credential kind and

@@ -236,10 +236,6 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
             "initialize" | "notifications/initialized" | "ping" | "tools/list" | "server/discover",
             _,
         ) => Some(AnyMemory),
-        ("tools/call", Some("assemble_context" | "explain" | "recall")) => {
-            Some(Specific(MEMORY_READ_SCOPE))
-        }
-        ("tools/call", Some("retract" | "invalidate")) => Some(Specific(MEMORY_RETRACT_SCOPE)),
         ("tools/call", Some("app_command")) => match request.app_action.as_deref() {
             Some("recompute_decay" | "archive_candidates") => Some(Specific(MEMORY_RETRACT_SCOPE)),
             Some(
@@ -262,8 +258,8 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
             ) => Some(Specific(MEMORY_WRITE_SCOPE)),
             _ => None,
         },
-        ("tools/call", Some("ingest" | "extract" | "resolve" | "open_app" | "remember"))
-        | ("tasks/cancel" | "tasks/get" | "tasks/update" | "tasks/list" | "tasks/result", _) => {
+        ("tools/call", Some(name)) => crate::mcp::access::tool_scope(name).map(Specific),
+        ("tasks/cancel" | "tasks/get" | "tasks/update" | "tasks/list" | "tasks/result", _) => {
             Some(Specific(MEMORY_WRITE_SCOPE))
         }
         (

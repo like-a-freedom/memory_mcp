@@ -83,6 +83,7 @@ pub(crate) async fn build_memory_service_with_progress(
 }
 
 pub async fn run_stdio_server(logger: &StdoutLogger) -> Result<(), Box<dyn std::error::Error>> {
+    let grants = crate::mcp::access::StdioGrants::from_env()?;
     let memory_service = build_memory_service_with_progress(
         logger,
         EmbeddingActivationMode::Standard,
@@ -106,7 +107,7 @@ pub async fn run_stdio_server(logger: &StdoutLogger) -> Result<(), Box<dyn std::
         None => None,
     };
 
-    let server = MemoryMcp::new(memory_service);
+    let server = MemoryMcp::new(memory_service).with_stdio_grants(grants);
 
     logger.log(event!("op" => json!("main.serve_starting")), LogLevel::Info);
 

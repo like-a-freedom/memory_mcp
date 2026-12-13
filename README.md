@@ -328,6 +328,15 @@ development and functional debugging.
 
 The binary uses stdio transport, which makes it suitable for local MCP client integration.
 
+The process owner can restrict stdio tools before startup. For example,
+`MEMORY_MCP_STDIO_GRANTS=memory:read memory_mcp serve` exposes only read tools.
+Use a comma-separated subset of `memory:read`, `memory:write` and
+`memory:retract`. An empty or unknown grant stops startup. Leaving the variable
+unset retains all local tools. App sessions combine several permissions and
+require all three. Restart to change grants. The policy covers tool discovery,
+calls and task submission. It does not configure filesystem ingestion, background
+workers, CLI commands or HTTP credentials.
+
 ### Docker Compose (Streamable HTTP, Linux x64)
 
 The repository includes a Linux/amd64 Compose setup with a persistent SurrealDB

@@ -17,6 +17,7 @@ pub use handlers::*;
 pub use params::*;
 pub use response::{AppCommandResult, OpenAppResult, recall_payload};
 
+pub(crate) mod access;
 mod error;
 pub mod handlers;
 mod params;

@@ -20,11 +20,19 @@ struct StdioServer {
 
 impl StdioServer {
     fn start() -> Self {
+        Self::with_grants(None)
+    }
+
+    fn with_grants(grants: Option<&str>) -> Self {
         let temp = tempfile::tempdir().expect("temporary server directory");
         let log_path = temp.path().join("server.log");
         let binary = env!("CARGO_BIN_EXE_memory_mcp");
-        let mut child = Command::new(binary)
-            .env_clear()
+        let mut command = Command::new(binary);
+        command.env_clear();
+        if let Some(grants) = grants {
+            command.env("MEMORY_MCP_STDIO_GRANTS", grants);
+        }
+        let mut child = command
             .arg("serve")
             .env("SURREALDB_EMBEDDED", "true")
             .env("SURREALDB_DATA_DIR", temp.path().join("db"))
@@ -1208,4 +1216,36 @@ fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+#[test]
+fn stdio_grants_read_only_filters_discovery_and_refuses_direct_mutation() {
+    let mut server = StdioServer::with_grants(Some("memory:read"));
+    server.initialize();
+    let list = server.request(2, "tools/list", json!({}));
+    let mut names = list["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(names, ["assemble_context", "explain"]);
+    let denied = server.call_tool(3, "ingest", json!({"content":"blocked"}));
+    assert!(denied.get("error").is_some(), "{denied}");
+    server.close();
+}
+
+#[test]
+fn stdio_grants_read_only_cannot_submit_task_outside_router() {
+    let mut server = StdioServer::with_grants(Some("memory:read"));
+    let denied=server.request(1,"tools/call",json!({
+        "name":"extract","arguments":{"content":"blocked"},"_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
+        }
+    }));
+    assert!(denied.get("error").is_some(), "{denied}");
+    server.close();
 }

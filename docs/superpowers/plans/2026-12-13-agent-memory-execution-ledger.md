@@ -31,6 +31,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 12.2 partial. Both stdio_grants_ tests failed before router filtering
+  (eight visible tools and an accepted write task under read-only configuration).
+  Both passed after restricting the startup catalog and checking membership before task
+  admission. Empty and invalid grant probes exited 1 without initializing storage.
+  Three HTTP candidate scope tests and unknown tool rejection passed after sharing
+  the operation mapping. Scoped Clippy passed. Candidate wire behavior remains in 11.
+
 - 2026-12-13, 12.1–2 partial. HTTP task ownership now survives separate dispatches.
   Seven filtered library cases cover actor-specific deduplication, foreign cancellation,
   operator task isolation, owner cancellation and OAuth write scope. The HTTP

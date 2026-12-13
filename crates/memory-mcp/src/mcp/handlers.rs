@@ -201,6 +201,15 @@ impl MemoryMcp {
         }
     }
 
+    pub(crate) fn with_stdio_grants(mut self, grants: super::access::StdioGrants) -> Self {
+        for tool in self.tool_router.list_all() {
+            if !grants.permits(&tool.name) {
+                self.tool_router.remove_route(&tool.name);
+            }
+        }
+        self
+    }
+
     pub fn recall_pages(&self) -> &crate::memory::api::RecallPages {
         &self.recall
     }
@@ -767,6 +776,10 @@ impl ServerHandler for MemoryMcp {
     ) -> Result<CallToolResponse, ErrorData> {
         request_execution::RequestExecution::from_context(&context)
             .run(async {
+                // Task admission must observe the same router as tools/list.
+                if !self.tool_router.has_route(&request.name) {
+                    return self.tool_router.call(ToolCallContext::new(self, request, context)).await;
+                }
                 let allowed = {
                     let mut window = self.tool_call_window.lock().unwrap_or_else(|e| e.into_inner());
                     if window.started.elapsed() >= std::time::Duration::from_secs(60) {
@@ -781,11 +794,6 @@ impl ServerHandler for MemoryMcp {
                     }
                 };
                 if !allowed {
-                    // Unknown names are protocol errors, including when the
-                    // invocation budget is exhausted. They execute no tool.
-                    if !self.tool_router.has_route(&request.name) {
-                        return self.tool_router.call(ToolCallContext::new(self, request, context)).await;
-                    }
                     let error = ErrorData::invalid_request(
                         "Tool call rate limit reached",
                         Some(serde_json::json!({"guidance":"Wait for the rate limit window to reset before retrying."})),
