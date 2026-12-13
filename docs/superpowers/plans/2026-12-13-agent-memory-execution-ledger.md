@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 41 of 61 plan checkboxes complete, 20 of 61 remain open
-(32.8%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 42 of 61 plan checkboxes complete, 19 of 61 remain open
+(31.1%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -27,11 +27,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
 | 15 | Complete on isolated fixtures | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. Production backup rehearsal remains in 16. |
-| 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
+| 12 | 12.1 and 12.3–6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.4 verified on Keycloak and upgraded standalone registry. Owner issuance remains in 12.2. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 12.4 complete in isolation. keycloak_recent_auth used Keycloak 26.4.7, a real signed ID token and a production HTTP registry on standalone SurrealDB 4.1.0. After replaying 061 the original session still obtained CSRF but lost recent authentication (401). Repeat authorization succeeded (200). Focused Clippy passed for both consumers of the fresh registry fixture. Deployment issuer validation remains a release prerequisite.
 
 - 2026-12-14, 15.4 complete on isolated fixtures. A partially mapped store failed reconciliation before the fix. Both rehearse_extends cases now pass, including rejection of an edit to an existing identity. The page transaction journals only newly added keys. Resume after page failure, retargeted withdrawal rejection and HTTP tenant resume passed individually, as did focused Clippy. See RESTORE_DRILL.md for the two-pass check.
 

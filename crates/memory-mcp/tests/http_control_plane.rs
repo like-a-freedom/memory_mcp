@@ -1255,3 +1255,156 @@ async fn invalid_grants_are_refused_without_defaulting_to_write() {
         403
     );
 }
+
+#[path = "common/fresh_registry.rs"]
+mod fresh_registry;
+use fresh_registry::fresh_remote_target;
+
+#[tokio::test]
+#[ignore = "requires disposable loopback Keycloak and fresh SurrealDB, see CREDENTIAL_ROTATION.md"]
+async fn keycloak_recent_auth() {
+    let port: u16 = std::env::var("DRILL_PORT").unwrap().parse().unwrap();
+    let issuer = format!("http://127.0.0.1:{port}/realms/drill");
+    use memory_mcp::storage::DbClient;
+    let (url, engine) = fresh_remote_target().await;
+    let config = || {
+        HttpServerConfig::default()
+            .with_storage_url(url.clone())
+            .with_env("SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD", "true")
+            .with_tenant(TestTenant::new(ACCOUNT_NAME, BOOTSTRAP_KEY))
+            .with_env("MEMORY_MCP_HTTP_AUTH_METHODS", "oidc")
+            .with_env("MEMORY_MCP_HTTP_SIGNUP_MODE", "open")
+            .with_env("MEMORY_MCP_HTTP_OIDC_ISSUER", &issuer)
+            .with_env("MEMORY_MCP_HTTP_OIDC_CLIENT_ID", "test-client")
+            .with_env("MEMORY_MCP_HTTP_OIDC_AUDIENCE", "test-client")
+            .with_env(
+                "MEMORY_MCP_HTTP_OIDC_REDIRECT_URI",
+                "https://app.test.example.com/auth/oidc/callback",
+            )
+            .with_env("MEMORY_MCP_HTTP_OIDC_ALLOWED_ALG", "RS256")
+    };
+    let mut fixture = HttpServerFixture::spawn(config()).await;
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(10))
+        .build()
+        .unwrap();
+    let old = keycloak_login(&client, &fixture, &issuer).await;
+    assert_eq!(start_link(&client, &fixture, &old).await, 200);
+    assert!(
+        fixture
+            .stop_gracefully(Duration::from_secs(10))
+            .await
+            .success()
+    );
+    let control = engine.bind_namespace("control", "control").await.unwrap();
+    control
+        .query(
+            "REMOVE TABLE oidc_auth_time_upgrade;
+        DELETE migration_ledger WHERE file_name = '061_oidc_auth_time_upgrade.surql';",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    let fixture = HttpServerFixture::spawn(config()).await;
+    assert_eq!(start_link(&client, &fixture, &old).await, 401);
+    let fresh = keycloak_login(&client, &fixture, &issuer).await;
+    assert_eq!(start_link(&client, &fixture, &fresh).await, 200);
+}
+
+async fn keycloak_login(
+    client: &reqwest::Client,
+    fixture: &HttpServerFixture,
+    issuer: &str,
+) -> String {
+    let auth = client
+        .get(format!("{}/auth/oidc/authorize", fixture.base_url))
+        .header("host", "localhost")
+        .send()
+        .await
+        .unwrap();
+    let url = auth.headers()["location"].to_str().unwrap();
+    assert!(url.starts_with(&format!("{issuer}/")));
+    assert!(url.contains("max_age=600"));
+    let login = client.get(url).send().await.unwrap();
+    let cookies = login
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .map(|h| h.to_str().unwrap().split(';').next().unwrap())
+        .collect::<Vec<_>>()
+        .join("; ");
+    let html = login.text().await.unwrap();
+    let action = html
+        .split_once("action=\"")
+        .unwrap()
+        .1
+        .split('"')
+        .next()
+        .unwrap()
+        .replace("&amp;", "&");
+    assert!(action.starts_with(&format!("{issuer}/login-actions/")));
+    let pass = std::env::var("DRILL_PASSWORD").unwrap();
+    assert!(
+        pass.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+    );
+    let redirect = client
+        .post(action)
+        .header("cookie", cookies)
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(format!("username=testowner&password={pass}"))
+        .send()
+        .await
+        .unwrap();
+    assert!(redirect.status().is_redirection());
+    let query = redirect.headers()["location"]
+        .to_str()
+        .unwrap()
+        .split_once('?')
+        .unwrap()
+        .1;
+    let callback = client
+        .get(format!("{}/auth/oidc/callback?{query}", fixture.base_url))
+        .header("host", "localhost")
+        .send()
+        .await
+        .unwrap();
+    assert!(
+        callback.status().is_redirection(),
+        "callback {}",
+        callback.status()
+    );
+    let cookie = callback.headers()["set-cookie"]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .split_once('=')
+        .unwrap()
+        .1;
+    cookie.to_owned()
+}
+
+async fn start_link(
+    client: &reqwest::Client,
+    fixture: &HttpServerFixture,
+    cookie: &str,
+) -> reqwest::StatusCode {
+    let (status, csrf) = fetch_csrf(client, &fixture.base_url, cookie).await;
+    assert_eq!(status, 200);
+    let link = client
+        .post(format!(
+            "{}/api/v1/account/identity_links",
+            fixture.base_url
+        ))
+        .header("host", "localhost")
+        .header("cookie", cookie_header(cookie).1)
+        .header("x-csrf-token", csrf["csrf_token"].as_str().unwrap())
+        .send()
+        .await
+        .unwrap();
+    link.status()
+}

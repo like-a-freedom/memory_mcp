@@ -640,25 +640,9 @@ async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withd
     assert!(!verify("verify-grants"), "missing policy migration");
 }
 
-async fn fresh_remote_target() -> (String, memory_mcp::http::registry::PrivilegedEngine) {
-    use memory_mcp::http::registry::SurrealRegistryStore;
-    let url = std::env::var("MEMORY_TEST_FRESH_WS").unwrap();
-    let port = url
-        .strip_prefix("ws://127.0.0.1:")
-        .unwrap()
-        .parse::<u16>()
-        .unwrap();
-    assert!(port > 0);
-    let mut target = HttpConfig::default_for_test().control_db;
-    target.url = url.clone();
-    target.username = "root".into();
-    target.password = "root".into();
-    target.namespace = "main".into();
-    target.database = "main".into();
-    let engine = SurrealRegistryStore::connect_engine(&target).await.unwrap();
-    assert_eq!(engine.list_namespaces().await.unwrap(), ["main"]);
-    (url, engine)
-}
+#[path = "common/fresh_registry.rs"]
+mod fresh_registry;
+use fresh_registry::fresh_remote_target;
 
 async fn seed_legacy_episode(db: &memory_mcp::storage::SurrealDbClient, ns: &str, name: &str) {
     use memory_mcp::storage::DbClient;

@@ -557,7 +557,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   allows a downgrade race. Make the policy check, issuance limit and write one transaction with a
   shared write fence supported by the deployed engine, and test competing issuance and policy
   downgrade on the real adapter. Do not rely on SERIALIZABLE, which SurrealKV does not support.
-- [ ] Before enabling owner-authorized withdrawal issuance, prove the OIDC recent-auth boundary:
+- [x] Before enabling owner-authorized withdrawal issuance, prove the OIDC recent-auth boundary:
   the implementation now requests `max_age`, validates the signed ID token's `auth_time` per
   [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), and
   stores the provider time in normal and invitation sessions. Migration `061` makes existing

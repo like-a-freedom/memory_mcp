@@ -70,3 +70,33 @@ reconcile concurrent changes before retrying. Disabling withdrawal permanently
 revokes each active key carrying that grant, including any other grants on the
 same credential. Verify revocation in the account key inventory. Issue separate
 ordinary keys for continuing workloads. Re-enabling requires fresh credentials.
+
+### Isolated OIDC rehearsal
+
+The ignored `http_control_plane::keycloak_recent_auth` case uses a disposable
+[Keycloak container](https://www.keycloak.org/server/containers) (tested with
+26.4.7) and a fresh standalone SurrealDB 4.1.0 instance. Bind both to loopback
+only. Never point this case at a shared registry. It removes the 061 marker
+and ledger entry while the HTTP server is stopped to simulate a legacy cookie.
+
+Import an enabled realm `drill` with public client `test-client`, authorization
+code flow, RS256, S256 PKCE and exact redirect
+`https://app.test.example.com/auth/oidc/callback`. The test forwards the
+callback query to the fixture without following external redirects. Create
+enabled user `testowner` with completed profile, verified test email, no pending
+actions and a random, non-temporary base64url password without padding.
+Supply the password as `DRILL_PASSWORD`, the provider's HTTP port as
+`DRILL_PORT` and the empty database as `MEMORY_TEST_FRESH_WS=ws://127.0.0.1:<port>`
+using disposable root/root credentials. Run only this case and destroy both
+instances and credentials after the drill.
+
+```sh
+MEMORY_MCP_AGENT_CATALOG=candidate cargo gc test -p memory_mcp --locked \
+  --features fs-watch,mcp-apps,streamable-http,test-fixtures \
+  --test http_control_plane -- --ignored --exact keycloak_recent_auth
+```
+
+A recent-auth operation must succeed before upgrade, return 401 after 061
+while the old session can still obtain CSRF, then succeed after a new login.
+Repeat the [OIDC authentication time](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
+check against the deployment's own issuer before granting withdrawal rights.
