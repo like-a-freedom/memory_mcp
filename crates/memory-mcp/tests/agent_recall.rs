@@ -147,3 +147,90 @@ async fn missing_creation_revision_does_not_invent_a_recording_time() {
     .expect("visible");
     assert_eq!(observation.recorded_at, None);
 }
+
+#[tokio::test]
+async fn pinned_sources_ignore_future_alias_and_distractors_on_both_paths() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, SubjectMatch, recall_observation, remember_observation,
+        search_observations,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let first = remember_observation(&memory.service, "Cobalt acquisition", None)
+        .await
+        .expect("remember");
+    let store = EpisodeStoreClient::new(memory.db_client.clone(), "org");
+    let access = PolicyTagVisibility::new(vec![]);
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let before = search_observations(&pinned, &access, "Cobalt", 1)
+        .await
+        .expect("search");
+    assert_eq!(before.items[0].source_id, first.source_id);
+    store.create_agent_observation("episode:later","src_later",serde_json::json!({
+        "episode_id":"episode:later","source_type":"observation","source_id":"later","content":"Cobalt Cobalt Cobalt",
+        "identity_name":"Chromium","identity_aliases":["Cobalt"],"identity_keys":["cobalt","chromium"],
+        "t_ingested":"2020-01-01T00:00:00Z","policy_tags":[]
+    })).await.expect("late alias");
+    let current = search_observations(&store, &access, "Cobalt", 1)
+        .await
+        .expect("current");
+    assert!(matches!(current.subject, SubjectMatch::Resolved { .. }));
+    assert_eq!(
+        search_observations(&pinned, &access, "Cobalt", 1)
+            .await
+            .expect("replay"),
+        before
+    );
+    assert!(
+        recall_observation(&pinned, &access, "src_later")
+            .await
+            .expect("addressed")
+            .is_none()
+    );
+    assert_eq!(
+        recall_observation(&pinned, &access, &first.source_id)
+            .await
+            .expect("addressed")
+            .as_ref(),
+        before.items.first()
+    );
+}
+
+#[tokio::test]
+async fn pinned_sources_apply_current_withdrawal_on_both_paths() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RetractOutcome, WithdrawalStore, recall_observation,
+        remember_observation, search_observations,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+        .await
+        .expect("remember");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let access = PolicyTagVisibility::new(vec![]);
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let lookup = || recall_observation(&pinned, &access, &receipt.source_id);
+    assert!(lookup().await.expect("before").is_some());
+    assert_eq!(
+        store
+            .withdraw(&receipt.source_id, "withdraw", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    assert!(lookup().await.expect("replay").is_none());
+    assert!(
+        search_observations(&pinned, &access, "Cobalt", 1)
+            .await
+            .expect("replay")
+            .items
+            .is_empty()
+    );
+}

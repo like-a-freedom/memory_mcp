@@ -407,6 +407,35 @@ pub trait TemporalContextRetrievalPort: Send + Sync {
     ) -> Result<ContextAssemblyResult, MemoryError>;
 }
 
+pub(super) async fn resolve_snapshot(
+    store: &crate::knowledge::KnowledgeStoreClient,
+    temporal: TemporalContextQuery,
+) -> Result<crate::models::ContextSnapshot, MemoryError> {
+    let captured_now = crate::shared::temporal::now();
+    let valid_at = temporal.valid_at.unwrap_or(captured_now);
+    let (known_at, known_revision) = match (temporal.known_revision, temporal.known_at) {
+        (None, Some(at)) => (at, store.revision_at(at).await?),
+        (revision, _) => {
+            // An omitted knowledge bound means the committed head. The
+            // database's monotone commit clock may lead the caller's clock.
+            let revision = match revision {
+                Some(exact) => exact,
+                None => store.latest_revision().await?,
+            };
+            (
+                store.recorded_at_revision(revision, captured_now).await?,
+                revision,
+            )
+        }
+    };
+
+    Ok(crate::models::ContextSnapshot {
+        valid_at,
+        known_at,
+        known_revision,
+    })
+}
+
 /// Recall input that preserves the independent validity and knowledge axes.
 pub struct TemporalRecallCommand {
     pub request: crate::models::AssembleContextRequest,

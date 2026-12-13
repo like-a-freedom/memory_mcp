@@ -29,6 +29,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 09.1–2 partial. EpisodeStoreClient::observation_snapshot
+  binds addressed reads, source search and identity expansion to one namespace
+  and the same cutoff resolver as historical context. Pinned ranking uses
+  match membership and immutable revision order. Mutable job details are
+  omitted. New tests verified later aliases and repeated-term inserts cannot
+  change pinned results, and that withdrawal still removes a pinned source
+  on both paths. The valid_at-only control and scoped Clippy passed. The
+  public handle and disclosure of omissions remain for 10–11.
+
 - 2026-12-13, 09.1–2 partial. Both addressed and search reads returned
   ingestion time even when the source committed later. Select the timestamp
   attested by its episode creation revision on both paths. Preserve unknown

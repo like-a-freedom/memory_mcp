@@ -56,24 +56,11 @@ pub(super) async fn assemble_revision_bounded_context(
         ));
     }
 
-    let captured_now = crate::shared::temporal::now();
-    let valid_at = temporal.valid_at.unwrap_or(captured_now);
-    let store = service.knowledge_store();
-    let (known_at, known_revision) = match (temporal.known_revision, temporal.known_at) {
-        (None, Some(at)) => (at, store.revision_at(at).await?),
-        (revision, _) => {
-            // An omitted knowledge bound means the committed head. The
-            // database's monotone commit clock may lead the caller's clock.
-            let revision = match revision {
-                Some(exact) => exact,
-                None => store.latest_revision().await?,
-            };
-            (
-                store.recorded_at_revision(revision, captured_now).await?,
-                revision,
-            )
-        }
-    };
+    let crate::models::ContextSnapshot {
+        valid_at,
+        known_at,
+        known_revision,
+    } = crate::memory::api::resolve_snapshot(service.knowledge_store(), temporal).await?;
 
     let normalized_fact_types = request
         .fact_types
