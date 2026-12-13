@@ -270,7 +270,9 @@ pub(crate) async fn rehearse(
         )
         .await?;
         migrations::verify_schema_postconditions(&db, ns).await?;
-        map_historical_identities(&BoundDbClient::new(db.clone(), ns)).await
+        let bound = BoundDbClient::new(db.clone(), ns);
+        map_historical_identities(&bound).await?;
+        bound.verify_identity_links().await
     };
     migrate_once().await?;
     let after = db.inventory().await?;

@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.4 partial. Rehearsal accepted a dangling claim projection before the reverse-link check. Both named CLI cases (orphan rejection and historical source preservation) passed on isolated SurrealKV, plus focused Clippy. Audit and grant checks remain open.
+
 - 2026-12-14, 15.3–4 partial. agent-upgrade rehearse now uses the
   primary maintenance path and historical ID mappers on a fresh isolated
   copy. First replay changed the v4 maintenance attempt. The current schema

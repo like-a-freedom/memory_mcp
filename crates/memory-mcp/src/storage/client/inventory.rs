@@ -100,3 +100,33 @@ async fn table_digest(db: &Surreal<impl Connection>, table: &str) -> Result<[u8;
     }
     Ok(hash.finalize().into())
 }
+
+impl super::BoundDbClient {
+    /// Mapping walks validate every owner in the forward direction. Check
+    /// reverse links too, including historical projections and withdrawn rows.
+    pub(crate) async fn verify_identity_links(&self) -> Result<(), MemoryError> {
+        let broken = self.query_row_groups(r"
+            RETURN [
+                (SELECT VALUE true FROM agent_source_identity WHERE
+                    !string::starts_with(episode_id, 'episode:')
+                    OR !record::exists(type::record('episode',string::slice(episode_id,8)))
+                    LIMIT 1),
+                (SELECT VALUE true FROM agent_assertion_projection WHERE
+                    !string::starts_with(claim_id,'claim:')
+                    OR !record::exists(type::record('claim',string::slice(claim_id,6)))
+                    OR array::len((SELECT VALUE id FROM agent_assertion_identity WHERE public_id=$parent.public_id LIMIT 1))=0
+                    LIMIT 1),
+                (SELECT VALUE true FROM agent_assertion_identity WHERE
+                    !string::matches(public_id,/^claim_[A-Za-z0-9_]+$/)
+                    OR array::len((SELECT VALUE id FROM agent_assertion_projection WHERE public_id=$parent.public_id LIMIT 1))=0
+                    LIMIT 1),
+                (SELECT VALUE true FROM claim WHERE
+                    array::len((SELECT VALUE id FROM agent_source_identity WHERE episode_id=$parent.source_episode_id LIMIT 1))=0
+                    LIMIT 1)
+            ]",None,4).await.map_err(|_|incomplete())?;
+        if broken.iter().any(|rows| !rows.is_empty()) {
+            return Err(MemoryError::Unavailable("orphaned identity mapping".into()));
+        }
+        Ok(())
+    }
+}

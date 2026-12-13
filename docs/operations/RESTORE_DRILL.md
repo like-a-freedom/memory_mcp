@@ -129,6 +129,8 @@ memory_mcp agent-upgrade rehearse \
 The same copy checks apply. The rehearsal rejects an absent or unfinished
 memory ledger. It runs required v4 maintenance on the copy, checks startup
 readiness, and assigns missing public IDs to historical episodes and claims.
+It rejects dangling source and claim mappings, projections without public
+identities, identities without projections, and claims without mapped sources.
 It compares protected records before and after the operation. Migration
 bookkeeping and new public identity tables may change. Existing nonempty
 mapping tables must remain identical, so partly populated mappings that

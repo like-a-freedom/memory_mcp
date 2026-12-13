@@ -442,3 +442,21 @@ async fn rehearse_legacy_primary_preserves_original_and_maps_source_on_copy() {
     assert!(info[0]["tables"].get("agent_source_identity").is_none());
     source.shutdown().await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn rehearse_rejects_orphaned_claim_projection() {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let db = fixture_db(&store, "db").await;
+    db.apply_migrations_impl("local_cli").await.unwrap();
+    db.query("CREATE agent_assertion_projection SET claim_id='claim:private-marker', public_id='claim_orphan'",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, offline_copy(&store, "rehearse", "copy"), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("orphaned identity mapping"),
+        "{diagnostics}"
+    );
+}
