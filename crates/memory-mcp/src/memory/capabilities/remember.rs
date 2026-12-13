@@ -145,6 +145,11 @@ pub struct RememberBatch {
 #[async_trait::async_trait]
 pub trait RememberAuthority: Send + Sync {
     fn owner(&self) -> &str;
+    /// Optional stable integration context for attributing name assertions.
+    /// This is server metadata and never grants access or selects storage.
+    fn project_context(&self) -> Option<&str> {
+        None
+    }
     /// None means no read grant. An empty set permits only untagged sources.
     fn reference_tags(&self) -> Option<&[String]> {
         None

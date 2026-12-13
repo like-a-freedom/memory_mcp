@@ -46,13 +46,16 @@ pub(super) async fn observation_subject(
     let name = normalize_entity_name(&bindings[0].name);
     if bindings
         .iter()
-        .any(|b| normalize_entity_name(&b.name) != name)
+        .any(|b| b.name_origin != bindings[0].name_origin || normalize_entity_name(&b.name) != name)
     {
         return Ok((query.to_owned(), SubjectMatch::Ambiguous(bindings)));
     }
     Ok((
         format!("{name}{}", &normalized[key.len()..]),
-        SubjectMatch::Resolved(bindings),
+        SubjectMatch::Resolved {
+            matched: key.to_owned(),
+            bindings,
+        },
     ))
 }
 

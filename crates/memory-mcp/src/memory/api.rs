@@ -74,6 +74,7 @@ pub trait ObservationReader: Send + Sync {
 /// The source of a name assertion is distinct from the source of an attribute.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct IdentityEvidence {
+    pub(crate) name_origin: Option<String>,
     pub source_id: String,
     pub name: String,
     pub aliases: Vec<String>,
@@ -83,7 +84,10 @@ pub struct IdentityEvidence {
 #[derive(Debug, PartialEq, Eq)]
 pub enum SubjectMatch {
     Unbound,
-    Resolved(Vec<IdentityEvidence>),
+    Resolved {
+        matched: String,
+        bindings: Vec<IdentityEvidence>,
+    },
     Ambiguous(Vec<IdentityEvidence>),
 }
 
@@ -112,6 +116,8 @@ pub trait ObservationSearch: Send + Sync {
         &self,
         query: &str,
         allowed_tags: &[String],
+        binding: Option<&IdentityEvidence>,
+        literal: Option<&str>,
         limit: usize,
     ) -> Result<Vec<ObservationCandidate>, MemoryError>;
 }
@@ -801,6 +807,8 @@ mod addressed_observation_tests {
                 &self,
                 _: &str,
                 _: &[String],
+                _: Option<&IdentityEvidence>,
+                _: Option<&str>,
                 _: usize,
             ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 Ok(vec![ObservationCandidate {
@@ -838,6 +846,8 @@ mod addressed_observation_tests {
                 &self,
                 _: &str,
                 _: &[String],
+                _: Option<&IdentityEvidence>,
+                _: Option<&str>,
                 _: usize,
             ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 panic!("blank query must not access storage")

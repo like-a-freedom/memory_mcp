@@ -187,22 +187,33 @@ impl crate::memory::api::ObservationSearch for EpisodeStoreClient {
         allowed_tags: &[String],
     ) -> Result<Vec<IdentityEvidence>, MemoryError> {
         let rows = self.db.query(
-            "SELECT identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_id
+            "SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_id
              FROM episode WHERE identity_keys CONTAINSANY $keys
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
              ORDER BY source_id",
             Some(json!({"keys": keys, "allowed_tags":allowed_tags}))).await?;
-        serde_json::from_value(rows)
-            .map_err(|_| MemoryError::Storage("invalid identity evidence".into()))
+        let bindings: Vec<IdentityEvidence> = serde_json::from_value(rows)
+            .map_err(|_| MemoryError::Storage("invalid identity evidence".into()))?;
+        if bindings
+            .iter()
+            .any(|binding| !valid_source_id(&binding.source_id))
+        {
+            return Err(MemoryError::Storage(
+                "invalid identity evidence source".into(),
+            ));
+        }
+        Ok(bindings)
     }
 
     async fn search_observations(
         &self,
         query: &str,
         allowed_tags: &[String],
+        binding: Option<&IdentityEvidence>,
+        literal: Option<&str>,
         limit: usize,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
-        self.search_agent_observations(query, allowed_tags, limit)
+        self.search_agent_observations(query, allowed_tags, binding, literal, limit)
             .await
     }
 }
@@ -313,12 +324,32 @@ impl EpisodeStoreClient {
         &self,
         query: &str,
         allowed_tags: &[String],
+        binding: Option<&IdentityEvidence>,
+        literal: Option<&str>,
         limit: usize,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
-        let rows = self.db.query(
-            "SELECT *, record::id(id) AS record_key, search::score(1) AS score, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id FROM episode WHERE content @1@ $query AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags) AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0 ORDER BY score DESC, episode_id ASC LIMIT $limit",
-            Some(json!({"query": query, "allowed_tags": allowed_tags, "limit": limit})),
-        ).await?;
+        // A shared match is one source, not two independent pieces of evidence.
+        let (predicate, score) = if literal.is_some() {
+            (
+                "(content @1@ $query OR content @2@ $literal)",
+                "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
+            )
+        } else {
+            ("content @1@ $query", "search::score(1)")
+        };
+        let sql = format!(
+            "SELECT *, record::id(id) AS record_key, {score} AS score,
+                (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id
+             FROM episode WHERE {predicate}
+             AND ($unbound OR (name_origin ?? NULL) = $origin)
+             AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
+             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0
+             ORDER BY score DESC, episode_id ASC LIMIT $limit"
+        );
+        let rows = self.db.query(&sql, Some(json!({
+            "query": query, "literal":literal, "allowed_tags": allowed_tags,
+            "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref()), "limit": limit
+        }))).await?;
         let rows = rows
             .as_array()
             .ok_or_else(|| MemoryError::Storage("source search returned invalid rows".into()))?;
@@ -491,6 +522,7 @@ impl EpisodeStoreClient {
                     | "declared_origin"
                     | "external_source_ref"
                     | "valid_from_hint"
+                    | "name_origin"
                     | "identity_name"
                     | "identity_aliases"
                     | "identity_keys"

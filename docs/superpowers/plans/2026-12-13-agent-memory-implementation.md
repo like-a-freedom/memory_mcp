@@ -381,11 +381,11 @@ authorization must be implemented before it is exposed.
 
 ### 06. Resolve identities without forced merges
 
-- [ ] M/tests/agent_identity.rs — reproduce embedded_resolve_alias and equivalent_alias_reads
+- [x] M/tests/agent_identity.rs — reproduce embedded_resolve_alias and equivalent_alias_reads
   through remember and recall with zero extracted facts. Observer 47 finds Mara's solar observation,
   never Nora's battery attribute. Repeat lowercase, same alias across projects and competing
   assertions. Add withdrawn bindings in 07 and the live two-tenant case in 12.
-- [ ] Extend S/knowledge/{entity_resolution,entity_store}.rs and
+- [x] Extend S/memory/episode_store.rs (source attribution belongs to the episode, not a global entity merge, per ADR-0089) and
   S/memory/retrieval/alias_expansion.rs. Persist attributed bindings with the observation, index
   normalized lookup keys, retain original spellings and cite the binding. Resolve only authorized
   applicable candidates. Ambiguous names cannot transfer attributes. Manual merges remain separately

@@ -766,8 +766,8 @@ async fn ready_tenant_preserves_legacy_episode_when_installing_annotations() {
 async fn identity_upgrade_keeps_unattributed_sources_unchanged() {
     let (registry, db, _, tenant) = ready_legacy_fixture().await;
     let namespace = &tenant.namespace_binding.namespace;
-    db.query("REMOVE INDEX episode_identity_lookup ON episode; REMOVE FIELD identity_keys ON episode; REMOVE FIELD identity_name ON episode; REMOVE FIELD identity_aliases ON episode; DELETE script_migration:⟨069_agent_identity_bindings_surql⟩",None,namespace).await.expect("rewind identity schema");
-    db.query("CREATE episode:historical SET episode_id='episode:historical', source_type='document', source_id='historical', content='Observer 47', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[]", None, namespace).await.expect("legacy source");
+    db.query("REMOVE FIELD name_origin ON episode; DELETE script_migration:⟨070_observation_name_origin_surql⟩; REMOVE INDEX episode_identity_lookup ON episode; REMOVE FIELD identity_keys ON episode; REMOVE FIELD identity_name ON episode; REMOVE FIELD identity_aliases ON episode; DELETE script_migration:⟨069_agent_identity_bindings_surql⟩",None,namespace).await.expect("rewind identity schema");
+    db.query("CREATE episode:historical SET episode_id='episode:historical', source_type='document', source_id='historical', content='Observer 47', project='legacy', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[]", None, namespace).await.expect("legacy source");
     let before = db
         .select_one("episode:historical", namespace)
         .await
@@ -784,11 +784,32 @@ async fn identity_upgrade_keeps_unattributed_sources_unchanged() {
     assert_eq!(before, after);
     let status = db
         .query(
-            "SELECT VALUE status FROM script_migration:⟨069_agent_identity_bindings_surql⟩",
+            "SELECT VALUE status FROM [script_migration:⟨069_agent_identity_bindings_surql⟩,script_migration:⟨070_observation_name_origin_surql⟩]",
             None,
             namespace,
         )
         .await
         .expect("migration");
-    assert_eq!(status, serde_json::json!(["applied"]));
+    assert_eq!(status, serde_json::json!(["applied", "applied"]));
+}
+
+#[tokio::test]
+async fn http_identity_origin_drift_blocks_admission() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    db.query(
+        "UPDATE script_migration:⟨070_observation_name_origin_surql⟩ SET checksum = 'foreign'",
+        None,
+        &tenant.namespace_binding.namespace,
+    )
+    .await
+    .expect("damage checksum");
+    let err = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .err()
+        .expect("reject drift")
+        .to_string();
+    assert!(
+        err.contains("070_observation_name_origin.surql") && err.contains("modified"),
+        "{err}"
+    );
 }

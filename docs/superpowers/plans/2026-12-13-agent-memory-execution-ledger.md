@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 11 of 61 plan checkboxes complete, 50 of 61 remain open
-(82.0%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 13 of 61 plan checkboxes complete, 48 of 61 remain open
+(78.7%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -19,13 +19,21 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
-| 06 | Partial | Exact source bindings, authorized lookup, normalized spellings and citations. Competing names are reported before the attribute limit. Cross-project cases remain open. |
+| 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 06.1–2. Project fixtures exposed attribute transfer and retry reattribution.
+  Trusted origin now scopes resolved names before LIMIT. A failed job insert rolls back the binding.
+  Upgrade tests preserve old episodes and refuse checksum drift. A malformed citation fails closed.
+  The alias-only source regression returned two of three sources before the fix. Seven selected
+  agent_identity tests now pass including the three distinct matches. Clippy passed for the
+  library, agent_identity and http_ready_schema_upgrade. The origin fixture uses a controlled
+  authority. Transport wiring and live isolation remain unverified.
 
 - 2026-12-13, 06.1–2 partial. With two different names declared for
   Observer 47 and one literal attribute match, the original fallback

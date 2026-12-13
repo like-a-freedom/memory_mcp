@@ -38,15 +38,28 @@ pub(in crate::memory) async fn select_visible_observations(
             subject,
         });
     }
-    let candidates = search.search_observations(&effective, tags, limit).await?;
+    let (binding, matched, literal) = match &subject {
+        SubjectMatch::Resolved { matched, bindings } => {
+            let literal = super::alias_expansion::normalized_subject(query);
+            (
+                bindings.first(),
+                matched.as_str(),
+                (literal != effective).then_some(literal),
+            )
+        }
+        _ => (None, "", None),
+    };
+    let candidates = search
+        .search_observations(&effective, tags, binding, literal.as_deref(), limit)
+        .await?;
     let mut items = Vec::with_capacity(candidates.len());
     for candidate in candidates {
         if !visibility.may_read(&candidate.episode).await? {
             continue;
         }
-        if let SubjectMatch::Resolved(bindings) = &subject
+        if let Some(binding) = binding
             && !super::admission::candidate_matches_entity_names(
-                &[&bindings[0].name],
+                &[&binding.name, matched],
                 &candidate.episode.content,
                 false,
             )

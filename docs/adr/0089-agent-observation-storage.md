@@ -256,6 +256,27 @@ on `identity_keys.*` supports a single `CONTAINSANY` lookup. The integration
 fixture checks its plan. Rehearse index creation and rollback against the
 offline copy in 15 before any cutover.
 
+### Attribution across projects
+
+A name alone cannot link observations from different projects. Preserve an optional
+integration-supplied provenance label on all new observations, including attributes
+without an identity assertion. The label constrains the use of a binding only.
+Unbound searches still operate across the tenant. Neither a grant nor a database
+selection may depend on this label. Omission keeps the local unlabelled behavior.
+A labelled binding cannot justify expansion to unlabelled evidence or vice versa.
+Two accessible origins that assert identical spellings require disambiguation.
+Include a supplied origin in the request digest so a retry cannot reattribute
+unfinished positions. Keep the existing digest when no label is supplied.
+
+Migration 070 adds [an optional field](https://surrealdb.com/docs/reference/query-language/statements/define/field)
+without copying legacy project metadata. [ADR-0038](0038-one-active-namespace-per-server.md)
+still applies. Do not accept the label as a tool argument or expose it in the tool result.
+
+Search both the user's spelling and the resolved name in one query. Use distinct
+[search score references](https://surrealdb.com/docs/reference/query-language/functions/database-functions/search)
+and rank by the stronger match. A source containing both spellings contributes once.
+Replacing the alias outright lost observations containing only that alias.
+
 ## SurrealDB reference
 
 The workspace pins SurrealDB 4.1.0. The official documentation describes

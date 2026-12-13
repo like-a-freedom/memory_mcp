@@ -295,7 +295,16 @@ impl super::api::BatchWriter for IngestionService {
             caller_id: Some(owner.to_owned()),
             ..Default::default()
         }))?;
-        let payload = json!({"items":command.items});
+        let origin = authority.project_context();
+        let mut payload = json!({"items":command.items});
+        if let Some(origin) = origin {
+            if origin.trim().is_empty() {
+                return Err(MemoryError::Validation(
+                    "empty integration attribution".into(),
+                ));
+            }
+            payload["name_origin"] = json!(origin);
+        }
         let request = match &command.idempotency_key {
             Some(key) => self.requests.reserve_remember(owner, key, &payload).await?,
             None => {
@@ -347,6 +356,9 @@ impl super::api::BatchWriter for IngestionService {
                 if let Some(text) = value {
                     record[field] = json!(text);
                 }
+            }
+            if let Some(origin) = origin {
+                record["name_origin"] = json!(origin);
             }
             if let Some(identity) = &observation.item.identity {
                 record["identity_name"] = json!(identity.name);
