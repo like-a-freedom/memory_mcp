@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 17 of 61 plan checkboxes complete, 44 of 61 remain open
-(72.1%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 18 of 61 plan checkboxes complete, 43 of 61 remain open
+(70.5%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -21,13 +21,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
-| 09 | Partial | 09.1–2 shared clock, pinned observation IDs, aliases, source search and windows verified locally. 09.1 complete including claim hints and strict conflict replay. 09.2 coverage remains open. |
+| 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08, 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 09.2 local source selection. RED missing snapshot methods, GREEN agent_recall ambiguous_range_preserves_candidates_and_discloses_partial_coverage and addressed_sources_report_effective_window_and_unavailable_positions, scoped Clippy clean. Both reads reuse the pinned boundary. Unapplied ranges and unversioned paths have explicit limitations independent of hidden row counts. Event matching remains limited to explicit occurrence days. No MCP exposure yet. Review found loss of explicit empty tag restrictions in historical relation traversal, addressed next in 08.
 
 - 2026-12-13, 09.1 complete. agent_recall historical_audit_replays_identical_evidence_after_later_conflict_and_distractors verified the live conflict and equality of the entire pinned result. missing_creation_revision_does_not_invent_a_recording_time verified exclusion on pinned lookup. Both targeted cases and scoped Clippy passed. Earlier temporal cases are recorded below.
 

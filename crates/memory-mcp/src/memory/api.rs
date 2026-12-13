@@ -149,6 +149,97 @@ pub struct ObservationSelection {
     pub subject: SubjectMatch,
 }
 
+/// Scope limitations describe the selector, never the number or existence
+/// of records that the caller cannot see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceLimitation {
+    UnversionedSources,
+    UnversionedProcessing,
+    AmbiguousAxis,
+    ExplicitOccurrenceDaysOnly,
+    DatedObservationsOnly,
+    AmbiguousSubject,
+    Truncated,
+}
+
+/// Any limitation makes coverage partial. An unapplied range is never
+/// returned as an effective filter, even when candidates were found.
+#[derive(Debug)]
+pub struct SourceRead<T> {
+    pub selection: T,
+    pub snapshot: crate::models::ContextSnapshot,
+    pub effective_window: Option<EvidenceWindow>,
+    pub limitations: Vec<SourceLimitation>,
+}
+
+impl super::episode_store::ObservationSnapshot<'_> {
+    fn source_read<T>(&self, selection: T) -> SourceRead<T> {
+        let mut limitations = vec![SourceLimitation::UnversionedSources];
+        if let Some(window) = self.window() {
+            match window.axis {
+                None => limitations.push(SourceLimitation::AmbiguousAxis),
+                Some(WindowAxis::Event) => {
+                    limitations.push(SourceLimitation::ExplicitOccurrenceDaysOnly)
+                }
+                Some(WindowAxis::Observation) => {
+                    limitations.push(SourceLimitation::DatedObservationsOnly)
+                }
+                Some(WindowAxis::Recording) => {}
+            }
+        }
+        SourceRead {
+            selection,
+            snapshot: self.boundary().clone(),
+            effective_window: self.window().filter(|w| w.axis.is_some()),
+            limitations,
+        }
+    }
+
+    pub async fn search_sources(
+        &self,
+        visibility: &PolicyTagVisibility,
+        query: &str,
+        limit: usize,
+    ) -> Result<SourceRead<ObservationSelection>, MemoryError> {
+        if limit == 0 {
+            return Err(MemoryError::Validation(
+                "source limit must be positive".into(),
+            ));
+        }
+        let selection =
+            search_observations(self, visibility, query, limit.saturating_add(1)).await?;
+        let mut read = self.source_read(selection);
+        if matches!(read.selection.subject, SubjectMatch::Ambiguous(_)) {
+            read.limitations.push(SourceLimitation::AmbiguousSubject);
+        }
+        if read.selection.items.len() > limit {
+            read.selection.items.truncate(limit);
+            read.limitations.push(SourceLimitation::Truncated);
+        }
+        Ok(read)
+    }
+
+    pub async fn read_sources(
+        &self,
+        visibility: &PolicyTagVisibility,
+        ids: &[String],
+    ) -> Result<SourceRead<Vec<Option<RecalledObservation>>>, MemoryError> {
+        if ids.is_empty() {
+            return Err(MemoryError::Validation(
+                "supply at least one source ID".into(),
+            ));
+        }
+        let mut positions = Vec::with_capacity(ids.len());
+        for id in ids {
+            positions.push(recall_observation(self, visibility, id).await?);
+        }
+        let mut read = self.source_read(positions);
+        read.limitations
+            .push(SourceLimitation::UnversionedProcessing);
+        Ok(read)
+    }
+}
+
 /// A storage candidate is still subject to the current source-visibility policy.
 pub struct ObservationCandidate {
     pub recorded_at: Option<DateTime<Utc>>,

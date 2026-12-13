@@ -718,3 +718,71 @@ async fn historical_audit_replays_identical_evidence_after_later_conflict_and_di
     .await;
     assert_eq!(replay, before);
 }
+
+#[tokio::test]
+async fn ambiguous_range_preserves_candidates_and_discloses_partial_coverage() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, SourceLimitation, remember_observation};
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+        .await
+        .expect("remember");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot")
+        .with_window(None, Some("2099-01-01"), None, "Cobalt")
+        .expect("range");
+    let result = pinned
+        .search_sources(&PolicyTagVisibility::new(vec![]), "Cobalt", 1)
+        .await
+        .expect("read");
+    assert_eq!(result.selection.items[0].source_id, receipt.source_id);
+    assert_eq!(&result.snapshot, pinned.boundary());
+    assert_eq!(result.effective_window, None);
+    assert!(
+        result
+            .limitations
+            .contains(&SourceLimitation::AmbiguousAxis)
+    );
+}
+
+#[tokio::test]
+async fn addressed_sources_report_effective_window_and_unavailable_positions() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, SourceLimitation, WindowAxis, remember_observation,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = tied_clock().await;
+    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+        .await
+        .expect("remember");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot")
+        .with_window(None, Some("2099-01-01"), None, "recorded Cobalt")
+        .expect("range");
+    let result = pinned
+        .read_sources(
+            &PolicyTagVisibility::new(vec![]),
+            &["src_missing".into(), receipt.source_id.clone()],
+        )
+        .await
+        .expect("read");
+    let window = result.effective_window.expect("applied");
+    assert_eq!(window.axis, Some(WindowAxis::Recording));
+    assert!(window.inferred);
+    assert_eq!(result.selection[0], None);
+    assert_eq!(
+        result.selection[1].as_ref().expect("visible").source_id,
+        receipt.source_id
+    );
+    assert!(
+        result
+            .limitations
+            .contains(&SourceLimitation::UnversionedProcessing)
+    );
+}

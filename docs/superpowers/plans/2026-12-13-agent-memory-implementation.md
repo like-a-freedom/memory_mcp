@@ -441,7 +441,7 @@ authorization must be implemented before it is exposed.
   unrelated history is unchanged. For an ambiguous hint assert warning and no propagated date.
   Include known_at alone, valid_at alone, times before the first revision and legacy records with
   unknown provenance.
-- [ ] Extend S/memory/api.rs, S/memory/retrieval/{temporal,filtering,lexical,pipeline}.rs and
+- [x] Extend S/memory/api.rs, S/memory/retrieval/{temporal,filtering,lexical,pipeline}.rs and
   S/memory/episode_context_store.rs. Resolve valid and knowledge limits once per read, bound by
   committed revision. Use half-open windows and deterministic axis inference only. Return effective
   inferred filters. Ambiguity leaves the range unapplied with partial coverage. Include eligible raw
