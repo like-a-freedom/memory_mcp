@@ -23,6 +23,14 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
   event, or advancement of the revision clock. The existing transaction passed. As a sensitivity control, changing the assertion to
   accept the event made the test fail at the expected acknowledgment check; the rejection was then
   restored. This proves neither durable-job atomicity nor crash recovery, which belong to stage 05.
+- 2026-12-13, stage 04: `agent_storage::http_observation_and_its_identity_survive_surreal_kv_restart_and_replay`
+  passes on the pinned embedded SurrealKV after graceful shutdown and reopen of an isolated directory.
+  The source, unknown observation time, mapping, revision and outbox event survive; replaying the
+  identical internal mutation adds no revision or event. The full `agent_storage` target passes 23
+  tests with `fs-watch,mcp-apps,streamable-http,test-fixtures`. This is not a process-kill test or
+  proof of external request-key replay: stage 05 must persist the server-assigned input and receipt.
+  SurrealDB documents [embedded on-disk storage](https://surrealdb.com/docs/reference/rust/embedding)
+  and [transaction isolation](https://surrealdb.com/docs/learn/querying/concepts-and-guides/transactions).
 - 2026-12-13, stage 12: `agent_key_issuance_race` passed two real embedded SurrealDB scenarios:
   a stale same-account authority update conflicts with issuance and a different account remains
   independent. `http_local_admin::two_administrators_racing_the_last_key_slot_issue_exactly_one_key`

@@ -737,3 +737,90 @@ async fn rejected_outbox_event_rolls_back_observation_identity_and_revision() {
         .expect("read revision clock");
     assert_eq!(clock, json!([0]));
 }
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_observation_and_its_identity_survive_surreal_kv_restart_and_replay() {
+    async fn open(path: &std::path::Path) -> Arc<SurrealDbClient> {
+        let raw = surrealdb::Surreal::new::<surrealdb::engine::local::SurrealKv>(
+            path.to_string_lossy().to_string(),
+        )
+        .await
+        .expect("open isolated SurrealKV");
+        raw.use_ns("tenant")
+            .use_db("tenant")
+            .await
+            .expect("bind database");
+        let db = Arc::new(SurrealDbClient::from_prebound(raw, "tenant", "warn"));
+        db.apply_migrations("tenant").await.expect("migrate tenant");
+        db
+    }
+
+    let directory = tempfile::tempdir().expect("temporary database");
+    let content = json!({
+        "episode_id": "episode:restart", "source_type": "observation", "source_id": "restart",
+        "content": "persisted original", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+    });
+    let first = open(directory.path()).await;
+    first
+        .query(
+            include_str!("../migrations/042_tenant_change_event.surql"),
+            None,
+            "tenant",
+        )
+        .await
+        .expect("install outbox");
+    let store = EpisodeStoreClient::new(first.clone(), "tenant");
+    store
+        .create_agent_observation_with_event(
+            "episode:restart",
+            "src_restart",
+            content.clone(),
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("commit observation");
+    drop(store);
+    first.shutdown().await.expect("close first database");
+    drop(first);
+
+    let reopened = open(directory.path()).await;
+    let store = EpisodeStoreClient::new(reopened.clone(), "tenant");
+    let source = store
+        .select_agent_observation("src_restart")
+        .await
+        .expect("resolve public identity")
+        .expect("source survives restart");
+    assert_eq!(source["content"], "persisted original");
+    assert_eq!(source["known_revision"], 1);
+    assert!(source.get("t_ref").is_none_or(serde_json::Value::is_null));
+    store
+        .create_agent_observation_with_event(
+            "episode:restart",
+            "src_restart",
+            content,
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("replay committed observation");
+    let events = reopened
+        .query(
+            "SELECT VALUE change_kind FROM tenant_change_event",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read events");
+    assert_eq!(events, json!(["episode_created"]));
+    let revisions = reopened
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    assert_eq!(revisions, json!([1]));
+    drop(store);
+    reopened.shutdown().await.expect("close reopened database");
+}
