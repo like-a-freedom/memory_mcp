@@ -14,7 +14,9 @@ use crate::models::EntityCandidate;
 #[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct IdentityAssertion {
+    #[schemars(extend("pattern"=r"\S"))]
     pub name: String,
+    #[schemars(extend("minItems"=1,"uniqueItems"=true))]
     pub aliases: Vec<String>,
 }
 

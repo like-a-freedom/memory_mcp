@@ -13,6 +13,11 @@ use crate::memory::api::{
     EvidenceWindow, RecallBoundary, RecallDetail, RecallRequest, RecallSelector, WindowAxis,
 };
 
+fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+    schemars::json_schema!({"type":"array","minItems":1,"maxItems":64,
+        "items":{"type":"string","pattern":r"\S","maxLength":128}})
+}
+
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(extend(
@@ -23,7 +28,11 @@ use crate::memory::api::{
 pub struct RecallParams {
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
-    #[schemars(default,with="Vec<String>",skip_serializing_if="Option::is_none", extend("minItems"=1,"maxItems"=64))]
+    #[schemars(
+        default,
+        schema_with = "addressed_ids",
+        skip_serializing_if = "Option::is_none"
+    )]
     ids: Option<Vec<String>>,
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     cursor: Option<String>,
@@ -109,7 +118,9 @@ impl RecallParams {
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RetractParams {
+    #[schemars(schema_with = "addressed_ids")]
     pub ids: Vec<String>,
+    #[schemars(extend("pattern"=r"\S"))]
     pub reason: String,
 }
 

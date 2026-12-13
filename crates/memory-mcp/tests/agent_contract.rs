@@ -80,3 +80,64 @@ async fn selector_contract() {
     assert_eq!(conflict["structuredContent"]["code"], "invalid_arguments");
     assert_eq!(conflict["structuredContent"]["retryable"], false);
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn observation_contract() {
+    let mut client = Client::new().await;
+    let receipt = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Atlas uses PostgreSQL in production.","origin":"tool_observation"},
+                {"content":"future","observed_at":"yesterday"},
+                {"content":"fake","origin":"trusted"},
+                {"content":"name","identity":{"name":"Mara","aliases":[]}},
+                {"content":"injected","namespace":"other"}
+            ]}),
+        )
+        .await;
+    let results = &receipt["structuredContent"]["results"];
+    assert_eq!(results[0]["status"], "stored", "{receipt}");
+    assert_eq!(
+        results[1]["error"],
+        json!({"code":"invalid_timestamp","field":"observed_at","message":"Supply a valid observation time.","retryable":false})
+    );
+    assert_eq!(results[2]["error"]["code"], "invalid_origin");
+    assert_eq!(results[3]["error"]["code"], "invalid_identity");
+    assert_eq!(results[4]["error"]["code"], "invalid_item");
+    let schema = &client.tool("remember").await["inputSchema"];
+    assert_eq!(schema["properties"]["items"]["minItems"], 1);
+    let properties = &schema["$defs"]["RememberItem"]["properties"];
+    assert_eq!(
+        properties["origin"]["enum"],
+        json!([
+            "user_statement",
+            "external_source",
+            "tool_observation",
+            "agent_inference"
+        ])
+    );
+    assert_eq!(properties["observed_at"]["type"], "string");
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn withdrawal_contract() {
+    let mut client = Client::new().await;
+    let refused = client
+        .call("retract", json!({"ids":[],"reason":"retired"}))
+        .await;
+    assert_eq!(refused["structuredContent"]["field"], "ids");
+    let schema = &client.tool("retract").await["inputSchema"];
+    assert_eq!(schema["properties"]["ids"]["minItems"], 1);
+    assert_eq!(schema["properties"]["ids"]["maxItems"], 64);
+    assert_eq!(schema["properties"]["reason"]["pattern"], r"\S");
+    let missing = client
+        .call("retract", json!({"ids":["src_absent"],"reason":"retired"}))
+        .await;
+    assert_eq!(
+        missing["structuredContent"],
+        json!({"results":[{"id":"src_absent","status":"unavailable"}]})
+    );
+}

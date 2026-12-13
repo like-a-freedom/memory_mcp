@@ -32,6 +32,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 03.3 and 11.1–2 partial. Both observation_contract and
+  withdrawal_contract failed on missing minItems. After correction both passed,
+  including ordered mixed outcomes and an unavailable target. Tools/list validated
+  independently with Python jsonschema Draft202012Validator plus RFC3339 checking
+  on 16 recall, 17 remember and 6 retract inputs. No mismatches in these probes.
+  Runtime-only checks and provisional byte limits are recorded in the spec.
+  Scoped Clippy passed. Full wire examples and output contracts remain open.
+
 - 2026-12-13, 03.3 and 11.1–2 partial. The stdio selector_contract caught explicit
   null window axes being interpreted as omission. After rejecting nested nulls the
   named test passed. Independent Draft 2020-12 validation of tools/list caught cursor

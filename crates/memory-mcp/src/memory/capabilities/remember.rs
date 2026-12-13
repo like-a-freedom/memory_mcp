@@ -4,25 +4,41 @@ use crate::memory::episode_store::{AgentItemOutcome, ItemRejection};
 
 pub use crate::knowledge::entity_resolution::IdentityAssertion;
 
+const DECLARED_ORIGINS: [&str; 4] = [
+    "user_statement",
+    "external_source",
+    "tool_observation",
+    "agent_inference",
+];
+
 #[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RememberItem {
+    #[schemars(extend("pattern"=r"\S"))]
     pub content: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "IdentityAssertion")]
     pub identity: Option<IdentityAssertion>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
     pub corrects: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "Vec<String>")]
     pub based_on: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default,with="String", extend("format"="date-time"))]
     pub observed_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
     pub interpretation: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default,with="String",extend("enum"=DECLARED_ORIGINS))]
     pub origin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default, with = "String")]
     pub source_ref: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[schemars(default,with="String", extend("format"="date-time"))]
     pub valid_from: Option<String>,
 }
 
@@ -73,10 +89,7 @@ impl RememberItem {
             }
         }
         if let Some(origin) = self.origin.as_deref()
-            && !matches!(
-                origin,
-                "user_statement" | "external_source" | "tool_observation" | "agent_inference"
-            )
+            && !DECLARED_ORIGINS.contains(&origin)
         {
             return Err(ItemRejection {
                 code: "invalid_origin".into(),
@@ -147,7 +160,9 @@ impl From<&str> for RememberItem {
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SubmittedBatch<T> {
+    #[schemars(extend("minItems"=1,"maxItems"=64))]
     pub items: Vec<T>,
+    #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     pub idempotency_key: Option<String>,
 }
 

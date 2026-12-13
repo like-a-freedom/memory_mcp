@@ -193,6 +193,29 @@ the [existing citation policy](../../adr/0084-bounded-public-explain-citations.m
 before release. Reject oversized writes explicitly. Disclose read omissions
 and offer continuation where possible.
 
+### Candidate input validation
+
+The discovery schema describes a well-formed submission. Clients can reject
+malformed items locally. On a direct call the server rejects an invalid
+envelope before writes and records item-level refusals in order for an
+admitted batch. Omit unknown optional values. Explicit null is invalid.
+Dates for observed_at, valid_from and both recall cutoffs must be RFC 3339
+instants with offsets. Window boundaries also accept UTC calendar dates.
+Some JSON Schema validators treat format as annotation only. The server
+checks dates independently.
+
+The trial ceiling is 64 items or addressed IDs. UTF-8 byte checks run on the
+server because JSON Schema counts characters. Limits are 128 bytes per ID,
+512 per retry key, 4096 per query or withdrawal reason and 256 KiB per
+observation content. The synchronous remember cap applies to reserialized
+arguments including JSON escaping. Transport framing has separate limits.
+Qualification must still measure these values under 03.4.
+
+Only runtime checks can establish current grants, reference visibility,
+identity uniqueness after normalization, safety of submitted text, valid
+window ordering, handle usability and retry-key consistency. An accepted
+origin declaration alone proves no authority.
+
 The [historical snapshot rationale](../../adr/0083-revision-bounded-temporal-context.md)
 and [source-window failures](../../evals/CODEX_NATIVE_WORKFLOW_2026-12-09.md)
 motivate server-managed handles. [MemR³](https://neurips.cc/media/neurips-2026/Slides/149691.pdf)
