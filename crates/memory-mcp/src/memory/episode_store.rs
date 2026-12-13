@@ -86,6 +86,10 @@ pub struct ItemRejection {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AgentItemOutcome {
     Stored(String),
+    StoredWithWarning {
+        source_id: String,
+        warning: &'static str,
+    },
     Rejected(ItemRejection),
 }
 
@@ -998,7 +1002,12 @@ impl EpisodeStoreClient {
     ) -> Result<Option<crate::knowledge::claims::CorrectionTarget>, MemoryError> {
         let receipt = self.read_agent_item_outcome(request, index).await?;
         let replay = match &receipt {
-            Some(AgentItemOutcome::Stored(source)) => Some(source.as_str()),
+            Some(
+                AgentItemOutcome::Stored(source)
+                | AgentItemOutcome::StoredWithWarning {
+                    source_id: source, ..
+                },
+            ) => Some(source.as_str()),
             Some(AgentItemOutcome::Rejected(_)) => return Ok(None),
             None => None,
         };

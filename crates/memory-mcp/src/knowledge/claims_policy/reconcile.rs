@@ -283,6 +283,14 @@ pub(crate) fn reconcile(input: &ReconciliationInput<'_>) -> ReconciliationDecisi
         return ReconciliationDecision::Coexist;
     }
 
+    // Explicitly unresolved hints provide no evidence of simultaneous
+    // validity. Do not fall back to observation time to establish overlap.
+    if [left, right]
+        .iter()
+        .any(|claim| claim.validity_source == crate::models::claim::ClaimValiditySource::Unknown)
+    {
+        return ReconciliationDecision::Skip;
+    }
     if let Some(change) = directed_change(input) {
         return ReconciliationDecision::Persist(Box::new(change));
     }

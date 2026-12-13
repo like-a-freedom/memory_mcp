@@ -58,6 +58,12 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
     ))
 }
 
+// A known ambiguity must not become an unbounded interval. Preserve
+// the open endpoints of legacy claims without that explicit marker.
+const CLAIM_VALID_AT: &str = "validity_source != 'unknown'
+    AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff))
+    AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff))";
+
 // A newly derived slot from a partially withdrawn episode is ambiguous.
 // Only proven pre-withdrawal siblings can continue to serve as evidence.
 // Both commits use the same namespace revision clock, including on rebuild.
@@ -710,8 +716,7 @@ impl SurrealClaimStore {
         let sql = format!(
             "SELECT * FROM claim WHERE source_fact_id IN $fact_ids \
              AND {support} AND ({transaction_visibility}) \
-             AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff)) \
-             AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff)) \
+             AND {CLAIM_VALID_AT} \
              ORDER BY source_fact_id ASC, claim_id ASC LIMIT $limit"
         );
         let result = self
@@ -759,8 +764,7 @@ impl SurrealClaimStore {
         let sql = format!(
             "SELECT * FROM claim WHERE claim_id IN $claim_ids \
              AND {support} AND ({transaction_visibility}) \
-             AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff)) \
-             AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff)) \
+             AND {CLAIM_VALID_AT} \
              ORDER BY claim_id ASC LIMIT $limit"
         );
         let result = self

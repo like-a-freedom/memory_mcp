@@ -439,3 +439,188 @@ async fn november_event_is_distinct_from_observation_recording_and_effect() {
             .is_none()
     );
 }
+
+struct Local;
+#[async_trait::async_trait]
+impl memory_mcp::memory::api::RememberAuthority for Local {
+    fn owner(&self) -> &str {
+        "local"
+    }
+    async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+        Ok(())
+    }
+}
+
+async fn project_source(
+    contents: &[&str],
+    hint: &str,
+) -> (
+    memory_mcp::memory::episode_store::AgentItemOutcome,
+    serde_json::Value,
+    common::TestMemory,
+) {
+    use memory_mcp::memory::api::{RememberBatch, RememberItem, remember_batch};
+    let memory = common::TestMemory::new(false).await;
+    let service = common::exposing_claims(memory.service).expect("enable claims");
+    let batch = RememberBatch {
+        items: vec![RememberItem {
+            observed_at: Some("2026-01-01T00:00:00Z".into()),
+            valid_from: Some(hint.into()),
+            ..contents.join("\n").as_str().into()
+        }],
+        idempotency_key: Some("dates".into()),
+    };
+    let result = remember_batch(&service, &Local, &batch)
+        .await
+        .expect("admit");
+    let replay = remember_batch(&service, &Local, &batch)
+        .await
+        .expect("replay");
+    assert_eq!(result, replay);
+    let sources = memory
+        .db_client
+        .query("SELECT VALUE episode_id FROM episode", None, "org")
+        .await
+        .expect("sources");
+    let source = sources[0].as_str().expect("source");
+    let atlas = common::resolve_entity(&service, "project", "Atlas")
+        .await
+        .expect("entity");
+    for content in contents {
+        service
+            .add_fact(
+                "attribute",
+                content,
+                content,
+                source,
+                "2026-01-01T00:00:00Z".parse().expect("observed"),
+                1.0,
+                vec![atlas.clone()],
+                vec![],
+                memory_mcp::models::Provenance::agent_observation(source),
+            )
+            .await
+            .expect("project");
+    }
+    let claims=memory.db_client.query("SELECT comparison_key.components.dimension AS dimension, valid_from, observed_at FROM claim ORDER BY dimension",None,"org").await.expect("claims");
+    (
+        result.into_iter().next().expect("receipt"),
+        claims,
+        common::TestMemory {
+            service,
+            db_client: memory.db_client,
+        },
+    )
+}
+
+#[tokio::test]
+async fn separate_effective_dates_preserve_an_unrelated_july_claim() {
+    let (_, claims, _) = project_source(
+        &[
+            "subject: Atlas; dimension: budget; value: 30; valid_from: 2026-03-01",
+            "subject: Atlas; dimension: location; value: Paris; valid_from: 2026-07-01",
+        ],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    assert_eq!(
+        claims,
+        serde_json::json!([
+           {"dimension":"budget","valid_from":"2026-03-01T00:00:00Z","observed_at":"2026-01-01T00:00:00Z"},
+           {"dimension":"location","valid_from":"2026-07-01T00:00:00Z","observed_at":"2026-01-01T00:00:00Z"}
+        ])
+    );
+}
+
+#[tokio::test]
+async fn ambiguous_hint_preserves_unknown_starts() {
+    let (result, claims, _) = project_source(
+        &[
+            "subject: Atlas; dimension: budget; value: 30",
+            "subject: Atlas; dimension: location; value: Paris",
+        ],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    assert!(matches!(
+        result,
+        memory_mcp::memory::episode_store::AgentItemOutcome::StoredWithWarning {
+            warning: "ambiguous_valid_from",
+            ..
+        }
+    ));
+    assert_eq!(claims.as_array().expect("claims").len(), 2);
+    assert!(
+        claims[0]["valid_from"].is_null() && claims[1]["valid_from"].is_null(),
+        "{claims}"
+    );
+}
+
+#[tokio::test]
+async fn sole_assertion_receives_its_validity_hint() {
+    let (_, claims, _) = project_source(
+        &["subject: Atlas; dimension: budget; value: 30"],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    assert_eq!(claims[0]["valid_from"], "2026-03-01T00:00:00Z");
+}
+
+#[tokio::test]
+async fn future_claim_is_not_current_before_the_effective_boundary() {
+    let (_, _, memory) = project_source(
+        &["subject: Atlas; dimension: budget; value: 30"],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    let before = read(&memory, Some("2026-02-28T23:59:59Z"), None).await;
+    let at = read(&memory, Some("2026-03-01T00:00:00Z"), None).await;
+    use memory_mcp::models::SnapshotEvidenceStatus::Current;
+    assert!(at.items.iter().any(|i| i.evidence_status == Some(Current)));
+    assert!(
+        !before
+            .items
+            .iter()
+            .any(|i| i.evidence_status == Some(Current))
+    );
+}
+
+#[tokio::test]
+async fn unknown_start_is_not_an_unbounded_interval() {
+    let (_, _, memory) = project_source(
+        &[
+            "subject: Atlas; dimension: budget; value: 30",
+            "subject: Atlas; dimension: location; value: Paris",
+        ],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    let result = read(&memory, Some("2026-04-01T00:00:00Z"), None).await;
+    let item = result
+        .items
+        .iter()
+        .find(|i| i.content.contains("budget"))
+        .expect("raw evidence");
+    assert_eq!(
+        item.evidence_status,
+        Some(memory_mcp::models::SnapshotEvidenceStatus::Unknown)
+    );
+}
+
+#[tokio::test]
+async fn unresolved_starts_do_not_establish_a_contradiction() {
+    let (_, _, memory) = project_source(
+        &[
+            "subject: Atlas; dimension: budget; value: 30",
+            "subject: Atlas; dimension: budget; value: 40",
+        ],
+        "2026-03-01T00:00:00Z",
+    )
+    .await;
+    let relations = memory
+        .db_client
+        .query("SELECT VALUE outcome FROM claim_relation", None, "org")
+        .await
+        .expect("relations");
+    assert_eq!(relations, serde_json::json!([]));
+}

@@ -85,6 +85,7 @@ pub(crate) struct FactPersistedParams<'a> {
     /// Populated from the episode `source_id`; `None` means no lineage was
     /// recorded, so automatic correction/supersession is not authorized.
     pub source_lineage: Option<&'a str>,
+    pub validity_hint: crate::knowledge::api::ValidityHint,
 }
 
 impl ClaimService {
@@ -210,6 +211,16 @@ impl ClaimService {
                 qualifier_hash: qualifier_hash.clone(),
             };
 
+            use crate::knowledge::api::ValidityHint;
+            use crate::models::claim::ClaimValiditySource;
+            let (valid_from, validity_source) = match params
+                .validity_hint
+                .resolve(structured_fields.get("valid_from"))
+            {
+                ValidityHint::Absent => (draft.valid_from, draft.validity_source),
+                ValidityHint::Applies(start) => (Some(start), ClaimValiditySource::Explicit),
+                ValidityHint::Unresolved => (None, ClaimValiditySource::Unknown),
+            };
             let claim_draft = ClaimDraft {
                 schema_ref: draft.schema_ref,
                 subject: subject_slot,
@@ -218,9 +229,9 @@ impl ClaimService {
                 value: draft.value.clone(),
                 cardinality: draft.cardinality,
                 observed_at: draft.observed_at,
-                valid_from: draft.valid_from,
+                valid_from,
                 valid_to: draft.valid_to,
-                validity_source: draft.validity_source,
+                validity_source,
                 // ADR-0008 lineage gate: a present, normalized source lineage is
                 // the only available authority for automatic correction/supersession.
                 source_lineage: params
@@ -489,6 +500,7 @@ mod tests {
             entity_links: std::sync::LazyLock::force(&TEST_ENTITY_LINKS),
             entity_names: None,
             t_valid: chrono::Utc::now(),
+            validity_hint: Default::default(),
             source_lineage: None,
         }
     }

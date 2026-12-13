@@ -295,6 +295,7 @@ pub(crate) fn explicit_schema_fields(content: &str) -> BTreeMap<String, String> 
         if !matches!(
             key,
             "subject"
+                | "valid_from"
                 | "dimension"
                 | "value"
                 | "measure"

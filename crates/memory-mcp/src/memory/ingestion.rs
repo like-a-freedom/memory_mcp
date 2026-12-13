@@ -375,7 +375,10 @@ impl super::api::BatchWriter for IngestionService {
                     // A previously stored receipt wins in storage, but current access
                     // still governs what this caller can see.
                     results.push(match outcome {
-                        AgentItemOutcome::Stored(_) => AgentItemOutcome::Rejected(reason),
+                        AgentItemOutcome::Stored(_)
+                        | AgentItemOutcome::StoredWithWarning { .. } => {
+                            AgentItemOutcome::Rejected(reason)
+                        }
                         rejected => rejected,
                     });
                     continue;
@@ -450,7 +453,20 @@ impl super::api::BatchWriter for IngestionService {
                         .await?,
                 );
             } else {
-                results.push(result?);
+                results.push(match result? {
+                    AgentItemOutcome::Stored(source_id)
+                        if item.corrects.is_none()
+                            && observation.valid_from.is_some_and(|start| {
+                                crate::knowledge::api::hint_target(&item.content, start).is_none()
+                            }) =>
+                    {
+                        AgentItemOutcome::StoredWithWarning {
+                            source_id,
+                            warning: "ambiguous_valid_from",
+                        }
+                    }
+                    outcome => outcome,
+                });
             }
         }
         Ok(results)

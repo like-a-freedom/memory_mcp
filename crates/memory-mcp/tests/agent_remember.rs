@@ -866,7 +866,7 @@ async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
     use memory_mcp::memory::api::{
         PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
     };
-    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    use memory_mcp::memory::episode_store::AgentItemOutcome::StoredWithWarning;
     let db = request_database().await;
     let service = memory_mcp::service::MemoryService::new(
         db.clone(),
@@ -889,7 +889,13 @@ async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
     let results = remember_batch(&service, &TestAuthority::default(), &command)
         .await
         .expect("admit batch");
-    let [Stored(id)] = results.as_slice() else {
+    let [
+        StoredWithWarning {
+            source_id: id,
+            warning: "ambiguous_valid_from",
+        },
+    ] = results.as_slice()
+    else {
         panic!("source must be preserved")
     };
     let store = EpisodeStoreClient::new(db.clone(), "tenant");

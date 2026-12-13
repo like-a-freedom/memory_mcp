@@ -426,3 +426,25 @@ advances that clock. A concurrent revision can cause a retry even for an
 unrelated change in the same namespace. Keep extraction outside the
 transaction and keep the bounded upstream check inside it. The embedded
 race fixture commits withdrawal after the worker update but before its commit.
+
+## Assertion-specific validity
+
+An observation can describe several changes. Its observation time and the
+ledger's recording time cannot resolve which assertion a supplied start
+qualifies. Retain the original hint. Apply it only to an exact projected
+assertion from a recognized single record, or to the unique dated record
+whose explicit date agrees with the hint. A sibling keeps its own stated
+start. Date-only starts in structured evidence mean midnight UTC.
+
+When a hint has no unique target, report `ambiguous_valid_from` on admission
+and replay. Keep unresolved starts absent in the existing optional datetime
+field and distinguish them by `validity_source = unknown`. This preserves
+the historical meaning of legacy open intervals. The distinction follows
+[SurrealDB optional field semantics](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null).
+An unresolved start establishes neither overlap nor current standing.
+A reader may still inspect authorized source evidence.
+
+The [source and snapshot rationale](0086-agent-memory-write-and-read-semantics.md)
+supports preserving evidence. The exact matching rule is a local engineering
+choice. The integration cases in `agent_recall` exercise separate March and
+July assertions, ambiguous replay, and the transition at the effective instant.

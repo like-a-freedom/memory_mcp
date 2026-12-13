@@ -16,6 +16,85 @@ use serde_json::Value;
 use crate::error::MemoryError;
 use crate::knowledge::entity_extraction::EntityExtractor;
 
+/// A submitted start is scoped to an assertion, never to its entire episode.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) enum ValidityHint {
+    #[default]
+    Absent,
+    Applies(chrono::DateTime<chrono::Utc>),
+    Unresolved,
+}
+
+fn stated_start(value: &str) -> Option<chrono::DateTime<chrono::Utc>> {
+    crate::shared::temporal::parse_iso(value).or_else(|| {
+        chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            .ok()?
+            .and_hms_opt(0, 0, 0)
+            .map(|t| t.and_utc())
+    })
+}
+
+/// A multi-assertion document can confirm a hint only through a unique
+/// matching explicit date. An undated sibling is never selected by elimination.
+pub(crate) fn hint_target(content: &str, start: chrono::DateTime<chrono::Utc>) -> Option<&str> {
+    use super::claims_policy::structural::explicit_schema_fields;
+    let unique = |fields: &std::collections::BTreeMap<String, String>| {
+        fields.contains_key("subject")
+            && ["dimension", "measure", "predicate", "action"]
+                .iter()
+                .filter(|key| fields.contains_key(**key))
+                .count()
+                == 1
+    };
+    let content = content.trim();
+    let single = explicit_schema_fields(content);
+    if unique(&single) {
+        return single
+            .get("valid_from")
+            .is_none_or(|v| stated_start(v) == Some(start))
+            .then_some(content);
+    }
+    let mut matched = None;
+    for line in content
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
+        let fields = explicit_schema_fields(line);
+        if !unique(&fields) {
+            return None;
+        }
+        if fields.get("valid_from").and_then(|v| stated_start(v)) == Some(start) {
+            if matched.is_some() {
+                return None;
+            }
+            matched = Some(line);
+        }
+    }
+    matched
+}
+
+pub(crate) fn fact_validity_hint(
+    source: &str,
+    fact: &str,
+    start: chrono::DateTime<chrono::Utc>,
+) -> ValidityHint {
+    if hint_target(source, start) == Some(fact.trim()) {
+        ValidityHint::Applies(start)
+    } else {
+        ValidityHint::Unresolved
+    }
+}
+
+impl ValidityHint {
+    pub(super) fn resolve(self, explicit: Option<&String>) -> Self {
+        match explicit {
+            Some(value) => stated_start(value).map_or(Self::Unresolved, Self::Applies),
+            None => self,
+        }
+    }
+}
+
 /// An explicit target supplies corrective intent, never the subject or dimension.
 /// Reuse the same structured evidence grammar as the attribute projector.
 pub(super) fn matches_correction_slot(
@@ -525,6 +604,7 @@ pub(crate) fn temporal_evidence_status_by_fact(
         .iter()
         .map(|fact_id| {
             let status = if !batch.evidence_available
+                || !batch.claims_by_fact.contains_key(fact_id)
                 || batch.unresolved_fact_ids.contains(fact_id)
                 || batch.truncated_fact_ids.contains(fact_id)
             {

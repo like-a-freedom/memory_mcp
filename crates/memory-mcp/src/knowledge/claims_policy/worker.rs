@@ -626,6 +626,7 @@ mod tests {
                     entity_links: &["status".to_string()],
                     entity_names: None,
                     t_valid: chrono::Utc::now(),
+                    validity_hint: Default::default(),
                     source_lineage: Some("lineage:worker-cache"),
                 })
                 .await
@@ -706,6 +707,7 @@ mod tests {
                     entity_links: &["status".to_string()],
                     entity_names: None,
                     t_valid: chrono::Utc::now(),
+                    validity_hint: Default::default(),
                     source_lineage: Some(episode_id.as_ref()),
                 })
                 .await
@@ -766,6 +768,7 @@ mod tests {
                         entity_links: &["status".to_string()],
                         entity_names: None,
                         t_valid: chrono::Utc::now(),
+                        validity_hint: Default::default(),
                         source_lineage: Some("lineage:order"),
                     })
                     .await
@@ -818,6 +821,7 @@ mod tests {
                     entity_links: &["status".to_string()],
                     entity_names: None,
                     t_valid: chrono::Utc::now(),
+                    validity_hint: Default::default(),
                     source_lineage: Some("lineage:inline-probe"),
                 })
                 .await

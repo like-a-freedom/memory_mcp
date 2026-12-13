@@ -29,6 +29,16 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 09.1–2 partial. Projection dropped two dated records and
+  substituted observation time for both an explicit hint and ambiguous
+  starts. Scoped hints now preserve each assertion's date. Ambiguity returns
+  a stable warning on replay and leaves starts unknown. Further red cases
+  showed premature Current status and a fabricated contradiction. Six named
+  agent_recall tests, the attribution and revision-boundary controls, and
+  scoped Clippy passed. ADR-0089 documents the conservative grammar. Tests
+  exercise the projection path with separate facts from one stored source.
+  They do not imply that the mention worker extracts claims.
+
 - 2026-12-13, 09.1–2 partial. The November decision was missing from an
   event window. One embedded scenario now selects only the dated occurrence
   among six sources with December observations, January recording and February

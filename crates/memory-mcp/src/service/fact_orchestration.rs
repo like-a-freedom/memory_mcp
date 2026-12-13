@@ -33,6 +33,11 @@ pub(crate) struct PersistedFactEvidence {
     pub(crate) quote: Option<String>,
 }
 
+struct ProjectionSource {
+    lineage: Option<String>,
+    hint: crate::knowledge::api::ValidityHint,
+}
+
 impl FactService {
     /// Adds a new fact, orchestrating embedding generation, triple extraction,
     /// and claim projection.
@@ -92,7 +97,7 @@ impl FactService {
         // this value is retained only for derived job/diagnostic metadata.
         let namespace = ctx.active_namespace.clone();
 
-        let (index_keys, episode_source_lineage, entity_names) = self
+        let (index_keys, projection_source, entity_names) = self
             .prepare_index_keys(
                 ctx,
                 content,
@@ -135,7 +140,7 @@ impl FactService {
             &entity_links,
             &entity_names,
             t_valid,
-            episode_source_lineage.as_deref(),
+            &projection_source,
             deferred_embedding_input,
         )
         .await;
@@ -163,7 +168,7 @@ impl FactService {
         provenance: &Provenance,
         entity_links: &[String],
         t_valid: DateTime<Utc>,
-    ) -> Result<(Vec<String>, Option<String>, LinkedEntityNames), MemoryError> {
+    ) -> Result<(Vec<String>, ProjectionSource, LinkedEntityNames), MemoryError> {
         let entity_map: std::collections::HashMap<String, (String, Vec<String>)> =
             ctx.find_entity_records_by_ids(entity_links).await?;
 
@@ -193,7 +198,26 @@ impl FactService {
             )
             .await?;
 
-        Ok((index_keys, episode_source_lineage, entity_map))
+        let hint = episode_record
+            .as_ref()
+            .and_then(|record| {
+                let start =
+                    crate::shared::temporal::parse_iso(record.get("valid_from_hint")?.as_str()?)?;
+                Some(crate::knowledge::api::fact_validity_hint(
+                    record.get("content")?.as_str()?,
+                    content,
+                    start,
+                ))
+            })
+            .unwrap_or_default();
+        Ok((
+            index_keys,
+            ProjectionSource {
+                lineage: episode_source_lineage,
+                hint,
+            },
+            entity_map,
+        ))
     }
 
     /// Generate the embedding payload for the fact, or defer/skip it.
@@ -321,7 +345,7 @@ impl FactService {
         entity_links: &[String],
         entity_names: &LinkedEntityNames,
         t_valid: DateTime<Utc>,
-        source_lineage: Option<&str>,
+        projection_source: &ProjectionSource,
         deferred_embedding_input: Option<String>,
     ) {
         // Invalidate caches immediately after ingestion to ensure isolation.
@@ -349,7 +373,7 @@ impl FactService {
                     entity_links,
                     entity_names,
                     t_valid,
-                    source_lineage,
+                    projection_source,
                 ),
             )
             .await;
@@ -383,7 +407,7 @@ impl FactService {
         entity_links: &[String],
         entity_names: &LinkedEntityNames,
         t_valid: DateTime<Utc>,
-        source_lineage: Option<&str>,
+        projection_source: &ProjectionSource,
     ) {
         let claim_svc = ctx.claim_service.clone();
         let claim_fact_id = FactId::from(fact_id.to_string());
@@ -400,7 +424,8 @@ impl FactService {
             entity_links: &claim_entity_links,
             entity_names: Some(entity_names),
             t_valid,
-            source_lineage,
+            source_lineage: projection_source.lineage.as_deref(),
+            validity_hint: projection_source.hint,
         };
         match claim_svc.after_fact_persisted(&claim_params).await {
             Ok(summary) => claim_svc.record_post_fact_success(

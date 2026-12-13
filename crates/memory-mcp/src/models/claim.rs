@@ -583,6 +583,8 @@ pub struct ClaimDerivation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClaimValiditySource {
+    /// A supplied start could not be tied to this assertion.
+    Unknown,
     /// Explicitly stated in the source.
     Explicit,
     /// Inherited from the episode timestamp.
@@ -874,7 +876,10 @@ pub fn build_claim(input: ClaimBuildInput<'_>) -> Result<Claim, MemoryError> {
         // When the source did not carry an explicit validity start, the claim
         // is valid from the moment it was observed (the fact's `t_valid`).
         // This keeps simultaneous conflicting observations comparable.
-        valid_from: draft.valid_from.or(Some(draft.observed_at)),
+        valid_from: match draft.validity_source {
+            ClaimValiditySource::Unknown => None,
+            _ => draft.valid_from.or(Some(draft.observed_at)),
+        },
         valid_to: draft.valid_to,
         validity_source: draft.validity_source,
         source_lineage: draft.source_lineage.clone(),
