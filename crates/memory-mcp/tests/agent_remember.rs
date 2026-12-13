@@ -984,6 +984,66 @@ async fn batch_attribution_preserves_both_values_without_deriving_authority_from
     );
 }
 
+#[tokio::test]
+async fn observation_processing_after_reopen_matches_addressed_and_lexical_reads() {
+    use memory_mcp::memory::api::{
+        ObservationProcessing::{Complete, Failed, Pending},
+        PolicyTagVisibility, RememberBatch, recall_observation, remember_batch,
+        search_observations,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    let directory = tempfile::tempdir().expect("isolated directory");
+    let db = open_request_store(directory.path()).await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = RememberBatch {
+        items: vec![
+            "Atlas paused".into(),
+            "Atlas failed".into(),
+            "Atlas complete".into(),
+        ],
+        idempotency_key: None,
+    };
+    let results = remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("admit");
+    let [Stored(paused), Stored(failed), Stored(done)] = results.as_slice() else {
+        panic!("expected all sources committed")
+    };
+    drop(service);
+    // Model terminal states only. Worker transitions have their own integration tests.
+    db.query("UPDATE event_projection_job SET status = 'dead_letter' WHERE episode_id IN (SELECT VALUE episode_id FROM episode WHERE content = 'Atlas failed'); UPDATE event_projection_job SET status = 'completed' WHERE episode_id IN (SELECT VALUE episode_id FROM episode WHERE content = 'Atlas complete')", None, "tenant").await.expect("stage finished jobs");
+    db.shutdown().await.expect("stop writer");
+    drop(db);
+    let reopened = open_request_store(directory.path()).await;
+    let store = EpisodeStoreClient::new(reopened.clone(), "tenant");
+    let policy = PolicyTagVisibility::new(vec![]);
+    let found = search_observations(&store, &policy, "Atlas", 5)
+        .await
+        .expect("lexical search");
+    assert_eq!(found.len(), 3);
+    let check = async |id: &str, content: &str, state| {
+        let addressed = recall_observation(&store, &policy, id)
+            .await
+            .expect("lookup")
+            .expect("visible");
+        assert_eq!(addressed.processing, Some(state));
+        assert_eq!(addressed.content, content);
+        assert!(found.contains(&addressed));
+    };
+    check(paused, "Atlas paused", Pending).await;
+    check(failed, "Atlas failed", Failed).await;
+    check(done, "Atlas complete", Complete).await;
+    drop(store);
+    reopened.shutdown().await.expect("close reader");
+}
+
 fn batch_payload() -> serde_json::Value {
     json!({"items":[{"content":"original"},{"content":"next"}]})
 }
@@ -1980,4 +2040,18 @@ async fn missing_rejection_field_blocks_schema_readiness() {
         .await
         .expect_err("missing outcome field must block readiness");
     assert!(error.to_string().contains("rejection_code"));
+}
+
+#[tokio::test]
+async fn observation_processing_lookup_uses_the_source_version_index() {
+    let db = request_database().await;
+    let plan = db.query(
+        "SELECT episode_id, status FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version EXPLAIN",
+        Some(json!({"ids":["episode:first","episode:second"], "version":1})), "tenant"
+    ).await.expect("inspect the batch processing lookup");
+    assert!(
+        plan.to_string()
+            .contains("event_projection_job_source_version"),
+        "unexpected plan {plan}"
+    );
 }

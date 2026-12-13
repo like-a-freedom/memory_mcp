@@ -26,6 +26,16 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.4 partial. After reopening SurrealKV, the first addressed
+  read lacked the pending status. Both paths now load the current version's
+  jobs in one query per selected set. Missing jobs do not certify completion.
+  `--test agent_remember -- observation_processing_lookup` confirmed use of
+  the source/version index with EXPLAIN. Five `--lib -- addressed_observation_tests`
+  passed. The first integration binary was killed with SIGKILL. A separate
+  run of `--test agent_remember --test agent_storage -- observation_processing_after_reopen addressed_domain_read_uses_stored_source_and_trusted_visibility source_search_filters_restricted_and_unmapped_rows_before_limit`
+  passed all three with CI features. The fixture stages completed and failed
+  jobs and reopens the store. Real worker restart remains open.
+
 - 2026-12-13, 05.3 capture scenarios complete. The default service preserves both
   conflicting port reports without creating a claim or deriving job authority
   from the declared origin. The direct IngestionService fixture constructs no

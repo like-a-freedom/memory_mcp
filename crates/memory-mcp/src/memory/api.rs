@@ -62,11 +62,12 @@ pub trait ObservationReader: Send + Sync {
     async fn read_observation(
         &self,
         public_id: &str,
-    ) -> Result<Option<crate::models::Episode>, MemoryError>;
+    ) -> Result<Option<ObservationCandidate>, MemoryError>;
 }
 
 /// A storage candidate is still subject to the current source-visibility policy.
-pub struct ObservationSearchCandidate {
+pub struct ObservationCandidate {
+    pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub episode: crate::models::Episode,
 }
@@ -78,7 +79,7 @@ pub trait ObservationSearch: Send + Sync {
         query: &str,
         allowed_tags: &[String],
         limit: usize,
-    ) -> Result<Vec<ObservationSearchCandidate>, MemoryError>;
+    ) -> Result<Vec<ObservationCandidate>, MemoryError>;
 }
 
 /// Trusted, caller-specific source visibility decision.
@@ -119,9 +120,18 @@ impl ObservationVisibility for PolicyTagVisibility {
     }
 }
 
+/// Background processing is independent of source durability.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObservationProcessing {
+    Pending,
+    Complete,
+    Failed,
+}
+
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecalledObservation {
+    pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub content: String,
     pub observed_at: Option<DateTime<Utc>>,
@@ -129,9 +139,15 @@ pub struct RecalledObservation {
 }
 
 impl RecalledObservation {
-    fn from_episode(source_id: String, episode: crate::models::Episode) -> Self {
+    fn from_candidate(candidate: ObservationCandidate) -> Self {
+        let ObservationCandidate {
+            source_id,
+            episode,
+            processing,
+        } = candidate;
         Self {
             source_id,
+            processing,
             content: episode.content,
             observed_at: episode.t_ref,
             recorded_at: episode.t_ingested,
@@ -158,10 +174,7 @@ pub async fn search_observations(
     let mut results = Vec::with_capacity(candidates.len());
     for candidate in candidates {
         if visibility.may_read(&candidate.episode).await? {
-            results.push(RecalledObservation::from_episode(
-                candidate.source_id,
-                candidate.episode,
-            ));
+            results.push(RecalledObservation::from_candidate(candidate));
         }
     }
     Ok(results)
@@ -178,13 +191,10 @@ pub async fn recall_observation(
     let Some(source) = reader.read_observation(public_id).await? else {
         return Ok(None);
     };
-    if !visibility.may_read(&source).await? {
+    if !visibility.may_read(&source.episode).await? {
         return Ok(None);
     }
-    Ok(Some(RecalledObservation::from_episode(
-        public_id.to_owned(),
-        source,
-    )))
+    Ok(Some(RecalledObservation::from_candidate(source)))
 }
 
 /// Admit one source observation.
@@ -705,9 +715,13 @@ mod addressed_observation_tests {
     impl ObservationReader for Reader {
         async fn read_observation(
             &self,
-            _id: &str,
-        ) -> Result<Option<crate::models::Episode>, MemoryError> {
-            Ok(self.0.clone())
+            id: &str,
+        ) -> Result<Option<ObservationCandidate>, MemoryError> {
+            Ok(self.0.clone().map(|episode| ObservationCandidate {
+                episode,
+                source_id: id.to_owned(),
+                processing: None,
+            }))
         }
     }
 
@@ -745,8 +759,9 @@ mod addressed_observation_tests {
                 _: &str,
                 _: &[String],
                 _: usize,
-            ) -> Result<Vec<ObservationSearchCandidate>, MemoryError> {
-                Ok(vec![ObservationSearchCandidate {
+            ) -> Result<Vec<ObservationCandidate>, MemoryError> {
+                Ok(vec![ObservationCandidate {
+                    processing: None,
                     source_id: "src_private".into(),
                     episode: source(),
                 }])
@@ -773,7 +788,7 @@ mod addressed_observation_tests {
                 _: &str,
                 _: &[String],
                 _: usize,
-            ) -> Result<Vec<ObservationSearchCandidate>, MemoryError> {
+            ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 panic!("blank query must not access storage")
             }
         }

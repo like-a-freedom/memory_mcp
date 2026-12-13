@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use super::api::{ObservationCandidate, ObservationProcessing};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
@@ -85,7 +86,7 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
     async fn read_observation(
         &self,
         public_id: &str,
-    ) -> Result<Option<crate::models::Episode>, MemoryError> {
+    ) -> Result<Option<ObservationCandidate>, MemoryError> {
         let Some(record) = self.select_agent_observation(public_id).await? else {
             return Ok(None);
         };
@@ -93,7 +94,14 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
             .as_object()
             .and_then(crate::memory::record_parsing::episode_from_record)
             .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
-        Ok(Some(episode))
+        let mut candidate = ObservationCandidate {
+            episode,
+            source_id: public_id.to_owned(),
+            processing: None,
+        };
+        self.attach_processing(std::slice::from_mut(&mut candidate))
+            .await?;
+        Ok(Some(candidate))
     }
 }
 
@@ -104,7 +112,7 @@ impl crate::memory::api::ObservationSearch for EpisodeStoreClient {
         query: &str,
         allowed_tags: &[String],
         limit: usize,
-    ) -> Result<Vec<crate::memory::api::ObservationSearchCandidate>, MemoryError> {
+    ) -> Result<Vec<ObservationCandidate>, MemoryError> {
         self.search_agent_observations(query, allowed_tags, limit)
             .await
     }
@@ -217,7 +225,7 @@ impl EpisodeStoreClient {
         query: &str,
         allowed_tags: &[String],
         limit: usize,
-    ) -> Result<Vec<crate::memory::api::ObservationSearchCandidate>, MemoryError> {
+    ) -> Result<Vec<ObservationCandidate>, MemoryError> {
         let rows = self.db.query(
             "SELECT *, record::id(id) AS record_key, search::score(1) AS score, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id FROM episode WHERE content @1@ $query AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags) AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0 ORDER BY score DESC, episode_id ASC LIMIT $limit",
             Some(json!({"query": query, "allowed_tags": allowed_tags, "limit": limit})),
@@ -244,12 +252,62 @@ impl EpisodeStoreClient {
                 .ok_or_else(|| {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
-            results.push(crate::memory::api::ObservationSearchCandidate {
+            results.push(ObservationCandidate {
+                processing: None,
                 source_id: public_id.to_owned(),
                 episode,
             });
         }
+        self.attach_processing(&mut results).await?;
         Ok(results)
+    }
+
+    /// One bounded lookup for the selected sources. Old lifecycle jobs have no
+    /// processing version and cannot certify completion for an observation.
+    async fn attach_processing(
+        &self,
+        candidates: &mut [ObservationCandidate],
+    ) -> Result<(), MemoryError> {
+        if candidates.is_empty() {
+            return Ok(());
+        }
+        let mut positions = candidates
+            .iter_mut()
+            .map(|candidate| {
+                (
+                    candidate.episode.episode_id.as_str(),
+                    &mut candidate.processing,
+                )
+            })
+            .collect::<std::collections::HashMap<_, _>>();
+        let ids = positions.keys().copied().collect::<Vec<_>>();
+        let rows = self.db.query(
+            "SELECT episode_id, status FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version",
+            Some(json!({"ids":ids, "version": AGENT_ENRICHMENT_VERSION})),
+        ).await?;
+        #[derive(serde::Deserialize)]
+        struct JobState {
+            episode_id: String,
+            status: String,
+        }
+        let states: Vec<JobState> = serde_json::from_value(rows)
+            .map_err(|_| MemoryError::Storage("invalid observation processing rows".into()))?;
+        for state in states {
+            let slot = positions.remove(state.episode_id.as_str()).ok_or_else(|| {
+                MemoryError::Storage("unexpected observation job identity".into())
+            })?;
+            *slot = Some(match state.status.as_str() {
+                "pending" | "awaiting_policy" | "leased" => ObservationProcessing::Pending,
+                "completed" => ObservationProcessing::Complete,
+                "dead_letter" => ObservationProcessing::Failed,
+                _ => {
+                    return Err(MemoryError::Storage(
+                        "unknown observation processing status".into(),
+                    ));
+                }
+            });
+        }
+        Ok(())
     }
 
     /// Returns the total number of episodes in the bound Active Namespace.
