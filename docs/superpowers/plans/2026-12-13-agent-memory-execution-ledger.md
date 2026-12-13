@@ -23,12 +23,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
-| 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 10 | Partial | Local addressed source continuation and snapshot refinement. Query selection, delayed enrichment, HTTP replica checks and envelope limits remain open. |
+| 11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 10.1–2 partial. RED missing LocalRecall, oversized ID list accepted and no controlled expiry. GREEN agent_pages targeted six cases for scalar reconstruction across an insert, snapshot refinement, invalidation on withdrawal or foreign access, revoked grants on consumed positions, selection limits, expiry and replacement of a runtime binding. Scoped Clippy passed. Pinned revisions plus a digest of ordered visible text and conflicts avoid caching bodies. The assembled-context cache buckets time and cannot supply exact offsets or act as authority. Initial process-local limits are 64 IDs, 128 bytes per reference, 64 handles per actor and 512 per bound runtime, expiring after 15 minutes. Revisit during workload qualification.
 
 - 2026-12-13, 08.3 local criteria complete. RED missing detail rendering. GREEN source_detail_bounds_verbatim_text_and_reports_scalar_continuation, full_detail_accounts_for_json_escape_expansion_before_cutting_a_source, procedure_recall_preserves_failure_beside_success_and_separates_interpretation and one_source_budget_preserves_both_conflict_quotes_and_public_references (4 selected, 24 filtered). Scoped Clippy passed. ADR-0084 records the per-source limits. Procedure observations remain ordinary source text per spec. Reviewed procedure_store, which owns gated promotion only, and deliberately kept it off the read path. No execution, promotion or support labels. Continuation and whole-envelope budgeting remain in 10.
 

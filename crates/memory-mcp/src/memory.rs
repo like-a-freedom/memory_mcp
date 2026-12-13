@@ -15,6 +15,7 @@ pub mod capabilities;
 pub mod community_summary;
 pub mod content_extraction;
 pub mod context_cache;
+mod continuation;
 pub mod episode;
 pub mod episode_context_store;
 pub mod episode_store;

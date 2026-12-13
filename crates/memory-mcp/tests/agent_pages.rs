@@ -1,0 +1,220 @@
+mod common;
+
+use memory_mcp::memory::api::{
+    LocalRecall, PolicyTagVisibility, RecallDetail, remember_observation,
+};
+use memory_mcp::storage::{DbClient, EpisodeStoreClient};
+
+#[tokio::test]
+async fn unicode_cursor_ignores_later_inserts_and_reconstructs_each_scalar_once() {
+    let memory = common::TestMemory::new(false).await;
+    let original = "🔍е\u{301}🦀".repeat(140);
+    let source = remember_observation(&memory.service, &original, None)
+        .await
+        .expect("store");
+    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed("local", &tags, &[source.source_id], RecallDetail::Brief)
+        .await
+        .expect("first");
+    let cursor = first.cursor.expect("more");
+    assert!(!cursor.contains("🔍"));
+    remember_observation(&memory.service, "late arrival", None)
+        .await
+        .expect("insert");
+    let second = pages.resume("local", &tags, &cursor).await.expect("resume");
+    assert_eq!(first.read.snapshot, second.read.snapshot);
+    assert_eq!(first.snapshot, second.snapshot);
+    assert_eq!(second.cursor, None);
+    let start = &first.read.selection[0].as_ref().expect("start").content;
+    let end = &second.read.selection[0].as_ref().expect("end").content;
+    assert_eq!(format!("{start}{end}"), original);
+}
+
+#[tokio::test]
+async fn withdrawn_target_and_foreign_cursor_fail_like_an_unknown_cursor() {
+    use memory_mcp::memory::api::WithdrawalStore;
+    let memory = common::TestMemory::new(false).await;
+    let source = remember_observation(&memory.service, &"a".repeat(400), None)
+        .await
+        .expect("store");
+    let store = EpisodeStoreClient::from(&memory.service);
+    let pages = LocalRecall::new(store.clone());
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed(
+            "local",
+            &tags,
+            std::slice::from_ref(&source.source_id),
+            RecallDetail::Brief,
+        )
+        .await
+        .expect("first");
+    let token = first.cursor.expect("more");
+    let foreign = pages
+        .resume("someone", &tags, &token)
+        .await
+        .err()
+        .expect("foreign");
+    let unknown = pages
+        .resume("local", &tags, "absent")
+        .await
+        .err()
+        .expect("unknown");
+    store
+        .withdraw(&source.source_id, "retired", &[])
+        .await
+        .expect("retire");
+    let withdrawn = pages
+        .resume("local", &tags, &token)
+        .await
+        .err()
+        .expect("withdrawn");
+    assert_eq!(foreign.to_string(), unknown.to_string());
+    assert_eq!(withdrawn.to_string(), unknown.to_string());
+    assert!(withdrawn.to_string().contains("cursor_invalidated"));
+}
+
+#[tokio::test]
+async fn snapshot_refinement_does_not_advance_the_knowledge_boundary() {
+    let memory = common::TestMemory::new(false).await;
+    let original = remember_observation(&memory.service, "first", None)
+        .await
+        .expect("store");
+    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed("local", &tags, &[original.source_id], RecallDetail::Brief)
+        .await
+        .expect("first");
+    let late = remember_observation(&memory.service, "later", None)
+        .await
+        .expect("insert");
+    let refined = pages
+        .refine(
+            "local",
+            &tags,
+            &first.snapshot,
+            &[late.source_id],
+            RecallDetail::Full,
+        )
+        .await
+        .expect("refine");
+    assert_eq!(refined.read.snapshot, first.read.snapshot);
+    assert_eq!(refined.read.selection, vec![None]);
+}
+
+#[tokio::test]
+async fn addressed_page_rejects_an_unbounded_reference_list_before_lookup() {
+    let memory = common::TestMemory::new(false).await;
+    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let ids = vec!["src_missing".to_owned(); 65];
+    let result = pages
+        .addressed(
+            "local",
+            &PolicyTagVisibility::new(vec![]),
+            &ids,
+            RecallDetail::Brief,
+        )
+        .await;
+    assert!(matches!(
+        result,
+        Err(memory_mcp::MemoryError::Validation(_))
+    ));
+}
+
+#[tokio::test]
+async fn cursor_rechecks_grants_for_already_consumed_positions() {
+    let memory = common::TestMemory::new(false).await;
+    let private = remember_observation(&memory.service, "earlier", None)
+        .await
+        .expect("store");
+    memory
+        .db_client
+        .query(
+            "UPDATE episode SET policy_tags=['private'] WHERE content='earlier'",
+            None,
+            "org",
+        )
+        .await
+        .expect("restrict source");
+    let public = remember_observation(&memory.service, &"z".repeat(400), None)
+        .await
+        .expect("store");
+    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let first = pages
+        .addressed(
+            "local",
+            &PolicyTagVisibility::new(vec!["private".into()]),
+            &[private.source_id, public.source_id],
+            RecallDetail::Brief,
+        )
+        .await
+        .expect("first");
+    assert!(first.read.selection[0].is_some());
+    let result = pages
+        .resume(
+            "local",
+            &PolicyTagVisibility::new(vec![]),
+            &first.cursor.expect("more"),
+        )
+        .await;
+    assert!(
+        matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated")
+    );
+}
+
+#[tokio::test]
+async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespace() {
+    use std::{
+        sync::{
+            Arc,
+            atomic::{AtomicU64, Ordering},
+        },
+        time::{Duration, Instant},
+    };
+    let memory = common::TestMemory::new(false).await;
+    let source = remember_observation(&memory.service, &"a".repeat(400), None)
+        .await
+        .expect("store");
+    let store = EpisodeStoreClient::from(&memory.service);
+    let elapsed = Arc::new(AtomicU64::new(0));
+    let now = Instant::now();
+    let clock = elapsed.clone();
+    let pages = LocalRecall::with_clock(store.clone(), move || {
+        now + Duration::from_secs(clock.load(Ordering::Relaxed))
+    });
+    let tags = PolicyTagVisibility::new(vec![]);
+    let ids = [source.source_id];
+    let first = pages
+        .addressed("local", &tags, &ids, RecallDetail::Brief)
+        .await
+        .expect("first");
+    let cursor = first.cursor.expect("more");
+    let rebound = LocalRecall::new(store);
+    let stale = rebound
+        .resume("local", &tags, &cursor)
+        .await
+        .err()
+        .expect("rebound cursor");
+    let old = rebound
+        .refine("local", &tags, &first.snapshot, &ids, RecallDetail::Full)
+        .await
+        .err()
+        .expect("rebound snapshot");
+    elapsed.store(900, Ordering::Relaxed);
+    let expired = pages
+        .resume("local", &tags, &cursor)
+        .await
+        .err()
+        .expect("expired cursor");
+    let invalid = pages
+        .refine("local", &tags, &first.snapshot, &ids, RecallDetail::Brief)
+        .await
+        .err()
+        .expect("expired snapshot");
+    assert_eq!(expired.to_string(), stale.to_string());
+    assert_eq!(invalid.to_string(), old.to_string());
+    assert!(invalid.to_string().contains("snapshot_invalidated"));
+}

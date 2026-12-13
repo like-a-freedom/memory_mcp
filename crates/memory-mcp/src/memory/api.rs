@@ -12,6 +12,7 @@
 //! reaches the resolver lives in the use case, not in a
 //! container.
 
+pub use super::continuation::{LocalRecall, SourcePage};
 pub use super::retrieval::{EvidenceWindow, WindowAxis};
 pub use super::visible_graph::VisibleGraph;
 pub use crate::memory::capabilities::retract::{

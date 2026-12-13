@@ -341,11 +341,18 @@ impl EpisodeStoreClient {
     ) -> Result<ObservationSnapshot<'_>, MemoryError> {
         let knowledge = crate::knowledge::KnowledgeStoreClient::from_bound(self.db.clone());
         let snapshot = super::api::resolve_snapshot(&knowledge, temporal).await?;
-        Ok(ObservationSnapshot {
+        Ok(self.pinned_observations(snapshot))
+    }
+
+    pub(super) fn pinned_observations(
+        &self,
+        snapshot: crate::models::ContextSnapshot,
+    ) -> ObservationSnapshot<'_> {
+        ObservationSnapshot {
             store: self,
             window: None,
             snapshot,
-        })
+        }
     }
 }
 
