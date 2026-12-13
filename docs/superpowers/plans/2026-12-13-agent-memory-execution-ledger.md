@@ -26,6 +26,16 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.4 partial. A restricted addressed lookup exposed a
+  processing error where an absent ID returned unavailable. Reproduced
+  with an invalid status in an isolated store. Resolve status only after
+  visibility succeeds. The port receives only an episode ID and returns
+  only processing state. Authorized readers still see a storage failure
+  for a corrupt status. Two cases passed with `--test agent_remember --
+  observation_processing_restricted observation_processing_after_reopen`.
+  Clippy with warnings denied passed for the library and the two changed
+  targets (`agent_remember`, `agent_memory_store_integration`).
+
 - 2026-12-13, 05.1 and 05.4 partial. The store granted a third lease
   after two crashes with a two-attempt budget. A second red assertion
   caught a refused claim replacing the last real lease timestamp.

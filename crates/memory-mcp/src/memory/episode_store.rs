@@ -94,14 +94,21 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
             .as_object()
             .and_then(crate::memory::record_parsing::episode_from_record)
             .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
-        let mut candidate = ObservationCandidate {
+        Ok(Some(ObservationCandidate {
             episode,
             source_id: public_id.to_owned(),
             processing: None,
-        };
-        self.attach_processing(std::slice::from_mut(&mut candidate))
+        }))
+    }
+
+    async fn load_processing(
+        &self,
+        episode_id: &str,
+    ) -> Result<Option<ObservationProcessing>, MemoryError> {
+        let mut state = None;
+        self.attach_processing([(episode_id, &mut state)].into())
             .await?;
-        Ok(Some(candidate))
+        Ok(state)
     }
 }
 
@@ -258,20 +265,7 @@ impl EpisodeStoreClient {
                 episode,
             });
         }
-        self.attach_processing(&mut results).await?;
-        Ok(results)
-    }
-
-    /// One bounded lookup for the selected sources. Old lifecycle jobs have no
-    /// processing version and cannot certify completion for an observation.
-    async fn attach_processing(
-        &self,
-        candidates: &mut [ObservationCandidate],
-    ) -> Result<(), MemoryError> {
-        if candidates.is_empty() {
-            return Ok(());
-        }
-        let mut positions = candidates
+        let positions = results
             .iter_mut()
             .map(|candidate| {
                 (
@@ -279,7 +273,20 @@ impl EpisodeStoreClient {
                     &mut candidate.processing,
                 )
             })
-            .collect::<std::collections::HashMap<_, _>>();
+            .collect();
+        self.attach_processing(positions).await?;
+        Ok(results)
+    }
+
+    /// One bounded lookup for the selected sources. Old lifecycle jobs have no
+    /// processing version and cannot certify completion for an observation.
+    async fn attach_processing(
+        &self,
+        mut positions: std::collections::HashMap<&str, &mut Option<ObservationProcessing>>,
+    ) -> Result<(), MemoryError> {
+        if positions.is_empty() {
+            return Ok(());
+        }
         let ids = positions.keys().copied().collect::<Vec<_>>();
         let rows = self.db.query(
             "SELECT episode_id, status FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version",

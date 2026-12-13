@@ -2055,3 +2055,39 @@ async fn observation_processing_lookup_uses_the_source_version_index() {
         "unexpected plan {plan}"
     );
 }
+
+#[tokio::test]
+async fn observation_processing_restricted_source_hides_invalid_job_state() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation};
+    let dir = tempfile::tempdir().expect("directory");
+    let db = open_request_store(dir.path()).await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "private", &batch_payload())
+        .await
+        .expect("reserve");
+    store.create_agent_observation_with_receipt(&request, 0, "episode:secret", "src_secret",
+        json!({"episode_id":"episode:secret", "source_type":"observation", "source_id":"secret",
+               "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":["private"]}))
+        .await.expect("restricted source");
+    db.query(
+        "UPDATE event_projection_job SET status = 'unknown' WHERE episode_id = 'episode:secret'",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("damage job");
+    let denied = PolicyTagVisibility::new(vec![]);
+    let allowed = PolicyTagVisibility::new(vec!["private".into()]);
+    assert!(matches!(
+        recall_observation(&store, &allowed, "src_secret").await,
+        Err(memory_mcp::MemoryError::Storage(_))
+    ));
+    assert_eq!(
+        recall_observation(&store, &denied, "src_secret")
+            .await
+            .expect("hidden"),
+        None
+    );
+    db.shutdown().await.expect("close");
+}

@@ -63,6 +63,12 @@ pub trait ObservationReader: Send + Sync {
         &self,
         public_id: &str,
     ) -> Result<Option<ObservationCandidate>, MemoryError>;
+
+    /// Only resolve job state after the source passes the visibility check.
+    async fn load_processing(
+        &self,
+        episode_id: &str,
+    ) -> Result<Option<ObservationProcessing>, MemoryError>;
 }
 
 /// A storage candidate is still subject to the current source-visibility policy.
@@ -188,12 +194,13 @@ pub async fn recall_observation(
     visibility: &(impl ObservationVisibility + ?Sized),
     public_id: &str,
 ) -> Result<Option<RecalledObservation>, MemoryError> {
-    let Some(source) = reader.read_observation(public_id).await? else {
+    let Some(mut source) = reader.read_observation(public_id).await? else {
         return Ok(None);
     };
     if !visibility.may_read(&source.episode).await? {
         return Ok(None);
     }
+    source.processing = reader.load_processing(&source.episode.episode_id).await?;
     Ok(Some(RecalledObservation::from_candidate(source)))
 }
 
@@ -713,6 +720,13 @@ mod addressed_observation_tests {
 
     #[async_trait::async_trait]
     impl ObservationReader for Reader {
+        async fn load_processing(
+            &self,
+            _: &str,
+        ) -> Result<Option<ObservationProcessing>, MemoryError> {
+            Ok(None)
+        }
+
         async fn read_observation(
             &self,
             id: &str,
