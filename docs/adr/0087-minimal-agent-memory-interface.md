@@ -179,6 +179,16 @@ keys no longer authorize `invalidate`; ordinary key issuance does not yet offer 
 withdrawal grant. Do not cut over until its owner-authorization workflow and the remaining task
 and action-path tests in task 12 are implemented and verified.
 
+Before executing 060, the registry runner checks [the API key field metadata](https://surrealdb.com/docs/reference/query-language/statements/info)
+under the migration lease. An existing grants field requires the committed marker,
+even when the migration ledger still says applying or failed. Once the marker exists,
+replaying 060 can finish the ledger without assigning rights to later keys.
+If the field exists and the marker is absent, the runner cannot distinguish a crash
+during schema setup from a damaged upgraded registry. Keep ingress closed, retain
+the failed conversion destination for diagnosis, and repeat on a new
+isolated restore of the verified pre-upgrade backup. Do not remove fields or invent
+a marker. This recovery applies only before reopening to writes.
+
 Control migration `061_oidc_auth_time_upgrade` also requires the old servers to be stopped. It
 keeps legacy browser sessions but resets their unverified authentication time so sensitive actions
 require a new provider login. The reset and one-time marker share a transaction; startup rejects a

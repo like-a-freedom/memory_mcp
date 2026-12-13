@@ -1263,7 +1263,16 @@ impl SurrealRegistryStore {
                 }
             }
 
-            let execution = self.handle().query_json(&sql, None).await;
+            let execution = async {
+                if *name == "060_api_key_grants" {
+                    self.verify_grant_backfill_basis().await?;
+                }
+                self.handle()
+                    .query_json(&sql, None)
+                    .await
+                    .map_err(|error| map_storage_error("apply registry migration", error))
+            }
+            .await;
             if let Err(error) = execution {
                 if let Err(marker_error) = self
                     .handle()
@@ -1283,7 +1292,7 @@ impl SurrealRegistryStore {
                         &marker_error,
                     );
                 }
-                return Err(map_storage_error("apply registry migration", error));
+                return Err(error);
             }
             let completed = self
                 .handle()
@@ -1302,6 +1311,42 @@ impl SurrealRegistryStore {
         }
         self.verify_registry_schema().await?;
         Ok(verified)
+    }
+
+    // A missing grant is evidence of an old key only before the grants field exists.
+    // After DDL, a missing marker could also mean a damaged post-upgrade registry.
+    async fn verify_grant_backfill_basis(&self) -> Result<(), MemoryError> {
+        let info = self
+            .handle()
+            .query_json("INFO FOR TABLE api_key", None)
+            .await
+            .map_err(|error| map_storage_error("inspect api key schema", error))?;
+        let fields = info
+            .first()
+            .and_then(|row| row.get("fields"))
+            .and_then(Value::as_object)
+            .ok_or_else(|| MemoryError::Storage("missing api key field metadata".into()))?;
+        if fields.contains_key("grants") {
+            self.require_grant_upgrade_marker().await?;
+        }
+        Ok(())
+    }
+
+    async fn require_grant_upgrade_marker(&self) -> Result<(), MemoryError> {
+        let marker = self
+            .handle()
+            .query_json(
+                "SELECT id FROM api_key_grant_upgrade:legacy WHERE completed_at IS NOT NONE",
+                None,
+            )
+            .await
+            .map_err(|error| map_storage_error("verify api key grant upgrade", error))?;
+        if marker.is_empty() {
+            return Err(MemoryError::Storage(
+                "api key grant upgrade marker is missing".into(),
+            ));
+        }
+        Ok(())
     }
 
     async fn verify_registry_schema(&self) -> Result<(), MemoryError> {
@@ -1518,19 +1563,7 @@ impl SurrealRegistryStore {
                 }
             }
         }
-        let marker = self
-            .handle()
-            .query_json(
-                "SELECT id FROM api_key_grant_upgrade:legacy WHERE completed_at IS NOT NONE",
-                None,
-            )
-            .await
-            .map_err(|error| map_storage_error("verify api key grant upgrade", error))?;
-        if marker.is_empty() {
-            return Err(MemoryError::Storage(
-                "api key grant upgrade marker is missing".into(),
-            ));
-        }
+        self.require_grant_upgrade_marker().await?;
         let marker = self
             .handle()
             .query_json(

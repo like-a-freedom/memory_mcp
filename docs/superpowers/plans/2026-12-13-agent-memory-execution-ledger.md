@@ -27,6 +27,14 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 
 ## Evidence log
 
+- 2026-12-13, 04.4 partial. An expired applying lease plus a missing marker allowed
+  a later key with no grants to receive read/write on replay. The real registry runner
+  now refuses that state before executing 060. A committed marker permits successful
+  lease recovery without expanding authority. Five cases passed under
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_key_grant_upgrade interrupted_grant_upgrade -- upgrade_preserves_legacy_key completed_upgrade_without_its_backfill_marker replay_does_not_grant_permissions`.
+  These fixtures model persisted interruption states. See ADR-0087 for recovery
+  after partial DDL. No live registry was used.
+
 - 2026-12-13, 04.2 storage criterion complete. Source v1 and assertion v1 mappings
   preserve previous IDs and projection links within the bound namespace. See the
   historical replay, uniqueness, rollback, namespace and restart results below.

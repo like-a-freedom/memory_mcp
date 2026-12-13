@@ -207,3 +207,71 @@ async fn upgrade_preserves_legacy_key_and_backfills_only_existing_permissions() 
     assert!(expired.get("grants").is_none());
     assert_eq!(expired["version"], 3);
 }
+
+async fn interrupted_grant_fixture() -> (Arc<Surreal<Db>>, SurrealRegistryStore) {
+    let db = Arc::new(Surreal::new::<Mem>(()).await.expect("embedded database"));
+    let store = SurrealRegistryStore::from_local_db(db.clone(), "control", "registry")
+        .await
+        .expect("bind registry");
+    store.apply_migrations().await.expect("commit backfill");
+    let mut setup = db
+        .query(
+            "
+        UPDATE migration_ledger SET status = 'applying', completed_at = NONE,
+            owner = 'stopped', lease_expires_at = d'2020-01-01T00:00:00Z'
+            WHERE file_name = '060_api_key_grants.surql' RETURN AFTER;
+        CREATE api_key:later SET id = 'later', account_id = 'account', name = 'new',
+            verifier = 'abcd', status = 'active', created_at = d'2025-01-01T00:00:00Z', version = 0;
+    ",
+        )
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let interrupted: Vec<Value> = setup.take(0).unwrap();
+    assert_eq!(interrupted.len(), 1);
+    (db, store)
+}
+
+#[tokio::test]
+async fn interrupted_grant_upgrade_refuses_new_schema_without_marker() {
+    let (db, store) = interrupted_grant_fixture().await;
+    db.query("DELETE api_key_grant_upgrade:legacy")
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    assert!(store.apply_migrations().await.is_err());
+    let mut result = db
+        .query("SELECT * FROM api_key:later")
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let later: Option<Value> = result.take(0).unwrap();
+    assert!(later.expect("later key retained").get("grants").is_none());
+}
+
+#[tokio::test]
+async fn interrupted_grant_upgrade_reclaims_expired_lease_without_granting_later_keys() {
+    let (db, store) = interrupted_grant_fixture().await;
+    store
+        .apply_migrations()
+        .await
+        .expect("recover interrupted migration");
+    let mut result = db
+        .query(
+            "
+        SELECT VALUE status FROM migration_ledger WHERE file_name = '060_api_key_grants.surql';
+        SELECT * FROM api_key:later;
+    ",
+        )
+        .await
+        .unwrap()
+        .check()
+        .unwrap();
+    let states: Vec<String> = result.take(0).unwrap();
+    let later: Option<Value> = result.take(1).unwrap();
+    assert_eq!(states, ["completed"]);
+    assert!(later.expect("later key retained").get("grants").is_none());
+}
