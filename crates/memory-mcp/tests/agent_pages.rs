@@ -603,3 +603,63 @@ async fn current_snapshot_refinement_cannot_restore_a_withdrawn_cached_hit() {
         .expect("refine");
     assert!(replay.read.selection.is_empty());
 }
+
+// Isolate the last serialization guard from pagination's reserved cursor space.
+fn escaped_page(bytes: usize) -> memory_mcp::memory::api::SourcePage {
+    use memory_mcp::memory::api::{RecalledObservation, SourcePage, SourceRead};
+    use memory_mcp::models::ContextSnapshot;
+
+    let mut page = SourcePage {
+        subject: None,
+        read: SourceRead {
+            conflicts: vec![],
+            selection: vec![Some(RecalledObservation {
+                evidence: vec![],
+                attribution: Default::default(),
+                processing: None,
+                source_id: format!("src_v1_{}", "a".repeat(32)),
+                content: "🦀\"\\".into(),
+                observed_at: None,
+                recorded_at: None,
+            })],
+            snapshot: ContextSnapshot {
+                valid_at: chrono::DateTime::UNIX_EPOCH,
+                known_at: chrono::DateTime::UNIX_EPOCH,
+                known_revision: 1,
+            },
+            effective_window: None,
+            limitations: vec![],
+        },
+        snapshot: "b".repeat(64),
+        cursor: None,
+        start_index: 0,
+        source_offset: 0,
+    };
+    let envelope = memory_mcp::mcp::recall_payload(&page).expect("base page");
+    let padding = bytes - envelope.to_string().len();
+    let content = &mut page.read.selection[0].as_mut().expect("item").content;
+    // Six JSON bytes per control character, within the full-detail scalar cap.
+    content.push_str(&"\u{1f}".repeat(padding / 6));
+    content.push_str(&"x".repeat(padding % 6));
+    page
+}
+
+#[test]
+fn serialized_recall_page_below_limit() {
+    let payload = memory_mcp::mcp::recall_payload(&escaped_page(32767)).expect("below limit");
+    assert_eq!(payload.to_string().len(), 32767);
+}
+
+#[test]
+fn serialized_recall_page_at_limit() {
+    let payload = memory_mcp::mcp::recall_payload(&escaped_page(32768)).expect("at limit");
+    assert_eq!(payload.to_string().len(), 32768);
+}
+
+#[test]
+fn serialized_recall_page_above_limit() {
+    let result = memory_mcp::mcp::recall_payload(&escaped_page(32769));
+    assert!(
+        matches!(result, Err(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget"))
+    );
+}

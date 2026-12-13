@@ -42,6 +42,8 @@ Open dependencies at 43/61:
 
 ## Evidence log
 
+- 2026-12-14, 03.4 partial. Three `serialized_recall_page_` cases passed in agent_pages (14 filtered). The public response serializer accepted 32,767 and 32,768 bytes and refused 32,769 bytes, counting JSON escapes and UTF-8 before MCP framing. Focused Clippy passed. This checks the final page guard independently of cursor reservation. Trial limits still need workload measurements.
+
 - 2026-12-14, 03.4 partial. Three `projected_claim_quote_` cases verified Unicode brief quotes at 299/300/301 characters and incomplete_citation only on truncation. Three `candidate_task_argument_` cases verified negotiated stdio admission on escaped arguments one byte below, exactly at and one byte over 8 MiB with the default sync threshold. Malformed item isolates admission from indexing. Focused Clippy passed for both targets. HTTP body framing and workload qualification remain separate.
 
 - 2026-12-14, 03.4 partial. Candidate HTTP `candidate_http_maximum_receipts_preserve_every_position` passed with 64 correction refusals through the worker and tasks/get. `candidate_http_maximum_withdrawal_preserves_escaped_ids` initially exceeded the test reader’s 64 KiB on HTTP 200. With a 128 KiB fixture budget for retract alone, both representations preserved 64 escaped IDs. No transport limit changed. Focused agent_wire Clippy passed. See ADR-0087 for sizing. Workload qualification remains open.
