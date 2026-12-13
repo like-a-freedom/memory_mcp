@@ -255,6 +255,13 @@ impl MemoryMcp {
             )));
         }
 
+        if app == "lifecycle" {
+            let view = self
+                .lifecycle_payload()
+                .await
+                .map_err(|err| err.error_data().clone())?;
+            return Ok(with_session_metadata(view, &session.payload));
+        }
         if app == "graph" {
             let state = crate::knowledge::graph_traversal::GraphSessionState::from_payload(
                 &session.payload,

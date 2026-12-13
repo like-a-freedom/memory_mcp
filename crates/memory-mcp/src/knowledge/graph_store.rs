@@ -179,6 +179,14 @@ impl KnowledgeGraphStore {
         self.db.query_rows(&sql, Some(vars)).await
     }
 
+    pub(crate) async fn active_fact_sources(&self, limit: i32) -> Result<Vec<Value>, MemoryError> {
+        let (sql, vars) = crate::knowledge::queries::active_fact_sources(
+            &crate::shared::temporal::normalize_dt(crate::shared::temporal::now()),
+            limit,
+        );
+        self.db.query_rows(&sql, Some(vars)).await
+    }
+
     /// Selects only the fields needed to evaluate confidence decay.
     pub async fn select_decay_candidates(&self, limit: i32) -> Result<Vec<Value>, MemoryError> {
         let (sql, vars) = crate::knowledge::queries::build_select_decay_facts_query(

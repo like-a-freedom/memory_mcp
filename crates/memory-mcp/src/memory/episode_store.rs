@@ -1198,7 +1198,7 @@ impl EpisodeStoreClient {
         cutoff: &str,
         limit: i32,
     ) -> Result<Vec<Value>, MemoryError> {
-        let sql = "SELECT * FROM episode WHERE status != 'archived' \
+        let sql = "SELECT episode_id, t_ref FROM episode WHERE status != 'archived' \
                    AND t_ref < type::datetime($cutoff) ORDER BY t_ref ASC LIMIT $limit";
         let vars = json!({ "cutoff": cutoff, "limit": limit });
         self.db.query_rows(sql, Some(vars)).await

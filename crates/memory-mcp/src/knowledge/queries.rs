@@ -304,10 +304,18 @@ pub fn build_select_facts_ann_query(
 }
 
 pub fn build_select_active_facts_query(cutoff: &str, limit: i32) -> (String, Value) {
+    active_fact_rows(cutoff, limit, NONSEMANTIC_FACT_PROJECTION)
+}
+
+pub(crate) fn active_fact_sources(cutoff: &str, limit: i32) -> (String, Value) {
+    active_fact_rows(cutoff, limit, "source_episode, t_valid")
+}
+
+fn active_fact_rows(cutoff: &str, limit: i32, projection: &str) -> (String, Value) {
     let visibility = build_fact_visibility_clause("$cutoff");
     (
         format!(
-            "SELECT {NONSEMANTIC_FACT_PROJECTION} FROM fact WHERE {visibility} ORDER BY t_valid ASC LIMIT $limit"
+            "SELECT {projection} FROM fact WHERE {visibility} ORDER BY t_valid ASC LIMIT $limit"
         ),
         json!({"cutoff": cutoff, "limit": limit}),
     )

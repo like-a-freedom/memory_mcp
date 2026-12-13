@@ -28,6 +28,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. A lifecycle session retained a count of one
+  after withdrawal. The dashboard and periodic stock pass now use visible
+  sources for active facts and archival candidates. Read only source IDs
+  and ordering fields for those counts. The new session regression, archive
+  and restore, diff control, seeded stock pass and scoped Clippy passed.
+  The existing scan limits remain. Community totals count stored groups.
+
 - 2026-12-13, 07.2 partial. Two additional red valid-time cases exposed
   premature visibility with no observation date and late visibility with
   a June observation of a February correction. The historical fallback now

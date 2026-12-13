@@ -29,17 +29,30 @@ impl crate::memory::lifecycle_workers::LifecycleHandles<'_> {
     /// One reader for the levels, so the dashboard and the periodic
     /// stock stamp measure the same quantities the same way.
     pub(crate) async fn read_stock_levels(&self) -> Result<StockLevels, MemoryError> {
-        let active_facts = self
+        let mut active_facts = self
             .knowledge_graph_store()
-            .select_active_facts(10_000)
+            .active_fact_sources(10_000)
             .await?;
         let policy = self.policy;
         let cutoff = crate::shared::temporal::normalize_dt(
             Utc::now() - chrono::Duration::days(policy.archival_age_days as i64),
         );
-        let archival_candidates = self
+        let mut archival_candidates = self
             .episode_store()
             .select_episodes_for_archival(&cutoff, 1_000)
+            .await?;
+        let sources =
+            super::EpisodeContextStore::new(self.db_client.clone(), self.active_namespace);
+        let access = crate::models::AccessPayload::default();
+        sources
+            .retain_visible_sources(&mut active_facts, &access, |row| {
+                row["source_episode"].as_str().unwrap_or_default()
+            })
+            .await?;
+        sources
+            .retain_visible_sources(&mut archival_candidates, &access, |row| {
+                row["episode_id"].as_str().unwrap_or_default()
+            })
             .await?;
         let communities = self.knowledge_graph_store().select_communities().await?;
         Ok(StockLevels {
