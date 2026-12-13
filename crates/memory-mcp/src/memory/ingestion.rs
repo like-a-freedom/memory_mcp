@@ -669,8 +669,7 @@ mod tests {
     #[tokio::test]
     async fn provider_free_batch_preserves_conflicting_evidence_without_promoting_inferences() {
         use crate::memory::api::{
-            PolicyTagVisibility, RememberBatch, RememberItem, SubmittedBatch, remember_batch,
-            search_observations,
+            PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
         };
         use crate::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
         let service = ingestion_service().await.expect("isolated storage");

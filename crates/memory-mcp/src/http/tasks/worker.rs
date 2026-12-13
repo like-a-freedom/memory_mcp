@@ -230,7 +230,7 @@ impl TaskStore for DurableTaskStore {
         fingerprint: &str,
         params: Value,
     ) -> Result<String, MemoryError> {
-        // Deduplicate live reembed tasks and retained successful or active extracts.
+        // Deduplicate live reembed tasks and retained successful or active MCP tasks.
         // The unique index is the concurrent-write backstop; re-read on conflict.
         if let Some(existing_id) = self.find_existing_id(fingerprint).await? {
             return Ok(existing_id);
@@ -246,7 +246,7 @@ impl TaskStore for DurableTaskStore {
                     WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'])[0]; \
                  IF $active >= $queue_capacity { THROW 'task queue capacity reached'; }; \
                  UPDATE tenant_task SET fingerprint = string::concat('terminal:', <string> id, ':', fingerprint) \
-                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state IN ['failed', 'cancelled', 'cancelled_before_commit'] OR (state IN ['completed', 'completed_before_cancel'] AND (type::datetime(retention_expiry) <= type::datetime($now) OR result.mcp_tool_error_v1 IS NOT NONE))) AND $kind = 'extract' AND (kind = 'extract' OR kind = NONE)) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
+                    WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state IN ['failed', 'cancelled', 'cancelled_before_commit'] OR (state IN ['completed', 'completed_before_cancel'] AND (type::datetime(retention_expiry) <= type::datetime($now) OR result.mcp_tool_error_v1 IS NOT NONE))) AND $kind IN ['extract', 'remember'] AND (kind = $kind OR ($kind = 'extract' AND kind IS NONE))) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
                  CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, kind = $kind, fingerprint = $fingerprint, state = 'queued', version = 1, cancellation_intent = false, params = $params, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($retention); \
                  COMMIT TRANSACTION;",
                 Some(json!({
@@ -461,7 +461,7 @@ impl TaskStore for DurableTaskStore {
         let result = self
             .db
             .query(
-                "UPDATE tenant_task SET state = IF cancellation_intent = true THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state IN ['running', 'cancel_requested'] AND (lease_expiry IS NONE OR type::datetime(lease_expiry) <= type::datetime($now)) AND id NOT IN (SELECT VALUE type::record('tenant_task', task_id) FROM task_artifact WHERE tenant_id = $tenant_id AND state = 'committed') RETURN id;",
+                "UPDATE tenant_task SET state = IF cancellation_intent = true THEN 'cancelled' ELSE 'queued' END, lease_owner = NONE, lease_expiry = NONE, updated_at = type::datetime($now) WHERE tenant_id = $tenant_id AND state IN ['running', 'cancel_requested'] AND (lease_expiry IS NONE OR type::datetime(lease_expiry) <= type::datetime($now)) AND (kind = 'remember' OR id NOT IN (SELECT VALUE type::record('tenant_task', task_id) FROM task_artifact WHERE tenant_id = $tenant_id AND state = 'committed')) RETURN id;",
                 Some(json!({
                     "tenant_id": self.tenant_id.as_str(),
                     "now": Self::to_datetime(now),
@@ -627,7 +627,7 @@ impl DurableTaskStore {
             let mut sql = "SELECT id, task_id, episode_id, fact_ids FROM task_artifact \
                  WHERE tenant_id = $tenant_id AND state = 'committed' \
                  AND id IN (SELECT VALUE type::record('task_artifact', record::id(id)) \
-                            FROM tenant_task WHERE tenant_id = $tenant_id \
+                            FROM tenant_task WHERE tenant_id = $tenant_id AND (kind IS NONE OR kind = 'extract') \
                             AND state IN ['queued', 'running', 'cancel_requested'])"
                 .to_string();
             let mut vars = serde_json::Map::new();
@@ -781,7 +781,7 @@ async fn load_task_states(
         .join(", ");
     let sql = format!(
         "SELECT id, state, cancellation_intent, version, lease_generation \
-         FROM tenant_task WHERE tenant_id = $tenant_id AND id IN [{placeholders}]"
+         FROM tenant_task WHERE tenant_id = $tenant_id AND (kind IS NONE OR kind = 'extract') AND id IN [{placeholders}]"
     );
     let mut vars = serde_json::Map::new();
     vars.insert("tenant_id".to_string(), json!(tenant_id));
@@ -857,7 +857,7 @@ impl DurableTaskStore {
         // on the same record inside the transaction, closing the check/write race.
         let result = self.db
             .transaction_query(
-                "LET $claimed = (UPDATE tenant_task SET result = $result, version = version + 1 WHERE id = type::record('tenant_task', $task_id) AND tenant_id = $tenant_id AND lease_owner = $owner AND lease_generation = $gen AND state IN ['running', 'cancel_requested'] RETURN AFTER); \
+                "LET $claimed = (UPDATE tenant_task SET result = $result, version = version + 1 WHERE (kind IS NONE OR kind = 'extract') AND id = type::record('tenant_task', $task_id) AND tenant_id = $tenant_id AND lease_owner = $owner AND lease_generation = $gen AND state IN ['running', 'cancel_requested'] RETURN AFTER); \
                  IF array::len($claimed) = 0 { THROW 'task artifact fence lost'; }; \
                  UPSERT type::record('task_artifact', $task_id) SET task_id = $task_id, tenant_id = $tenant_id, fingerprint = $claimed[0].fingerprint, episode_id = $episode_id, fact_ids = $fact_ids, state = 'committed', completed_at = time::now(), created_at = time::now();",
                 Some(json!({
@@ -1202,7 +1202,8 @@ mod tests {
                  DEFINE FIELD error ON tenant_task TYPE option<object> FLEXIBLE; \
                  DEFINE FIELD created_at ON tenant_task TYPE datetime; \
                  DEFINE FIELD updated_at ON tenant_task TYPE datetime; \
-                 DEFINE FIELD retention_expiry ON tenant_task TYPE datetime;",
+                 DEFINE FIELD retention_expiry ON tenant_task TYPE datetime; \
+                 DEFINE INDEX idx_tenant_task_fingerprint ON tenant_task FIELDS tenant_id, fingerprint UNIQUE;",
                 None,
                 "task_tests",
             )
@@ -1301,6 +1302,36 @@ mod tests {
             store.load(&id).await.unwrap().unwrap().state,
             TaskState::Cancelled
         );
+    }
+
+    #[tokio::test]
+    async fn remember_queue_can_retry_cancelled_key() {
+        let store = fresh_store().await;
+        let first = store
+            .enqueue("remember", "operation", json!({}))
+            .await
+            .unwrap();
+        store.set_cancellation_intent(&first).await.unwrap();
+        let retry = store
+            .enqueue("remember", "operation", json!({}))
+            .await
+            .unwrap();
+        assert_ne!(first, retry);
+    }
+
+    #[tokio::test]
+    async fn remember_queue_rejects_single_extract_artifact() {
+        let store = fresh_store().await;
+        store
+            .enqueue("remember", "operation", json!({}))
+            .await
+            .unwrap();
+        let lease = store.claim_next_due("worker").await.unwrap().unwrap();
+        let result = store
+            .record_artifact_fenced(&lease, &json!({"result":{"episode_id":"ep"}}))
+            .await;
+        assert!(result.is_err());
+        assert_eq!(store.count_committed_artifacts().await.unwrap(), 0);
     }
 
     #[tokio::test]

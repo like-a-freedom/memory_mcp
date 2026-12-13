@@ -32,6 +32,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.3 partial. With migration 043’s unique index in the
+  fixture, cancelled remember retries hit duplicate fingerprint. The queue
+  also accepted one extract artifact for an entire remember. Both remember_queue_
+  cases now pass alongside extract deduplication and cancellation recovery.
+  Artifact creation and recovery require extract (including missing kind).
+  Library Clippy passed. Checked [UPDATE](https://surrealdb.com/docs/reference/query-language/statements/update)
+  and [indexes](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
+  against SurrealDB 4.x. No applied migrations changed.
+
 - 2026-12-13, 05.2 and 11.3 partial. candidate_local_task_converges_with_synchronous_keyed_write
   failed on oversize admission, then returned the same stored and rejected receipts
   through Tasks and sync. cancelled_task_replay_recovers_only_committed_positions
