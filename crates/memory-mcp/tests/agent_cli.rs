@@ -795,3 +795,73 @@ async fn rehearse_rejects_retargeted_claim_withdrawal() {
         "{diagnostics}"
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_extends_existing_identities_without_changing_original_receipts() {
+    use memory_mcp::storage::DbClient;
+    let (store, args, original) = mixed_mappings().await;
+    run(&store, offline_copy(&store, "rehearse", "copy"), true);
+    let db = fixture_db(&store, "copy").await;
+    assert_eq!(
+        db.query(ORIGINAL_MAPPING, args, "local_cli").await.unwrap(),
+        original
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE count() FROM agent_source_identity GROUP ALL",
+            None,
+            "local_cli"
+        )
+        .await
+        .unwrap(),
+        json!([2])
+    );
+    db.shutdown().await.unwrap();
+}
+
+const ORIGINAL_MAPPING: &str = "SELECT * FROM agent_source_identity WHERE public_id=$public";
+
+async fn mixed_mappings() -> (TempDir, Option<Value>, Value) {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let receipt = invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    let id = &receipt["results"][0]["id"];
+    let db = fixture_db(&store, "db").await;
+
+    let args = Some(json!({"public":id}));
+    let original = db
+        .query(ORIGINAL_MAPPING, args.clone(), "local_cli")
+        .await
+        .unwrap();
+    assert_eq!(original.as_array().unwrap().len(), 1);
+    db.query("CREATE episode:unmapped SET episode_id='episode:unmapped',source_type='document',source_id='old',content='legacy',t_ingested=time::now(),scope='local_cli',visibility_scope='private',policy_tags=[]",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    (store, args, original)
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_extends_only_when_original_mappings_stay_intact() {
+    use memory_mcp::storage::DbClient;
+    let (store, _, _) = mixed_mappings().await;
+    let db = fixture_db(&store, "db").await;
+    db.query("DEFINE EVENT corrupt_existing ON agent_source_identity WHEN $event='CREATE' THEN {
+        UPDATE agent_source_identity SET withdrawal_reason='unexpected' WHERE episode_id!='episode:unmapped';
+    }",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, offline_copy(&store, "rehearse", "copy"), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("migration changed protected records"),
+        "{diagnostics}"
+    );
+}

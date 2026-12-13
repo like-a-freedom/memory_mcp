@@ -235,7 +235,7 @@ impl SurrealTenantMigrations {
         binding: &crate::models::registry::NamespaceBinding,
         baseline: &serde_json::Value,
     ) -> Result<String, MemoryError> {
-        use crate::operations::api::preserved_digest;
+        use crate::operations::api::{track_extensions, verify_preserved};
         use crate::storage::{
             BoundDbClient, map_identity_pages, migrations, v4_maintenance::RecoveryAuthorization,
         };
@@ -255,12 +255,10 @@ impl SurrealTenantMigrations {
             let original: crate::storage::client::Inventory =
                 serde_json::from_str(row["original"].as_str().ok_or_else(invalid)?)
                     .map_err(|_| invalid())?;
-            if row["binding"] != *baseline
-                || original.digest() != baseline["inventory_sha256"]
-                || preserved_digest(&original, &original) != preserved_digest(&current, &original)
-            {
+            if row["binding"] != *baseline || original.digest() != baseline["inventory_sha256"] {
                 return Err(invalid());
             }
+            verify_preserved(&db, &current, &original).await?;
             original
         } else {
             if current.digest() != baseline["inventory_sha256"] {
@@ -282,8 +280,8 @@ impl SurrealTenantMigrations {
             self.preflight_target(ns, &binding.database).await?;
             let original = serde_json::to_string(&current).map_err(|_| invalid())?;
             bound.transaction_query("DEFINE TABLE agent_upgrade_journal SCHEMALESS;
-                CREATE agent_upgrade_journal:primary SET binding=$binding, original=$original, phase='mapping';",
-                Some(serde_json::json!({"binding":baseline,"original":original}))).await?;
+                CREATE agent_upgrade_journal:primary SET track_extensions=$track, binding=$binding, original=$original, phase='mapping';",
+                Some(serde_json::json!({"track":track_extensions(&current),"binding":baseline,"original":original}))).await?;
             current
         };
         migrations::verify_schema_readiness(&db, ns).await?;
@@ -293,9 +291,8 @@ impl SurrealTenantMigrations {
             db.inventory().await
         };
         let mapped = map().await?;
-        if preserved_digest(&before, &before) != preserved_digest(&mapped, &before)
-            || map().await? != mapped
-        {
+        verify_preserved(&db, &mapped, &before).await?;
+        if map().await? != mapped {
             return Err(MemoryError::Unavailable(
                 "HTTP mapping changed protected records".into(),
             ));

@@ -329,11 +329,13 @@ rebuild just because the first submitter disconnected.
 
 Conversion hashes typed records in record-key order, including link endpoints
 and access fields. It verifies source and claim identities, including the
-episode, subject and comparison key of each withdrawn assertion. The converter
-accepts initially empty identity tables or unchanged populated mappings. If
-an existing population would require additional mappings and the protected
-digest changes, quarantine the copy. A mixed partial backfill requires
-separate reconciliation against the original. Never truncate a mapping table.
+episode, subject and comparison key of each withdrawn assertion.
+For a mixed store with some public IDs already present,
+the same page transaction records the keys of newly created identities.
+Reconciliation excludes only these additions when recomputing the original
+mapping digest. It compares all mappings on the second pass and reopen.
+A changed original ID, withdrawal or projection blocks promotion.
+Never truncate a mapping table.
 
 After verification, exercise representative source lookups, history, tag
 restrictions and withdrawn IDs before opening traffic. Run any required

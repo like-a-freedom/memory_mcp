@@ -8,5 +8,5 @@ pub(crate) use super::agent_upgrade::{UpgradeMode, inspect, upgrade_copy, verify
 
 #[cfg(feature = "streamable-http")]
 pub(crate) use super::agent_upgrade::{
-    copy_offline_store, existing_store, open_offline_copy, preserved_digest,
+    copy_offline_store, existing_store, open_offline_copy, track_extensions, verify_preserved,
 };

@@ -63,6 +63,15 @@ impl Inventory {
 }
 
 impl SurrealDbClient {
+    // Exclude only the identities whose creation was journaled in the
+    // mapping transaction. Hash all original rows in the same native order.
+    pub(crate) async fn original_mapping_digest(
+        &self,
+        table: &str,
+    ) -> Result<[u8; 32], MemoryError> {
+        self.inventory_table(table, "SELECT * FROM $range WHERE !record::exists(type::record('agent_upgrade_journal',['added',id])) LIMIT $limit").await
+    }
+
     #[cfg(feature = "streamable-http")]
     pub(crate) async fn sessions_after_auth_reset(&self) -> Result<[u8; 32], MemoryError> {
         self.inventory_table(
@@ -254,19 +263,32 @@ impl super::BoundDbClient {
         if !journal {
             return self.transaction_query(mutation, Some(vars)).await;
         }
-        let outputs = match phase {
-            "episode" => {
-                "SELECT episode_id, public_id FROM agent_source_identity WHERE episode_id IN $mappings.episode_id ORDER BY episode_id"
-            }
-            "claim" => {
-                "SELECT claim_id, public_id FROM agent_assertion_projection WHERE claim_id IN $__assertion_mappings.claim_id ORDER BY claim_id"
-            }
+        let (outputs, keys) = match phase {
+            "episode" => (
+                "SELECT episode_id, public_id FROM agent_source_identity WHERE episode_id IN $mappings.episode_id ORDER BY episode_id",
+                "(SELECT VALUE id FROM agent_source_identity WHERE episode_id IN $mappings.episode_id)",
+            ),
+            "claim" => (
+                "SELECT claim_id, public_id FROM agent_assertion_projection WHERE claim_id IN $__assertion_mappings.claim_id ORDER BY claim_id",
+                "array::concat(
+                    (SELECT VALUE id FROM agent_assertion_identity WHERE assertion_key IN $__assertion_mappings.key),
+                    (SELECT VALUE id FROM agent_assertion_projection WHERE claim_id IN $__assertion_mappings.claim_id))",
+            ),
             _ => return Err(incomplete()),
         };
         vars["phase"] = phase.into();
         vars["last_key"] = last_key.ok_or_else(incomplete)?.into();
         let sql = format!(
-            r"{};
+            r"LET $track = (SELECT VALUE track_extensions FROM agent_upgrade_journal:primary)[0] = true;
+            LET $existing_keys = IF $track {{ {keys} }} ELSE {{ [] }};
+            {};
+            IF $track {{
+                FOR $new_key IN {keys} {{
+                    IF $new_key NOT IN $existing_keys {{
+                        CREATE type::record('agent_upgrade_journal',['added',$new_key]) SET added=true;
+                    }};
+                }};
+            }};
             LET $page = type::record('agent_upgrade_journal',[$phase,$last_key]);
             LET $digest = crypto::sha256(encoding::json::encode(({outputs})));
             LET $prior = SELECT VALUE digest FROM $page;

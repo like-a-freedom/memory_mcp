@@ -234,36 +234,55 @@ pub(crate) fn open_offline_copy(
     ))
 }
 
-// Ignore only engine maintenance bookkeeping and newly created identity
-// tables. Existing nonempty mappings, including withdrawals, must be stable.
-pub(crate) fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
+const MAPPINGS: [&str; 3] = [
+    "agent_source_identity",
+    "agent_assertion_identity",
+    "agent_assertion_projection",
+];
+
+pub(crate) fn track_extensions(original: &Inventory) -> bool {
     let empty: [u8; 32] = Sha256::digest([]).into();
-    let mut hash = Sha256::new();
-    for (name, digest) in inventory.tables() {
-        if *digest == empty
-            || matches!(
-                name,
+    original
+        .tables()
+        .any(|(name, data)| MAPPINGS.contains(&name) && *data != empty)
+}
+
+pub(crate) async fn verify_preserved(
+    db: &SurrealDbClient,
+    current: &Inventory,
+    original: &Inventory,
+) -> Result<(), MemoryError> {
+    let empty: [u8; 32] = Sha256::digest([]).into();
+    let protected = |(name, digest): &(&str, &[u8; 32])| {
+        **digest != empty
+            && !MAPPINGS.contains(name)
+            && !matches!(
+                *name,
                 "agent_upgrade_journal"
                     | "script_migration"
                     | "memory_v4_maintenance_claim"
                     | "memory_v4_maintenance_provenance"
             )
-        {
-            continue;
-        }
-        if matches!(
-            name,
-            "agent_source_identity" | "agent_assertion_identity" | "agent_assertion_projection"
-        ) && !original
-            .tables()
-            .any(|(table, data)| table == name && *data != empty)
-        {
-            continue;
-        }
-        hash.update(Sha256::digest(name.as_bytes()));
-        hash.update(digest);
+    };
+    let invalid = || MemoryError::Unavailable("migration changed protected records".into());
+    if !original
+        .tables()
+        .filter(protected)
+        .eq(current.tables().filter(protected))
+    {
+        return Err(invalid());
     }
-    hash.finalize().into()
+    for (name, expected) in original
+        .tables()
+        .filter(|(name, data)| MAPPINGS.contains(name) && **data != empty)
+    {
+        if !current.tables().any(|entry| entry == (name, expected))
+            && db.original_mapping_digest(name).await? != *expected
+        {
+            return Err(invalid());
+        }
+    }
+    Ok(())
 }
 
 pub(crate) enum UpgradeMode<'a> {
@@ -310,7 +329,7 @@ pub(crate) async fn upgrade_copy(
     if has_journal != matches!(mode, UpgradeMode::Resume(_)) {
         return Err(invalid());
     }
-    let journal = expected.is_some();
+
     let before = if let Some(report) = expected {
         let binding = serde_json::to_string(&report).map_err(|_| invalid())?;
         let target = migrations::versioned_migrations().len();
@@ -336,11 +355,10 @@ pub(crate) async fn upgrade_copy(
             let original: Inventory =
                 serde_json::from_str(row["original"].as_str().ok_or_else(invalid)?)
                     .map_err(|_| invalid())?;
-            if original.digest() != report.inventory_sha256
-                || preserved_digest(&current, &original) != preserved_digest(&original, &original)
-            {
+            if original.digest() != report.inventory_sha256 {
                 return Err(invalid());
             }
+            verify_preserved(&db, &current, &original).await?;
             original
         } else {
             if current.digest() != report.inventory_sha256
@@ -350,14 +368,21 @@ pub(crate) async fn upgrade_copy(
             }
             let original = serde_json::to_string(&current).map_err(|_| invalid())?;
             bound.transaction_query("DEFINE TABLE agent_upgrade_journal SCHEMALESS;
-                CREATE agent_upgrade_journal:primary SET format=1, binding=$binding, original=$original, target=$target, catalog_sha256=$catalog, phase='schema';",
-                Some(serde_json::json!({"binding":binding,"original":original,"target":target,"catalog":catalog}))).await?;
+                CREATE agent_upgrade_journal:primary SET format=1, track_extensions=$track, binding=$binding, original=$original, target=$target, catalog_sha256=$catalog, phase='schema';",
+                Some(serde_json::json!({"track":track_extensions(&current),"binding":binding,"original":original,"target":target,"catalog":catalog}))).await?;
             current
         }
     } else {
+        bound
+            .transaction_query(
+                "DEFINE TABLE agent_upgrade_journal SCHEMALESS;
+            CREATE agent_upgrade_journal:primary SET track_extensions=$track, phase='schema';",
+                Some(serde_json::json!({"track":track_extensions(&current)})),
+            )
+            .await?;
         current
     };
-    let migrate_once = async |checkpoint: bool| -> Result<(), MemoryError> {
+    let migrate_once = async || -> Result<(), MemoryError> {
         use crate::storage::v4_maintenance::{
             self, DatabaseRole, RecoveryAuthorization, V4CatalogIntent, V4MaintenancePort,
         };
@@ -384,27 +409,19 @@ pub(crate) async fn upgrade_copy(
         )
         .await?;
         migrations::verify_schema_postconditions(&db, ns).await?;
-        map_identity_pages(&bound, checkpoint).await?;
+        map_identity_pages(&bound, true).await?;
         bound.verify_identity_links().await
     };
-    migrate_once(journal).await?;
+    migrate_once().await?;
     let after = db.inventory().await?;
-    if preserved_digest(&after, &before) != preserved_digest(&before, &before) {
-        return Err(MemoryError::Unavailable(
-            "migration changed protected records".into(),
-        ));
-    }
-    migrate_once(journal).await?;
+    verify_preserved(&db, &after, &before).await?;
+    migrate_once().await?;
     if db.inventory().await? != after {
         return Err(MemoryError::Unavailable(
             "repeated migration changed the inventory".into(),
         ));
     }
-    let finalize = if journal {
-        "DELETE recall_handle; REMOVE TABLE agent_upgrade_journal;"
-    } else {
-        "DELETE recall_handle;"
-    };
+    let finalize = "DELETE recall_handle; REMOVE TABLE agent_upgrade_journal;";
     bound.transaction_query(finalize, None).await?;
     let after = after.finalized();
     drop(bound);
