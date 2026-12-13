@@ -406,3 +406,11 @@ Refuse stale sessions when an edge is unavailable. Reopening computes a fresh
 route. Keep explicit manual edges without an episode eligible. Require the
 expected record kind for detail reads so an entity lookup cannot return a
 source episode.
+
+For a partially withdrawn episode, only a different slot already recorded
+before withdrawal can establish a surviving sibling. Compare committed
+revisions in the tenant namespace. A changed subject key alone cannot
+prove independence. Keep later projections and projections of unknown
+age in the audit store, outside active answers. This can defer legitimate
+newly discovered siblings until explicit remapping. The original eligible
+siblings and independent episodes remain available.

@@ -58,11 +58,15 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
     ))
 }
 
+// A newly derived slot from a partially withdrawn episode is ambiguous.
+// Only proven pre-withdrawal siblings can continue to serve as evidence.
+// Both commits use the same namespace revision clock, including on rebuild.
 static ACTIVE_SUPPORT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
     let basis = super::queries::BASIS_VISIBLE.as_str();
     format!("array::len((SELECT VALUE revision FROM agent_claim_withdrawal
-        WHERE source_episode_id = $parent.source_episode_id AND subject_key = $parent.subject_key
-        AND comparison_key_hash = $parent.comparison_key_hash LIMIT 1)) = 0
+        WHERE source_episode_id = $parent.source_episode_id
+        AND ((subject_key = $parent.subject_key AND comparison_key_hash = $parent.comparison_key_hash)
+            OR $parent.known_revision IS NONE OR revision <= $parent.known_revision) LIMIT 1)) = 0
         AND array::len((SELECT VALUE public_id FROM agent_source_identity
         WHERE episode_id = $parent.source_episode_id AND (withdrawal_revision IS NOT NONE OR !({basis})) LIMIT 1)) = 0")
 });
@@ -1947,14 +1951,26 @@ mod tests {
                 .expect("withdraw"),
             RetractOutcome::Retracted
         );
-        seed_claims(&store, vec![rebuilt, split]).await;
+        // The extractor changed how it identifies the same subject. A new
+        // slot alone cannot authorize an ambiguous rematch after withdrawal.
+        let mut renamed = rebuilt.clone();
+        renamed.claim_id = crate::models::ClaimId::from_raw("claim:renamed".into());
+        renamed.subject_key = "entity:budget-v2".into();
+        renamed.subject.subject_key = renamed.subject_key.clone();
+        renamed.slot_fingerprint = "test:renamed".into();
+        seed_claims(&store, vec![rebuilt, split, renamed]).await;
         let audit = store.db.query(
-            "SELECT VALUE claim_id FROM claim WHERE claim_id IN ['claim:budget','claim:rebuilt','claim:split'] ORDER BY claim_id",
+            "SELECT VALUE claim_id FROM claim WHERE claim_id IN ['claim:budget','claim:rebuilt','claim:renamed','claim:split'] ORDER BY claim_id",
             None,
         ).await.expect("audit");
         assert_eq!(
             audit,
-            serde_json::json!(["claim:budget", "claim:rebuilt", "claim:split"])
+            serde_json::json!([
+                "claim:budget",
+                "claim:rebuilt",
+                "claim:renamed",
+                "claim:split"
+            ])
         );
         let facts = [
             FactId::from("fact:report"),

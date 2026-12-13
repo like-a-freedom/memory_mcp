@@ -28,6 +28,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. Rebuilding the withdrawn budget under a new
+  subject key resurrected claim:renamed. Eligibility now uses publication
+  order as well as the original slot. The renamed, split and rebuilt records
+  remain in storage. The existing location and independent witness survive.
+  Three focused embedded claim cases and scoped Clippy passed.
+
 - 2026-12-13, 07.2–3 partial. A withdrawn upstream document still allowed
   a targeted correction to a derived assertion. Knowledge now checks the
   same bounded ancestry predicate as raw Memory reads, including both
