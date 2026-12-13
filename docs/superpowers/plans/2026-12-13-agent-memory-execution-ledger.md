@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.4 partial. rehearse_rejects_retargeted_claim_withdrawal reproduced acceptance of a changed subject. Rehearsal now checks the assertion projection against its episode, subject and comparison key and accepts the intact withdrawal only. Focused CLI Clippy and the one managed-index rebuild test passed (macOS linker emitted the large __eh_frame warning for the lib test). Documented separate catalog recovery and the mixed identity backfill limitation.
+
 - 2026-12-14, 15.5 complete on isolated fixtures. remote_forward_recovery_keeps_both_keyed_receipts wrote through remember_batch with a controlled owner in a ready tenant. A fresh copy of the reopened store preserved both the pre-window and new post-window ID and exactly two source rows after retries. Repeated the pre-write rollback test independently. Both named Docker tests and focused HTTP Clippy passed. This does not certify external OIDC or a production backup.
 
 - 2026-12-14, 15.5 partial. Policy 060-063-credentials-v2 checks the native session digest projected with exactly the 061 epoch reset only when pending. Permits an empty 062 authority table and requires the complete target ledger. One isolated SurrealDB 4.1.0 WebSocket test reproduced false rejection of the reset and acceptance of a missing 063, then passed both boundaries plus policy escalation, recent-session and extra-grant negatives. Focused HTTP Clippy passed.

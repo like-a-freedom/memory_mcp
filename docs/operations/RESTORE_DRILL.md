@@ -318,3 +318,24 @@ The Docker scenario `remote_forward_recovery_keeps_both_keyed_receipts`
 uses the memory write use case with a controlled actor on a ready tenant
 over WebSocket. It checks both IDs and precisely two source rows after
 recovery. HTTP authentication and real backup media require separate drills.
+
+### Separate derived data from identity reconciliation
+
+On the isolated restore, let [catalog maintenance](REEMBED_COORDINATION.md)
+finish the required SurrealDB index rebuilds and verify their definitions and
+build status. The primary and HTTP tenant paths share the managed memory
+index list. Resolve an ambiguous build before mapping. Never start a second
+rebuild just because the first submitter disconnected.
+
+Conversion hashes typed records in record-key order, including link endpoints
+and access fields. It verifies source and claim identities, including the
+episode, subject and comparison key of each withdrawn assertion. The converter
+accepts initially empty identity tables or unchanged populated mappings. If
+an existing population would require additional mappings and the protected
+digest changes, quarantine the copy. A mixed partial backfill requires
+separate reconciliation against the original. Never truncate a mapping table.
+
+After verification, exercise representative source lookups, history, tag
+restrictions and withdrawn IDs before opening traffic. Run any required
+provider-specific reembedding separately under its own recovery procedure.
+Neither re-extraction nor regenerated vectors are evidence of original facts.

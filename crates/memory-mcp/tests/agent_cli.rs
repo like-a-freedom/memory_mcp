@@ -729,3 +729,69 @@ async fn rehearse_rejects_a_gap_below_the_current_revision() {
         "{diagnostics}"
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_retargeted_claim_withdrawal() {
+    use memory_mcp::service::{
+        MemoryService, memory_container_shims::memory_capabilities_extract::ExtractCapability,
+    };
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"subject: Atlas; dimension: budget; value: 20","observed_at":"2026-02-01T00:00:00Z"}]}),
+        false,
+        true,
+    );
+    let db = std::sync::Arc::new(fixture_db(&store, "db").await);
+    let service = MemoryService::new(db.clone(), "local_cli".into(), "warn".into(), 50, 100)
+        .unwrap()
+        .with_claim_rollout_stage("evidence")
+        .unwrap();
+    let episodes = db
+        .query("SELECT VALUE episode_id FROM episode", None, "local_cli")
+        .await
+        .unwrap();
+    ExtractCapability::extract_from_service(&service, episodes[0].as_str().unwrap(), None, None)
+        .await
+        .unwrap();
+    let ids = db
+        .query(
+            "SELECT VALUE public_id FROM agent_assertion_identity",
+            None,
+            "local_cli",
+        )
+        .await
+        .unwrap();
+    assert_eq!(ids.as_array().unwrap().len(), 1);
+    drop(service);
+    db.shutdown().await.unwrap();
+    drop(db);
+    let result = invoke(
+        &store,
+        "retract",
+        json!({"ids":ids,"reason":"obsolete"}),
+        false,
+        true,
+    );
+    assert_eq!(result["results"][0]["status"], "retracted");
+    run(&store, offline_copy(&store, "rehearse", "intact"), true);
+    let db = fixture_db(&store, "db").await;
+    db.query(
+        "UPDATE agent_claim_withdrawal SET subject_key='unrelated'",
+        None,
+        "local_cli",
+    )
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, offline_copy(&store, "rehearse", "copy"), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("inconsistent withdrawal audit"),
+        "{diagnostics}"
+    );
+}

@@ -219,8 +219,10 @@ impl super::BoundDbClient {
                     (SELECT VALUE affected_record_ids FROM knowledge_revision
                         WHERE revision = $parent.revision AND operation_kind = 'claim_withdrawn'
                         AND recorded_at = $parent.withdrawn_at LIMIT 1) != [[record::id(id)]]
-                    OR array::len((SELECT VALUE id FROM agent_assertion_identity
-                        WHERE public_id = record::id($parent.id) LIMIT 1)) = 0 LIMIT 1),
+                    OR (SELECT VALUE (SELECT VALUE [source_episode_id, subject_key, comparison_key_hash]
+                            FROM type::record('claim',string::slice($parent.claim_id,6)))[0]
+                        FROM agent_assertion_projection WHERE public_id = record::id($parent.id) LIMIT 1)
+                        != [[source_episode_id, subject_key, comparison_key_hash]] LIMIT 1),
                 (SELECT VALUE true FROM knowledge_revision WHERE operation_kind = 'source_withdrawn'
                     AND (SELECT VALUE withdrawal_revision FROM agent_source_identity
                         WHERE public_id = $parent.affected_record_ids[0] LIMIT 1) != [revision] LIMIT 1),
