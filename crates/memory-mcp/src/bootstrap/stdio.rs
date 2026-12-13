@@ -116,7 +116,11 @@ pub async fn build_memory_service_from_env(
     mode: EmbeddingActivationMode,
     ner_progress: std::sync::Arc<dyn crate::embedding::model_artifacts::ModelProgressSink>,
 ) -> Result<MemoryService, MemoryError> {
-    let config = SurrealConfig::from_env()?;
+    let config = if mode == EmbeddingActivationMode::StorageOnly {
+        SurrealConfig::from_env_with_ner(Default::default())?
+    } else {
+        SurrealConfig::from_env()?
+    };
     let active_namespace = config.active_namespace().as_str().to_string();
     let effective_data_dir = config.data_dir_or_default();
     let startup_logger = crate::logging::StdoutLogger::new(&config.log_level);
@@ -209,6 +213,25 @@ pub async fn build_memory_service_from_env(
         .await?;
     }
     let db_client = db_client as Arc<dyn DbClient>;
+    let cache_limits = crate::config::CacheLimits::from_env(
+        crate::config::memory::DEFAULT_LOCAL_CONTEXT_CACHE_BYTES,
+    )?;
+    if mode == EmbeddingActivationMode::StorageOnly {
+        // Keep the configured index dimension for schema checks above. Never
+        // activate a model or write embedding recovery state for source I/O.
+        let mut service = MemoryService::new_with_cache_limits(
+            db_client,
+            active_namespace,
+            config.log_level,
+            50,
+            100,
+            cache_limits,
+        )?
+        .with_query_logging_enabled(config.query_logging_enabled)
+        .with_query_log_retention_days(config.query_log_retention_days);
+        service.lifecycle_config = config.lifecycle;
+        return Ok(service);
+    }
     let (decision, target) = resolve_embedding_startup(
         &config.embedding,
         &db_client,
@@ -322,9 +345,6 @@ pub async fn build_memory_service_from_env(
             (None, None)
         };
     let runtime_provider = embedding_provider.clone();
-    let cache_limits = crate::config::CacheLimits::from_env(
-        crate::config::memory::DEFAULT_LOCAL_CONTEXT_CACHE_BYTES,
-    )?;
     let mut service = MemoryService::new_with_embedding_provider_and_cache_limits(
         db_client.clone(),
         config.active_namespace().as_str().to_string(),

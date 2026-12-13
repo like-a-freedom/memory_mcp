@@ -159,6 +159,10 @@ impl SurrealConfig {
     /// explicit credentials. Returns `MemoryError::ConfigInvalid` if the namespace
     /// is explicitly empty or contains a comma.
     pub fn from_env() -> Result<Self, MemoryError> {
+        Self::from_env_with_ner(NerConfig::from_env()?)
+    }
+
+    pub(crate) fn from_env_with_ner(ner: NerConfig) -> Result<Self, MemoryError> {
         let raw_url = env::var("SURREALDB_URL").ok();
         let url = raw_url
             .as_deref()
@@ -262,7 +266,6 @@ impl SurrealConfig {
 
         let lifecycle = LifecycleConfig::from_env();
         let embedding = EmbeddingConfig::from_env()?;
-        let ner = NerConfig::from_env()?;
 
         Ok(Self {
             db_name,

@@ -86,7 +86,13 @@ async fn dispatch(logger: &StdoutLogger, cli: Cli) -> Result<(), ExitCode> {
 /// Defined once so the policy cannot drift between subcommands.
 /// See Risk R6 and Risk R7.
 async fn run_one_shot(logger: &StdoutLogger, command: Command) -> Result<(), ExitCode> {
-    let service = build_memory_service(logger, EmbeddingActivationMode::Standard)
+    let mode = match &command {
+        Command::Remember(_) | Command::Recall(_) | Command::Retract(_) | Command::Import(_) => {
+            EmbeddingActivationMode::StorageOnly
+        }
+        _ => EmbeddingActivationMode::Standard,
+    };
+    let service = build_memory_service(logger, mode)
         .await
         .map_err(boxed_to_failure)?;
 

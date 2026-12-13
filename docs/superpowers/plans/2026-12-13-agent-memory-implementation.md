@@ -577,7 +577,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
 
 ### 13. Migrate callers and retain operator workflows
 
-- [ ] M/tests/agent_cli.rs — exercise CLI JSON, stdin, batch partial failure, nonzero exit, hook
+- [x] M/tests/agent_cli.rs — exercise CLI JSON, stdin, batch partial failure, nonzero exit, hook
   capture/recall, filesystem ingestion, imports and remote operator workflows. Test offline profiles
   without embeddings and NER. Verify no second extraction from a hook.
 - [ ] In S/cli.rs, S/cli/{args,commands}.rs, S/runner.rs and S/cli/commands/ add remember, recall

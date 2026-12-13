@@ -195,3 +195,19 @@ fn precompact_hook_imports_a_recallable_literal() {
     assert!(body.starts_with("Hook event: precompact"));
     assert!(body.ends_with("Zephyr private-marker"));
 }
+
+#[test]
+#[ignore = "candidate build"]
+fn remember_offline_does_not_resolve_an_extraction_backend() {
+    let store = tempfile::tempdir().unwrap();
+    let request = store.path().join("offline.json");
+    std::fs::write(&request, r#"{"items":[{"content":"private-marker"}]}"#).unwrap();
+    let mut command = local_command(&store, "remember");
+    // A sentinel catches even parsing the worker's model selector.
+    command
+        .env("NER_EXTRACTOR", "unavailable-offline")
+        .arg("--file")
+        .arg(request);
+    let response = run(&store, command, true);
+    assert_eq!(response["results"][0]["status"], "stored");
+}

@@ -10,6 +10,8 @@ pub(crate) const STORED_EMBEDDING_SAMPLE_SIZE: usize = 16;
 pub enum EmbeddingActivationMode {
     Standard,
     ForceEnabledForReembed,
+    /// Source commands do not run extraction, semantic search or recovery.
+    StorageOnly,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
