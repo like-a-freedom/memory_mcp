@@ -28,10 +28,14 @@ fn resource_not_found(uri: &str) -> ErrorData {
     ErrorData::resource_not_found("Resource not found", Some(json!({"uri": uri})))
 }
 
-pub(super) fn upsert_json_field(payload: &mut Value, key: &str, value: Value) {
-    if let Some(object) = payload.as_object_mut() {
-        object.insert(key.to_string(), value);
+#[cfg(feature = "mcp-apps")]
+fn with_session_metadata(mut view: Value, state: &Value) -> Value {
+    for key in ["app", "session_id", "meta"] {
+        if let Some(value) = state.get(key) {
+            view[key] = value.clone();
+        }
     }
+    view
 }
 
 #[cfg(test)]
@@ -254,14 +258,18 @@ impl MemoryMcp {
         if app == "inspector" {
             let target = &session.payload["target"];
             let unavailable = || resource_not_found(session_id);
-            return self
+            let payload = self
                 .inspector_payload(
                     target["target_type"].as_str().ok_or_else(unavailable)?,
                     target["target_id"].as_str().ok_or_else(unavailable)?,
                     target["as_of"].as_str(),
                 )
                 .await
-                .map_err(|err| err.error_data().clone());
+                .map_err(|err| err.error_data().clone())?;
+            return Ok(with_session_metadata(payload, &session.payload));
+        }
+        if app == "diff" {
+            return self.diff_payload(session.payload).await;
         }
         Ok(session.payload)
     }
@@ -373,7 +381,7 @@ impl MemoryMcp {
                 json!({"target":payload["target"]}),
             )
             .await?;
-        opened.fallback = payload;
+        opened.fallback = with_session_metadata(payload, &opened.fallback);
         Ok(opened)
     }
 
@@ -390,42 +398,59 @@ impl MemoryMcp {
             .as_of_right
             .as_deref()
             .ok_or_else(|| Self::missing_app_field("diff", "as_of_right"))?;
-        // The diff is knowledge's bi-temporal comparison over its own
-        // facts. The handler supplies the read adapter and the
-        // namespace, never a table name.
-        let diff = crate::knowledge::diff::build_diff(
-            &crate::knowledge::infra::KnowledgeReadAdapter::new(
-                self.service.db_client_for_port(),
-                self.service.namespace_for_port(),
-            ),
+        let target = crate::service::DiffTarget {
+            target_type: params.target_type.clone().unwrap_or_else(|| {
+                if params.target_id.is_some() {
+                    "entity"
+                } else {
+                    "all"
+                }
+                .into()
+            }),
+            target_id: params.target_id.clone(),
+        };
+        let range = crate::service::DiffViewRange {
+            as_of_left: parse_datetime(as_of_left).ok_or_else(|| {
+                Self::invalid_params("`as_of_left` must be a valid ISO 8601 timestamp")
+            })?,
+            as_of_right: parse_datetime(as_of_right).ok_or_else(|| {
+                Self::invalid_params("`as_of_right` must be a valid ISO 8601 timestamp")
+            })?,
+            time_axis: params.time_axis.clone().unwrap_or_else(|| "valid".into()),
+        };
+        let state = json!({"target":target,"range":range,"exports":[]});
+        let payload = self.diff_payload(state.clone()).await?;
+        let mut opened = self
+            .create_session("diff", params.ttl_seconds, state)
+            .await?;
+        opened.fallback = with_session_metadata(payload, &opened.fallback);
+        Ok(opened)
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    async fn diff_payload(&self, mut state: Value) -> Result<Value, ErrorData> {
+        let invalid = |_| Self::internal_error("invalid diff session");
+        let target: crate::service::DiffTarget =
+            serde_json::from_value(state["target"].clone()).map_err(invalid)?;
+        let range: crate::service::DiffViewRange =
+            serde_json::from_value(state["range"].clone()).map_err(invalid)?;
+        let db = self.service.db_client_for_port();
+        let ns = self.service.namespace_for_port();
+        let diff = crate::memory::api::visible_diff(
+            crate::storage::BoundDbClient::new(db, ns),
             crate::service::DiffRequest {
-                target_type: params.target_type.clone().unwrap_or_else(|| {
-                    if params.target_id.is_some() {
-                        "entity".to_string()
-                    } else {
-                        "all".to_string()
-                    }
-                }),
-                target_id: params.target_id.clone(),
-                as_of_left: parse_datetime(as_of_left).ok_or_else(|| {
-                    Self::invalid_params("`as_of_left` must be a valid ISO 8601 timestamp")
-                })?,
-                as_of_right: parse_datetime(as_of_right).ok_or_else(|| {
-                    Self::invalid_params("`as_of_right` must be a valid ISO 8601 timestamp")
-                })?,
-                time_axis: params
-                    .time_axis
-                    .clone()
-                    .unwrap_or_else(|| "valid".to_string()),
+                target_type: target.target_type,
+                target_id: target.target_id,
+                as_of_left: range.as_of_left,
+                as_of_right: range.as_of_right,
+                time_axis: range.time_axis,
             },
         )
         .await
-        .map_err(ToolFailure::from)?;
-        let mut payload =
-            serde_json::to_value(&diff).map_err(|error| Self::internal_error(error.to_string()))?;
-        upsert_json_field(&mut payload, "exports", json!([]));
-        self.create_session("diff", params.ttl_seconds, payload)
-            .await
+        .map_err(crate::mcp::mcp_error)?;
+        state["changes"] = json!(diff.changes);
+        state["summary"] = json!(diff.summary);
+        Ok(state)
     }
 
     #[cfg(feature = "mcp-apps")]

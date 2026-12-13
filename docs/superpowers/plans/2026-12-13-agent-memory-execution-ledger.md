@@ -28,6 +28,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. A live diff retained a withdrawn change and
+  right_count of one. Rebuilding both snapshots under current visibility
+  cleared text and counts in live and reopened sessions. Three focused
+  handler tests, apps_diff::build_diff_reports_added_and_removed_facts_across_timepoints
+  and scoped Clippy passed. Review and graph sessions remain open.
+
 - 2026-12-13, 07.3 partial. A lifecycle recall across distinct sessions
   returned the fact before withdrawal and no items after. A previously issued
   inspector resource leaked the original episode. Inspector sessions now store

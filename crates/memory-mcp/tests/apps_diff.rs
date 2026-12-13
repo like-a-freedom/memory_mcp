@@ -37,8 +37,8 @@ async fn build_diff_reports_added_and_removed_facts_across_timepoints() {
     .await
     .expect("invalidate left fact");
 
-    let diff = memory_mcp::knowledge::diff::build_diff(
-        &memory_mcp::knowledge::infra::KnowledgeReadAdapter::new(
+    let diff = memory_mcp::memory::api::visible_diff(
+        memory_mcp::storage::BoundDbClient::new(
             service.db_client_for_port(),
             service.namespace_for_port(),
         ),

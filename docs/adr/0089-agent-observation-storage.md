@@ -383,3 +383,11 @@ items. An unmapped legacy episode still participates in selective withdrawal.
 An unredacted fact or excerpt from the affected episode is unsafe. Its
 independently attributable sibling claim remains available to claim queries.
 This is conservative until safe spans can be proven.
+
+### Session resources
+
+Inspector and diff sessions retain a target or time range and export metadata.
+Rebuild their views under current source visibility on each read. A session
+identifier can outlive a withdrawal. Rechecking only the detail text would
+still disclose changes through counts, so filter before comparing snapshots.
+This costs another fact scan on diff reads.

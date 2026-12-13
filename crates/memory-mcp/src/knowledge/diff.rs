@@ -2,41 +2,21 @@ use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
 
-use crate::error::MemoryError;
-
 use super::diff_types::{
     DiffChange, DiffRequest, DiffSummary, DiffTarget, DiffView, DiffViewRange,
 };
 
-/// Builds a bi-temporal diff view of what changed between two instants.
-///
-/// The facts come from knowledge's own named `Facts` scope, so which
-/// table this reads is a decision knowledge makes rather than a string
-/// this function supplies. The two-axis visibility test is knowledge's
-/// too: it is the same bi-temporal rule the retrieval pipeline applies,
-/// and a diff that disagreed with retrieval would be worse than no
-/// diff at all.
-pub async fn build_diff(
-    port: &(impl super::api::KnowledgeReadPort + ?Sized),
-    request: DiffRequest,
-) -> Result<DiffView, MemoryError> {
-    // Knowledge owns canonical fact reads. This asks for the `Facts`
-    // scope by name rather than selecting the `fact` table directly,
-    // so which table this reads is a decision knowledge makes, not a
-    // string this caller supplies. The caller supplies the port, not
-    // a table name: application code asks for a scope and never
-    // constructs the machinery that executes one.
-    let facts = super::api::owned_fact_scan(port).await?;
-
+/// Compare two instants over the same currently authorized source set.
+pub(crate) fn build_diff(facts: &[serde_json::Value], request: DiffRequest) -> DiffView {
     let left = facts_at(
-        &facts,
+        facts,
         request.as_of_left,
         request.target_type.as_str(),
         request.target_id.as_deref(),
         request.time_axis.as_str(),
     );
     let right = facts_at(
-        &facts,
+        facts,
         request.as_of_right,
         request.target_type.as_str(),
         request.target_id.as_deref(),
@@ -91,7 +71,7 @@ pub async fn build_diff(
         .filter(|change| change.change_type == "removed")
         .count();
 
-    Ok(DiffView {
+    DiffView {
         target: DiffTarget {
             target_type: request.target_type,
             target_id: request.target_id,
@@ -110,7 +90,7 @@ pub async fn build_diff(
             change_count: changes.len(),
         },
         changes,
-    })
+    }
 }
 
 fn facts_at(

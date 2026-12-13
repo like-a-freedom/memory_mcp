@@ -52,6 +52,25 @@ pub trait ObservationWriter: Send + Sync {
     ) -> Result<String, MemoryError>;
 }
 
+/// Resolve visibility once before computing either side, including counts.
+pub async fn visible_diff(
+    db: crate::storage::BoundDbClient,
+    request: crate::knowledge::diff_types::DiffRequest,
+) -> Result<crate::knowledge::diff_types::DiffView, MemoryError> {
+    let mut facts = crate::knowledge::KnowledgeStoreClient::from_bound(db.clone())
+        .scan_facts()
+        .await?;
+    let sources = super::EpisodeContextStore::from_bound(db);
+    sources
+        .retain_visible_sources(
+            &mut facts,
+            &crate::models::AccessPayload::default(),
+            |row| row["source_episode"].as_str().unwrap_or_default(),
+        )
+        .await?;
+    Ok(crate::knowledge::diff::build_diff(&facts, request))
+}
+
 /// A stored app session cannot grant access to previously rendered source text.
 pub(crate) async fn inspect_source_record(
     sources: &super::EpisodeContextStore,

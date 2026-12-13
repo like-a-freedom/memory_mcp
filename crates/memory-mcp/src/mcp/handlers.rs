@@ -2966,6 +2966,57 @@ mod tests {
 
     #[cfg(feature = "mcp-apps")]
     #[tokio::test]
+    async fn withdrawal_removes_diff_text_and_counts_from_live_and_reopened_sessions() {
+        use crate::memory::api::{RetractOutcome, WithdrawalStore};
+        let db = test_db_client().await;
+        db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='confidential report', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
+        let service =
+            MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
+        service
+            .add_fact(
+                "note",
+                "confidential report",
+                "confidential report",
+                "episode:report",
+                "2026-03-01T00:00:00Z".parse().expect("valid"),
+                0.9,
+                vec![],
+                vec![],
+                crate::models::Provenance::agent_observation("episode:report"),
+            )
+            .await
+            .expect("fact");
+        let mcp = MemoryMcp::new(service);
+        let params: OpenAppParams = serde_json::from_value(serde_json::json!({"app":"diff","as_of_left":"2026-02-01T00:00:00Z","as_of_right":"2027-01-01T00:00:00Z"})).expect("params");
+        let opened = mcp.open_diff_app(&params).await.expect("open");
+        assert_eq!(
+            opened.fallback["changes"][0]["content"],
+            "confidential report"
+        );
+        let store = crate::storage::EpisodeStoreClient::new(db, "org");
+        assert_eq!(
+            store
+                .withdraw("src_report", "retired", &[])
+                .await
+                .expect("withdraw"),
+            RetractOutcome::Retracted
+        );
+        let refreshed = mcp
+            .read_app_resource_payload("diff", &opened.session_id)
+            .await
+            .expect("read");
+        assert_eq!(refreshed["summary"]["right_count"], 0);
+        assert_eq!(refreshed["changes"], serde_json::json!([]));
+        assert_eq!(refreshed["session_id"], opened.session_id);
+        assert_eq!(opened.fallback["meta"], refreshed["meta"]);
+        let reopened = mcp.open_diff_app(&params).await.expect("reopen");
+        assert_eq!(reopened.fallback["summary"], refreshed["summary"]);
+        assert_eq!(reopened.fallback["changes"], refreshed["changes"]);
+    }
+
+    #[cfg(feature = "mcp-apps")]
+    #[tokio::test]
     async fn withdrawal_blocks_inspector_open_and_previously_issued_resource() {
         use crate::memory::api::{RetractOutcome, WithdrawalStore};
         let db = test_db_client().await;
