@@ -75,7 +75,10 @@ pub struct MemoryEventRecord {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct EventProjectionJobRecord {
     pub job_id: String,
-    pub event_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processing_version: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub episode_id: Option<String>,
     pub status: String,

@@ -18,6 +18,17 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 
 ## Evidence log
 
+- 2026-12-13, stage 05: migration 065 widens the existing lifecycle queue for source-specific
+  versioned enrichment. The internal item commit writes the source, identity, revision, receipt
+  and job in one transaction, including the HTTP outbox when enabled. Tests cover retry,
+  concurrent attempts, rollback on job or outbox failure, duplicate source/version rejection,
+  preservation of multiple old jobs and graceful SurrealKV reopen. A ready HTTP tenant fixture
+  upgrades the old schema and retains its jobs. New jobs remain `awaiting_policy` and are not
+  runnable: idempotent extraction, unknown-time semantics, withdrawal and authorization recheck,
+  worker activation and crash-kill recovery remain open. A success receipt written by the earlier
+  unreleased implementation can predate job creation; its recovery/backfill is not implemented.
+  No production migration was run.
+
 - 2026-12-13, stage 05: the existing lifecycle projection worker now claims a job by a
   conditional update and uses a unique, expiring lease token for completion and failure. Tests
   cover concurrent claim, stale-owner fencing, retry exhaustion, legacy leased-job upgrade and

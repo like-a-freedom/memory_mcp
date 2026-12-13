@@ -351,7 +351,8 @@ impl AgentMemoryStoreBackend for ProductionCaptureBackend {
 
         let job_record = crate::storage::EventProjectionJobRecord {
             job_id: job_id.clone(),
-            event_id: event_id.to_string(),
+            event_id: Some(event_id.to_string()),
+            processing_version: None,
             episode_id: Some(episode_id.to_string()),
             status: "pending".to_string(),
             attempts: 0,
@@ -645,7 +646,7 @@ mod tests {
         // Job is persisted.
         let job = store.load_job(&job_id).await.expect("load job");
         let job_record = job.expect("job must be persisted");
-        assert_eq!(job_record.event_id, event_id);
+        assert_eq!(job_record.event_id, Some(event_id));
         assert_eq!(job_record.status, "pending");
     }
 

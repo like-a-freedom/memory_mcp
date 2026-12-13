@@ -4,7 +4,8 @@
 //! The store owns its queries; SQL for episode-domain reads lives here
 //! rather than on the universal `DbClient`.
 //!
-//! Only the `episode` table belongs here. The `edge`, `fact`,
+//! The episode write also composes the source identity, receipt and projection
+//! job in one transaction. The `edge`, `fact`,
 //! `entity` and `community` reads and the edge write used to sit on
 //! this store too; they are knowledge's canonical tables and now live
 //! in [`crate::knowledge::graph_store::KnowledgeGraphStore`]. What
@@ -19,6 +20,8 @@ use serde_json::{Value, json};
 
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
+
+const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 /// A terminal rejection determined by the item validation use case.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -378,13 +381,32 @@ impl EpisodeStoreClient {
         })?;
         bindings.insert("__agent_request_id".into(), json!(request_id));
         bindings.insert("__agent_item_index".into(), json!(index));
+        // The public source id is server-assigned and unique for an episode.  Its
+        // restricted alphabet makes this versioned job identity unambiguous.
+        bindings.insert(
+            "__agent_job_id".into(),
+            json!(format!("remember:v{AGENT_ENRICHMENT_VERSION}:{public_id}")),
+        );
+        bindings.insert(
+            "__agent_job_version".into(),
+            json!(AGENT_ENRICHMENT_VERSION),
+        );
+        bindings.insert(
+            "__agent_job_created_at".into(),
+            json!(chrono::Utc::now().to_rfc3339()),
+        );
+        bindings.insert(
+            "__agent_job_max_attempts".into(),
+            json!(crate::platform::durable_work::DEFAULT_MAX_ATTEMPTS),
+        );
         let mutation = format!(
             "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
              IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
              {source_sql}; \
-             CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id"
+             CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id; \
+             CREATE type::record('event_projection_job', $__agent_job_id) SET job_id = $__agent_job_id, episode_id = $__agent_episode_id, processing_version = $__agent_job_version, status = 'awaiting_policy', attempts = 0, max_attempts = $__agent_job_max_attempts, origin_kind = 'unknown', created_at = $__agent_job_created_at"
         );
         #[cfg(feature = "streamable-http")]
         let write = if let Some(resource_id) = resource_id {

@@ -57,7 +57,8 @@ fn make_event(event_id: &str, disposition: &str) -> MemoryEventRecord {
 fn make_job(job_id: &str, event_id: &str) -> EventProjectionJobRecord {
     EventProjectionJobRecord {
         job_id: job_id.to_string(),
-        event_id: event_id.to_string(),
+        event_id: Some(event_id.to_string()),
+        processing_version: None,
         episode_id: Some("episode:1".to_string()),
         status: "pending".to_string(),
         attempts: 0,

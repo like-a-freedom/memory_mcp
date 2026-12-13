@@ -144,7 +144,10 @@ async fn process_one_job(
     store: &crate::storage::AgentMemoryStore,
     job: &EventProjectionJobRecord,
 ) -> Result<(), MemoryError> {
-    let event = load_event(store, &job.event_id).await?;
+    let event_id = job.event_id.as_ref().ok_or_else(|| {
+        MemoryError::Storage("source enrichment is not yet admitted to the lifecycle worker".into())
+    })?;
+    let event = load_event(store, event_id).await?;
     if event.disposition != "accepted" {
         return Ok(());
     }

@@ -198,6 +198,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "064_agent_projection_lease.surql",
             sql: include_str!("../../migrations/064_agent_projection_lease.surql"),
         },
+        MigrationScript {
+            file_name: "065_agent_enrichment_job.surql",
+            sql: include_str!("../../migrations/065_agent_enrichment_job.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -245,6 +249,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "062_agent_request_item.surql"
                 | "063_agent_request_outcomes.surql"
                 | "064_agent_projection_lease.surql"
+                | "065_agent_enrichment_job.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -746,6 +751,10 @@ pub(crate) async fn verify_schema_readiness(
 
 fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "event_projection_job" => &[(
+            "event_projection_job_source_version",
+            "fields episode_id, processing_version unique",
+        )],
         "agent_request_item" => &[(
             "agent_request_item_position",
             "fields request_id, item_index unique",
@@ -790,7 +799,11 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
-        "event_projection_job" => &[("lease_owner", "option<string>")],
+        "event_projection_job" => &[
+            ("lease_owner", "option<string>"),
+            ("event_id", "option<string>"),
+            ("processing_version", "option<int>"),
+        ],
         "agent_request_item" => &[
             ("request_id", "string"),
             ("item_index", "int"),
@@ -1434,6 +1447,7 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
             "created_at",
             "lease_expires_at",
             "lease_owner",
+            "processing_version",
         ],
         "memory_capture_audit" => &[
             "audit_id",
@@ -1627,6 +1641,7 @@ fn required_schema_indexes(table: &str) -> &'static [&'static str] {
             "event_projection_job_status",
             "event_projection_job_lease",
             "event_projection_job_event",
+            "event_projection_job_source_version",
         ],
         "memory_capture_audit" => &[
             "memory_capture_audit_id",

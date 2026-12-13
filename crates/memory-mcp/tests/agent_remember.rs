@@ -91,6 +91,143 @@ async fn store() -> RequestStoreClient {
 }
 
 #[tokio::test]
+async fn committed_item_has_one_durable_enrichment_job_even_after_replay() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember(
+            "owner",
+            "retry",
+            &json!({"items": [{"content":"original"}]}),
+        )
+        .await
+        .expect("reserve request");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let content = json!({"episode_id":"episode:one", "source_type":"observation", "source_id":"one", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]});
+    store
+        .create_agent_observation_with_receipt(
+            &request,
+            0,
+            "episode:one",
+            "src_one",
+            content.clone(),
+        )
+        .await
+        .expect("commit");
+    store
+        .create_agent_observation_with_receipt(&request, 0, "episode:one", "src_one", content)
+        .await
+        .expect("replay");
+    let jobs = db.query("SELECT episode_id, processing_version, status FROM event_projection_job WHERE episode_id = 'episode:one'", None, "tenant").await.expect("query jobs");
+    assert_eq!(
+        jobs,
+        json!([{"episode_id":"episode:one", "processing_version":1, "status":"awaiting_policy"}])
+    );
+    let queue = memory_mcp::storage::AgentMemoryStore::new(db.clone(), "tenant");
+    let job = queue
+        .load_job("remember:v1:src_one")
+        .await
+        .expect("load job")
+        .expect("job exists");
+    assert_eq!(job.processing_version, Some(1));
+    assert_eq!(job.event_id, None);
+    let runnable = queue
+        .load_pending_jobs("2100-01-01T00:00:00Z", 50)
+        .await
+        .expect("load runnable jobs");
+    assert!(runnable.is_empty());
+}
+
+#[tokio::test]
+async fn enrichment_job_failure_rolls_back_the_source_receipt_and_revision() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &json!({"items":[{"content":"original"}]}))
+        .await
+        .expect("reserve request");
+    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1", None, "tenant").await.expect("inject failure");
+    let result = EpisodeStoreClient::new(db.clone(), "tenant").create_agent_observation_with_receipt(&request, 0, "episode:broken", "src_broken", json!({"episode_id":"episode:broken", "source_type":"observation", "source_id":"broken", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await;
+    assert!(result.is_err());
+    // Read each owner table directly so a failed multi-statement write cannot hide a partial commit.
+    assert!(
+        db.select_one("episode:broken", "tenant")
+            .await
+            .expect("source lookup")
+            .is_none()
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_source_identity", None, "tenant")
+            .await
+            .expect("identities"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_request_item", None, "tenant")
+            .await
+            .expect("receipts"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM knowledge_revision", None, "tenant")
+            .await
+            .expect("revisions"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM event_projection_job", None, "tenant")
+            .await
+            .expect("jobs"),
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn database_rejects_duplicate_enrichment_for_source_and_version() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query("CREATE event_projection_job:first SET job_id = 'first', episode_id = 'episode:one', processing_version = 1, status = 'awaiting_policy', attempts = 0, max_attempts = 5, origin_kind = 'unknown', created_at = '2026-01-01T00:00:00Z'", None, "tenant").await.expect("first job");
+    let duplicate = db.query("CREATE event_projection_job:second SET job_id = 'second', episode_id = 'episode:one', processing_version = 1, status = 'awaiting_policy', attempts = 0, max_attempts = 5, origin_kind = 'unknown', created_at = '2026-01-01T00:00:00Z'", None, "tenant").await;
+    assert!(duplicate.is_err());
+}
+
+#[tokio::test]
+async fn migration_preserves_multiple_legacy_jobs_for_one_episode() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query("REMOVE INDEX event_projection_job_source_version ON event_projection_job; REMOVE FIELD processing_version ON event_projection_job; DEFINE FIELD OVERWRITE event_id ON event_projection_job TYPE string; DELETE script_migration:⟨065_agent_enrichment_job_surql⟩", None, "tenant").await.expect("restore old schema");
+    db.query("CREATE event_projection_job:first SET job_id = 'first', event_id = 'first', episode_id = 'episode:one', status = 'pending', attempts = 0, max_attempts = 5, origin_kind = 'lifecycle_adapter', created_at = '2026-01-01T00:00:00Z'; CREATE event_projection_job:second SET job_id = 'second', event_id = 'second', episode_id = 'episode:one', status = 'pending', attempts = 0, max_attempts = 5, origin_kind = 'lifecycle_adapter', created_at = '2026-01-01T00:00:00Z'", None, "tenant").await.expect("seed old jobs");
+    db.apply_migrations("tenant")
+        .await
+        .expect("upgrade old jobs");
+    let jobs = db
+        .query(
+            "SELECT VALUE event_id FROM event_projection_job ORDER BY event_id",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read old jobs");
+    assert_eq!(jobs, json!(["first", "second"]));
+}
+
+#[tokio::test]
 async fn same_owner_and_payload_reuses_the_reserved_request() {
     let store = store().await;
     let first = store
@@ -303,6 +440,18 @@ async fn reserved_request_survives_surreal_kv_restart() {
         .await
         .expect("replay item after reopen");
     assert_eq!(source, replayed_source);
+    let jobs = reopened
+        .query(
+            "SELECT episode_id, processing_version, status FROM event_projection_job",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read recovered enrichment job");
+    assert_eq!(
+        jobs,
+        json!([{"episode_id":"episode:first", "processing_version":1, "status":"awaiting_policy"}])
+    );
     assert_eq!(
         EpisodeStoreClient::new(reopened.clone(), "tenant")
             .read_agent_item_outcome(&replay, 1)
@@ -639,6 +788,58 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
         .expect("read receipts");
     assert_eq!(revisions, json!([1]));
     assert_eq!(receipts.as_array().expect("receipts").len(), 1);
+    let jobs = a
+        .query(
+            "SELECT VALUE processing_version FROM event_projection_job",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read jobs");
+    assert_eq!(jobs, json!([1]));
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_enrichment_failure_does_not_publish_an_outbox_event() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox");
+    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1", None, "tenant").await.expect("inject failure");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &json!({"items":[{"content":"original"}]}))
+        .await
+        .expect("reserve request");
+    let result = EpisodeStoreClient::new(db.clone(), "tenant").create_agent_observation_with_receipt_and_event(&request, 0, "episode:broken", "src_broken", json!({"episode_id":"episode:broken", "source_type":"observation", "source_id":"broken", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), "ui://memory/apps/ingestion_review").await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:broken", "tenant")
+            .await
+            .expect("source lookup")
+            .is_none()
+    );
+    assert_eq!(
+        db.query("SELECT * FROM tenant_change_event", None, "tenant")
+            .await
+            .expect("outbox"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_request_item", None, "tenant")
+            .await
+            .expect("receipts"),
+        json!([])
+    );
 }
 
 #[cfg(feature = "streamable-http")]
@@ -675,6 +876,12 @@ async fn http_event_failure_rolls_back_source_and_receipt() {
             .await
             .expect("read source")
             .is_none()
+    );
+    assert_eq!(
+        db.query("SELECT * FROM event_projection_job", None, "tenant")
+            .await
+            .expect("read jobs"),
+        json!([])
     );
     for table in [
         "agent_source_identity",

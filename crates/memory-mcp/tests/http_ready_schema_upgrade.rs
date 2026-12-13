@@ -617,3 +617,24 @@ async fn ready_tenant_upgrades_projection_lease_before_runtime_admission() {
             .expect("recover job")
     );
 }
+
+#[tokio::test]
+async fn ready_tenant_upgrades_enrichment_schema_without_losing_legacy_jobs() {
+    let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query("REMOVE INDEX event_projection_job_source_version ON event_projection_job; REMOVE FIELD processing_version ON event_projection_job; DEFINE FIELD OVERWRITE event_id ON event_projection_job TYPE string; DELETE script_migration:⟨065_agent_enrichment_job_surql⟩", None, namespace).await.expect("rewind enrichment schema");
+    db.query("CREATE event_projection_job:first SET job_id = 'first', event_id = 'first', episode_id = 'episode:one', status = 'pending', attempts = 0, max_attempts = 5, origin_kind = 'lifecycle_adapter', created_at = '2026-01-01T00:00:00Z'; CREATE event_projection_job:second SET job_id = 'second', event_id = 'second', episode_id = 'episode:one', status = 'pending', attempts = 0, max_attempts = 5, origin_kind = 'lifecycle_adapter', created_at = '2026-01-01T00:00:00Z'", None, namespace).await.expect("seed legacy jobs");
+    let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade before admission");
+    drop(runtime);
+    let jobs = db
+        .query(
+            "SELECT VALUE event_id FROM event_projection_job ORDER BY event_id",
+            None,
+            namespace,
+        )
+        .await
+        .expect("read preserved jobs");
+    assert_eq!(jobs, serde_json::json!(["first", "second"]));
+}

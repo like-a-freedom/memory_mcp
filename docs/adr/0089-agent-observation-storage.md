@@ -77,6 +77,20 @@ This does not fence writes made by extraction itself. The queue is not yet a `re
 enrichment path: atomic source/job enqueue, idempotent extraction, authorization and HTTP worker
 wiring remain open.
 
+Migration 065 extends that queue to represent source-specific enrichment without inventing a
+lifecycle event. The existing episode transaction writes the source, public identity, revision,
+item receipt and a versioned job together; HTTP also commits its outbox event in the same
+transaction. The unique `(episode_id, processing_version)` index prevents duplicate work for
+the same source and version. Legacy lifecycle jobs have no processing version; the pinned engine
+upgrade fixture verifies that multiple old jobs for the same episode survive index creation.
+New jobs are deliberately held in `awaiting_policy`: the current lifecycle extractor is not yet
+safe to run them without reauthorization, idempotent output and unknown-time handling. This is
+an internal intermediate state, not a released enrichment feature. The index build on existing
+data and its recovery still require the offline production-scale migration rehearsal. SurrealDB
+documents [optional fields and unique indexes](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
+and [transaction rollback and concurrent conflicts](https://surrealdb.com/docs/reference/query-language/statements/begin);
+the fixtures validate behavior on the project's pinned engine, not on production data.
+
 Migration 060 adds a native full-text index over episode content using the existing multilingual
 analyzer. The internal search use case takes a trusted tag policy, filters inaccessible and
 unmapped sources before limiting results, resolves public identities through the existing
