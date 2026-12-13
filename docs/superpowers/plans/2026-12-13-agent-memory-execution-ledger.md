@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.1 partial. interrupted_disk_copy_preserves_source_and_refuses_resume passed with a child-only Unix file size limit. Verified copy failure, rejection of partial resume and identical original inspection. Focused CLI Clippy passed.
+
 - 2026-12-14, 15.1 partial. split_inventory_rejects_stray_tenant_on_control_engine originally returned an empty tenant list despite an unregistered namespace in the separate registry store. Both engines now reconcile extra namespaces. Negative test, positive split conversion with repeat and focused HTTP Clippy passed.
 
 - 2026-12-14, 15.1, 15.3–4 partial. remote_surrealkv_restore_reopens_converted_and_original_stores passed with a disposable Docker SurrealDB 4.1.0 server, suspended legacy tenant, missing source mapping and retained outbox offset. Inspected over WebSocket, stopped the server, converted a private copy, then verified converted and original reports on separately restarted servers. Focused HTTP Clippy passed. No live remote mutation or production backup tested.

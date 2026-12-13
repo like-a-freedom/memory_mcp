@@ -606,3 +606,39 @@ fn primary_forward_recovery_preserves_post_open_acknowledgement() {
     assert_eq!(read(new), "private-marker after");
     assert_eq!(read(old), "private-marker before");
 }
+
+#[cfg(unix)]
+#[test]
+#[ignore = "operator process with a child-only file size limit"]
+fn interrupted_disk_copy_preserves_source_and_refuses_resume() {
+    let store = tempfile::tempdir().unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    let before = run(&store, inspect_into(&store, "backup"), true);
+    std::fs::write(store.path().join("manifest.json"), before.to_string()).unwrap();
+
+    // Force EFBIG in the converter without filling the host filesystem.
+    let convert = conversion(&store, "convert");
+    let mut limited = Command::new("/bin/sh");
+    limited
+        .env_clear()
+        .current_dir(store.path())
+        .args([
+            "-c",
+            r#"trap '' XFSZ && ulimit -f 2 && exec "$@""#,
+            "limited",
+        ])
+        .arg(convert.get_program())
+        .args(convert.get_args());
+    capture(&store, limited, false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(diagnostics.contains("offline copy failed"), "{diagnostics}");
+    assert!(store.path().join("copy").is_dir());
+    capture(&store, conversion(&store, "resume"), false);
+    assert_eq!(before, run(&store, inspect_into(&store, "recheck"), true));
+}
