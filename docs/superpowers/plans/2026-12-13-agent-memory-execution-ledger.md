@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.5 partial. The 060 WebSocket drill accepted an unrelated allow_retract policy expansion. verify-grants now compares protected registry records and the entire tenant inventory as well as credentials. The same isolated 4.1.0 scenario and focused HTTP Clippy passed. A combined 061 session reset still needs an explicit rule.
+
 - 2026-12-14, 15.4–5 partial. A ledger containing revisions 1 and 3 passed rehearsal with clock 3. It now fails. Empty legacy and intact withdrawal histories pass. The nonunique_revision_index_blocks_history_verification case demonstrated that a non-unique replacement index was accepted. Readiness now requires the unique revision index and integer clock and revision fields. Focused Clippy passed.
 
 - 2026-12-14, 15.4 partial. Rehearsal accepted a missing source withdrawal revision and an erased source withdrawal with a surviving audit row. Both CLI cases now pass on the intact copy and reject the damaged original during rehearsal. Reverse checks also cover claim withdrawals and now propagate missing-table errors. Focused CLI Clippy passed. Full historical ledger and derived-data reconciliation remain open.

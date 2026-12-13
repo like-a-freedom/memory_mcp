@@ -33,9 +33,13 @@ impl Inventory {
     }
 
     pub(crate) fn digest(&self) -> String {
+        self.digest_including(|_| true)
+    }
+
+    pub(crate) fn digest_including(&self, include: impl Fn(&str) -> bool) -> String {
         let mut hash = Sha256::new();
         hash.update(b"memory-inventory-cbor-v2");
-        for (name, digest) in &self.0 {
+        for (name, digest) in self.tables().filter(|(name, _)| include(name)) {
             hash.update(Sha256::digest(name.as_bytes()));
             hash.update(digest);
         }

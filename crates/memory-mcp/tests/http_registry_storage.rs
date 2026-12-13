@@ -579,6 +579,20 @@ async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withd
     assert!(verify("verify-grants"));
     control
         .query(
+            "CREATE api_key_authority:account SET revision=1, allow_retract=true",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    assert!(!verify("verify-grants"), "unapproved account policy change");
+    control
+        .query("DELETE api_key_authority:account", None, "control")
+        .await
+        .unwrap();
+    assert!(verify("verify-grants"));
+    control
+        .query(
             "UPDATE api_key:legacy SET grants=['memory:read','memory:write','memory:retract']",
             None,
             "control",

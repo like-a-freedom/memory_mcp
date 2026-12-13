@@ -427,9 +427,28 @@ pub(crate) async fn inspect_bindings(
     let binding = hex::encode(Sha256::digest(
         json!([store.namespace(), store.database()]).to_string(),
     ));
+    let registry = control.inventory().await?.without_journal();
+    // Check credentials separately. Never let a permitted key backfill
+    // authorize a policy, tenant, account or membership change.
+    let protected = registry.digest_including(|name| {
+        !matches!(
+            name,
+            "api_key"
+                | "api_key_grant_upgrade"
+                | "migration_ledger"
+                | "memory_v4_maintenance_claim"
+                | "memory_v4_maintenance_provenance"
+        )
+    });
     Ok(CheckedInventory {
         bindings,
-        report: json!({"grant_upgrade":grants,"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.without_journal().digest(),"tenants":tenants}),
+        report: json!({
+            "grant_upgrade": grants,
+            "registry_binding_sha256": binding,
+            "registry_sha256": registry.digest(),
+            "protected_registry_sha256": protected,
+            "tenants": tenants,
+        }),
     })
 }
 
@@ -440,6 +459,8 @@ pub(crate) fn verify_grant_transition(
     let baseline = &before["grant_upgrade"];
     let result = &after["grant_upgrade"];
     if before["registry_binding_sha256"] != after["registry_binding_sha256"]
+        || before["protected_registry_sha256"] != after["protected_registry_sha256"]
+        || before["tenants"] != after["tenants"]
         || baseline["policy"] != result["policy"]
         || result["legacy"] != false
         || baseline["expected_sha256"] != result["current_sha256"]
