@@ -21,7 +21,9 @@ pub fn require_recent_auth(
     max_age: Duration,
 ) -> Result<(), ApiError> {
     let elapsed = Utc::now() - session.auth_time;
-    if elapsed > chrono::Duration::from_std(max_age).unwrap_or(chrono::Duration::seconds(600)) {
+    if elapsed < chrono::Duration::zero()
+        || elapsed > chrono::Duration::from_std(max_age).unwrap_or(chrono::Duration::seconds(600))
+    {
         return Err(ApiError::ReauthRequired);
     }
     Ok(())
@@ -62,5 +64,11 @@ mod tests {
     fn recent_auth_custom_window() {
         let session = make_session(3);
         assert!(require_recent_auth(&session, Duration::from_mins(2)).is_err());
+    }
+
+    #[test]
+    fn future_authentication_does_not_authorize_sensitive_operations() {
+        let session = make_session(-5);
+        assert!(require_recent_auth(&session, DEFAULT_REAUTH_MAX_AGE).is_err());
     }
 }

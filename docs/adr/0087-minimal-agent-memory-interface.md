@@ -160,6 +160,13 @@ Document the credential change before cutover. Clients relying on legacy
 invalidation need a new grant for withdrawal. Existing access to ingestion
 cannot confer the new grant.
 
+The current OIDC session records session creation time as `auth_time`; it does not prove when the
+identity provider last authenticated the user. Therefore the existing recent-auth check is not
+sufficient to authorize withdrawal issuance. Implement and verify the provider-backed proof and
+account policy described in task 12 before enabling that issuance. OpenID Connect specifies
+[`max_age` and the `auth_time` claim](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
+for this purpose. Existing sessions and invitation flows must not bypass the proof.
+
 Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
 before enabling the candidate. A control upgrade can be required even when
 the tenant data format is unchanged.
