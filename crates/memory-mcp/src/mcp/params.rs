@@ -1,8 +1,4 @@
 //! Parameter structures for MCP tool calls.
-//!
-//! All parameter structs use flat, primitive types only (no nested structs)
-//! for OpenAI schema compatibility.
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +6,76 @@ pub(crate) use crate::tools::params::{
     AssembleContextParams, ExplainParams, ExtractParams, IngestParams, InvalidateParams,
     ResolveParams,
 };
+
+use crate::memory::api::{
+    EvidenceWindow, RecallBoundary, RecallDetail, RecallRequest, RecallSelector, WindowAxis,
+};
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecallParams {
+    query: Option<String>,
+    ids: Option<Vec<String>>,
+    cursor: Option<String>,
+    detail: Option<RecallDetail>,
+    snapshot: Option<String>,
+    #[schemars(with = "Option<String>")]
+    valid_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[schemars(with = "Option<String>")]
+    known_at: Option<chrono::DateTime<chrono::Utc>>,
+    window: Option<RecallWindow>,
+}
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct RecallWindow {
+    axis: Option<WindowAxis>,
+    from: Option<String>,
+    before: Option<String>,
+}
+impl RecallParams {
+    pub fn parse(value: serde_json::Value) -> Result<RecallRequest, crate::MemoryError> {
+        let invalid = || {
+            crate::MemoryError::Validation("Use query or ids with optional filters, or cursor alone. A snapshot replaces both cutoffs.".into())
+        };
+        let fields = value.as_object().ok_or_else(invalid)?;
+        if fields.contains_key("cursor") && fields.len() != 1
+            || fields.values().any(serde_json::Value::is_null)
+        {
+            return Err(invalid());
+        }
+        let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
+        let selector = match (p.query, p.ids, p.cursor) {
+            (None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
+            (Some(q), None, None) if !q.trim().is_empty() => RecallSelector::Query(q),
+            (None, Some(ids), None) if !ids.is_empty() => RecallSelector::Ids(ids),
+            _ => return Err(invalid()),
+        };
+        let boundary = match p.snapshot {
+            Some(key) if p.valid_at.is_none() && p.known_at.is_none() => {
+                RecallBoundary::Snapshot(key)
+            }
+            Some(_) => return Err(invalid()),
+            None => RecallBoundary::Times {
+                valid_at: p.valid_at,
+                known_at: p.known_at,
+            },
+        };
+        let query = match &selector {
+            RecallSelector::Query(q) => q.as_str(),
+            RecallSelector::Ids(_) => "",
+        };
+        let window = p
+            .window
+            .map(|w| EvidenceWindow::resolve(w.axis, w.from.as_deref(), w.before.as_deref(), query))
+            .transpose()?;
+        Ok(RecallRequest::Select {
+            selector,
+            boundary,
+            window,
+            detail: p.detail.unwrap_or_default(),
+        })
+    }
+}
 
 /// Parameters for the public `open_app` launcher.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

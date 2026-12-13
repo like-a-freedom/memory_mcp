@@ -175,13 +175,57 @@ pub struct ConflictQuote {
     pub quote: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Deserialize,
+    serde::Serialize,
+    schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum RecallDetail {
     Brief,
     #[default]
     Standard,
     Full,
+}
+
+pub enum RecallRequest {
+    Resume(String),
+    Select {
+        selector: RecallSelector,
+        detail: RecallDetail,
+        boundary: RecallBoundary,
+        window: Option<EvidenceWindow>,
+    },
+}
+
+pub enum RecallSelector {
+    Query(String),
+    Ids(Vec<String>),
+}
+pub enum RecallBoundary {
+    Snapshot(String),
+    Times {
+        valid_at: Option<DateTime<Utc>>,
+        known_at: Option<DateTime<Utc>>,
+    },
+}
+
+impl From<Option<&str>> for RecallBoundary {
+    fn from(snapshot: Option<&str>) -> Self {
+        match snapshot {
+            Some(key) => Self::Snapshot(key.into()),
+            None => Self::Times {
+                valid_at: None,
+                known_at: None,
+            },
+        }
+    }
 }
 
 pub struct ObservationExcerpt<'a> {

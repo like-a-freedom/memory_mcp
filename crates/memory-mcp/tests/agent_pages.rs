@@ -506,3 +506,84 @@ async fn oversized_attribution_cannot_issue_an_empty_continuation() {
         matches!(result,Err(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget"))
     );
 }
+
+#[test]
+fn recall_selector_conflicts_fail_before_lookup() {
+    use memory_mcp::mcp::RecallParams;
+    use serde_json::json;
+    assert!(RecallParams::parse(json!({"query":"x","ids":["src_a"]})).is_err());
+    assert!(RecallParams::parse(json!({"cursor":"t","detail":"brief"})).is_err());
+    assert!(RecallParams::parse(json!({"cursor":"t","window":null})).is_err());
+    assert!(
+        RecallParams::parse(json!({"ids":["a"],"snapshot":"s","known_at":"2020-01-01T00:00:00Z"}))
+            .is_err()
+    );
+    assert!(
+        RecallParams::parse(json!({"query":"x","snapshot":"s","valid_at":"2020-01-01T00:00:00Z"}))
+            .is_err()
+    );
+    assert!(RecallParams::parse(json!({"query":" "})).is_err());
+    assert!(RecallParams::parse(json!({"ids":[]})).is_err());
+    assert!(RecallParams::parse(json!({"query":"x","namespace":"other"})).is_err());
+    assert!(RecallParams::parse(json!({"query":"x","window":{"axis":"event"}})).is_err());
+}
+
+#[tokio::test]
+async fn recall_cursor_preserves_window_while_refinement_changes_it() {
+    use memory_mcp::mcp::{RecallParams, recall_payload};
+    use serde_json::json;
+    let memory = common::TestMemory::new(false).await;
+    let source = remember_observation(&memory.service, &"z".repeat(420), None)
+        .await
+        .expect("store");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let req=RecallParams::parse(json!({"ids":[source.source_id],"detail":"brief","window":{"axis":"recording","from":"2000-01-01"}})).expect("params");
+    let first = pages.recall("local", &tags, req).await.expect("page");
+    let req = RecallParams::parse(json!({"cursor":first.cursor})).expect("cursor");
+    let second = pages.recall("local", &tags, req).await.expect("resume");
+    assert_eq!(second.source_offset, 300);
+    assert_eq!(
+        recall_payload(&second).expect("payload")["window"]["axis"],
+        "recording"
+    );
+    let req=RecallParams::parse(json!({"ids":[source.source_id],"snapshot":first.snapshot,"window":{"axis":"recording","before":"2000-01-01"}})).expect("new window");
+    let refined = pages.recall("local", &tags, req).await.expect("refine");
+    assert_eq!(first.read.snapshot, refined.read.snapshot);
+    assert_eq!(
+        recall_payload(&refined).expect("payload")["items"],
+        json!([{"status":"unavailable"}])
+    );
+}
+
+#[tokio::test]
+async fn current_snapshot_refinement_cannot_restore_a_withdrawn_cached_hit() {
+    use memory_mcp::memory::api::WithdrawalStore;
+    let memory = common::TestMemory::new(false).await;
+    let source = remember_observation(&memory.service, "walrus reference", None)
+        .await
+        .expect("store");
+    let store = EpisodeStoreClient::from(&memory.service);
+    let pages = RecallPages::new(store.clone());
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .search("local", &tags, "walrus", RecallDetail::Brief, None)
+        .await
+        .expect("prime");
+    assert_eq!(first.read.selection.len(), 1);
+    store
+        .withdraw(&source.source_id, "retired", &[])
+        .await
+        .expect("retract");
+    let replay = pages
+        .search(
+            "local",
+            &tags,
+            "walrus",
+            RecallDetail::Brief,
+            Some(&first.snapshot),
+        )
+        .await
+        .expect("refine");
+    assert!(replay.read.selection.is_empty());
+}

@@ -2,8 +2,8 @@
 #[cfg(feature = "streamable-http")]
 mod shared;
 use super::api::{
-    PolicyTagVisibility, RecallDetail, RecalledObservation, SourceLimitation, SourceRead,
-    SubjectMatch,
+    EvidenceWindow, PolicyTagVisibility, RecallBoundary, RecallDetail, RecallRequest,
+    RecallSelector, RecalledObservation, SourceLimitation, SourceRead, SubjectMatch,
 };
 use super::episode_store::EpisodeStoreClient;
 use crate::error::MemoryError;
@@ -81,6 +81,7 @@ impl SourcePage {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Cursor {
+    window: Option<EvidenceWindow>,
     query: Option<String>,
     selection_truncated: bool,
     snapshot: String,
@@ -222,38 +223,97 @@ impl RecallPages {
         detail: RecallDetail,
         snapshot: Option<&str>,
     ) -> Result<SourcePage, MemoryError> {
-        validate_selection(owner, &[])?;
-        if query.len() > 4096 {
-            return Err(MemoryError::Validation("query too long".into()));
-        }
-        let view = match snapshot {
-            Some(key) => self.pinned(owner, key).await?,
-            None => self.store.observation_snapshot(Default::default()).await?,
+        self.recall(
+            owner,
+            access,
+            RecallRequest::Select {
+                selector: RecallSelector::Query(query.into()),
+                detail,
+                boundary: snapshot.into(),
+                window: None,
+            },
+        )
+        .await
+    }
+
+    pub async fn recall(
+        &self,
+        owner: &str,
+        access: &PolicyTagVisibility,
+        request: RecallRequest,
+    ) -> Result<SourcePage, MemoryError> {
+        let (selector, detail, boundary, window) = match request {
+            RecallRequest::Resume(token) => return self.resume(owner, access, &token).await,
+            RecallRequest::Select {
+                selector,
+                detail,
+                boundary,
+                window,
+            } => (selector, detail, boundary, window),
         };
-        let found = view.search_sources(access, query, 64).await?;
-        let token = match snapshot {
-            Some(key) => key.to_owned(),
+        match &selector {
+            RecallSelector::Ids(ids) => validate_selection(owner, ids)?,
+            RecallSelector::Query(query) => {
+                validate_selection(owner, &[])?;
+                if query.trim().is_empty() || query.len() > 4096 {
+                    return Err(MemoryError::Validation("invalid recall query".into()));
+                }
+            }
+        }
+        let (view, key) = match boundary {
+            RecallBoundary::Snapshot(key) => (self.pinned(owner, &key).await?, Some(key)),
+            RecallBoundary::Times { valid_at, known_at } => (
+                self.store
+                    .observation_snapshot(crate::models::TemporalContextQuery {
+                        valid_at,
+                        known_at,
+                        known_revision: None,
+                    })
+                    .await?,
+                None,
+            ),
+        };
+        let view = view.using_window(window);
+        let (read, ids, search) = match selector {
+            RecallSelector::Ids(ids) => (view.read_sources(access, &ids).await?, ids, None),
+            RecallSelector::Query(query) => {
+                let found = view.search_sources(access, &query, 64).await?;
+                let ids = found
+                    .selection
+                    .items
+                    .iter()
+                    .map(|item| item.source_id.clone())
+                    .collect();
+                let read = SourceRead {
+                    selection: found.selection.items.into_iter().map(Some).collect(),
+                    conflicts: found.conflicts,
+                    snapshot: found.snapshot,
+                    effective_window: found.effective_window,
+                    limitations: found.limitations,
+                };
+                (read, ids, Some((query, found.selection.subject)))
+            }
+        };
+        let snapshot = match key {
+            Some(key) => key,
             None => {
-                self.save(owner, Handle::Snapshot(found.snapshot.clone()))
+                self.save(owner, Handle::Snapshot(read.snapshot.clone()))
                     .await?
             }
         };
-        let subject = found.selection.subject;
-        let ids = found
-            .selection
-            .items
-            .iter()
-            .map(|item| item.source_id.clone())
-            .collect::<Vec<_>>();
-        let read = SourceRead {
-            selection: found.selection.items.into_iter().map(Some).collect(),
-            conflicts: found.conflicts,
-            snapshot: found.snapshot,
-            effective_window: found.effective_window,
-            limitations: found.limitations,
+        let (query, subject) = search.unzip();
+        let cursor = Cursor {
+            query,
+            window,
+            selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
+            snapshot,
+            detail,
+            ids,
+            digest: membership(&read, subject.as_ref())?,
+            index: 0,
+            offset: 0,
         };
-        self.first(owner, read, token, &ids, detail, Some((query, subject)))
-            .await
+        self.page(owner, read, cursor, subject).await
     }
 
     pub async fn addressed(
@@ -263,13 +323,17 @@ impl RecallPages {
         ids: &[String],
         detail: RecallDetail,
     ) -> Result<SourcePage, MemoryError> {
-        validate_selection(owner, ids)?;
-        let view = self.store.observation_snapshot(Default::default()).await?;
-        let read = view.read_sources(access, ids).await?;
-        let snapshot = self
-            .save(owner, Handle::Snapshot(read.snapshot.clone()))
-            .await?;
-        self.first(owner, read, snapshot, ids, detail, None).await
+        self.recall(
+            owner,
+            access,
+            RecallRequest::Select {
+                selector: RecallSelector::Ids(ids.to_vec()),
+                detail,
+                boundary: None.into(),
+                window: None,
+            },
+        )
+        .await
     }
 
     async fn pinned(
@@ -291,37 +355,17 @@ impl RecallPages {
         ids: &[String],
         detail: RecallDetail,
     ) -> Result<SourcePage, MemoryError> {
-        validate_selection(owner, ids)?;
-        let read = self
-            .pinned(owner, snapshot)
-            .await?
-            .read_sources(access, ids)
-            .await?;
-        self.first(owner, read, snapshot.into(), ids, detail, None)
-            .await
-    }
-
-    async fn first(
-        &self,
-        owner: &str,
-        read: Addressed,
-        snapshot: String,
-        ids: &[String],
-        detail: RecallDetail,
-        search: Option<(&str, SubjectMatch)>,
-    ) -> Result<SourcePage, MemoryError> {
-        let (query, subject) = search.unzip();
-        let cursor = Cursor {
-            query: query.map(str::to_owned),
-            selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
-            snapshot,
-            detail,
-            ids: ids.to_vec(),
-            digest: membership(&read, subject.as_ref())?,
-            index: 0,
-            offset: 0,
-        };
-        self.page(owner, read, cursor, subject).await
+        self.recall(
+            owner,
+            access,
+            RecallRequest::Select {
+                selector: RecallSelector::Ids(ids.to_vec()),
+                detail,
+                boundary: Some(snapshot).into(),
+                window: None,
+            },
+        )
+        .await
     }
 
     pub async fn resume(
@@ -336,7 +380,8 @@ impl RecallPages {
         let view = self
             .pinned(owner, &cursor.snapshot)
             .await
-            .map_err(|_| invalid_cursor())?;
+            .map_err(|_| invalid_cursor())?
+            .using_window(cursor.window);
         // Rehydrate the pinned order by reference, never by a changing search score.
         let mut read = view.read_sources(access, &cursor.ids).await?;
         let subject = if let Some(query) = cursor.query.as_deref() {

@@ -1,4 +1,6 @@
 //! Context cache management.
+//! RecallPages deliberately bypasses assembled-context entries. A pinned
+//! knowledge boundary never pins current authorization or withdrawal status.
 
 use std::sync::Arc;
 

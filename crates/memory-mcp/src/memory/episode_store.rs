@@ -325,6 +325,11 @@ impl ObservationSnapshot<'_> {
         Ok(self)
     }
 
+    pub(super) fn using_window(mut self, window: Option<EvidenceWindow>) -> Self {
+        self.window = window;
+        self
+    }
+
     pub fn window(&self) -> Option<EvidenceWindow> {
         self.window
     }

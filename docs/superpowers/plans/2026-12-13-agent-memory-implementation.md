@@ -466,7 +466,7 @@ authorization must be implemented before it is exposed.
   when deterministic reconstruction from pinned versions cannot meet the contract. For stdio use
   bounded process-local state. Exercise cross-replica continuation and expiry. No materialized raw
   source in tokens.
-- [ ] Exercise S/memory/context_cache.rs and S/mcp/response.rs for stale reads, final serialized
+- [x] Exercise S/memory/context_cache.rs and S/mcp/response.rs for stale reads, final serialized
   limits, omissions and continuation. A current handle cannot become historical authorization. Pin
   immutable source versions and evidence membership for paging. Stable offsets must refer to the
   same permitted text. Test conflicting selector combinations, snapshot refinement versus
