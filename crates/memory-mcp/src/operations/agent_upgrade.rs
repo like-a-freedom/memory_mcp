@@ -374,14 +374,13 @@ pub(crate) async fn upgrade_copy(
             "repeated migration changed the inventory".into(),
         ));
     }
-    let after = if journal {
-        bound
-            .transaction_query("REMOVE TABLE agent_upgrade_journal", None)
-            .await?;
-        db.inventory().await?
+    let finalize = if journal {
+        "DELETE recall_handle; REMOVE TABLE agent_upgrade_journal;"
     } else {
-        after
+        "DELETE recall_handle;"
     };
+    bound.transaction_query(finalize, None).await?;
+    let after = after.finalized();
     drop(bound);
     db.shutdown().await?;
     drop(db);

@@ -168,3 +168,21 @@ and checks the reopened inventory. Require a successful exit before using its
 report. Verify the destination with `--manifest /drill/converted.json`.
 These commands cover one embedded binding. They do not switch live services
 or reconcile a remote tenant fleet.
+
+### Embedded recovery boundary
+
+Both rehearsal and conversion clear ephemeral recall handles on the isolated
+copy after reconciliation. Reopening must match the expected inventory
+minus those handles and the temporary journal. Keep receipt and quota state.
+Clients should restart expired reads and retry uncertain writes with the
+original idempotency key and unchanged input.
+
+* Before reopening, quarantine a failed target. Verify the untouched original
+  against its protected inspection and backup. Restore its original binding
+  and compatible binary while writers remain fenced.
+* After the first acknowledged write, fence again. Preserve the current
+  store and create a fresh inspection and verified isolated recovery copy
+  from that stopped store. Validate pre-switch and newly acknowledged IDs
+  under their original policies. An old backup cannot prove this. If the
+  current store is unreadable or any receipt is missing, keep ingress closed
+  until another recovery source covers the gap.

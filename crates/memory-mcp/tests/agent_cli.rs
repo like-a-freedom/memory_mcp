@@ -545,3 +545,64 @@ async fn unfinished_conversion_blocks_ordinary_writers() {
     let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
     assert!(diagnostics.contains("offline conversion"), "{diagnostics}");
 }
+
+#[test]
+#[ignore = "candidate build and operator process"]
+fn converted_primary_keeps_retry_identity_and_retires_old_cursors() {
+    let store = tempfile::tempdir().unwrap();
+    let request = json!({"items":[{"content":"private-marker Atlas production database ".repeat(120)}],"idempotency_key":"maintenance-retry"});
+    let receipt = invoke(&store, "remember", request.clone(), false, true);
+    let id = receipt["results"][0]["id"].as_str().unwrap();
+    let page = invoke(&store, "recall", json!({"ids":[id]}), false, true);
+    let cursor = page["cursor"].as_str().unwrap();
+    let inspection = run(&store, offline_copy(&store, "inspect", "backup"), true);
+    std::fs::write(store.path().join("manifest.json"), inspection.to_string()).unwrap();
+    let report = run(&store, conversion(&store, "convert"), true);
+    std::fs::write(store.path().join("manifest.json"), report.to_string()).unwrap();
+    assert_eq!(run(&store, verification(&store), true), report);
+    std::fs::rename(store.path().join("db"), store.path().join("original")).unwrap();
+    std::fs::rename(store.path().join("copy"), store.path().join("db")).unwrap();
+    let retry = invoke(&store, "remember", request, false, true);
+    assert_eq!(retry["results"][0]["id"], id);
+    let denied = invoke(&store, "recall", json!({"cursor":cursor}), false, false);
+    assert_eq!(denied["code"], "cursor_invalidated");
+}
+
+#[test]
+#[ignore = "candidate build and operator process"]
+fn primary_forward_recovery_preserves_post_open_acknowledgement() {
+    let store = tempfile::tempdir().unwrap();
+    let path = |name: &str| store.path().join(name);
+    let save = |content: &str| {
+        invoke(
+            &store,
+            "remember",
+            json!({"items":[{"content":content}]}),
+            false,
+            true,
+        )["results"][0]["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let old = save("private-marker before");
+    let baseline = run(&store, offline_copy(&store, "inspect", "backup"), true);
+    std::fs::write(path("manifest.json"), baseline.to_string()).unwrap();
+    let converted = run(&store, conversion(&store, "convert"), true);
+    std::fs::write(path("manifest.json"), converted.to_string()).unwrap();
+    assert_eq!(run(&store, verification(&store), true), converted);
+    std::fs::rename(path("db"), path("original")).unwrap();
+    std::fs::rename(path("copy"), path("db")).unwrap();
+    let new = save("private-marker after");
+    let recovery = run(&store, inspection(&store), true);
+    assert_ne!(recovery["inventory_sha256"], converted["inventory_sha256"]);
+    std::fs::write(path("manifest.json"), recovery.to_string()).unwrap();
+    assert_eq!(run(&store, verification(&store), true), recovery);
+    std::fs::rename(path("db"), path("quarantined")).unwrap();
+    std::fs::rename(path("copy"), path("db")).unwrap();
+    let read = |id: String| {
+        invoke(&store, "recall", json!({"ids":[id]}), false, true)["items"][0]["content"].clone()
+    };
+    assert_eq!(read(new), "private-marker after");
+    assert_eq!(read(old), "private-marker before");
+}

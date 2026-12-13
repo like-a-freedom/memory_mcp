@@ -17,6 +17,15 @@ fn incomplete() -> MemoryError {
 pub(crate) struct Inventory(std::collections::BTreeMap<String, [u8; 32]>);
 
 impl Inventory {
+    /// Only converter bookkeeping and ephemeral client handles can change
+    /// after reconciliation. Quota counters, receipts and jobs stay pinned.
+    pub(crate) fn finalized(mut self) -> Self {
+        self.0.remove("agent_upgrade_journal");
+        self.0
+            .insert("recall_handle".into(), Sha256::digest([]).into());
+        self
+    }
+
     pub(crate) fn digest(&self) -> String {
         let mut hash = Sha256::new();
         hash.update(b"memory-inventory-cbor-v2");
