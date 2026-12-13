@@ -43,3 +43,32 @@ async fn current_catalog_reopens_without_rewriting_history() {
     db.apply_migrations_impl("main").await.unwrap();
     assert_eq!(db.query(ledger, None, "main").await.unwrap(), before);
 }
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[tokio::test]
+async fn unknown_registry_version_does_not_backfill_a_missing_predecessor() {
+    use memory_mcp::http::registry::SurrealRegistryStore;
+    use std::sync::Arc;
+    use surrealdb::{Surreal, engine::local::Mem};
+    let db = Arc::new(Surreal::new::<Mem>(()).await.unwrap());
+    let store = SurrealRegistryStore::from_local_db(db.clone(), "control", "registry")
+        .await
+        .unwrap();
+    store.apply_migrations().await.unwrap();
+    db.query(
+        "DELETE migration_ledger WHERE file_name = '063_api_key_withdrawal_policy.surql';
+        CREATE migration_ledger:future SET file_name = 'private-marker.surql',
+        status='completed', started_at=time::now(), completed_at=time::now(), checksum='future';",
+    )
+    .await
+    .unwrap()
+    .check()
+    .unwrap();
+    let error = store
+        .apply_migrations()
+        .await
+        .expect_err("unknown control version");
+    assert!(!error.to_string().contains("private-marker"));
+    let files: Vec<String> = db.query("SELECT VALUE file_name FROM migration_ledger WHERE file_name = '063_api_key_withdrawal_policy.surql'").await.unwrap().take(0).unwrap();
+    assert!(files.is_empty());
+}

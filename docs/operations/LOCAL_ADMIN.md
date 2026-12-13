@@ -1602,22 +1602,19 @@ registry when nothing else holds it. It creates and then recovers an
 administrator across two separate processes. The failure mode of running the
 CLI while the server holds the same path was not exercised.
 
-**Migration asset path.** The registry migration SQL is read at runtime from
-`CARGO_MANIFEST_DIR/migrations`, i.e. the absolute build-time path
-`<build-root>/crates/memory-mcp/migrations`. Any image or deployment that ships
-the binary must keep every file in the registry catalog there — currently
-`001_registry`, `045_deletion_and_usage_hardening`, `046_registry_correctness`,
-`047_local_admin_auth`, `048_browser_auth_policy_methods`,
-`049_identity_change_audit`, `050_browser_auth_method_removal`,
-`051_local_admin_table_permissions`, `052_account_display_name` (the catalog is
-`REGISTRY_MIGRATIONS` in `src/http/registry/migrations.rs`) — the current
-`Dockerfile` does this with a `COPY` from the builder stage.
+**Migration assets.** The binary embeds the ordered registry SQL from
+`src/http/registry/migrations.rs`. Deploy the exact qualified artifact.
+The registry checks stored migration identities and checksums before applying
+DDL. Unknown versions require offline inspection. Never edit the ledger to
+force a downgrade.
 
 ## 11. Rollback
 
-The plan's rollback posture is: disable local browser control before running an
-older binary, and retain the additive records and data-plane keys. Verified
-against the code:
+The following table concerns the original local-admin change. For an agent
+memory upgrade, follow the [offline recovery procedure](../superpowers/plans/2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance).
+Stop all replicas. Before reopening, restore the compatible original store and
+binary together. After a new acknowledged write, preserve the current store
+and recover forward. An older binary may reject a newer ledger.
 
 | Question | Answer |
 |---|---|
@@ -1629,11 +1626,8 @@ and the mutation guard; `join_local_policy` was the earlier name and is gone). T
 | What happens to a locally created Account/Tenant? | The `account` and `tenant` rows are ordinary rows in existing tables and remain. With the local surface unmounted they have no browser administrator; they are not adopted by any other workflow. |
 | Can an old binary serve local administrators? | No. There is no local admin route or credential in a pre-047 binary; administrators created locally have no OIDC identity, so they cannot authenticate against the OIDC control plane. |
 
-Practical rollback sequence: stop all replicas → deploy the previous binary and
-its matching configuration together. A rollback is not a current-version data-plane
-switch: the old artifact may still support one. Re-enabling local mode afterwards
-requires the identical session/CSRF keys; administrators are retained unless you
-deliberately recover or rotate them.
+Re-enabling local mode requires the identical session and CSRF keys.
+Administrators are retained unless deliberately recovered or rotated.
 
 ## 12. Explicit non-goals
 

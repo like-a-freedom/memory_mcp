@@ -13,10 +13,10 @@
 
 use std::sync::Arc;
 
+use crate::storage::migrations::migration_checksum;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use surrealdb::Surreal;
 use surrealdb::engine::local::Db;
 use surrealdb::engine::remote::ws::{Client, Ws, Wss};
@@ -460,12 +460,6 @@ fn classify_identity_change_error(context: &str, error: MemoryError) -> MemoryEr
         return MemoryError::Conflict("replace requires exactly one existing identity".into());
     }
     map_storage_error(context, error)
-}
-
-fn migration_checksum(sql: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(sql.as_bytes());
-    hex::encode(hasher.finalize())
 }
 
 /// SurrealQL `SET` assignment plus query variables for writing a
@@ -1001,12 +995,77 @@ impl SurrealRegistryStore {
         .await
     }
 
+    async fn registry_tables(&self) -> Result<serde_json::Map<String, Value>, MemoryError> {
+        let rows = self
+            .handle()
+            .query_json("INFO FOR DB;", None)
+            .await
+            .map_err(|error| map_storage_error("inspect registry database", error))?;
+        let mut info = rows.into_iter().next().ok_or_else(|| {
+            MemoryError::Storage("SurrealDB database information returned no result".into())
+        })?;
+        let tables = info
+            .get_mut("tables")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| {
+                MemoryError::Storage(
+                    "SurrealDB database information did not include a table catalog".into(),
+                )
+            })?;
+        Ok(std::mem::take(tables))
+    }
+
+    async fn inspect_registry_catalog(&self) -> Result<(), MemoryError> {
+        if !self
+            .registry_tables()
+            .await?
+            .contains_key("migration_ledger")
+        {
+            return Ok(());
+        }
+        let scripts = super::migrations::REGISTRY_MIGRATIONS;
+        let rows = self.handle().query_json(
+            "SELECT record::id(id) AS slug, file_name, status, checksum FROM migration_ledger LIMIT $cap",
+            Some(json!({"cap":scripts.len()+1})),
+        ).await.map_err(|error| map_storage_error("inspect registry migration ledger",error))?;
+        let unsupported = || {
+            MemoryError::Unavailable(
+                "unsupported registry migration ledger; inspect the registry offline".into(),
+            )
+        };
+        if rows.len() > scripts.len() {
+            return Err(unsupported());
+        }
+        for row in rows {
+            let script = scripts
+                .iter()
+                .find(|script| row["file_name"] == script.file_name)
+                .ok_or_else(unsupported)?;
+            if row["slug"] != migration_ledger_id(script.file_name)
+                || !matches!(
+                    row["status"].as_str(),
+                    Some("completed" | "applying" | "failed")
+                )
+            {
+                return Err(unsupported());
+            }
+            if row["checksum"] != migration_checksum(script.sql) {
+                return Err(MemoryError::ConfigInvalid(format!(
+                    "registry migration {} checksum differs from its durable ledger",
+                    script.file_name
+                )));
+            }
+        }
+        Ok(())
+    }
+
     async fn preflight_v4_catalog_with_intent(
         &self,
         allow_remote_v4_index_rebuild: bool,
         intent: V4CatalogIntent,
         recovery: RecoveryAuthorization,
     ) -> Result<ServerCompatibility, MemoryError> {
+        self.inspect_registry_catalog().await?;
         preflight_v4_catalog_with_recovery(
             self,
             DatabaseRole::Registry,
@@ -1113,6 +1172,7 @@ impl SurrealRegistryStore {
         recovery: RecoveryAuthorization,
         intent: V4CatalogIntent,
     ) -> Result<Vec<String>, MemoryError> {
+        self.inspect_registry_catalog().await?;
         let mut verified = Vec::new();
         run_v4_catalog_maintenance_with_intent(
             self,
@@ -1157,19 +1217,10 @@ impl SurrealRegistryStore {
             .map_err(|err| map_storage_error("bootstrap registry migration ledger", err))?;
 
         let mut verified = Vec::new();
-        'catalog: for name in super::migrations::REGISTRY_MIGRATIONS {
-            let file_name = format!("{name}.surql");
-            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("migrations")
-                .join(&file_name);
-            let sql = std::fs::read_to_string(&path).map_err(|err| {
-                MemoryError::Storage(format!(
-                    "failed to read migration {}: {err}",
-                    path.display()
-                ))
-            })?;
-            let checksum = migration_checksum(&sql);
-            let record_id = migration_ledger_id(&file_name);
+        'catalog: for script in super::migrations::REGISTRY_MIGRATIONS {
+            let file_name = script.file_name;
+            let checksum = migration_checksum(script.sql);
+            let record_id = migration_ledger_id(file_name);
             let owner = format!("pid:{}:{}", std::process::id(), uuid::Uuid::new_v4());
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
 
@@ -1192,7 +1243,7 @@ impl SurrealRegistryStore {
                     }
                     match row.get("status").and_then(Value::as_str) {
                         Some("completed") => {
-                            verified.push(file_name.clone());
+                            verified.push(file_name.to_owned());
                             // Already applied by an earlier connect: skip both the
                             // DDL and the fenced completion update. This replica
                             // does not own the row, so re-running the completion
@@ -1264,11 +1315,11 @@ impl SurrealRegistryStore {
             }
 
             let execution = async {
-                if *name == "060_api_key_grants" {
+                if file_name == "060_api_key_grants.surql" {
                     self.verify_grant_backfill_basis().await?;
                 }
                 self.handle()
-                    .query_json(&sql, None)
+                    .query_json(script.sql, None)
                     .await
                     .map_err(|error| map_storage_error("apply registry migration", error))
             }
@@ -1307,7 +1358,7 @@ impl SurrealRegistryStore {
                     "registry migration {file_name} lease was lost before completion"
                 )));
             }
-            verified.push(file_name);
+            verified.push(file_name.to_owned());
         }
         self.verify_registry_schema().await?;
         Ok(verified)
@@ -1605,23 +1656,7 @@ impl V4MaintenancePort for SurrealRegistryStore {
     }
 
     async fn database_is_empty(&self) -> Result<bool, MemoryError> {
-        let rows = self
-            .handle()
-            .query_json("INFO FOR DB;", None)
-            .await
-            .map_err(|error| map_storage_error("inspect registry database", error))?;
-        let info = rows.into_iter().next().ok_or_else(|| {
-            MemoryError::Storage("SurrealDB database information returned no result".into())
-        })?;
-        let tables = info
-            .get("tables")
-            .and_then(Value::as_object)
-            .ok_or_else(|| {
-                MemoryError::Storage(
-                    "SurrealDB database information did not include a table catalog".into(),
-                )
-            })?;
-        Ok(tables.is_empty())
+        Ok(self.registry_tables().await?.is_empty())
     }
 
     async fn read_provenance(&self) -> Result<Option<DatabaseProvenance>, MemoryError> {

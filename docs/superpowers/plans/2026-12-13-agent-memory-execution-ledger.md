@@ -26,12 +26,19 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
-| 15 | 15.1–2 partial | Read-only memory ledger checks in primary and tenant admission. Registry checks, offline conversion and recovery proof remain open. |
+| 15 | 15.1–2 partial | Read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Offline conversion and recovery proof remain open. |
 | 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 15.1–2 partial. The registry applied a missing predecessor
+  alongside a future migration. The same fixture now refuses before backfill.
+  A separate interrupted upgrade still recovered without expanding grants.
+  The registry uses the compiled SQL bytes for execution and preflight,
+  removing the runtime dependency on the build checkout and Docker copy.
+  No SQL files changed. Targeted Clippy passed. Image build not exercised.
 
 - 2026-12-14, 15.1–2 partial. The unknown-version fixture changed
   the catalog before failing. A bounded read-only ledger check now rejects

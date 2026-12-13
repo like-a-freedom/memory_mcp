@@ -4,13 +4,21 @@
 //! bound SurrealDB connection as the registry. This module owns only the
 //! append-only catalog.
 
-/// Path to the registry migration directory.
-pub const REGISTRY_MIGRATION_DIR: &str = "crates/memory-mcp/migrations";
+use crate::storage::migrations::MigrationScript;
 
-/// Catalog of migration file basenames for the control namespace. Tenant-only
-/// schemas (App Sessions, Tasks, outbox, and task artifacts) are applied by the
-/// tenant migration runner and must not be installed in the registry.
-pub const REGISTRY_MIGRATIONS: &[&str] = &[
+// Deployment must not depend on the build host's source checkout.
+macro_rules! registry_catalog {
+    ($($name:literal),+ $(,)?) => {
+        pub(super) const REGISTRY_MIGRATIONS: &[MigrationScript] = &[
+            $(MigrationScript {
+                file_name: concat!($name, ".surql"),
+                sql: include_str!(concat!("../../../migrations/", $name, ".surql")),
+            }),+
+        ];
+    };
+}
+
+registry_catalog!(
     "001_registry",
     "045_deletion_and_usage_hardening",
     "046_registry_correctness",
@@ -24,61 +32,4 @@ pub const REGISTRY_MIGRATIONS: &[&str] = &[
     "061_oidc_auth_time_upgrade",
     "062_api_key_authority",
     "063_api_key_withdrawal_policy",
-];
-
-/// Migration ids the registry needs. The actual SQL is in the
-/// migration directory referenced by `REGISTRY_MIGRATION_DIR`.
-#[allow(dead_code)]
-fn list_migrations() -> Vec<String> {
-    REGISTRY_MIGRATIONS.iter().map(|s| s.to_string()).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn migration_dir_is_defined() {
-        assert!(REGISTRY_MIGRATION_DIR.ends_with("migrations"));
-    }
-
-    #[test]
-    fn list_migrations_contains_required_files() {
-        let m = list_migrations();
-        assert!(m.contains(&"001_registry".to_string()));
-        assert!(!m.contains(&"044_task_artifacts".to_string()));
-        assert!(m.contains(&"045_deletion_and_usage_hardening".to_string()));
-        assert!(m.contains(&"046_registry_correctness".to_string()));
-        assert!(m.contains(&"047_local_admin_auth".to_string()));
-        assert!(m.contains(&"048_browser_auth_policy_methods".to_string()));
-        assert!(m.contains(&"049_identity_change_audit".to_string()));
-        assert!(m.contains(&"050_browser_auth_method_removal".to_string()));
-        assert!(m.contains(&"051_local_admin_table_permissions".to_string()));
-        assert!(m.contains(&"052_account_display_name".to_string()));
-    }
-
-    #[test]
-    fn list_migrations_is_sorted_and_unique() {
-        let m = list_migrations();
-        let mut sorted = m.clone();
-        sorted.sort();
-        sorted.dedup();
-        assert_eq!(m, sorted);
-    }
-
-    #[tokio::test]
-    async fn registry_migration_files_exist_on_disk() {
-        // Resolve relative to the crate manifest so the test is
-        // independent of the cwd used when running `cargo test`.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
-        assert!(dir.is_dir(), "registry migration dir missing: {dir:?}");
-        for name in REGISTRY_MIGRATIONS {
-            let path = dir.join(format!("{name}.surql"));
-            assert!(
-                path.is_file(),
-                "registry migration file missing: {}",
-                path.display()
-            );
-        }
-    }
-}
+);

@@ -167,13 +167,6 @@ WORKDIR /app
 COPY --from=builder /out/memory_mcp /usr/local/bin/memory_mcp
 COPY --from=builder /out/memory_mcp_http /usr/local/bin/memory_mcp_http
 COPY --from=builder /out/runtime/ /usr/local/lib/
-# Registry migrations currently resolve from the compile-time
-# `CARGO_MANIFEST_DIR`; keep those SQL assets at that path in the runtime
-# image without shipping the source tree or toolchain. `--chmod` normalizes
-# permissions because the runtime user is `nonroot` while some migration files
-# are not world-readable in the working tree (e.g. a newly added file created
-# with a 002 umask lands as 0660 and would fail startup with `Permission denied`).
-COPY --chmod=0755 --from=builder /src/crates/memory-mcp/migrations/ /src/crates/memory-mcp/migrations/
 
 ENV HOME=/tmp \
     XDG_DATA_HOME=/tmp/memory-mcp \
