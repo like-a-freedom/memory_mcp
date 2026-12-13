@@ -54,10 +54,10 @@ server-assigned request identity; it does not store observation content in the r
 It is not yet connected to `remember`. Authorization, complete per-item processing, worker fencing
 and recovery are still required before it can establish retry safety.
 
-Migration 062 adds a unique receipt position per reserved request. The initial local transaction
-commits the source, public identity, revision and receipt together; a replay resolves the receipt
-to the existing source. This is still an internal partial path: HTTP outbox publication, enrichment
-work, reference validation, rejected-item receipts and authorization are not connected.
+Migration 062 adds a unique receipt position per reserved request. The item transaction commits the source, public identity, revision and receipt together; HTTP
+adds its outbox event to that same transaction. A replay resolves the receipt to the existing
+source without another event. This is still an internal partial path: enrichment work, reference
+validation, rejected-item receipts and authorization are not connected.
 
 Migration 060 adds a native full-text index over episode content using the existing multilingual
 analyzer. The internal search use case takes a trusted tag policy, filters inaccessible and

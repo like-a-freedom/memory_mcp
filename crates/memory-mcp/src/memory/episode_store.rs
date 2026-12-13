@@ -301,8 +301,8 @@ impl EpisodeStoreClient {
     }
 
     /// Internal stdio-style item commit. Callers must reserve and authorize the
-    /// request first. HTTP outbox, reference validation and enrichment are not
-    /// part of this initial slice; it must not be exposed as `remember` yet.
+    /// request first. Reference validation and enrichment are not part of this
+    /// slice; it must not be exposed as `remember` yet.
     pub async fn create_agent_observation_with_receipt(
         &self,
         request_id: &str,
@@ -311,12 +311,49 @@ impl EpisodeStoreClient {
         public_id: &str,
         content: Value,
     ) -> Result<String, MemoryError> {
+        self.commit_agent_observation_with_receipt(
+            request_id, item_index, record_id, public_id, content, None,
+        )
+        .await
+    }
+
+    /// HTTP variant: commit the receipt and outbox event with the source.
+    #[cfg(feature = "streamable-http")]
+    pub async fn create_agent_observation_with_receipt_and_event(
+        &self,
+        request_id: &str,
+        item_index: usize,
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+        resource_id: &str,
+    ) -> Result<String, MemoryError> {
+        self.commit_agent_observation_with_receipt(
+            request_id,
+            item_index,
+            record_id,
+            public_id,
+            content,
+            Some(resource_id),
+        )
+        .await
+    }
+
+    async fn commit_agent_observation_with_receipt(
+        &self,
+        request_id: &str,
+        item_index: usize,
+        record_id: &str,
+        public_id: &str,
+        content: Value,
+        resource_id: Option<&str>,
+    ) -> Result<String, MemoryError> {
         let index = i64::try_from(item_index)
             .map_err(|_| MemoryError::Validation("item index is too large".into()))?;
         if let Some(source_id) = self.read_agent_item_receipt(request_id, index).await? {
             return Ok(source_id);
         }
-        let (source_sql, mut variables, _) =
+        let (source_sql, mut variables, revision) =
             Self::prepare_agent_observation(record_id, public_id, content)?;
         let bindings = variables.as_object_mut().ok_or_else(|| {
             MemoryError::Storage("episode mutation bindings must be an object".into())
@@ -331,8 +368,34 @@ impl EpisodeStoreClient {
              {source_sql}; \
              CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id"
         );
-        let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
-        let write = self.db.transaction_query(&script, Some(variables)).await;
+        #[cfg(feature = "streamable-http")]
+        let write = if let Some(resource_id) = resource_id {
+            let mutation =
+                crate::platform::persistence::outbox::TenantMutation::new(mutation, variables)?;
+            crate::platform::persistence::outbox::commit_revisioned_tenant_mutation_with_event(
+                &self.db,
+                mutation,
+                crate::platform::persistence::outbox::TenantChangeEvent {
+                    sequence: 0,
+                    resource_id: resource_id.to_owned(),
+                    revision: 1,
+                    change_kind: "episode_created".into(),
+                    created_at: chrono::Utc::now(),
+                },
+                revision,
+                &self.db.fault_injector,
+            )
+            .await
+        } else {
+            let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
+            self.db.transaction_query(&script, Some(variables)).await
+        };
+        #[cfg(not(feature = "streamable-http"))]
+        let write = {
+            let _ = (resource_id, revision);
+            let script = crate::knowledge::revisions::revision_transaction_script(&mutation, "");
+            self.db.transaction_query(&script, Some(variables)).await
+        };
         match self.read_agent_item_receipt(request_id, index).await? {
             Some(source_id) => Ok(source_id),
             None => match write {

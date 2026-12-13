@@ -474,6 +474,78 @@ async fn item_cannot_commit_without_a_reserved_request() {
     assert_eq!(revisions, json!([]));
 }
 
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_item_replay_emits_one_event_with_one_receipt() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember(
+            "owner",
+            "retry",
+            &json!({"items": [{"content":"original"}]}),
+        )
+        .await
+        .expect("reserve");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let content = |episode: &str| {
+        json!({"episode_id": episode, "source_type":"observation", "source_id":episode,
+        "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})
+    };
+    let first = store
+        .create_agent_observation_with_receipt_and_event(
+            &request,
+            0,
+            "episode:first",
+            "src_first",
+            content("episode:first"),
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("commit");
+    let replay = store
+        .create_agent_observation_with_receipt_and_event(
+            &request,
+            0,
+            "episode:second",
+            "src_second",
+            content("episode:second"),
+            "ui://memory/apps/ingestion_review",
+        )
+        .await
+        .expect("replay");
+    assert_eq!(first, replay);
+    let events = db
+        .query(
+            "SELECT VALUE change_kind FROM tenant_change_event",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read events");
+    let revisions = db
+        .query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revisions");
+    assert_eq!(events, json!(["episode_created"]));
+    assert_eq!(revisions, json!([1]));
+}
+
 #[tokio::test]
 async fn concurrent_item_attempts_commit_one_source_and_receipt() {
     let root = surrealdb::Surreal::new::<surrealdb::engine::local::Mem>(())
@@ -548,4 +620,55 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
         .expect("read receipts");
     assert_eq!(revisions, json!([1]));
     assert_eq!(receipts.as_array().expect("receipts").len(), 1);
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_event_failure_rolls_back_source_and_receipt() {
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox");
+    db.query("DEFINE FIELD OVERWRITE change_kind ON tenant_change_event TYPE string ASSERT $value != 'episode_created'", None, "tenant").await.expect("inject event refusal");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember(
+            "owner",
+            "retry",
+            &json!({"items": [{"content":"original"}]}),
+        )
+        .await
+        .expect("reserve");
+    let result = EpisodeStoreClient::new(db.clone(), "tenant").create_agent_observation_with_receipt_and_event(&request, 0, "episode:broken", "src_broken", json!({
+        "episode_id":"episode:broken", "source_type":"observation", "source_id":"broken", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
+    }), "ui://memory/apps/ingestion_review").await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:broken", "tenant")
+            .await
+            .expect("read source")
+            .is_none()
+    );
+    for table in [
+        "agent_source_identity",
+        "agent_request_item",
+        "knowledge_revision",
+        "tenant_change_event",
+    ] {
+        assert_eq!(
+            db.query(&format!("SELECT * FROM {table}"), None, "tenant")
+                .await
+                .expect("read rolled back records"),
+            json!([]),
+            "{table}"
+        );
+    }
 }

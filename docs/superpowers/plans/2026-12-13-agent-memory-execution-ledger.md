@@ -10,13 +10,19 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
-| 05 | Partial | Internal indexed source search, scoped request reservation and an atomic local source/receipt slice exist. Full remember orchestration, HTTP outbox for this path, enrichment, reference checks, rejected-item receipts, full recall and authorization remain open. |
+| 05 | Partial | Internal indexed source search, scoped request reservation and an atomic source/receipt slice with HTTP outbox exist. Full remember orchestration, enrichment, reference checks, rejected-item receipts, full recall and authorization remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 05: extended the internal item transaction to include the HTTP
+  outbox event. The real-store suite passed 14 scenarios, including one event after replay
+  and rollback of source, identity, revision and receipt when event insertion fails. This
+  remains an internal building block; authorization, enrichment, rejected outcomes and batch
+  orchestration are not yet connected. No production data was migrated.
 
 - 2026-12-13, stage 05: added an internal local item transaction which persists the source,
   public mapping, revision and receipt together. After a test first failed to compile for the
