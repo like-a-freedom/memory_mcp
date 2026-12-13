@@ -25,6 +25,23 @@ pub struct EpisodeStoreClient {
     db: BoundDbClient,
 }
 
+#[async_trait::async_trait]
+impl crate::memory::api::ObservationReader for EpisodeStoreClient {
+    async fn read_observation(
+        &self,
+        public_id: &str,
+    ) -> Result<Option<crate::models::Episode>, MemoryError> {
+        let Some(record) = self.select_agent_observation(public_id).await? else {
+            return Ok(None);
+        };
+        let episode = record
+            .as_object()
+            .and_then(crate::memory::record_parsing::episode_from_record)
+            .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
+        Ok(Some(episode))
+    }
+}
+
 impl EpisodeStoreClient {
     pub fn new(db: Arc<dyn DbClient>, namespace: impl Into<String>) -> Self {
         Self {

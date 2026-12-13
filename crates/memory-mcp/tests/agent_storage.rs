@@ -112,6 +112,34 @@ async fn committed_undated_source_is_addressable_by_public_identity() {
 }
 
 #[tokio::test]
+async fn addressed_domain_read_uses_stored_source_and_trusted_visibility() {
+    struct Allow;
+    #[async_trait::async_trait]
+    impl memory_mcp::memory::api::ObservationVisibility for Allow {
+        async fn may_read(
+            &self,
+            _: &memory_mcp::models::Episode,
+        ) -> Result<bool, memory_mcp::MemoryError> {
+            Ok(true)
+        }
+    }
+    let db = database().await;
+    let writer = EpisodeStoreClient::new(db.clone(), "tenant");
+    writer.create_agent_observation("episode:domain", "src_domain", json!({
+        "episode_id": "episode:domain", "source_type": "observation", "source_id": "domain",
+        "content": "original undated source", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": []
+    })).await.expect("store");
+    let reader = EpisodeStoreClient::new(db, "tenant");
+    let result = memory_mcp::memory::api::recall_observation(&reader, &Allow, "src_domain")
+        .await
+        .expect("read")
+        .expect("available");
+    assert_eq!(result.source_id, "src_domain");
+    assert_eq!(result.content, "original undated source");
+    assert_eq!(result.observed_at, None);
+}
+
+#[tokio::test]
 async fn missing_public_source_identity_is_unavailable() {
     let db = database().await;
     let store = EpisodeStoreClient::new(db, "tenant");

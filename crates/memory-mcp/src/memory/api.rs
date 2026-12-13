@@ -53,6 +53,52 @@ pub struct ObservationReceipt {
     pub source_id: String,
 }
 
+/// Internal source lookup; selection is always bound to the active namespace.
+#[async_trait::async_trait]
+pub trait ObservationReader: Send + Sync {
+    async fn read_observation(
+        &self,
+        public_id: &str,
+    ) -> Result<Option<crate::models::Episode>, MemoryError>;
+}
+
+/// Trusted, caller-specific source visibility decision.
+#[async_trait::async_trait]
+pub trait ObservationVisibility: Send + Sync {
+    async fn may_read(&self, source: &crate::models::Episode) -> Result<bool, MemoryError>;
+}
+
+/// Addressed source output, excluding storage identifiers and policy metadata.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecalledObservation {
+    pub source_id: String,
+    pub content: String,
+    pub observed_at: Option<DateTime<Utc>>,
+    pub recorded_at: DateTime<Utc>,
+}
+
+/// Resolve one source without distinguishing absent from inaccessible entries.
+/// The caller must enforce the operation grant and withdrawal policy before
+/// exposing this internal result through a transport.
+pub async fn recall_observation(
+    reader: &(impl ObservationReader + ?Sized),
+    visibility: &(impl ObservationVisibility + ?Sized),
+    public_id: &str,
+) -> Result<Option<RecalledObservation>, MemoryError> {
+    let Some(source) = reader.read_observation(public_id).await? else {
+        return Ok(None);
+    };
+    if !visibility.may_read(&source).await? {
+        return Ok(None);
+    }
+    Ok(Some(RecalledObservation {
+        source_id: public_id.to_owned(),
+        content: source.content,
+        observed_at: source.t_ref,
+        recorded_at: source.t_ingested,
+    }))
+}
+
 /// Admit one source observation.
 pub async fn remember_observation(
     writer: &(impl ObservationWriter + ?Sized),
@@ -558,5 +604,82 @@ mod observation_admission_tests {
             *writer.contents.lock().expect("writer lock"),
             vec![original]
         );
+    }
+}
+
+#[cfg(test)]
+mod addressed_observation_tests {
+    use super::*;
+
+    struct Reader(Option<crate::models::Episode>);
+
+    #[async_trait::async_trait]
+    impl ObservationReader for Reader {
+        async fn read_observation(
+            &self,
+            _id: &str,
+        ) -> Result<Option<crate::models::Episode>, MemoryError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    struct Visibility(bool);
+    #[async_trait::async_trait]
+    impl ObservationVisibility for Visibility {
+        async fn may_read(&self, _source: &crate::models::Episode) -> Result<bool, MemoryError> {
+            Ok(self.0)
+        }
+    }
+
+    fn source() -> crate::models::Episode {
+        crate::models::Episode {
+            episode_id: "episode:private-internal-id".into(),
+            source_type: "observation".into(),
+            source_id: "internal-source".into(),
+            content: "original".into(),
+            t_ref: None,
+            t_ingested: chrono::Utc::now(),
+            scope: String::new(),
+            visibility_scope: String::new(),
+            policy_tags: vec!["private".into()],
+            source_lineage: None,
+            source_context: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn addressed_read_preserves_unknown_time_and_returns_public_identity() {
+        let result = recall_observation(&Reader(Some(source())), &Visibility(true), "src_public")
+            .await
+            .expect("read")
+            .expect("available");
+        assert_eq!(result.source_id, "src_public");
+        assert_eq!(result.content, "original");
+        assert_eq!(result.observed_at, None);
+    }
+
+    #[tokio::test]
+    async fn restricted_and_missing_sources_have_the_same_outcome() {
+        let restricted =
+            recall_observation(&Reader(Some(source())), &Visibility(false), "src_public")
+                .await
+                .expect("restricted lookup");
+        let absent = recall_observation(&Reader(None), &Visibility(false), "src_public")
+            .await
+            .expect("missing lookup");
+        assert_eq!(restricted, absent);
+    }
+
+    #[tokio::test]
+    async fn visibility_failure_never_returns_source_content() {
+        struct Unavailable;
+        #[async_trait::async_trait]
+        impl ObservationVisibility for Unavailable {
+            async fn may_read(&self, _: &crate::models::Episode) -> Result<bool, MemoryError> {
+                Err(MemoryError::Storage("visibility unavailable".into()))
+            }
+        }
+        let result = recall_observation(&Reader(Some(source())), &Unavailable, "src_public").await;
+        assert!(matches!(result, Err(MemoryError::Storage(_))));
     }
 }
