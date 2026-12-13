@@ -296,9 +296,10 @@ including an undated source, and reports a broken mapping as an integrity error.
 internal read is not an authorized `recall`: policy checks, non-disclosing outcomes,
 withdrawal, temporal boundaries and lexical retrieval remain to be wired and tested.
 An internal addressed-read use case now calls a supplied visibility decision and makes
-missing and restricted sources indistinguishable. It has no production policy adapter or
-transport binding yet; durable withdrawal, operation grants and race-safe authorization
-must be implemented before it is exposed.
+missing and restricted sources indistinguishable. Its tag-policy adapter requires an
+explicit trusted allowed-tag set, rather than treating omitted metadata as authorization.
+It has no transport binding yet; durable withdrawal, operation grants and race-safe
+authorization must be implemented before it is exposed.
 
 - [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text

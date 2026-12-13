@@ -68,6 +68,34 @@ pub trait ObservationVisibility: Send + Sync {
     async fn may_read(&self, source: &crate::models::Episode) -> Result<bool, MemoryError>;
 }
 
+/// Applies the existing source-tag policy to an explicitly trusted tag set.
+/// Operation grants and durable withdrawal are separate required checks.
+pub struct PolicyTagVisibility {
+    access: crate::models::AccessPayload,
+}
+
+impl PolicyTagVisibility {
+    pub fn new(allowed_tags: Vec<String>) -> Self {
+        Self {
+            access: crate::models::AccessPayload {
+                allowed_tags: Some(allowed_tags),
+                ..Default::default()
+            },
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ObservationVisibility for PolicyTagVisibility {
+    async fn may_read(&self, source: &crate::models::Episode) -> Result<bool, MemoryError> {
+        let tags: Vec<&str> = source.policy_tags.iter().map(String::as_str).collect();
+        Ok(crate::memory::retrieval::filtering::policy_tags_allowed(
+            &tags,
+            &self.access,
+        ))
+    }
+}
+
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecalledObservation {

@@ -117,7 +117,7 @@ pub(crate) fn fact_allowed_by_access(fact: &Fact, access: &AccessPayload) -> boo
     policy_tags_allowed(&tags, access)
 }
 
-fn policy_tags_allowed(tags: &[&str], access: &AccessPayload) -> bool {
+pub(crate) fn policy_tags_allowed(tags: &[&str], access: &AccessPayload) -> bool {
     if tags.is_empty() {
         return true;
     }

@@ -140,6 +140,35 @@ async fn addressed_domain_read_uses_stored_source_and_trusted_visibility() {
 }
 
 #[tokio::test]
+async fn addressed_read_applies_trusted_source_tags_without_disclosing_denied_source() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation};
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    store.create_agent_observation("episode:secret", "src_secret", json!({
+        "episode_id": "episode:secret", "source_type": "observation", "source_id": "secret",
+        "content": "sensitive", "t_ingested": "2026-01-01T00:00:00Z", "policy_tags": ["private"]
+    })).await.expect("store");
+    let allowed = PolicyTagVisibility::new(vec!["private".into()]);
+    let denied = PolicyTagVisibility::new(vec!["public".into()]);
+    assert_eq!(
+        recall_observation(&store, &allowed, "src_secret")
+            .await
+            .expect("read")
+            .expect("allowed")
+            .content,
+        "sensitive"
+    );
+    assert_eq!(
+        recall_observation(&store, &denied, "src_secret")
+            .await
+            .expect("denied"),
+        recall_observation(&store, &denied, "src_missing")
+            .await
+            .expect("missing")
+    );
+}
+
+#[tokio::test]
 async fn missing_public_source_identity_is_unavailable() {
     let db = database().await;
     let store = EpisodeStoreClient::new(db, "tenant");
