@@ -325,7 +325,15 @@ time reads therefore omit mutable processing state and disclose
 {"items":[{"id":"source_123","content":"Atlas uses PostgreSQL in production.","processing":"pending"}],"coverage":"partial","limitations":["processing_pending"]}
 ```
 
-Search after extraction. This example assumes the source was separately
+Search after extraction. In the candidate, search returns a claim in place
+of an observation only when one visible assertion preserves its full text
+and has a nonblank verbatim quote. Otherwise keep the original observation.
+A direct claim ID can select a narrower assertion. Recheck the claim, fact,
+source, withdrawal and time boundary on every read. A clipped quote adds
+`incomplete_citation`; the public source ID gives access to the original
+under current permissions. These examples show selected fields only.
+
+This example assumes the source was separately
 verified. Declaring an origin cannot grant trust. The optional label is
 present only in the experimental arm.
 

@@ -338,3 +338,152 @@ async fn example_window_refinement_and_continuation() {
             .count()
     );
 }
+
+const CLAIM_TEXT: &str = "subject: Atlas; dimension: budget; value: 30";
+
+async fn with_projected_claim(quote: &str) -> (common::TestMemory, String, String) {
+    use memory_mcp::memory::api::remember_observation;
+    use memory_mcp::storage::DbClient;
+    let mut memory = common::TestMemory::new(false).await;
+    memory.service = common::exposing_claims(memory.service).unwrap();
+    let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
+        .await
+        .unwrap();
+    let source = remember_observation(&memory.service, quote, None)
+        .await
+        .unwrap()
+        .source_id;
+    let episodes = memory
+        .db_client
+        .query(
+            "SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$id",
+            Some(json!({"id":source})),
+            "org",
+        )
+        .await
+        .unwrap();
+    let episode = episodes[0].as_str().unwrap();
+    memory
+        .service
+        .add_fact(
+            "attribute",
+            CLAIM_TEXT,
+            quote,
+            episode,
+            "2026-03-01T00:00:00Z".parse().unwrap(),
+            1.0,
+            vec![atlas],
+            vec![],
+            memory_mcp::models::Provenance::agent_observation(episode),
+        )
+        .await
+        .unwrap();
+    let claims = memory
+        .db_client
+        .query(
+            "SELECT VALUE public_id FROM agent_assertion_identity",
+            None,
+            "org",
+        )
+        .await
+        .unwrap();
+    (
+        memory,
+        source,
+        claims[0].as_str().expect("public claim").to_owned(),
+    )
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_by_id_has_visible_grounding() {
+    let (memory, source, claim) = with_projected_claim(CLAIM_TEXT).await;
+    let mut client = Client::with_service(memory.service);
+    let response = client.call("recall", json!({"ids":[claim]})).await;
+    let item = &response["structuredContent"]["items"][0];
+    assert_eq!(item["id"], claim, "{response}");
+    assert_eq!(item["content"], CLAIM_TEXT);
+    assert_eq!(
+        item["evidence"],
+        json!([{"source_id":source,"quote":CLAIM_TEXT}])
+    );
+    assert!(item.get("support").is_none());
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_search_returns_citable_id() {
+    let (memory, source, claim) = with_projected_claim(CLAIM_TEXT).await;
+    let mut client = Client::with_service(memory.service);
+    let response = client.call("recall", json!({"query":"Atlas budget"})).await;
+    let item = &response["structuredContent"]["items"][0];
+    assert_eq!(item["id"], claim, "{response}");
+    assert_eq!(
+        item["evidence"],
+        json!([{"source_id":source,"quote":CLAIM_TEXT}])
+    );
+    assert!(item.get("support").is_none());
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_withdrawal_invalidates_pinned_access() {
+    let (memory, _, claim) = with_projected_claim(CLAIM_TEXT).await;
+    let mut client = Client::with_service(memory.service);
+    let before = client.call("recall", json!({"ids":[claim]})).await;
+    assert_eq!(before["structuredContent"]["items"][0]["id"], claim);
+    let withdrawn = client
+        .call("retract", json!({"ids":[claim],"reason":"wrong"}))
+        .await;
+    assert_eq!(
+        withdrawn["structuredContent"]["results"][0]["status"],
+        "retracted"
+    );
+    let replay=client.call("recall",json!({"ids":[claim,"claim_missing"],"snapshot":before["structuredContent"]["snapshot"]})).await;
+    assert_eq!(
+        replay["structuredContent"]["items"],
+        json!([{"status":"unavailable"},{"status":"unavailable"}])
+    );
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_quote_honors_brief_limit() {
+    let quote = format!("{CLAIM_TEXT} {}", "Ж".repeat(300));
+    let (memory, _, claim) = with_projected_claim(&quote).await;
+    let mut client = Client::with_service(memory.service);
+    let response = client
+        .call("recall", json!({"ids":[claim],"detail":"brief"}))
+        .await;
+    let body = &response["structuredContent"];
+    assert_eq!(
+        body["items"][0]["evidence"][0]["quote"],
+        quote.chars().take(300).collect::<String>()
+    );
+    assert!(
+        body["limitations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("incomplete_citation"))
+    );
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn projected_claim_rechecks_fact_policy() {
+    use memory_mcp::storage::DbClient;
+    let (memory, _, claim) = with_projected_claim(CLAIM_TEXT).await;
+    let mut client = Client::with_service(memory.service);
+    let before = client.call("recall", json!({"ids":[claim]})).await;
+    assert_eq!(before["structuredContent"]["items"][0]["id"], claim);
+    memory
+        .db_client
+        .query("UPDATE fact SET policy_tags=['private']", None, "org")
+        .await
+        .unwrap();
+    let result=client.call("recall",json!({"ids":[claim,"claim_missing"],"snapshot":before["structuredContent"]["snapshot"]})).await;
+    assert_eq!(
+        result["structuredContent"]["items"],
+        json!([{"status":"unavailable"},{"status":"unavailable"}])
+    );
+}

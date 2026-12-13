@@ -356,19 +356,40 @@ impl super::episode_store::ObservationSnapshot<'_> {
                 "invalid addressed selection".into(),
             ));
         }
+        let requested: Vec<_> = ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| id.starts_with("claim_"))
+            .collect();
+        let assertions = self
+            .visible_assertions(
+                super::episode_context_store::AssertionLookup::ById,
+                &requested,
+                visibility.allowed_tags(),
+            )
+            .await?;
         let mut first = std::collections::HashMap::new();
         let mut sources = Vec::with_capacity(ids.len());
         for (index, id) in ids.iter().enumerate() {
             let source = if *first.entry(id).or_insert(index) == index {
-                visible_observation(self, visibility, id).await?
+                let claim = assertions.iter().find(|a| a.id == *id);
+                let basis = claim.map_or(id.as_str(), |a| a.source.as_str());
+                visible_observation(self, visibility, basis)
+                    .await?
+                    .filter(|candidate| claim.is_none_or(|a| a.cites(&candidate.episode.content)))
             } else {
                 None
             };
             sources.push(source);
         }
         if live_processing {
-            self.attach_current_processing(sources.iter_mut().flatten())
-                .await?;
+            self.attach_current_processing(
+                sources
+                    .iter_mut()
+                    .zip(ids)
+                    .filter_map(|(source, id)| source.as_mut().filter(|s| s.source_id == *id)),
+            )
+            .await?;
         }
         // Move each body once and only clone it for an explicit repeated position.
         let mut positions: Vec<Option<RecalledObservation>> = Vec::with_capacity(ids.len());
@@ -385,7 +406,10 @@ impl super::episode_store::ObservationSnapshot<'_> {
             read.limitations
                 .push(SourceLimitation::UnversionedProcessing);
         } else {
-            for source in read.selection.iter().flatten() {
+            for (source, id) in read.selection.iter().zip(ids) {
+                let Some(source) = source.as_ref().filter(|s| s.source_id == *id) else {
+                    continue;
+                };
                 let limitation = match source.processing {
                     Some(ObservationProcessing::Pending) => SourceLimitation::ProcessingPending,
                     Some(ObservationProcessing::Failed) => SourceLimitation::ProcessingFailed,
@@ -397,10 +421,19 @@ impl super::episode_store::ObservationSnapshot<'_> {
                 }
             }
         }
-        self.attach_conflicts(read, visibility, |selected| {
-            selected.iter().flatten().collect()
-        })
-        .await
+        let mut read = self
+            .attach_conflicts(read, visibility, |selected| {
+                selected.iter().flatten().collect()
+            })
+            .await?;
+        for (id, position) in ids.iter().zip(&mut read.selection) {
+            if let Some(source) = position
+                && let Some(assertion) = assertions.iter().find(|a| a.id == *id)
+            {
+                source.render_claim(assertion);
+            }
+        }
+        Ok(read)
     }
 }
 
@@ -512,9 +545,17 @@ pub struct ObservationAttribution {
     pub source_ref: Option<String>,
 }
 
+#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ClaimEvidence {
+    pub source_id: String,
+    pub quote: String,
+}
+
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct RecalledObservation {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub evidence: Vec<ClaimEvidence>,
     #[serde(skip_serializing_if = "ObservationAttribution::is_empty")]
     pub attribution: ObservationAttribution,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -538,7 +579,23 @@ impl ObservationAttribution {
     }
 }
 
+impl super::episode_context_store::Assertion {
+    pub(super) fn cites(&self, content: &str) -> bool {
+        !self.quote.trim().is_empty() && content.contains(&self.quote)
+    }
+}
+
 impl RecalledObservation {
+    pub(super) fn render_claim(&mut self, assertion: &super::episode_context_store::Assertion) {
+        self.evidence.push(ClaimEvidence {
+            source_id: self.source_id.clone(),
+            quote: assertion.quote.clone(),
+        });
+        self.source_id.clone_from(&assertion.id);
+        self.content.clone_from(&assertion.content);
+        self.processing = None;
+    }
+
     pub(super) fn from_candidate(candidate: ObservationCandidate) -> Self {
         let ObservationCandidate {
             attribution,
@@ -548,6 +605,7 @@ impl RecalledObservation {
             recorded_at,
         } = candidate;
         Self {
+            evidence: vec![],
             attribution,
             source_id,
             processing,

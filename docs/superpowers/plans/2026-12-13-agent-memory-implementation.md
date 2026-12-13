@@ -248,7 +248,7 @@ target set (503 total `.md` files). Repeat the inventory against release HEAD to
   authenticated context, a typed command and its own narrow dependencies, returning a typed result
   or MemoryError. Keep DTOs in S/tools/params.rs. Use S/memory/capabilities/deps.rs and
   S/service/capability_deps.rs only for required composition.
-- [ ] As each operation lands, exercise its [wire examples](../specs/2026-12-13-agent-memory-interface-design.md#wire-examples) through
+- [x] As each operation lands, exercise its [wire examples](../specs/2026-12-13-agent-memory-interface-design.md#wire-examples) through
   M/tests/agent_contract.rs at the public adapter boundary in 11. Include unknown fields, empty
   arrays, invalid dates, unsupported origins, malformed identity, selector conflicts and mixed
   outcomes. Keep semantic validation per item after envelope acceptance. Compare schema acceptance
@@ -270,7 +270,7 @@ and withdrawal operations through the same memory capabilities. The transport de
 the actor and visibility from its startup or authenticated request binding. The common
 input contracts live in tools/params.rs. Candidate wire evidence and outstanding cases
 are recorded in the [execution ledger](2026-12-13-agent-memory-execution-ledger.md).
-03.3 and 03.4 remain open for schema parity, boundary cases and measured limits.
+03.3 verified by agent_contract and independent JSON Schema probes. 03.4 remains open for boundary cases and measured limits.
 
 ### 04. Prove persistence and identity before accepting writes
 

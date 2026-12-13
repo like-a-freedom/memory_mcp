@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 33 of 61 plan checkboxes complete, 28 of 61 remain open
-(45.9%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 34 of 61 plan checkboxes complete, 27 of 61 remain open
+(44.3%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -16,7 +16,7 @@ items depend on later use cases and transport tests as recorded in the plan.
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
-| 03 | 03.1–2 complete | Typed admission, selection and withdrawal wired in candidate. 03.3–4 still require schema parity, boundary tests and measured limits. |
+| 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 still requires boundary tests and measured limits. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
@@ -31,6 +31,17 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 03.3 complete. Initially addressed public assertions were
+  unavailable and search returned only raw observations. The candidate now
+  exposes a grounded ID and quote after checking revision, valid time,
+  policy, withdrawal and source text. Search conservatively substitutes
+  only an unambiguous full-text equivalent. A third failure exposed unbounded
+  brief quotes. Seven named cases passed after the fixes, including policy
+  changes, withdrawal on pinned replay, processing and window continuation.
+  Draft 2020-12 validation matched 39 input probes, 11 mutation output
+  probes and four captured responses including both claim reads. Scoped
+  Clippy passed. These checks do not establish comparative quality.
 
 - 2026-12-14, 03.3 partial. Three new public adapter cases passed.
   example_alias_and_procedure checks separate interpretation and a cited alias,

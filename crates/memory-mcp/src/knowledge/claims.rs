@@ -20,6 +20,22 @@ pub(crate) const REVISION_VISIBLE_FACT_IDS: &str = "SELECT VALUE fact_id FROM fa
          OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)) \
     AND t_valid <= type::datetime($cutoff)";
 
+static REVISION_VISIBLE_CLAIM: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "known_revision IS NOT NONE AND known_revision <= $known_revision \
+                 AND (closed_revision IS NONE OR closed_revision > $known_revision \
+                      OR (corrected_by IS NONE AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
+    )
+});
+
+/// A revision-visible assertion with a readable, still active basis.
+pub(crate) static VISIBLE_ASSERTION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "({}) AND ({}) AND {CLAIM_VALID_AT} AND {}",
+        *REVISION_VISIBLE_CLAIM, *ACTIVE_SUPPORT, *READABLE_CLAIM
+    )
+});
+
 /// A conservative identity for the same attributed assertion across projection versions.
 /// Changes in evidence, interpretation, scope or time deliberately produce a different key.
 fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
@@ -727,11 +743,7 @@ impl SurrealClaimStore {
         }
         let ids = fact_ids.iter().map(ToString::to_string).collect::<Vec<_>>();
         let transaction_visibility = if known_revision.is_some() {
-            format!(
-                "known_revision IS NOT NONE AND known_revision <= $known_revision \
-                 AND (closed_revision IS NONE OR closed_revision > $known_revision \
-                      OR (corrected_by IS NONE AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
-            )
+            REVISION_VISIBLE_CLAIM.clone()
         } else {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
@@ -778,11 +790,7 @@ impl SurrealClaimStore {
             return Ok(vec![]);
         }
         let transaction_visibility = if known_revision.is_some() {
-            format!(
-                "known_revision IS NOT NONE AND known_revision <= $known_revision \
-                 AND (closed_revision IS NONE OR closed_revision > $known_revision \
-                      OR (corrected_by IS NONE AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
-            )
+            REVISION_VISIBLE_CLAIM.clone()
         } else {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()

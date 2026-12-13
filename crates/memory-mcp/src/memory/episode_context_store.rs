@@ -620,3 +620,62 @@ pub(super) async fn source_conflicts(
         truncated,
     ))
 }
+
+#[derive(serde::Deserialize)]
+pub(super) struct Assertion {
+    #[serde(rename = "public_id")]
+    pub id: String,
+    pub source: String,
+    pub content: String,
+    pub quote: String,
+}
+
+pub(super) enum AssertionLookup {
+    ById,
+    ForSources,
+}
+
+pub(super) async fn visible_assertions(
+    lookup: AssertionLookup,
+    db: &BoundDbClient,
+    ids: &[&str],
+    tags: &[String],
+    boundary: &crate::models::ContextSnapshot,
+) -> Result<Vec<Assertion>, MemoryError> {
+    use crate::knowledge::claims::{REVISION_VISIBLE_FACT_IDS, VISIBLE_ASSERTION};
+    use crate::knowledge::queries::READABLE_TAGS;
+    if ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let selector = match lookup {
+        AssertionLookup::ById => {
+            "claim_id IN (SELECT VALUE claim_id FROM agent_assertion_projection WHERE public_id IN $ids)"
+        }
+        AssertionLookup::ForSources => {
+            "source_fact_id IN (SELECT VALUE fact_id FROM fact WHERE source_episode IN (SELECT VALUE episode_id FROM agent_source_identity WHERE public_id IN $ids AND withdrawal_revision IS NONE))"
+        }
+    };
+    let visible = VISIBLE_ASSERTION.as_str();
+    let sql = format!("SELECT assertion AS public_id, source, basis.content AS content, basis.quote AS quote FROM (
+        SELECT
+          (SELECT VALUE public_id FROM agent_assertion_projection WHERE claim_id=$parent.claim_id LIMIT 1)[0] AS assertion,
+          (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id=$parent.source_episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source,
+          (SELECT content, quote FROM fact WHERE fact_id=$parent.source_fact_id AND source_episode=$parent.source_episode_id AND {READABLE_TAGS} LIMIT 1)[0] AS basis
+        FROM claim WHERE {selector}
+          AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS} AND fact_id = $parent.source_fact_id)
+          AND {visible}
+    ) WHERE source IS NOT NONE AND basis IS NOT NONE AND assertion IS NOT NONE ORDER BY public_id LIMIT 65");
+    let rows = db
+        .query_rows(
+            &sql,
+            Some(json!({"ids":ids,"allowed_tags":tags,
+        "known_revision":boundary.known_revision,"cutoff":boundary.valid_at})),
+        )
+        .await?;
+    rows.into_iter()
+        .map(|row| {
+            serde_json::from_value(row)
+                .map_err(|_| MemoryError::Storage("invalid assertion grounding".into()))
+        })
+        .collect()
+}

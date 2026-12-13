@@ -334,7 +334,35 @@ impl RecallPages {
                 None,
             ),
             RecallSelector::Query(query) => {
-                let found = view.search_sources(access, &query, 64).await?;
+                let mut found = view.search_sources(access, &query, 64).await?;
+                // Substitute a citable assertion only when it preserves the entire
+                // selected text. Never choose between competing projections.
+                let sources = &mut found.selection.items;
+                let ids = sources
+                    .iter()
+                    .map(|s| s.source_id.as_str())
+                    .collect::<Vec<_>>();
+                let claims = view
+                    .visible_assertions(
+                        super::episode_context_store::AssertionLookup::ForSources,
+                        &ids,
+                        access.allowed_tags(),
+                    )
+                    .await?;
+                if claims.len() <= 64 {
+                    for source in sources {
+                        let mut matching = claims.iter().filter(|c| {
+                            c.source == source.source_id
+                                && c.content == source.content
+                                && c.cites(&source.content)
+                        });
+                        if let Some(claim) = matching.next()
+                            && matching.next().is_none()
+                        {
+                            source.render_claim(claim);
+                        }
+                    }
+                }
                 let ids = found
                     .selection
                     .items
@@ -486,6 +514,26 @@ impl RecallPages {
                 .0;
             item.content.drain(..byte);
         }
+        // Hash full evidence before rendering so a changed citation invalidates
+        // continuation even when only its prefix fits the requested detail.
+        for evidence in read
+            .selection
+            .iter_mut()
+            .flatten()
+            .flat_map(|item| &mut item.evidence)
+        {
+            let (prefix, _) =
+                super::retrieval::citation_prefix(&evidence.quote, cursor.detail.scalar_limit());
+            if prefix.len() < evidence.quote.len() {
+                evidence.quote.truncate(prefix.len());
+                if !read
+                    .limitations
+                    .contains(&SourceLimitation::IncompleteCitation)
+                {
+                    read.limitations.push(SourceLimitation::IncompleteCitation);
+                }
+            }
+        }
         let mut page = SourcePage {
             subject,
             read,
@@ -567,8 +615,13 @@ fn membership(read: &Addressed, subject: Option<&SubjectMatch>) -> Result<[u8; 3
             hash.update(Sha256::digest(&item.source_id));
             hash.update(Sha256::digest(&item.content));
             hash.update(
-                serde_json::to_vec(&(&item.attribution, item.observed_at, item.recorded_at))
-                    .map_err(|_| invalid_cursor())?,
+                serde_json::to_vec(&(
+                    &item.evidence,
+                    &item.attribution,
+                    item.observed_at,
+                    item.recorded_at,
+                ))
+                .map_err(|_| invalid_cursor())?,
             );
         } else {
             hash.update([0]);

@@ -324,6 +324,22 @@ impl ObservationSnapshot<'_> {
             .await
     }
 
+    pub(super) async fn visible_assertions(
+        &self,
+        lookup: super::episode_context_store::AssertionLookup,
+        ids: &[&str],
+        tags: &[String],
+    ) -> Result<Vec<super::episode_context_store::Assertion>, MemoryError> {
+        super::episode_context_store::visible_assertions(
+            lookup,
+            &self.store.db,
+            ids,
+            tags,
+            &self.snapshot,
+        )
+        .await
+    }
+
     pub(super) async fn conflicts(
         &self,
         ids: Vec<&str>,
