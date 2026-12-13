@@ -87,8 +87,7 @@ async fn bearer(s: &HttpServerFixture, token: &str) -> reqwest::Response {
     http().post(format!("{}/mcp",s.base_url)).header("host","localhost").bearer_auth(token).header("accept","application/json, text/event-stream").header("content-type","application/json").header("mcp-protocol-version","2026-07-28").header("mcp-method","initialize").header("mcp-name", "").json(&serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"oidc","version":"1"},"_meta":common::http_server::modern_meta()}})).send().await.expect("bearer request")
 }
 
-#[tokio::test]
-async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
+async fn ready_identity() -> (OidcProviderFixture, HttpServerFixture, String) {
     let mut p = OidcProviderFixture::start().await;
     let s = HttpServerFixture::spawn(
         config(&p, "oidc").with_env("MEMORY_MCP_HTTP_SIGNUP_MODE", "open"),
@@ -133,6 +132,12 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
     })
     .await
     .expect("tenant ready");
+    (p, s, access)
+}
+
+#[tokio::test]
+async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
+    let (_provider, s, access) = ready_identity().await;
     let call = || {
         mcp_call(
             s.client(),
@@ -475,4 +480,70 @@ async fn blocked_jwks_shutdown_reaps_child() {
     p.next_request(ProviderRoute::Jwks).await;
     assert!(s.stop_gracefully(Duration::from_secs(10)).await.success());
     p.shutdown().await;
+}
+
+#[path = "common/grant_cases.rs"]
+mod grant_cases;
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_signed_grants_on_one_tenant_runtime() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let (provider, server, _) = ready_identity().await;
+    macro_rules! signed_case {
+        ($name:ident,$grants:expr,$expected:expr $(,)?) => {
+            check_signed_scope(&provider, &server, &$grants.join(" "), $expected).await;
+        };
+    }
+    grant_cases::grant_cases!(signed_case);
+}
+
+async fn check_signed_scope(
+    provider: &OidcProviderFixture,
+    server: &HttpServerFixture,
+    scope: &str,
+    expected: &[&str],
+) {
+    use serde_json::json;
+    let token = oidc_provider::sign(
+        &json!({"sub":"rate-limit-user","iss":provider.issuer(),"aud":"http://localhost","scope":scope,"exp":4102444800u64}),
+        "key-1",
+    );
+    assert_eq!(
+        bearer(server, &token).await.status(),
+        StatusCode::OK,
+        "{scope}"
+    );
+    let call = async |method: &str, params| {
+        mcp_call(server.client(), &server.base_url, &token, method, params).await
+    };
+    let list = call("tools/list", json!({})).await;
+    let names = list["payload"]["result"]["tools"]
+        .as_array()
+        .expect("tools")
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, expected, "{scope}");
+    let check = async |name: &str, args: serde_json::Value| {
+        let reply = call("tools/call", json!({"name":name,"arguments":args})).await;
+        let allowed = expected.contains(&name);
+        assert_eq!(
+            reply["http_status"],
+            if allowed { 200 } else { 403 },
+            "{scope} {name}"
+        );
+        assert_eq!(
+            reply["payload"]["result"]["structuredContent"].is_object(),
+            allowed,
+            "{scope} {name}"
+        );
+        assert_ne!(
+            reply["payload"]["result"]["isError"], true,
+            "{scope} {name}"
+        );
+    };
+    check("recall", json!({"query":"Atlas"})).await;
+    check("remember", json!({"items":[{"content":"Atlas"}]})).await;
+    check("retract", json!({"ids":["src_absent"],"reason":"retired"})).await;
 }

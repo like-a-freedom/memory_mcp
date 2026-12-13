@@ -336,26 +336,6 @@ macro_rules! key_case {
         }
     };
 }
-key_case!(candidate_key_read, &["memory:read"], &["recall"]);
-key_case!(candidate_key_write, &["memory:write"], &["remember"]);
-key_case!(candidate_key_retract, &["memory:retract"], &["retract"]);
-key_case!(
-    candidate_key_read_write,
-    &["memory:read", "memory:write"],
-    &["recall", "remember"]
-);
-key_case!(
-    candidate_key_read_retract,
-    &["memory:read", "memory:retract"],
-    &["recall", "retract"]
-);
-key_case!(
-    candidate_key_write_retract,
-    &["memory:write", "memory:retract"],
-    &["remember", "retract"]
-);
-key_case!(
-    candidate_key_full,
-    &["memory:read", "memory:write", "memory:retract"],
-    &["recall", "remember", "retract"]
-);
+#[path = "common/grant_cases.rs"]
+mod grant_cases;
+grant_cases::grant_cases!(key_case);

@@ -1250,11 +1250,22 @@ fn stdio_grants_read_only_cannot_submit_task_outside_router() {
     server.close();
 }
 
-#[test]
-#[ignore = "candidate build"]
-fn candidate_read_only_process_accepts_recall_and_refuses_both_mutations() {
+#[path = "common/grant_cases.rs"]
+mod grant_cases;
+macro_rules! stdio_case {
+    ($name:ident,$grants:expr,$expected:expr) => {
+        #[test]
+        #[ignore = "candidate build"]
+        fn $name() {
+            check_stdio_grants($grants, $expected);
+        }
+    };
+}
+grant_cases::grant_cases!(stdio_case);
+
+fn check_stdio_grants(grants: &[&str], expected: &[&str]) {
     assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
-    let mut server = StdioServer::with_grants(Some("memory:read"));
+    let mut server = StdioServer::with_grants(Some(&grants.join(",")));
     server.initialize();
     let list = server.request(2, "tools/list", json!({}));
     let read = server.call_tool(3, "recall", json!({"query":"Atlas"}));
@@ -1266,13 +1277,27 @@ fn candidate_read_only_process_accepts_recall_and_refuses_both_mutations() {
     );
     server.close();
     let tools = list["result"]["tools"].as_array().expect("tools");
-    assert_eq!(tools.len(), 1);
-    assert_eq!(tools[0]["name"], "recall");
     assert_eq!(
-        read["result"]["structuredContent"]["items"],
-        json!([]),
-        "{read}"
+        tools
+            .iter()
+            .map(|t| t["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        expected
     );
-    assert!(write["error"].is_object(), "{write}");
-    assert!(withdraw["error"].is_object(), "{withdraw}");
+    let verify = |name: &str, reply: &Value| {
+        assert_eq!(
+            reply["error"].is_object(),
+            !expected.contains(&name),
+            "{reply}"
+        );
+        assert_eq!(
+            reply["result"]["structuredContent"].is_object(),
+            expected.contains(&name),
+            "{reply}"
+        );
+        assert_ne!(reply["result"]["isError"], true, "{reply}");
+    };
+    verify("recall", &read);
+    verify("remember", &write);
+    verify("retract", &withdraw);
 }

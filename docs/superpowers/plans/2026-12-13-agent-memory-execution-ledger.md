@@ -32,6 +32,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 12.1 partial. Shared grant_cases now enumerates the seven
+  nonempty grant combinations. candidate_signed_grants_on_one_tenant_runtime
+  used a local signing provider and a single HTTP child to check initialization,
+  scoped catalog and direct calls for each token. Seven named stdio process
+  cases passed, 32 unrelated tests filtered out. Scoped Clippy passed.
+  Filter names for the API-key matrix now use candidate_grants_. No real
+  provider verification or production authorization is implied. Updated the
+  execution instructions to reflect the requested minimum named regressions.
+
 - 2026-12-14, 12.1 partial. A write-only API key initially discovered all
   three tools. Candidate HTTP now narrows the request router. All seven
   candidate_key_ combinations passed through the authenticated HTTP router

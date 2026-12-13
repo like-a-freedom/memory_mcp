@@ -10,7 +10,7 @@ Execution status and evidence: [execution ledger](2026-12-13-agent-memory-execut
 
 **Tech stack** — Rust 1.100.0 minimum, rolling stable, rmcp and SurrealDB. Evaluation tooling is deferred as described below.
 
-**Spec** — [contract and examples](../specs/2026-12-13-agent-memory-interface-design.md), [sequence and promotion criteria](2026-12-13-agent-memory-interface.md), [research and counterexamples](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md). Design baseline c67953d5. Tasks below are proposed work. Only the catalog diagnostic and its script tests have run for the proposed comparison.
+**Spec** — [contract and examples](../specs/2026-12-13-agent-memory-interface-design.md), [sequence and promotion criteria](2026-12-13-agent-memory-interface.md), [research and counterexamples](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md). Design baseline c67953d5. Checkmarks below track verified implementation. The execution ledger links each closure to its evidence. Comparative evaluation remains deferred.
 
 ## Evaluation scope change (2026-12-13)
 
@@ -129,7 +129,7 @@ isolated environments through 15. No candidate endpoint is reachable before its 
 
 Run the matching command from the root for each cycle. Set TEST to the integration file stem, CASE
 to a specific test and FILTER to the owning module or case. Confirm at least one intended case ran.
-Run the entire target without the name filter after the slice.
+Keep name filters for regressions as well. Run only cases affected by the slice. Broader release checks remain in 16.
 
 ```sh
 cargo gc test -p memory_mcp --locked --lib "$FILTER"
