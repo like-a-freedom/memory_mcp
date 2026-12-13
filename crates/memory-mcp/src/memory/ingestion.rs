@@ -339,15 +339,24 @@ mod tests {
                 let state = read_state.lock().expect("read lock");
                 Ok(state.clone())
             });
+        let limiter = Arc::new(RateLimiter::with_clock(1, 1, || std::time::Duration::ZERO));
         let service = IngestionService::new(
             Arc::new(db),
             "tenant".into(),
             StdoutLogger::new("warn"),
-            Arc::new(RateLimiter::new(50, 100)),
+            limiter.clone(),
         );
-        let result = remember_observation(&service, "  café\n", None)
+        let access = AccessPayload {
+            caller_id: Some("caller".into()),
+            ..Default::default()
+        };
+        let result = remember_observation(&service, "  café\n", Some(access))
             .await
-            .expect("stored observation");
+            .expect("one token must suffice to store the observation");
+        assert!(
+            !limiter.allow("caller"),
+            "the admission must spend that token"
+        );
         let state = committed.lock().expect("result lock");
         let row = state.as_ref().expect("source committed");
         assert_eq!(row["content"], "  café\n");

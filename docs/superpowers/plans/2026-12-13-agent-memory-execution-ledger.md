@@ -26,6 +26,11 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.1 partial. A fixed clock and one-token burst prove one charge
+  for a single admitted observation and no write for an exhausted caller.
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --lib -- admitted_observation_returns_the_identity exhausted_caller_is_refused_before_any_observation_write`
+  passed both cases. This does not establish batch admission semantics.
+
 - 2026-12-13, 05.1 partial. A child process signalled a successful commit of
   position zero on isolated SurrealKV and was killed and reaped without shutdown.
   A new session recovered the first receipt by key, found position one unfinished
