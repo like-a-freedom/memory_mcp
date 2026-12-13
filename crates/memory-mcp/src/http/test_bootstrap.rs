@@ -195,6 +195,7 @@ async fn bootstrap_one(
         expires_at: None,
         last_used_at: None,
         version: 0,
+        grants: crate::models::registry::default_api_key_grants(),
     };
     stores.accounts().write_account(&account).await?;
     store.write_tenant(&tenant).await?;
@@ -298,6 +299,7 @@ async fn seed_reserved_one(
         expires_at: None,
         last_used_at: None,
         version: 0,
+        grants: crate::models::registry::default_api_key_grants(),
     };
     stores.accounts().write_account(&account).await?;
     store.write_tenant(&tenant).await?;

@@ -149,6 +149,7 @@ async fn seed_reserved_tenant_with_key(registry: RegistryHandle, name: &str, api
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         })
         .await
         .expect("write api key");
@@ -213,6 +214,7 @@ async fn seed_ready_sibling(registry: RegistryHandle, name: &str, api_key: &str)
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         })
         .await
         .expect("write sibling api key");

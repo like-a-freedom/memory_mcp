@@ -20,6 +20,7 @@ pub const REGISTRY_MIGRATIONS: &[&str] = &[
     "050_browser_auth_method_removal",
     "051_local_admin_table_permissions",
     "052_account_display_name",
+    "060_api_key_grants",
 ];
 
 /// Migration ids the registry needs. The actual SQL is in the

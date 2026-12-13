@@ -411,6 +411,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         expires_at: None,
         last_used_at: None,
         version: 0,
+        grants: vec!["memory:read".into(), "memory:write".into()],
     };
     AccountStore::write_account(registry.as_ref(), &account)
         .await
@@ -428,6 +429,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     let principal = AuthenticatedPrincipal::ApiKey {
         account: Arc::new(account),
         key_id: api_key.id,
+        grants: api_key.grants,
     };
 
     let store_started = Arc::new(Notify::new());
@@ -746,6 +748,7 @@ mod stream_lifecycle {
                 expires_at: None,
                 last_used_at: None,
                 version: 0,
+                grants: vec!["memory:read".into(), "memory:write".into()],
             };
             AccountStore::write_account(registry.as_ref(), &account)
                 .await
@@ -775,6 +778,7 @@ mod stream_lifecycle {
                     AuthenticatedPrincipal::ApiKey {
                         account: Arc::new(account),
                         key_id: key.id,
+                        grants: key.grants,
                     },
                     authenticator,
                 );

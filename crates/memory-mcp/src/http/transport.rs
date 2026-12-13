@@ -260,6 +260,7 @@ pub async fn forward_subscription_for_test(
         .insert(super::middleware::ValidatedMcpRequest {
             method: "subscriptions/listen".to_owned(),
             name: None,
+            app_action: None,
             subscription: true,
             ingest_source_bytes: None,
         });
@@ -336,6 +337,7 @@ mod tests {
             .insert(super::super::middleware::ValidatedMcpRequest {
                 method: "subscriptions/listen".to_owned(),
                 name: None,
+                app_action: None,
                 subscription: true,
                 ingest_source_bytes: None,
             });
@@ -356,6 +358,7 @@ mod tests {
             .insert(super::super::middleware::ValidatedMcpRequest {
                 method: "tools/call".to_owned(),
                 name: None,
+                app_action: None,
                 subscription: false,
                 ingest_source_bytes: None,
             });

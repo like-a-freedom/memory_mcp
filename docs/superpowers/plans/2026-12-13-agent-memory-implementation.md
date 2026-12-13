@@ -504,9 +504,13 @@ authorization must be implemented before it is exposed.
 **Partial progress:** OIDC scope routing recognizes the candidate `recall`, `remember` and
 `retract` names, protected-resource metadata advertises the same scope constants, and OAuth
 rejects unknown operations. Initialization and tool listing accept any explicitly granted memory
-scope without granting read access. This does not enable the candidate interface: API-key grant
-persistence and migration, universal fail-closed routing, task ownership and authorization
-checks, and transport wiring remain open.
+scope without granting read access. API-key grants are now persisted, read afresh on cache hits,
+and checked by HTTP middleware. The control migration backfills eligible legacy keys with read and
+write only and uses a transactional marker to prevent replay from granting later malformed keys.
+Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
+creates read/write keys; explicit owner-authorized retract issuance and its account policy are not
+implemented. This does not enable the candidate interface: task ownership and authorization
+checks, comprehensive action-path verification, and transport wiring remain open.
 
 - [ ] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
   other supported credential and local policy. Test discovery and initialization separately from

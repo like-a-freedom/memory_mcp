@@ -14,14 +14,9 @@ use std::sync::Arc;
 use crate::http::registry::models::Account;
 
 #[cfg(feature = "control-plane")]
-pub(crate) const MEMORY_READ_SCOPE: &str = "memory:read";
-#[cfg(feature = "control-plane")]
-pub(crate) const MEMORY_WRITE_SCOPE: &str = "memory:write";
-#[cfg(feature = "control-plane")]
-pub(crate) const MEMORY_RETRACT_SCOPE: &str = "memory:retract";
-#[cfg(feature = "control-plane")]
-pub(crate) const MEMORY_SCOPES: &[&str] =
-    &[MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE, MEMORY_RETRACT_SCOPE];
+pub(crate) use crate::models::registry::{
+    MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_SCOPES, MEMORY_WRITE_SCOPE,
+};
 
 /// The request-scoped authenticated identity. Every namespace
 /// decision derives from this value — never from MCP arguments,
@@ -31,6 +26,7 @@ pub enum AuthenticatedPrincipal {
     ApiKey {
         account: Arc<Account>,
         key_id: String,
+        grants: Vec<String>,
     },
     #[cfg(feature = "control-plane")]
     Oidc {
@@ -92,6 +88,7 @@ mod tests {
         AuthenticatedPrincipal::ApiKey {
             account: account(id),
             key_id: "key-1".to_string(),
+            grants: Vec::new(),
         }
     }
 

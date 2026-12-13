@@ -767,6 +767,11 @@ fn decode_api_key(row: &Value) -> Result<ApiKey, MemoryError> {
         expires_at: row.get("expires_at").and_then(datetime_value),
         last_used_at: row.get("last_used_at").and_then(datetime_value),
         version: row.get("version").and_then(Value::as_u64).unwrap_or(0),
+        grants: match row.get("grants") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(value) => serde_json::from_value(value.clone())
+                .map_err(|error| MemoryError::Storage(format!("decode api key grants: {error}")))?,
+        },
     })
 }
 
@@ -1350,9 +1355,11 @@ impl SurrealRegistryStore {
                     "expires_at",
                     "last_used_at",
                     "version",
+                    "grants",
                 ],
                 &[],
             ),
+            ("api_key_grant_upgrade", &["completed_at"], &[]),
             (
                 "external_identity",
                 &[
@@ -1508,6 +1515,19 @@ impl SurrealRegistryStore {
                     )));
                 }
             }
+        }
+        let marker = self
+            .handle()
+            .query_json(
+                "SELECT id FROM api_key_grant_upgrade:legacy WHERE completed_at IS NOT NONE",
+                None,
+            )
+            .await
+            .map_err(|error| map_storage_error("verify api key grant upgrade", error))?;
+        if marker.is_empty() {
+            return Err(MemoryError::Storage(
+                "api key grant upgrade marker is missing".into(),
+            ));
         }
         Ok(())
     }
@@ -2680,7 +2700,7 @@ impl ApiKeyStore for SurrealRegistryStore {
             "last_used_at = NONE"
         };
         let sql = format!(
-            "CREATE type::record($table, $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version"
+            "CREATE type::record($table, $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version, grants = $grants"
         );
         self.handle()
             .query_json(
@@ -2696,6 +2716,7 @@ impl ApiKeyStore for SurrealRegistryStore {
                     "expires_at": key.expires_at.map(|value| value.to_rfc3339()),
                     "last_used_at": key.last_used_at.map(|value| value.to_rfc3339()),
                     "version": key.version,
+                    "grants": key.grants,
                 })),
             )
             .await
@@ -2707,7 +2728,7 @@ impl ApiKeyStore for SurrealRegistryStore {
         let rows = self
             .handle()
             .query_json(
-                "SELECT id, name, status, created_at, expires_at, last_used_at, verifier \
+                "SELECT id, name, status, created_at, expires_at, last_used_at, verifier, grants \
                  FROM type::table($table) WHERE account_id = $account_id",
                 Some(json!({"table": "api_key", "account_id": account_id})),
             )
@@ -2723,6 +2744,7 @@ impl ApiKeyStore for SurrealRegistryStore {
                     created_at: key.created_at,
                     expires_at: key.expires_at,
                     last_used_at: key.last_used_at,
+                    grants: key.grants,
                 })
             })
             .collect()
@@ -2775,7 +2797,7 @@ impl ApiKeyStore for SurrealRegistryStore {
         let status = serde_json::to_value(key.status)
             .map_err(|error| MemoryError::Storage(format!("encode key status: {error}")))?;
         let sql = format!(
-            "BEGIN TRANSACTION; LET $active = SELECT count() AS count FROM api_key WHERE account_id = $account_id AND status = 'active' AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL; IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }}; CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version; COMMIT TRANSACTION;"
+            "BEGIN TRANSACTION; LET $active = SELECT count() AS count FROM api_key WHERE account_id = $account_id AND status = 'active' AND (expires_at IS NONE OR expires_at > time::now()) GROUP ALL; IF array::len($active) > 0 AND $active[0].count >= $max_active {{ THROW 'active API key limit reached'; }}; CREATE type::record('api_key', $id) SET id = $id, account_id = $account_id, name = $name, verifier = $verifier, status = $status, created_at = type::datetime($created_at), {expires_assignment}, {used_assignment}, version = $version, grants = $grants; COMMIT TRANSACTION;"
         );
         self.handle()
             .query_json(
@@ -2790,6 +2812,7 @@ impl ApiKeyStore for SurrealRegistryStore {
                     "expires_at": key.expires_at.map(|value| value.to_rfc3339()),
                     "last_used_at": key.last_used_at.map(|value| value.to_rfc3339()),
                     "version": key.version,
+                    "grants": key.grants,
                     "max_active": max_active,
                 })),
             )
@@ -4058,6 +4081,7 @@ mod tests {
             expires_at: Some(Utc::now() + chrono::Duration::days(1)),
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         second.write_api_key(&key).await.expect("write API key");
         let second_key = ApiKey {
@@ -4070,6 +4094,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         let cap_result = second.create_api_key_if_below_limit(&second_key, 1).await;
         std::assert_matches!(

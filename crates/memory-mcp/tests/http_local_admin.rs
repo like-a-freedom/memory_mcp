@@ -1417,6 +1417,7 @@ async fn issued_key_is_persisted_for_the_data_plane() {
         .expect("api key persisted");
     assert_eq!(stored.account_id, account_id);
     assert_eq!(stored.status, ApiKeyStatus::Active);
+    assert_eq!(stored.grants, vec!["memory:read", "memory:write"]);
     assert!(stored.expires_at.is_none());
     assert!(
         stored.verifier.verify(&pepper, credential.secret()),
@@ -1754,6 +1755,7 @@ async fn expiry_at_the_boundary_is_rejected() {
         expires_at: Some(chrono::Utc::now()),
         last_used_at: None,
         version: 1,
+        grants: vec!["memory:read".into(), "memory:write".into()],
     };
     harness
         .store
@@ -1806,6 +1808,7 @@ async fn active_key_cap_counts_only_live_keys() {
             expires_at,
             last_used_at: None,
             version: 1,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         harness
             .store

@@ -43,6 +43,8 @@ fn is_legacy_revision(version: &str) -> bool {
 pub(crate) struct ValidatedMcpRequest {
     pub(crate) method: String,
     pub(crate) name: Option<String>,
+    /// Validated app action from the same JSON-RPC envelope as the tool name.
+    pub(crate) app_action: Option<String>,
     pub(crate) subscription: bool,
     /// UTF-8 byte length of an inline `ingest` content argument.
     /// `None` means this request is not an inline ingest or its
@@ -724,6 +726,15 @@ pub async fn prevalidate_mcp(
     let validated = ValidatedMcpRequest {
         method: body_method.to_string(),
         name: expected_name.map(str::to_owned),
+        app_action: (body_method == "tools/call" && expected_name == Some("app_command"))
+            .then(|| {
+                params?
+                    .get("arguments")?
+                    .get("action")?
+                    .as_str()
+                    .map(str::to_owned)
+            })
+            .flatten(),
         subscription: body_method == "subscriptions/listen",
         ingest_source_bytes: inline_ingest_source_bytes(body_method, &value),
     };
@@ -1091,6 +1102,32 @@ mod tests {
         assert_eq!(response.status(), StatusCode::BAD_REQUEST);
         let body: Value = serde_json::from_str(&response_body(response).await).unwrap();
         assert_eq!(body["error"]["code"], -32020);
+    }
+
+    #[tokio::test]
+    async fn app_action_is_taken_from_the_validated_request_body() {
+        async fn action(request: Request<Body>) -> String {
+            request
+                .extensions()
+                .get::<ValidatedMcpRequest>()
+                .and_then(|validated| validated.app_action.clone())
+                .unwrap_or_default()
+        }
+        let state = HttpState::default_for_test().await;
+        let mut router = Router::new()
+            .route("/", post(action))
+            .layer(axum::middleware::from_fn_with_state(state, prevalidate_mcp));
+        let mut request = modern_request(
+            "tools/call",
+            json!({
+                "_meta": metadata(), "name": "app_command", "arguments": {"action": "recompute_decay"}
+            }),
+        );
+        request
+            .headers_mut()
+            .insert("Mcp-Name", "app_command".parse().unwrap());
+        let response = router.call(request).await.unwrap();
+        assert_eq!(response_body(response).await, "recompute_decay");
     }
 
     #[tokio::test]

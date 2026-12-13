@@ -1619,6 +1619,7 @@ impl ApiKeyStore for InMemoryStore {
                 created_at: k.created_at,
                 expires_at: k.expires_at,
                 last_used_at: k.last_used_at,
+                grants: k.grants.clone(),
             })
             .collect())
     }
@@ -2778,6 +2779,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         s.write_api_key(&key).await.unwrap();
         let duplicate = ApiKey {
@@ -2806,6 +2808,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         s.create_api_key_if_below_limit(&k1, 1).await.unwrap();
         k1.id = "ak_2".into();
@@ -2852,6 +2855,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         let revoked = ApiKey {
             id: "ak_r".into(),
@@ -2863,6 +2867,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         s.write_api_key(&active).await.unwrap();
         s.write_api_key(&revoked).await.unwrap();
@@ -3016,6 +3021,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 0,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         })
         .await
         .unwrap();

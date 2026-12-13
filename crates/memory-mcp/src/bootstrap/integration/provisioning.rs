@@ -217,6 +217,7 @@ impl ApiKeyIssuancePort for RegistryApiKeyIssuance {
             expires_at: key.expires_at,
             last_used_at: None,
             version: 0,
+            grants: crate::models::registry::default_api_key_grants(),
         };
         self.api_keys
             .create_api_key_if_below_limit(&api_key, key.cap)

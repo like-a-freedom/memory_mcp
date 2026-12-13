@@ -135,9 +135,6 @@ impl Authenticator {
             // Ownership is re-read alongside status/expiry: a key that no
             // longer belongs to the cached account must not keep acting as
             // that account just because its verifier still matches.
-            let key_valid = current_key
-                .as_ref()
-                .is_some_and(|k| is_key_current(k, now) && k.account_id == cached.account.id);
             // A positive cache hit still re-reads the account status. This
             // closes the deletion revocation window without requiring the
             // cache to become a second source of account lifecycle truth.
@@ -147,8 +144,10 @@ impl Authenticator {
                 .await
                 .ok()
                 .flatten();
-            if key_valid
-                && cached.verifier.verify(&self.pepper, cred.secret())
+            if let Some(key) = current_key
+                && is_key_current(&key, now)
+                && key.account_id == cached.account.id
+                && key.verifier.verify(&self.pepper, cred.secret())
                 && let Some(account) = current_account
                 && account.status == AccountStatus::Active
             {
@@ -156,6 +155,7 @@ impl Authenticator {
                 principal = Some(AuthenticatedPrincipal::ApiKey {
                     account: Arc::new(account),
                     key_id: cred.key_id().to_owned(),
+                    grants: key.grants,
                 });
             } else {
                 // Stale entry: key revoked/expired, secret mismatch, or
@@ -188,14 +188,12 @@ impl Authenticator {
                     && account.status == AccountStatus::Active
                 {
                     let account = Arc::new(account);
-                    self.cache.put_positive(
-                        cred.key_id().to_string(),
-                        account.clone(),
-                        k.verifier.clone(),
-                    );
+                    self.cache
+                        .put_positive(cred.key_id().to_string(), account.clone());
                     principal = Some(AuthenticatedPrincipal::ApiKey {
                         account,
                         key_id: cred.key_id().to_owned(),
+                        grants: k.grants.clone(),
                     });
                     verified = true;
                 }
@@ -242,7 +240,11 @@ impl Authenticator {
     pub async fn is_current(&self, principal: &AuthenticatedPrincipal) -> bool {
         let now = Utc::now();
         match principal {
-            AuthenticatedPrincipal::ApiKey { account, key_id } => {
+            AuthenticatedPrincipal::ApiKey {
+                account,
+                key_id,
+                grants,
+            } => {
                 let key = self.api_keys.find_api_key(key_id).await.ok().flatten();
                 let current = self
                     .accounts
@@ -250,9 +252,12 @@ impl Authenticator {
                     .await
                     .ok()
                     .flatten();
-                let key_ok =
-                    key.is_some_and(|k| k.account_id == account.id && is_key_current(&k, now));
-                let account_ok = current.is_some_and(|a| a.status == AccountStatus::Active);
+                let key_ok = key.is_some_and(|k| {
+                    k.account_id == account.id && is_key_current(&k, now) && k.grants == *grants
+                });
+                let account_ok = current.is_some_and(|a| {
+                    a.status == AccountStatus::Active && a.tenant_id == account.tenant_id
+                });
                 key_ok && account_ok
             }
             #[cfg(feature = "control-plane")]
@@ -268,7 +273,9 @@ impl Authenticator {
                         .await
                         .ok()
                         .flatten()
-                        .is_some_and(|a| a.status == AccountStatus::Active)
+                        .is_some_and(|a| {
+                            a.status == AccountStatus::Active && a.tenant_id == account.tenant_id
+                        })
             }
         }
     }
@@ -388,6 +395,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 1,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         let stores =
             crate::http::registry::RegistryStores::from_backend(Arc::new(InMemoryStore::default()));
@@ -545,6 +553,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 1,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         let stores = crate::http::registry::RegistryStores::from_backend(store.clone());
         stores
@@ -591,6 +600,7 @@ mod tests {
             expires_at: None,
             last_used_at: None,
             version: 1,
+            grants: vec!["memory:read".into(), "memory:write".into()],
         };
         let stores = crate::http::registry::RegistryStores::from_backend(store.clone());
         stores
@@ -637,6 +647,7 @@ mod tests {
                 expires_at: None,
                 last_used_at: None,
                 version: 1,
+                grants: vec!["memory:read".into(), "memory:write".into()],
             })
             .await
             .unwrap();
@@ -660,12 +671,11 @@ mod tests {
         );
         let raw = format!("mem_sk_{key_id}_{}", str::from_utf8(secret).unwrap());
 
-        // Seed the cache with the wrong Account for this key id, using the
-        // real verifier so only the ownership rule can reject the request.
+        // Seed the cache with the wrong Account for this key id so only the
+        // ownership rule can reject the otherwise valid credential.
         cache.put_positive(
             key_id.to_string(),
             Arc::new(active_account("acct_other", "ten_2")),
-            verifier.clone(),
         );
         std::assert_matches!(
             auth.authenticate_bearer(&raw).await,
@@ -678,7 +688,6 @@ mod tests {
         cache.put_positive(
             key_id.to_string(),
             Arc::new(active_account("acct_owner", "ten_1")),
-            verifier,
         );
         match auth.authenticate_bearer(&raw).await {
             AuthDecision::Allow(AuthenticatedPrincipal::ApiKey { account, .. }) => {

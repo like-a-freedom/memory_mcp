@@ -533,6 +533,19 @@ async fn issued_api_key_secret_is_a_usable_data_plane_credential() {
 /// real data-plane endpoint with the issued credential and therefore
 /// closes the seam the parse-only test above cannot see.
 #[tokio::test]
+async fn write_key_cannot_trigger_fact_invalidation_through_app_command() {
+    let (fixture, _mock, _cookie) = spawn_with_env(Vec::new()).await;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .expect("client");
+    let response = mcp_call(&client, &fixture.base_url, BOOTSTRAP_KEY, "tools/call", json!({
+        "name": "app_command", "arguments": {"session_id": "unused", "action": "recompute_decay", "confirmed": true}
+    })).await;
+    assert_eq!(response["http_status"], 403);
+}
+
+#[tokio::test]
 async fn issued_api_key_credential_authenticates_against_the_data_plane() {
     let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
     let client = reqwest::Client::builder()

@@ -1547,7 +1547,7 @@ impl LocalAdminStore for SurrealRegistryStore {
         }
 
         let sql = "
-            RETURN { items: (SELECT id, account_id, name, verifier, status, created_at, expires_at, last_used_at, version
+            RETURN { items: (SELECT id, account_id, name, verifier, status, created_at, expires_at, last_used_at, version, grants
             FROM api_key
             WHERE account_id = $account_id AND id > $cursor
             ORDER BY id ASC
@@ -1634,7 +1634,8 @@ impl LocalAdminStore for SurrealRegistryStore {
                     created_at = time::now(),
                     expires_at = $expires_at,
                     last_used_at = NONE,
-                    version = 1;
+                    version = 1,
+                    grants = $grants;
                 CREATE type::record('local_admin_client_key', $key_id) SET
                     key_id = $key_id,
                     account_id = $account_id,
@@ -1667,7 +1668,7 @@ impl LocalAdminStore for SurrealRegistryStore {
                     grants_client_data_access = true;
             };
             LET $target = IF array::len($op) > 0 { $op[0].result_resource_id } ELSE { $key_id };
-            SELECT id, account_id, name, verifier, status, created_at, expires_at, last_used_at, version FROM api_key WHERE id = type::record('api_key', $target) LIMIT 1;
+            SELECT id, account_id, name, verifier, status, created_at, expires_at, last_used_at, version, grants FROM api_key WHERE id = type::record('api_key', $target) LIMIT 1;
             COMMIT TRANSACTION;
         "#;
 
@@ -1681,6 +1682,7 @@ impl LocalAdminStore for SurrealRegistryStore {
                         "key_id": command.key_id.clone(),
                         "name": command.name,
                         "verifier": hex::encode(command.verifier.0),
+                        "grants": crate::models::registry::default_api_key_grants(),
                         "operation_id": operation_id,
                         "operation_record_id": operation_record_id,
                         "fingerprint": fingerprint,
@@ -1953,6 +1955,7 @@ fn key_meta_from_api_key(row: &Value) -> LocalResult<ApiKeyMeta> {
         created_at: key.created_at,
         expires_at: key.expires_at,
         last_used_at: key.last_used_at,
+        grants: key.grants,
     })
 }
 

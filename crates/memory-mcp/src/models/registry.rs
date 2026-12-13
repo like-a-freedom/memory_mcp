@@ -94,6 +94,19 @@ pub struct ApiKey {
     pub expires_at: Option<DateTime<Utc>>,
     pub last_used_at: Option<DateTime<Utc>>,
     pub version: u64,
+    /// Explicit data-plane grants; a missing legacy field confers no rights.
+    #[serde(default)]
+    pub grants: Vec<String>,
+}
+
+pub const MEMORY_READ_SCOPE: &str = "memory:read";
+pub const MEMORY_WRITE_SCOPE: &str = "memory:write";
+pub const MEMORY_RETRACT_SCOPE: &str = "memory:retract";
+pub const MEMORY_SCOPES: &[&str] = &[MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE, MEMORY_RETRACT_SCOPE];
+
+/// Entitlements retained for legacy keys and granted to ordinary newly issued keys.
+pub fn default_api_key_grants() -> Vec<String> {
+    vec![MEMORY_READ_SCOPE.into(), MEMORY_WRITE_SCOPE.into()]
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
@@ -111,6 +124,7 @@ pub struct ApiKeyMeta {
     pub created_at: DateTime<Utc>,
     pub expires_at: Option<DateTime<Utc>>,
     pub last_used_at: Option<DateTime<Utc>>,
+    pub grants: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

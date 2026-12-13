@@ -2,10 +2,8 @@
 //!
 //! Two caches live here:
 //!
-//! - **positive** caches `(Account, KeyedVerifier)` keyed by
-//!   `key_id`. Caching the verifier alongside the account matters:
-//!   a cache hit must still verify the supplied secret, otherwise a
-//!   revoked credential would be accepted until TTL expiry.
+//! - **positive** caches the account keyed by `key_id`. The current
+//!   key verifier, status, expiry and grants are always re-read from storage.
 //! - **negative** caches recently-rejected `key_id`s so a flood of
 //!   forged credentials does not translate into a flood of
 //!   registry reads.
@@ -19,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use lru::LruCache;
 
-use crate::http::registry::models::{Account, KeyedVerifier};
+use crate::http::registry::models::Account;
 use crate::http::sync::recover_lock;
 
 const POSITIVE_TTL: Duration = Duration::from_mins(1);
@@ -27,7 +25,6 @@ const NEGATIVE_TTL: Duration = Duration::from_secs(5);
 
 pub struct CachedPrincipal {
     pub account: Arc<Account>,
-    pub verifier: KeyedVerifier,
 }
 
 pub struct PrincipalCache {
@@ -56,8 +53,8 @@ impl PrincipalCache {
         }
     }
 
-    pub fn put_positive(&self, key_id: String, account: Arc<Account>, verifier: KeyedVerifier) {
-        let cached = Arc::new(CachedPrincipal { account, verifier });
+    pub fn put_positive(&self, key_id: String, account: Arc<Account>) {
+        let cached = Arc::new(CachedPrincipal { account });
         recover_lock(&self.positive).put(key_id, (cached, Instant::now()));
     }
 
@@ -86,7 +83,7 @@ impl PrincipalCache {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::http::registry::models::{Account, AccountStatus, KeyedVerifier};
+    use crate::http::registry::models::{Account, AccountStatus};
 
     fn account(id: &str) -> Account {
         Account {
@@ -111,7 +108,7 @@ mod tests {
     fn positive_cache_returns_arc_within_ttl() {
         let c = PrincipalCache::new(8);
         let a = Arc::new(account("acct_1"));
-        c.put_positive("ak_1".into(), a.clone(), KeyedVerifier([0; 32]));
+        c.put_positive("ak_1".into(), a.clone());
         let got = c.get_positive("ak_1").expect("hit");
         assert_eq!(got.account.id, "acct_1");
     }
@@ -119,11 +116,7 @@ mod tests {
     #[test]
     fn invalidate_clears_both_caches() {
         let c = PrincipalCache::new(8);
-        c.put_positive(
-            "ak_1".into(),
-            Arc::new(account("acct_1")),
-            KeyedVerifier([0; 32]),
-        );
+        c.put_positive("ak_1".into(), Arc::new(account("acct_1")));
         c.put_negative("ak_1".into());
         c.invalidate("ak_1");
         assert!(c.get_positive("ak_1").is_none());

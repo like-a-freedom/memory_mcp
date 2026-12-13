@@ -142,12 +142,12 @@ protocol choices remain subject to comparative qualification.
 
 ## Credential upgrade
 
-Target implementation policy. The [HTTP principal](../../crates/memory-mcp/src/http/principal.rs)
-carries scopes for OIDC while API keys carry an account and key ID.
-[Scope middleware](../../crates/memory-mcp/src/http/middleware/auth.rs)
-currently checks OIDC grants. Separate names alone cannot implement separate
-permissions for keys. This decision derives from the product authorization
-boundary and the [issuance workflow](../../crates/memory-mcp/src/provisioning/api.rs).
+Implementation in progress. The [HTTP principal](../../crates/memory-mcp/src/http/principal.rs)
+carries explicit grants for both OIDC and API keys. [Scope middleware](../../crates/memory-mcp/src/http/middleware/auth.rs)
+checks these grants, including the current `invalidate` tool and destructive app actions. The
+candidate interface and owner-authorized issuance of withdrawal grants remain incomplete. This
+decision derives from the product authorization boundary and the
+[issuance workflow](../../crates/memory-mcp/src/provisioning/api.rs).
 
 Persist explicit grants per API key in the control registry. Migrate valid
 legacy keys to existing read and write access only. Preserve expiry and
@@ -163,3 +163,11 @@ cannot confer the new grant.
 Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
 before enabling the candidate. A control upgrade can be required even when
 the tenant data format is unchanged.
+
+Control migration `060_api_key_grants` must run during a stop-the-world window: stop every old
+server and producer before starting the upgraded control plane. It backfills only active,
+unexpired legacy keys with read and write, and commits a marker in the same transaction so a
+retry cannot grant a later key whose grants are missing. Missing grants fail closed. Existing
+keys no longer authorize `invalidate`; ordinary key issuance does not yet offer the explicit
+withdrawal grant. Do not cut over until its owner-authorization workflow and the remaining task
+and action-path tests in task 12 are implemented and verified.

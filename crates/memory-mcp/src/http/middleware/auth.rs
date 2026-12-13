@@ -159,15 +159,14 @@ pub async fn authenticate(
     next.run(req).await
 }
 
-/// Enforce the permissions of the validated OAuth token against the already
-/// validated JSON-RPC method and name. API keys retain their existing access.
+/// Enforce the authenticated credential's grants against the validated operation.
 pub async fn authorize_scope(
     axum::extract::State(state): axum::extract::State<Arc<HttpState>>,
     req: axum::extract::Request,
     next: Next,
 ) -> Response {
     #[cfg(feature = "control-plane")]
-    if let Some(crate::http::principal::AuthenticatedPrincipal::Oidc { scope, .. }) = req
+    if let Some(principal) = req
         .extensions()
         .get::<crate::http::principal::AuthenticatedPrincipal>()
     {
@@ -177,11 +176,25 @@ pub async fn authorize_scope(
         let Some(required) = required_scope(request) else {
             return StatusCode::FORBIDDEN.into_response();
         };
-        let permitted = scope.split_ascii_whitespace().any(|grant| match required {
+        let matches = |grant: &str| match required {
             ScopeRequirement::Specific(required) => grant == required,
             ScopeRequirement::AnyMemory => crate::http::principal::MEMORY_SCOPES.contains(&grant),
-        });
+        };
+        let permitted = match principal {
+            crate::http::principal::AuthenticatedPrincipal::Oidc { scope, .. } => {
+                scope.split_ascii_whitespace().any(matches)
+            }
+            crate::http::principal::AuthenticatedPrincipal::ApiKey { grants, .. } => {
+                grants.iter().any(|grant| matches(grant))
+            }
+        };
         if !permitted {
+            if matches!(
+                principal,
+                crate::http::principal::AuthenticatedPrincipal::ApiKey { .. }
+            ) {
+                return StatusCode::FORBIDDEN.into_response();
+            }
             let metadata = format!(
                 "{}/.well-known/oauth-protected-resource",
                 state.config.public_base_url.trim_end_matches('/')
@@ -223,14 +236,30 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
         ("tools/call", Some("assemble_context" | "explain" | "recall")) => {
             Some(Specific(MEMORY_READ_SCOPE))
         }
-        ("tools/call", Some("retract")) => Some(Specific(MEMORY_RETRACT_SCOPE)),
-        (
-            "tools/call",
+        ("tools/call", Some("retract" | "invalidate")) => Some(Specific(MEMORY_RETRACT_SCOPE)),
+        ("tools/call", Some("app_command")) => match request.app_action.as_deref() {
+            Some("recompute_decay" | "archive_candidates") => Some(Specific(MEMORY_RETRACT_SCOPE)),
             Some(
-                "ingest" | "extract" | "resolve" | "invalidate" | "open_app" | "app_command"
-                | "remember",
-            ),
-        )
+                "approve_items"
+                | "approve_ingestion_items"
+                | "reject_items"
+                | "reject_ingestion_items"
+                | "edit_item"
+                | "commit_review"
+                | "commit_ingestion_review"
+                | "cancel_review"
+                | "cancel_ingestion_review"
+                | "restore_archived"
+                | "rebuild_communities"
+                | "export_diff"
+                | "expand_neighbors"
+                | "open_edge_details"
+                | "use_path_as_context"
+                | "close_session",
+            ) => Some(Specific(MEMORY_WRITE_SCOPE)),
+            _ => None,
+        },
+        ("tools/call", Some("ingest" | "extract" | "resolve" | "open_app" | "remember"))
         | ("tasks/cancel", _) => Some(Specific(MEMORY_WRITE_SCOPE)),
         (
             "server/discover"
@@ -450,6 +479,16 @@ mod tests {
 
     #[cfg(feature = "control-plane")]
     async fn scoped_method(scope: &str, method: &str, name: Option<&str>) -> Response {
+        scoped_method_with_action(scope, method, name, None).await
+    }
+
+    #[cfg(feature = "control-plane")]
+    async fn scoped_method_with_action(
+        scope: &str,
+        method: &str,
+        name: Option<&str>,
+        action: Option<&str>,
+    ) -> Response {
         use crate::http::registry::models::{Account, AccountStatus};
         let principal = crate::http::principal::AuthenticatedPrincipal::Oidc {
             account: Arc::new(Account {
@@ -474,6 +513,7 @@ mod tests {
             .insert(super::super::ValidatedMcpRequest {
                 method: method.into(),
                 name: name.map(str::to_owned),
+                app_action: action.map(str::to_owned),
                 subscription: false,
                 ingest_source_bytes: None,
             });
@@ -499,6 +539,7 @@ mod tests {
             .insert(super::super::ValidatedMcpRequest {
                 method: "tools/call".into(),
                 name: Some("assemble_context".into()),
+                app_action: None,
                 subscription: false,
                 ingest_source_bytes: None,
             });
@@ -530,6 +571,7 @@ mod tests {
             .insert(super::super::ValidatedMcpRequest {
                 method: "tools/call".into(),
                 name: Some("ingest".into()),
+                app_action: None,
                 subscription: false,
                 ingest_source_bytes: None,
             });
@@ -566,6 +608,74 @@ mod tests {
                 .contains(
                     "resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""
                 )
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    async fn api_key_request(grants: Vec<String>, name: &str) -> Response {
+        use crate::http::registry::models::{Account, AccountStatus};
+        let principal = crate::http::principal::AuthenticatedPrincipal::ApiKey {
+            account: Arc::new(Account {
+                id: "account".into(),
+                tenant_id: "tenant".into(),
+                status: AccountStatus::Active,
+                created_at: chrono::Utc::now(),
+                display_name: None,
+            }),
+            key_id: "key".into(),
+            grants,
+        };
+        let mut req = axum::http::Request::builder()
+            .method("POST")
+            .uri("/")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        req.extensions_mut().insert(principal);
+        req.extensions_mut()
+            .insert(super::super::ValidatedMcpRequest {
+                method: "tools/call".into(),
+                name: Some(name.into()),
+                app_action: None,
+                subscription: false,
+                ingest_source_bytes: None,
+            });
+        let state = crate::http::HttpState::default_for_test().await;
+        Router::new()
+            .route("/", post(accept_any))
+            .layer(axum::middleware::from_fn_with_state(state, authorize_scope))
+            .call(req)
+            .await
+            .unwrap()
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn api_key_with_write_grant_cannot_retract() {
+        assert_eq!(
+            api_key_request(vec!["memory:write".into()], "retract")
+                .await
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn api_key_without_grants_cannot_read() {
+        assert_eq!(
+            api_key_request(Vec::new(), "recall").await.status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn api_key_with_retract_grant_can_retract() {
+        assert_eq!(
+            api_key_request(vec!["memory:retract".into()], "retract")
+                .await
+                .status(),
+            StatusCode::OK
         );
     }
 
@@ -620,6 +730,60 @@ mod tests {
         assert_eq!(
             scoped_request("memory:write", "recall").await.status(),
             StatusCode::FORBIDDEN
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn write_only_oauth_cannot_invalidate_via_app_decay() {
+        let response = scoped_method_with_action(
+            "memory:write",
+            "tools/call",
+            Some("app_command"),
+            Some("recompute_decay"),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn write_only_oauth_can_close_an_app_session() {
+        let response = scoped_method_with_action(
+            "memory:write",
+            "tools/call",
+            Some("app_command"),
+            Some("close_session"),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn unknown_app_action_is_not_authorized() {
+        let response = scoped_method_with_action(
+            "memory:write memory:retract",
+            "tools/call",
+            Some("app_command"),
+            Some("unregistered"),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn legacy_invalidate_requires_retract_scope() {
+        assert_eq!(
+            scoped_request("memory:write", "invalidate").await.status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            scoped_request("memory:retract", "invalidate")
+                .await
+                .status(),
+            StatusCode::OK
         );
     }
 
