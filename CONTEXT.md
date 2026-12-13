@@ -6,6 +6,10 @@
 
 ## Public surface (frozen)
 
+[ADR-0087](docs/adr/0087-minimal-agent-memory-interface.md) accepts a future
+three-tool design. The current freeze remains until the
+[transition gates](docs/superpowers/plans/2026-12-13-agent-memory-interface.md) pass.
+
 Exactly eight MCP tools. The `public_surface_snapshot` test in
 `crates/memory-mcp/tests/agent_memory_lifecycle_release_gate.rs` freezes this
 surface.

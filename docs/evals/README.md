@@ -1,5 +1,9 @@
 # Evaluation profiles
 
+The [2026 research review and validation design](AGENT_MEMORY_RESEARCH_2026-12-13.md)
+links the proposed three-tool interface to published evidence. Local
+comparative results are pending.
+
 Release recovery: [2.0.2](RELEASE_2_0_2.md). Previous native qualification and evidence limits: [2.0.0](RELEASE_2_0_0.md).
 
 ## LongMemEval-V2

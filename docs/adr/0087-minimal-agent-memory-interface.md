@@ -1,0 +1,165 @@
+# ADR-0087. Separate capture, recall and withdrawal in the agent interface
+
+Accepted on 2026-12-13 for the target design. This settles the agent tool
+boundary left open by [ADR-0085](0085-agent-memory-responsibilities.md) and
+[ADR-0086](0086-agent-memory-write-and-read-semantics.md). The existing
+eight-tool deployment remains unchanged pending migration and evaluation.
+
+## Three tools
+
+- `remember` (`memory:write`) accepts an array of observations. Only
+  `content` is required per item. Optional context includes `interpretation`,
+  `observed_at`, `valid_from`, `source_ref`, `corrects`, `origin`, `based_on` and `identity`.
+  The server owns ontology, ranking and trust. Distinguish user statements,
+  external sources, tool observations and agent inferences. Repetition of
+  an inference supplies no independent corroboration.
+- `recall` (`memory:read`) accepts a query, explicit IDs or a continuation cursor. The server
+  selects retrieval strategies. Detail levels are `brief`, `standard`
+  (default) and `full` with continuation. Every level reports coverage and
+  preserves material conflicts, attribution and safe limitations. Complete
+  coverage describes execution of the authorized search within its stated
+  bounds. Empty results cannot prove absence.
+- `retract` (`memory:retract`) requires explicit IDs and a reason. Keeping
+  withdrawal separate lets clients independently approve it and prevents
+  mixed capture and withdrawal batches. The name distinguishes withdrawal
+  from supersession. Changes in circumstances and corrections enter through
+  `remember`.
+
+## Scope and consequences
+
+[MemContract (NeurIPS, conference abstract)](https://neurips.cc/virtual/2026/loc/sydney/poster/154728)
+reports greater separation on revision and provenance tasks than on simple
+storage and retrieval. [Tool-REX (ICLR)](https://proceedings.iclr.cc/paper_files/paper/2026/hash/e54a9889f1048526365ed8fb56c8c8cd-Abstract-Conference.html)
+shows the value of informative descriptions in large catalogs. Preserve
+selection cues and test each intent separately. Three tools reflect our
+permission boundaries. Their comparative utility requires a local trial.
+
+Agents address [sources and claims](../../GLOSSARY.md#memory-domain). A
+source identifies the entire contribution. A claim identifies one attributed
+assertion. External references and public source IDs serve different purposes.
+Internal fact, graph and reconciliation identifiers stay private.
+
+Individual withdrawal extends the scope described in
+[ADR-0015](0015-distinguish-correction-from-supersession.md). Preserve unrelated
+claims, independent support and audit history. Reassess known dependencies and
+exclude conclusions that have lost their only support from confirmed results.
+The existing fact-wide close operation cannot implement selective withdrawal
+by itself. The storage design remains open.
+
+## Server-derived values and compact responses
+
+Accepted on 2026-12-13 (Q51–Q58). The [tool contract](../superpowers/specs/2026-12-13-agent-memory-interface-design.md#tool-contract)
+keeps deterministic derivations on the server. An ordinary call needs only
+source content, a read selector, or withdrawal targets and a reason.
+Clients may supply optional constraints when they know more than the server.
+The server validates explicit inputs and preserves uncertainty where evidence
+is missing. Authority, transaction time and revision remain server-owned.
+
+Use compact tool-specific results inside standard MCP framing. Return guidance
+only when it helps the agent act. The [December diagnostic](../evals/CODEX_NATIVE_WORKFLOW_2026-12-09.md)
+found invalid source-window argument combinations. Opaque continuations
+remove that calculation from the caller. [MemR³ (NeurIPS)](https://neurips.cc/media/neurips-2026/Slides/149691.pdf)
+motivates targeted follow-up when evidence is missing. It does not validate
+a particular guidance field or cursor design. Test both locally.
+
+Enforce bounded outputs and disclose omissions as in [ADR-0084](0084-bounded-public-explain-citations.md).
+Measure limits for the new contract before release. Never silently shorten
+accepted source content. Stable retry semantics and non-disclosing errors
+are product integrity requirements.
+
+## Capture and recall contract
+
+An agent declares origin optionally. Missing origin defaults to `unknown`
+unless a trusted integration supplies evidence. Keep declarations distinct
+from verified provenance. The server assigns trust, transaction time and
+revision. Preserve uncertainty when dates are absent. An observation can
+precede the start of validity. Apply an explicit start only to claims it
+governs, never indiscriminately to a multi-date document.
+
+Reject an invalid request envelope or request-wide authorization failure
+before processing any item. Within an admitted batch, each observation
+commits atomically and independently. Return a compact receipt per input
+with its position, source ID on success, status and actionable warnings
+or errors. A stored receipt confirms persistence and search eligibility.
+Read derived claims through recall when the task requires verification.
+
+An optional request-level `idempotency_key` permits safe resumption after
+interruption. A replay of the same request returns recorded outcomes in
+input order and resumes unfinished work. Reuse with changed input conflicts.
+Strict retry protection requires a stable key. A corrected subset is a new
+request.
+
+Query and addressed recall use the same result structure. Detail controls
+how much supporting material is shown. Distinguish source evidence from
+claims, disclose inference, temporal applicability and conflicting evidence,
+and keep uncalibrated scores internal. Addressed source reads report
+processing as `pending`, `complete` or `failed`. Failed extraction leaves
+the source available subject to authorization and withdrawal. No mandatory
+polling or separate status tool is required.
+
+## Durable withdrawal
+
+A decision to withdraw support survives re-extraction and reindexing.
+Preserve its reason and scope beyond the lifetime of a particular extracted
+record. Every current read path, including quotations and source fallback,
+must respect that decision. An ambiguous rematch cannot automatically
+reinstate withdrawn support. Preserve unrelated claims, new independent
+evidence and authorized historical audit.
+
+## Identity, time and isolation
+
+Accepted on 2026-12-13 (Q59–Q64). The
+[contract](../superpowers/specs/2026-12-13-agent-memory-interface-design.md#selection-and-isolation)
+governs both transports.
+
+- Keep explicit identity evidence in capture. The [alias regression](../evals/ALIAS_BINDING_FOLLOWUP_2026-12-09.md#alias-and-attribute-retrieval-through-the-public-cli)
+  needed an explicit binding even with zero extracted facts. Losing that
+  signal would make removing resolve unsafe. A scoped, revocable assertion
+  allows retrieval without granting an agent an irreversible entity merge.
+- Keep a single range with a named time axis. Event, observation and
+  recording can fall in different months. A validity interval alone cannot
+  answer all three questions. Honor authorized explicit constraints first.
+  Disclose derived constraints and preserve ambiguity when evidence runs out.
+- Pin continuation order to prevent duplicates under concurrent writes.
+  Pay the cost of bounded retained state or equivalent replay. Restart an
+  unsafe continuation to protect withdrawals and access changes. Preserve
+  [revision-bounded history](0083-revision-bounded-temporal-context.md).
+- Capture procedural outcomes, including failures, with ordinary evidence.
+  [TrajWiki, Table 8](https://arxiv.org/html/2608.00967v2) motivates testing
+  retained trajectories against summaries. It establishes neither a server
+  reasoning requirement nor permission to execute a recalled procedure.
+- Preserve [local namespace selection](0038-one-active-namespace-per-server.md)
+  and [HTTP storage binding](0053-explicit-http-storage-and-migration-composition.md).
+  The [runtime pool](../../crates/memory-mcp/src/http/runtime/pool.rs)
+  carries the registry binding into [SurrealDB storage](../../crates/memory-mcp/src/http/runtime/storage.rs).
+  Project relevance can help distinguish names within one tenant. Treating
+  project as a partition would hide legitimate cross-project evidence and
+  duplicate the tenant boundary. Isolation is a product invariant.
+
+The [walkthrough](../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#contract-walkthrough)
+specifies local counterexamples. Research motivates the experiments. The
+protocol choices remain subject to comparative qualification.
+
+## Credential upgrade
+
+Target implementation policy. The [HTTP principal](../../crates/memory-mcp/src/http/principal.rs)
+carries scopes for OIDC while API keys carry an account and key ID.
+[Scope middleware](../../crates/memory-mcp/src/http/middleware/auth.rs)
+currently checks OIDC grants. Separate names alone cannot implement separate
+permissions for keys. This decision derives from the product authorization
+boundary and the [issuance workflow](../../crates/memory-mcp/src/provisioning/api.rs).
+
+Persist explicit grants per API key in the control registry. Migrate valid
+legacy keys to existing read and write access only. Preserve expiry and
+revocation. Missing grants after migration fail closed. An authenticated
+account owner with recent authentication can explicitly issue withdrawal
+rights only within account policy. A control session confers no data-plane
+rights by itself. OIDC requires an explicit scope from the trusted issuer.
+Revalidate authorization on replay and invalidate cached grants on revocation.
+Document the credential change before cutover. Clients relying on legacy
+invalidation need a new grant for withdrawal. Existing access to ingestion
+cannot confer the new grant.
+
+Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
+before enabling the candidate. A control upgrade can be required even when
+the tenant data format is unchanged.

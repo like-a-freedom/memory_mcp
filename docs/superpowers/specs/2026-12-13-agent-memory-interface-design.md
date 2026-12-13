@@ -1,0 +1,350 @@
+# Agent memory interface and evidence support
+
+Target design, 2026-12-13. The three capabilities, support policy and
+Q51–Q64 contract decisions are accepted. Examples illustrate those decisions.
+The deployed eight tools remain in service. No comparative qualification is claimed.
+
+## Contract ownership
+
+[ADR-0085](../../adr/0085-agent-memory-responsibilities.md) assigns
+responsibilities. [ADR-0086](../../adr/0086-agent-memory-write-and-read-semantics.md)
+defines write visibility and replay. [ADR-0087](../../adr/0087-minimal-agent-memory-interface.md)
+defines the three permission boundaries. [ADR-0088](../../adr/0088-agent-reasoning-and-evidence-boundaries.md)
+defines model and evidence policy. The external agent owns LLM reasoning.
+
+## Tool contract
+
+Compute values server-side whenever the request, authenticated context or
+stored evidence determines them. Ordinary calls require no optional hints.
+Validate supplied constraints. Never replace an invalid date with today,
+invent missing provenance, or interpret omitted metadata as authorization.
+The server owns trust, transaction time, revisions, retrieval strategy,
+budgets, visibility checks and continuation state.
+
+### remember
+
+| Input | Meaning |
+|---|---|
+| `items` | Required array of observations, including for a single write |
+| `items[].content` | Required source text, preserved as supplied |
+| `items[].interpretation` | Optional interpretation kept distinct from the original |
+| `items[].origin` | Optional declaration of user statement, external source, tool observation or agent inference. Missing origin stays unknown unless established independently |
+| `items[].source_ref` | Optional external reference, distinct from the server-assigned source ID |
+| `items[].observed_at` | Optional time of observation |
+| `items[].valid_from` | Optional known start of validity for applicable claims |
+| `items[].corrects` | Optional claim ID, subject to authority and scope checks |
+| `items[].based_on` | Optional array of accessible public source or claim IDs forming the known basis |
+| `items[].identity` | Optional assertion with one nonempty `name` and a nonempty array of distinct `aliases` |
+| `idempotency_key` | Optional stable key for replay of the entire request |
+
+Preserve the distinction between omission and an invalid value. A malformed
+envelope, unauthorized operation or request-wide limit violation rejects the
+whole call. Invalid item content, dates, identity or references reject only
+that position after admission. Foreign and nonexistent references return the
+same safe error. Resolve references against already committed evidence. A
+client cannot supply a public ID for a new record or refer to a future batch
+position. Preserve supplied text exactly after checking it is nonblank.
+
+Check interpretation against attributable source spans and established
+claim relations. Unsupported elaborations stay attributed inferences.
+Flag known conflict, preserve the original and never let interpretation
+supply an independent basis or override a claim. If a valid_from applies
+unambiguously to just one assertion, apply it there only. If scope remains
+ambiguous, preserve the hint with a warning and leave unresolved starts
+unknown. Do not copy one date across a multi-date document.
+
+No client-generated record ID is needed. A server cannot recognize an
+ambiguous retry from identical content alone. Preserve the request key if
+available. Return ordered `results` with the source ID for stored items and
+an index for matching batch outcomes. A rejected item leaves no partial
+source. Reject request-wide failures before accepting any item.
+
+### recall
+
+| Input | Meaning |
+|---|---|
+| `query` | Search text |
+| `ids` | Addressed array of source or claim IDs |
+| `cursor` | Opaque continuation used alone |
+| `detail` | Optional `brief`, `standard` (default) or `full` |
+| `valid_at` | Optional world-time cutoff |
+| `known_at` | Optional knowledge-time cutoff |
+| `snapshot` | Optional opaque handle for reusing temporal boundaries across reads |
+| `window` | Optional range with at least one of `from`, `before` and an optional `axis` of `event`, `observation` or `recording` |
+
+Require exactly one of `query`, `ids` and `cursor`. Require nonblank search
+text or a nonempty ID list. For addressed reads report unavailable positions
+uniformly whether absent or restricted. Apply the same visibility policy to
+evidence links, quotes and summaries. A read grant alone permits no change
+to domain knowledge.
+
+An omitted valid time defaults to request time even when known_at is set.
+An omitted knowledge time selects the latest committed revision. Thus
+valid_at alone asks about the world then using evidence available now.
+For a strict past view pass both cutoffs. Pin resolved values once and
+return effective times with the reusable snapshot. Resolve known_at to the
+last committed revision at or before that instant, capped at the captured
+head. No qualifying revision means an empty historical view. Preserve
+[historical omissions](../../compatibility/TEMPORAL_CONTEXT.md) until
+revision-visible replacements pass replay tests. Omit unprovable channels
+with partial coverage. Never infer earlier knowledge from migration time.
+
+The server issues any snapshot and continuation handles. A refined query
+can reuse the snapshot. A cursor resumes the same selection and parameters.
+Neither conveys authority. Recheck access and enforce applicable withdrawal
+rules on every read. Do not silently advance a failed continuation.
+
+Return `items` and `coverage`, including an empty array for an empty search.
+Disclose meaningful limitations, truncation and continuation when available.
+Preserve attribution and unresolved conflicts at every detail level.
+Addressed source reads expose processing status independently of coverage.
+
+### Selection and isolation
+
+Apply the [credential upgrade policy](../../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
+Use separate read, write and withdrawal grants. Recheck authorization for
+tasks, resources, app actions and replay as well as direct tool calls.
+
+Resolve authority before selection. In local mode use the configured Active
+Namespace. In HTTP resolve the authenticated tenant through the registry
+and bind its SurrealDB namespace and database. Never accept a tool argument
+for tenant, namespace, scope or project. An integration may supply trusted
+project context for ranking authorized candidates. Search across projects
+within the tenant remains possible. Names shared across projects do not
+establish identity. Apply isolation to every lookup, index, cache, task,
+receipt, retry key, citation and derived link. Reauthorize replay before
+returning prior outcomes. A tenant rebind must never reuse stale state.
+
+Treat `identity` as evidence attributed to its source. Index the assertion
+even when no facts are extracted. Apply it only where applicable, authorized
+and sufficiently disambiguated. Return accessible binding evidence with an
+alias match. Keep conflicting referents separate, disclose ambiguity and
+avoid transferring attributes across candidates. Retraction removes the
+withdrawn basis from current resolution. Independent evidence may survive.
+An invalid identity object rejects its item. A well-formed ambiguous assertion
+can be stored with a warning. Manual entity merges remain operator work.
+
+Apply explicit valid constraints ahead of deterministic inference. Reject
+invalid combinations. Return effective inferred filters when they affect
+selection. If an axis cannot be established, leave the range unapplied,
+report partial coverage and identify the ambiguity. Never present those
+candidates as verified matches. With a known axis, exclude undated evidence
+from confirmed range matches and disclose relevant gaps. No generative
+model is needed. Use half-open ranges [from, before), with missing ends
+unbounded. Require increasing bounds and RFC 3339 instants with offsets,
+normalizing to UTC. Date-only range bounds mean midnight UTC.
+
+Use occurrence evidence for each event, observation time for the witness,
+and server commit time for recording. A November decision observed in
+December, recorded in January and effective in February demonstrates four
+distinct dates. A window restricts evidence within the authorized snapshot.
+It cannot reveal January records in a December knowledge view. A validity
+start alone establishes no event occurrence.
+
+Reject a snapshot combined with explicit `valid_at` or `known_at`. Allow a
+new query, window or addressed read against its pinned temporal boundaries.
+A cursor accepts no siblings. Bind handles to caller and storage binding,
+and cursors also to the original selection, detail and stable order.
+Ordinary inserts and enrichment cannot reorder or extend a page sequence.
+Recheck access on every page. When withdrawal or access changes make
+continuation unsafe, return no page and `cursor_invalidated` with
+`retryable: false`. Restart with a fresh authorized read. Use the same
+non-disclosing error for expired, foreign or unknown cursors and
+`snapshot_invalidated` for unusable snapshots. Historical audit remains
+subject to current permissions. A snapshot cannot bypass current withdrawal
+policy by pinning a formerly current read.
+
+Store procedures as source text describing conditions, action, observed
+outcome and failure cases. Keep proposed explanations separate. Recall
+relevant failures beside successes. Prior success conveys no execution
+permission. Preserve [the procedure gate](../../adr/0016-agent-memory-lifecycle-integration.md)
+for any derived promotion.
+
+### retract
+
+Require an explicit `ids` array and a `reason`. The server records the
+withdrawal time. Return `results` per target. An authorized replay returns
+`already_retracted` without closing another interval or replacing the
+original reason. A withdrawal cannot be targeted by search text.
+Require a nonempty list and nonblank reason. Process targets in input order,
+each atomically. Duplicate IDs in one call follow the same replay rule.
+Withdrawing a source suppresses its contributions without withdrawing another
+source. A later source withdrawal still covers the remaining claims after an
+individual claim was withdrawn. Never infer a new grant from the result.
+Preserve the original reason under concurrent retries. Authorization and
+visibility checks apply before revealing whether a target was withdrawn.
+
+### Responses and bounds
+
+Use standard MCP framing and one tool-specific payload. Omit redundant
+success wrappers, nulls and unused optional collections. Include `guidance`
+only for an actionable next step. Errors use stable `code`, safe `message`,
+optional `field` and `retryable` indicating whether an unchanged retry is
+appropriate. Preserve per-item errors in partial batches. Never expose
+internal queries, traces or private identifiers. When existence is protected,
+unavailable and absent targets must be indistinguishable.
+
+Bound item count, source size, total input, addressed IDs, each detail
+level, cursor length and lifetime. Set values from measured workloads and
+the [existing citation policy](../../adr/0084-bounded-public-explain-citations.md)
+before release. Reject oversized writes explicitly. Disclose read omissions
+and offer continuation where possible.
+
+The [historical snapshot rationale](../../adr/0083-revision-bounded-temporal-context.md)
+and [source-window failures](../../evals/CODEX_NATIVE_WORKFLOW_2026-12-09.md)
+motivate server-managed handles. [MemR³](https://neurips.cc/media/neurips-2026/Slides/149691.pdf)
+studies evidence gaps. The exact argument names, defaults, errors and limits
+are engineering decisions requiring local compatibility and usability tests.
+
+## Support at read time
+
+For each proposition, evaluate only evidence visible to the caller under
+current authorization at the requested knowledge snapshot and valid time.
+Apply withdrawal and scope checks before accounting for support. Match
+subject, predicate, qualifiers, units and time. A decision to adopt a
+database and evidence of its deployment answer different questions.
+
+Group known copies and derived summaries by their common observation.
+Preserve links for authorized inspection. Classify relationships as
+`dependent`, `independent` or `unknown`. Independent observations require
+positive provenance showing separate evidential bases. Distinct IDs, varied
+wording and absence of known links are insufficient. Unknown relationships
+cannot add corroboration. Do not equate equivalence of claims with common
+origin. The initial implementation uses known dependencies only.
+
+A basis is adequate for a proposition only when its visible, attributable
+source directly supports that subject, predicate, value, qualifiers and time,
+and the source has authority for that kind of assertion under
+[the trust policy](../../adr/0075-carry-the-existing-trustclass-on-claims-and-edges.md).
+An authenticated user can establish their own stated preference. A deployment
+decision alone cannot establish the deployed version. A verified observation
+can support what it measured within its stated scope. Declared origin,
+a model score, an interpretation or a source ID alone cannot establish this.
+Preserve evidence whose adequacy is unknown without counting it as adequate.
+Only separately verified acquisition events with distinct evidential bases
+can establish independence. Different events quoting one upstream probe
+are dependent. Unknown ancestry, cycles or incomplete traversal cannot
+establish independence. Mark material traversal gaps as partial.
+
+Apply the first matching rule. Assess support independently of the size
+of the rendered excerpt. Material coverage gaps remain visible.
+
+| Condition | Category |
+|---|---|
+| Applicable evidence leaves a material conflict unresolved | `disputed` |
+| At least two adequate, demonstrably independent observations support the same proposition | `corroborated` |
+| At least one adequate basis supports it | `supported` |
+| No adequate basis established | `unverified` |
+
+Two is the minimum for corroboration by definition. It confers no voting
+power. Preserve grounds for each alternative. A single authorized preference
+can suffice. Never interpret missing or restricted evidence as disproof.
+Do not expose a hidden witness through status, counts, warnings or pagination.
+Keep current assessments outside strict historical replay.
+
+### Why these rules
+
+[Evidence Laundering (EMNLP, Tables 1 and 9)](https://aclanthology.org/2026.emnlp-main.509.pdf)
+and [Whose Facts Win? (ACL, Figure 8)](https://aclanthology.org/2026.acl-long.1357.pdf)
+motivate grouping repeated support. [Conflicting references (ACL, Table 2)](https://aclanthology.org/2026.acl-long.11.pdf)
+motivates checking that reasons survive grouping. These studies concern
+web or synthetic evidence. The following memory cases test transfer.
+
+| Paired case | Required result |
+|---|---|
+| One deployment probe, then twenty reports derived from it | No promotion or popularity bonus |
+| Two separately verified measurements with identical wording | Corroboration possible despite textual duplication |
+| A verified observation and an unattributed copy | Support remains, independence unknown |
+| Ten supporting documents and one unresolved applicable counterexample | Disputed with both grounds available |
+| A second witness hidden by policy versus no second witness | Same observable support and disclosure |
+| Withdraw one of two independent witnesses | Current support falls to the remaining basis, strict prior snapshot preserves its own assessment under current rights |
+| Re-extract a source containing a withdrawn budget and an unrelated location | Location survives, withdrawn budget cannot return as active support |
+
+## Wire examples
+
+One observation, immediately readable by the returned source ID.
+
+```json
+{"items":[{"content":"Atlas uses PostgreSQL in production.","origin":"tool_observation"}]}
+```
+
+```json
+{"results":[{"index":0,"id":"source_123","status":"stored"}]}
+```
+
+Addressed recall before extraction finishes. Coverage concerns what could
+be established for the request. A raw observation cannot stand in for an
+extracted claim.
+
+```json
+{"ids":["source_123"]}
+```
+
+```json
+{"items":[{"id":"source_123","content":"Atlas uses PostgreSQL in production.","processing":"pending"}],"coverage":"partial","limitations":["processing_pending"]}
+```
+
+Search after extraction. This example assumes the source was separately
+verified. Declaring an origin cannot grant trust. The optional label is
+present only in the experimental arm.
+
+```json
+{"query":"Which database runs in Atlas production?"}
+```
+
+```json
+{"items":[{"id":"claim_456","content":"Atlas uses PostgreSQL in production.","support":"supported","evidence":[{"source_id":"source_123","quote":"Atlas uses PostgreSQL in production."}]}],"coverage":"complete"}
+```
+
+Explicit withdrawal and a per-target receipt.
+
+```json
+{"ids":["claim_456"],"reason":"The probe was connected to staging."}
+```
+
+```json
+{"results":[{"id":"claim_456","status":"retracted"}]}
+```
+
+Replay of the same authorized withdrawal.
+
+```json
+{"results":[{"id":"claim_456","status":"already_retracted"}]}
+```
+
+An explicit alias and a separate procedure observation.
+
+```json
+{"items":[{"content":"Observer 47 is Mara Hale.","identity":{"name":"Mara Hale","aliases":["Observer 47"]}},{"content":"Atlas staging rebuild failed while the writer was active. It succeeded after the writer stopped.","interpretation":"Check for active writers before a rebuild."}]}
+```
+
+Observation range, refinement and continuation are distinct calls.
+The handles below stand for server-issued values.
+
+```json
+{"query":"Atlas deployment observations","window":{"from":"2026-11-01","before":"2026-12-01","axis":"observation"}}
+```
+
+```json
+{"query":"Atlas production database","snapshot":"snapshot_A"}
+```
+
+```json
+{"cursor":"cursor_B"}
+```
+
+An admitted batch with one invalid observation.
+
+```json
+{"results":[{"index":0,"id":"source_123","status":"stored"},{"index":1,"status":"rejected","error":{"code":"invalid_timestamp","message":"Supply a valid observation time.","field":"observed_at","retryable":false}}]}
+```
+
+## Qualification
+
+Follow the [paired comparisons](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation)
+and [transition plan](../plans/2026-12-13-agent-memory-interface.md).
+Measure evidence delivery and correct final actions separately, as motivated
+by [UTILMEM (EMNLP)](https://aclanthology.org/2026.emnlp-main.1639.pdf).
+Ship a public support label only after its incremental benefit is shown
+against the same grouped evidence without labels. No comparison may disable
+access control, integrity, historical isolation or withdrawal enforcement.

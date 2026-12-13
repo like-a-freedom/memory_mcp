@@ -85,14 +85,62 @@ The vocabulary below governs what the system stores and reconciles. The terms
 and are the single most frequently confused group in this domain: conflating
 them invalidates evidence the system is supposed to preserve.
 
-- **Claim** — an attributed assertion extracted from an episode, carrying its
+- **Source material** — the original content supplied as evidence for a
+  memory. It preserves what the source said, including potential errors.
+_Avoid_: verified fact, ground truth
+
+- **Agent interpretation** — optional meaning an agent attributes to
+  **source material**, such as the subject of a decision. Its evidential
+  weight depends on support from the source.
+_Avoid_: source quotation, independent confirmation
+
+- **Observation** — one contribution of **source material** with its own
+  provenance and optional **agent interpretation**. It may support several
+  **claims**, and identical wording can describe separate occurrences.
+_Avoid_: atomic fact, unique text
+
+- **Knowledge snapshot** — the state of knowledge at a particular point
+  in its recorded history. A question about a past event can have different
+  answers in successive snapshots as evidence arrives.
+_Avoid_: event date, current truth
+
+- **Source** — one identifiable contribution of **source material** with
+  its provenance. Two sources can contain the same words.
+_Avoid_: external reference, claim
+
+- **Origin** — how an **observation** arose, such as a user statement,
+  external document, tool observation or agent inference. A declared origin
+  alone cannot establish a **trust class**.
+_Avoid_: authority, confidence
+
+- **Identity assertion** — an attributed link between a name and its aliases.
+  Its applicability depends on the subject and the evidence still visible.
+_Avoid_: irreversible merge, global synonym
+
+- **Event time** — when a described event occurred. A decision and the
+  change it schedules can have different dates.
+_Avoid_: observation time, start of validity
+
+- **Recording time** — when the server committed the contribution. A
+  knowledge snapshot also uses revision order to distinguish tied clocks.
+_Avoid_: observation time, migration time
+
+- **Observation time** — when the original observation was made. A statement
+  observed today may describe a change taking effect next month.
+_Avoid_: ingestion time, start of validity
+
+- **Start of validity** — when a **claim** begins to hold in the world
+  it describes. Different claims in one **source** may have different starts.
+_Avoid_: observation time, recording time
+
+- **Claim** — an attributed assertion grounded in a **source**, carrying its
   subject, value, validity interval and lineage. The unit that reconciliation
   operates on; a fact may carry several claims.
 _Avoid_: assertion, fact, statement
 
-- **Fact** — a piece of remembered content, the unit retrieval ranks and returns.
-  A fact is the reader-facing object; a claim is the attributed proposition
-  beneath it.
+- **Fact** — a stored retrieval unit that may carry multiple claims.
+  The deployed interface can expose a fact directly. The target interface
+  addresses sources and claims and keeps internal fact IDs private.
 _Avoid_: memory, record
 
 - **Reconciliation** — the process of comparing claims about the same subject
@@ -112,10 +160,10 @@ _Avoid_: replacement, override, update
   interval each closes.
 _Avoid_: fix, patch, supersession
 
-- **Retraction** — withdrawing a fact or claim from service because it should no
-  longer be asserted at all, without asserting anything in its place. Closes
-  transaction time only; the validity interval is untouched. This is what
-  `invalidate` performs.
+- **Retraction** — withdrawal of a **source** or an individual **claim**
+  as support for current knowledge, without asserting a replacement.
+  The withdrawal records when support ceased without implying a change
+  in the world or erasing what was previously known.
 _Avoid_: invalidation (use retraction), deletion, forget
 
 - **Duplicate** — a claim asserting the same proposition as another with a
@@ -140,6 +188,21 @@ _Avoid_: replacement claim, winner
   never deleted: a claim leaves the active set by closing its interval, and its
   record persists.
 _Avoid_: valid claim, current claim, live claim
+
+- **Evidence support** — the basis for a specific **claim** in the evidence
+  available to a reader at a **knowledge snapshot** and relevant valid time.
+  Readers with different access may have different grounds for the same claim.
+_Avoid_: truth score, relevance, trust class
+
+- **Evidence independence** — whether two observations of a proposition
+  have separate evidential origins. A shared basis establishes dependence,
+  distinct verified observations can establish independence, and insufficient
+  provenance leaves the relationship unknown.
+_Avoid_: number of documents, distinct identifiers
+
+- **Corroboration** — support for the same proposition from at least two
+  demonstrably independent and applicable observations.
+_Avoid_: popularity, repeated wording, majority vote
 
 - **Trust class** — how far a source may be trusted, distinct from extraction
   confidence. Trust describes *where a record came from*, not how sure the

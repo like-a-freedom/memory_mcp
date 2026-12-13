@@ -1,0 +1,90 @@
+{
+  "binary_sha256": "909adf8d5b42097ba24ad013a6805e39ccf1c2b94299352f270b43f35f959c5e",
+  "catalog_bytes": 36702,
+  "catalog_sha256": "3f919af65525aba1cf6f929845464207411660fadaee07daecffad5541c6daf7",
+  "count": 8,
+  "protocol": "2025-11-25",
+  "server": {
+    "name": "rmcp",
+    "version": "3.13.0"
+  },
+  "tools": {
+    "app_command": {
+      "output_schema_bytes": 2954,
+      "required": [
+        "session_id",
+        "action"
+      ],
+      "schema_bytes": 1654,
+      "tool_bytes": 5487,
+      "top_level_fields": 13
+    },
+    "assemble_context": {
+      "output_schema_bytes": 2036,
+      "required": [
+        "query"
+      ],
+      "schema_bytes": 1580,
+      "tool_bytes": 4938,
+      "top_level_fields": 11
+    },
+    "explain": {
+      "output_schema_bytes": 2036,
+      "required": [
+        "context_items"
+      ],
+      "schema_bytes": 1141,
+      "tool_bytes": 3819,
+      "top_level_fields": 6
+    },
+    "extract": {
+      "output_schema_bytes": 5061,
+      "required": [],
+      "schema_bytes": 1186,
+      "tool_bytes": 7378,
+      "top_level_fields": 8
+    },
+    "ingest": {
+      "output_schema_bytes": 2052,
+      "required": [
+        "source_type",
+        "source_id",
+        "content",
+        "t_ref"
+      ],
+      "schema_bytes": 1053,
+      "tool_bytes": 3745,
+      "top_level_fields": 8
+    },
+    "invalidate": {
+      "output_schema_bytes": 2052,
+      "required": [
+        "fact_id",
+        "reason",
+        "t_invalid"
+      ],
+      "schema_bytes": 527,
+      "tool_bytes": 3110,
+      "top_level_fields": 3
+    },
+    "open_app": {
+      "output_schema_bytes": 2609,
+      "required": [
+        "app"
+      ],
+      "schema_bytes": 1758,
+      "tool_bytes": 5119,
+      "top_level_fields": 16
+    },
+    "resolve": {
+      "output_schema_bytes": 2052,
+      "required": [
+        "entity_type",
+        "canonical_name"
+      ],
+      "schema_bytes": 462,
+      "tool_bytes": 3097,
+      "top_level_fields": 3
+    }
+  }
+}

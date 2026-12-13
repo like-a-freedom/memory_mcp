@@ -2331,7 +2331,9 @@ and how to follow one request — is
 
 ## MCP tools
 
-The public MCP surface is eight tools.
+The deployed MCP surface is eight tools. The [three-tool target](docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md)
+requires [qualification and migration checks](docs/superpowers/plans/2026-12-13-agent-memory-interface.md)
+before cutover. Examples below use the deployed contract.
 
 Each server runtime allows up to 1,000 tool calls per fixed 60-second window. In HTTP this
 limit is shared by requests using the same tenant runtime; in stdio it applies
