@@ -589,23 +589,48 @@ async fn newer_derivation_cannot_displace_primary_observation_and_keeps_its_refe
     );
 }
 
-async fn projected_observations() -> common::TestMemory {
+async fn projected_observations(derived: bool) -> common::TestMemory {
     use memory_mcp::memory::api::remember_observation;
     let mut memory = common::TestMemory::new(false).await;
     memory.service = common::exposing_claims(memory.service).expect("enable evidence");
     let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
         .await
         .expect("Atlas");
+    let mut previous = None;
     for value in [30, 55] {
         let content = format!("subject: Atlas; dimension: budget; value: {value}");
-        let receipt = remember_observation(&memory.service, &content, None)
+        let source_id = if let Some(parent) = previous.take() {
+            use memory_mcp::memory::api::{RememberBatch, RememberItem, remember_batch};
+            use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+            let receipts = remember_batch(
+                &memory.service,
+                &Local,
+                &RememberBatch {
+                    items: vec![RememberItem {
+                        based_on: Some(vec![parent]),
+                        ..content.as_str().into()
+                    }],
+                    idempotency_key: None,
+                },
+            )
             .await
-            .expect("store");
+            .expect("derive");
+            let [Stored(id)] = receipts.as_slice() else {
+                panic!("missing report")
+            };
+            id.clone()
+        } else {
+            remember_observation(&memory.service, &content, None)
+                .await
+                .expect("store")
+                .source_id
+        };
+        previous = derived.then(|| source_id.clone());
         let ids = memory
             .db_client
             .query(
                 "SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$id",
-                Some(serde_json::json!({"id":receipt.source_id})),
+                Some(serde_json::json!({"id":source_id})),
                 "org",
             )
             .await
@@ -634,7 +659,7 @@ async fn projected_observations() -> common::TestMemory {
 async fn one_source_budget_preserves_both_conflict_quotes_and_public_references() {
     use memory_mcp::memory::api::PolicyTagVisibility;
     use memory_mcp::storage::EpisodeStoreClient;
-    let memory = projected_observations().await;
+    let memory = projected_observations(false).await;
     let store = EpisodeStoreClient::from(&memory.service);
     let view = store
         .observation_snapshot(TemporalContextQuery::default())
@@ -672,7 +697,7 @@ async fn one_source_budget_preserves_both_conflict_quotes_and_public_references(
 async fn conflict_citations_recheck_fact_permissions_on_pinned_reads() {
     use memory_mcp::memory::api::PolicyTagVisibility;
     use memory_mcp::storage::EpisodeStoreClient;
-    let memory = projected_observations().await;
+    let memory = projected_observations(false).await;
     let store = EpisodeStoreClient::from(&memory.service);
     let view = store
         .observation_snapshot(TemporalContextQuery::default())
@@ -707,7 +732,7 @@ async fn conflict_citations_recheck_fact_permissions_on_pinned_reads() {
 async fn unverifiable_conflict_quote_retains_public_references_with_partial_coverage() {
     use memory_mcp::memory::api::{PolicyTagVisibility, SourceLimitation};
     use memory_mcp::storage::EpisodeStoreClient;
-    let memory = projected_observations().await;
+    let memory = projected_observations(false).await;
     memory
         .db_client
         .query(
@@ -733,5 +758,27 @@ async fn unverifiable_conflict_quote_retains_public_references_with_partial_cove
     assert!(
         page.limitations
             .contains(&SourceLimitation::IncompleteCitation)
+    );
+}
+
+#[tokio::test]
+async fn derived_claim_cannot_manufacture_a_conflict_with_its_own_basis() {
+    use memory_mcp::memory::api::PolicyTagVisibility;
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = projected_observations(true).await;
+    let store = EpisodeStoreClient::from(&memory.service);
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin");
+    let page = view
+        .search_sources(&PolicyTagVisibility::new(vec![]), "Atlas budget", 2)
+        .await
+        .expect("query");
+    assert_eq!(page.selection.items.len(), 2);
+    assert!(page.conflicts.is_empty());
+    assert!(
+        page.limitations
+            .contains(&memory_mcp::memory::api::SourceLimitation::UnverifiedBasis)
     );
 }

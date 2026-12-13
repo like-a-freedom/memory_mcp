@@ -420,7 +420,7 @@ authorization must be implemented before it is exposed.
   independent identical probes, hidden versus absent witness, revoked base and procedures with
   opposite outcomes. Require equal observable responses for hidden and absent evidence after
   normalizing independent random handles.
-- [ ] Apply the [adequacy and independence rules](../specs/2026-12-13-agent-memory-interface-design.md#support-at-read-time) through
+- [x] Apply the [adequacy and independence rules](../specs/2026-12-13-agent-memory-interface-design.md#support-at-read-time) through
   S/knowledge/api.rs. Test unknown acquisition history, shared upstream measurements, verified
   preferences, incompatible units and plan versus actual deployment. In S/knowledge/support.rs group
   applicable evidence by verified ancestry after access, time and withdrawal checks. Unknown

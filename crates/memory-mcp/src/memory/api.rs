@@ -156,6 +156,7 @@ pub enum SourceLimitation {
     UnversionedSources,
     UnversionedProcessing,
     IncompleteCitation,
+    UnverifiedBasis,
     AmbiguousAxis,
     ExplicitOccurrenceDaysOnly,
     DatedObservationsOnly,
@@ -210,11 +211,15 @@ impl super::episode_store::ObservationSnapshot<'_> {
         &self,
         mut read: SourceRead<T>,
         visibility: &PolicyTagVisibility,
-        sources: impl FnOnce(&T) -> Vec<&str>,
+        sources: impl FnOnce(&T) -> Vec<&RecalledObservation>,
     ) -> Result<SourceRead<T>, MemoryError> {
-        let (pairs, truncated) = self
-            .conflicts(sources(&read.selection), visibility.allowed_tags())
-            .await?;
+        let visible = sources(&read.selection);
+        // Disclose only dependencies already returned to this reader.
+        if visible.iter().any(|s| !s.attribution.based_on.is_empty()) {
+            read.limitations.push(SourceLimitation::UnverifiedBasis);
+        }
+        let ids = visible.into_iter().map(|s| s.source_id.as_str()).collect();
+        let (pairs, truncated) = self.conflicts(ids, visibility.allowed_tags()).await?;
         if pairs.iter().flatten().any(|side| side.quote.is_none()) {
             read.limitations.push(SourceLimitation::IncompleteCitation);
         }
@@ -246,14 +251,8 @@ impl super::episode_store::ObservationSnapshot<'_> {
             read.selection.items.truncate(limit);
             read.limitations.push(SourceLimitation::Truncated);
         }
-        self.attach_conflicts(read, visibility, |selected| {
-            selected
-                .items
-                .iter()
-                .map(|s| s.source_id.as_str())
-                .collect()
-        })
-        .await
+        self.attach_conflicts(read, visibility, |selected| selected.items.iter().collect())
+            .await
     }
 
     pub async fn read_sources(
@@ -274,11 +273,7 @@ impl super::episode_store::ObservationSnapshot<'_> {
         read.limitations
             .push(SourceLimitation::UnversionedProcessing);
         self.attach_conflicts(read, visibility, |selected| {
-            selected
-                .iter()
-                .flatten()
-                .map(|s| s.source_id.as_str())
-                .collect()
+            selected.iter().flatten().collect()
         })
         .await
     }

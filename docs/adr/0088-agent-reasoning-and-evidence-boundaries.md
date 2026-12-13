@@ -80,6 +80,12 @@ makes a derivation incomplete. Never use such a derivation to settle or
 manufacture a conflict. Report incompleteness without identifying the cause
 or an inaccessible parent.
 
+An episode-level `based_on` link establishes dependency. It does not
+identify a verified parent assertion for each extracted claim. Keep the
+authorized report and links, mark its basis unverified and exclude such
+derivations from establishing a dispute until the assertion is traceable.
+Derive this warning only from sources present in the returned selection.
+
 Existing claim rows lack acquisition attestations. Treat them as unknown
 and recheck persisted contradictions against applicable assertions at
 read time. Only trusted adapters can supply a stronger basis. The MCP

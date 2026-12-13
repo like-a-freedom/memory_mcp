@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 19 of 61 plan checkboxes complete, 42 of 61 remain open
-(68.9%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 20 of 61 plan checkboxes complete, 41 of 61 remain open
+(67.2%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -22,13 +22,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
-| 08 | 08.1 local scenarios complete, 08.2–3 partial | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Provenance grouping and bounded rendering remain open. |
+| 08 | 08.1–2 local criteria complete, 08.3 partial | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Bounded rendering across detail levels remains open. |
 | 10–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 08.2 local criteria complete. RED derived_claim_cannot_manufacture_a_conflict_with_its_own_basis published a changed summary as a competing observation. GREEN alongside one_source_budget_preserves_both_conflict_quotes_and_public_references. The authorized relation query now projects dependence in the same round trip. Source links alone cannot verify assertion-level ancestry. Verified the ancestor withdrawal and 33-counterpart/four-query controls (two lib tests, 3226 filtered), plus scoped Clippy. See ADR-0088. No public assessment labels or inferred acquisition credentials.
 
 - 2026-12-13, 08.2–3 partial. RED no conflict references on source reads, then lost conflict on a non-verbatim quote. GREEN one_source_budget_preserves_both_conflict_quotes_and_public_references, conflict_citations_recheck_fact_permissions_on_pinned_reads and unverifiable_conflict_quote_retains_public_references_with_partial_coverage (3 selected, 22 filtered). Search and addressed reads share the same bounded Knowledge traversal and rollout policy. A missing authorized endpoint suppresses the pair. An unverified quotation retains both accessible public references with IncompleteCitation. Scoped Clippy passed. Full serialized response budgeting and transport remain open.
 

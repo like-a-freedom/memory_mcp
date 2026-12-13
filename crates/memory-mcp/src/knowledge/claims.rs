@@ -367,6 +367,13 @@ pub(crate) trait ClaimStore: Send + Sync {
     ) -> Result<(), MemoryError>;
 }
 
+#[derive(Deserialize)]
+pub(crate) struct RelationClaim {
+    #[serde(flatten)]
+    pub claim: Claim,
+    pub derived: bool,
+}
+
 /// Bounded storage reads used by the knowledge-owned temporal relation use case.
 /// Each method is set-based; callers cannot issue caller-named table reads.
 #[async_trait]
@@ -387,7 +394,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         known_revision: Option<i64>,
         allowed_tags: Option<&[String]>,
         limit: usize,
-    ) -> Result<Vec<Claim>, MemoryError>;
+    ) -> Result<Vec<RelationClaim>, MemoryError>;
 
     async fn relations_by_claim_ids_at(
         &self,
@@ -766,7 +773,7 @@ impl SurrealClaimStore {
         known_revision: Option<i64>,
         allowed_tags: Option<&[String]>,
         limit: usize,
-    ) -> Result<Vec<Claim>, MemoryError> {
+    ) -> Result<Vec<RelationClaim>, MemoryError> {
         if claim_ids.is_empty() || limit == 0 {
             return Ok(vec![]);
         }
@@ -783,7 +790,10 @@ impl SurrealClaimStore {
         let support = ACTIVE_SUPPORT.as_str();
         let readable_claim = READABLE_CLAIM.as_str();
         let sql = format!(
-            "SELECT * FROM claim WHERE claim_id IN $claim_ids \
+            "SELECT *, array::len((SELECT VALUE public_id FROM agent_source_identity
+                WHERE episode_id = $parent.source_episode_id AND array::len((SELECT VALUE source_id
+                    FROM agent_source_dependency WHERE source_id = $parent.public_id LIMIT 1)) > 0 LIMIT 1)) > 0 AS derived
+             FROM claim WHERE claim_id IN $claim_ids \
              AND {support} AND ({transaction_visibility}) \
              AND {CLAIM_VALID_AT} AND {readable_claim} \
              ORDER BY claim_id ASC LIMIT $limit"
@@ -943,7 +953,7 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         known_revision: Option<i64>,
         allowed_tags: Option<&[String]>,
         limit: usize,
-    ) -> Result<Vec<Claim>, MemoryError> {
+    ) -> Result<Vec<RelationClaim>, MemoryError> {
         self.select_temporal_claims_by_ids(claim_ids, cutoff, known_revision, allowed_tags, limit)
             .await
     }

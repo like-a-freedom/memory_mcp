@@ -403,18 +403,26 @@ pub(crate) async fn temporal_relations_from_store(
             batch.truncated = true;
             truncated_frontiers.extend(frontier.iter().cloned());
         }
+        let derived = related_claims
+            .iter()
+            .filter(|row| row.derived)
+            .map(|row| &row.claim.claim_id)
+            .collect::<std::collections::HashSet<_>>();
         let allowed_claim_ids = related_claims
             .iter()
+            .map(|row| &row.claim)
             .filter(|claim| relation_tags_allowed(&claim.policy_tags, query.policy_tags.as_deref()))
             .map(|claim| claim.claim_id.to_string())
             .collect::<std::collections::HashSet<_>>();
         let claim_by_id = related_claims
             .iter()
+            .map(|row| &row.claim)
             .map(|claim| (claim.claim_id.to_string(), claim))
             .collect::<std::collections::HashMap<_, _>>();
 
         let mut candidate_fact_ids = related_claims
             .iter()
+            .map(|row| &row.claim)
             .filter(|claim| allowed_claim_ids.contains(claim.claim_id.as_ref()))
             .map(|claim| claim.source_fact_id.to_string())
             .filter(|fact_id| {
@@ -520,9 +528,19 @@ pub(crate) async fn temporal_relations_from_store(
                 let visible = [*left, *right].map(|claim| Witness {
                     claim,
                     trust: crate::models::TrustClass::LegacyUnknown,
-                    acquisition: Acquisition::Unknown,
+                    // A source link attests dependence but cannot attest
+                    // a matching parent claim or an independent measurement.
+                    acquisition: if derived.contains(&claim.claim_id) {
+                        Acquisition::Derived(&[])
+                    } else {
+                        Acquisition::Unknown
+                    },
                 });
-                if assess_support(left, query.cutoff, &visible).support != Support::Disputed {
+                let assessment = assess_support(left, query.cutoff, &visible);
+                if assessment.partial {
+                    unresolved.extend(participants.iter().map(|p| p.fact_id.clone()));
+                }
+                if assessment.support != Support::Disputed {
                     continue;
                 }
             }
