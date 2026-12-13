@@ -2,74 +2,19 @@
 use super::{CallToolResult, ErrorData, MemoryMcp, Parameters, RecallParams};
 use crate::MemoryError;
 use crate::memory::api::{
-    BatchPosition, IdentityAssertion, PolicyTagVisibility, RememberAuthority, RememberBatch,
-    RememberItem, RetractAuthority, RetractOutcome, SubmittedBatch, remember_batch, retract,
+    PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority, RetractOutcome,
+    remember_batch, retract,
 };
-use crate::memory::episode_store::{AgentItemOutcome, EpisodeStoreClient, ItemRejection};
+use crate::memory::episode_store::{AgentItemOutcome, EpisodeStoreClient};
 use rmcp::{handler::server::common::schema_for_type, tool, tool_router};
-use serde::Deserialize;
 use serde_json::{Value, json};
 
-#[derive(serde::Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct Withdrawal {
-    ids: Vec<String>,
-    reason: String,
-}
+use crate::tools::params::{RetractParams, parse_remember};
 
-#[derive(serde::Serialize)]
-#[serde(untagged)]
-enum Position {
-    Observation(Box<RememberItem>),
-    Malformed(Value),
-}
-
-impl Position {
-    fn decode(value: Value) -> Self {
-        if value
-            .as_object()
-            .is_some_and(|fields| !fields.values().any(Value::is_null))
-            && let Ok(item) = RememberItem::deserialize(&value)
-        {
-            return Self::Observation(Box::new(item));
-        }
-        Self::Malformed(value)
-    }
-}
-
-impl BatchPosition for Position {
-    fn observation(&self) -> Result<&RememberItem, ItemRejection> {
-        match self {
-            Self::Observation(item) => Ok(item),
-            Self::Malformed(value) => {
-                let field = if !value["content"].is_string() {
-                    Some("content")
-                } else if value
-                    .get("identity")
-                    .is_some_and(|v| IdentityAssertion::deserialize(v).is_err())
-                {
-                    Some("identity")
-                } else {
-                    [
-                        "observed_at",
-                        "valid_from",
-                        "corrects",
-                        "interpretation",
-                        "source_ref",
-                        "origin",
-                    ]
-                    .into_iter()
-                    .find(|f| value.get(*f).is_some_and(|v| !v.is_string()))
-                };
-                Err(ItemRejection {
-                    code: "invalid_item".into(),
-                    field: field.map(str::to_owned),
-                    message: "Supply an observation matching the item schema. Omit unknown values."
-                        .into(),
-                })
-            }
-        }
-    }
+fn invalid(field: &str, message: &str) -> CallToolResult {
+    CallToolResult::structured_error(
+        json!({"code":"invalid_arguments","message":message,"field":field,"retryable":false}),
+    )
 }
 
 impl MemoryMcp {
@@ -178,23 +123,9 @@ impl MemoryMcp {
         let limit = self.task_sync_max_bytes;
         #[cfg(not(feature = "streamable-http"))]
         let limit = 1024 * 1024;
-        if raw.to_string().len() > limit || raw.get("idempotency_key").is_some_and(Value::is_null) {
-            return Ok(failure(MemoryError::Validation("invalid envelope".into())));
-        }
-        let Ok(batch) = serde_json::from_value::<SubmittedBatch<Value>>(raw) else {
-            return Ok(failure(MemoryError::Validation("invalid batch".into())));
-        };
-        if batch.items.len() > 64
-            || batch
-                .items
-                .iter()
-                .any(|i| i["content"].as_str().is_some_and(|c| c.len() > 256 * 1024))
-        {
-            return Ok(failure(MemoryError::Validation("request too large".into())));
-        }
-        let batch = SubmittedBatch {
-            items: batch.items.into_iter().map(Position::decode).collect(),
-            idempotency_key: batch.idempotency_key,
+        let batch = match parse_remember(raw, limit) {
+            Ok(batch) => batch,
+            Err((field, message)) => return Ok(invalid(field, message)),
         };
         let outcomes = match remember_batch(self.service.as_ref(), self, &batch).await {
             Ok(items) => items,
@@ -239,18 +170,27 @@ impl MemoryMcp {
         Ok(result.map_or_else(failure, CallToolResult::structured))
     }
 
-    #[tool(description="Withdraw specific source or claim IDs with a reason. Preserves audit history.",input_schema=schema_for_type::<Withdrawal>(),annotations(read_only_hint=false,destructive_hint=true,idempotent_hint=true))]
+    #[tool(description="Withdraw specific source or claim IDs with a reason. Preserves audit history.",input_schema=schema_for_type::<RetractParams>(),annotations(read_only_hint=false,destructive_hint=true,idempotent_hint=true))]
     async fn retract(
         &self,
         Parameters(raw): Parameters<Value>,
     ) -> Result<CallToolResult, ErrorData> {
-        let Ok(args) = serde_json::from_value::<Withdrawal>(raw) else {
+        let Ok(args) = serde_json::from_value::<RetractParams>(raw) else {
             return Ok(failure(MemoryError::Validation(
                 "invalid withdrawal".into(),
             )));
         };
-        if args.ids.len() > 64 {
-            return Ok(failure(MemoryError::Validation("too many ids".into())));
+        if args.ids.is_empty() || !crate::memory::api::bounded_ids(&args.ids) {
+            return Ok(invalid(
+                "ids",
+                "Supply 1 to 64 nonblank IDs of at most 128 bytes each.",
+            ));
+        }
+        if args.reason.trim().is_empty() || args.reason.len() > 4096 {
+            return Ok(invalid(
+                "reason",
+                "Supply a nonblank reason of at most 4096 bytes.",
+            ));
         }
         let outcomes = match retract(
             &EpisodeStoreClient::from(self.service.as_ref()),

@@ -30,7 +30,7 @@ pub async fn retract(
     ids: &[String],
     reason: &str,
 ) -> Result<Vec<RetractOutcome>, MemoryError> {
-    if ids.is_empty() || reason.trim().is_empty() {
+    if ids.is_empty() || !crate::memory::api::bounded_ids(ids) || reason.trim().is_empty() {
         return Err(MemoryError::Validation(
             "retract requires ids and a nonblank reason".into(),
         ));

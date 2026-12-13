@@ -1,10 +1,185 @@
 //! Parameter structures for protocol-agnostic tool calls.
 //!
-//! All parameter structs use flat, primitive types only (no nested structs)
-//! for OpenAI schema compatibility.
+//! Candidate calls share strict observation, selection and withdrawal contracts.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::memory::api::{BatchPosition, IdentityAssertion, RememberItem, SubmittedBatch};
+use crate::memory::episode_store::ItemRejection;
+use serde_json::Value;
+
+use crate::memory::api::{
+    EvidenceWindow, RecallBoundary, RecallDetail, RecallRequest, RecallSelector, WindowAxis,
+};
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RecallParams {
+    query: Option<String>,
+    ids: Option<Vec<String>>,
+    cursor: Option<String>,
+    detail: Option<RecallDetail>,
+    snapshot: Option<String>,
+    #[schemars(with = "Option<String>")]
+    valid_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[schemars(with = "Option<String>")]
+    known_at: Option<chrono::DateTime<chrono::Utc>>,
+    window: Option<RecallWindow>,
+}
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct RecallWindow {
+    axis: Option<WindowAxis>,
+    from: Option<String>,
+    before: Option<String>,
+}
+impl RecallParams {
+    pub fn parse(value: serde_json::Value) -> Result<RecallRequest, crate::MemoryError> {
+        let invalid = || {
+            crate::MemoryError::Validation("Use query or ids with optional filters, or cursor alone. A snapshot replaces both cutoffs.".into())
+        };
+        let fields = value.as_object().ok_or_else(invalid)?;
+        if fields.contains_key("cursor") && fields.len() != 1
+            || fields.values().any(serde_json::Value::is_null)
+        {
+            return Err(invalid());
+        }
+        let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
+        let selector = match (p.query, p.ids, p.cursor) {
+            (None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
+            (Some(q), None, None) if !q.trim().is_empty() => RecallSelector::Query(q),
+            (None, Some(ids), None) if !ids.is_empty() => RecallSelector::Ids(ids),
+            _ => return Err(invalid()),
+        };
+        let boundary = match p.snapshot {
+            Some(key) if p.valid_at.is_none() && p.known_at.is_none() => {
+                RecallBoundary::Snapshot(key)
+            }
+            Some(_) => return Err(invalid()),
+            None => RecallBoundary::Times {
+                valid_at: p.valid_at,
+                known_at: p.known_at,
+            },
+        };
+        let query = match &selector {
+            RecallSelector::Query(q) => q.as_str(),
+            RecallSelector::Ids(_) => "",
+        };
+        let window = p
+            .window
+            .map(|w| EvidenceWindow::resolve(w.axis, w.from.as_deref(), w.before.as_deref(), query))
+            .transpose()?;
+        Ok(RecallRequest::Select {
+            selector,
+            boundary,
+            window,
+            detail: p.detail.unwrap_or_default(),
+        })
+    }
+}
+
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RetractParams {
+    pub ids: Vec<String>,
+    pub reason: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum Position {
+    Observation(Box<RememberItem>),
+    Malformed(Value),
+}
+
+impl Position {
+    fn decode(value: Value) -> Self {
+        if value
+            .as_object()
+            .is_some_and(|fields| !fields.values().any(Value::is_null))
+            && let Ok(item) = RememberItem::deserialize(&value)
+        {
+            return Self::Observation(Box::new(item));
+        }
+        Self::Malformed(value)
+    }
+}
+
+impl BatchPosition for Position {
+    fn observation(&self) -> Result<&RememberItem, ItemRejection> {
+        match self {
+            Self::Observation(item) => Ok(item),
+            Self::Malformed(value) => {
+                let field = if !value["content"].is_string() {
+                    Some("content")
+                } else if value
+                    .get("identity")
+                    .is_some_and(|v| IdentityAssertion::deserialize(v).is_err())
+                {
+                    Some("identity")
+                } else {
+                    [
+                        "observed_at",
+                        "valid_from",
+                        "corrects",
+                        "interpretation",
+                        "source_ref",
+                        "origin",
+                    ]
+                    .into_iter()
+                    .find(|f| value.get(*f).is_some_and(|v| !v.is_string()))
+                };
+                Err(ItemRejection {
+                    code: "invalid_item".into(),
+                    field: field.map(str::to_owned),
+                    message: "Supply an observation matching the item schema. Omit unknown values."
+                        .into(),
+                })
+            }
+        }
+    }
+}
+
+pub(crate) fn parse_remember(
+    raw: Value,
+    limit: usize,
+) -> Result<SubmittedBatch<Position>, (&'static str, &'static str)> {
+    if raw.to_string().len() > limit {
+        return Err(("items", "Reduce the request size."));
+    }
+    if raw.get("idempotency_key").is_some_and(|v| {
+        !v.as_str()
+            .is_some_and(|k| !k.trim().is_empty() && k.len() <= 512)
+    }) {
+        return Err((
+            "idempotency_key",
+            "Supply a nonblank retry key of at most 512 bytes.",
+        ));
+    }
+    let batch = serde_json::from_value::<SubmittedBatch<Value>>(raw).map_err(|_| {
+        (
+            "items",
+            "Supply an items array and optional idempotency_key.",
+        )
+    })?;
+    if batch.items.is_empty()
+        || batch.items.len() > 64
+        || batch
+            .items
+            .iter()
+            .any(|i| i["content"].as_str().is_some_and(|c| c.len() > 256 * 1024))
+    {
+        return Err((
+            "items",
+            "Supply 1 to 64 observations of at most 256 KiB of content each.",
+        ));
+    }
+    Ok(SubmittedBatch {
+        items: batch.items.into_iter().map(Position::decode).collect(),
+        idempotency_key: batch.idempotency_key,
+    })
+}
 
 /// Parameters for the `ingest` tool.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

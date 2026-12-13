@@ -132,11 +132,7 @@ fn invalid_snapshot() -> MemoryError {
 }
 
 fn validate_selection(owner: &str, ids: &[String]) -> Result<(), MemoryError> {
-    if owner.trim().is_empty()
-        || owner.len() > 512
-        || ids.len() > 64
-        || ids.iter().any(|id| id.len() > 128)
-    {
+    if owner.trim().is_empty() || owner.len() > 512 || !super::api::bounded_ids(ids) {
         return Err(MemoryError::Validation("invalid recall selection".into()));
     }
     Ok(())

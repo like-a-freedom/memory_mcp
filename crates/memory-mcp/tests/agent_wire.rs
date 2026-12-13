@@ -232,3 +232,30 @@ async fn handshake_catalog_matches_the_built_artifact() {
     assert_catalog(&exchange(&mut io, "tools/list", json!({})).await);
     worker.abort();
 }
+
+#[tokio::test]
+#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
+async fn candidate_retract_limit_precedes_first_mutation() {
+    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
+    let mcp = MemoryMcp::new(common::make_service().await);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let saved = call(&mut io, "remember", json!({"items":[{"content":"Atlas"}]})).await;
+    let id = saved["results"][0]["id"].as_str().expect("id");
+    let reply = request(
+        &mut io,
+        "tools/call",
+        json!({"name":"retract","arguments":{"ids":[id,"a".repeat(129)],"reason":"retired"}}),
+    )
+    .await;
+    assert_eq!(
+        reply["result"]["structuredContent"]["field"], "ids",
+        "{reply}"
+    );
+    assert_eq!(
+        call(&mut io, "recall", json!({"ids":[id]})).await["items"][0]["id"],
+        id
+    );
+    worker.abort();
+}

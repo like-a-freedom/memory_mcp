@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 25 of 61 plan checkboxes complete, 36 of 61 remain open
-(59.0%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 26 of 61 plan checkboxes complete, 35 of 61 remain open
+(57.4%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -16,7 +16,7 @@ items depend on later use cases and transport tests as recorded in the plan.
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
-| 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
+| 03 | 03.1–2 complete | Typed admission, selection and withdrawal wired in candidate. 03.3–4 still require schema parity, boundary tests and measured limits. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
@@ -31,6 +31,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 03.2 complete, 11.1–2 partial. The 129-byte second target originally
+  allowed withdrawal of the first source. The candidate now refuses the envelope with
+  field ids and addressed recall proves no mutation. Selection and withdrawal share
+  ID limits. The typed operations use RememberAuthority, RecallPages with authenticated
+  owner and policy, and RetractAuthority. Moved wire decoding into tools/params.rs.
+  Rechecked candidate lifecycle, malformed position replay and selector conflicts by
+  name. Scoped Clippy passed. Trial key and reason caps (512 and 4096 bytes) remain
+  subject to measurement in 03.4.
 
 - 2026-12-13, 11.1 partial. Verified tools/list in stdio and in-process HTTP for
   both initialize (2025-11-25) and per-request metadata (2026-07-28). Control with

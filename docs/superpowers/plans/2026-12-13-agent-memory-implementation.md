@@ -243,7 +243,7 @@ target set (503 total `.md` files). Repeat the inventory against release HEAD to
   writer. Whitespace-only content is rejected without a write. Valid input preserves the exact
   original bytes and returns the assigned source ID at index zero. Start with the existing ingestion
   seam and add the minimum needed for the receipt.
-- [ ] Grow remember in S/memory/api.rs with validated observation types. Add recall first for the
+- [x] Grow remember in S/memory/api.rs with validated observation types. Add recall first for the
   immediate source read in 05, then extend it in 06 and 08–10. Add retract in 07. Each takes
   authenticated context, a typed command and its own narrow dependencies, returning a typed result
   or MemoryError. Keep DTOs in S/tools/params.rs. Use S/memory/capabilities/deps.rs and
@@ -265,9 +265,12 @@ at index zero. A writer error is not acknowledged. The writer
 now has a durable adapter through the existing ingestion service and episode transaction, with
 server-generated independent internal and public identifiers. Isolated integration tests show that
 a returned identity resolves to the original text and that equal independent observations remain
-distinct. The original controlled `observation_admission_tests` passed three cases. This internal
-slice is not bound to either transport and provides no batch, operation authorization, external
-request-key replay, searchability or crash-recovery guarantee. This does not complete task 03.
+distinct. The original controlled `observation_admission_tests` passed three cases. **03.2 follow-up.** The candidate now uses the typed batch, recall selection
+and withdrawal operations through the same memory capabilities. The transport derives
+the actor and visibility from its startup or authenticated request binding. The common
+input contracts live in tools/params.rs. Candidate wire evidence and outstanding cases
+are recorded in the [execution ledger](2026-12-13-agent-memory-execution-ledger.md).
+03.3 and 03.4 remain open for schema parity, boundary cases and measured limits.
 
 ### 04. Prove persistence and identity before accepting writes
 

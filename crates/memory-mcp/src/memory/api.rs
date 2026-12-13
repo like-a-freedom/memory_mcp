@@ -383,6 +383,14 @@ pub trait ObservationSearch: Send + Sync {
     ) -> Result<Vec<ObservationCandidate>, MemoryError>;
 }
 
+/// Bound work and the maximum echoed ID bytes before processing a selection.
+pub(crate) fn bounded_ids(ids: &[String]) -> bool {
+    ids.len() <= 64
+        && ids
+            .iter()
+            .all(|id| !id.trim().is_empty() && id.len() <= 128)
+}
+
 /// Trusted, caller-specific source visibility decision.
 #[async_trait::async_trait]
 pub trait ObservationVisibility: Send + Sync {
