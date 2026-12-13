@@ -524,8 +524,8 @@ embedded SurrealDB test confirms that a stale transaction modifying the same rec
 a different account remains independent. Migration 063 and agent_authority now verify explicit
 withdrawal policy, transactional revocation, downgrade conflicts and competing key issuance.
 The issuing transaction rechecks the current tenant plan and account state.
-Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
-creates read/write keys; explicit owner-authorized retract issuance remains pending. Candidate remember task reauthorization, cancellation recovery and retention are
+Existing `invalidate` and app decay/archive actions require retract. OIDC account requests can select read and/or write. Omission
+preserves the read/write default; explicit owner-authorized retract issuance remains pending. Candidate remember task reauthorization, cancellation recovery and retention are
 verified in isolated tests. The 12.1 credential matrix passed. The wider action-path checks remain in 12.6.
 
 - [x] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each

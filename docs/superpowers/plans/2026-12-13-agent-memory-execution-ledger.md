@@ -32,6 +32,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 12.2 partial. HTTP candidate_issue_read_only_key_cannot_write
+  reproduced a write with HTTP 200 after explicitly requesting read only.
+  Propagating the validated selection through provisioning and registry
+  insertion changed this to 403. The default issuance authentication case
+  passed. invalid_grants_are_refused_without_defaulting_to_write first
+  exposed HTTP 500 for a misspelled field. Invalid requests now return 400,
+  withdrawal requests 403 pending 12.4. Both targeted regressions and scoped
+  Clippy passed. No live provider or production changes.
+
 - 2026-12-14, 12.1 complete. Seven candidate_grants_ API-key cases now
   include legacy initialization and modern discovery separately from direct
   calls. Two candidate_namespace_ cases passed. Different tenants returned

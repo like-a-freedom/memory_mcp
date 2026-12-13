@@ -42,6 +42,16 @@ cookie/key path; the isolation test re-provisions tenants and exercises the
 rotated API-key pepper. Record deployment and commit manually when this
 runbook is used for a remote deployment.
 
+## Scope an account key
+
+For the OIDC account endpoint `POST /api/v1/account/api_keys`, send
+`{"name":"reader","grants":["memory:read"]}` for a read-only credential.
+Use `["memory:write"]` for capture only. Omitting `grants` retains both
+permissions. Empty, duplicate, null and unknown grants or misspelled
+fields return HTTP 400. An explicit `memory:retract` request returns
+HTTP 403 until the withdrawal issuance gate below is satisfied.
+Check the returned key ID in the account inventory before deployment.
+
 ## Withdrawal key policy
 
 Use the trusted control registry during maintenance. Verify the selected account

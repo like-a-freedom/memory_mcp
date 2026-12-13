@@ -68,6 +68,7 @@ async fn api_key_issue_resolves_owner_cap_and_inserts_once() {
     let created = create_api_key(
         port.as_ref(),
         CreateApiKeyCommand {
+            grants: memory_mcp::models::registry::default_api_key_grants(),
             account_id: "acct_1".into(),
             name: "agent".into(),
             expires_in_days: Some(7),
@@ -89,6 +90,7 @@ async fn api_key_issue_refuses_missing_account_without_inserting() {
     let error = create_api_key(
         &port,
         CreateApiKeyCommand {
+            grants: memory_mcp::models::registry::default_api_key_grants(),
             account_id: "missing".into(),
             name: "agent".into(),
             expires_in_days: None,
@@ -118,6 +120,7 @@ async fn created_api_key_debug_redacts_the_one_time_secret() {
     let created = create_api_key(
         &port,
         CreateApiKeyCommand {
+            grants: memory_mcp::models::registry::default_api_key_grants(),
             account_id: "acct_1".into(),
             name: "agent".into(),
             expires_in_days: None,
@@ -161,6 +164,7 @@ async fn issued_credential_is_accepted_by_the_data_plane_parser() {
     let created = create_api_key(
         port.as_ref(),
         CreateApiKeyCommand {
+            grants: memory_mcp::models::registry::default_api_key_grants(),
             account_id: "acct_1".into(),
             name: "agent".into(),
             expires_in_days: None,
@@ -205,6 +209,7 @@ async fn the_issued_secret_is_the_bare_verifier_input() {
     let created = create_api_key(
         port.as_ref(),
         CreateApiKeyCommand {
+            grants: memory_mcp::models::registry::default_api_key_grants(),
             account_id: "acct_1".into(),
             name: "agent".into(),
             expires_in_days: None,

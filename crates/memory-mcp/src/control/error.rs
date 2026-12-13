@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use crate::error::MemoryError;
 
 pub enum ApiError {
+    BadRequest,
     Unauthorized,
     Forbidden,
     NotFound,
@@ -98,6 +99,7 @@ impl IntoResponse for ApiError {
             _ => None,
         };
         let (status, code, message) = match this {
+            ApiError::BadRequest => (StatusCode::BAD_REQUEST, "bad_request", "invalid request"),
             ApiError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized", "unauthorized"),
             ApiError::Forbidden => (StatusCode::FORBIDDEN, "forbidden", "forbidden"),
             ApiError::NotFound => (StatusCode::NOT_FOUND, "not_found", "not found"),

@@ -300,6 +300,7 @@ pub async fn cancel_task(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreateApiKeyCommand {
+    pub grants: Vec<String>,
     pub account_id: String,
     pub name: String,
     pub expires_in_days: Option<u32>,
@@ -339,6 +340,7 @@ impl std::fmt::Debug for CreatedApiKey {
 
 #[derive(Debug, Clone)]
 pub struct NewApiKeyRecord {
+    pub grants: Vec<String>,
     pub id: String,
     pub account_id: String,
     pub name: String,
@@ -362,6 +364,20 @@ pub async fn create_api_key(
     command: CreateApiKeyCommand,
     now: DateTime<Utc>,
 ) -> Result<CreatedApiKey, MemoryError> {
+    use crate::models::registry::{MEMORY_RETRACT_SCOPE, MEMORY_SCOPES};
+    let grants = &command.grants;
+    if grants.is_empty()
+        || grants.len() > MEMORY_SCOPES.len()
+        || grants.iter().enumerate().any(|(i, grant)| {
+            !MEMORY_SCOPES.contains(&grant.as_str()) || grants[..i].contains(grant)
+        })
+    {
+        return Err(MemoryError::Validation("invalid API key grants".into()));
+    }
+    // Withdrawal issuance stays closed until the owner authentication rehearsal.
+    if grants.iter().any(|grant| grant == MEMORY_RETRACT_SCOPE) {
+        return Err(MemoryError::Auth("withdrawal issuance denied".into()));
+    }
     let owner = port.owner(&command.account_id).await?.ok_or_else(|| {
         MemoryError::NotFound(format!("account {} not found", command.account_id))
     })?;
@@ -374,6 +390,7 @@ pub async fn create_api_key(
         .expires_in_days
         .map(|days| now + chrono::Duration::days(i64::from(days)));
     port.insert_key(NewApiKeyRecord {
+        grants: command.grants,
         id: id.clone(),
         account_id: command.account_id.clone(),
         name: command.name.clone(),

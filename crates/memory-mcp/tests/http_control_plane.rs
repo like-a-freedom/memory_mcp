@@ -546,26 +546,70 @@ async fn write_key_cannot_trigger_fact_invalidation_through_app_command() {
 }
 
 #[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_issue_read_only_key_cannot_write() {
+    let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let resp = issue_key(
+        &client,
+        &fixture.base_url,
+        &cookie,
+        json!({"name":"reader","grants":["memory:read"]}),
+    )
+    .await;
+    assert_eq!(resp.status(), 201);
+    let issued: serde_json::Value = resp.json().await.unwrap();
+    let key = issued["secret"].as_str().expect("credential");
+    let list = mcp_call(&client, &fixture.base_url, key, "tools/list", json!({})).await;
+    assert_eq!(list["http_status"], 200);
+    let response = mcp_call(
+        &client,
+        &fixture.base_url,
+        key,
+        "tools/call",
+        json!({"name":"remember","arguments":{"items":[{"content":"unauthorized"}]}}),
+    )
+    .await;
+    assert_eq!(response["http_status"], 403);
+}
+
+async fn issue_key(
+    client: &reqwest::Client,
+    base_url: &str,
+    cookie: &str,
+    request: serde_json::Value,
+) -> reqwest::Response {
+    let (status, body) = fetch_csrf(client, base_url, cookie).await;
+    assert_eq!(status, 200);
+    client
+        .post(format!("{base_url}/api/v1/account/api_keys"))
+        .header("host", "localhost")
+        .header(cookie_header(cookie).0, cookie_header(cookie).1)
+        .header("x-csrf-token", body["csrf_token"].as_str().unwrap())
+        .header("content-type", "application/json")
+        .body(request.to_string())
+        .send()
+        .await
+        .expect("create api key request")
+}
+
+#[tokio::test]
 async fn issued_api_key_credential_authenticates_against_the_data_plane() {
     let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
         .build()
         .expect("client");
-    let (status, body) = fetch_csrf(&client, &fixture.base_url, &cookie).await;
-    assert_eq!(status, 200);
-    let csrf = body["csrf_token"].as_str().expect("csrf string");
-
-    let resp = client
-        .post(format!("{}/api/v1/account/api_keys", fixture.base_url))
-        .header("host", "localhost")
-        .header(cookie_header(&cookie).0, cookie_header(&cookie).1)
-        .header("x-csrf-token", csrf)
-        .header("content-type", "application/json")
-        .body(json!({"name": "data-plane-authenticates"}).to_string())
-        .send()
-        .await
-        .expect("create api key request");
+    let resp = issue_key(
+        &client,
+        &fixture.base_url,
+        &cookie,
+        json!({"name":"data-plane-authenticates"}),
+    )
+    .await;
     assert_eq!(resp.status(), 201);
     let body: serde_json::Value = resp.json().await.expect("api key json");
     let credential = body["secret"]
@@ -584,7 +628,7 @@ async fn issued_api_key_credential_authenticates_against_the_data_plane() {
 
     assert_eq!(
         response["http_status"], 200,
-        "a key issued by the console must authenticate against the data plane, but {credential} was refused: {response}"
+        "a key issued by the console must authenticate against the data plane, but the credential was refused: {response}"
     );
 }
 
@@ -1178,4 +1222,36 @@ async fn both_methods_are_served_side_by_side() {
         .await
         .expect("local csrf request");
     assert_eq!(local.status(), reqwest::StatusCode::OK);
+}
+
+#[tokio::test]
+async fn invalid_grants_are_refused_without_defaulting_to_write() {
+    let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let status = async |request| {
+        issue_key(&client, &fixture.base_url, &cookie, request)
+            .await
+            .status()
+    };
+    assert_eq!(
+        status(json!({"name":"reader","grant":["memory:read"]})).await,
+        400
+    );
+    assert_eq!(status(json!({"name":"reader","grants":null})).await, 400);
+    assert_eq!(status(json!({"name":"reader","grants":[]})).await, 400);
+    assert_eq!(
+        status(json!({"name":"reader","grants":["memory:unknown"]})).await,
+        400
+    );
+    assert_eq!(
+        status(json!({"name":"reader","grants":["memory:read","memory:read"]})).await,
+        400
+    );
+    assert_eq!(
+        status(json!({"name":"reader","grants":["memory:retract"]})).await,
+        403
+    );
 }

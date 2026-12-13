@@ -145,7 +145,10 @@ pub async fn csrf_token(
 
 /// Request body for creating an API key.
 #[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreateApiKeyRequest {
+    #[serde(default = "crate::models::registry::default_api_key_grants")]
+    pub grants: Vec<String>,
     pub name: String,
     /// Optional expiry in days from now.
     pub expires_in_days: Option<u32>,
@@ -163,7 +166,7 @@ pub struct CreateApiKeyResponse {
 /// POST /api/v1/account/api_keys — create a new API key.
 ///
 /// Thin HTTP adapter: parses the request body, delegates the
-/// business workflow to `super::application::api_keys::ApiKeyCreation`,
+/// business workflow to `crate::provisioning::api::create_api_key`,
 /// then serializes the response. The `Cache-Control: no-store`
 /// header and `201 Created` status are transport-level
 /// concerns that stay here.
@@ -190,15 +193,12 @@ pub async fn create_api_key(
         .to_bytes();
     let req: CreateApiKeyRequest = if bytes.is_empty() {
         CreateApiKeyRequest {
+            grants: crate::models::registry::default_api_key_grants(),
             name: "default".to_string(),
             expires_in_days: None,
         }
     } else {
-        serde_json::from_slice(&bytes).map_err(|e| {
-            ApiError::Internal(crate::error::MemoryError::Validation(format!(
-                "create-api-key: {e}"
-            )))
-        })?
+        serde_json::from_slice(&bytes).map_err(|_| ApiError::BadRequest)?
     };
 
     let now = chrono::Utc::now();
@@ -206,6 +206,7 @@ pub async fn create_api_key(
         state.api_key_issuance.as_ref(),
         crate::provisioning::api::CreateApiKeyCommand {
             account_id: session.account_id.clone(),
+            grants: req.grants,
             name: req.name,
             expires_in_days: req.expires_in_days,
         },
@@ -213,6 +214,8 @@ pub async fn create_api_key(
     )
     .await
     .map_err(|err| match err {
+        crate::error::MemoryError::Validation(_) => ApiError::BadRequest,
+        crate::error::MemoryError::Auth(_) => ApiError::Forbidden,
         crate::error::MemoryError::NotFound(_) => ApiError::NotFound,
         crate::error::MemoryError::Conflict(_) => ApiError::Internal(
             crate::error::MemoryError::Conflict("api key cap exhausted".into()),
