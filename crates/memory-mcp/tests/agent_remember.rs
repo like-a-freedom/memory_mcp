@@ -699,6 +699,37 @@ async fn batch_source_refusals_are_indistinguishable_and_preserve_the_next_item(
     );
 }
 
+#[tokio::test]
+async fn batch_source_replay_hides_the_receipt_while_reference_access_is_lost() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
+    let (_, service) = reference_fixture().await;
+    let granted = TestAuthority {
+        read_tags: Some(vec!["team".into()]),
+        ..Default::default()
+    };
+    let command = RememberBatch {
+        items: vec![dependent_item("src_base")],
+        idempotency_key: Some("retry".into()),
+    };
+    let original = remember_batch(&service, &granted, &command)
+        .await
+        .expect("store");
+    assert!(matches!(original.as_slice(), [Stored(_)]));
+    let hidden = remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("safe refusal");
+    assert!(
+        matches!(hidden.as_slice(), [Rejected(reason)] if reason.code == "reference_unavailable")
+    );
+    assert_eq!(
+        remember_batch(&service, &granted, &command)
+            .await
+            .expect("restored access"),
+        original
+    );
+}
+
 fn batch_payload() -> serde_json::Value {
     json!({"items":[{"content":"original"},{"content":"next"}]})
 }

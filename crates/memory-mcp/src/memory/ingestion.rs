@@ -288,7 +288,9 @@ impl super::api::BatchWriter for IngestionService {
         authority: &dyn super::api::RememberAuthority,
         command: &super::api::RememberBatch,
     ) -> Result<Vec<super::episode_store::AgentItemOutcome>, MemoryError> {
-        use super::episode_store::{AgentItemInput, ItemRejection, SourceReferences};
+        use super::episode_store::{
+            AgentItemInput, AgentItemOutcome, ItemRejection, SourceReferences,
+        };
         let owner = authority.owner();
         // One caller-bucket charge per submission, including a replay.
         self.rate_limiter.check_access(Some(&AccessPayload {
@@ -342,11 +344,16 @@ impl super::api::BatchWriter for IngestionService {
                 None
             };
             if let Some(reason) = rejection {
-                results.push(
-                    self.episode_store
-                        .reject_agent_observation(&request, index, reason)
-                        .await?,
-                );
+                let outcome = self
+                    .episode_store
+                    .reject_agent_observation(&request, index, reason.clone())
+                    .await?;
+                // A previously stored receipt wins in storage, but current access
+                // still governs what this caller can see.
+                results.push(match outcome {
+                    AgentItemOutcome::Stored(_) => AgentItemOutcome::Rejected(reason),
+                    rejected => rejected,
+                });
                 continue;
             }
             let (episode_id, source_id, record) = observation_record(content);

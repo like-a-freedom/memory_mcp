@@ -26,6 +26,13 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.2–3 partial. `batch_source_replay_hides_the_receipt_while_reference_access_is_lost`
+  initially exposed the prior stored ID to an owner without current reference access.
+  Ruling: withhold the receipt while access is absent — a historical success cannot
+  override current visibility — restoring access must recover the same durable ID.
+  Five cases passed under the preceding agent_remember command with selectors
+  `batch_source_ existing_stored_position_wins_over_a_later_rejection replay_cannot_return_a_receipt_after_revocation`.
+
 - 2026-12-13, 05.2–3 partial. Both `batch_source_` cases initially failed with
   missing links and accepted inaccessible references. The typed batch now includes
   optional source IDs in the request digest. A single ID-only query checks all

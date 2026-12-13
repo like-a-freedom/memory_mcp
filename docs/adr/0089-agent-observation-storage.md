@@ -154,6 +154,14 @@ documents [optional fields and unique indexes](https://surrealdb.com/docs/refere
 and [transaction rollback and concurrent conflicts](https://surrealdb.com/docs/reference/query-language/statements/begin);
 the fixtures validate behavior on the project's pinned engine, not on production data.
 
+The batch includes supplied source references in the ordered request digest.
+With a read grant, one [SurrealQL selection](https://surrealdb.com/docs/reference/query-language/statements/select)
+projects accessible IDs for the batch. No read grant means no visible references.
+The item transaction repeats the same selection for its own references. A prior
+successful receipt stays durable when visibility is lost. The response then reports
+the same unavailable-reference refusal as for a missing ID. Restoring access
+allows the original receipt to be returned again.
+
 Migration 066 adds source-to-source dependencies with unique forward and reverse lookup indexes.
 The internal item transaction resolves each reference inside the bound namespace and applies an
 explicitly supplied trusted tag set before creating any source. Missing and tag-restricted
