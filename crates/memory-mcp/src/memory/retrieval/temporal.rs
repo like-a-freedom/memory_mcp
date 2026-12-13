@@ -7,6 +7,83 @@ use chrono::{DateTime, Datelike, NaiveDate, Utc, Weekday};
 use crate::shared::search_lexical::is_four_digit_year;
 use crate::storage::ContextFactQuery;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowAxis {
+    Event,
+    Observation,
+    Recording,
+}
+
+/// None for the axis means an unapplied range. Callers must disclose it
+/// as ambiguous and cannot treat returned candidates as confirmed matches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EvidenceWindow {
+    pub axis: Option<WindowAxis>,
+    pub inferred: bool,
+    pub from: Option<DateTime<Utc>>,
+    pub before: Option<DateTime<Utc>>,
+}
+
+impl EvidenceWindow {
+    pub fn resolve(
+        axis: Option<WindowAxis>,
+        from: Option<&str>,
+        before: Option<&str>,
+        query: &str,
+    ) -> Result<Self, crate::MemoryError> {
+        fn bound(input: &str) -> Result<DateTime<Utc>, crate::MemoryError> {
+            if input.len() == 10
+                && let Ok(day) = NaiveDate::parse_from_str(input, "%Y-%m-%d")
+                && let Some(start) = day.and_hms_opt(0, 0, 0)
+            {
+                return Ok(start.and_utc());
+            }
+            DateTime::parse_from_rfc3339(input)
+                .map(|dt| dt.to_utc())
+                .map_err(|_| {
+                    crate::MemoryError::Validation(
+                        "Use a UTC date or an RFC 3339 instant with offset".into(),
+                    )
+                })
+        }
+        let from = from.map(bound).transpose()?;
+        let before = before.map(bound).transpose()?;
+        if matches!((from, before), (None, None)) || from.zip(before).is_some_and(|(a, b)| a >= b) {
+            return Err(crate::MemoryError::Validation(
+                "Supply at least one window bound, with from earlier than before".into(),
+            ));
+        }
+        let effective = axis.or_else(|| infer_window_axis(query));
+        Ok(Self {
+            axis: effective,
+            inferred: axis.is_none() && effective.is_some(),
+            from,
+            before,
+        })
+    }
+}
+
+fn infer_window_axis(query: &str) -> Option<WindowAxis> {
+    let mut found = None;
+    for word in query.to_lowercase().split(|c: char| !c.is_alphanumeric()) {
+        let axis = match word {
+            "observed" | "observations" | "наблюдения" | "наблюдали" => {
+                WindowAxis::Observation
+            }
+            "recorded" | "recordings" | "записано" | "записали" => {
+                WindowAxis::Recording
+            }
+            "occurred" | "happened" | "произошло" | "события" => WindowAxis::Event,
+            _ => continue,
+        };
+        if found.is_some_and(|prev| prev != axis) {
+            return None;
+        }
+        found = Some(axis);
+    }
+    found
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TemporalQueryExpansion {
     pub(crate) temporal_groups: Vec<Vec<String>>,

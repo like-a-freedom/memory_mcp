@@ -18,16 +18,18 @@ use std::sync::{Arc, LazyLock};
 
 use serde_json::{Value, json};
 
-use super::api::{IdentityEvidence, ObservationCandidate, ObservationProcessing};
+use super::api::{
+    EvidenceWindow, IdentityEvidence, ObservationCandidate, ObservationProcessing, WindowAxis,
+};
 use crate::error::MemoryError;
 use crate::knowledge::queries::{BASIS_VISIBLE, basis_check};
 use crate::storage::{BoundDbClient, DbClient};
 
 // Ingestion may precede commit. Migration and processing times cannot
 // establish when the server first knew an unversioned observation.
-const RECORDING: &str = "(SELECT VALUE recorded_at FROM knowledge_revision
+const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
     WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
-    AND affected_record_ids[0] = $parent.episode_id LIMIT 1)[0] AS recorded_at";
+    AND affected_record_ids[0] = $parent.episode_id";
 
 fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, MemoryError> {
     serde_json::from_value(row["recorded_at"].clone())
@@ -250,9 +252,25 @@ impl super::api::WithdrawalStore for EpisodeStoreClient {
 pub struct ObservationSnapshot<'a> {
     store: &'a EpisodeStoreClient,
     snapshot: crate::models::ContextSnapshot,
+    window: Option<EvidenceWindow>,
 }
 
 impl ObservationSnapshot<'_> {
+    pub fn with_window(
+        mut self,
+        axis: Option<WindowAxis>,
+        from: Option<&str>,
+        before: Option<&str>,
+        query: &str,
+    ) -> Result<Self, MemoryError> {
+        self.window = Some(EvidenceWindow::resolve(axis, from, before, query)?);
+        Ok(self)
+    }
+
+    pub fn window(&self) -> Option<EvidenceWindow> {
+        self.window
+    }
+
     pub fn boundary(&self) -> &crate::models::ContextSnapshot {
         &self.snapshot
     }
@@ -267,6 +285,7 @@ impl EpisodeStoreClient {
         let snapshot = super::api::resolve_snapshot(&knowledge, temporal).await?;
         Ok(ObservationSnapshot {
             store: self,
+            window: None,
             snapshot,
         })
     }
@@ -274,13 +293,13 @@ impl EpisodeStoreClient {
 
 trait ObservationScope: Send + Sync {
     fn store(&self) -> &EpisodeStoreClient;
-    fn boundary(&self) -> Option<&crate::models::ContextSnapshot>;
+    fn pinned(&self) -> Option<&ObservationSnapshot<'_>>;
 }
 impl ObservationScope for EpisodeStoreClient {
     fn store(&self) -> &EpisodeStoreClient {
         self
     }
-    fn boundary(&self) -> Option<&crate::models::ContextSnapshot> {
+    fn pinned(&self) -> Option<&ObservationSnapshot<'_>> {
         None
     }
 }
@@ -288,22 +307,47 @@ impl ObservationScope for ObservationSnapshot<'_> {
     fn store(&self) -> &EpisodeStoreClient {
         self.store
     }
-    fn boundary(&self) -> Option<&crate::models::ContextSnapshot> {
-        Some(&self.snapshot)
+    fn pinned(&self) -> Option<&ObservationSnapshot<'_>> {
+        Some(self)
     }
 }
 
-fn temporal_filter(
-    snapshot: Option<&crate::models::ContextSnapshot>,
-    vars: &mut Value,
-) -> &'static str {
-    if let Some(snapshot) = snapshot {
-        vars["valid_at"] = json!(snapshot.valid_at);
-        vars["known_revision"] = json!(snapshot.known_revision);
-        super::queries::AT_REVISION
-    } else {
-        "true"
+fn temporal_filter(snapshot: Option<&ObservationSnapshot<'_>>, vars: &mut Value) -> String {
+    let Some(view) = snapshot else {
+        return "true".into();
+    };
+    vars["valid_at"] = json!(view.snapshot.valid_at);
+    vars["known_revision"] = json!(view.snapshot.known_revision);
+    let mut filter = super::queries::AT_REVISION.to_owned();
+    let Some(window) = view.window else {
+        return filter;
+    };
+    let instant = match window.axis {
+        None => return filter,
+        // A raw source has no attested per-event timestamp.
+        Some(WindowAxis::Event) => return "false".into(),
+        Some(WindowAxis::Observation) => {
+            filter.push_str(" AND t_ref IS NOT NONE AND t_ref IS NOT NULL");
+            "t_ref"
+        }
+        Some(WindowAxis::Recording) => {
+            // Apply both bounds in one lookup of the creation revision.
+            filter.push_str(&format!(" AND array::len(({CREATION}"));
+            "recorded_at"
+        }
+    };
+    if let Some(from) = window.from {
+        vars["window_from"] = json!(from);
+        filter.push_str(&format!(" AND {instant} >= type::datetime($window_from)"));
     }
+    if let Some(before) = window.before {
+        vars["window_before"] = json!(before);
+        filter.push_str(&format!(" AND {instant} < type::datetime($window_before)"));
+    }
+    if window.axis == Some(WindowAxis::Recording) {
+        filter.push_str(" LIMIT 1)) = 1");
+    }
+    filter
 }
 
 #[async_trait::async_trait]
@@ -315,7 +359,7 @@ impl<T: ObservationScope> crate::memory::api::ObservationReader for T {
     ) -> Result<Option<ObservationCandidate>, MemoryError> {
         let Some(record) = self
             .store()
-            .select_visible_observation(public_id, allowed_tags, self.boundary())
+            .select_visible_observation(public_id, allowed_tags, self.pinned())
             .await?
         else {
             return Ok(None);
@@ -337,7 +381,7 @@ impl<T: ObservationScope> crate::memory::api::ObservationReader for T {
         episode_id: &str,
     ) -> Result<Option<ObservationProcessing>, MemoryError> {
         // Processing jobs are mutable and have no revisioned history.
-        if self.boundary().is_some() {
+        if self.pinned().is_some() {
             return Ok(None);
         }
         let mut state = None;
@@ -357,7 +401,7 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
     ) -> Result<Vec<IdentityEvidence>, MemoryError> {
         let basis = BASIS_VISIBLE.as_str();
         let mut vars = json!({"keys": keys, "allowed_tags":allowed_tags});
-        let filter = temporal_filter(self.boundary(), &mut vars);
+        let filter = temporal_filter(self.pinned(), &mut vars);
         let rows = self.store().db.query(
             &format!("SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
              FROM episode WHERE identity_keys CONTAINSANY $keys AND {RAW_VISIBLE} AND {filter}
@@ -387,14 +431,7 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
         limit: usize,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
         self.store()
-            .search_agent_observations(
-                query,
-                allowed_tags,
-                binding,
-                literal,
-                limit,
-                self.boundary(),
-            )
+            .search_agent_observations(query, allowed_tags, binding, literal, limit, self.pinned())
             .await
     }
 }
@@ -475,7 +512,7 @@ impl EpisodeStoreClient {
         &self,
         public_id: &str,
         allowed_tags: &[String],
-        snapshot: Option<&crate::models::ContextSnapshot>,
+        snapshot: Option<&ObservationSnapshot<'_>>,
     ) -> Result<Option<Value>, MemoryError> {
         if !valid_source_id(public_id) {
             return Ok(None);
@@ -509,7 +546,7 @@ impl EpisodeStoreClient {
         let source = self
             .db
             .query_rows(
-                &format!("SELECT *, {RECORDING} FROM type::record('episode',$key) WHERE {filter}"),
+                &format!("SELECT *, ({CREATION} LIMIT 1)[0] AS recorded_at FROM type::record('episode',$key) WHERE {filter}"),
                 Some(vars),
             )
             .await?
@@ -538,7 +575,7 @@ impl EpisodeStoreClient {
         binding: Option<&IdentityEvidence>,
         literal: Option<&str>,
         limit: usize,
-        snapshot: Option<&crate::models::ContextSnapshot>,
+        snapshot: Option<&ObservationSnapshot<'_>>,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
         // A shared match is one source, not two independent pieces of evidence.
         let (predicate, score) = if literal.is_some() {
@@ -563,7 +600,7 @@ impl EpisodeStoreClient {
         };
         let basis = BASIS_VISIBLE.as_str();
         let sql = format!(
-            "SELECT *, {RECORDING}, record::id(id) AS record_key, {score} AS score,
+            "SELECT *, ({CREATION} LIMIT 1)[0] AS recorded_at, record::id(id) AS record_key, {score} AS score,
                 (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_public_id
              FROM episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
              AND ($unbound OR (name_origin ?? NULL) = $origin)

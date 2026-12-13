@@ -54,6 +54,7 @@ mod rescue;
 mod scoring;
 mod semantic;
 mod temporal;
+pub use temporal::{EvidenceWindow, WindowAxis};
 mod triple;
 mod types;
 mod views;

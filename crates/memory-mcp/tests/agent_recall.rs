@@ -234,3 +234,139 @@ async fn pinned_sources_apply_current_withdrawal_on_both_paths() {
             .is_empty()
     );
 }
+
+#[tokio::test]
+async fn observation_window_excludes_exact_end_before_search_limit_and_id_lookup() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, WindowAxis, recall_observation, search_observations,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    for (id, observed) in [
+        ("start", "2025-11-30T21:00:00Z"),
+        ("end", "2025-12-31T21:00:00Z"),
+    ] {
+        let record = format!("episode:{id}");
+        store.create_agent_observation(&record,&format!("src_{id}"),serde_json::json!({
+            "episode_id":record,"source_type":"observation","source_id":id,"content":"Cobalt budget",
+            "t_ref":observed,"t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]
+        })).await.expect("seed");
+    }
+    let access = PolicyTagVisibility::new(vec![]);
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin")
+        .with_window(
+            Some(WindowAxis::Observation),
+            Some("2025-12-01T00:00:00+03:00"),
+            Some("2026-01-01T00:00:00+03:00"),
+            "recorded",
+        )
+        .expect("window");
+    let hits = search_observations(&pinned, &access, "Cobalt", 1)
+        .await
+        .expect("search");
+    assert_eq!(hits.items[0].source_id, "src_start");
+    assert!(
+        recall_observation(&pinned, &access, "src_end")
+            .await
+            .expect("end")
+            .is_none()
+    );
+    assert_eq!(
+        recall_observation(&pinned, &access, "src_start")
+            .await
+            .expect("start")
+            .as_ref(),
+        hits.items.first()
+    );
+}
+
+#[tokio::test]
+async fn recording_window_uses_ledger_even_for_undated_observations() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, WindowAxis, recall_observation, remember_observation,
+        search_observations,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = tied_clock().await;
+    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+        .await
+        .expect("remember");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let access = PolicyTagVisibility::new(vec![]);
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("pin")
+        .with_window(
+            None,
+            Some("2099-01-01"),
+            Some("2099-01-02"),
+            "recorded Cobalt",
+        )
+        .expect("window");
+    let window = pinned.window().expect("effective window");
+    assert!(window.inferred);
+    assert_eq!(window.axis, Some(WindowAxis::Recording));
+    assert_eq!(window.from, Some(pinned.boundary().known_at));
+    assert!(
+        recall_observation(&pinned, &access, &receipt.source_id)
+            .await
+            .expect("read")
+            .is_some()
+    );
+    assert_eq!(
+        search_observations(&pinned, &access, "Cobalt", 1)
+            .await
+            .expect("search")
+            .items
+            .len(),
+        1
+    );
+    let observations = pinned
+        .with_window(
+            Some(WindowAxis::Observation),
+            None,
+            Some("2099-01-02"),
+            "recorded Cobalt",
+        )
+        .expect("window");
+    assert!(
+        recall_observation(&observations, &access, &receipt.source_id)
+            .await
+            .expect("undated")
+            .is_none()
+    );
+}
+
+#[test]
+fn ambiguous_window_does_not_claim_a_match() {
+    use memory_mcp::memory::api::EvidenceWindow;
+    let window = EvidenceWindow::resolve(None, Some("2026-03-01"), None, "observed and recorded")
+        .expect("range");
+    assert_eq!(window.axis, None);
+    assert!(!window.inferred);
+}
+
+#[test]
+fn reject_partial_window_date() {
+    assert!(
+        memory_mcp::memory::api::EvidenceWindow::resolve(None, Some("2026-03"), None, "").is_err()
+    );
+}
+
+#[test]
+fn reject_empty_window_after_offset_conversion() {
+    assert!(
+        memory_mcp::memory::api::EvidenceWindow::resolve(
+            None,
+            Some("2026-03-01"),
+            Some("2026-03-01T03:00:00+03:00"),
+            ""
+        )
+        .is_err()
+    );
+}

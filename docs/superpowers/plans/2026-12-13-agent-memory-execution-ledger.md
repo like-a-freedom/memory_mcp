@@ -29,6 +29,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 09.1–2 partial. Both pinned source paths and alias selection
+  apply half-open observation or recording bounds before limiting. Five
+  focused tests cover UTC date and offset normalization, an exclusive edge,
+  explicit override, undated sources, conflicting cues and invalid bounds.
+  Scoped Clippy passed. An unresolved axis leaves the range unapplied. Raw
+  event matches still require occurrence evidence. Coverage disclosure and
+  claim applicability remain open.
+
 - 2026-12-13, 09.1–2 partial. EpisodeStoreClient::observation_snapshot
   binds addressed reads, source search and identity expansion to one namespace
   and the same cutoff resolver as historical context. Pinned ranking uses
