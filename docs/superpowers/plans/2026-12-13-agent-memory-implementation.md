@@ -648,7 +648,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   after a new write. Update docs/operations/{RESTORE_DRILL,FACT_ACCESS_UPGRADE}.md. No release
   without demonstrated restore.
 
-- [ ] Include registry grants, actor-bound idempotency records, unfinished tasks, ledger and clock,
+- [x] Include registry grants, actor-bound idempotency records, unfinished tasks, ledger and clock,
   outbox position and pending enrichment in the reconciliation manifest. Invalidate ephemeral
   handles on switch. Prove a client retry across the maintenance window cannot create another
   source. Keep a versioned allowlist for intentional grant changes, including withdrawal now

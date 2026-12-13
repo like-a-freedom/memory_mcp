@@ -399,6 +399,10 @@ async fn offline_http_fixture(root: &tempfile::TempDir, extra: bool) -> HttpConf
 }
 
 async fn offline_http_target(url: String, extra: bool) -> HttpConfig {
+    offline_http_tenant(url, extra, TenantStatus::Suspended).await
+}
+
+async fn offline_http_tenant(url: String, extra: bool, status: TenantStatus) -> HttpConfig {
     use memory_mcp::http::registry::models::{NamespaceBinding, Tenant};
     let mut config = HttpConfig::default_for_test();
     config.control_db.url = url;
@@ -416,7 +420,7 @@ async fn offline_http_target(url: String, extra: bool) -> HttpConfig {
     let store = composition.registry.tenants();
     let tenant = Tenant {
         id: "ten_private".into(),
-        status: TenantStatus::Suspended,
+        status,
         namespace_binding: NamespaceBinding {
             namespace: "tns_private".into(),
             database: "memory".into(),
@@ -1095,9 +1099,9 @@ async fn dedicated_remote_inventory_blocks_future_tenant_schema() {
     assert!(error.to_string().contains("unsupported tenant schema"));
 }
 
-#[tokio::test]
-#[ignore = "requires local Docker with surrealdb/surrealdb:v4.1.0"]
-async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
+#[cfg(unix)]
+mod remote_drill {
+    use super::*;
     fn docker(args: &[&str]) -> String {
         let out = collect_binary(
             Command::new("docker")
@@ -1120,17 +1124,17 @@ async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
             docker(&["stop", "--time", "10", &self.0]);
         }
     }
-    let dir = tempfile::tempdir().unwrap();
-    let uid = collect_binary(
-        Command::new("id")
-            .arg("-u")
-            .stdout(Stdio::piped())
-            .spawn()
-            .unwrap(),
-    );
-    assert!(uid.status.success());
-    let uid = String::from_utf8(uid.stdout).unwrap();
-    let serve = |name: &str| {
+    fn serve(dir: &tempfile::TempDir, name: &str) -> (Server, String) {
+        let uid = collect_binary(
+            Command::new("id")
+                .arg("-u")
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        assert!(uid.status.success());
+        let uid = String::from_utf8(uid.stdout).unwrap();
+
         let server = Server(docker(&[
             "run",
             "--rm",
@@ -1174,8 +1178,8 @@ async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
         );
         assert!(ready.status.success());
         (server, format!("ws://{addr}"))
-    };
-    let run = |url: &str, verb: &str, manifest: &str| {
+    }
+    fn run(dir: &tempfile::TempDir, url: &str, verb: &str, manifest: &str, dest: &str) -> Vec<u8> {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
         cmd.env_clear()
             .envs(binary_env(url))
@@ -1184,7 +1188,7 @@ async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
             cmd.arg("--manifest").arg(dir.path().join(manifest));
         }
         if verb == "convert" {
-            cmd.arg("--destination").arg(dir.path().join("converted"));
+            cmd.arg("--destination").arg(dir.path().join(dest));
         }
         let out = collect_binary(
             cmd.stdout(Stdio::piped())
@@ -1198,29 +1202,137 @@ async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
             String::from_utf8_lossy(&out.stderr)
         );
         out.stdout
-    };
-    let (source, url) = serve("original");
-    let config = offline_http_target(url.clone(), false).await;
-    {
-        let engine =
-            memory_mcp::http::registry::SurrealRegistryStore::connect_engine(&config.tenant_db)
+    }
+    #[tokio::test]
+    #[ignore = "requires local Docker with surrealdb/surrealdb:v4.1.0"]
+    async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
+        let dir = tempfile::tempdir().unwrap();
+        let (source, url) = serve(&dir, "original");
+        let config = offline_http_target(url.clone(), false).await;
+        {
+            let engine =
+                memory_mcp::http::registry::SurrealRegistryStore::connect_engine(&config.tenant_db)
+                    .await
+                    .unwrap();
+            let db = engine
+                .bind_namespace("tns_private", "memory")
                 .await
                 .unwrap();
+            seed_legacy_episode(&db, "tns_private", "private-marker").await;
+        }
+        std::fs::write(
+            dir.path().join("before"),
+            run(&dir, &url, "inspect", "", ""),
+        )
+        .unwrap();
+        drop(source);
+        let stopped = format!("surrealkv://{}", dir.path().join("original").display());
+        std::fs::write(
+            dir.path().join("after"),
+            run(&dir, &stopped, "convert", "before", "converted"),
+        )
+        .unwrap();
+        let (converted, url) = serve(&dir, "converted");
+        run(&dir, &url, "verify", "after", "");
+        drop(converted);
+        let (_rollback, url) = serve(&dir, "original");
+        run(&dir, &url, "verify", "before", "");
+    }
+
+    struct Writer;
+    #[async_trait::async_trait]
+    impl memory_mcp::memory::api::RememberAuthority for Writer {
+        fn owner(&self) -> &str {
+            "tenant-writer"
+        }
+        async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+            Ok(())
+        }
+    }
+
+    async fn write(url: &str, cfg: &HttpConfig, text: &str) -> String {
+        use memory_mcp::http::registry::SurrealRegistryStore;
+        use memory_mcp::memory::{
+            api::{RememberBatch, remember_batch},
+            episode_store::AgentItemOutcome,
+        };
+        let mut target = cfg.tenant_db.clone();
+        target.url = url.to_owned();
+        let engine = SurrealRegistryStore::connect_engine(&target).await.unwrap();
         let db = engine
             .bind_namespace("tns_private", "memory")
             .await
             .unwrap();
-        seed_legacy_episode(&db, "tns_private", "private-marker").await;
+        let service = memory_mcp::service::MemoryService::new(
+            db,
+            "tns_private".into(),
+            "warn".into(),
+            50,
+            100,
+        )
+        .unwrap();
+        let batch = RememberBatch {
+            items: vec![text.into()],
+            idempotency_key: Some(text.into()),
+        };
+        let result = remember_batch(&service, &Writer, &batch).await.unwrap();
+        let [AgentItemOutcome::Stored(id)] = result.as_slice() else {
+            panic!("missing durable receipt")
+        };
+        id.clone()
     }
-    std::fs::write(dir.path().join("before"), run(&url, "inspect", "")).unwrap();
-    drop(source);
-    let stopped = format!("surrealkv://{}", dir.path().join("original").display());
-    std::fs::write(dir.path().join("after"), run(&stopped, "convert", "before")).unwrap();
-    let (converted, url) = serve("converted");
-    run(&url, "verify", "after");
-    drop(converted);
-    let (_rollback, url) = serve("original");
-    run(&url, "verify", "before");
+
+    #[tokio::test]
+    #[ignore = "requires local Docker with surrealdb/surrealdb:v4.1.0"]
+    async fn remote_forward_recovery_keeps_both_keyed_receipts() {
+        let dir = tempfile::tempdir().unwrap();
+        let (source, url) = serve(&dir, "original");
+        let cfg = offline_http_tenant(url.clone(), false, TenantStatus::Ready).await;
+        let before = write(&url, &cfg, "before").await;
+        let recover = |url: &str, server: Server, from: &str, to: &str| {
+            std::fs::write(
+                dir.path().join("baseline"),
+                run(&dir, url, "inspect", "", ""),
+            )
+            .unwrap();
+            drop(server);
+            let stopped = format!("surrealkv://{}", dir.path().join(from).display());
+            std::fs::write(
+                dir.path().join("report"),
+                run(&dir, &stopped, "convert", "baseline", to),
+            )
+            .unwrap();
+            let (server, next) = serve(&dir, to);
+            run(&dir, &next, "verify", "report", "");
+            (server, next)
+        };
+        let (converted, url) = recover(&url, source, "original", "converted");
+        assert_eq!(before, write(&url, &cfg, "before").await);
+        let after = write(&url, &cfg, "after").await;
+        assert_ne!(before, after);
+        let (_recovered, url) = recover(&url, converted, "converted", "recovered");
+        assert_eq!(before, write(&url, &cfg, "before").await);
+        assert_eq!(after, write(&url, &cfg, "after").await);
+        use memory_mcp::storage::DbClient;
+        let mut target = cfg.tenant_db;
+        target.url = url;
+        let db = memory_mcp::http::registry::SurrealRegistryStore::connect_engine(&target)
+            .await
+            .unwrap()
+            .bind_namespace("tns_private", "memory")
+            .await
+            .unwrap();
+        assert_eq!(
+            db.query(
+                "SELECT VALUE content FROM episode ORDER BY content",
+                None,
+                "tns_private"
+            )
+            .await
+            .unwrap(),
+            serde_json::json!(["after", "before"])
+        );
+    }
 }
 
 #[tokio::test]

@@ -303,3 +303,18 @@ knowledge ledger from revision 1 through its latest revision, including
 the final timestamp. A zero clock with no revision rows is valid for an
 older store. A gap requires investigation against the backup. Never
 renumber records or synthesize missing history.
+
+### Recover after opening the WebSocket target for writes
+
+Fence every writer again. Take and retain a **new** inspection and backup
+of the current store including the acknowledged writes. Stop the standalone
+server, recover forward into a third isolated directory using that current
+baseline and verify over WebSocket before any retry. Replay uncertain
+requests with the same actor, keys and input. Compare both pre-window and
+post-window public IDs and source contents. If either is missing, keep
+traffic stopped. Never select the pre-window backup alone.
+
+The Docker scenario `remote_forward_recovery_keeps_both_keyed_receipts`
+uses the memory write use case with a controlled actor on a ready tenant
+over WebSocket. It checks both IDs and precisely two source rows after
+recovery. HTTP authentication and real backup media require separate drills.
