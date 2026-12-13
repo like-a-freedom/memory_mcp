@@ -132,6 +132,7 @@ async fn ready_legacy_fixture() -> (
         "script_migration:054_query_index_coverage_surql",
         "script_migration:055_episode_source_context_surql",
         "script_migration:056_knowledge_revisions_surql",
+        "script_migration:074_recall_handles_surql",
     ] {
         db.query(
             &format!("DELETE {record_id}"),
@@ -998,4 +999,22 @@ async fn recall_admission_limits_one_actor_and_the_whole_namespace_atomically() 
             .await
             .is_ok()
     );
+}
+
+#[tokio::test]
+async fn recall_handle_field_drift_blocks_admission() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    db.query(
+        "DEFINE TABLE recall_handle SCHEMAFULL; DEFINE FIELD sealed ON recall_handle TYPE int",
+        None,
+        &tenant.namespace_binding.namespace,
+    )
+    .await
+    .expect("seed incompatible continuation schema");
+    let error = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .err()
+        .expect("unsafe continuation schema admitted")
+        .to_string();
+    assert!(error.contains("sealed"), "{error}");
 }

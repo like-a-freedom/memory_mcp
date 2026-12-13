@@ -1,12 +1,11 @@
 //! Candidate catalog. Selection is immutable for the life of the artifact.
 use super::{CallToolResult, ErrorData, MemoryMcp, Parameters, RecallParams};
 use crate::MemoryError;
-use crate::mcp::response::{AgentError, AgentOutput, Receipts, WithdrawalReceipt, WriteReceipt};
-use crate::memory::api::{
-    PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority, remember_batch,
-    retract,
-};
+use crate::memory::api::{PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority};
 use crate::memory::episode_store::EpisodeStoreClient;
+use crate::tools::agent::{
+    self, AgentError, AgentOutput, Receipts, WithdrawalReceipt, WriteReceipt,
+};
 use rmcp::handler::server::common::schema_for_output;
 use rmcp::{handler::server::common::schema_for_type, tool, tool_router};
 use serde_json::Value;
@@ -17,7 +16,7 @@ use rmcp::model::{CallToolResponse, CreateTaskResult};
 use rmcp::task_manager::{TaskContext, TaskOptions};
 
 fn invalid(field: &str, message: &str) -> CallToolResult {
-    AgentError::refusal("invalid_arguments", message, Some(field))
+    response::<()>(Err(AgentError::invalid(field, message)))
 }
 
 impl MemoryMcp {
@@ -47,10 +46,11 @@ impl MemoryMcp {
         &self,
         raw: Value,
     ) -> Result<CallToolResponse, ErrorData> {
-        let (batch, encoded) = match parse_remember(raw, self.sync_limit().max(8 * 1024 * 1024)) {
-            Ok(parsed) => parsed,
-            Err((field, message)) => return Ok(invalid(field, message).into()),
-        };
+        let (batch, encoded) =
+            match parse_remember(raw, self.sync_limit().max(agent::MAX_ARGUMENT_BYTES)) {
+                Ok(parsed) => parsed,
+                Err((field, message)) => return Ok(invalid(field, message).into()),
+            };
         if encoded.len() <= self.sync_limit() {
             return Ok(execute_remember(self.service.as_ref(), self, &batch)
                 .await
@@ -131,16 +131,7 @@ pub(crate) async fn execute_remember(
     actor: &dyn RememberAuthority,
     batch: &SubmittedBatch<Position>,
 ) -> CallToolResult {
-    let outcomes = match remember_batch(writer, actor, batch).await {
-        Ok(items) => items,
-        Err(e) => return failure(e),
-    };
-    let results = outcomes
-        .into_iter()
-        .enumerate()
-        .map(WriteReceipt::from_outcome)
-        .collect();
-    Receipts { results }.response()
+    response(agent::remember(writer, actor, batch).await)
 }
 
 struct LocalTask<'a> {
@@ -191,34 +182,17 @@ impl RetractAuthority for MemoryMcp {
     }
 }
 
-fn failure(error: MemoryError) -> CallToolResult {
-    let (code, message, field) = match &error {
-        MemoryError::Conflict(reason) if reason == crate::memory::request_store::RETRY_CONFLICT => {
-            (
-                "idempotency_conflict",
-                "Use the original request or a fresh key.",
-                Some("idempotency_key"),
-            )
+fn response<T: serde::Serialize>(result: Result<T, AgentError>) -> CallToolResult {
+    match result {
+        Ok(value) => CallToolResult::structured(serde_json::json!(AgentOutput::Success(value))),
+        Err(error) => {
+            CallToolResult::structured_error(serde_json::json!(AgentOutput::<()>::Failure(error)))
         }
-        MemoryError::Validation(reason) if reason == "cursor_invalidated" => (
-            "cursor_invalidated",
-            "Repeat the original selection without the cursor.",
-            Some("cursor"),
-        ),
-        MemoryError::Validation(reason) if reason == "snapshot_invalidated" => (
-            "snapshot_invalidated",
-            "Repeat the selection without the snapshot.",
-            Some("snapshot"),
-        ),
-        MemoryError::Validation(_) => (
-            "invalid_arguments",
-            "Check required fields and limits.",
-            None,
-        ),
-        MemoryError::Auth(_) => ("forbidden", "Operation unavailable.", None),
-        _ => ("unavailable", "Operation could not be confirmed.", None),
-    };
-    AgentError::refusal(code, message, field)
+    }
+}
+
+fn failure(error: MemoryError) -> CallToolResult {
+    response::<()>(Err(error.into()))
 }
 
 #[tool_router(router=agent_router,vis="pub(super)")]
@@ -259,40 +233,8 @@ impl MemoryMcp {
         &self,
         Parameters(raw): Parameters<Value>,
     ) -> Result<CallToolResult, ErrorData> {
-        let Ok(args) = serde_json::from_value::<RetractParams>(raw) else {
-            return Ok(failure(MemoryError::Validation(
-                "invalid withdrawal".into(),
-            )));
-        };
-        if args.ids.is_empty() || !crate::memory::api::bounded_ids(&args.ids) {
-            return Ok(invalid(
-                "ids",
-                "Supply 1 to 64 nonblank IDs of at most 128 bytes each.",
-            ));
-        }
-        if args.reason.trim().is_empty() || args.reason.len() > 4096 {
-            return Ok(invalid(
-                "reason",
-                "Supply a nonblank reason of at most 4096 bytes.",
-            ));
-        }
-        let outcomes = match retract(
-            &EpisodeStoreClient::from(self.service.as_ref()),
-            self,
-            &args.ids,
-            &args.reason,
-        )
-        .await
-        {
-            Ok(items) => items,
-            Err(e) => return Ok(failure(e)),
-        };
-        let results = args
-            .ids
-            .into_iter()
-            .zip(outcomes)
-            .map(|(id, status)| WithdrawalReceipt { id, status })
-            .collect();
-        Ok(Receipts { results }.response())
+        Ok(response(
+            agent::withdraw(&EpisodeStoreClient::from(self.service.as_ref()), self, raw).await,
+        ))
     }
 }

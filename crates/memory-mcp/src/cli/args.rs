@@ -3,6 +3,13 @@ use std::path::PathBuf;
 use clap::{Args, Subcommand};
 
 #[derive(Debug, Args)]
+pub struct AgentArgs {
+    /// Read one JSON request from a file instead of stdin (maximum 8 MiB).
+    #[arg(long)]
+    pub file: Option<PathBuf>,
+}
+
+#[derive(Debug, Args)]
 pub struct IngestArgs {
     /// Source type identifier — one of "email", "chat", "doc", "note", "code", "web", "other"
     #[arg(long)]

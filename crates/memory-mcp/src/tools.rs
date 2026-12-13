@@ -4,6 +4,7 @@
 //! plus the parameter, response, and parsing types it needs. Nothing in this
 //! module imports from `crate::mcp` or from `clap`.
 
+pub(crate) mod agent;
 pub mod assemble_context;
 pub mod compact;
 pub mod context;

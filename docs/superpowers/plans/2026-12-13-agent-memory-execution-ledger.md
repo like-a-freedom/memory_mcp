@@ -25,12 +25,25 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
-| 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 13 | 13.1–2 partial | JSON CLI and shared contracts verified with streamable-http. Local-only continuation, caller migration, operator catalog and guidance remain open. |
+| 15 | Pending | No production migration or release. |
 | 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 13.1–2 partial. The CLI initially rejected remember. After
+  dispatch was added, local recall failed because 074 was HTTP-only.
+  Registered the unchanged expansion with the shared migration runner.
+  Two agent_cli process cases passed with streamable-http, covering stdin,
+  file, partial failure, retraction, continuation and foreign store refusal.
+  Ready tenant upgrade and incompatible sealed field rejection passed after
+  adding readiness checks. Both table ownership checks passed after assigning
+  claim withdrawal to Knowledge and continuation to Memory. MCP receipt_output
+  and example_claim_withdrawal_replay and scoped Clippy passed. Without
+  streamable-http, handles are still process-local pending dependency approval.
+  Reference: [SurrealDB v4 DEFINE FIELD](https://surrealdb.com/docs/reference/query-language/statements/define/field).
 
 - 2026-12-14, 03.3 complete. Initially addressed public assertions were
   unavailable and search returned only raw observations. The candidate now

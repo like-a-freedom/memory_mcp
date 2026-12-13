@@ -234,7 +234,13 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "073_claim_withdrawal.surql",
             sql: include_str!("../../migrations/073_claim_withdrawal.surql"),
         },
-        // NOTE: SaaS-specific migrations (040+) are NOT registered here.
+        // CLI processes and HTTP replicas both persist sealed continuation state.
+        // Keep 074 byte-identical to the original HTTP expansion.
+        MigrationScript {
+            file_name: "074_recall_handles.surql",
+            sql: include_str!("../../migrations/074_recall_handles.surql"),
+        },
+        // NOTE: SaaS-specific migrations (040–045) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
         // The stdio profile never needs these tables.
@@ -259,16 +265,10 @@ pub fn migration_checksum(sql: &str) -> String {
 }
 
 #[cfg(feature = "control-plane")]
-pub(crate) const READY_HTTP_EXPANSIONS: &[(&str, &str)] = &[
-    (
-        "045_tenant_task_kind.surql",
-        include_str!("../../migrations/045_tenant_task_kind.surql"),
-    ),
-    (
-        "074_recall_handles.surql",
-        include_str!("../../migrations/074_recall_handles.surql"),
-    ),
-];
+pub(crate) const READY_HTTP_EXPANSIONS: &[(&str, &str)] = &[(
+    "045_tenant_task_kind.surql",
+    include_str!("../../migrations/045_tenant_task_kind.surql"),
+)];
 
 /// Stable identity for the catalog slice that makes an HTTP tenant safe to
 /// admit. A process-local successful-verification cache keys on this digest so
@@ -302,6 +302,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "071_source_withdrawal.surql"
                 | "072_claim_correction.surql"
                 | "073_claim_withdrawal.surql"
+                | "074_recall_handles.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -524,6 +525,8 @@ pub const EXPECTED_SCHEMA_TABLES: &[&str] = &[
     "agent_request_item",
     "agent_source_dependency",
     "agent_claim_withdrawal",
+    "recall_handle",
+    "recall_admission",
     "agent_assertion_identity",
     "agent_assertion_projection",
 ];
@@ -834,6 +837,11 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
                 "fields owner_id, operation, retry_key unique",
             ),
         ],
+        "recall_handle" => &[
+            ("recall_handle_actor", "fields actor, expires"),
+            ("recall_handle_expiry", "fields expires"),
+            ("recall_handle_issuer", "fields issuer"),
+        ],
         "agent_claim_withdrawal" => &[(
             "agent_claim_withdrawal_slot",
             "fields source_episode_id, subject_key, comparison_key_hash",
@@ -905,6 +913,14 @@ fn required_context_field_types(table: &str) -> &'static [(&'static str, &'stati
             ("retry_key", "string"),
             ("payload_digest", "string"),
         ],
+        "recall_handle" => &[
+            ("actor", "string"),
+            ("issuer", "string"),
+            ("touched", "datetime"),
+            ("expires", "datetime"),
+            ("sealed", "string"),
+        ],
+        "recall_admission" => &[("sequence", "int")],
         "agent_claim_withdrawal" => &[
             ("source_episode_id", "string"),
             ("subject_key", "string"),
@@ -957,6 +973,7 @@ fn schema_definition_matches(
         || table == "agent_request"
         || table == "agent_request_item"
         || table == "agent_source_dependency"
+        || table == "recall_handle"
         || table == "agent_claim_withdrawal"
         || table == "agent_assertion_identity"
         || table == "agent_assertion_projection"

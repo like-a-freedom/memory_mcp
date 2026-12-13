@@ -51,6 +51,12 @@ pub enum Command {
     Lifecycle(args::LifecycleArgs),
     /// Print copy-paste configuration for an MCP host without changing files.
     Init(args::InitArgs),
+    /// Store observations and report each result in input order. Reads JSON from stdin or --file.
+    Remember(args::AgentArgs),
+    /// Read evidence by query, IDs or cursor. Reads JSON from stdin or --file.
+    Recall(args::AgentArgs),
+    /// Withdraw sources or claims by ID and reason, preserving history. Reads JSON from stdin or --file.
+    Retract(args::AgentArgs),
     /// Store raw source material as an episode (source_type, source_id, content).
     /// Requires `--source-type`, `--source-id`, `--content`, `--t-ref` (ISO 8601).
     /// Output: ToolResponse with status, episode_id. Next step: `extract --episode-id <id>`.
@@ -124,6 +130,9 @@ impl Command {
             Command::Reembed(_) => "reembed",
             Command::Lifecycle(_) => "cli.lifecycle",
             Command::Init(_) => "cli.init",
+            Command::Remember(_) => "cli.remember",
+            Command::Recall(_) => "cli.recall",
+            Command::Retract(_) => "cli.retract",
             Command::Ingest(_) => "cli.ingest",
             Command::Import(_) => "cli.import",
             Command::Extract(_) => "cli.extract",
@@ -160,6 +169,9 @@ impl Command {
             | Command::Init(_)
             | Command::SurrealdbV4Maintenance(_) => None,
             Command::Lifecycle(args) => one_shot!(run_lifecycle, args),
+            Command::Remember(args) => one_shot!(run_remember, args),
+            Command::Recall(args) => one_shot!(run_recall, args),
+            Command::Retract(args) => one_shot!(run_retract, args),
             Command::Ingest(args) => one_shot!(run_ingest, args),
             Command::Import(args) => one_shot!(run_import, args),
             Command::Extract(args) => one_shot!(run_extract, args),

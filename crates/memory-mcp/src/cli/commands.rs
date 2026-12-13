@@ -3,6 +3,8 @@
 
 use std::io::Write;
 
+mod agent;
+pub use agent::{run_recall, run_remember, run_retract};
 pub mod assemble_context;
 pub mod explain;
 pub mod extract;
