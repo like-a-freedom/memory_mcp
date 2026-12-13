@@ -925,7 +925,7 @@ async fn split_http_conversion_reopens_the_matched_registry_and_tenant_pair() {
     drop(client);
     drop(engine);
     drop(migrations);
-    let run = |verb: &str, target: &str| {
+    let run = |cfg: &HttpConfig, verb: &str, target: &str| {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
         cmd.env_clear()
             .envs(binary_env(&cfg.control_db.url))
@@ -944,21 +944,32 @@ async fn split_http_conversion_reopens_the_matched_registry_and_tenant_pair() {
                 .unwrap(),
         )
     };
-    let before = run("inspect", "");
+    let before = run(&cfg, "inspect", "");
     assert!(before.status.success());
     std::fs::write(path("report.json"), &before.stdout).unwrap();
-    assert!(!run("convert", "tenant/nested").status.success());
+    assert!(!run(&cfg, "convert", "tenant/nested").status.success());
     assert!(!path("tenant/nested").exists());
-    let converted = run("convert", "copy");
+    let converted = run(&cfg, "convert", "copy");
     assert!(
         converted.status.success(),
         "{}",
         String::from_utf8_lossy(&converted.stderr)
     );
     let report: serde_json::Value = serde_json::from_slice(&converted.stdout).unwrap();
-    assert_eq!(before.stdout, run("inspect", "").stdout);
+    assert_eq!(before.stdout, run(&cfg, "inspect", "").stdout);
     cfg.control_db.url = url("copy/control");
     cfg.tenant_db.url = url("copy/tenants");
+    std::fs::write(path("report.json"), &converted.stdout).unwrap();
+    let repeated = run(&cfg, "convert", "again");
+    assert!(
+        repeated.status.success(),
+        "{}",
+        String::from_utf8_lossy(&repeated.stderr)
+    );
+    assert_eq!(
+        report,
+        serde_json::from_slice::<serde_json::Value>(&repeated.stdout).unwrap()
+    );
     assert_eq!(
         report,
         HttpProductionComposition::inspect_agent_storage(&cfg)

@@ -238,12 +238,20 @@ impl SurrealTenantMigrations {
             if current.digest() != baseline["inventory_sha256"] {
                 return Err(invalid());
             }
-            self.apply_migrations_for_maintenance(
-                ns,
-                &binding.database,
-                RecoveryAuthorization::None,
-            )
-            .await?;
+            // Starting another v4 maintenance attempt changes its durable ID.
+            use crate::storage::v4_maintenance::V4MaintenancePort;
+            if migrations::inspect_memory_catalog(&db, ns).await?.applied
+                != migrations::versioned_migrations().len()
+                || db.read_provenance().await?.is_none()
+            {
+                self.apply_migrations_for_maintenance(
+                    ns,
+                    &binding.database,
+                    RecoveryAuthorization::None,
+                )
+                .await?;
+            }
+            self.preflight_target(ns, &binding.database).await?;
             let original = serde_json::to_string(&current).map_err(|_| invalid())?;
             bound.transaction_query("DEFINE TABLE agent_upgrade_journal SCHEMALESS;
                 CREATE agent_upgrade_journal:primary SET binding=$binding, original=$original, phase='mapping';",

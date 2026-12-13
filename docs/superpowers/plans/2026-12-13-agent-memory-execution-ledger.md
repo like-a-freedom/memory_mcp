@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.2 partial. A second conversion of the converted split pair changed the tenant digest while the registry stayed stable. Skip maintenance on complete catalogs with provenance, still require startup preflight and schema readiness. Repeated split_http_conversion_reopens_the_matched_registry_and_tenant_pair now matches the complete report. Focused HTTP Clippy passed.
+
 - 2026-12-14, 15.3–4 partial. split_http_conversion_reopens_the_matched_registry_and_tenant_pair failed on the shared-only implementation, then passed with separate locked sources and paired fingerprints. Nested output refused before creation, original report unchanged, converted pair reopened and inspected. Focused HTTP Clippy passed.
 
 - 2026-12-14, 15.3 partial. Shared embedded HTTP convert and resume now use a registry fence, tenant-local mapping transactions and a finalization journal. The interrupted CLI case failed on an injected tenant event, resumed after removing the fixture fault and rejected a second resume. Repeated the two-namespace rehearsal with checkpointing enabled. Both named cases and focused HTTP Clippy passed. Split and remote conversion are not covered by this path.
