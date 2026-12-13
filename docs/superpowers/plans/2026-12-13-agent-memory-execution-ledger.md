@@ -26,12 +26,22 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
-| 15 | Pending | No production migration or release. |
+| 15 | 15.1–2 partial | Read-only memory ledger checks in primary and tenant admission. Registry checks, offline conversion and recovery proof remain open. |
 | 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 15.1–2 partial. The unknown-version fixture changed
+  the catalog before failing. A bounded read-only ledger check now rejects
+  unknown identities and unsupported states before DDL and before v4 writer
+  acquisition in primary and HTTP tenant paths. Isolated unknown-version,
+  current replay, HTTP checksum drift and missing item-outcome upgrade passed.
+  Checksum drift now fails at preflight, with unchanged database definitions.
+  SQL references [INFO](https://surrealdb.com/docs/reference/query-language/statements/info)
+  and [SELECT](https://surrealdb.com/docs/reference/query-language/statements/select).
+  This does not certify legacy data conversion.
 
 - 2026-12-14, 13.4 partial. Candidate discovery initially returned no
   resources. The wire test now sees three grant-filtered skills and four

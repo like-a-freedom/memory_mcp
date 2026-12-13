@@ -385,12 +385,18 @@ async fn ready_catalog_upgrade_refuses_to_overwrite_a_migration_checksum() {
     .await
     .expect("seed a foreign applied checksum");
 
+    let namespace = &tenant.namespace_binding.namespace;
+    let before = db.query("INFO FOR DB", None, namespace).await.unwrap();
     let result = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default()).await;
 
     assert!(
-        matches!(&result, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("schema catalog failed on a fresh SurrealDB 4 database") && message.contains("054_query_index_coverage.surql") && message.contains("modified")),
+        matches!(&result, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("memory schema preflight failed before migration") && message.contains("054_query_index_coverage.surql") && message.contains("modified")),
         "checksum drift must keep readiness closed without rewriting the record: {:?}",
         result.as_ref().err()
+    );
+    assert_eq!(
+        db.query("INFO FOR DB", None, namespace).await.unwrap(),
+        before
     );
     let checksum = db
         .query(

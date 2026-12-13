@@ -533,6 +533,67 @@ pub const EXPECTED_SCHEMA_TABLES: &[&str] = &[
 
 const EXPECTED_SCHEMA_ANALYZERS: &[&str] = &["memory_fts", "memory_fts_ru"];
 
+/// Read-only check before acquiring a writer lease. Repeat inside the
+/// migration runner to cover direct callers and changes during admission.
+#[derive(Default)]
+pub(crate) struct MemoryCatalog {
+    embedding_applied: bool,
+}
+
+pub(crate) async fn inspect_memory_catalog(
+    client: &SurrealDbClient,
+    namespace: &str,
+) -> Result<MemoryCatalog, MemoryError> {
+    let db_info = client.query("INFO FOR DB", None, namespace).await?;
+    let db_info = first_info_object(&db_info, "database")?;
+    let tables = info_names(db_info.get("tables"), "tables")?;
+    let mut catalog = MemoryCatalog::default();
+    if !tables.contains("script_migration") {
+        return Ok(catalog);
+    }
+    let scripts = versioned_migrations();
+    let rows = client.query(
+        "SELECT record::id(id) AS slug, script_name, checksum, executed_at, status FROM script_migration LIMIT $cap",
+        Some(json!({"cap":scripts.len()+1})),namespace
+    ).await?;
+    let unsupported = || {
+        MemoryError::Unavailable(
+            "unsupported memory migration ledger; inspect the store offline".into(),
+        )
+    };
+    let rows = rows.as_array().ok_or_else(unsupported)?;
+    if rows.len() > scripts.len() {
+        return Err(unsupported());
+    }
+    for row in rows {
+        let migration = scripts
+            .iter()
+            .find(|script| row["script_name"] == script.file_name)
+            .ok_or_else(unsupported)?;
+        let name = migration.file_name;
+        if row["slug"] != migration_record_body(&migration_record_id(name))?
+            || !matches!(
+                migration_status(row),
+                None | Some("applied" | "applying" | "failed")
+            )
+        {
+            return Err(unsupported());
+        }
+        let sql = render_sql_template(migration.sql, client.migration_embedding_dimension());
+        validate_applied_migration_compatibility(row, name, &migration_checksum(&sql)).map_err(
+            |error| {
+                MemoryError::Unavailable(format!(
+                    "memory schema preflight failed before migration ({error})"
+                ))
+            },
+        )?;
+        if is_dynamic_embedding_migration(name) {
+            catalog.embedding_applied = matches!(migration_status(row), None | Some("applied"));
+        }
+    }
+    Ok(catalog)
+}
+
 /// Runs the full migration sequence for one namespace.
 ///
 /// The caller ([`SurrealDbClient::apply_migrations_impl`]) has already
@@ -551,26 +612,21 @@ pub(crate) async fn run_migrations(
     // that reembed has deliberately removed. This is independent of the
     // transient maintenance status, so a concurrent state change cannot race
     // this decision.
-    let db_info = client.query("INFO FOR DB", None, namespace).await?;
-    let db_info = first_info_object(&db_info, "database")?;
-    let tables = info_names(db_info.get("tables"), "tables")?;
-    if tables.contains("script_migration") {
-        let migration_id = migration_record_id("008_fact_semantic_embeddings.surql");
-        if let Some(record) = client.select_one(&migration_id, namespace).await?
-            && matches!(migration_status(&record), Some("applied") | None)
-        {
-            let index_ddl = format!(
-                "DEFINE INDEX fact_embedding_hnsw ON TABLE fact FIELDS embedding HNSW DIMENSION {};",
-                client.migration_embedding_dimension()
-            );
-            if initial_schema.matches(&index_ddl).count() != 1 {
-                return Err(MemoryError::Storage(
-                    "initial schema embedding index definition changed; refusing unsafe catalog replay"
-                        .into(),
-                ));
-            }
-            initial_schema = initial_schema.replacen(&index_ddl, "", 1);
+    if inspect_memory_catalog(client, namespace)
+        .await?
+        .embedding_applied
+    {
+        let index_ddl = format!(
+            "DEFINE INDEX fact_embedding_hnsw ON TABLE fact FIELDS embedding HNSW DIMENSION {};",
+            client.migration_embedding_dimension()
+        );
+        if initial_schema.matches(&index_ddl).count() != 1 {
+            return Err(MemoryError::Storage(
+                "initial schema embedding index definition changed; refusing unsafe catalog replay"
+                    .into(),
+            ));
         }
+        initial_schema = initial_schema.replacen(&index_ddl, "", 1);
     }
 
     // Initial migration may fail with "table already exists" if database was not cleanly shut down

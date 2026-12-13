@@ -187,6 +187,7 @@ impl SurrealTenantMigrations {
             .bound_client(namespace, database)
             .await?
             .with_database_identity(database.to_owned());
+        crate::storage::migrations::inspect_memory_catalog(&client, namespace).await?;
         crate::storage::v4_maintenance::preflight_v4_catalog_with_recovery(
             &client,
             crate::storage::v4_maintenance::DatabaseRole::HttpTenant,
@@ -241,6 +242,7 @@ impl SurrealTenantMigrations {
                 .await?
                 .with_database_identity(database.to_owned()),
         );
+        crate::storage::migrations::inspect_memory_catalog(&client, namespace).await?;
         crate::storage::v4_maintenance::run_v4_catalog_maintenance_with_intent(
             client.as_ref(),
             crate::storage::v4_maintenance::DatabaseRole::HttpTenant,
@@ -404,6 +406,7 @@ impl crate::provisioning::api::ReadySchemaUpgradePort for SurrealTenantMigration
                 .with_database_identity(binding.database.clone()),
         );
 
+        crate::storage::migrations::inspect_memory_catalog(&client, &binding.namespace).await?;
         crate::storage::v4_maintenance::run_v4_catalog_maintenance(
             client.as_ref(),
             crate::storage::v4_maintenance::DatabaseRole::HttpTenant,
