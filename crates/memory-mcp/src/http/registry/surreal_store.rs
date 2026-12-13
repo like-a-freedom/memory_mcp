@@ -822,6 +822,43 @@ impl SurrealRegistryStore {
     pub(crate) async fn connect_unmigrated(
         target: &crate::config::SurrealTargetConfig,
     ) -> Result<Self, MemoryError> {
+        let store = Self::open_unbound(target).await?;
+        store
+            .handle()
+            .use_ns_db(store.namespace(), store.database())
+            .await?;
+        Ok(store)
+    }
+
+    pub(crate) async fn inspect_engine(
+        target: &crate::config::SurrealTargetConfig,
+    ) -> Result<crate::http::registry::PrivilegedEngine, MemoryError> {
+        Ok(Self::open_unbound(target).await?.privileged_engine())
+    }
+
+    pub(crate) async fn connect_existing_registry(
+        target: &crate::config::SurrealTargetConfig,
+    ) -> Result<Self, MemoryError> {
+        let store = Self::open_unbound(target).await?;
+        let engine = store.privileged_engine();
+        if !engine.list_namespaces().await?.contains(&store.namespace) {
+            return Err(MemoryError::Unavailable(
+                "missing registry namespace".into(),
+            ));
+        }
+        engine
+            .require_database(store.namespace(), store.database())
+            .await?;
+        store
+            .handle()
+            .use_ns_db(store.namespace(), store.database())
+            .await?;
+        Ok(store)
+    }
+
+    async fn open_unbound(
+        target: &crate::config::SurrealTargetConfig,
+    ) -> Result<Self, MemoryError> {
         let url = target.url.trim();
         let db = if url == "mem://" || url == "mem" {
             let db = Surreal::new::<surrealdb::engine::local::Mem>(())
@@ -888,7 +925,6 @@ impl SurrealRegistryStore {
                 "registry database '{database}' is not a safe identifier"
             )));
         }
-        db.as_dyn().use_ns_db(&namespace, &database).await?;
         Ok(Self {
             db,
             namespace,
@@ -1013,6 +1049,35 @@ impl SurrealRegistryStore {
                 )
             })?;
         Ok(std::mem::take(tables))
+    }
+
+    pub(crate) async fn offline_tenant_page(
+        &self,
+        cursor: Option<&str>,
+    ) -> Result<Vec<Tenant>, MemoryError> {
+        let rows=self.handle().query_json(
+            "SELECT * FROM tenant WHERE $cursor IS NONE OR id > type::record('tenant',$cursor) ORDER BY id LIMIT 128",
+            Some(json!({"cursor":cursor})),
+        ).await.map_err(|e|map_storage_error("inspect tenant bindings",e))?;
+        rows.iter().map(decode_tenant).collect()
+    }
+
+    pub(crate) async fn check_offline_registry(&self) -> Result<(), MemoryError> {
+        self.inspect_registry_catalog().await?;
+        let rows = self
+            .handle()
+            .query_json(
+                "SELECT VALUE status FROM migration_ledger LIMIT $cap",
+                Some(json!({"cap":super::migrations::REGISTRY_MIGRATIONS.len()+1})),
+            )
+            .await
+            .map_err(|_| MemoryError::Unavailable("missing registry ledger".into()))?;
+        if rows.is_empty() || rows.iter().any(|status| status != "completed") {
+            return Err(MemoryError::Unavailable(
+                "unfinished registry ledger".into(),
+            ));
+        }
+        Ok(())
     }
 
     async fn inspect_registry_catalog(&self) -> Result<(), MemoryError> {

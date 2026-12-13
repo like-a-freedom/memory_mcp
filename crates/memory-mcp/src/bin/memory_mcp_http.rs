@@ -73,8 +73,19 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Inventory an isolated HTTP restore without workers or schema changes.
+    AgentUpgrade {
+        #[command(subcommand)]
+        action: AgentUpgrade,
+    },
     /// Run SurrealDB 4 maintenance without starting HTTP workers or a listener.
     SurrealdbV4Maintenance(MaintenanceArgs),
+}
+
+#[derive(Debug, Subcommand)]
+enum AgentUpgrade {
+    /// Reconcile the registry and tenant databases on dedicated restored targets.
+    Inspect,
 }
 
 #[derive(Debug, Args)]
@@ -87,7 +98,7 @@ struct MaintenanceArgs {
     confirm_no_prior_submitter_can_resume: bool,
 }
 
-async fn run_maintenance(args: MaintenanceArgs) -> ExitCode {
+async fn run_maintenance(command: Command) -> ExitCode {
     let cfg = match HttpConfig::from_env() {
         Ok(config) => config,
         Err(err) => {
@@ -99,21 +110,17 @@ async fn run_maintenance(args: MaintenanceArgs) -> ExitCode {
         log_failure("http.maintenance_failed", &err);
         return ExitCode::from(2);
     }
-    match HttpProductionComposition::run_surrealdb_v4_maintenance(
-        &cfg,
-        args.recover_ambiguous,
-        args.confirm_no_prior_submitter_can_resume,
-    )
-    .await
-    {
-        Ok((ready_tenants, tenant_databases)) => {
+    let report=match command {
+        Command::AgentUpgrade{action:AgentUpgrade::Inspect}=>HttpProductionComposition::inspect_agent_storage(&cfg).await,
+        Command::SurrealdbV4Maintenance(args)=>HttpProductionComposition::run_surrealdb_v4_maintenance(
+            &cfg,args.recover_ambiguous,args.confirm_no_prior_submitter_can_resume
+        ).await.map(|(ready_tenants,tenant_databases)| serde_json::json!({
+            "status":"completed","role":"http","ready_tenants":ready_tenants,"tenant_databases":tenant_databases,
+        })),
+    };
+    match report {
+        Ok(response) => {
             let mut stdout = std::io::stdout().lock();
-            let response = serde_json::json!({
-                "status": "completed",
-                "role": "http",
-                "ready_tenants": ready_tenants,
-                "tenant_databases": tenant_databases,
-            });
             if let Err(error) = serde_json::to_writer_pretty(&mut stdout, &response) {
                 log_failure("http.maintenance_failed", &error);
                 return ExitCode::FAILURE;
@@ -146,8 +153,8 @@ async fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(error) => error.exit(),
     };
-    if let Some(Command::SurrealdbV4Maintenance(args)) = cli.command {
-        return run_maintenance(args).await;
+    if let Some(command) = cli.command {
+        return run_maintenance(command).await;
     }
 
     let cfg = match HttpConfig::from_env() {

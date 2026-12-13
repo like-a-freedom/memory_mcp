@@ -89,30 +89,14 @@ fn binary_env(store_url: &str) -> Vec<(String, String)> {
 #[test]
 fn production_binary_does_not_select_fixture_storage() {
     let env = binary_env("rocksdb:///proc/definitely-missing/rocks");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"))
+    let child = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"))
         .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn memory_mcp_http");
 
-    let deadline = Instant::now() + Duration::from_secs(20);
-    loop {
-        match child.try_wait().expect("poll server process") {
-            Some(_) => break,
-            None if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                panic!(
-                    "server stayed up with an unreachable durable control store: \
-                     test-fixtures must not replace production storage"
-                );
-            }
-            None => std::thread::sleep(Duration::from_millis(100)),
-        }
-    }
-
-    let output = child.wait_with_output().expect("collect server output");
+    let output = collect_binary(child);
     assert!(
         !output.status.success(),
         "test-fixtures must not replace production storage"
@@ -404,4 +388,154 @@ fn reasons_to_try() -> Vec<(
             1,
         ),
     ]
+}
+
+async fn offline_http_fixture(root: &tempfile::TempDir, extra: bool) -> HttpConfig {
+    offline_http_target(
+        format!("surrealkv://{}", root.path().join("store").display()),
+        extra,
+    )
+    .await
+}
+
+async fn offline_http_target(url: String, extra: bool) -> HttpConfig {
+    use memory_mcp::http::registry::models::{NamespaceBinding, Tenant};
+    let mut config = HttpConfig::default_for_test();
+    config.control_db.url = url;
+    for target in [&mut config.control_db, &mut config.tenant_db] {
+        target.username = "root".into();
+        target.password = "root".into();
+    }
+    config.tenant_db.url = config.control_db.url.clone();
+    config.control_db.namespace = "control".into();
+    config.control_db.database = "control".into();
+    config.tenant_db.namespace = "tenant".into();
+    config.tenant_db.database = "tenant".into();
+    config.allow_remote_v4_index_rebuild = true;
+    let composition = HttpProductionComposition::connect(&config).await.unwrap();
+    let store = composition.registry.tenants();
+    let tenant = Tenant {
+        id: "ten_private".into(),
+        status: TenantStatus::Suspended,
+        namespace_binding: NamespaceBinding {
+            namespace: "tns_private".into(),
+            database: "memory".into(),
+        },
+        plan_version: 1,
+        schema_version: 1,
+        retry_stage: None,
+        provisioning_lease: None,
+        created_at: chrono::Utc::now(),
+        version: 1,
+    };
+    store.write_tenant(&tenant).await.unwrap();
+    let engine = composition.registry.tenant_engine().unwrap();
+    let db = engine.bind(&tenant).await.unwrap();
+    db.apply_migrations_impl("tns_private").await.unwrap();
+    if extra {
+        let other = engine
+            .bind_namespace("tns_private", "unregistered")
+            .await
+            .unwrap();
+        use memory_mcp::storage::DbClient;
+        other
+            .query("DEFINE TABLE unexpected SCHEMALESS", None, "tns_private")
+            .await
+            .unwrap();
+    }
+    db.shutdown().await.unwrap();
+    config
+}
+
+#[tokio::test]
+async fn offline_http_inventory_includes_suspended_tenant_without_disclosing_keys() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = offline_http_fixture(&dir, false).await;
+    let child = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"))
+        .env_clear()
+        .envs(binary_env(&config.control_db.url))
+        .args(["agent-upgrade", "inspect"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let output = collect_binary(child);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["tenants"][0]["status"], "suspended");
+    assert_eq!(
+        report["tenants"][0]["inventory_sha256"]
+            .as_str()
+            .unwrap()
+            .len(),
+        64
+    );
+    assert!(!report.to_string().contains("private"));
+}
+
+#[tokio::test]
+async fn offline_http_inventory_rejects_an_extra_database_in_a_known_namespace() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = offline_http_fixture(&dir, true).await;
+    let error = HttpProductionComposition::inspect_agent_storage(&config)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("database mismatch"), "{error}");
+}
+
+fn collect_binary(mut child: std::process::Child) -> std::process::Output {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!("HTTP binary exceeded deadline");
+        }
+        std::thread::park_timeout(Duration::from_millis(20));
+    }
+    child.wait_with_output().unwrap()
+}
+
+#[tokio::test]
+#[ignore = "requires a fresh dedicated loopback SurrealDB server"]
+async fn dedicated_remote_inventory_preserves_cold_binding() {
+    use memory_mcp::http::registry::SurrealRegistryStore;
+    let url = std::env::var("MEMORY_TEST_FRESH_WS").unwrap();
+    let port = url
+        .strip_prefix("ws://127.0.0.1:")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    assert!(port > 0);
+    let mut target = HttpConfig::default_for_test().control_db;
+    target.url = url.clone();
+    target.username = "root".into();
+    target.password = "root".into();
+    target.namespace = "main".into();
+    target.database = "main".into();
+    let engine = SurrealRegistryStore::connect_engine(&target).await.unwrap();
+    assert_eq!(engine.list_namespaces().await.unwrap(), ["main"]);
+    let mut missing = HttpConfig::default_for_test();
+    missing.control_db = target.clone();
+    missing.control_db.namespace = "missing".into();
+    missing.tenant_db = target;
+    assert!(
+        HttpProductionComposition::inspect_agent_storage(&missing)
+            .await
+            .is_err()
+    );
+    assert_eq!(engine.list_namespaces().await.unwrap(), ["main"]);
+    let config = offline_http_target(url, false).await;
+    let report = HttpProductionComposition::inspect_agent_storage(&config)
+        .await
+        .unwrap();
+    assert_eq!(report["tenants"][0]["status"], "suspended");
+    let again = HttpProductionComposition::inspect_agent_storage(&config)
+        .await
+        .unwrap();
+    assert_eq!(report, again);
 }

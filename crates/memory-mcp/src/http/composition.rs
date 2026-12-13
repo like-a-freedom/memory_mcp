@@ -62,6 +62,27 @@ pub struct HttpProductionComposition {
 }
 
 impl HttpProductionComposition {
+    /// Inventory a stopped, isolated restore. No schema application or worker startup.
+    pub async fn inspect_agent_storage(
+        config: &HttpConfig,
+    ) -> Result<serde_json::Value, MemoryError> {
+        let inventory =
+            super::storage_inventory::preflight_existing(&config.control_db, &config.tenant_db)?;
+        let store = SurrealRegistryStore::connect_existing_registry(&config.control_db).await?;
+        let engine = if inventory.share_control_engine_with_tenants {
+            store.privileged_engine()
+        } else {
+            SurrealRegistryStore::inspect_engine(&config.tenant_db).await?
+        };
+        super::storage_inventory::inspect_bindings(
+            &store,
+            &engine,
+            &config.tenant_db,
+            inventory.share_control_engine_with_tenants,
+        )
+        .await
+    }
+
     /// Connect the control Registry and the privileged tenant engine
     /// from config. The physical local-store inventory runs before either
     /// engine opens; equivalent local paths with matching credentials share

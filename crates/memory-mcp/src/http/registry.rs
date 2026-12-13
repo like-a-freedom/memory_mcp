@@ -101,10 +101,39 @@ impl PrivilegedEngine {
         }
     }
 
-    /// Bind the engine to a tenant namespace and return a
-    /// `SurrealDbClient` ready for queries. The cleanup
-    /// scheduler uses this to issue per-tenant DELETEs
-    /// against `app_session`.
+    /// On a stopped restore the namespace must first be found in INFO FOR ROOT.
+    /// Selecting a nonexistent database with USE can create it.
+    pub(crate) async fn require_database(
+        &self,
+        ns: &str,
+        db: &str,
+    ) -> Result<(), crate::MemoryError> {
+        async fn probe<C: surrealdb::Connection>(
+            session: &Surreal<C>,
+            ns: &str,
+        ) -> surrealdb::Result<Option<Value>> {
+            let session = session.clone();
+            session.use_ns(ns).await?;
+            session.query("INFO FOR NS").await?.check()?.take(0)
+        }
+        let info = match self {
+            Self::Remote(session) => probe(session, ns).await,
+            Self::Local(session) | Self::LocalMem(session) => probe(session, ns).await,
+        }
+        .ok()
+        .flatten();
+        if !info
+            .as_ref()
+            .and_then(|v| v["databases"].as_object())
+            .is_some_and(|dbs| dbs.len() == 1 && dbs.contains_key(db))
+        {
+            return Err(crate::MemoryError::Unavailable(
+                "storage database mismatch".into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub async fn list_namespaces(&self) -> Result<Vec<String>, crate::error::MemoryError> {
         async fn root_info<C: surrealdb::Connection>(
             db: &Surreal<C>,

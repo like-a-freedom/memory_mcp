@@ -186,3 +186,23 @@ original idempotency key and unchanged input.
   under their original policies. An old backup cannot prove this. If the
   current store is unreadable or any receipt is missing, keep ingress closed
   until another recovery source covers the gap.
+
+### Inspect restored HTTP bindings
+
+Point the HTTP control and tenant configuration at a **dedicated, isolated
+restore**, with provisioning, deletion, workers and user traffic stopped.
+Use privileged access to the restored catalogs. Do not enable automatic v3
+engine upgrades. Run `memory_mcp_http agent-upgrade inspect` and protect its
+JSON output. Repeat on the separately restored backup and compare both the
+registry and individual binding fingerprints before changing schemas.
+
+The command does not start listeners, migrate schemas or acquire tenant
+leases. It checks catalog membership before selecting each database.
+Ready and suspended tenants must each own one namespace and one database.
+Purged tenants must be absent. Unresolved lifecycle states, duplicate or
+unregistered bindings and unfinished ledgers block the drill. The empty
+SurrealDB default main/main and configured startup probe are allowed only
+without tables. Tenant IDs and database names are hashed together. Record
+hashes cover the entire bound database, including grants in the control
+registry. A matching inventory does not establish that a grant transition
+is authorized or that recovery after opening for writes has passed.

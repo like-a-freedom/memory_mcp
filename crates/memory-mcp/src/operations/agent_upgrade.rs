@@ -75,7 +75,7 @@ fn tree_digest(source: &Path, copy: Option<&Path>) -> std::io::Result<[u8; 32]> 
     Ok(hash.finalize().into())
 }
 
-fn existing_store(path: &Path) -> Result<std::path::PathBuf, MemoryError> {
+pub(crate) fn existing_store(path: &Path) -> Result<std::path::PathBuf, MemoryError> {
     let missing =
         || MemoryError::ConfigInvalid("inspection requires an existing SurrealKV store".into());
     let source = path.canonicalize().map_err(|_| missing())?;

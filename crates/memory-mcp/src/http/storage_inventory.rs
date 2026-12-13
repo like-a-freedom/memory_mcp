@@ -192,6 +192,130 @@ fn canonical_store_path(path: &Path) -> Result<PathBuf, MemoryError> {
     Ok(canonical)
 }
 
+pub(crate) fn preflight_existing(
+    control: &SurrealTargetConfig,
+    tenant: &SurrealTargetConfig,
+) -> Result<HttpStorageInventory, MemoryError> {
+    for target in [control, tenant] {
+        match classify_target(target)? {
+            StorageTarget::Embedded(path) => {
+                if crate::config::experimental_upgrade_from_3x() {
+                    return Err(MemoryError::ConfigInvalid(
+                        "offline inspection forbids automatic engine upgrades".into(),
+                    ));
+                }
+                crate::operations::api::existing_store(&path)?;
+            }
+            StorageTarget::Remote => {}
+            StorageTarget::Memory => {
+                return Err(MemoryError::ConfigInvalid(
+                    "offline inspection requires durable storage".into(),
+                ));
+            }
+        }
+    }
+    preflight(control, tenant)
+}
+
+pub(crate) async fn inspect_bindings(
+    store: &super::registry::SurrealRegistryStore,
+    engine: &super::registry::PrivilegedEngine,
+    target: &SurrealTargetConfig,
+    shared: bool,
+) -> Result<serde_json::Value, MemoryError> {
+    use super::registry::models::TenantStatus;
+    use crate::storage::migrations;
+    use serde_json::json;
+    use sha2::{Digest, Sha256};
+    use std::collections::BTreeSet;
+
+    store.check_offline_registry().await?;
+    let control = store
+        .privileged_engine()
+        .bind_namespace(store.namespace(), store.database())
+        .await?;
+    let mut actual: BTreeSet<_> = engine.list_namespaces().await?.into_iter().collect();
+    if shared {
+        actual.remove(store.namespace());
+    }
+    let mut cursor = None;
+    let mut tenants = Vec::new();
+    let mut seen = BTreeSet::new();
+    loop {
+        let page = store.offline_tenant_page(cursor.as_deref()).await?;
+        let done = page.len() < 128;
+        for tenant in page {
+            let ns = &tenant.namespace_binding.namespace;
+            let db = &tenant.namespace_binding.database;
+            if !seen.insert(ns.clone())
+                || !ns.starts_with("tns_")
+                || !super::registry::storage::is_safe_identifier(ns)
+                || !super::registry::storage::is_safe_identifier(db)
+            {
+                return Err(MemoryError::Unavailable(
+                    "invalid or duplicate tenant namespace".into(),
+                ));
+            }
+            cursor = Some(tenant.id.clone());
+            match tenant.status {
+                TenantStatus::Ready | TenantStatus::Suspended => {}
+                TenantStatus::Purged if !actual.contains(ns) => continue,
+                _ => {
+                    return Err(MemoryError::Unavailable(
+                        "unsettled tenant lifecycle or purged namespace still present".into(),
+                    ));
+                }
+            }
+            if !actual.remove(ns) {
+                return Err(MemoryError::Unavailable("tenant namespace mismatch".into()));
+            }
+            engine.require_database(ns, db).await?;
+            let client = engine.bind(&tenant).await?;
+            let catalog = migrations::inspect_memory_catalog(&client, ns).await?;
+            catalog.require_online()?;
+            if catalog.applied == 0 || catalog.pending > 0 {
+                return Err(MemoryError::Unavailable(
+                    "missing or unfinished tenant ledger".into(),
+                ));
+            }
+            let binding = hex::encode(Sha256::digest(json!([tenant.id, ns, db]).to_string()));
+            tenants.push(json!({"binding_sha256":binding,"status":tenant.status,
+                "schema_version":tenant.schema_version,"applied":catalog.applied,
+                "inventory_sha256":client.inventory().await?.digest()}));
+        }
+        if done {
+            break;
+        }
+    }
+    // Standalone v4 creates main/main. Startup can also create the
+    // configured probe binding. Neither may hide any application tables.
+    for (ns, db) in [
+        ("main", "main"),
+        (target.namespace.trim(), target.database.trim()),
+    ] {
+        if actual.remove(ns) {
+            engine.require_database(ns, db).await?;
+            let default = engine.bind_namespace(ns, db).await?;
+            if default.inventory().await?.tables().next().is_some() {
+                return Err(MemoryError::Unavailable(
+                    "unexpected tables in unregistered database".into(),
+                ));
+            }
+        }
+    }
+    if !actual.is_empty() {
+        return Err(MemoryError::Unavailable(
+            "unregistered tenant namespace".into(),
+        ));
+    }
+    let binding = hex::encode(Sha256::digest(
+        json!([store.namespace(), store.database()]).to_string(),
+    ));
+    Ok(
+        json!({"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.digest(),"tenants":tenants}),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
