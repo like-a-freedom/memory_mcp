@@ -4,12 +4,12 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 27 of 61 plan checkboxes complete, 34 of 61 remain open
-(55.7%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 28 of 61 plan checkboxes complete, 33 of 61 remain open
+(54.1%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Stage 04 storage verification is complete. 05.2 remains open for task convergence and authenticated bindings. The pending stage 03
+Stage 04 storage verification is complete. 05.2 verified for local and HTTP replay, including after task expiry. The pending stage 03
 items depend on later use cases and transport tests as recorded in the plan.
 
 | Stage | Status | Evidence and remaining work |
@@ -18,7 +18,7 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | 03.1–2 complete | Typed admission, selection and withdrawal wired in candidate. 03.3–4 still require schema parity, boundary tests and measured limits. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
+| 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
@@ -31,6 +31,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 05.2 complete. candidate_http_retention_preserves_sync_replay_on_new_replica
+  ran a real queued write, deleted its expired terminal task via retention,
+  then submitted the same key on a new synchronous HTTP replica. Both ordered
+  receipts matched and exactly one episode remained. candidate_http_independent_
+  unkeyed_submissions returned separate handles for identical arguments. Scoped
+  Clippy passed. Earlier concurrency, process-kill, rejected position, owner,
+  lease and digest evidence below still applies. These checks do not qualify
+  deployment or the full 12 transport matrix.
 
 - 2026-12-13, 11.3 / 12.5 review. A tenant task initially contained
   API-key scope strings, contrary to 04. Now the key binding is a digest

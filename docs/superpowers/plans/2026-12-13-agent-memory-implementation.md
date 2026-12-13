@@ -361,7 +361,7 @@ authorization must be implemented before it is exposed.
   byte under the same key, retry concurrently, omit key, force quota denial, crash enrichment.
   Verify one charge per accepted operation under the chosen quota policy. The existing ingestion
   port already charges.
-- [ ] In S/memory/{api,ingestion}.rs and new S/memory/capabilities/remember.rs reserve keyed
+- [x] In S/memory/{api,ingestion}.rs and new S/memory/capabilities/remember.rs reserve keyed
   envelope once. Bind the canonical parsed payload digest to ordered items and the wire version.
   Keep keys isolated by binding and stable authenticated owner. No-key requests always get fresh
   operation identities. Reject changed digest. Never reinterpret an expired receipt as a fresh

@@ -572,3 +572,82 @@ async fn candidate_http_recover_cancelled_prefix_and_resume() {
     assert_eq!(results[0]["id"], "src_first", "{reply}");
     assert_eq!(results[1]["status"], "stored");
 }
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_retention_preserves_sync_replay_on_new_replica() {
+    use memory_mcp::http::{
+        router::build_router,
+        tasks::{
+            scheduler::scheduler_job_with_options, state::TaskStore, worker::DurableTaskStore,
+        },
+        test_state::HttpStateTestBuilder,
+    };
+    use memory_mcp::storage::{BoundDbClient, DbClient};
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, registry) = http_queue(config).await;
+    let params = json!({"name":"remember","arguments":{"items":[{"content":"persistent"},{"content":" "}],"idempotency_key":"retention"}});
+    let started = agent_http::request(&router, key, "tools/call", "remember", params.clone()).await;
+    let id = started["result"]["taskId"].as_str().expect("task");
+    scheduler_job_with_options(Default::default())
+        .invoke(registry.clone(), Default::default())
+        .await
+        .expect("dispatch");
+    let reply = agent_http::request(&router, key, "tasks/get", id, json!({"taskId":id})).await;
+    let receipts = &reply["result"]["result"]["structuredContent"];
+    assert_eq!(receipts["results"][0]["status"], "stored", "{reply}");
+    drop(router);
+    let original = registry
+        .api_keys()
+        .find_api_key("ak_01234567-89ab-4cde-8f01-23456789abcd")
+        .await
+        .unwrap()
+        .unwrap();
+    let (db, tenant) = task_tenant(&registry, &original.account_id).await;
+    let ns = tenant.namespace_binding.namespace;
+    db.query(
+        "UPDATE type::record('tenant_task',$id) SET retention_expiry=time::now() - 1s",
+        Some(json!({"id":id})),
+        &ns,
+    )
+    .await
+    .unwrap();
+    let queue = DurableTaskStore::new(
+        std::sync::Arc::new(BoundDbClient::new(db.clone(), &ns)),
+        tenant.id,
+    );
+    assert_eq!(queue.delete_expired().await.unwrap(), 1);
+    let state = HttpStateTestBuilder::new()
+        .await
+        .with_registry(registry)
+        .build()
+        .await
+        .unwrap();
+    let replica = build_router(state, None).unwrap();
+    let replay = agent_http::request(&replica, key, "tools/call", "remember", params).await;
+    assert_eq!(&replay["result"]["structuredContent"], receipts, "{replay}");
+    assert_eq!(
+        db.query("SELECT VALUE content FROM episode", None, &ns)
+            .await
+            .unwrap(),
+        json!(["persistent"])
+    );
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_independent_unkeyed_submissions() {
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, _) = http_queue(config).await;
+    let params = json!({"name":"remember","arguments":{"items":[{"content":"identical payload"}]}});
+    let first = agent_http::request(&router, key, "tools/call", "remember", params.clone()).await;
+    let second = agent_http::request(&router, key, "tools/call", "remember", params).await;
+    assert_ne!(
+        first["result"]["taskId"].as_str().expect("first"),
+        second["result"]["taskId"].as_str().expect("second")
+    );
+}
