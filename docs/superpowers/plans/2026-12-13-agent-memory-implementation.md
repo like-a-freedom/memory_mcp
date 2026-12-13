@@ -526,9 +526,9 @@ withdrawal policy, transactional revocation, downgrade conflicts and competing k
 The issuing transaction rechecks the current tenant plan and account state.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
 creates read/write keys; explicit owner-authorized retract issuance remains pending. Candidate remember task reauthorization, cancellation recovery and retention are
-verified in isolated tests. Action-path and credential matrix verification remain open.
+verified in isolated tests. The 12.1 credential matrix passed. The wider action-path checks remain in 12.6.
 
-- [ ] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
+- [x] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
   other supported credential and local policy. Test discovery and initialization separately from
   tool execution. Attempt direct call, task submission/result/cancel, alias injection, foreign
   references and retry after revocation. Include HTTP runtime eviction and identical IDs in distinct

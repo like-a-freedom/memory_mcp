@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 30 of 61 plan checkboxes complete, 31 of 61 remain open
-(50.8%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 31 of 61 plan checkboxes complete, 30 of 61 remain open
+(49.2%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -26,11 +26,21 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
-| 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
+| 12 | 12.1 and 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner issuance, provider rehearsal and transport isolation remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 12.1 complete. Seven candidate_grants_ API-key cases now
+  include legacy initialization and modern discovery separately from direct
+  calls. Two candidate_namespace_ cases passed. Different tenants returned
+  different source text for identical request, episode and public IDs before
+  and after eviction of both runtimes. Only the issuer resolved the alias.
+  Using its source in a foreign alias assertion failed identically to an
+  absent source and produced no match. Scoped Clippy passed for agent_wire
+  and agent_authority. See a28da32f for tasks and 81ac9519 for signed OIDC
+  and stdio matrices. These are isolated fixtures, not a provider rehearsal.
 
 - 2026-12-14, 12.1 partial. candidate_task_owner_after_revocation passed with
   a write-only API key and a second key on the same account. The peer could

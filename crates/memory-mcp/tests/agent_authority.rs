@@ -280,6 +280,12 @@ async fn check_key(grants: &[&str], expected: &[&str]) {
     use serde_json::json;
     assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let (router, key) = agent_http::candidate_key(grants).await;
+    let init = agent_http::legacy(&router, &key, "initialize", json!({
+        "protocolVersion":"2025-11-25", "capabilities":{}, "clientInfo":{"name":"authority","version":"1"}
+    })).await;
+    assert_eq!(init["result"]["protocolVersion"], "2025-11-25", "{init}");
+    let discovery = agent_http::request(&router, &key, "server/discover", "", json!({})).await;
+    assert_eq!(discovery["result"]["resultType"], "complete", "{discovery}");
     let list = agent_http::request(&router, &key, "tools/list", "", json!({})).await;
     let names = list["result"]["tools"]
         .as_array()
@@ -371,4 +377,127 @@ async fn candidate_task_owner_after_revocation() {
             .0,
         401
     );
+}
+
+const ALPHA: &str =
+    "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_conformancesuite0123456789abcdef";
+const BETA: &str =
+    "mem_sk_ak_31234567-89ab-4cde-8f01-23456789abcd_conformancesuite0123456789abcdef";
+
+async fn tenants() -> (Arc<memory_mcp::http::HttpState>, axum::Router) {
+    use memory_mcp::http::{
+        router::build_router, test_bootstrap::apply_bootstrap_entries,
+        test_state::HttpStateTestBuilder,
+    };
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.runtime_idle_ttl = std::time::Duration::ZERO;
+    let state = HttpStateTestBuilder::new()
+        .await
+        .with_config(config)
+        .build()
+        .await
+        .unwrap();
+    apply_bootstrap_entries(&state, &format!("alpha={ALPHA},beta={BETA}"))
+        .await
+        .unwrap();
+    let router = build_router(state.clone(), None).unwrap();
+    (state, router)
+}
+
+async fn invoke(
+    router: &axum::Router,
+    key: &str,
+    name: &str,
+    args: serde_json::Value,
+) -> serde_json::Value {
+    let reply = task_request(
+        router,
+        key,
+        "tools/call",
+        name,
+        serde_json::json!({"name":name,"arguments":args}),
+    )
+    .await;
+    assert!(reply["result"]["structuredContent"].is_object(), "{reply}");
+    reply["result"]["structuredContent"].clone()
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_namespace_collision_survives_eviction() {
+    use memory_mcp::memory::request_store::RequestStoreClient;
+    use memory_mcp::storage::EpisodeStoreClient;
+    use serde_json::json;
+    let (state, router) = tenants().await;
+    let seed = async |token: &str, content: &str| {
+        let key = memory_mcp::http::principal::api_keys::ApiKeyCredential::parse(token).unwrap();
+        let account = state
+            .registry
+            .api_keys()
+            .find_api_key(key.key_id())
+            .await
+            .unwrap()
+            .unwrap()
+            .account_id;
+        let (db, tenant) = agent_http::task_tenant(&state.registry, &account).await;
+        let ns = tenant.namespace_binding.namespace;
+        let request = RequestStoreClient::new(db.clone(), &ns)
+            .reserve_remember("same", "key", &json!({"items":[{"content":content}]}))
+            .await
+            .unwrap();
+        let episode = json!({
+            "episode_id":"episode:collision", "source_type":"observation",
+            "source_id":"collision", "content":content,
+            "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
+        });
+        EpisodeStoreClient::new(db, &ns)
+            .create_agent_observation_with_receipt(
+                &request,
+                0,
+                "episode:collision",
+                "src_same",
+                episode,
+            )
+            .await
+            .unwrap();
+        ns
+    };
+    let alpha = seed(ALPHA, "alpha only").await;
+    let beta = seed(BETA, "beta only").await;
+    assert_ne!(alpha, beta);
+    let read = async |key: &str| {
+        invoke(&router, key, "recall", json!({"ids":["src_same"]})).await["items"][0]["content"]
+            .clone()
+    };
+    assert_eq!(read(ALPHA).await, "alpha only");
+    assert_eq!(read(BETA).await, "beta only");
+    assert_eq!(state.pool.evict_idle().await, 2);
+    assert_eq!(read(BETA).await, "beta only");
+    assert_eq!(read(ALPHA).await, "alpha only");
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
+    use serde_json::json;
+    let (_state, router) = tenants().await;
+    let saved=invoke(&router,ALPHA,"remember",json!({"items":[{"content":"Private observation","identity":{"name":"Mara Hale","aliases":["Observer 47"]}}]})).await;
+    let id = saved["results"][0]["id"].as_str().expect("alias stored");
+    let query = json!({"query":"Observer 47"});
+    let local = invoke(&router, ALPHA, "recall", query.clone()).await;
+    assert!(local.to_string().contains(id), "{local}");
+    let foreign = invoke(&router, BETA, "recall", query).await;
+    assert_eq!(foreign["items"], json!([]), "{foreign}");
+    let result=invoke(&router,BETA,"remember",json!({"items":[
+ {"content":"injected","based_on":[id],"identity":{"name":"Rival","aliases":["Observer 47"]}},
+ {"content":"absent","based_on":["src_absent"]}
+ ]})).await;
+    let items = &result["results"];
+    assert_eq!(
+        items[0]["error"]["code"], "reference_unavailable",
+        "{result}"
+    );
+    assert_eq!(items[0]["error"], items[1]["error"]);
+    let after = invoke(&router, BETA, "recall", json!({"query":"Observer 47"})).await;
+    assert_eq!(after["items"], json!([]), "{after}");
 }

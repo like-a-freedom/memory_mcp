@@ -477,33 +477,7 @@ async fn candidate_http_revoked_worker_cannot_write_or_poison_retry() {
 }
 
 #[cfg(feature = "streamable-http")]
-async fn task_tenant(
-    registry: &memory_mcp::http::registry::RegistryHandle,
-    account_id: &str,
-) -> (
-    std::sync::Arc<memory_mcp::storage::SurrealDbClient>,
-    memory_mcp::http::registry::models::Tenant,
-) {
-    let account = registry
-        .accounts()
-        .find_account_by_id(account_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let tenant = registry
-        .tenants()
-        .find_tenant_by_id(&account.tenant_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let db = registry
-        .tenant_engine()
-        .unwrap()
-        .bind(&tenant)
-        .await
-        .unwrap();
-    (db, tenant)
-}
+use agent_http::task_tenant;
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
