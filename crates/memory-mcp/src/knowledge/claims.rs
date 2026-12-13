@@ -309,7 +309,7 @@ impl SurrealClaimStore {
     /// Keep a projection and its stable public identity in the same commit.
     async fn persist_claim(&self, claim: &Claim) -> Result<(), MemoryError> {
         const IDENTITY_SQL: &str = "\
-            LET $__assertion_claim = SELECT VALUE claim_id FROM type::record($__assertion_claim_id); \
+            LET $__assertion_claim = SELECT VALUE claim_id FROM type::record('claim', $__assertion_record_key); \
             IF array::len($__assertion_claim) != 1 OR $__assertion_claim[0] != $__assertion_claim_id { THROW 'claim projection is unavailable'; }; \
             LET $__assertion_matches = SELECT VALUE public_id FROM agent_assertion_identity WHERE assertion_key = $__assertion_key LIMIT 1; \
             IF array::len($__assertion_matches) = 0 { \
@@ -338,6 +338,10 @@ impl SurrealClaimStore {
         })?;
         vars.insert("__assertion_key".into(), key.clone().into());
         vars.insert("__assertion_claim_id".into(), claim_id.into());
+        let record_key = claim_id.strip_prefix("claim:").ok_or_else(|| {
+            MemoryError::Storage("claim projection has an invalid record id".into())
+        })?;
+        vars.insert("__assertion_record_key".into(), record_key.into());
         vars.insert(
             "__assertion_new_id".into(),
             format!("claim_{}", uuid::Uuid::new_v4().simple()).into(),
@@ -974,6 +978,7 @@ mod tests {
     struct QueryCountingDbClient {
         inner: Arc<dyn DbClient>,
         query_count: Arc<AtomicUsize>,
+        absent_claim_barrier: Option<Arc<tokio::sync::Barrier>>,
     }
 
     #[async_trait]
@@ -983,7 +988,14 @@ mod tests {
             record_id: &str,
             namespace: &str,
         ) -> Result<Option<Value>, MemoryError> {
-            self.inner.select_one(record_id, namespace).await
+            let record = self.inner.select_one(record_id, namespace).await?;
+            if record.is_none()
+                && record_id.starts_with("claim:")
+                && let Some(barrier) = &self.absent_claim_barrier
+            {
+                barrier.wait().await;
+            }
+            Ok(record)
         }
 
         async fn select_table(
@@ -1057,6 +1069,7 @@ mod tests {
         let db_client: Arc<dyn DbClient> = Arc::new(QueryCountingDbClient {
             inner: db,
             query_count: Arc::clone(&query_count),
+            absent_claim_barrier: None,
         });
         (SurrealClaimStore::new(db_client, "org"), query_count)
     }
@@ -1593,6 +1606,81 @@ mod tests {
         assert_eq!(links[0]["public_id"], identities[0]["public_id"]);
         assert_eq!(links[1]["public_id"], identities[0]["public_id"]);
         assert_ne!(links[0]["claim_id"], links[1]["claim_id"]);
+    }
+
+    // Integration: independent clients observe absent projections before racing to commit.
+    #[tokio::test]
+    async fn concurrent_reprojections_converge_on_one_assertion_identity() {
+        use surrealdb::engine::local::Mem;
+        let root = surrealdb::Surreal::new::<Mem>(())
+            .await
+            .expect("shared engine");
+        let left = root.clone();
+        left.use_ns("org")
+            .use_db("memory")
+            .await
+            .expect("bind left");
+        let right = root.clone();
+        right
+            .use_ns("org")
+            .use_db("memory")
+            .await
+            .expect("bind right");
+        let left = Arc::new(crate::storage::SurrealDbClient::from_prebound_mem(
+            left, "org", "error",
+        ));
+        let right = Arc::new(crate::storage::SurrealDbClient::from_prebound_mem(
+            right, "org", "error",
+        ));
+        left.apply_migrations("org").await.expect("migrate");
+        let barrier = Arc::new(tokio::sync::Barrier::new(2));
+        let wrapped = |inner: Arc<dyn DbClient>| -> Arc<dyn DbClient> {
+            Arc::new(QueryCountingDbClient {
+                inner,
+                query_count: Arc::new(AtomicUsize::new(0)),
+                absent_claim_barrier: Some(barrier.clone()),
+            })
+        };
+        let first = SurrealClaimStore::new(wrapped(left), "org");
+        let second = SurrealClaimStore::new(wrapped(right), "org");
+        let original = fact_claim("one", "fact:one", "episode:one");
+        let mut rebuilt = original.clone();
+        rebuilt.claim_id = crate::models::ClaimId::from_raw("claim:rebuilt".to_string());
+        rebuilt.extractor_fingerprint =
+            crate::models::claim::ExtractorFingerprint::compute(2, "new-extractor");
+        rebuilt.derivation.extractor_fingerprint = rebuilt.extractor_fingerprint.clone();
+
+        let (first_result, second_result) =
+            tokio::time::timeout(std::time::Duration::from_secs(10), async {
+                tokio::join!(
+                    first.persist_projection(PersistProjectionRequest {
+                        claims: vec![original],
+                        jobs: vec![]
+                    }),
+                    second.persist_projection(PersistProjectionRequest {
+                        claims: vec![rebuilt],
+                        jobs: vec![]
+                    }),
+                )
+            })
+            .await
+            .expect("concurrent writes finish");
+        first_result.expect("first projection");
+        second_result.expect("second projection");
+        let identities = first
+            .db
+            .query("SELECT public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("identities");
+        let links = first
+            .db
+            .query("SELECT public_id FROM agent_assertion_projection", None)
+            .await
+            .expect("links");
+        assert_eq!(identities.as_array().expect("identity rows").len(), 1);
+        let links = links.as_array().expect("link rows");
+        assert_eq!(links.len(), 2);
+        assert_eq!(links[0]["public_id"], links[1]["public_id"]);
     }
 
     // Integration: equal assertions from independent source facts remain separate evidence.

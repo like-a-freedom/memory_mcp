@@ -37,12 +37,19 @@ further stage 05 work. Completed slices do not by themselves close either stage.
   feature set; the package also passed `cargo gc check --no-default-features --locked`. The final
   workspace gate remains open. Exact continuity is currently limited to
   unchanged source-fact identity and matching assertion attributes. Changed/split fact lineage,
-  old-claim backfill, concurrent assertion writers, authorization, withdrawal fencing and public
+  old-claim backfill, process-crash recovery, authorization, withdrawal fencing and public
   read/mutation wiring remain open. No production migration was performed. The checkbox remains
   unchecked until the entire criterion is met.
   Review also found that the stored `claim_id` could disagree with the actual record ID. A
   regression failed with that check removed and passed after the check was restored; both the
   existing-record read and the transaction now reject the mismatch.
+  A subsequent isolated in-memory test raced two independently bound clients after both observed
+  absent claim records; both projections committed and resolved to one identity. This does not
+  force overlapping identity lookups or prove remote-server and process-crash behavior.
+  The existing batched temporal-relation scenario exposed a regression for claim IDs containing
+  hyphens: the one-argument `type::record` treated the full ID as SurrealQL syntax. The fix uses
+  the documented two-argument record constructor with separate table and key; the scenario is
+  the regression test. See https://surrealdb.com/docs/reference/query-language/functions/database-functions/type.
 
 - 2026-12-13, stage 04, checklist item 2 of 4: review found that the existing `claim_id`
   includes the extractor fingerprint, source fact and canonical payload, so it cannot itself
