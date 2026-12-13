@@ -504,6 +504,9 @@ mod tests {
         fn owner(&self) -> &str {
             "owner"
         }
+        fn reference_tags(&self) -> Option<&[String]> {
+            Some(&[])
+        }
         async fn authorize(&self) -> Result<(), MemoryError> {
             Ok(())
         }
@@ -531,6 +534,70 @@ mod tests {
         let denied = remember_batch(&service, &LocalAuthority, &command).await;
         assert!(
             matches!(denied, Err(MemoryError::Validation(message)) if message == "rate limit exceeded")
+        );
+    }
+
+    #[tokio::test]
+    async fn provider_free_batch_preserves_conflicting_evidence_without_promoting_inferences() {
+        use crate::memory::api::{
+            PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
+        };
+        use crate::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
+        let service = ingestion_service().await.expect("isolated storage");
+        service.episode_store.create_agent_observation("episode:private", "src_private", json!({
+            "episode_id":"episode:private", "source_type":"observation", "source_id":"private",
+            "content":"restricted", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":["private"]
+        })).await.expect("restricted baseline");
+        let command = RememberBatch {
+            items: vec![
+                RememberItem {
+                    interpretation: Some("Atlas deployed".into()),
+                    .."Atlas planned on port 443".into()
+                },
+                "Atlas planned on port 8443".into(),
+                RememberItem {
+                    based_on: Some(vec!["src_invented".into()]),
+                    .."Atlas invented".into()
+                },
+                RememberItem {
+                    based_on: Some(vec!["src_private".into()]),
+                    .."Atlas restricted".into()
+                },
+            ],
+            idempotency_key: None,
+        };
+        let outcomes = remember_batch(&service, &LocalAuthority, &command)
+            .await
+            .expect("batch");
+        let [
+            Stored(first),
+            Stored(second),
+            Rejected(missing),
+            Rejected(hidden),
+        ] = outcomes.as_slice()
+        else {
+            panic!("two sources and two reference refusals expected");
+        };
+        assert_eq!(missing, hidden);
+        let visible = search_observations(
+            &service.episode_store,
+            &PolicyTagVisibility::new(vec![]),
+            "Atlas",
+            10,
+        )
+        .await
+        .expect("lexical evidence");
+        assert_eq!(visible.len(), 2);
+        assert!(
+            visible
+                .iter()
+                .any(|item| &item.source_id == first && item.content == "Atlas planned on port 443")
+        );
+        assert!(
+            visible
+                .iter()
+                .any(|item| &item.source_id == second
+                    && item.content == "Atlas planned on port 8443")
         );
     }
 

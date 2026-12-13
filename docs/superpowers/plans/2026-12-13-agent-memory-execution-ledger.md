@@ -4,12 +4,12 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 8 of 61 plan checkboxes complete, 53 of 61 remain open
-(86.9%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 9 of 61 plan checkboxes complete, 52 of 61 remain open
+(85.2%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Stage 04 storage verification is complete. Resume at 05.1. The pending stage 03
+Stage 04 storage verification is complete. 05.1–2 and 05.4 share the remaining recovery work. The pending stage 03
 items depend on later use cases and transport tests as recorded in the plan.
 
 | Stage | Status | Evidence and remaining work |
@@ -18,13 +18,26 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | 05.1–2 partial | Internal content-only batch recovery and admission, indexed source search, atomic receipt, job and outbox. Worker recovery, complete item and reference semantics, replay authorization and transport remain open. |
+| 05 | 05.3 capture scenarios complete, 05.1–2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Worker recovery, complete item and reference semantics, replay authorization and transport remain open. |
 | 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 05.3 capture scenarios complete. The default service preserves both
+  conflicting port reports without creating a claim or deriving job authority
+  from the declared origin. The direct IngestionService fixture constructs no
+  NER, embedding or decision provider. Two original values remain searchable,
+  an unsupported interpretation cannot replace the original, and invented
+  and restricted references give indistinguishable refusals. The negative
+  control expecting “deployed” instead of “planned” failed on the source text.
+  With CI features, `--lib -- provider_free_batch_preserves batch_admission_charges_once_per_submission_including_replay`
+  and `--test agent_remember -- batch_attribution_preserves_both` passed (2+1).
+  See also `d09f912`, `c1fe8e6f`, `d6059314`, `5a14ec72`. These tests cover
+  admission and source preservation. Semantic conflict and support assessment
+  at read time remains with 08. Enrichment recovery and transport remain open.
 
 - 2026-12-13, 05.3 partial. `batch_attribution_` tests failed when interpretation
   was lost and invalid annotations were accepted. Migration 068 adds optional

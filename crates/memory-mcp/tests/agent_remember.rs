@@ -920,6 +920,70 @@ async fn batch_attribution_refuses_unsafe_or_invalid_metadata_before_writing() {
     );
 }
 
+#[tokio::test]
+async fn batch_attribution_preserves_both_values_without_deriving_authority_from_origin() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    let db = request_database().await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = RememberBatch {
+        items: vec![
+            "Atlas listens on port 443".into(),
+            RememberItem {
+                origin: Some("user_statement".into()),
+                .."Atlas listens on port 8443".into()
+            },
+        ],
+        idempotency_key: None,
+    };
+    let results = remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("admit competing reports");
+    let [Stored(first), Stored(second)] = results.as_slice() else {
+        panic!("both observations must survive")
+    };
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let found = search_observations(&store, &PolicyTagVisibility::new(vec![]), "Atlas", 5)
+        .await
+        .expect("search");
+    assert_eq!(found.len(), 2);
+    assert!(
+        found
+            .iter()
+            .any(|row| &row.source_id == first && row.content == "Atlas listens on port 443")
+    );
+    assert!(
+        found
+            .iter()
+            .any(|row| &row.source_id == second && row.content == "Atlas listens on port 8443")
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE origin_kind FROM event_projection_job",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("job origins"),
+        json!(["unknown", "unknown"])
+    );
+    assert_eq!(
+        db.query("SELECT VALUE id FROM claim", None, "tenant")
+            .await
+            .expect("no inferred claims"),
+        json!([])
+    );
+}
+
 fn batch_payload() -> serde_json::Value {
     json!({"items":[{"content":"original"},{"content":"next"}]})
 }
