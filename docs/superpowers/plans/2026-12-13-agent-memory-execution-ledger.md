@@ -8,7 +8,7 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
-| 03 | Partial | Controlled single-observation admission validates blank input and preserves original text. Durable and transport integration remain open. |
+| 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | In progress | Isolated source, public identity and revision commit; unknown observation time; addressed read and trusted visibility. HTTP transaction rollback at event rejection is tested below. Legacy source mapping, durable authorization, recovery and canonical wiring remain open. |
 | 05–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
@@ -16,6 +16,19 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stages 03–04: the single-observation API delegates to the existing ingestion
+  service and atomic episode writer. With the writer intentionally unavailable, the controlled
+  admission test failed at the expected refusal; after implementation, all three ingestion unit
+  cases passed, including refusal by an exhausted caller. The full `agent_storage` target passed
+  27 cases using `fs-watch,mcp-apps,streamable-http,test-fixtures`: original bytes and unknown
+  observation time survive an addressed read, equal no-key observations have distinct IDs,
+  credential-like content is refused without a source record, and the HTTP tenant runtime commits
+  a source and outbox event. UUID is an existing dependency now enabled for the stdio profile too.
+  `cargo gc check -p memory_mcp --no-default-features --locked` passed.
+  Package-wide clippy passed with all targets and the CI feature set; the final workspace-wide
+  release gate is still outstanding.
+  Neither the MCP transport nor keyed batch retry or operation authorization is wired by this slice.
 
 - 2026-12-13, stage 04: `agent_storage::rejected_outbox_event_rolls_back_observation_identity_and_revision`
   exercises a real isolated embedded SurrealDB with the HTTP feature set. A temporary field assertion

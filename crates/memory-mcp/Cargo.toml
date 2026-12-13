@@ -57,7 +57,7 @@ tower-service = { workspace = true, optional = true }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 unicode-normalization.workspace = true
-uuid = { workspace = true, optional = true }
+uuid.workspace = true
 zip.workspace = true
 
 [features]
@@ -91,7 +91,6 @@ streamable-http = [
     "dep:http-body-util",
     "dep:bytes",
     "dep:tower-service",
-    "dep:uuid",
     "dep:rand",
     "dep:hmac",
     "dep:subtle",
@@ -108,7 +107,6 @@ control-plane = [
     "dep:jsonwebtoken",
     "dep:chacha20poly1305",
     "dep:hmac",
-    "dep:uuid",
     "dep:rand",
     "dep:base64",
     "dep:argon2",

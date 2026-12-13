@@ -824,3 +824,132 @@ async fn http_observation_and_its_identity_survive_surreal_kv_restart_and_replay
     drop(store);
     reopened.shutdown().await.expect("close reopened database");
 }
+
+#[tokio::test]
+async fn admission_returns_an_addressable_durable_source() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation, remember_observation};
+    use memory_mcp::service::MemoryService;
+
+    let db = database().await;
+    let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
+        .expect("memory service");
+    let receipt = remember_observation(&service, "  preserved café\n", None)
+        .await
+        .expect("admit observation");
+    let reader = EpisodeStoreClient::new(db, "tenant");
+    let source = recall_observation(
+        &reader,
+        &PolicyTagVisibility::new(vec![]),
+        &receipt.source_id,
+    )
+    .await
+    .expect("read observation")
+    .expect("source is addressable");
+    assert_eq!(source.content, "  preserved café\n");
+    assert_eq!(source.source_id, receipt.source_id);
+    assert_eq!(source.observed_at, None);
+}
+
+#[tokio::test]
+async fn equal_observations_without_a_retry_key_remain_distinct() {
+    use memory_mcp::memory::api::remember_observation;
+    use memory_mcp::service::MemoryService;
+
+    let db = database().await;
+    let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
+        .expect("memory service");
+    let first = remember_observation(&service, "the same observation", None)
+        .await
+        .expect("first");
+    let second = remember_observation(&service, "the same observation", None)
+        .await
+        .expect("second");
+    assert_ne!(first.source_id, second.source_id);
+    let mappings = db
+        .query(
+            "SELECT VALUE public_id FROM agent_source_identity ORDER BY public_id",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read identities");
+    assert_eq!(mappings.as_array().expect("identities").len(), 2);
+}
+
+#[tokio::test]
+async fn admission_refuses_credential_material_before_persisting() {
+    use memory_mcp::memory::api::remember_observation;
+    use memory_mcp::service::MemoryService;
+
+    let db = database().await;
+    let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
+        .expect("memory service");
+    let result =
+        remember_observation(&service, "source.API_KEY=sensitive-lineage-canary", None).await;
+    assert!(matches!(
+        result,
+        Err(memory_mcp::MemoryError::Validation(_))
+    ));
+    let records = db
+        .query(
+            "SELECT VALUE public_id FROM agent_source_identity",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read identities");
+    assert_eq!(records, json!([]));
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_runtime_admission_commits_source_and_change_event_together() {
+    use memory_mcp::http::registry::models::{NamespaceBinding, Tenant, TenantStatus};
+    use memory_mcp::http::runtime::storage::TenantRuntime;
+    use memory_mcp::memory::api::remember_observation;
+
+    let db = database().await;
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox");
+    let tenant = Tenant {
+        id: "tenant-id".into(),
+        status: TenantStatus::Ready,
+        namespace_binding: NamespaceBinding {
+            namespace: "tenant".into(),
+            database: "tenant".into(),
+        },
+        plan_version: 1,
+        schema_version: 0,
+        retry_stage: None,
+        provisioning_lease: None,
+        created_at: chrono::Utc::now(),
+        version: 0,
+    };
+    let runtime = TenantRuntime::from_bound_client(&tenant, db.clone())
+        .await
+        .expect("HTTP tenant runtime");
+    let service = runtime.mcp_service.service();
+    let receipt = remember_observation(service.as_ref(), "http original", None)
+        .await
+        .expect("admit observation");
+    let source = EpisodeStoreClient::new(db.clone(), "tenant")
+        .select_agent_observation(&receipt.source_id)
+        .await
+        .expect("resolve identity")
+        .expect("source exists");
+    assert_eq!(source["content"], "http original");
+    let events = db
+        .query(
+            "SELECT VALUE change_kind FROM tenant_change_event",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read events");
+    assert_eq!(events, json!(["episode_created"]));
+}

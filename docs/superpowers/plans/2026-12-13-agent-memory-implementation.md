@@ -239,7 +239,7 @@ target set (503 total `.md` files). Repeat the inventory against release HEAD to
 
 ### 03. Start with one admitted observation
 
-- [ ] At the Memory API test admission of a single content-only observation with a controlled
+- [x] At the Memory API test admission of a single content-only observation with a controlled
   writer. Whitespace-only content is rejected without a write. Valid input preserves the exact
   original bytes and returns the assigned source ID at index zero. Start with the existing ingestion
   seam and add the minimum needed for the receipt.
@@ -261,10 +261,13 @@ target set (503 total `.md` files). Repeat the inventory against release HEAD to
 
 **Initial admission slice.** The Memory API now validates a single nonblank observation,
 forwards its original text to an injected writer and returns its assigned source identity
-at index zero. A writer error is not acknowledged. The writer is a controlled boundary
-only and is not wired to durable storage or either transport; no searchability, batch,
-authorization or recovery guarantee follows from this slice. The `observation_admission_tests`
-unit target passed three cases. This does not complete task 03.
+at index zero. A writer error is not acknowledged. The writer
+now has a durable adapter through the existing ingestion service and episode transaction, with
+server-generated independent internal and public identifiers. Isolated integration tests show that
+a returned identity resolves to the original text and that equal independent observations remain
+distinct. The original controlled `observation_admission_tests` passed three cases. This internal
+slice is not bound to either transport and provides no batch, operation authorization, external
+request-key replay, searchability or crash-recovery guarantee. This does not complete task 03.
 
 ### 04. Prove persistence and identity before accepting writes
 
@@ -284,8 +287,9 @@ A first storage slice now commits an episode, its public identity mapping and re
 one transaction, with the HTTP outbox event in the same commit. Isolated tests cover conflicting
 IDs, concurrent sources, namespace isolation, schema index readiness, indexed lookup, HTTP
 replay and a pre-upgrade fixture with an unknown revision. This is not yet a complete
-`remember`: ID generation, unknown observation time, old-source mapping, authorization,
-restart recovery and production wiring are still open. Migration 058 creates an empty mapping
+`remember`: old-source mapping, authorization, restart recovery and transport wiring remain
+open; the internal admission slice now generates IDs and stores unknown observation time.
+Migration 058 creates an empty mapping
 for existing stores; the release must not claim historical sources are addressable until their
 mapping and reconciliation are implemented and verified.
 Migration 059 now permits a missing observation time and retains existing timestamps in

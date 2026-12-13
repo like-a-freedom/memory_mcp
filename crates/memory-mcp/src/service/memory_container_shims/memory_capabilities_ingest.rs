@@ -21,3 +21,19 @@ impl IngestCapability {
         Self::ingest_with(&IngestDeps::from(service), request, access).await
     }
 }
+
+#[async_trait::async_trait]
+impl crate::memory::api::ObservationWriter for crate::service::MemoryService {
+    async fn write_observation(
+        &self,
+        content: &str,
+        access: Option<AccessPayload>,
+    ) -> Result<String, MemoryError> {
+        crate::memory::api::ObservationWriter::write_observation(
+            &self.ingestion_service,
+            content,
+            access,
+        )
+        .await
+    }
+}

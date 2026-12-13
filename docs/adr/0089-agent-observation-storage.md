@@ -41,6 +41,13 @@ the exact historical view.
 
 ## Open implementation questions
 
+The initial single-observation admission now uses the existing ingestion service and episode
+transaction. It assigns independent random internal and public identities, retains the original
+text and does not invent an observation time. Isolated stdio-style and HTTP tenant-runtime tests
+verify the source mapping and, for HTTP, the outbox event. This internal slice is not yet a
+transport contract: grants, request-key replay, batch outcomes and historical-source conversion
+remain open. The existing UUID dependency is enabled for local builds as well as HTTP.
+
 Migration 059 widens `t_ref` to `option<datetime>` without rewriting existing values. A
 real-store test covers a missing time and an upgrade from the prior required type. This is
 only a storage encoding. The episode model and parser now retain the optional time;

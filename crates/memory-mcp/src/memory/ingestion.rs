@@ -262,10 +262,122 @@ impl IngestionService {
     }
 }
 
+#[async_trait::async_trait]
+impl crate::memory::api::ObservationWriter for IngestionService {
+    async fn write_observation(
+        &self,
+        content: &str,
+        access: Option<AccessPayload>,
+    ) -> Result<String, MemoryError> {
+        self.rate_limiter.check_access(access.as_ref())?;
+        if crate::models::contains_credential_material(content) {
+            return Err(MemoryError::Validation(
+                "ingest refused because the content or metadata resembles credential material"
+                    .into(),
+            ));
+        }
+        let episode_id = format!("episode:{}", uuid::Uuid::new_v4().simple());
+        let source_id = format!("src_{}", uuid::Uuid::new_v4().simple());
+        let record = json!({
+            "episode_id": episode_id,
+            "source_type": "observation",
+            "source_id": uuid::Uuid::new_v4().to_string(),
+            "content": content,
+            "t_ingested": normalize_dt(now()),
+            "policy_tags": [],
+        });
+        #[cfg(feature = "streamable-http")]
+        if self.outbox_enabled {
+            self.episode_store
+                .create_agent_observation_with_event(
+                    &episode_id,
+                    &source_id,
+                    record,
+                    "ui://memory/apps/ingestion_review",
+                )
+                .await?;
+        } else {
+            self.episode_store
+                .create_agent_observation(&episode_id, &source_id, record)
+                .await?;
+        }
+        #[cfg(not(feature = "streamable-http"))]
+        self.episode_store
+            .create_agent_observation(&episode_id, &source_id, record)
+            .await?;
+        crate::observability::record_knowledge_write();
+        Ok(source_id)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Utc;
+
+    #[tokio::test]
+    async fn admitted_observation_returns_the_identity_of_the_committed_source() {
+        use crate::memory::api::remember_observation;
+        use crate::service::mock_db::MockDbClient;
+        use std::sync::Mutex;
+
+        let committed = Arc::new(Mutex::new(None::<serde_json::Value>));
+        let write_state = committed.clone();
+        let query_state = committed.clone();
+        let read_state = committed.clone();
+        let db = MockDbClient::new()
+            .expect_transaction_with(|_| true, move |_, vars| {
+                *write_state.lock().expect("write lock") = vars.cloned();
+                Ok(())
+            })
+            .expect_query_with(|sql| sql.contains("agent_source_identity"), move |_, _| {
+                let state = query_state.lock().expect("query lock");
+                let row = state.as_ref().expect("committed");
+                Ok(json!([{"public_id": row["__agent_public_id"], "episode_id": row["__agent_episode_id"]}]))
+            })
+            .expect_select_one_with(move |_| {
+                let state = read_state.lock().expect("read lock");
+                Ok(state.clone())
+            });
+        let service = IngestionService::new(
+            Arc::new(db),
+            "tenant".into(),
+            StdoutLogger::new("warn"),
+            Arc::new(RateLimiter::new(50, 100)),
+        );
+        let result = remember_observation(&service, "  café\n", None)
+            .await
+            .expect("stored observation");
+        let state = committed.lock().expect("result lock");
+        let row = state.as_ref().expect("source committed");
+        assert_eq!(row["content"], "  café\n");
+        assert_eq!(row["__agent_public_id"], result.source_id);
+        assert!(result.source_id.starts_with("src_"));
+        assert!(row.get("t_ref").is_none());
+    }
+
+    #[tokio::test]
+    async fn exhausted_caller_is_refused_before_any_observation_write() {
+        use crate::memory::api::remember_observation;
+        use crate::service::mock_db::MockDbClient;
+
+        let limiter = Arc::new(RateLimiter::with_clock(1, 1, || std::time::Duration::ZERO));
+        assert!(limiter.allow("caller"));
+        let db = MockDbClient::new()
+            .expect_transaction_with(|_| true, |_, _| panic!("a refused caller must not write"));
+        let service = IngestionService::new(
+            Arc::new(db),
+            "tenant".into(),
+            StdoutLogger::new("warn"),
+            limiter,
+        );
+        let access = AccessPayload {
+            caller_id: Some("caller".into()),
+            ..Default::default()
+        };
+        let result = remember_observation(&service, "observation", Some(access)).await;
+        assert!(matches!(result, Err(MemoryError::Validation(_))));
+    }
 
     async fn ingestion_service() -> Result<IngestionService, MemoryError> {
         let db = Arc::new(
