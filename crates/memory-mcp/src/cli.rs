@@ -91,6 +91,9 @@ pub enum Command {
     /// Consumed by hook scripts, not a public tool. Legacy scope/project event fields are rejected.
     #[command(hide = true)]
     LifecycleCapture(args::LifecycleCaptureArgs),
+    /// Inspect a stopped primary store using a new isolated working copy.
+    #[command(subcommand)]
+    AgentUpgrade(args::AgentUpgrade),
     /// Run the explicit pre-start SurrealDB 4 maintenance for stdio storage.
     SurrealdbV4Maintenance(args::SurrealdbV4MaintenanceArgs),
     /// Administrator commands: create/recover, and the deployment's browser
@@ -142,6 +145,7 @@ impl Command {
             Command::AssembleContext(_) => "cli.assemble_context",
             Command::LifecycleCapture(_) => "cli.lifecycle_capture",
             Command::LifecycleRecall(_) => "cli.lifecycle_recall",
+            Command::AgentUpgrade(_) => "cli.agent_upgrade",
             Command::SurrealdbV4Maintenance(_) => "cli.surrealdb_v4_maintenance",
             #[cfg(all(feature = "streamable-http", feature = "control-plane"))]
             Command::Admin(_) => "cli.admin",
@@ -167,6 +171,7 @@ impl Command {
             Command::Serve
             | Command::Reembed(_)
             | Command::Init(_)
+            | Command::AgentUpgrade(_)
             | Command::SurrealdbV4Maintenance(_) => None,
             Command::Lifecycle(args) => one_shot!(run_lifecycle, args),
             Command::Remember(args) => one_shot!(run_remember, args),

@@ -62,6 +62,9 @@ async fn dispatch(logger: &StdoutLogger, cli: Cli) -> Result<(), ExitCode> {
 
         Some(Command::Init(args)) => commands::init::run(args).map_err(report_cli_error),
 
+        Some(Command::AgentUpgrade(args)) => commands::agent_upgrade::run(args)
+            .await
+            .map_err(report_cli_error),
         Some(Command::SurrealdbV4Maintenance(args)) => commands::run_surrealdb_v4_maintenance(args)
             .await
             .map_err(report_cli_error),

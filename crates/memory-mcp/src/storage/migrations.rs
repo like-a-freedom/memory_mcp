@@ -538,6 +538,8 @@ const EXPECTED_SCHEMA_ANALYZERS: &[&str] = &["memory_fts", "memory_fts_ru"];
 #[derive(Default)]
 pub(crate) struct MemoryCatalog {
     embedding_applied: bool,
+    pub(crate) applied: usize,
+    pub(crate) pending: usize,
 }
 
 pub(crate) async fn inspect_memory_catalog(
@@ -587,6 +589,11 @@ pub(crate) async fn inspect_memory_catalog(
                 ))
             },
         )?;
+        if matches!(migration_status(row), None | Some("applied")) {
+            catalog.applied += 1;
+        } else {
+            catalog.pending += 1;
+        }
         if is_dynamic_embedding_migration(name) {
             catalog.embedding_applied = matches!(migration_status(row), None | Some("applied"));
         }

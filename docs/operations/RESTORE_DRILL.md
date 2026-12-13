@@ -62,3 +62,31 @@ For the one-time embedded v3-to-v4 conversion and rollback procedure, follow
 [Upgrade to v1.40.0](../../README.md#upgrade-to-v1400). After restore, run the
 conformance and isolation commands in the Verification section and record the
 deployment, commit, and key-rotation result manually.
+
+## Offline primary inspection for the agent memory candidate
+
+Use a stopped, disposable SurrealKV 4 primary fixture. Keep the original and a
+verified backup separately. Stop writers and disable automatic restart. Use a
+private destination parent outside the source, with space for a full copy.
+The destination itself must be absent. Pass the original namespace and database.
+The operator command uses the existing embedded root credentials from
+`SURREALDB_USERNAME` and `SURREALDB_PASSWORD`. Never pass secrets as arguments.
+
+```sh
+memory_mcp agent-upgrade inspect \
+  --source /drill/primary --destination /drill/inspection \
+  --namespace main --database memory
+```
+
+The command acquires the existing source lock, copies the directory and
+compares physical SHA-256 fingerprints before opening only the copy.
+Links and special files are unsupported. The working directory contains
+private data, even on failure. Preserve failed copies for diagnosis with
+the same access restrictions as the source. Use a fresh destination on retry.
+
+The JSON report identifies the binding and source fingerprint and counts
+applied, unfinished and missing migration scripts. A zero missing count
+alone cannot certify a compatible schema, successful data reconciliation
+or a safe cutover. This command does not run migrations, reconcile a remote
+deployment or open ingress. Follow the [offline acceptance criteria](../superpowers/plans/2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance)
+before considering release.

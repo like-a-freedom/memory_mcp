@@ -92,7 +92,6 @@ pub mod tenancy;
 
 #[cfg(feature = "control-plane")]
 pub mod identity;
-#[cfg(feature = "control-plane")]
 pub mod operations;
 #[cfg(feature = "streamable-http")]
 pub mod provisioning;

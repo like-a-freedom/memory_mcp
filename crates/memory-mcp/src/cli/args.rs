@@ -364,3 +364,18 @@ pub struct SurrealdbV4MaintenanceArgs {
     #[arg(long, requires = "recover_ambiguous")]
     pub confirm_no_prior_submitter_can_resume: bool,
 }
+
+#[derive(Debug, Subcommand)]
+pub enum AgentUpgrade {
+    /// Copy an offline SurrealKV store and inspect its ledger without applying migrations.
+    Inspect {
+        #[arg(long)]
+        source: PathBuf,
+        #[arg(long)]
+        destination: PathBuf,
+        #[arg(long)]
+        namespace: String,
+        #[arg(long)]
+        database: String,
+    },
+}

@@ -211,3 +211,72 @@ fn remember_offline_does_not_resolve_an_extraction_backend() {
     let response = run(&store, command, true);
     assert_eq!(response["results"][0]["status"], "stored");
 }
+
+fn inspection(store: &TempDir) -> Command {
+    inspect_into(store, "copy")
+}
+
+fn inspect_into(store: &TempDir, destination: &str) -> Command {
+    let mut command = local_command(store, "agent-upgrade");
+    command
+        .arg("inspect")
+        .arg("--source")
+        .arg(store.path().join("db"))
+        .arg("--destination")
+        .arg(store.path().join(destination))
+        .args(["--namespace", "local_cli", "--database", "memory"]);
+    command
+}
+
+#[test]
+#[ignore = "operator process"]
+fn inspect_missing_store_never_initializes_a_database() {
+    let store = tempfile::tempdir().unwrap();
+    capture(&store, inspection(&store), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(diagnostics.contains("existing SurrealKV"), "{diagnostics}");
+    assert!(!store.path().join("db").exists());
+    assert!(!store.path().join("copy").exists());
+}
+
+#[test]
+#[ignore = "operator process"]
+fn inspect_current_store_reports_a_stable_source_digest_and_no_missing_migrations() {
+    let store = tempfile::tempdir().unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    let response = run(&store, inspection(&store), true);
+    assert_eq!(response["missing"], 0);
+    assert_eq!(response["unfinished"], 0);
+    assert_eq!(response["namespace"], "local_cli");
+    assert_eq!(response["database"], "memory");
+    assert!(!response.to_string().contains("private-marker"));
+    assert_eq!(response["source_sha256"].as_str().unwrap().len(), 64);
+    std::fs::rename(store.path().join("copy"), store.path().join("first")).unwrap();
+    assert_eq!(run(&store, inspection(&store), true), response);
+}
+
+#[test]
+#[ignore = "operator process"]
+fn inspect_nested_destination_is_refused_before_copy() {
+    let store = tempfile::tempdir().unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    capture(&store, inspect_into(&store, "db/nested"), false);
+    assert!(!store.path().join("db/nested").exists());
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("outside the source store"),
+        "{diagnostics}"
+    );
+}

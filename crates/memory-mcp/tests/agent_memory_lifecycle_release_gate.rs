@@ -81,6 +81,7 @@ const EXPECTED_CLI_SUBCOMMANDS: &[&str] = &[
     "lifecycle-recall",
     "init",
     "import",
+    "agent-upgrade",
     "surrealdb-v4-maintenance",
 ];
 
