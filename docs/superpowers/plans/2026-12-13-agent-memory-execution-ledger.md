@@ -30,6 +30,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 08.2 partial. RED temporal_relation_hydration_caps_counterparts_and_batches_database_reads returned Unknown despite a verified contradiction among the first 32 counterparts. GREEN after making material conflict dominate ambiguity and incomplete traversal. The same test still requires truncation disclosure and four database calls. Scoped Clippy passed.
+
 - 2026-12-13, 08.3 partial. RED newer_derivation_cannot_displace_primary_observation_and_keeps_its_reference selected the newer report at limit one. GREEN after ranking authorized references before full source hydration in one SELECT. A known derivation sorts behind direct matches and retains its visible based_on IDs through both query and addressed reads. Lack of a dependency is not proof of independence. Also passed the two ancestor controls, pinned alias replay, recording time, opposite procedure outcomes and scoped Clippy.
 
 - 2026-12-13, 08.1 local scenarios complete, 08.3 partial. RED missing source attribution. GREEN procedure_recall_preserves_failure_beside_success_and_separates_interpretation on the batch writer, pinned query and addressed read. Both share one observation decoder. withdrawal_changes_only_the_assessment_whose_visible_basis_changed covers the policy with prefiltered witnesses. Actual withdrawal and re-extraction storage checks are recorded under 07 including withdrawn_budget_stays_hidden_across_rebuild_without_erasing_location_or_witness. Scoped Clippy passed. Verified acquisitions remain controlled inputs in tests. No procedure promotion or public support labels.

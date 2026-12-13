@@ -607,9 +607,8 @@ pub(crate) fn visible_temporal_relations_for_facts(
     }
 }
 
-/// Derive snapshot-relative status only when the relation channel is complete
-/// for the selected fact. A missing relation is evidence of `current` only
-/// after a complete relation read; otherwise the status stays `unknown`.
+/// A visible contradiction is conclusive even if other branches were
+/// truncated. Absence of a conflict requires a complete relation read.
 pub(crate) fn temporal_evidence_status_by_fact(
     batch: &TemporalRelationsBatch,
     fact_ids: &[crate::models::FactId],
@@ -620,15 +619,17 @@ pub(crate) fn temporal_evidence_status_by_fact(
     fact_ids
         .iter()
         .map(|fact_id| {
-            let status = if !batch.evidence_available
-                || !batch.claims_by_fact.contains_key(fact_id)
-                || batch.unresolved_fact_ids.contains(fact_id)
-                || batch.truncated_fact_ids.contains(fact_id)
+            let status = if !batch.evidence_available || !batch.claims_by_fact.contains_key(fact_id)
             {
                 SnapshotEvidenceStatus::Unknown
             } else {
-                let mut has_historical_role = false;
-                let mut status = None;
+                let mut status = if batch.unresolved_fact_ids.contains(fact_id)
+                    || batch.truncated_fact_ids.contains(fact_id)
+                {
+                    SnapshotEvidenceStatus::Unknown
+                } else {
+                    SnapshotEvidenceStatus::Current
+                };
                 for relation in &batch.relations {
                     if !relation
                         .participants
@@ -639,34 +640,30 @@ pub(crate) fn temporal_evidence_status_by_fact(
                     }
                     match relation.outcome {
                         ClaimRelationOutcome::Contradiction => {
-                            status = Some(SnapshotEvidenceStatus::Conflicting);
+                            status = SnapshotEvidenceStatus::Conflicting;
                             break;
                         }
                         ClaimRelationOutcome::TemporalAmbiguity => {
-                            status = Some(SnapshotEvidenceStatus::Unknown);
-                            break;
+                            status = SnapshotEvidenceStatus::Unknown;
                         }
                         ClaimRelationOutcome::Supersession | ClaimRelationOutcome::Correction => {
                             match (
                                 relation.predecessor_fact_id.as_ref() == Some(fact_id),
                                 relation.successor_fact_id.as_ref() == Some(fact_id),
                             ) {
-                                (true, false) => has_historical_role = true,
-                                (false, true) => {}
-                                _ => {
-                                    status = Some(SnapshotEvidenceStatus::Unknown);
-                                    break;
+                                (true, false) if status == SnapshotEvidenceStatus::Current => {
+                                    status = SnapshotEvidenceStatus::Historical;
                                 }
+                                (true, true) | (false, false) => {
+                                    status = SnapshotEvidenceStatus::Unknown
+                                }
+                                _ => {}
                             }
                         }
                         ClaimRelationOutcome::Duplicate => {}
                     }
                 }
-                status.unwrap_or(if has_historical_role {
-                    SnapshotEvidenceStatus::Historical
-                } else {
-                    SnapshotEvidenceStatus::Current
-                })
+                status
             };
             (fact_id.to_string(), status)
         })

@@ -3384,6 +3384,15 @@ mod tests {
             crate::knowledge::api::TEMPORAL_RELATION_MAX_COUNTERPARTS
         );
         assert!(result.truncated, "overflow must be explicit");
+        let statuses = crate::knowledge::api::temporal_evidence_status_by_fact(
+            &result,
+            &[FactId::from("fact:batch-root")],
+        );
+        assert_eq!(
+            statuses["fact:batch-root"],
+            crate::models::SnapshotEvidenceStatus::Conflicting,
+            "a partial scan cannot erase an already verified contradiction"
+        );
         assert_eq!(query_count.load(Ordering::SeqCst), 4);
     }
 
