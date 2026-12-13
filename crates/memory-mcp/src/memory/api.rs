@@ -329,6 +329,7 @@ pub enum ObservationProcessing {
 /// interpret a declared origin or external reference as verified authority.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ObservationAttribution {
+    pub based_on: Vec<String>,
     pub interpretation: Option<String>,
     pub declared_origin: Option<String>,
     pub source_ref: Option<String>,

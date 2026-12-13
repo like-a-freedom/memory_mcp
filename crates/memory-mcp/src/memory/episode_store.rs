@@ -31,6 +31,10 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
     WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
     AND affected_record_ids[0] = $parent.episode_id";
 
+// Only project public IDs after the dependency visibility check.
+const SOURCE_LINKS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
+    WHERE source_id = $parent.public_id ORDER BY target_source_id)";
+
 fn observation_candidate(
     row: &Value,
     public_id: &str,
@@ -39,9 +43,15 @@ fn observation_candidate(
         .as_object()
         .and_then(crate::memory::record_parsing::episode_from_record)
         .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
+    let based_on: Vec<String> = serde_json::from_value(row["source_info"]["based_on"].clone())
+        .map_err(|_| MemoryError::Storage("invalid observation references".into()))?;
+    if based_on.iter().any(|id| !valid_source_id(id)) {
+        return Err(MemoryError::Storage("invalid observation reference".into()));
+    }
     let text = |key: &str| row[key].as_str().map(str::to_owned);
     Ok(ObservationCandidate {
         attribution: super::api::ObservationAttribution {
+            based_on,
             interpretation: text("agent_interpretation"),
             declared_origin: text("declared_origin"),
             source_ref: text("external_source_ref"),
@@ -555,7 +565,7 @@ impl EpisodeStoreClient {
         let rows = self
             .db
             .query(
-                &format!("SELECT episode_id FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {RAW_VISIBLE} AND {basis} LIMIT 1"),
+                &format!("SELECT episode_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {RAW_VISIBLE} AND {basis} LIMIT 1"),
                 Some(json!({"public_id": public_id,"allowed_tags":allowed_tags})),
             )
             .await?;
@@ -586,7 +596,7 @@ impl EpisodeStoreClient {
             .await?
             .into_iter()
             .next();
-        let Some(source) = source else {
+        let Some(mut source) = source else {
             if snapshot.is_some() {
                 return Ok(None);
             }
@@ -597,6 +607,7 @@ impl EpisodeStoreClient {
         if source["episode_id"] != record_id {
             return Err(MemoryError::Storage("episode identity mismatch".into()));
         }
+        source["source_info"] = row.clone();
         Ok(Some(source))
     }
 
@@ -633,14 +644,20 @@ impl EpisodeStoreClient {
             score
         };
         let basis = BASIS_VISIBLE.as_str();
+        // Rank small references first. Only the bounded page needs full
+        // episode content and creation timestamps. A dependency is not a vote.
         let sql = format!(
-            "SELECT *, ({CREATION} LIMIT 1)[0] AS recorded_at, record::id(id) AS record_key, {score} AS score,
-                (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_public_id
-             FROM episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
-             AND ($unbound OR (name_origin ?? NULL) = $origin)
-             AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)) > 0
-             ORDER BY score DESC, episode_id ASC LIMIT $limit"
+            "SELECT VALUE (SELECT *, $parent.source_info AS source_info,
+                record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
+             FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
+                SELECT id, episode_id, {score} AS score,
+                    (SELECT public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
+                        WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
+                FROM episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
+                AND ($unbound OR (name_origin ?? NULL) = $origin)
+                AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
+             ) WHERE source_info IS NOT NONE
+             ORDER BY derived ASC, score DESC, episode_id ASC LIMIT $limit)"
         );
         let rows = self.db.query(&sql, Some(vars)).await?;
         let rows = rows
@@ -654,9 +671,8 @@ impl EpisodeStoreClient {
             if row["episode_id"] != format!("episode:{key}") {
                 return Err(MemoryError::Storage("episode identity mismatch".into()));
             }
-            let public_id = row
-                .get("source_public_id")
-                .and_then(Value::as_str)
+            let public_id = row["source_info"]["public_id"]
+                .as_str()
                 .filter(|id| valid_source_id(id))
                 .ok_or_else(|| {
                     MemoryError::Storage("source episode has no identity mapping".into())

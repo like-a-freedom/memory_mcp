@@ -467,6 +467,9 @@ mod support {
 struct Local;
 #[async_trait::async_trait]
 impl memory_mcp::memory::api::RememberAuthority for Local {
+    fn reference_tags(&self) -> Option<&[String]> {
+        Some(&[])
+    }
     fn owner(&self) -> &str {
         "local"
     }
@@ -533,4 +536,55 @@ async fn procedure_recall_preserves_failure_beside_success_and_separates_interpr
         .await
         .expect("addressed");
     assert_eq!(addressed.selection[0].as_ref(), Some(old));
+}
+
+#[tokio::test]
+async fn newer_derivation_cannot_displace_primary_observation_and_keeps_its_reference() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, remember_observation,
+    };
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let primary = remember_observation(&memory.service, "Atlas deployment probe returned v2", None)
+        .await
+        .expect("primary")
+        .source_id;
+    let command = RememberBatch {
+        items: vec![RememberItem {
+            based_on: Some(vec![primary.clone()]),
+            .."Atlas deployment report based on probe v2".into()
+        }],
+        idempotency_key: None,
+    };
+    let receipts = remember_batch(&memory.service, &Local, &command)
+        .await
+        .expect("save");
+    let [Stored(derived)] = receipts.as_slice() else {
+        panic!("receipts {receipts:?}")
+    };
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let view = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot");
+    let access = PolicyTagVisibility::new(vec![]);
+    let top = view
+        .search_sources(&access, "Atlas deployment", 1)
+        .await
+        .expect("top");
+    assert_eq!(top.selection.items[0].source_id, primary);
+    let all = view
+        .search_sources(&access, "Atlas deployment", 2)
+        .await
+        .expect("all");
+    assert_eq!(all.selection.items[1].attribution.based_on, vec![primary]);
+    let addressed = view
+        .read_sources(&access, std::slice::from_ref(derived))
+        .await
+        .expect("addressed");
+    assert_eq!(
+        addressed.selection[0].as_ref(),
+        Some(&all.selection.items[1])
+    );
 }
