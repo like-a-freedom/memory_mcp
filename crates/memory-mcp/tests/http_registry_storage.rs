@@ -608,6 +608,15 @@ async fn fresh_remote_target() -> (String, memory_mcp::http::registry::Privilege
     (url, engine)
 }
 
+async fn seed_legacy_episode(db: &memory_mcp::storage::SurrealDbClient, ns: &str, name: &str) {
+    use memory_mcp::storage::DbClient;
+    db.query("CREATE episode:same SET episode_id='episode:same', source_type='document', source_id='old', content=$name, t_ingested=time::now(), scope=$ns,visibility_scope='private',policy_tags=[];
+          UPDATE tenant_change_sequence:default SET value=1341;
+          REMOVE TABLE agent_source_identity;
+          DELETE script_migration WHERE script_name IN ['058_agent_source_identity.surql','071_source_withdrawal.surql'];",
+          Some(serde_json::json!({"name":name,"ns":ns})),ns).await.unwrap();
+}
+
 #[tokio::test]
 async fn http_rehearsal_maps_identical_episode_ids_in_ready_and_suspended_namespaces() {
     use memory_mcp::http::leases::migration::CURRENT_SCHEMA_VERSION;
@@ -657,11 +666,7 @@ async fn http_rehearsal_maps_identical_episode_ids_in_ready_and_suspended_namesp
             .await
             .unwrap();
         let db = engine.bind(&tenant).await.unwrap();
-        db.query("CREATE episode:same SET episode_id='episode:same', source_type='document', source_id='old', content=$name, t_ingested=time::now(), scope=$ns,visibility_scope='private',policy_tags=[];
-          UPDATE tenant_change_sequence:default SET value=1341;
-          REMOVE TABLE agent_source_identity;
-          DELETE script_migration WHERE script_name IN ['058_agent_source_identity.surql','071_source_withdrawal.surql'];",
-          Some(serde_json::json!({"name":name,"ns":ns})),&ns).await.unwrap();
+        seed_legacy_episode(db.as_ref(), &ns, name).await;
     }
     engine
         .bind_namespace("control", "control")
@@ -997,4 +1002,132 @@ async fn dedicated_remote_inventory_blocks_future_tenant_schema() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("unsupported tenant schema"));
+}
+
+#[tokio::test]
+#[ignore = "requires local Docker with surrealdb/surrealdb:v4.1.0"]
+async fn remote_surrealkv_restore_reopens_converted_and_original_stores() {
+    fn docker(args: &[&str]) -> String {
+        let out = collect_binary(
+            Command::new("docker")
+                .args(args)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    }
+    struct Server(String);
+    impl Drop for Server {
+        fn drop(&mut self) {
+            docker(&["stop", "--time", "10", &self.0]);
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let uid = collect_binary(
+        Command::new("id")
+            .arg("-u")
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    assert!(uid.status.success());
+    let uid = String::from_utf8(uid.stdout).unwrap();
+    let serve = |name: &str| {
+        let server = Server(docker(&[
+            "run",
+            "--rm",
+            "--pull=never",
+            "--detach",
+            "--user",
+            uid.trim(),
+            "--publish",
+            "127.0.0.1::8000",
+            "--volume",
+            &format!("{}:/data", dir.path().display()),
+            "surrealdb/surrealdb:v4.1.0",
+            "start",
+            "--log",
+            "warn",
+            "--user",
+            "root",
+            "--pass",
+            "root",
+            "--bind",
+            "0.0.0.0:8000",
+            &format!("surrealkv:///data/{name}"),
+        ]));
+        let addr = docker(&["port", &server.0, "8000/tcp"]);
+        let ready = collect_binary(
+            Command::new("curl")
+                .args([
+                    "--fail",
+                    "--silent",
+                    "--retry",
+                    "6",
+                    "--retry-all-errors",
+                    "--retry-delay",
+                    "1",
+                    "--noproxy",
+                    "*",
+                    &format!("http://{addr}/health"),
+                ])
+                .spawn()
+                .unwrap(),
+        );
+        assert!(ready.status.success());
+        (server, format!("ws://{addr}"))
+    };
+    let run = |url: &str, verb: &str, manifest: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
+        cmd.env_clear()
+            .envs(binary_env(url))
+            .args(["agent-upgrade", verb]);
+        if verb != "inspect" {
+            cmd.arg("--manifest").arg(dir.path().join(manifest));
+        }
+        if verb == "convert" {
+            cmd.arg("--destination").arg(dir.path().join("converted"));
+        }
+        let out = collect_binary(
+            cmd.stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        );
+        assert!(
+            out.status.success(),
+            "{verb} {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        out.stdout
+    };
+    let (source, url) = serve("original");
+    let config = offline_http_target(url.clone(), false).await;
+    {
+        let engine =
+            memory_mcp::http::registry::SurrealRegistryStore::connect_engine(&config.tenant_db)
+                .await
+                .unwrap();
+        let db = engine
+            .bind_namespace("tns_private", "memory")
+            .await
+            .unwrap();
+        seed_legacy_episode(&db, "tns_private", "private-marker").await;
+    }
+    std::fs::write(dir.path().join("before"), run(&url, "inspect", "")).unwrap();
+    drop(source);
+    let stopped = format!("surrealkv://{}", dir.path().join("original").display());
+    std::fs::write(dir.path().join("after"), run(&stopped, "convert", "before")).unwrap();
+    let (converted, url) = serve("converted");
+    run(&url, "verify", "after");
+    drop(converted);
+    let (_rollback, url) = serve("original");
+    run(&url, "verify", "before");
 }

@@ -268,3 +268,23 @@ incomplete schema operation without a mapping checkpoint requires investigation
 and a fresh isolated copy. Never remove the fence manually. Keep the report
 from a successful run and run `agent-upgrade verify` against the converted
 configuration with that report before considering a switch.
+
+### Reopen a WebSocket deployment backed by standalone SurrealKV
+
+The tested path uses the [SurrealKV disk engine](https://surrealdb.com/docs/reference/cli/db/commands/start)
+on SurrealDB 4.1.0. Obtain a protected inspection over WebSocket with
+application writers fenced. Stop the database cleanly, retain the original
+offline and restore the consistent backup into a separate directory.
+Set both HTTP storage URLs to the corresponding restored `surrealkv://`
+paths with unchanged namespace and database names. Run the embedded
+conversion above against the protected report. A WebSocket URL is never
+a writable conversion destination.
+
+Start an isolated server of the same version on the converted directory.
+With application traffic still blocked, run HTTP `agent-upgrade verify`
+over WebSocket against the converted report. To rehearse rollback before
+any new writes, stop the isolated server, reopen the original with its
+compatible server and verify against the pre-conversion report. The focused
+Docker test `remote_surrealkv_restore_reopens_converted_and_original_stores`
+exercises this boundary on disposable data. It does not qualify a backup
+provider, distributed storage, hosted services or post-write rollback.
