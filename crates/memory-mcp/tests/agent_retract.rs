@@ -1057,3 +1057,46 @@ async fn correction_boundary_later_observation_still_applies_at_start() {
     let items = correction_at_start(Some("2026-06-01T00:00:00Z"), "2026-02-01T00:00:00Z").await;
     assert!(items.iter().any(|v| v.contains("value: 30")), "{items:?}");
 }
+
+#[tokio::test]
+async fn targeted_correction_rejects_withdrawn_basis() {
+    use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
+    use memory_mcp::memory::episode_store::AgentItemOutcome::Rejected;
+    let (db, service, claim) = budget_claim().await;
+    db.query("CREATE episode:origin SET episode_id='episode:origin', source_type='document', source_id='origin', content='source', t_ingested=time::now(), policy_tags=[];
+        CREATE agent_source_identity SET public_id='src_origin', episode_id='episode:origin';
+        CREATE agent_source_identity SET public_id='src_budget', episode_id='episode:budget';
+        CREATE agent_source_dependency SET source_id='src_budget',target_source_id='src_origin'",None,"org").await.expect("basis");
+    let store = EpisodeStoreClient::new(db.clone(), "org");
+    assert_eq!(
+        store
+            .withdraw("src_origin", "unreliable", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    let results = remember_batch(
+        &service,
+        &Connector("fs:budget"),
+        &RememberBatch {
+            items: vec![correction(&claim)],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(
+        matches!(results.as_slice(),[Rejected(reason)] if reason.field.as_deref()==Some("corrects")),
+        "{results:?}"
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE claim_id FROM claim WHERE corrected_by IS NOT NONE",
+            None,
+            "org"
+        )
+        .await
+        .expect("claims"),
+        json!([])
+    );
+}

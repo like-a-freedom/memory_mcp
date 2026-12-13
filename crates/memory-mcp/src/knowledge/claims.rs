@@ -58,20 +58,24 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
     ))
 }
 
-const ACTIVE_SUPPORT: &str = "array::len((SELECT VALUE revision FROM agent_claim_withdrawal
-    WHERE source_episode_id = $parent.source_episode_id AND subject_key = $parent.subject_key
-    AND comparison_key_hash = $parent.comparison_key_hash LIMIT 1)) = 0
-    AND array::len((SELECT VALUE public_id FROM agent_source_identity
-    WHERE episode_id = $parent.source_episode_id AND withdrawal_revision IS NOT NONE LIMIT 1)) = 0";
+static ACTIVE_SUPPORT: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let basis = super::queries::BASIS_VISIBLE.as_str();
+    format!("array::len((SELECT VALUE revision FROM agent_claim_withdrawal
+        WHERE source_episode_id = $parent.source_episode_id AND subject_key = $parent.subject_key
+        AND comparison_key_hash = $parent.comparison_key_hash LIMIT 1)) = 0
+        AND array::len((SELECT VALUE public_id FROM agent_source_identity
+        WHERE episode_id = $parent.source_episode_id AND (withdrawal_revision IS NOT NONE OR !({basis})) LIMIT 1)) = 0")
+});
 
 // A surviving endpoint alone must not disclose a withdrawn counterpart
 // or let its relation displace a visible one at the page boundary.
 fn eligible_relation(endpoints: &str) -> String {
+    let support = ACTIVE_SUPPORT.as_str();
     format!(
         "(SELECT VALUE claim_id FROM
         type::record('claim', string::slice($parent.left_claim_id, 6)),
         type::record('claim', string::slice($parent.right_claim_id, 6))
-        WHERE ({endpoints}) AND {ACTIVE_SUPPORT})
+        WHERE ({endpoints}) AND {support})
         CONTAINSALL [left_claim_id, right_claim_id]"
     )
 }
@@ -204,11 +208,12 @@ impl CorrectionTarget {
         vars.insert("__prior_key".into(), Value::from(key));
         vars.insert("__prior_id".into(), Value::from(id.as_str()));
         vars.insert("__prior_receipt".into(), serde_json::json!(replay));
+        let support = ACTIVE_SUPPORT.as_str();
         let rows=db.query(&format!("SELECT *, (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $__correction_id LIMIT 1)[0] AS basis
              FROM type::record('claim', $__prior_key)
              WHERE claim_id = $__prior_id AND source_lineage = $__lineage AND policy_tags = [] AND known_revision IS NOT NONE
              AND ((closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE)
-                 OR ($__prior_receipt IS NOT NULL AND corrected_by = $__prior_receipt)) AND {ACTIVE_SUPPORT}"),Some(Value::Object(vars.clone()))).await?;
+                 OR ($__prior_receipt IS NOT NULL AND corrected_by = $__prior_receipt)) AND {support}"),Some(Value::Object(vars.clone()))).await?;
         let Some(row) = rows.get(0) else {
             return Ok(None);
         };
@@ -267,6 +272,7 @@ impl CorrectionTarget {
     ) -> String {
         bindings.extend(self.vars);
         revision.affected_record_ids_sql = "[$__knowledge_revision_record_id, $__prior_id]".into();
+        let support = ACTIVE_SUPPORT.as_str();
         format!("LET $__links = ({}); LET $__originals = ({} FOR UPDATE); LET $__facts = ({} FOR UPDATE);
              IF $__facts != [$__prior_fact] OR $__links != [$__prior_id] OR $__originals != [$__prior_text]
                 OR (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $__correction_id LIMIT 1) != [$__prior_basis]
@@ -274,7 +280,7 @@ impl CorrectionTarget {
              LET $__corrected = UPDATE type::record('claim', $__prior_key)
                SET corrected_by = $__agent_public_id, closed_revision = $__knowledge_revision, t_invalid_ingested = $__recorded_at
                WHERE claim_id = $__prior_id AND known_revision = $__prior_revision AND source_episode_id = $__prior_episode
-                 AND source_lineage = $__lineage AND policy_tags = [] AND closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE AND {ACTIVE_SUPPORT} RETURN claim_id;
+                 AND source_lineage = $__lineage AND policy_tags = [] AND closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE AND {support} RETURN claim_id;
              IF array::len($__corrected) != 1 {{ THROW 'correction target unavailable'; }};",Self::LINKS,Self::SOURCE,Self::FACT)
     }
 }
@@ -669,9 +675,10 @@ impl SurrealClaimStore {
         } else {
             ""
         };
+        let support = ACTIVE_SUPPORT.as_str();
         format!("SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND corrected_by IS NONE
             AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE))
-            {cursor} AND {ACTIVE_SUPPORT} ORDER BY claim_id LIMIT $limit")
+            {cursor} AND {support} ORDER BY claim_id LIMIT $limit")
     }
 
     async fn select_temporal_claims_by_facts(
@@ -695,9 +702,10 @@ impl SurrealClaimStore {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
+        let support = ACTIVE_SUPPORT.as_str();
         let sql = format!(
             "SELECT * FROM claim WHERE source_fact_id IN $fact_ids \
-             AND {ACTIVE_SUPPORT} AND ({transaction_visibility}) \
+             AND {support} AND ({transaction_visibility}) \
              AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff)) \
              AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff)) \
              ORDER BY source_fact_id ASC, claim_id ASC LIMIT $limit"
@@ -743,9 +751,10 @@ impl SurrealClaimStore {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
+        let support = ACTIVE_SUPPORT.as_str();
         let sql = format!(
             "SELECT * FROM claim WHERE claim_id IN $claim_ids \
-             AND {ACTIVE_SUPPORT} AND ({transaction_visibility}) \
+             AND {support} AND ({transaction_visibility}) \
              AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff)) \
              AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff)) \
              ORDER BY claim_id ASC LIMIT $limit"
@@ -1038,8 +1047,9 @@ impl ClaimStore for SurrealClaimStore {
         q: ClaimsForFactsQuery<'_>,
     ) -> Result<Vec<Claim>, MemoryError> {
         let fact_ids: Vec<&str> = q.fact_ids.iter().map(|f| f.as_ref()).collect();
+        let support = ACTIVE_SUPPORT.as_str();
         let sql = format!(
-            "SELECT * FROM claim WHERE source_fact_id IN $fact_ids AND corrected_by IS NONE AND {ACTIVE_SUPPORT}"
+            "SELECT * FROM claim WHERE source_fact_id IN $fact_ids AND corrected_by IS NONE AND {support}"
         );
         let vars = serde_json::json!({"fact_ids": fact_ids});
         let result = self.db.query(&sql, Some(vars)).await?;
@@ -2959,6 +2969,30 @@ mod tests {
             relations.is_empty(),
             "a fact id the query does not drive must not produce a phantom entry"
         );
+    }
+
+    #[tokio::test]
+    async fn derived_claim_loses_support_at_all_read_boundaries_after_ancestor_withdrawal() {
+        let store = embedded_claim_store().await;
+        seed_claims(
+            &store,
+            vec![fact_claim("budget", "fact:copy", "episode:copy")],
+        )
+        .await;
+        store.db.query("CREATE episode:origin SET episode_id='episode:origin', source_type='document', source_id='origin', content='source', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_origin',episode_id='episode:origin';
+            CREATE agent_source_identity SET public_id='src_copy',episode_id='episode:copy';
+            CREATE agent_source_dependency SET source_id='src_copy',target_source_id='src_origin'",None).await.expect("basis");
+        let facts = [FactId::from("fact:copy")];
+        let read = || store.select_claims_for_facts(ClaimsForFactsQuery { fact_ids: &facts });
+        assert_eq!(read().await.expect("before").len(), 1);
+        let cutoff = normalize_dt(chrono::DateTime::UNIX_EPOCH);
+        let ids = ["claim:budget".into()];
+        let snapshot = || store.claims_by_ids_at(&ids, &cutoff, Some(1), 1);
+        assert_eq!(snapshot().await.expect("prior").len(), 1);
+        store.db.query("UPDATE agent_source_identity SET withdrawal_revision=2,withdrawal_reason='retired' WHERE public_id='src_origin'",None).await.expect("withdraw");
+        assert!(read().await.expect("current").is_empty());
+        assert!(snapshot().await.expect("audit cutoff").is_empty());
     }
 
     // Embedded integration fixture. A still-open fact cannot resurrect its

@@ -10,6 +10,7 @@
 //! a copy per owner would be a copy to keep in step.
 
 use serde_json::{Value, json};
+use std::sync::LazyLock;
 
 use crate::shared::record::split_record_id;
 use crate::shared::temporal::{
@@ -18,6 +19,34 @@ use crate::shared::temporal::{
 use crate::storage::GraphDirection;
 use crate::storage::helpers::normalize_surreal_json;
 use crate::storage::queries::build_set_assignments;
+
+// Start at a source identity. A missing, withdrawn or partially withdrawn
+// parent makes the entire raw derivation unsafe. Overflow and cycles fail closed.
+const CHECK_BASIS_LEVEL: &str = "|$edges, $step| {
+    IF $edges = NONE OR $edges = [] { RETURN $edges; };
+    IF array::len($edges) > 64 { RETURN NONE; };
+    LET $parents = array::distinct($edges);
+    LET $active = SELECT VALUE public_id FROM agent_source_identity
+        WHERE public_id IN $parents AND withdrawal_revision IS NONE
+        AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.episode_id
+            AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = []
+                 OR policy_tags CONTAINSANY ($allowed_tags ?? [])) LIMIT 1)) = 1
+        AND array::len((SELECT VALUE revision FROM agent_claim_withdrawal
+            WHERE source_episode_id = $parent.episode_id LIMIT 1)) = 0;
+    IF array::len($active) != array::len($parents) { RETURN NONE; };
+    RETURN (SELECT VALUE target_source_id FROM agent_source_dependency
+        WHERE source_id IN $active LIMIT 65);
+}";
+
+pub(crate) fn basis_check(initial_edges: &str) -> String {
+    format!("array::fold(<array>0..7, {initial_edges}, {CHECK_BASIS_LEVEL}) = []")
+}
+
+pub(crate) static BASIS_VISIBLE: LazyLock<String> = LazyLock::new(|| {
+    basis_check(
+        "(SELECT VALUE target_source_id FROM agent_source_dependency WHERE source_id = $parent.public_id LIMIT 65)",
+    )
+});
 
 pub(crate) const NONSEMANTIC_FACT_PROJECTION: &str = "fact_id, fact_type, content, quote, source_episode, t_valid, t_ingested, \
      t_invalid, t_invalid_ingested, confidence, index_keys, access_count, last_accessed, \

@@ -28,6 +28,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.2–3 partial. A withdrawn upstream document still allowed
+  a targeted correction to a derived assertion. Knowledge now checks the
+  same bounded ancestry predicate as raw Memory reads, including both
+  relation endpoints and the correction transaction. The previously accepted
+  write is refused without closing the assertion. Four agent_retract tests,
+  three embedded claim tests and scoped Clippy passed. Earlier knowledge
+  cutoffs cannot revive the withdrawn dependency.
+
 - 2026-12-13, 07.3 partial. A lifecycle session retained a count of one
   after withdrawal. The dashboard and periodic stock pass now use visible
   sources for active facts and archival candidates. Read only source IDs
