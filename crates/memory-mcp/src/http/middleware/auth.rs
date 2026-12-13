@@ -198,9 +198,12 @@ pub async fn authorize_scope(
 
 #[cfg(feature = "control-plane")]
 fn required_scope(request: &super::ValidatedMcpRequest) -> &'static str {
+    use crate::http::principal::{MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_WRITE_SCOPE};
     match (request.method.as_str(), request.name.as_deref()) {
-        ("tools/call", Some("assemble_context" | "explain")) => "memory:read",
-        ("tools/call", _) | ("tasks/cancel", _) => "memory:write",
+        ("tools/call", Some("assemble_context" | "explain" | "recall")) => MEMORY_READ_SCOPE,
+        ("tools/call", Some("retract")) => MEMORY_RETRACT_SCOPE,
+        ("tools/call", Some("remember")) => MEMORY_WRITE_SCOPE,
+        ("tools/call", _) | ("tasks/cancel", _) => MEMORY_WRITE_SCOPE,
         (
             "initialize"
             | "notifications/initialized"
@@ -219,8 +222,8 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> &'static str {
             | "tasks/result"
             | "subscriptions/listen",
             _,
-        ) => "memory:read",
-        _ => "memory:write",
+        ) => MEMORY_READ_SCOPE,
+        _ => MEMORY_WRITE_SCOPE,
     }
 }
 
@@ -534,6 +537,45 @@ mod tests {
                 .contains(
                     "resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\""
                 )
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn candidate_recall_requires_read_scope() {
+        assert_eq!(
+            scoped_request("memory:read", "recall").await.status(),
+            StatusCode::OK
+        );
+        assert_eq!(
+            scoped_request("memory:write", "recall").await.status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn candidate_retract_requires_its_own_scope() {
+        assert_eq!(
+            scoped_request("memory:write", "retract").await.status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            scoped_request("memory:retract", "retract").await.status(),
+            StatusCode::OK
+        );
+    }
+
+    #[cfg(feature = "control-plane")]
+    #[tokio::test]
+    async fn candidate_remember_requires_write_scope() {
+        assert_eq!(
+            scoped_request("memory:read", "remember").await.status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            scoped_request("memory:write", "remember").await.status(),
+            StatusCode::OK
         );
     }
 

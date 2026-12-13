@@ -167,7 +167,7 @@ pub async fn protected_resource_metadata(
         "resource": state.config.public_base_url,
         "authorization_servers": [state.config.oidc_issuer],
         "bearer_methods_supported": ["header"],
-        "scopes_supported": ["memory:read", "memory:write"],
+        "scopes_supported": crate::http::principal::MEMORY_SCOPES,
     }))
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -289,7 +289,10 @@ mod tests {
         assert!(val["resource"].is_string());
         assert!(val["authorization_servers"].is_array());
         assert_eq!(val["bearer_methods_supported"], json!(["header"]));
-        assert!(val["scopes_supported"].is_array());
+        assert_eq!(
+            val["scopes_supported"],
+            json!(["memory:read", "memory:write", "memory:retract"])
+        );
     }
 
     #[tokio::test]

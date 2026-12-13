@@ -13,6 +13,16 @@ use std::sync::Arc;
 
 use crate::http::registry::models::Account;
 
+#[cfg(feature = "control-plane")]
+pub(crate) const MEMORY_READ_SCOPE: &str = "memory:read";
+#[cfg(feature = "control-plane")]
+pub(crate) const MEMORY_WRITE_SCOPE: &str = "memory:write";
+#[cfg(feature = "control-plane")]
+pub(crate) const MEMORY_RETRACT_SCOPE: &str = "memory:retract";
+#[cfg(feature = "control-plane")]
+pub(crate) const MEMORY_SCOPES: &[&str] =
+    &[MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE, MEMORY_RETRACT_SCOPE];
+
 /// The request-scoped authenticated identity. Every namespace
 /// decision derives from this value — never from MCP arguments,
 /// URL paths, or claims.
