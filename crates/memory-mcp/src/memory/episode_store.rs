@@ -521,6 +521,11 @@ impl EpisodeStoreClient {
         }
     }
 
+    #[cfg(feature = "streamable-http")]
+    pub(super) fn bound_for_recall(&self) -> BoundDbClient {
+        self.db.clone()
+    }
+
     pub(crate) fn with_relations(
         mut self,
         reader: Arc<dyn crate::knowledge::api::RelationReadPort>,

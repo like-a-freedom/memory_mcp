@@ -453,11 +453,11 @@ authorization must be implemented before it is exposed.
 
 ### 10. Bound continuation and replay
 
-- [ ] M/tests/agent_pages.rs — walk long Unicode text with concurrent inserts and delayed
+- [x] M/tests/agent_pages.rs — walk long Unicode text with concurrent inserts and delayed
   enrichment. Reconstruct authorized content exactly once. Change rights or retract during paging,
   expire a handle, evict a tenant and swap caller. Check safe errors, no page on invalidation and no
   hidden counts.
-- [ ] Prefer existing session and cache machinery. Add S/memory/continuation.rs only for the handle
+- [x] Prefer existing session and cache machinery. Add S/memory/continuation.rs only for the handle
   policy. Store bounded ordered references, offsets and pinned revisions under opaque unpredictable
   handles. Bind both handle types to actor and storage binding generation. Only a cursor also pins
   the original selection and detail. Reauthorize each page. Cap retained state per principal and

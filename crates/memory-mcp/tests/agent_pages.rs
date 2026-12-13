@@ -1,7 +1,7 @@
 mod common;
 
 use memory_mcp::memory::api::{
-    LocalRecall, PolicyTagVisibility, RecallDetail, remember_observation,
+    PolicyTagVisibility, RecallDetail, RecallPages, remember_observation,
 };
 use memory_mcp::storage::{DbClient, EpisodeStoreClient};
 
@@ -12,7 +12,7 @@ async fn unicode_cursor_ignores_later_inserts_and_reconstructs_each_scalar_once(
     let source = remember_observation(&memory.service, &original, None)
         .await
         .expect("store");
-    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
     let tags = PolicyTagVisibility::new(vec![]);
     let first = pages
         .addressed("local", &tags, &[source.source_id], RecallDetail::Brief)
@@ -40,7 +40,7 @@ async fn withdrawn_target_and_foreign_cursor_fail_like_an_unknown_cursor() {
         .await
         .expect("store");
     let store = EpisodeStoreClient::from(&memory.service);
-    let pages = LocalRecall::new(store.clone());
+    let pages = RecallPages::new(store.clone());
     let tags = PolicyTagVisibility::new(vec![]);
     let first = pages
         .addressed(
@@ -82,7 +82,7 @@ async fn snapshot_refinement_does_not_advance_the_knowledge_boundary() {
     let original = remember_observation(&memory.service, "first", None)
         .await
         .expect("store");
-    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
     let tags = PolicyTagVisibility::new(vec![]);
     let first = pages
         .addressed("local", &tags, &[original.source_id], RecallDetail::Brief)
@@ -108,7 +108,7 @@ async fn snapshot_refinement_does_not_advance_the_knowledge_boundary() {
 #[tokio::test]
 async fn addressed_page_rejects_an_unbounded_reference_list_before_lookup() {
     let memory = common::TestMemory::new(false).await;
-    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
     let ids = vec!["src_missing".to_owned(); 65];
     let result = pages
         .addressed(
@@ -142,7 +142,7 @@ async fn cursor_rechecks_grants_for_already_consumed_positions() {
     let public = remember_observation(&memory.service, &"z".repeat(400), None)
         .await
         .expect("store");
-    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
     let first = pages
         .addressed(
             "local",
@@ -182,7 +182,7 @@ async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespa
     let elapsed = Arc::new(AtomicU64::new(0));
     let now = Instant::now();
     let clock = elapsed.clone();
-    let pages = LocalRecall::with_clock(store.clone(), move || {
+    let pages = RecallPages::with_clock(store.clone(), move || {
         now + Duration::from_secs(clock.load(Ordering::Relaxed))
     });
     let tags = PolicyTagVisibility::new(vec![]);
@@ -192,7 +192,7 @@ async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespa
         .await
         .expect("first");
     let cursor = first.cursor.expect("more");
-    let rebound = LocalRecall::new(store);
+    let rebound = RecallPages::new(store);
     let stale = rebound
         .resume("local", &tags, &cursor)
         .await
@@ -252,7 +252,7 @@ async fn query_cursor_keeps_order_across_projection_and_insert_and_replays_ident
     let [Stored(earlier), Stored(later)] = receipts.as_slice() else {
         panic!("receipts")
     };
-    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
     let tags = PolicyTagVisibility::new(vec![]);
     let first = pages
         .search("local", &tags, "Atlas", RecallDetail::Brief, None)
@@ -304,7 +304,7 @@ async fn changed_attribution_invalidates_a_cursor_even_when_the_text_is_identica
     let source = remember_observation(&memory.service, &"a".repeat(400), None)
         .await
         .expect("report");
-    let pages = LocalRecall::new(EpisodeStoreClient::from(&memory.service));
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
     let tags = PolicyTagVisibility::new(vec![]);
     let first = pages
         .addressed(
@@ -329,5 +329,119 @@ async fn changed_attribution_invalidates_a_cursor_even_when_the_text_is_identica
         .await;
     assert!(
         matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated")
+    );
+}
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[tokio::test]
+async fn replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction() {
+    use memory_mcp::http::{
+        config::HttpConfig, leases::migration::CURRENT_SCHEMA_VERSION, registry::RegistryHandle,
+        test_state::HttpStateTestBuilder,
+    };
+    use memory_mcp::tenancy::api::{TenantLifecycleStatus, TenantRuntimeSpec};
+    let registry = RegistryHandle::in_memory_with_default_mem_engine().await;
+    let mut config = HttpConfig::default_for_test();
+    config.runtime_idle_ttl = std::time::Duration::ZERO;
+    use memory_mcp::http::leases::migration::{ApplyMigrations, SurrealTenantMigrations};
+    let migrations =
+        SurrealTenantMigrations::new(registry.tenant_engine_optional().expect("engine").clone());
+    for ns in ["tns_alpha", "tns_beta"] {
+        migrations
+            .ensure_namespace(ns, "memory")
+            .await
+            .expect("namespace");
+        migrations
+            .apply_migrations(ns, "memory")
+            .await
+            .expect("provision");
+    }
+    let a = HttpStateTestBuilder::new()
+        .await
+        .with_registry(registry.clone())
+        .with_config(config)
+        .build()
+        .await
+        .expect("replica a");
+    let b = HttpStateTestBuilder::new()
+        .await
+        .with_registry(registry)
+        .build()
+        .await
+        .expect("replica b");
+    let spec = |id: &str| TenantRuntimeSpec {
+        tenant_id: format!("ten_{id}"),
+        namespace: format!("tns_{id}"),
+        database: "memory".into(),
+        plan_version: 1,
+        schema_version: CURRENT_SCHEMA_VERSION,
+        status: TenantLifecycleStatus::Ready,
+    };
+    let first = a
+        .pool
+        .acquire_spec_with_limit(&spec("alpha"), 4)
+        .await
+        .expect("first");
+    let second = b
+        .pool
+        .acquire_spec_with_limit(&spec("alpha"), 4)
+        .await
+        .expect("second");
+    let other = b
+        .pool
+        .acquire_spec_with_limit(&spec("beta"), 4)
+        .await
+        .expect("other");
+    let tags = PolicyTagVisibility::new(vec![]);
+    let mcp = &first.runtime().mcp_service;
+    let source = remember_observation(mcp.service().as_ref(), &"я".repeat(410), None)
+        .await
+        .expect("write");
+    let page = mcp
+        .recall_pages()
+        .addressed("same", &tags, &[source.source_id], RecallDetail::Brief)
+        .await
+        .expect("first page");
+    let cursor = page.cursor.expect("more");
+    let peer = second.runtime().mcp_service.recall_pages();
+    let next = peer
+        .resume("same", &tags, &cursor)
+        .await
+        .expect("second page");
+    assert_eq!(
+        next.read.selection[0].as_ref().expect("tail").content,
+        "я".repeat(110)
+    );
+    let denied = other
+        .runtime()
+        .mcp_service
+        .recall_pages()
+        .resume("same", &tags, &cursor)
+        .await
+        .err()
+        .expect("wrong namespace");
+    let foreign = peer
+        .resume("other", &tags, &cursor)
+        .await
+        .err()
+        .expect("wrong owner");
+    let stale = mcp.clone();
+    drop(first);
+    assert_eq!(a.pool.evict_idle().await, 1);
+    let expired = peer
+        .resume("same", &tags, &cursor)
+        .await
+        .err()
+        .expect("evicted");
+    assert_eq!(expired.to_string(), denied.to_string());
+    assert_eq!(expired.to_string(), foreign.to_string());
+    assert!(expired.to_string().contains("cursor_invalidated"));
+    let result = stale
+        .recall_pages()
+        .addressed("same", &tags, &["src_missing".into()], RecallDetail::Brief)
+        .await;
+    assert!(
+        result.is_err(),
+        "a retired runtime must not issue new handles"
     );
 }

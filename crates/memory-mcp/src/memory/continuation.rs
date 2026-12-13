@@ -1,4 +1,6 @@
-//! Local handles live only as long as their bound store. Never cache source bodies.
+//! Pinned selection and continuation. Never cache source bodies.
+#[cfg(feature = "streamable-http")]
+mod shared;
 use super::api::{
     PolicyTagVisibility, RecallDetail, RecalledObservation, SourceLimitation, SourceRead,
     SubjectMatch,
@@ -20,7 +22,7 @@ pub struct SourcePage {
     pub cursor: Option<String>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Cursor {
     query: Option<String>,
     selection_truncated: bool,
@@ -32,7 +34,7 @@ struct Cursor {
     offset: usize,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Handle {
     Snapshot(ContextSnapshot),
     Cursor(Cursor),
@@ -46,9 +48,11 @@ struct Entry {
 
 /// One instance per local runtime and binding generation. Dropping the
 /// runtime also drops every handle, even if the namespace name is reused.
-pub struct LocalRecall {
+pub struct RecallPages {
     store: EpisodeStoreClient,
     entries: Mutex<VecDeque<Entry>>,
+    #[cfg(feature = "streamable-http")]
+    shared: Option<shared::TenantHandles>,
     now: Box<dyn Fn() -> Instant + Send + Sync>,
 }
 const TTL: Duration = Duration::from_secs(900);
@@ -72,7 +76,7 @@ fn validate_selection(owner: &str, ids: &[String]) -> Result<(), MemoryError> {
     Ok(())
 }
 
-impl LocalRecall {
+impl RecallPages {
     pub fn new(store: EpisodeStoreClient) -> Self {
         Self::with_clock(store, Instant::now)
     }
@@ -84,10 +88,32 @@ impl LocalRecall {
             now: Box::new(now),
             store,
             entries: Mutex::new(VecDeque::new()),
+            #[cfg(feature = "streamable-http")]
+            shared: None,
         }
     }
 
-    async fn save(&self, owner: &str, value: Handle) -> String {
+    #[cfg(feature = "streamable-http")]
+    pub(crate) fn for_tenant(store: EpisodeStoreClient, tenant: &str) -> Self {
+        Self {
+            shared: Some(shared::TenantHandles::new(store.bound_for_recall(), tenant)),
+            ..Self::new(store)
+        }
+    }
+
+    #[cfg(feature = "streamable-http")]
+    pub(crate) async fn retire(&self) -> Result<(), MemoryError> {
+        if let Some(shared) = &self.shared {
+            shared.retire().await?;
+        }
+        Ok(())
+    }
+
+    async fn save(&self, owner: &str, value: Handle) -> Result<String, MemoryError> {
+        #[cfg(feature = "streamable-http")]
+        if let Some(shared) = &self.shared {
+            return shared.save(owner, &value).await;
+        }
         let mut entries = self.entries.lock().await;
         let now = (self.now)();
         entries.retain(|e| e.expires > now);
@@ -106,10 +132,18 @@ impl LocalRecall {
             expires: now + TTL,
             value,
         });
-        key
+        Ok(key)
     }
 
-    async fn lookup(&self, owner: &str, key: &str) -> Option<Handle> {
+    async fn lookup(&self, owner: &str, key: &str) -> Result<Option<Handle>, MemoryError> {
+        #[cfg(feature = "streamable-http")]
+        if let Some(shared) = &self.shared {
+            return shared.lookup(owner, key).await;
+        }
+        Ok(self.lookup_local(owner, key).await)
+    }
+
+    async fn lookup_local(&self, owner: &str, key: &str) -> Option<Handle> {
         let mut entries = self.entries.lock().await;
         let now = (self.now)();
         let index = entries
@@ -144,7 +178,7 @@ impl LocalRecall {
             Some(key) => key.to_owned(),
             None => {
                 self.save(owner, Handle::Snapshot(found.snapshot.clone()))
-                    .await
+                    .await?
             }
         };
         let subject = found.selection.subject;
@@ -177,7 +211,7 @@ impl LocalRecall {
         let read = view.read_sources(access, ids).await?;
         let snapshot = self
             .save(owner, Handle::Snapshot(read.snapshot.clone()))
-            .await;
+            .await?;
         self.first(owner, read, snapshot, ids, detail, None).await
     }
 
@@ -186,7 +220,7 @@ impl LocalRecall {
         owner: &str,
         token: &str,
     ) -> Result<super::episode_store::ObservationSnapshot<'_>, MemoryError> {
-        let Some(Handle::Snapshot(boundary)) = self.lookup(owner, token).await else {
+        let Some(Handle::Snapshot(boundary)) = self.lookup(owner, token).await? else {
             return Err(invalid_snapshot());
         };
         Ok(self.store.pinned_observations(boundary))
@@ -239,7 +273,7 @@ impl LocalRecall {
         access: &PolicyTagVisibility,
         key: &str,
     ) -> Result<SourcePage, MemoryError> {
-        let Some(Handle::Cursor(cursor)) = self.lookup(owner, key).await else {
+        let Some(Handle::Cursor(cursor)) = self.lookup(owner, key).await? else {
             return Err(invalid_cursor());
         };
         let view = self
@@ -311,7 +345,7 @@ impl LocalRecall {
             if !read.limitations.contains(&SourceLimitation::Truncated) {
                 read.limitations.push(SourceLimitation::Truncated);
             }
-            Some(self.save(owner, Handle::Cursor(cursor)).await)
+            Some(self.save(owner, Handle::Cursor(cursor)).await?)
         } else {
             None
         };

@@ -94,6 +94,7 @@ struct ToolCallWindow {
 
 #[derive(Clone)]
 pub struct MemoryMcp {
+    recall: Arc<crate::memory::api::RecallPages>,
     service: Arc<MemoryService>,
     tool_call_window: Arc<std::sync::Mutex<ToolCallWindow>>,
     #[cfg(feature = "mcp-apps")]
@@ -164,6 +165,7 @@ impl MemoryMcp {
     /// * `service` - The `MemoryService` to use for memory operations.
     pub fn new(service: MemoryService) -> Self {
         Self {
+            recall: Arc::new(crate::memory::api::RecallPages::new((&service).into())),
             service: Arc::new(service),
             tool_call_window: Arc::new(std::sync::Mutex::new(ToolCallWindow {
                 started: std::time::Instant::now(),
@@ -197,6 +199,10 @@ impl MemoryMcp {
             tool_router: Self::tool_router(),
             modern_protocol_only: false,
         }
+    }
+
+    pub fn recall_pages(&self) -> &crate::memory::api::RecallPages {
+        &self.recall
     }
 
     /// HTTP SaaS profile constructor: the HTTP capability set and
@@ -268,7 +274,12 @@ impl MemoryMcp {
     /// Attach the immutable tenant id to an HTTP runtime handler.
     #[cfg(feature = "streamable-http")]
     pub fn with_tenant_id(mut self, tenant_id: impl Into<String>) -> Self {
-        self.tenant_id = Some(tenant_id.into());
+        let tenant_id = tenant_id.into();
+        self.recall = Arc::new(crate::memory::api::RecallPages::for_tenant(
+            self.service.as_ref().into(),
+            &tenant_id,
+        ));
+        self.tenant_id = Some(tenant_id);
         self
     }
 

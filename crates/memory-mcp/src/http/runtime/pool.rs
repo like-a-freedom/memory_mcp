@@ -277,6 +277,15 @@ impl Drop for ActivationAttempt {
     }
 }
 
+async fn revoke_handles(runtime: &TenantRuntime) {
+    if runtime.mcp_service.recall_pages().retire().await.is_err() {
+        crate::http::logging::log_warn(
+            "http.runtime.recall_eviction",
+            "could not expire recall handles during eviction",
+        );
+    }
+}
+
 impl Pool {
     pub fn new(
         cap: usize,
@@ -628,7 +637,9 @@ impl Pool {
         // Runtimes are dropped here, outside the lock: closing a tenant's stores
         // can block, and nothing else may be waiting on bookkeeping.
         let evicted = unloaded.len();
-        drop(unloaded);
+        for runtime in unloaded {
+            revoke_handles(&runtime).await;
+        }
         if removed_any {
             self.waiters.notify_waiters();
         }
@@ -762,12 +773,18 @@ impl Pool {
                 Decision::Retire(runtime) => {
                     // Runtime teardown closes tenant stores and may be slow.
                     // This branch runs after `decide` released the pool lock.
+                    revoke_handles(&runtime).await;
                     drop(runtime);
                     self.waiters.notify_waiters();
                 }
                 Decision::Reclaim(slot) => {
                     // The last runtime reference is dropped outside the global
                     // bookkeeping lock; an eviction never blocks other tenants.
+                    if let SlotState::Ready { runtime } | SlotState::Draining { runtime } =
+                        &slot.state
+                    {
+                        revoke_handles(runtime).await;
+                    }
                     drop(slot);
                     self.waiters.notify_waiters();
                 }

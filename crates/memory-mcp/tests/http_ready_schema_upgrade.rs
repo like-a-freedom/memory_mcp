@@ -107,6 +107,8 @@ async fn ready_legacy_fixture() -> (
         "REMOVE FIELD source_group ON TABLE episode",
         "REMOVE FIELD source_position ON TABLE episode",
         "REMOVE FIELD kind ON TABLE tenant_task",
+        "REMOVE TABLE recall_handle",
+        "REMOVE TABLE recall_admission",
         "REMOVE FIELD known_revision ON TABLE episode",
         "REMOVE FIELD known_revision ON TABLE fact",
         "REMOVE FIELD known_revision ON TABLE edge",
@@ -172,6 +174,37 @@ async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission()
     let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
         .await
         .expect("legacy ready tenant upgrades before runtime admission");
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail};
+    let tags = PolicyTagVisibility::new(vec![]);
+    let ids = ["src_not_available".to_owned()];
+    let pages = runtime.mcp_service.recall_pages();
+    let first = pages
+        .addressed("fixture", &tags, &ids, RecallDetail::Brief)
+        .await
+        .expect("issue snapshot after upgrade");
+    let stored = db
+        .query(
+            "SELECT VALUE sealed FROM recall_handle",
+            None,
+            &tenant.namespace_binding.namespace,
+        )
+        .await
+        .expect("issued row");
+    assert_eq!(stored.as_array().expect("rows").len(), 1);
+    assert!(!stored.to_string().contains(&first.snapshot));
+    db.query(
+        "UPDATE recall_handle SET expires=time::now()",
+        None,
+        &tenant.namespace_binding.namespace,
+    )
+    .await
+    .expect("expire");
+    let result = pages
+        .refine("fixture", &tags, &first.snapshot, &ids, RecallDetail::Brief)
+        .await;
+    assert!(
+        matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="snapshot_invalidated")
+    );
     drop(runtime);
 
     let after_episode = db
@@ -268,7 +301,10 @@ async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission()
         .expect("read upgraded tenant")
         .expect("tenant remains registered");
     assert_eq!(persisted_tenant.status, TenantStatus::Ready);
-    assert_eq!(persisted_tenant.schema_version, 46);
+    assert_eq!(
+        persisted_tenant.schema_version,
+        memory_mcp::http::leases::migration::CURRENT_SCHEMA_VERSION
+    );
 
     let maintenance = db
         .query(
@@ -892,5 +928,74 @@ async fn http_claim_withdrawal_catalog_drift_blocks_admission() {
     assert!(
         error.contains("073_claim_withdrawal.surql") && error.contains("modified"),
         "{error}"
+    );
+}
+
+#[tokio::test]
+async fn recall_admission_limits_one_actor_and_the_whole_namespace_atomically() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail};
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("runtime");
+    let ns = &tenant.namespace_binding.namespace;
+    let pages = runtime.mcp_service.recall_pages();
+    let ids = ["src_missing".to_owned()];
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed("principal", &tags, &ids, RecallDetail::Brief)
+        .await
+        .expect("first");
+    db.query(r"
+        LET $owner = (SELECT VALUE actor FROM recall_handle LIMIT 1)[0];
+        UPDATE recall_handle SET touched=time::now()-1h;
+        FOR $i IN 0..63 {
+            CREATE recall_handle SET actor=$owner,issuer='seed',touched=time::now(),expires=time::now()+1h,sealed='seed';
+        };
+        FOR $i IN 0..449 {
+            CREATE recall_handle SET actor=string::concat('other',<string>$i),issuer='seed',touched=time::now()-1m,expires=time::now()+1h,sealed='seed';
+        };
+        ",None,ns).await.expect("saturate both limits");
+    let current = pages
+        .addressed("principal", &tags, &ids, RecallDetail::Brief)
+        .await
+        .expect("admit");
+    let counts = db
+        .query(
+            "SELECT actor, count() AS n FROM recall_handle GROUP BY actor ORDER BY n DESC",
+            None,
+            ns,
+        )
+        .await
+        .expect("remaining");
+    let rows = counts.as_array().expect("grouped counts");
+    assert_eq!(rows[0]["n"], 64);
+    assert_eq!(
+        rows.iter().filter_map(|row| row["n"].as_u64()).sum::<u64>(),
+        512
+    );
+    assert!(
+        pages
+            .refine(
+                "principal",
+                &tags,
+                &first.snapshot,
+                &ids,
+                RecallDetail::Brief
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        pages
+            .refine(
+                "principal",
+                &tags,
+                &current.snapshot,
+                &ids,
+                RecallDetail::Brief
+            )
+            .await
+            .is_ok()
     );
 }

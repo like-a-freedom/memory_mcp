@@ -63,7 +63,7 @@ impl std::ops::Deref for TenantAndProvisioning {
 /// constant via the release process; the runner copies the
 /// value out at compile time so the test path can compare
 /// against it without an env var.
-pub const CURRENT_SCHEMA_VERSION: u32 = 46;
+pub const CURRENT_SCHEMA_VERSION: u32 = 47;
 
 /// Inclusive range of schema versions this replica can
 /// serve. The lower bound is `CURRENT_SCHEMA_VERSION - 1`
@@ -273,12 +273,11 @@ impl SurrealTenantMigrations {
                         "044_task_artifacts.surql",
                         include_str!("../../../migrations/044_task_artifacts.surql"),
                     ),
-                    (
-                        "045_tenant_task_kind.surql",
-                        include_str!("../../../migrations/045_tenant_task_kind.surql"),
-                    ),
                 ];
-                for (migration_name, sql) in HTTP_MIGRATIONS {
+                for (migration_name, sql) in HTTP_MIGRATIONS
+                    .iter()
+                    .chain(crate::storage::migrations::READY_HTTP_EXPANSIONS)
+                {
                     client.execute_migration_script(sql, namespace).await?;
                     if *migration_name == "042_tenant_change_event.surql" {
                         let outbox_client: Arc<dyn crate::storage::client::DbClient> =
@@ -417,15 +416,13 @@ impl crate::provisioning::api::ReadySchemaUpgradePort for SurrealTenantMigration
                 // after a process crash. It also verifies the base schema postconditions.
                 client.apply_migrations_impl(&binding.namespace).await?;
 
-                // HTTP 045 is the only expansion a ready HTTP tenant can lack after
-                // the 044 rollout. Replaying 040-044 here would repeat the immutable
+                // Apply only additive HTTP expansions. Replaying 040-044 would repeat the immutable
                 // 042 outbox initialization on every runtime activation.
-                client
-                    .execute_migration_script(
-                        include_str!("../../../migrations/045_tenant_task_kind.surql"),
-                        &binding.namespace,
-                    )
-                    .await?;
+                for (_, script) in crate::storage::migrations::READY_HTTP_EXPANSIONS {
+                    client
+                        .execute_migration_script(script, &binding.namespace)
+                        .await?;
+                }
                 crate::storage::migrations::verify_schema_readiness(&client, &binding.namespace)
                     .await
             },

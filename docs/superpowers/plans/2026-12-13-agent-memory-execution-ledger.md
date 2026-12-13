@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 21 of 61 plan checkboxes complete, 40 of 61 remain open
-(65.6%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 23 of 61 plan checkboxes complete, 38 of 61 remain open
+(62.3%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -23,13 +23,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
-| 10 | Partial | Local addressed and query cursors, delayed enrichment and snapshot refinement verified. Live tenant eviction, HTTP replica checks and envelope limits remain open. |
+| 10 | 10.1–2 complete, 10.3 open | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits and selector checks remain open. |
 | 11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 10.1–2 complete at the runtime boundary. RED missing HTTP recall path and a cloned handler still issuing after eviction. GREEN replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction with two independent HTTP pools and two provisioned namespaces in embedded SurrealDB. ready_legacy_tenant_receives_missing_catalog_before_runtime_admission verifies additive upgrade, expiry and preserved data. recall_admission_limits_one_actor_and_the_whole_namespace_atomically exercises both retention bounds. Local Unicode, expiry and delayed projection controls passed. Scoped Clippy passed. ADR-0087 documents recovery limits. Network dispatch and operation grants remain in 11–12.
 
 - 2026-12-13, 10.1–2 partial. RED missing query continuation and undetected dependency drift on unchanged text. GREEN query_cursor_keeps_order_across_projection_and_insert_and_replays_identically and changed_attribution_invalidates_a_cursor_even_when_the_text_is_identical (2 selected, 6 filtered). Scoped Clippy passed. Pinned order is replayed by authorized source references. Alias evidence is resolved again and checked together with content, attribution, timestamps and conflict evidence. Query text is confined to bounded local state (4096 bytes), outside opaque handles. The initial local selection is limited to 64 sources with explicit truncation.
 

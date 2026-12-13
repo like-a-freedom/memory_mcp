@@ -195,3 +195,31 @@ require a new provider login. The reset and one-time marker share a transaction;
 missing marker and a replay does not reset sessions created after the upgrade. This follows the
 [SurrealDB transaction model](https://surrealdb.com/docs/reference/query-language/statements/begin)
 and changes no tenant memory data.
+
+## Continuation lifetime and replica boundaries
+
+A revision fixes knowledge time. It cannot reconstruct an earlier ordering
+after a permission change or tell another replica that the issuing runtime
+was evicted. The five-minute assembled-context cache also cannot represent
+an exact snapshot. Rehydrate ordered references against the pinned revision
+and current rights. Reject a changed membership digest before returning any
+portion of the next page. Keep stdio state local to the bound runtime.
+
+HTTP tenant schema 47 adds `074_recall_handles.surql` in the tenant namespace
+on both provisioning and ready-tenant upgrade. It stores transient encrypted
+selection state, an issuer ID and a tenant-scoped actor digest. A fresh random
+key per handle remains with the client. The row ID uses its digest. Neither
+the token nor stored plaintext contains recalled bodies or a search query.
+This does not grant authority. The caller still needs a current read grant.
+
+Use the database clock for [duration and expiry](https://surrealdb.com/docs/reference/query-language/functions/database-functions/duration).
+A [transaction](https://surrealdb.com/docs/reference/query-language/statements/begin)
+writes a shared admission record so concurrent replicas cannot both claim
+the last slot. Enforce 64 entries per principal, 512 per tenant, and an
+absolute 15-minute lifetime. Touching a handle affects eviction order only.
+These are initial engineering limits pending qualification. Normal pool
+eviction revokes the issuing generation outside the pool lock. After a
+process crash or failed cleanup, other replicas can still validate unexpired
+entries against current access. Expired entries cannot resume and are
+collected at the next admission. No knowledge revision or outbox event is
+created by these cache writes.

@@ -258,6 +258,18 @@ pub fn migration_checksum(sql: &str) -> String {
     hex::encode(hasher.finalize())
 }
 
+#[cfg(feature = "control-plane")]
+pub(crate) const READY_HTTP_EXPANSIONS: &[(&str, &str)] = &[
+    (
+        "045_tenant_task_kind.surql",
+        include_str!("../../migrations/045_tenant_task_kind.surql"),
+    ),
+    (
+        "074_recall_handles.surql",
+        include_str!("../../migrations/074_recall_handles.surql"),
+    ),
+];
+
 /// Stable identity for the catalog slice that makes an HTTP tenant safe to
 /// admit. A process-local successful-verification cache keys on this digest so
 /// a runtime eviction does not replay every migration query for the same
@@ -295,8 +307,10 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
         hasher.update(migration.file_name.as_bytes());
         hasher.update(migration.sql.as_bytes());
     }
-    hasher.update(b"045_tenant_task_kind.surql");
-    hasher.update(include_str!("../../migrations/045_tenant_task_kind.surql").as_bytes());
+    for (name, script) in READY_HTTP_EXPANSIONS {
+        hasher.update(name.as_bytes());
+        hasher.update(script.as_bytes());
+    }
     hex::encode(hasher.finalize())
 }
 
