@@ -1,5 +1,5 @@
 //! Offline primary store inspection. Only the private copy is opened by SurrealDB.
-use crate::storage::{BoundDbClient, client::Inventory, map_historical_identities};
+use crate::storage::{BoundDbClient, client::Inventory, map_identity_pages};
 use crate::{
     MemoryError,
     config::SurrealConfig,
@@ -100,7 +100,7 @@ fn copy_store(
     source: &Path,
     destination: &Path,
     mut config: SurrealConfig,
-) -> Result<(SurrealConfig, [u8; 32]), MemoryError> {
+) -> Result<(SurrealConfig, [u8; 32], fs::File), MemoryError> {
     let source = existing_store(source)?;
     let lock = lock_store(&source)?;
     let invalid =
@@ -123,8 +123,7 @@ fn copy_store(
     if tree_digest(&destination, None).map_err(|_| failed())? != digest {
         return Err(failed());
     }
-    drop(lock);
-    Ok((config, digest))
+    Ok((config, digest, lock))
 }
 
 pub(crate) async fn inspect(
@@ -132,41 +131,18 @@ pub(crate) async fn inspect(
     destination: &Path,
     config: SurrealConfig,
 ) -> Result<Inspection, MemoryError> {
-    let (config, digest) = copy_store(source, destination, config)?;
+    let (config, digest, _lock) = copy_store(source, destination, config)?;
     inventory(config, digest).await
 }
 
 pub(crate) async fn verify(
     source: &Path,
     destination: &Path,
-    mut config: SurrealConfig,
+    config: SurrealConfig,
     manifest: &Path,
 ) -> Result<Inspection, MemoryError> {
-    use std::io::Read;
-    let invalid = || MemoryError::ConfigInvalid("invalid inspection report or binding".into());
-    let file = fs::File::open(manifest).map_err(|_| invalid())?;
-    if file.metadata().map_err(|_| invalid())?.len() > 16384 {
-        return Err(invalid());
-    }
-    let expected: Inspection = serde_json::from_reader(file.take(16385)).map_err(|_| invalid())?;
-    if expected.namespace != config.active_namespace().as_str()
-        || expected.database != config.db_name
-    {
-        return Err(invalid());
-    }
-    let source = existing_store(source)?;
-    let destination = existing_store(destination)?;
-    if source.starts_with(&destination) || destination.starts_with(&source) {
-        return Err(invalid());
-    }
-    let _lock = lock_store(&source)?;
-    let digest = tree_digest(&source, None).map_err(|_| invalid())?;
-    if hex::encode(digest) != expected.source_sha256 {
-        return Err(MemoryError::Unavailable(
-            "source changed since inspection".into(),
-        ));
-    }
-    config.data_dir = Some(destination.to_str().ok_or_else(invalid)?.to_owned());
+    let expected = read_report(&config, manifest)?;
+    let (config, digest, _lock) = existing_copy(source, destination, config, &expected)?;
     let actual = inventory(config, digest).await?;
     if actual != expected {
         return Err(MemoryError::Unavailable("logical manifest mismatch".into()));
@@ -198,6 +174,45 @@ async fn inventory(config: SurrealConfig, digest: [u8; 32]) -> Result<Inspection
     })
 }
 
+fn read_report(config: &SurrealConfig, manifest: &Path) -> Result<Inspection, MemoryError> {
+    use std::io::Read;
+    let invalid = || MemoryError::ConfigInvalid("invalid inspection report or binding".into());
+    let file = fs::File::open(manifest).map_err(|_| invalid())?;
+    if file.metadata().map_err(|_| invalid())?.len() > 16384 {
+        return Err(invalid());
+    }
+    let expected: Inspection = serde_json::from_reader(file.take(16385)).map_err(|_| invalid())?;
+    if expected.namespace != config.active_namespace().as_str()
+        || expected.database != config.db_name
+    {
+        return Err(invalid());
+    }
+    Ok(expected)
+}
+
+fn existing_copy(
+    source: &Path,
+    destination: &Path,
+    mut config: SurrealConfig,
+    expected: &Inspection,
+) -> Result<(SurrealConfig, [u8; 32], fs::File), MemoryError> {
+    let invalid = || MemoryError::ConfigInvalid("invalid inspection report or binding".into());
+    let source = existing_store(source)?;
+    let destination = existing_store(destination)?;
+    if source.starts_with(&destination) || destination.starts_with(&source) {
+        return Err(invalid());
+    }
+    let _lock = lock_store(&source)?;
+    let digest = tree_digest(&source, None).map_err(|_| invalid())?;
+    if hex::encode(digest) != expected.source_sha256 {
+        return Err(MemoryError::Unavailable(
+            "source changed since inspection".into(),
+        ));
+    }
+    config.data_dir = Some(destination.to_str().ok_or_else(invalid)?.to_owned());
+    Ok((config, digest, _lock))
+}
+
 // Ignore only engine maintenance bookkeeping and newly created identity
 // tables. Existing nonempty mappings, including withdrawals, must be stable.
 fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
@@ -207,7 +222,8 @@ fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
         if *digest == empty
             || matches!(
                 name,
-                "script_migration"
+                "agent_upgrade_journal"
+                    | "script_migration"
                     | "memory_v4_maintenance_claim"
                     | "memory_v4_maintenance_provenance"
             )
@@ -229,21 +245,93 @@ fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
     hash.finalize().into()
 }
 
-pub(crate) async fn rehearse(
+pub(crate) enum UpgradeMode<'a> {
+    Rehearse,
+    Convert(&'a Path),
+    Resume(&'a Path),
+}
+
+pub(crate) async fn upgrade_copy(
+    mode: UpgradeMode<'_>,
     source: &Path,
     destination: &Path,
     config: SurrealConfig,
     migrate: impl AsyncFn(&Arc<SurrealDbClient>, &str) -> Result<(), MemoryError>,
 ) -> Result<Inspection, MemoryError> {
-    let (config, digest) = copy_store(source, destination, config)?;
+    let expected = match mode {
+        UpgradeMode::Rehearse => None,
+        UpgradeMode::Convert(path) | UpgradeMode::Resume(path) => Some(read_report(&config, path)?),
+    };
+    let (config, digest, _lock) = match (&mode, &expected) {
+        (UpgradeMode::Resume(_), Some(report)) => {
+            existing_copy(source, destination, config, report)?
+        }
+        _ => copy_store(source, destination, config)?,
+    };
+    let invalid = || MemoryError::Unavailable("invalid conversion journal or changed input".into());
+    if expected
+        .as_ref()
+        .is_some_and(|report| report.source_sha256 != hex::encode(digest))
+    {
+        return Err(invalid());
+    }
     let ns = config.active_namespace().as_str();
     let db = Arc::new(
         SurrealDbClient::connect(&config)
             .await
             .map_err(|_| MemoryError::Unavailable("cannot open the isolated copy".into()))?,
     );
-    let before = db.inventory().await?;
-    let migrate_once = async || -> Result<(), MemoryError> {
+    let bound = BoundDbClient::new(db.clone(), ns);
+    let current = db.inventory().await?;
+    let has_journal = current
+        .tables()
+        .any(|(name, _)| name == "agent_upgrade_journal");
+    if has_journal != matches!(mode, UpgradeMode::Resume(_)) {
+        return Err(invalid());
+    }
+    let journal = expected.is_some();
+    let before = if let Some(report) = expected {
+        let binding = serde_json::to_string(&report).map_err(|_| invalid())?;
+        let target = migrations::versioned_migrations().len();
+        if report.unfinished != 0
+            || report.applied == 0
+            || report.applied.checked_add(report.missing) != Some(target)
+        {
+            return Err(invalid());
+        }
+        if has_journal {
+            let row = bound
+                .select_one("agent_upgrade_journal:primary")
+                .await?
+                .ok_or_else(invalid)?;
+            if row["binding"] != binding || row["target"] != target || row["format"] != 1 {
+                return Err(invalid());
+            }
+            let original: Inventory =
+                serde_json::from_str(row["original"].as_str().ok_or_else(invalid)?)
+                    .map_err(|_| invalid())?;
+            if original.digest() != report.inventory_sha256
+                || preserved_digest(&current, &original) != preserved_digest(&original, &original)
+            {
+                return Err(invalid());
+            }
+            original
+        } else {
+            if current.digest() != report.inventory_sha256
+                || migrations::inspect_memory_catalog(&db, ns).await?.applied != report.applied
+            {
+                return Err(invalid());
+            }
+            let original = serde_json::to_string(&current).map_err(|_| invalid())?;
+            bound.transaction_query("DEFINE TABLE agent_upgrade_journal SCHEMALESS;
+                CREATE agent_upgrade_journal:primary SET format=1, binding=$binding, original=$original, target=$target, phase='schema';",
+                Some(serde_json::json!({"binding":binding,"original":original,"target":target}))).await?;
+            current
+        }
+    } else {
+        current
+    };
+    let migrate_once = async |checkpoint: bool| -> Result<(), MemoryError> {
         use crate::storage::v4_maintenance::{
             self, DatabaseRole, RecoveryAuthorization, V4CatalogIntent, V4MaintenancePort,
         };
@@ -270,23 +358,31 @@ pub(crate) async fn rehearse(
         )
         .await?;
         migrations::verify_schema_postconditions(&db, ns).await?;
-        let bound = BoundDbClient::new(db.clone(), ns);
-        map_historical_identities(&bound).await?;
+        map_identity_pages(&bound, checkpoint).await?;
         bound.verify_identity_links().await
     };
-    migrate_once().await?;
+    migrate_once(journal).await?;
     let after = db.inventory().await?;
     if preserved_digest(&after, &before) != preserved_digest(&before, &before) {
         return Err(MemoryError::Unavailable(
             "migration changed protected records".into(),
         ));
     }
-    migrate_once().await?;
+    migrate_once(journal).await?;
     if db.inventory().await? != after {
         return Err(MemoryError::Unavailable(
             "repeated migration changed the inventory".into(),
         ));
     }
+    let after = if journal {
+        bound
+            .transaction_query("REMOVE TABLE agent_upgrade_journal", None)
+            .await?;
+        db.inventory().await?
+    } else {
+        after
+    };
+    drop(bound);
     db.shutdown().await?;
     drop(db);
     let result = inventory(config, digest).await?;

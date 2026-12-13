@@ -460,3 +460,88 @@ async fn rehearse_rejects_orphaned_claim_projection() {
         "{diagnostics}"
     );
 }
+
+fn conversion(store: &TempDir, verb: &str) -> Command {
+    let mut cmd = offline_copy(store, verb, "copy");
+    cmd.arg("--manifest")
+        .arg(store.path().join("manifest.json"));
+    cmd
+}
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn resume_after_failed_page_keeps_committed_source_ids() {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let db = fixture_db(&store, "db").await;
+    db.apply_migrations_impl("local_cli").await.unwrap();
+    db.query("FOR $i IN 100..=229 {
+        LET $k = 'e' + <string>$i;
+        CREATE type::record('episode',$k) SET episode_id='episode:'+$k, source_type='document',
+        source_id=$k, content='private-marker', t_ingested=time::now(), scope='local_cli',
+        visibility_scope='private',policy_tags=[];
+    };
+    DEFINE EVENT abort_page ON agent_source_identity WHEN $after.episode_id='episode:e229' THEN { THROW 'interrupted'; };",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let report = run(&store, offline_copy(&store, "inspect", "backup"), true);
+    std::fs::write(store.path().join("manifest.json"), report.to_string()).unwrap();
+    capture(&store, conversion(&store, "convert"), false);
+    let db = fixture_db(&store, "copy").await;
+    let ids = "SELECT VALUE public_id FROM agent_source_identity ORDER BY public_id";
+    let first = db.query(ids, None, "local_cli").await.unwrap();
+    assert_eq!(first.as_array().unwrap().len(), 128);
+    let progress = db
+        .select_one("agent_upgrade_journal:primary", "local_cli")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(progress["last_key"], "e227");
+    db.query(
+        "REMOVE EVENT abort_page ON agent_source_identity",
+        None,
+        "local_cli",
+    )
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let result = run(&store, conversion(&store, "resume"), true);
+    assert_eq!(result["missing"], 0);
+    let copy = fixture_db(&store, "copy").await;
+    let all = copy.query(ids, None, "local_cli").await.unwrap();
+    assert_eq!(all.as_array().unwrap().len(), 130);
+    assert!(
+        first
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|id| all.as_array().unwrap().contains(id))
+    );
+    copy.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn unfinished_conversion_blocks_ordinary_writers() {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let item = json!({"items":[{"content":"private-marker"}]});
+    invoke(&store, "remember", item, false, true);
+    let db = fixture_db(&store, "db").await;
+    db.query(
+        "DEFINE TABLE agent_upgrade_journal SCHEMALESS",
+        None,
+        "local_cli",
+    )
+    .await
+    .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let input = store.path().join("input.json");
+    let mut command = local_command(&store, "remember");
+    command.arg("--file").arg(input);
+    capture(&store, command, false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(diagnostics.contains("offline conversion"), "{diagnostics}");
+}

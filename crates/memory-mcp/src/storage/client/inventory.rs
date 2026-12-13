@@ -13,7 +13,7 @@ fn incomplete() -> MemoryError {
     MemoryError::Storage("incomplete offline inventory".into())
 }
 
-#[derive(PartialEq)]
+#[derive(PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Inventory(std::collections::BTreeMap<String, [u8; 32]>);
 
 impl Inventory {
@@ -128,5 +128,49 @@ impl super::BoundDbClient {
             return Err(MemoryError::Unavailable("orphaned identity mapping".into()));
         }
         Ok(())
+    }
+}
+
+impl super::BoundDbClient {
+    // Revisit pages from the start on resume. The journal pins the committed
+    // public IDs for each input range, so replay can never silently replace one.
+    pub(crate) async fn commit_mapping_page(
+        &self,
+        journal: bool,
+        phase: &str,
+        last_key: Option<&str>,
+        mutation: &str,
+        mut vars: serde_json::Value,
+    ) -> Result<(), MemoryError> {
+        if !journal {
+            return self.transaction_query(mutation, Some(vars)).await;
+        }
+        let outputs = match phase {
+            "episode" => {
+                "SELECT episode_id, public_id FROM agent_source_identity WHERE episode_id IN $mappings.episode_id ORDER BY episode_id"
+            }
+            "claim" => {
+                "SELECT claim_id, public_id FROM agent_assertion_projection WHERE claim_id IN $__assertion_mappings.claim_id ORDER BY claim_id"
+            }
+            _ => return Err(incomplete()),
+        };
+        vars["phase"] = phase.into();
+        vars["last_key"] = last_key.ok_or_else(incomplete)?.into();
+        let sql = format!(
+            r"{};
+            LET $page = type::record('agent_upgrade_journal',[$phase,$last_key]);
+            LET $digest = crypto::sha256(encoding::json::encode(({outputs})));
+            LET $prior = SELECT VALUE digest FROM $page;
+            IF array::len($prior) = 0 {{
+                CREATE $page SET digest=$digest;
+                UPDATE ONLY agent_upgrade_journal:primary SET phase=$phase, last_key=$last_key, digest=$digest;
+            }} ELSE IF $prior[0] != $digest {{
+                THROW 'committed identity range changed';
+            }};",
+            mutation.trim_end_matches(';')
+        );
+        self.transaction_query(&sql, Some(vars))
+            .await
+            .map_err(|_| MemoryError::Storage("identity page or checkpoint failed".into()))
     }
 }

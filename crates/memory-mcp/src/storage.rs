@@ -93,11 +93,14 @@ pub use crate::memory::procedure_store::ProcedureStore;
 
 /// Map an offline, already upgraded copy in its bound namespace. No schema or
 /// worker startup. A failed pass can be restarted from the beginning.
-pub async fn map_historical_identities(db: &BoundDbClient) -> Result<(), crate::MemoryError> {
+pub(crate) async fn map_identity_pages(
+    db: &BoundDbClient,
+    journal: bool,
+) -> Result<(), crate::MemoryError> {
     EpisodeStoreClient::from_bound(db.clone())
-        .map_existing_sources()
+        .map_existing_sources(journal)
         .await?;
     crate::knowledge::claims::SurrealClaimStore::new(db.db.clone(), db.namespace())
-        .map_existing_assertions()
+        .map_existing_assertions(journal)
         .await
 }

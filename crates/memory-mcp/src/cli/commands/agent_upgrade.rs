@@ -4,6 +4,8 @@ pub async fn run(command: AgentUpgrade) -> Result<(), MemoryError> {
     let binding = match &command {
         AgentUpgrade::Inspect(binding)
         | AgentUpgrade::Rehearse(binding)
+        | AgentUpgrade::Convert { binding, .. }
+        | AgentUpgrade::Resume { binding, .. }
         | AgentUpgrade::Verify { binding, .. } => binding,
     };
     let config = SurrealConfigBuilder::new()
@@ -22,8 +24,14 @@ pub async fn run(command: AgentUpgrade) -> Result<(), MemoryError> {
         AgentUpgrade::Verify { ref manifest, .. } => {
             api::verify(&binding.source, &binding.destination, config, manifest).await?
         }
-        AgentUpgrade::Rehearse(_) => {
-            api::rehearse(
+        AgentUpgrade::Convert { .. } | AgentUpgrade::Resume { .. } | AgentUpgrade::Rehearse(_) => {
+            let mode = match &command {
+                AgentUpgrade::Convert { manifest, .. } => api::UpgradeMode::Convert(manifest),
+                AgentUpgrade::Resume { manifest, .. } => api::UpgradeMode::Resume(manifest),
+                _ => api::UpgradeMode::Rehearse,
+            };
+            api::upgrade_copy(
+                mode,
                 &binding.source,
                 &binding.destination,
                 config,

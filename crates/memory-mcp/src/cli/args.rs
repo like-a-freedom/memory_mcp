@@ -371,6 +371,20 @@ pub enum AgentUpgrade {
     Inspect(UpgradeBinding),
     /// Rehearse schema migration and identity mapping twice on a new offline copy.
     Rehearse(UpgradeBinding),
+    /// Convert a fresh isolated copy matching an offline inspection.
+    Convert {
+        #[command(flatten)]
+        binding: UpgradeBinding,
+        #[arg(long)]
+        manifest: PathBuf,
+    },
+    /// Continue an interrupted conversion against its original inspection.
+    Resume {
+        #[command(flatten)]
+        binding: UpgradeBinding,
+        #[arg(long)]
+        manifest: PathBuf,
+    },
     /// Compare a working copy against the original offline inspection report.
     Verify {
         #[command(flatten)]

@@ -96,7 +96,10 @@ async fn apply_primary_catalog_with_intent(
     recovery: crate::storage::v4_maintenance::RecoveryAuthorization,
     intent: crate::storage::v4_maintenance::V4CatalogIntent,
 ) -> Result<(), MemoryError> {
-    crate::storage::migrations::inspect_memory_catalog(client, namespace).await?;
+    let catalog = crate::storage::migrations::inspect_memory_catalog(client, namespace).await?;
+    if intent == crate::storage::v4_maintenance::V4CatalogIntent::Startup {
+        catalog.require_online()?;
+    }
     crate::storage::v4_maintenance::run_v4_catalog_maintenance_with_intent(
         client.as_ref(),
         crate::storage::v4_maintenance::DatabaseRole::PrimaryMemory,
@@ -178,7 +181,9 @@ pub async fn build_memory_service_from_env(
         )
         .await?;
     if recovery_candidate {
-        crate::storage::migrations::inspect_memory_catalog(&db_client, &active_namespace).await?;
+        crate::storage::migrations::inspect_memory_catalog(&db_client, &active_namespace)
+            .await?
+            .require_online()?;
         let owner =
             crate::storage::coordination::acquire(db_client.as_ref(), &active_namespace).await?;
         let result = async {

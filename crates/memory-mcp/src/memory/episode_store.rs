@@ -597,7 +597,7 @@ impl EpisodeStoreClient {
         self.db.select_one(record_id).await
     }
 
-    pub(crate) async fn map_existing_sources(&self) -> Result<(), MemoryError> {
+    pub(crate) async fn map_existing_sources(&self, journal: bool) -> Result<(), MemoryError> {
         let mut after = None::<String>;
         loop {
             let sql = if after.is_some() {
@@ -625,7 +625,7 @@ impl EpisodeStoreClient {
                 mappings.push(json!({"episode_id":episode_id, "public_id":new_source_id()}));
                 after = Some(key.to_owned());
             }
-            self.db.transaction_query(
+            self.db.commit_mapping_page(journal,"episode",after.as_deref(),
                 "FOR $item IN $mappings {
                     LET $existing = SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $item.episode_id;
                     IF array::len($existing) = 0 {
@@ -633,7 +633,7 @@ impl EpisodeStoreClient {
                     } ELSE IF array::len($existing) != 1 OR !string::matches($existing[0], /^src_[A-Za-z0-9_]+$/) {
                         THROW 'invalid source identity';
                     };
-                }", Some(json!({"mappings":mappings}))).await?;
+                }", json!({"mappings":mappings})).await?;
         }
     }
 
@@ -1813,7 +1813,7 @@ mod tests {
     async fn source_integrity_search_preserves_existing_opaque_id() {
         use crate::memory::api::{PolicyTagVisibility, search_observations};
         let store = mapped_source_fixture("src_old").await;
-        crate::storage::map_historical_identities(&store.db)
+        crate::storage::map_identity_pages(&store.db, false)
             .await
             .unwrap();
         let hits = search_observations(&store, &PolicyTagVisibility::new(vec![]), "content", 1)
@@ -1852,7 +1852,7 @@ mod tests {
     async fn source_integrity_conversion_refuses_embedded_record_key() {
         let store = mapped_source_fixture("src_episode:old-one").await;
         assert!(
-            crate::storage::map_historical_identities(&store.db)
+            crate::storage::map_identity_pages(&store.db, false)
                 .await
                 .is_err()
         );

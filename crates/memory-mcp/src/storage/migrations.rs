@@ -537,9 +537,21 @@ const EXPECTED_SCHEMA_ANALYZERS: &[&str] = &["memory_fts", "memory_fts_ru"];
 /// migration runner to cover direct callers and changes during admission.
 #[derive(Default)]
 pub(crate) struct MemoryCatalog {
+    offline_conversion: bool,
     embedding_applied: bool,
     pub(crate) applied: usize,
     pub(crate) pending: usize,
+}
+
+impl MemoryCatalog {
+    pub(crate) fn require_online(&self) -> Result<(), MemoryError> {
+        if self.offline_conversion {
+            return Err(MemoryError::Unavailable(
+                "unfinished offline conversion; resume on the isolated copy".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 pub(crate) async fn inspect_memory_catalog(
@@ -549,7 +561,10 @@ pub(crate) async fn inspect_memory_catalog(
     let db_info = client.query("INFO FOR DB", None, namespace).await?;
     let db_info = first_info_object(&db_info, "database")?;
     let tables = info_names(db_info.get("tables"), "tables")?;
-    let mut catalog = MemoryCatalog::default();
+    let mut catalog = MemoryCatalog {
+        offline_conversion: tables.contains("agent_upgrade_journal"),
+        ..Default::default()
+    };
     if !tables.contains("script_migration") {
         return Ok(catalog);
     }

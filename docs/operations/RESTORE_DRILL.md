@@ -141,3 +141,30 @@ and reopens the copy and compares it again. Keep its JSON report separate
 from the inspection report. Use the rehearsal report to verify the rehearsed
 copy. The original source must still match its physical fingerprint.
 This isolated rehearsal does not authorize replacing a live store.
+
+### Convert and resume an isolated embedded primary
+
+Keep the original offline and the **inspect** report protected outside both stores.
+After a successful rehearsal, choose a fresh target. Never point clients at that target
+until the remaining reconciliation, restore and release gates pass.
+
+```sh
+memory_mcp agent-upgrade convert --source /drill/primary --destination /drill/converted \
+  --namespace main --database memory --manifest /drill/inspect.json > /drill/converted.json
+```
+
+If mapping was interrupted, use the same arguments with `resume` in place of
+`convert`. Keep the original inspect report. The temporary database journal
+pins the binding, original inventory, source fingerprint and schema versions.
+Each 128-row page commits its mappings, last key and ordered public-ID digest
+together. Resume scans from the start to validate earlier digests before
+extending the mapping. Normal startup refuses an unfinished journal.
+A failed physical copy, ambiguous DDL, mismatched digest, or missing journal
+requires a fresh isolated copy after investigating the failure. Do not edit
+the journal or bypass the startup check.
+
+After both mapping passes agree the converter removes its temporary journal
+and checks the reopened inventory. Require a successful exit before using its
+report. Verify the destination with `--manifest /drill/converted.json`.
+These commands cover one embedded binding. They do not switch live services
+or reconcile a remote tenant fleet.

@@ -617,7 +617,7 @@ impl SurrealClaimStore {
         }))
     }
 
-    pub(crate) async fn map_existing_assertions(&self) -> Result<(), MemoryError> {
+    pub(crate) async fn map_existing_assertions(&self, journal: bool) -> Result<(), MemoryError> {
         let mut after = None::<String>;
         loop {
             let sql = if after.is_some() {
@@ -652,9 +652,12 @@ impl SurrealClaimStore {
                 after = Some(key);
             }
             self.db
-                .transaction_query(
+                .commit_mapping_page(
+                    journal,
+                    "claim",
+                    after.as_deref(),
                     Self::IDENTITY_SQL,
-                    Some(serde_json::json!({"__assertion_mappings":mappings})),
+                    serde_json::json!({"__assertion_mappings":mappings}),
                 )
                 .await?;
         }
@@ -2280,7 +2283,7 @@ mod tests {
             .await
             .unwrap();
         assert!(
-            crate::storage::map_historical_identities(&store.db)
+            crate::storage::map_identity_pages(&store.db, false)
                 .await
                 .is_err()
         );
@@ -2402,15 +2405,24 @@ mod tests {
         let snapshot = || async {
             store.db.query("RETURN [(SELECT VALUE public_id FROM agent_source_identity), (SELECT VALUE public_id FROM agent_assertion_projection)]", None).await.unwrap()
         };
-        crate::storage::map_historical_identities(&store.db)
+        store.db.query("DEFINE TABLE agent_upgrade_journal SCHEMALESS; CREATE agent_upgrade_journal:primary SET phase='schema'",None).await.unwrap();
+        crate::storage::map_identity_pages(&store.db, true)
             .await
             .unwrap();
         let ids = snapshot().await;
         assert!(ids[0][0].as_str().unwrap().starts_with("src_v1_"));
         assert!(ids[1][0].as_str().unwrap().starts_with("claim_"));
-        crate::storage::map_historical_identities(&store.db)
+        crate::storage::map_identity_pages(&store.db, true)
             .await
             .unwrap();
+        let progress = store
+            .db
+            .select_one("agent_upgrade_journal:primary")
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(progress["phase"], "claim");
+        assert_eq!(progress["last_key"], "old-one");
         assert_eq!(snapshot().await, ids);
         assert_eq!(
             store
@@ -2443,7 +2455,7 @@ mod tests {
         }",Some(serde_json::json!({"keys":ids}))).await.unwrap();
         store.db.query("DEFINE FIELD OVERWRITE episode_id ON agent_source_identity TYPE string ASSERT $value != 'episode:old-128'",None).await.unwrap();
         assert!(
-            crate::storage::map_historical_identities(&store.db)
+            crate::storage::map_identity_pages(&store.db, false)
                 .await
                 .is_err()
         );
@@ -2467,7 +2479,7 @@ mod tests {
             )
             .await
             .unwrap();
-        crate::storage::map_historical_identities(&store.db)
+        crate::storage::map_identity_pages(&store.db, false)
             .await
             .unwrap();
         let all = snapshot().await;
@@ -2482,7 +2494,7 @@ mod tests {
         let store = embedded_claim_store().await;
         store.db.query("CREATE episode:one SET episode_id='episode:other', source_type='document', source_id='legacy', content='private', t_ingested=time::now(), policy_tags=[]",None).await.unwrap();
         assert!(
-            crate::storage::map_historical_identities(&store.db)
+            crate::storage::map_identity_pages(&store.db, false)
                 .await
                 .is_err()
         );

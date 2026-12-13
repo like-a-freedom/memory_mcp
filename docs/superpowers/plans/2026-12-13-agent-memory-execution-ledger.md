@@ -26,12 +26,14 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
-| 15 | 15.1–4 partial | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Conversion journal, tenant rehearsal and recovery proof remain open. |
+| 15 | 15.1–4 partial | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Tenant rehearsal and forward recovery remain open. |
 | 12 | 12.1, 12.3, 12.5 and 12.6 complete | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.2 and 12.4 remain open for owner issuance and provider rehearsal. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 15.2–3 partial. Embedded convert and resume bind the inspection and lock the source until completion. A forced failure on record 130 rolled back page two, leaving 128 public IDs and the matching checkpoint. Resume retained all 128 and finished 130. Ordinary remember wrongly accepted an unfinished copy before startup fencing. Both named CLI cases now pass, as does offline_identity_mapping_replays_without_rewriting_history with claim checkpoints. Focused Clippy clean. No remote conversion claim.
 
 - 2026-12-14, 15.4 partial. Rehearsal accepted a dangling claim projection before the reverse-link check. Both named CLI cases (orphan rejection and historical source preservation) passed on isolated SurrealKV, plus focused Clippy. Audit and grant checks remain open.
 
