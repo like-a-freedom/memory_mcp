@@ -31,6 +31,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 12.2 and 12.4 partial. withdrawal_downgrade and expiry_invalidates
+  passed on isolated registry adapters. Existing principals and warmed bearer caches
+  reject expired and revoked keys across independent authenticators. Scoped Clippy passed.
+  upgrade_does_not_trust_creation_time passed against embedded SurrealDB. No supported
+  live OIDC provider was configured for rehearsal. Owner issuance remains disabled.
+
 - 2026-12-13, 12.3 complete with 934ea6f0. Red stale_preflight_limit allowed a
   second key after a downgrade to one. Green stale_preflight_limit, competing_account_keys,
   account_policy_removal, both agent_key_issuance_race cases and the single

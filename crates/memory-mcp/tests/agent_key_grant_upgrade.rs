@@ -53,15 +53,73 @@ async fn credential_fixture() -> (Arc<Surreal<Db>>, Authenticator, String) {
         })
         .await
         .expect("key");
-    let auth = Authenticator::new(
+    let auth = authenticator(store);
+    let raw = format!("mem_sk_{key_id}_{secret}");
+    (db, auth, raw)
+}
+
+fn authenticator(store: Arc<SurrealRegistryStore>) -> Authenticator {
+    Authenticator::new(
         store.clone(),
         store,
         Arc::new(PrincipalCache::new(8)),
         b"pepper".to_vec(),
         Arc::new(RateLimiter::new(4, std::time::Duration::from_secs(60), 100)),
-    );
-    let raw = format!("mem_sk_{key_id}_{secret}");
-    (db, auth, raw)
+    )
+}
+
+#[tokio::test]
+async fn withdrawal_downgrade_invalidates_a_warm_replica_and_its_existing_principal() {
+    let (db, first, raw) = credential_fixture().await;
+    db.query("CREATE api_key_authority:acct SET revision=1, allow_retract=true;")
+        .await
+        .expect("seed")
+        .check()
+        .expect("policy");
+    let peer = authenticator(Arc::new(
+        SurrealRegistryStore::from_local_db(db.clone(), "control", "registry")
+            .await
+            .expect("peer"),
+    ));
+    assert!(matches!(
+        first.authenticate_bearer(&raw).await,
+        AuthDecision::Allow(_)
+    ));
+    let AuthDecision::Allow(principal) = peer.authenticate_bearer(&raw).await else {
+        panic!("peer denied")
+    };
+    db.query("UPDATE api_key_authority:acct SET allow_retract=false;")
+        .await
+        .expect("change")
+        .check()
+        .expect("downgrade");
+    assert!(!peer.is_current(&principal).await);
+    assert!(matches!(
+        peer.authenticate_bearer(&raw).await,
+        AuthDecision::Deny
+    ));
+    assert!(matches!(
+        first.authenticate_bearer(&raw).await,
+        AuthDecision::Deny
+    ));
+}
+
+#[tokio::test]
+async fn expiry_invalidates_warm_cache_and_existing_principal() {
+    let (db, auth, raw) = credential_fixture().await;
+    let AuthDecision::Allow(principal) = auth.authenticate_bearer(&raw).await else {
+        panic!("initial key denied")
+    };
+    db.query("UPDATE api_key SET expires_at=time::now()-1s WHERE account_id='acct';")
+        .await
+        .expect("change")
+        .check()
+        .expect("expire");
+    assert!(!auth.is_current(&principal).await);
+    assert!(matches!(
+        auth.authenticate_bearer(&raw).await,
+        AuthDecision::Deny
+    ));
 }
 
 #[tokio::test]
