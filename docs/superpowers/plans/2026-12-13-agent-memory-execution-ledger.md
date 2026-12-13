@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 6 of 61 plan checkboxes complete, 55 of 61 remain open
-(90.2%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 7 of 61 plan checkboxes complete, 54 of 61 remain open
+(88.5%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -26,6 +26,18 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 04.2 storage criterion complete. Source v1 and assertion v1 mappings
+  preserve previous IDs and projection links within the bound namespace. See the
+  historical replay, uniqueness, rollback, namespace and restart results below.
+  `assertion_lineage_refuses_inconsistent_historical_derivation` failed when an old
+  claim named a different source fact in its derivation. Admission, replay and
+  conversion now reject that inconsistency. The split fixture retained the original
+  link and produced two distinct identities for new facts in the same episode.
+  Eight cases passed with `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --lib assertion_lineage_ -- assertion_identity_v1_encoding_remains_compatible assertion_identity_survives_reprojection_with_another_extractor assertion_identity_does_not_merge_different_subjects_from_one_fact offline_identity_mapping_replays_without_rewriting_history rebuilt_claims_keep_one_public_identity_and_both_projection_links legacy_claim_replay_creates_identity_without_another_revision`.
+  [ADR-0089](../../adr/0089-agent-observation-storage.md) describes the continuity
+  boundary. A distinct identity does not authorize publication. Ambiguous rematch
+  suppression remains mandatory in 07 and offline reconciliation in 15.
 
 - 2026-12-13, 04.2. The historical replay case failed when it required versioned
   source mapping. New admissions and unmapped episodes now share one v1 generator.

@@ -313,7 +313,7 @@ authorization must be implemented before it is exposed.
   observations. Inspect M/migrations/055*, 056*, 057*, S/storage/migrations.rs,
   S/knowledge/{claims,revisions}.rs and S/memory/episode_store.rs. Record existing fields and
   missing invariants in a storage ADR before authoring the next approved tenant migration.
-- [ ] Reuse episode as immutable source and existing knowledge revision order. Map opaque public IDs
+- [x] Reuse episode as immutable source and existing knowledge revision order. Map opaque public IDs
   to durable source or assertion identities. Preserve projection lineage across rebuilt claims. Use
   unique public ID and unique (kind, stable identity) within a binding. Never expose record keys.
   Keep versioned mapping for old IDs.

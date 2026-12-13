@@ -82,9 +82,13 @@ The stage 15 operator workflow must supply the store fingerprint, writer fence,
 journal, complete relationship reconciliation and readiness decision. A successful
 mapping pass alone cannot authorize cutover.
 
-This establishes only exact continuity for a surviving source fact. It does not resolve a
-changed or split fact, prove complete historical coverage, authorize access, or serialize projection
-publication with withdrawal. Do not expose claim-targeted reads or mutations until those
+Knowledge verifies that the derivation agrees with the claim on source fact, episode
+and extractor before constructing an identity. A rebuilt projection with the same basis
+keeps the existing link. A split into different source facts preserves the original
+projection and its link and assigns distinct identities to the new facts. This records
+the common episode without inferring which child inherits a correction or withdrawal.
+Task 07 must withhold ambiguous rematches and serialize publication with withdrawal.
+Task 15 must verify historical coverage. Do not expose claim-targeted reads or mutations until those
 paths are implemented and checked. Namespace isolation, unique indexes and rollback require
 real-store tests, not merely an inference from SurrealDB's documentation on
 [transactions](https://surrealdb.com/docs/reference/query-language/statements/begin) and

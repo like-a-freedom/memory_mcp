@@ -21,7 +21,13 @@ const REVISION_VISIBLE_FACT_IDS: &str = "SELECT VALUE fact_id FROM fact WHERE \
 
 /// A conservative identity for the same attributed assertion across projection versions.
 /// Changes in evidence, interpretation, scope or time deliberately produce a different key.
-fn stable_assertion_key(claim: &Claim) -> String {
+fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
+    if claim.derivation.source_fact_id != claim.source_fact_id
+        || claim.derivation.source_episode_id != claim.source_episode_id
+        || claim.derivation.extractor_fingerprint != claim.extractor_fingerprint
+    {
+        return Err(MemoryError::Storage("inconsistent claim derivation".into()));
+    }
     let mut basis = serde_json::json!({
         "version": 1,
         "source_fact_id": claim.source_fact_id,
@@ -46,10 +52,10 @@ fn stable_assertion_key(claim: &Claim) -> String {
         "source_span": claim.source_span,
     });
     basis.sort_all_objects();
-    format!(
+    Ok(format!(
         "v1:{}",
         hex::encode(Sha256::digest(basis.to_string().as_bytes()))
-    )
+    ))
 }
 
 /// True when the error reports a duplicate deterministic record ID. A claim
@@ -365,7 +371,7 @@ impl SurrealClaimStore {
                 }
                 mappings.push(Self::assertion_mapping(
                     claim.claim_id.as_ref(),
-                    &stable_assertion_key(&claim),
+                    &stable_assertion_key(&claim)?,
                 )?);
                 after = Some(key);
             }
@@ -380,7 +386,7 @@ impl SurrealClaimStore {
 
     /// Keep a projection and its stable public identity in the same commit.
     async fn persist_claim(&self, claim: &Claim) -> Result<(), MemoryError> {
-        let key = stable_assertion_key(claim);
+        let key = stable_assertion_key(claim)?;
         let claim_id = claim.claim_id.as_ref();
         let content = Self::serialize(claim)?;
         let (mutation, mut vars, _) = crate::knowledge::revisions::prepare_create(
@@ -428,7 +434,7 @@ impl SurrealClaimStore {
         let existing: Claim = serde_json::from_value(value).map_err(|error| {
             MemoryError::Storage(format!("existing claim deserialization: {error}"))
         })?;
-        if existing.claim_id.as_ref() != claim_id || stable_assertion_key(&existing) != key {
+        if existing.claim_id.as_ref() != claim_id || stable_assertion_key(&existing)? != key {
             return Err(MemoryError::Conflict(
                 "claim projection identity conflict".into(),
             ));
@@ -1594,8 +1600,8 @@ mod tests {
         rebuilt.t_ingested += chrono::Duration::seconds(1);
 
         assert_eq!(
-            stable_assertion_key(&original),
-            stable_assertion_key(&rebuilt)
+            stable_assertion_key(&original).unwrap(),
+            stable_assertion_key(&rebuilt).unwrap()
         );
     }
 
@@ -1606,7 +1612,7 @@ mod tests {
             .expect("fixed time")
             .to_utc();
         assert_eq!(
-            stable_assertion_key(&claim),
+            stable_assertion_key(&claim).unwrap(),
             "v1:a8a231893db3d113f1b7b4f208cd0548de96ce1c3fcbd644dfcaa80eb7301905"
         );
     }
@@ -1618,8 +1624,8 @@ mod tests {
         other.subject_key = "entity:other".to_string();
 
         assert_ne!(
-            stable_assertion_key(&original),
-            stable_assertion_key(&other)
+            stable_assertion_key(&original).unwrap(),
+            stable_assertion_key(&other).unwrap()
         );
     }
 
@@ -1822,6 +1828,72 @@ mod tests {
             .await
             .expect("identities");
         assert_eq!(identities.as_array().expect("identity rows").len(), 2);
+    }
+
+    #[tokio::test]
+    async fn assertion_lineage_refuses_inconsistent_historical_derivation() {
+        let store = embedded_claim_store().await;
+        let mut claim = fact_claim("old", "fact:one", "episode:one");
+        claim.derivation.source_fact_id = FactId::from("fact:other");
+        store
+            .db
+            .create(
+                "claim:old",
+                SurrealClaimStore::serialize(&claim).unwrap(),
+                crate::knowledge::queries::CLAIM_TEMPORAL_FIELDS,
+            )
+            .await
+            .unwrap();
+        assert!(
+            crate::storage::map_historical_identities(&store.db)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            store
+                .db
+                .query("SELECT * FROM agent_assertion_projection", None)
+                .await
+                .unwrap(),
+            serde_json::json!([])
+        );
+    }
+
+    #[tokio::test]
+    async fn assertion_lineage_split_keeps_original_link_and_separates_new_facts() {
+        let store = embedded_claim_store().await;
+        let original = fact_claim("old", "fact:whole", "episode:one");
+        seed_claims(&store, vec![original.clone()]).await;
+        let links = || async {
+            store
+                .db
+                .query(
+                    "SELECT claim_id, public_id FROM agent_assertion_projection ORDER BY claim_id",
+                    None,
+                )
+                .await
+                .unwrap()
+        };
+        let before = links().await;
+        let split = |suffix: &str| {
+            let mut child = original.clone();
+            child.claim_id = crate::models::ClaimId::from_raw(format!("claim:part-{suffix}"));
+            child.source_fact_id = FactId::from(format!("fact:part-{suffix}").as_str());
+            child.derivation.source_fact_id = child.source_fact_id.clone();
+            child
+        };
+        seed_claims(&store, vec![split("a"), split("b")]).await;
+        let after = links().await;
+        let rows = after.as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0], before[0]);
+        assert_eq!(
+            rows.iter()
+                .map(|r| r["public_id"].as_str().unwrap())
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            3
+        );
     }
 
     // Integration: a projection ID collision must not transfer an identity.
