@@ -11,6 +11,8 @@ use sha2::{Digest, Sha256};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
+pub(crate) const RETRY_CONFLICT: &str = "retry key already used for a different request";
+
 #[derive(Clone)]
 pub struct RequestStoreClient {
     db: BoundDbClient,
@@ -105,9 +107,7 @@ impl RequestStoreClient {
             .and_then(Value::as_str)
             .ok_or_else(|| MemoryError::Storage("request digest is invalid".into()))?;
         if stored_digest != digest {
-            return Err(MemoryError::Conflict(
-                "retry key already used for a different request".into(),
-            ));
+            return Err(MemoryError::Conflict(RETRY_CONFLICT.into()));
         }
         let id = row
             .get("request_id")

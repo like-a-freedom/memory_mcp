@@ -86,24 +86,33 @@ impl RetractAuthority for MemoryMcp {
 }
 
 fn failure(error: MemoryError) -> CallToolResult {
-    let (code, message) = match error {
-        MemoryError::Conflict(_) => (
-            "idempotency_conflict",
-            "Use the original request or a fresh key.",
-        ),
-        MemoryError::Validation(ref v)
-            if v == "cursor_invalidated" || v == "snapshot_invalidated" =>
-        {
+    let (code, message, field) = match &error {
+        MemoryError::Conflict(reason) if reason == crate::memory::request_store::RETRY_CONFLICT => {
             (
-                v.as_str(),
-                "Repeat the original selection without the handle.",
+                "idempotency_conflict",
+                "Use the original request or a fresh key.",
+                Some("idempotency_key"),
             )
         }
-        MemoryError::Validation(_) => ("invalid_arguments", "Check required fields and limits."),
-        MemoryError::Auth(_) => ("forbidden", "Operation unavailable."),
-        _ => ("unavailable", "Operation could not be confirmed."),
+        MemoryError::Validation(reason) if reason == "cursor_invalidated" => (
+            "cursor_invalidated",
+            "Repeat the original selection without the cursor.",
+            Some("cursor"),
+        ),
+        MemoryError::Validation(reason) if reason == "snapshot_invalidated" => (
+            "snapshot_invalidated",
+            "Repeat the selection without the snapshot.",
+            Some("snapshot"),
+        ),
+        MemoryError::Validation(_) => (
+            "invalid_arguments",
+            "Check required fields and limits.",
+            None,
+        ),
+        MemoryError::Auth(_) => ("forbidden", "Operation unavailable.", None),
+        _ => ("unavailable", "Operation could not be confirmed.", None),
     };
-    AgentError::refusal(code, message, None)
+    AgentError::refusal(code, message, field)
 }
 
 #[tool_router(router=agent_router,vis="pub(super)")]

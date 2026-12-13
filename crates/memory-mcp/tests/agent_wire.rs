@@ -95,6 +95,11 @@ async fn candidate_malformed_item_preserves_sibling_and_retry_identity() {
         conflict["result"]["structuredContent"]["code"],
         "idempotency_conflict"
     );
+    assert_eq!(
+        conflict["result"]["structuredContent"]["field"],
+        "idempotency_key"
+    );
+    assert_eq!(conflict["result"]["structuredContent"]["retryable"], false);
     worker.abort();
 }
 

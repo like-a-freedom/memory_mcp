@@ -228,3 +228,27 @@ async fn processing_is_live_only_on_initial_addressed_read() {
             .contains(&json!("unversioned_processing"))
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn handle_refusal() {
+    let mut client = Client::new().await;
+    let refused = client.call("recall", json!({"cursor":"cursor_B"})).await;
+    let error = &refused["structuredContent"];
+    assert_eq!(refused["isError"], true);
+    assert_eq!(error["code"], "cursor_invalidated");
+    assert_eq!(error["field"], "cursor");
+    assert_eq!(error["retryable"], false);
+    assert!(error.get("items").is_none());
+    let refused = client
+        .call(
+            "recall",
+            json!({"query":"Atlas production database","snapshot":"snapshot_A"}),
+        )
+        .await;
+    let error = &refused["structuredContent"];
+    assert_eq!(error["code"], "snapshot_invalidated");
+    assert_eq!(error["field"], "snapshot");
+    assert_eq!(error["retryable"], false);
+    assert!(!error.to_string().contains("snapshot_A"));
+}

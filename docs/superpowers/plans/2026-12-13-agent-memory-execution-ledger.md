@@ -32,6 +32,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.1 partial. handle_refusal and candidate_malformed_item both failed
+  on missing error fields, then passed with cursor, snapshot and idempotency_key
+  attribution and non-retryable guidance. Only the reserved request digest conflict
+  maps to idempotency_conflict. Scoped Clippy passed. Interrupted task replay and
+  full protocol accounting remain open.
+
 - 2026-12-13, 11.2 complete. Two candidate_discovery cases cover generic discovery,
   tool descriptions, direct legacy invocation, empty resource and template listings,
   disabled skills (-32601), resource refusal and HTTP subscription rejection. An actual
