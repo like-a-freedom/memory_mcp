@@ -507,6 +507,8 @@ rejects unknown operations. Initialization and tool listing accept any explicitl
 scope without granting read access. API-key grants are now persisted, read afresh on cache hits,
 and checked by HTTP middleware. The control migration backfills eligible legacy keys with read and
 write only and uses a transactional marker to prevent replay from granting later malformed keys.
+Long-lived API-key principals also retain a redacted verifier binding, so a credential rotation
+invalidates an existing principal even when its grants do not change.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
 creates read/write keys; explicit owner-authorized retract issuance and its account policy are not
 implemented. This does not enable the candidate interface: task ownership and authorization
@@ -534,6 +536,13 @@ checks, comprehensive action-path verification, and transport wiring remain open
   session. Require explicit retraction grants and fail closed on missing policy. Test revoke across
   replicas, role downgrade, expired credentials and replay under a different key. For stdio the
   process owner defines the allowed operations at startup and the host can approve each separately.
+- [ ] Fence policy changes and every key-issuance path on the same per-account durable record,
+  including the local-admin path. The current OIDC issuance counts keys then creates a different
+  row; SurrealDB's default [snapshot isolation](https://surrealdb.com/docs/reference/query-language/statements/begin#isolation-level)
+  does not prevent concurrent write skew. Checking a mutable policy before a separate insert also
+  allows a downgrade race. Make the policy check, issuance limit and write one transaction with a
+  shared write fence supported by the deployed engine, and test competing issuance and policy
+  downgrade on the real adapter. Do not rely on SERIALIZABLE, which SurrealKV does not support.
 - [ ] Before enabling owner-authorized withdrawal issuance, prove the OIDC recent-auth boundary:
   the implementation now requests `max_age`, validates the signed ID token's `auth_time` per
   [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), and

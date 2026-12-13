@@ -429,6 +429,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
     let principal = AuthenticatedPrincipal::ApiKey {
         account: Arc::new(account),
         key_id: api_key.id,
+        verifier_binding: (&api_key.verifier).into(),
         grants: api_key.grants,
     };
 
@@ -778,6 +779,7 @@ mod stream_lifecycle {
                     AuthenticatedPrincipal::ApiKey {
                         account: Arc::new(account),
                         key_id: key.id,
+                        verifier_binding: (&key.verifier).into(),
                         grants: key.grants,
                     },
                     authenticator,

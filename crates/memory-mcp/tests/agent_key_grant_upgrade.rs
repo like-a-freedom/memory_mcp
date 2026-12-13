@@ -107,10 +107,9 @@ async fn existing_principal_loses_authority_when_account_tenant_binding_changes(
 #[tokio::test]
 async fn warmed_cache_rejects_the_old_secret_after_verifier_rotation() {
     let (db, auth, raw) = credential_fixture().await;
-    assert!(matches!(
-        auth.authenticate_bearer(&raw).await,
-        AuthDecision::Allow(_)
-    ));
+    let AuthDecision::Allow(principal) = auth.authenticate_bearer(&raw).await else {
+        panic!("initial key denied")
+    };
     let replacement = KeyedVerifier::compute(b"pepper", b"a-different-secret-which-is-long-enough");
     db.query("UPDATE api_key SET verifier = $verifier WHERE account_id = 'acct';")
         .bind(("verifier", hex::encode(replacement.0)))
@@ -118,6 +117,10 @@ async fn warmed_cache_rejects_the_old_secret_after_verifier_rotation() {
         .expect("rotate verifier")
         .check()
         .expect("valid update");
+    assert!(
+        !auth.is_current(&principal).await,
+        "an existing subscription or task cannot outlive its credential verifier"
+    );
     assert!(matches!(
         auth.authenticate_bearer(&raw).await,
         AuthDecision::Deny

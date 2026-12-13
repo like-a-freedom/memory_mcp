@@ -13,6 +13,30 @@ use std::sync::Arc;
 
 use crate::http::registry::models::Account;
 
+/// Binds a long-lived operation to the verifier that authenticated it.
+/// The verifier is never rendered in diagnostics.
+#[derive(Clone)]
+pub struct KeyVerifierBinding([u8; 32]);
+
+impl From<&crate::http::registry::models::KeyedVerifier> for KeyVerifierBinding {
+    fn from(verifier: &crate::http::registry::models::KeyedVerifier) -> Self {
+        Self(verifier.0)
+    }
+}
+
+impl KeyVerifierBinding {
+    pub(crate) fn matches(&self, verifier: &crate::http::registry::models::KeyedVerifier) -> bool {
+        use subtle::ConstantTimeEq;
+        self.0.ct_eq(&verifier.0).into()
+    }
+}
+
+impl std::fmt::Debug for KeyVerifierBinding {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("[REDACTED]")
+    }
+}
+
 #[cfg(feature = "control-plane")]
 pub(crate) use crate::models::registry::{
     MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_SCOPES, MEMORY_WRITE_SCOPE,
@@ -27,6 +51,7 @@ pub enum AuthenticatedPrincipal {
         account: Arc<Account>,
         key_id: String,
         grants: Vec<String>,
+        verifier_binding: KeyVerifierBinding,
     },
     #[cfg(feature = "control-plane")]
     Oidc {
@@ -88,8 +113,19 @@ mod tests {
         AuthenticatedPrincipal::ApiKey {
             account: account(id),
             key_id: "key-1".to_string(),
+            verifier_binding: KeyVerifierBinding::from(&crate::models::registry::KeyedVerifier(
+                [0; 32],
+            )),
             grants: Vec::new(),
         }
+    }
+
+    #[test]
+    fn principal_debug_does_not_expose_the_verifier() {
+        let principal = api_key_principal("acc-1");
+        let debug = format!("{principal:?}");
+        assert!(debug.contains("[REDACTED]"));
+        assert!(!debug.contains("[0, 0, 0, 0"));
     }
 
     #[test]

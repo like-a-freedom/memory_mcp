@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use chrono::{DateTime, Utc};
 use lru::LruCache;
 
-use super::AuthenticatedPrincipal;
 use super::api_keys::ApiKeyCredential;
+use super::{AuthenticatedPrincipal, KeyVerifierBinding};
 use crate::http::principal::cache::PrincipalCache;
 use crate::http::registry::models::{AccountStatus, ApiKey, ApiKeyStatus};
 use crate::http::registry::storage::{AccountStore, ApiKeyStore};
@@ -155,6 +155,7 @@ impl Authenticator {
                 principal = Some(AuthenticatedPrincipal::ApiKey {
                     account: Arc::new(account),
                     key_id: cred.key_id().to_owned(),
+                    verifier_binding: KeyVerifierBinding::from(&key.verifier),
                     grants: key.grants,
                 });
             } else {
@@ -193,6 +194,7 @@ impl Authenticator {
                     principal = Some(AuthenticatedPrincipal::ApiKey {
                         account,
                         key_id: cred.key_id().to_owned(),
+                        verifier_binding: KeyVerifierBinding::from(&k.verifier),
                         grants: k.grants.clone(),
                     });
                     verified = true;
@@ -244,6 +246,7 @@ impl Authenticator {
                 account,
                 key_id,
                 grants,
+                verifier_binding,
             } => {
                 let key = self.api_keys.find_api_key(key_id).await.ok().flatten();
                 let current = self
@@ -253,7 +256,10 @@ impl Authenticator {
                     .ok()
                     .flatten();
                 let key_ok = key.is_some_and(|k| {
-                    k.account_id == account.id && is_key_current(&k, now) && k.grants == *grants
+                    k.account_id == account.id
+                        && is_key_current(&k, now)
+                        && k.grants == *grants
+                        && verifier_binding.matches(&k.verifier)
                 });
                 let account_ok = current.is_some_and(|a| {
                     a.status == AccountStatus::Active && a.tenant_id == account.tenant_id

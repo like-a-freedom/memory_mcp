@@ -623,6 +623,9 @@ mod tests {
                 display_name: None,
             }),
             key_id: "key".into(),
+            verifier_binding: crate::http::principal::KeyVerifierBinding::from(
+                &crate::models::registry::KeyedVerifier([0; 32]),
+            ),
             grants,
         };
         let mut req = axum::http::Request::builder()
