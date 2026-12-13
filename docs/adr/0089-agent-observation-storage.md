@@ -41,12 +41,12 @@ the exact historical view.
 
 ## Open implementation questions
 
-The existing required `t_ref` cannot by itself express unknown observation time. Select and
-prove an encoding, including legacy readers, search ordering and historical queries, before
-using the existing ingestion path for the new tool. Likewise, choose the minimal physical
-mapping and unique constraints only after exercising concurrent create, abort and replay
-against real storage. These are engineering tasks, not permission to silently use a
-transaction timestamp as an observation timestamp or to collapse old unknown values.
+Migration 059 widens `t_ref` to `option<datetime>` without rewriting existing values. A
+real-store test covers a missing time and an upgrade from the prior required type. This is
+only a storage encoding: existing episode parsing, search ordering, extraction and historical
+queries still assume a known time. They must be redesigned and verified before the new
+writer is reachable from an agent or this change is released. Transaction time must not be
+substituted for observation time, and unknown historical values must not be invented.
 
 ## SurrealDB reference
 
@@ -58,3 +58,6 @@ transaction that already changed the indexed table. Migration 058 creates a new,
 mapping table and its unique indexes before any observation writes. The implementation
 must still verify behavior against the pinned engine and actual production storage profile;
 documentation alone does not establish retry or crash behavior for this project.
+The official [field definition reference](https://surrealdb.com/docs/reference/query-language/statements/define/field)
+states that changing a definition does not rewrite records and that widening a field to an
+optional type accepts its prior values. The upgrade fixture verifies this on the pinned engine.

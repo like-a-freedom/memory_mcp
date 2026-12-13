@@ -58,6 +58,34 @@ async fn source_identity_and_revision_are_committed_with_original_source() {
 }
 
 #[tokio::test]
+async fn omitted_observation_time_is_stored_as_unknown() {
+    let db = database().await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store
+        .create_agent_observation(
+            "episode:unknown-time",
+            "src_unknown_time",
+            json!({
+                "episode_id": "episode:unknown-time",
+                "source_type": "observation",
+                "source_id": "unknown-time",
+                "content": "an observation with no declared time",
+                "t_ingested": "2026-01-01T00:00:00Z",
+                "policy_tags": []
+            }),
+        )
+        .await
+        .expect("store observation without inventing its time");
+    let episode = db
+        .select_one("episode:unknown-time", "tenant")
+        .await
+        .expect("query source")
+        .expect("source exists");
+    assert!(episode.get("t_ref").is_none_or(serde_json::Value::is_null));
+    assert_eq!(episode["known_revision"], 1);
+}
+
+#[tokio::test]
 async fn reused_public_identity_rolls_back_second_source_and_revision() {
     let db = database().await;
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
@@ -197,6 +225,23 @@ async fn schema_readiness_refuses_nonunique_public_identity_index() {
     assert!(error.to_string().contains("agent_source_public"));
 }
 
+#[tokio::test]
+async fn schema_readiness_refuses_required_observation_time() {
+    let db = database().await;
+    db.query(
+        "DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install incompatible field definition");
+    let error = db
+        .apply_migrations("tenant")
+        .await
+        .expect_err("required observation time must block readiness");
+    assert!(error.to_string().contains("t_ref"));
+}
+
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
 async fn http_observation_atomically_publishes_one_event_after_source_commit() {
@@ -323,7 +368,7 @@ async fn source_identity_lookup_uses_unique_index() {
 async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
     let db = database().await;
     db.query(
-        "REMOVE TABLE agent_source_identity; DELETE script_migration:⟨058_agent_source_identity_surql⟩",
+        "REMOVE TABLE agent_source_identity; DELETE script_migration:⟨058_agent_source_identity_surql⟩; DELETE script_migration:⟨059_optional_observation_time_surql⟩; DEFINE FIELD OVERWRITE t_ref ON TABLE episode TYPE datetime",
         None, "tenant",
     ).await.expect("construct pre-upgrade schema fixture");
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
@@ -348,6 +393,7 @@ async fn upgrading_existing_store_preserves_legacy_source_and_revision() {
         .expect("read")
         .expect("preserved source");
     assert_eq!(source["content"], "original legacy source");
+    assert_eq!(source["t_ref"], "2026-01-01T00:00:00Z");
     assert_eq!(source["known_revision"], 1);
     let mappings = db
         .query("SELECT * FROM agent_source_identity", None, "tenant")

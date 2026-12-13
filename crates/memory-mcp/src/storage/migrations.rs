@@ -174,6 +174,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "058_agent_source_identity.surql",
             sql: include_str!("../../migrations/058_agent_source_identity.surql"),
         },
+        MigrationScript {
+            file_name: "059_optional_observation_time.surql",
+            sql: include_str!("../../migrations/059_optional_observation_time.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -215,6 +219,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "056_knowledge_revisions.surql"
                 | "057_fact_access_isolation.surql"
                 | "058_agent_source_identity.surql"
+                | "059_optional_observation_time.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -637,7 +642,7 @@ async fn verify_schema_postconditions_inner(
                         "schema readiness failed in namespace `{namespace}`: missing field definition `{field}` on table `{table}`"
                     ))
                 })?;
-            let compatible = if *table == "episode" {
+            let compatible = if *table == "episode" && *field != "t_ref" {
                 optional_field_type_matches(actual, expected_type)
             } else {
                 required_field_type_matches(actual, expected_type)
@@ -744,7 +749,11 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
         "agent_source_identity" => &[("public_id", "string"), ("episode_id", "string")],
-        "episode" => &[("source_group", "string"), ("source_position", "int")],
+        "episode" => &[
+            ("source_group", "string"),
+            ("source_position", "int"),
+            ("t_ref", "option<datetime>"),
+        ],
         "fact_access" => &[
             ("source_episode", "string"),
             ("access_count", "int"),

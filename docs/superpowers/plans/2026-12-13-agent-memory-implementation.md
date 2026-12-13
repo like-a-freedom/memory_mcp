@@ -286,6 +286,9 @@ replay and a pre-upgrade fixture with an unknown revision. This is not yet a com
 restart recovery and production wiring are still open. Migration 058 creates an empty mapping
 for existing stores; the release must not claim historical sources are addressable until their
 mapping and reconciliation are implemented and verified.
+Migration 059 now permits a missing observation time and retains existing timestamps in
+the upgrade fixture. This storage-only step must not be exposed until parsing, extraction,
+current retrieval, temporal filtering and uncertainty reporting handle unknown times.
 
 - [ ] Add M/tests/agent_storage.rs with concurrent creates and legacy unknown revision. Extend the
   target in 05 with an injected abort between source and job, duplicate key and distinct same-text
