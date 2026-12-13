@@ -638,3 +638,33 @@ async fn ready_tenant_upgrades_enrichment_schema_without_losing_legacy_jobs() {
         .expect("read preserved jobs");
     assert_eq!(jobs, serde_json::json!(["first", "second"]));
 }
+
+#[tokio::test]
+async fn ready_tenant_installs_source_dependencies_without_losing_sources() {
+    let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.apply_migrations(namespace)
+        .await
+        .expect("install pre-upgrade schema");
+    let store = memory_mcp::storage::EpisodeStoreClient::new(db.clone(), namespace);
+    store.create_agent_observation("episode:existing", "src_existing", serde_json::json!({"episode_id":"episode:existing", "source_type":"observation", "source_id":"existing", "content":"existing", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await.expect("seed source");
+    db.query("REMOVE TABLE agent_source_dependency; DELETE script_migration:⟨066_agent_source_dependency_surql⟩", None, namespace).await.expect("rewind dependency schema");
+    let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade before admission");
+    drop(runtime);
+    assert!(
+        store
+            .select_agent_observation("src_existing")
+            .await
+            .expect("read source")
+            .is_some()
+    );
+    let indexes = db
+        .query("INFO FOR TABLE agent_source_dependency", None, namespace)
+        .await
+        .expect("read schema")
+        .to_string();
+    assert!(indexes.contains("agent_source_dependency_pair"));
+    assert!(indexes.contains("agent_source_dependency_target"));
+}

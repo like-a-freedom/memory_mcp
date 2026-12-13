@@ -38,6 +38,22 @@ pub enum AgentItemOutcome {
     Rejected(ItemRejection),
 }
 
+/// Source references and caller-specific tags resolved by trusted admission.
+pub struct SourceReferences<'a> {
+    pub source_ids: &'a [String],
+    pub allowed_tags: &'a [String],
+}
+
+/// One admitted item. The request owner and operation must already be authorized.
+pub struct AgentItemInput<'a> {
+    pub request_id: &'a str,
+    pub item_index: usize,
+    pub record_id: &'a str,
+    pub public_id: &'a str,
+    pub content: Value,
+    pub references: SourceReferences<'a>,
+}
+
 #[derive(Clone)]
 pub struct EpisodeStoreClient {
     db: BoundDbClient,
@@ -329,10 +345,27 @@ impl EpisodeStoreClient {
         public_id: &str,
         content: Value,
     ) -> Result<AgentItemOutcome, MemoryError> {
-        self.commit_agent_observation_with_receipt(
-            request_id, item_index, record_id, public_id, content, None,
-        )
+        self.create_agent_item(AgentItemInput {
+            request_id,
+            item_index,
+            record_id,
+            public_id,
+            content,
+            references: SourceReferences {
+                source_ids: &[],
+                allowed_tags: &[],
+            },
+        })
         .await
+    }
+
+    /// Commit an item and its accessible source references in one transaction.
+    pub async fn create_agent_item(
+        &self,
+        input: AgentItemInput<'_>,
+    ) -> Result<AgentItemOutcome, MemoryError> {
+        self.commit_agent_observation_with_receipt(input, None)
+            .await
     }
 
     /// HTTP variant: commit the receipt and outbox event with the source.
@@ -346,26 +379,47 @@ impl EpisodeStoreClient {
         content: Value,
         resource_id: &str,
     ) -> Result<AgentItemOutcome, MemoryError> {
-        self.commit_agent_observation_with_receipt(
+        self.create_agent_item_with_event(
+            AgentItemInput {
+                request_id,
+                item_index,
+                record_id,
+                public_id,
+                content,
+                references: SourceReferences {
+                    source_ids: &[],
+                    allowed_tags: &[],
+                },
+            },
+            resource_id,
+        )
+        .await
+    }
+
+    /// HTTP commit uses the same item and reference checks as stdio.
+    #[cfg(feature = "streamable-http")]
+    pub async fn create_agent_item_with_event(
+        &self,
+        input: AgentItemInput<'_>,
+        resource_id: &str,
+    ) -> Result<AgentItemOutcome, MemoryError> {
+        self.commit_agent_observation_with_receipt(input, Some(resource_id))
+            .await
+    }
+
+    async fn commit_agent_observation_with_receipt(
+        &self,
+        input: AgentItemInput<'_>,
+        resource_id: Option<&str>,
+    ) -> Result<AgentItemOutcome, MemoryError> {
+        let AgentItemInput {
             request_id,
             item_index,
             record_id,
             public_id,
             content,
-            Some(resource_id),
-        )
-        .await
-    }
-
-    async fn commit_agent_observation_with_receipt(
-        &self,
-        request_id: &str,
-        item_index: usize,
-        record_id: &str,
-        public_id: &str,
-        content: Value,
-        resource_id: Option<&str>,
-    ) -> Result<AgentItemOutcome, MemoryError> {
+            references,
+        } = input;
         let index = i64::try_from(item_index)
             .map_err(|_| MemoryError::Validation("item index is too large".into()))?;
         if let Some(outcome) = self
@@ -381,6 +435,13 @@ impl EpisodeStoreClient {
         })?;
         bindings.insert("__agent_request_id".into(), json!(request_id));
         bindings.insert("__agent_item_index".into(), json!(index));
+        let source_refs: std::collections::BTreeSet<&str> =
+            references.source_ids.iter().map(String::as_str).collect();
+        bindings.insert("__agent_source_refs".into(), json!(source_refs));
+        bindings.insert(
+            "__agent_allowed_tags".into(),
+            json!(references.allowed_tags),
+        );
         // The public source id is server-assigned and unique for an episode.  Its
         // restricted alphabet makes this versioned job identity unambiguous.
         bindings.insert(
@@ -404,7 +465,14 @@ impl EpisodeStoreClient {
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
              IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
+             FOR $__ref IN $__agent_source_refs {{ \
+                 LET $__mapping = SELECT VALUE episode_id FROM agent_source_identity WHERE public_id = $__ref LIMIT 1; \
+                 IF array::len($__mapping) != 1 {{ THROW 'referenced source is unavailable'; }}; \
+                 LET $__visible = SELECT VALUE episode_id FROM episode WHERE episode_id = $__mapping[0] AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1; \
+                 IF array::len($__visible) != 1 {{ THROW 'referenced source is unavailable'; }}; \
+             }}; \
              {source_sql}; \
+             FOR $__ref IN $__agent_source_refs {{ CREATE agent_source_dependency SET source_id = $__agent_public_id, target_source_id = $__ref; }}; \
              CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id; \
              CREATE type::record('event_projection_job', $__agent_job_id) SET job_id = $__agent_job_id, episode_id = $__agent_episode_id, processing_version = $__agent_job_version, status = 'awaiting_policy', attempts = 0, max_attempts = $__agent_job_max_attempts, origin_kind = 'unknown', created_at = $__agent_job_created_at"
         );

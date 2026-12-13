@@ -117,8 +117,16 @@ impl ReleaseOwnedTable for KnowledgeTables {
 pub struct MemoryTables;
 
 impl TableOwner for MemoryTables {
-    const OWNED_TABLES: &'static [&'static str] =
-        &["episode", "inbox_revision", "memory_event", "fact_access"];
+    const OWNED_TABLES: &'static [&'static str] = &[
+        "episode",
+        "inbox_revision",
+        "memory_event",
+        "fact_access",
+        "agent_source_identity",
+        "agent_request",
+        "agent_request_item",
+        "agent_source_dependency",
+    ];
 }
 
 impl ReleaseOwnedTable for MemoryTables {

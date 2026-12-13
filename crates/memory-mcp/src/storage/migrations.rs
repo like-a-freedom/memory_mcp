@@ -202,6 +202,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "065_agent_enrichment_job.surql",
             sql: include_str!("../../migrations/065_agent_enrichment_job.surql"),
         },
+        MigrationScript {
+            file_name: "066_agent_source_dependency.surql",
+            sql: include_str!("../../migrations/066_agent_source_dependency.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -250,6 +254,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "063_agent_request_outcomes.surql"
                 | "064_agent_projection_lease.surql"
                 | "065_agent_enrichment_job.surql"
+                | "066_agent_source_dependency.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -468,6 +473,7 @@ pub const EXPECTED_SCHEMA_TABLES: &[&str] = &[
     "agent_source_identity",
     "agent_request",
     "agent_request_item",
+    "agent_source_dependency",
 ];
 
 const EXPECTED_SCHEMA_ANALYZERS: &[&str] = &["memory_fts", "memory_fts_ru"];
@@ -751,6 +757,16 @@ pub(crate) async fn verify_schema_readiness(
 
 fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "agent_source_dependency" => &[
+            (
+                "agent_source_dependency_pair",
+                "fields source_id, target_source_id unique",
+            ),
+            (
+                "agent_source_dependency_target",
+                "fields target_source_id, source_id",
+            ),
+        ],
         "event_projection_job" => &[(
             "event_projection_job_source_version",
             "fields episode_id, processing_version unique",
@@ -799,6 +815,7 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
 
 fn required_context_field_types(table: &str) -> &'static [(&'static str, &'static str)] {
     match table {
+        "agent_source_dependency" => &[("source_id", "string"), ("target_source_id", "string")],
         "event_projection_job" => &[
             ("lease_owner", "option<string>"),
             ("event_id", "option<string>"),
@@ -844,6 +861,7 @@ fn schema_definition_matches(
         || table == "agent_source_identity"
         || table == "agent_request"
         || table == "agent_request_item"
+        || table == "agent_source_dependency"
     {
         // INFO renders the complete column list and appends any non-default
         // index kind before the optional comment.
@@ -1328,6 +1346,7 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
             "payload_digest",
         ],
         "agent_source_identity" => &["public_id", "episode_id"],
+        "agent_source_dependency" => &["source_id", "target_source_id"],
         "fact_access" => &["source_episode", "access_count", "last_accessed"],
         "episode" => &[
             "episode_id",
@@ -1589,6 +1608,10 @@ fn required_schema_indexes(table: &str) -> &'static [&'static str] {
         "agent_request_item" => &["agent_request_item_position"],
         "agent_request" => &["agent_request_identity", "agent_request_key"],
         "agent_source_identity" => &["agent_source_public", "agent_source_episode"],
+        "agent_source_dependency" => &[
+            "agent_source_dependency_pair",
+            "agent_source_dependency_target",
+        ],
         "fact_access" => &["fact_access_source_recent"],
         "episode" => &[
             "episode_source_id",

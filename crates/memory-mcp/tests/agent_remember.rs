@@ -91,6 +91,175 @@ async fn store() -> RequestStoreClient {
 }
 
 #[tokio::test]
+async fn item_commits_an_accessible_source_dependency_with_its_receipt() {
+    use memory_mcp::memory::episode_store::{AgentItemInput, SourceReferences};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    let base = json!({"episode_id":"episode:base", "source_type":"observation", "source_id":"base", "content":"base", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":["team"]});
+    store
+        .create_agent_observation("episode:base", "src_base", base)
+        .await
+        .expect("base source");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &json!({"items":[{"content":"derived"}]}))
+        .await
+        .expect("reserve request");
+    let refs = vec!["src_base".to_owned(), "src_base".to_owned()];
+    let allowed = vec!["team".to_owned()];
+    store.create_agent_item(AgentItemInput { request_id:&request, item_index:0, record_id:"episode:derived", public_id:"src_derived", content:json!({"episode_id":"episode:derived", "source_type":"observation", "source_id":"derived", "content":"derived", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), references:SourceReferences { source_ids:&refs, allowed_tags:&allowed } }).await.expect("commit with dependency");
+    let dependencies = db
+        .query(
+            "SELECT source_id, target_source_id FROM agent_source_dependency",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read dependency");
+    assert_eq!(
+        dependencies,
+        json!([{"source_id":"src_derived", "target_source_id":"src_base"}])
+    );
+}
+
+#[tokio::test]
+async fn missing_and_restricted_source_references_fail_identically_without_partial_writes() {
+    use memory_mcp::memory::episode_store::{AgentItemInput, SourceReferences};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store.create_agent_observation("episode:secret", "src_secret", json!({"episode_id":"episode:secret", "source_type":"observation", "source_id":"secret", "content":"secret", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":["secret"]})).await.expect("restricted source");
+    let requests = RequestStoreClient::new(db.clone(), "tenant");
+    let missing_request = requests
+        .reserve_remember("owner", "missing", &json!({"items":[{"content":"a"}]}))
+        .await
+        .expect("reserve missing");
+    let denied_request = requests
+        .reserve_remember("owner", "denied", &json!({"items":[{"content":"b"}]}))
+        .await
+        .expect("reserve denied");
+    let missing_refs = vec!["src_missing".to_owned()];
+    let denied_refs = vec!["src_secret".to_owned()];
+    let missing = store.create_agent_item(AgentItemInput { request_id:&missing_request, item_index:0, record_id:"episode:missing", public_id:"src_new_missing", content:json!({"episode_id":"episode:missing", "source_type":"observation", "source_id":"missing", "content":"a", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), references:SourceReferences { source_ids:&missing_refs, allowed_tags:&[] } }).await.expect_err("missing reference");
+    let denied = store.create_agent_item(AgentItemInput { request_id:&denied_request, item_index:0, record_id:"episode:denied", public_id:"src_new_denied", content:json!({"episode_id":"episode:denied", "source_type":"observation", "source_id":"denied", "content":"b", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), references:SourceReferences { source_ids:&denied_refs, allowed_tags:&[] } }).await.expect_err("restricted reference");
+    assert_eq!(missing.to_string(), denied.to_string());
+    assert!(
+        db.select_one("episode:missing", "tenant")
+            .await
+            .expect("missing source")
+            .is_none()
+    );
+    assert!(
+        db.select_one("episode:denied", "tenant")
+            .await
+            .expect("denied source")
+            .is_none()
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_source_dependency", None, "tenant")
+            .await
+            .expect("dependencies"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_request_item", None, "tenant")
+            .await
+            .expect("receipts"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM event_projection_job", None, "tenant")
+            .await
+            .expect("jobs"),
+        json!([])
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE revision FROM knowledge_revision",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("revisions"),
+        json!([1])
+    );
+}
+
+#[tokio::test]
+async fn item_cannot_reference_the_source_being_created() {
+    use memory_mcp::memory::episode_store::{AgentItemInput, SourceReferences};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &json!({"items":[{"content":"a"}]}))
+        .await
+        .expect("reserve request");
+    let refs = vec!["src_self".to_owned()];
+    let result = EpisodeStoreClient::new(db.clone(), "tenant").create_agent_item(AgentItemInput { request_id:&request, item_index:0, record_id:"episode:self", public_id:"src_self", content:json!({"episode_id":"episode:self", "source_type":"observation", "source_id":"self", "content":"a", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), references:SourceReferences { source_ids:&refs, allowed_tags:&[] } }).await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:self", "tenant")
+            .await
+            .expect("source lookup")
+            .is_none()
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_request_item", None, "tenant")
+            .await
+            .expect("receipts"),
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn reference_cannot_cross_the_bound_surreal_namespace() {
+    use memory_mcp::memory::episode_store::{AgentItemInput, SourceReferences};
+    let root = surrealdb::Surreal::new::<surrealdb::engine::local::Mem>(())
+        .await
+        .expect("open engine");
+    let a = root.clone();
+    a.use_ns("tenant_a").use_db("memory").await.expect("bind a");
+    let b = root.clone();
+    b.use_ns("tenant_b").use_db("memory").await.expect("bind b");
+    let a = Arc::new(SurrealDbClient::from_prebound_mem(a, "tenant_a", "warn"));
+    let b = Arc::new(SurrealDbClient::from_prebound_mem(b, "tenant_b", "warn"));
+    a.apply_migrations("tenant_a").await.expect("migrate a");
+    b.apply_migrations("tenant_b").await.expect("migrate b");
+    EpisodeStoreClient::new(a, "tenant_a").create_agent_observation("episode:private", "src_private", json!({"episode_id":"episode:private", "source_type":"observation", "source_id":"private", "content":"private", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await.expect("source in a");
+    let request = RequestStoreClient::new(b.clone(), "tenant_b")
+        .reserve_remember("owner", "retry", &json!({"items":[{"content":"b"}]}))
+        .await
+        .expect("reserve in b");
+    let refs = vec!["src_private".to_owned()];
+    let result = EpisodeStoreClient::new(b.clone(), "tenant_b").create_agent_item(AgentItemInput { request_id:&request, item_index:0, record_id:"episode:foreign", public_id:"src_foreign", content:json!({"episode_id":"episode:foreign", "source_type":"observation", "source_id":"foreign", "content":"b", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), references:SourceReferences { source_ids:&refs, allowed_tags:&[] } }).await;
+    assert!(result.is_err());
+    assert!(
+        b.select_one("episode:foreign", "tenant_b")
+            .await
+            .expect("source lookup")
+            .is_none()
+    );
+    assert_eq!(
+        b.query("SELECT * FROM agent_source_dependency", None, "tenant_b")
+            .await
+            .expect("dependencies"),
+        json!([])
+    );
+}
+
+#[tokio::test]
 async fn committed_item_has_one_durable_enrichment_job_even_after_replay() {
     let db = Arc::new(
         SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
@@ -797,6 +966,59 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
         .await
         .expect("read jobs");
     assert_eq!(jobs, json!([1]));
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn http_outbox_failure_rolls_back_source_dependencies() {
+    use memory_mcp::memory::episode_store::{AgentItemInput, SourceReferences};
+    let db = Arc::new(
+        SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
+            .await
+            .expect("open store"),
+    );
+    db.apply_migrations("tenant").await.expect("migrate");
+    db.query(
+        include_str!("../migrations/042_tenant_change_event.surql"),
+        None,
+        "tenant",
+    )
+    .await
+    .expect("install outbox");
+    db.query("DEFINE FIELD OVERWRITE change_kind ON tenant_change_event TYPE string ASSERT $value != 'episode_created'", None, "tenant").await.expect("inject outbox failure");
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    store.create_agent_observation("episode:base", "src_base", json!({"episode_id":"episode:base", "source_type":"observation", "source_id":"base", "content":"base", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await.expect("base source");
+    let request = RequestStoreClient::new(db.clone(), "tenant")
+        .reserve_remember("owner", "retry", &json!({"items":[{"content":"a"}]}))
+        .await
+        .expect("reserve request");
+    let refs = vec!["src_base".to_owned()];
+    let result = store.create_agent_item_with_event(AgentItemInput { request_id:&request, item_index:0, record_id:"episode:new", public_id:"src_new", content:json!({"episode_id":"episode:new", "source_type":"observation", "source_id":"new", "content":"a", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}), references:SourceReferences { source_ids:&refs, allowed_tags:&[] } }, "ui://memory/apps/ingestion_review").await;
+    assert!(result.is_err());
+    assert!(
+        db.select_one("episode:new", "tenant")
+            .await
+            .expect("source lookup")
+            .is_none()
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_source_dependency", None, "tenant")
+            .await
+            .expect("dependencies"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM agent_request_item", None, "tenant")
+            .await
+            .expect("receipts"),
+        json!([])
+    );
+    assert_eq!(
+        db.query("SELECT * FROM tenant_change_event", None, "tenant")
+            .await
+            .expect("outbox"),
+        json!([])
+    );
 }
 
 #[cfg(feature = "streamable-http")]

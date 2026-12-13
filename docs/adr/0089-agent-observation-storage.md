@@ -91,6 +91,18 @@ documents [optional fields and unique indexes](https://surrealdb.com/docs/refere
 and [transaction rollback and concurrent conflicts](https://surrealdb.com/docs/reference/query-language/statements/begin);
 the fixtures validate behavior on the project's pinned engine, not on production data.
 
+Migration 066 adds source-to-source dependencies with unique forward and reverse lookup indexes.
+The internal item transaction resolves each reference inside the bound namespace and applies an
+explicitly supplied trusted tag set before creating any source. Missing and tag-restricted
+references receive the same refusal; repeated references produce one edge. The dependency,
+source, revision, receipt, enrichment job and HTTP event commit or roll back together. The
+checks do not establish claim-reference identities, operation grants, withdrawal, reauthorization
+or isolation from concurrent policy changes. In particular, SurrealDB transactions use
+[snapshot isolation](https://surrealdb.com/docs/reference/query-language/statements/begin): a
+read alone does not fence another transaction changing the referenced source's policy. Those
+guarantees remain required before exposing this path. No inference of trust or independence
+follows from an edge. Existing sources have no new edges inferred by the migration.
+
 Migration 060 adds a native full-text index over episode content using the existing multilingual
 analyzer. The internal search use case takes a trusted tag policy, filters inaccessible and
 unmapped sources before limiting results, resolves public identities through the existing

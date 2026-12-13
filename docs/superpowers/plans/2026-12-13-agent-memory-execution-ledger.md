@@ -4,6 +4,15 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
+Checklist progress on 2026-12-13: 4 of 61 plan checkboxes complete; 57 of 61 remain open
+(93.4%). This counts checklist items, not effort or elapsed time. The denominator includes
+deferred evaluation work; partially completed items remain open. Update this count whenever a
+plan checkbox changes, and record the evidence before checking one off.
+
+Ordering correction: stage 05 work started while stage 04 still had open acceptance criteria.
+Finish and verify the current source-reference slice, then resume stage 04 before beginning
+further stage 05 work. Completed slices do not by themselves close either stage.
+
 | Stage | Status | Evidence and remaining work |
 | --- | --- | --- |
 | 00 | Complete as recorded in plan | Incumbent documentation and catalog disposition are recorded there. |
@@ -17,6 +26,15 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, stage 05, checklist item 2 of 4: migration 066 adds source dependencies with
+  forward and reverse indexes. In an isolated store, an authorized source reference is committed
+  with its item; duplicate references collapse, while missing, inaccessible, self and foreign
+  namespace references leave no new source or receipt. HTTP outbox failure rolls the dependency
+  back; a ready-tenant fixture upgrades the schema without losing its pre-existing source.
+  This is only the source-reference slice: claim identities and references, durable grants,
+  withdrawal and race-safe authorization, batch orchestration and transport are still open.
+  A reference check inside a snapshot is not a fence against concurrent policy changes.
 
 - 2026-12-13, stage 05: migration 065 widens the existing lifecycle queue for source-specific
   versioned enrichment. The internal item commit writes the source, identity, revision, receipt
