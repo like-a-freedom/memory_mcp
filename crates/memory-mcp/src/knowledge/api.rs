@@ -326,6 +326,7 @@ pub(crate) async fn temporal_relations_from_store(
                 &frontier,
                 &cutoff,
                 known_revision,
+                query.policy_tags.as_deref(),
                 TEMPORAL_RELATION_MAX_BATCH_ROWS,
             )
             .await?;
@@ -359,6 +360,7 @@ pub(crate) async fn temporal_relations_from_store(
                 &frontier_claim_ids,
                 &cutoff,
                 known_revision,
+                query.policy_tags.as_deref(),
                 TEMPORAL_RELATION_MAX_BATCH_ROWS,
             )
             .await?;
@@ -392,6 +394,7 @@ pub(crate) async fn temporal_relations_from_store(
                 &relation_claim_ids,
                 &cutoff,
                 known_revision,
+                query.policy_tags.as_deref(),
                 TEMPORAL_RELATION_MAX_BATCH_ROWS,
             )
             .await?;
@@ -429,6 +432,7 @@ pub(crate) async fn temporal_relations_from_store(
                     &candidate_fact_ids,
                     &cutoff,
                     known_revision,
+                    query.policy_tags.as_deref(),
                     fact_fetch_limit,
                 )
                 .await?;

@@ -58,6 +58,18 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
     ))
 }
 
+// Filter both endpoints before relation and counterpart limits. A denied
+// successor must not leave a one-sided relation on its visible predecessor.
+const READABLE_TAGS: &str = "($allowed_tags IS NULL OR policy_tags IS NONE
+    OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)";
+static READABLE_CLAIM: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!("($allowed_tags IS NULL OR ({READABLE_TAGS}
+        AND array::len((SELECT VALUE fact_id FROM fact WHERE fact_id = $parent.source_fact_id
+            AND {READABLE_TAGS} LIMIT 1)) = 1
+        AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.source_episode_id
+            AND !{READABLE_TAGS} LIMIT 1)) = 0))")
+});
+
 // A known ambiguity must not become an unbounded interval. Preserve
 // the open endpoints of legacy claims without that explicit marker.
 const CLAIM_VALID_AT: &str = "validity_source != 'unknown'
@@ -365,6 +377,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         fact_ids: &[FactId],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError>;
 
@@ -373,6 +386,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         claim_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError>;
 
@@ -381,6 +395,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         claim_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<ClaimRelation>, MemoryError>;
 
@@ -389,6 +404,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         fact_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<TemporalCounterpartFact>, MemoryError>;
 }
@@ -696,6 +712,7 @@ impl SurrealClaimStore {
         fact_ids: &[FactId],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError> {
         if fact_ids.is_empty() || limit == 0 {
@@ -713,10 +730,11 @@ impl SurrealClaimStore {
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
         let support = ACTIVE_SUPPORT.as_str();
+        let readable_claim = READABLE_CLAIM.as_str();
         let sql = format!(
             "SELECT * FROM claim WHERE source_fact_id IN $fact_ids \
              AND {support} AND ({transaction_visibility}) \
-             AND {CLAIM_VALID_AT} \
+             AND {CLAIM_VALID_AT} AND {readable_claim} \
              ORDER BY source_fact_id ASC, claim_id ASC LIMIT $limit"
         );
         let result = self
@@ -727,6 +745,7 @@ impl SurrealClaimStore {
                     "fact_ids": ids,
                     "cutoff": cutoff,
                     "known_revision": known_revision,
+                    "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
             )
@@ -745,6 +764,7 @@ impl SurrealClaimStore {
         claim_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError> {
         if claim_ids.is_empty() || limit == 0 {
@@ -761,10 +781,11 @@ impl SurrealClaimStore {
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
         let support = ACTIVE_SUPPORT.as_str();
+        let readable_claim = READABLE_CLAIM.as_str();
         let sql = format!(
             "SELECT * FROM claim WHERE claim_id IN $claim_ids \
              AND {support} AND ({transaction_visibility}) \
-             AND {CLAIM_VALID_AT} \
+             AND {CLAIM_VALID_AT} AND {readable_claim} \
              ORDER BY claim_id ASC LIMIT $limit"
         );
         let result = self
@@ -775,6 +796,7 @@ impl SurrealClaimStore {
                     "claim_ids": claim_ids,
                     "cutoff": cutoff,
                     "known_revision": known_revision,
+                    "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
             )
@@ -793,6 +815,7 @@ impl SurrealClaimStore {
         claim_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<ClaimRelation>, MemoryError> {
         if claim_ids.is_empty() || limit == 0 {
@@ -809,18 +832,20 @@ impl SurrealClaimStore {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
              AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL OR t_invalid_ingested > type::datetime($cutoff))".to_string()
         };
-        let endpoints = eligible_relation(if known_revision.is_some() {
+        let active = if known_revision.is_some() {
             "corrected_by IS NONE OR closed_revision > $known_revision"
         } else {
             "corrected_by IS NONE OR t_invalid_ingested > type::datetime($cutoff)"
-        });
+        };
+        let readable_claim = READABLE_CLAIM.as_str();
+        let endpoints = eligible_relation(&format!("({active}) AND {readable_claim}"));
         // A scheduled successor may already be known. Exclude its relation before
         // LIMIT until the change takes effect. An absent counterpart alone is
         // insufficient evidence of a future change (it might be restricted).
         let sql = format!(
             "SELECT * FROM claim_relation \
              WHERE (left_claim_id IN $claim_ids OR right_claim_id IN $claim_ids) \
-             AND ({transaction_visibility}) AND {endpoints} \
+             AND ({transaction_visibility}) AND {READABLE_TAGS} AND {endpoints} \
              AND (outcome != 'supersession' OR successor_claim_id IS NONE \
                   OR array::len((SELECT VALUE claim_id FROM type::record('claim', string::slice($parent.successor_claim_id, 6)) \
                        WHERE claim_id = $parent.successor_claim_id AND valid_from > type::datetime($cutoff))) = 0) \
@@ -834,6 +859,7 @@ impl SurrealClaimStore {
                     "claim_ids": claim_ids,
                     "cutoff": cutoff,
                     "known_revision": known_revision,
+                    "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
             )
@@ -852,22 +878,24 @@ impl SurrealClaimStore {
         fact_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<TemporalCounterpartFact>, MemoryError> {
         if fact_ids.is_empty() || limit == 0 {
             return Ok(vec![]);
         }
         let sql = if known_revision.is_some() {
-            "SELECT fact_id, policy_tags FROM fact WHERE fact_id IN $fact_ids \
+            format!(
+                "SELECT fact_id, policy_tags FROM fact WHERE fact_id IN $fact_ids AND {READABLE_TAGS} \
              AND known_revision IS NOT NONE AND known_revision <= $known_revision \
              AND (closed_revision IS NONE OR closed_revision > $known_revision OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)) \
              AND t_valid <= type::datetime($cutoff) \
              ORDER BY fact_id ASC LIMIT $limit"
-                .to_string()
+            )
         } else {
             let visibility = crate::shared::temporal::visibility_clause("$cutoff");
             format!(
-                "SELECT fact_id, policy_tags FROM fact WHERE fact_id IN $fact_ids AND {visibility} ORDER BY fact_id ASC LIMIT $limit"
+                "SELECT fact_id, policy_tags FROM fact WHERE fact_id IN $fact_ids AND {READABLE_TAGS} AND {visibility} ORDER BY fact_id ASC LIMIT $limit"
             )
         };
         let result = self
@@ -878,6 +906,7 @@ impl SurrealClaimStore {
                     "fact_ids": fact_ids,
                     "cutoff": cutoff,
                     "known_revision": known_revision,
+                    "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
             )
@@ -900,9 +929,10 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         fact_ids: &[FactId],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError> {
-        self.select_temporal_claims_by_facts(fact_ids, cutoff, known_revision, limit)
+        self.select_temporal_claims_by_facts(fact_ids, cutoff, known_revision, allowed_tags, limit)
             .await
     }
 
@@ -911,9 +941,10 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         claim_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError> {
-        self.select_temporal_claims_by_ids(claim_ids, cutoff, known_revision, limit)
+        self.select_temporal_claims_by_ids(claim_ids, cutoff, known_revision, allowed_tags, limit)
             .await
     }
 
@@ -922,10 +953,17 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         claim_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<ClaimRelation>, MemoryError> {
-        self.select_temporal_relations_by_claim_ids(claim_ids, cutoff, known_revision, limit)
-            .await
+        self.select_temporal_relations_by_claim_ids(
+            claim_ids,
+            cutoff,
+            known_revision,
+            allowed_tags,
+            limit,
+        )
+        .await
     }
 
     async fn facts_by_ids_at(
@@ -933,9 +971,10 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         fact_ids: &[String],
         cutoff: &str,
         known_revision: Option<i64>,
+        allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<TemporalCounterpartFact>, MemoryError> {
-        self.select_temporal_facts_by_ids(fact_ids, cutoff, known_revision, limit)
+        self.select_temporal_facts_by_ids(fact_ids, cutoff, known_revision, allowed_tags, limit)
             .await
     }
 }
@@ -1992,7 +2031,7 @@ mod tests {
         ids.sort();
         assert_eq!(ids, ["claim:location", "claim:witness"]);
         let past = store
-            .claims_by_facts_at(&facts, "2030-01-01T00:00:00Z", Some(1), 10)
+            .claims_by_facts_at(&facts, "2030-01-01T00:00:00Z", Some(1), None, 10)
             .await
             .expect("snapshot");
         assert!(
@@ -2799,7 +2838,13 @@ mod tests {
         store.db.query("CREATE agent_source_identity SET public_id='src_hidden',episode_id='episode:hidden',withdrawal_revision=1",None).await.expect("withdraw");
         let facts = [FactId::from("fact:base")];
         let historical = store
-            .relations_by_claim_ids_at(&["claim:base".into()], "2030-01-01T00:00:00Z", None, 1)
+            .relations_by_claim_ids_at(
+                &["claim:base".into()],
+                "2030-01-01T00:00:00Z",
+                None,
+                None,
+                1,
+            )
             .await
             .expect("snapshot");
         assert_eq!(historical.len(), 1);
@@ -3008,7 +3053,7 @@ mod tests {
         assert_eq!(read().await.expect("before").len(), 1);
         let cutoff = normalize_dt(chrono::DateTime::UNIX_EPOCH);
         let ids = ["claim:budget".into()];
-        let snapshot = || store.claims_by_ids_at(&ids, &cutoff, Some(1), 1);
+        let snapshot = || store.claims_by_ids_at(&ids, &cutoff, Some(1), None, 1);
         assert_eq!(snapshot().await.expect("prior").len(), 1);
         store.db.query("UPDATE agent_source_identity SET withdrawal_revision=2,withdrawal_reason='retired' WHERE public_id='src_origin'",None).await.expect("withdraw");
         assert!(read().await.expect("current").is_empty());
@@ -3045,12 +3090,12 @@ mod tests {
         let facts = [FactId::from("fact:report")];
         let cutoff = normalize_dt(when);
         let before = store
-            .claims_by_facts_at(&facts, &cutoff, Some(2), 10)
+            .claims_by_facts_at(&facts, &cutoff, Some(2), None, 10)
             .await
             .expect("preceding snapshot");
         assert_eq!(before.len(), 2);
         let after = store
-            .claims_by_facts_at(&facts, &cutoff, Some(3), 10)
+            .claims_by_facts_at(&facts, &cutoff, Some(3), None, 10)
             .await
             .expect("corrected snapshot");
         assert_eq!(
@@ -3061,7 +3106,7 @@ mod tests {
             ["claim:location"]
         );
         let addressed = store
-            .claims_by_ids_at(&["claim:budget".into()], &cutoff, Some(3), 1)
+            .claims_by_ids_at(&["claim:budget".into()], &cutoff, Some(3), None, 1)
             .await
             .expect("addressed lookup");
         assert!(addressed.is_empty());
@@ -3254,42 +3299,12 @@ mod tests {
         .await
         .expect("policy-filtered relation query succeeds");
 
-        assert!(
-            result
-                .counterpart_facts
-                .iter()
-                .all(|fact| fact.fact_id != FactId::from("fact:private-new"))
-        );
-        assert!(
-            result
-                .counterpart_facts
-                .iter()
-                .all(|fact| !fact.policy_tags.iter().any(|tag| tag == "private")),
-            "policy-denied tags must not enter the traversable counterpart set"
-        );
-        assert!(
-            result
-                .unresolved_fact_ids
-                .contains(&FactId::from("fact:private-new"))
-        );
-        assert!(
-            result
-                .unresolved_fact_ids
-                .contains(&FactId::from("fact:private-fact"))
-        );
-        assert_eq!(result.relations.len(), 2);
-        assert!(
-            result
-                .relations
-                .iter()
-                .all(|relation| relation.successor_fact_id.is_none())
-        );
-        assert!(
-            result
-                .relations
-                .iter()
-                .all(|relation| relation.participants.len() == 1)
-        );
+        // A private successor cannot reveal its existence through a
+        // one-sided supersession, an unresolved ID or a truncation flag.
+        assert!(result.counterpart_facts.is_empty());
+        assert!(result.relations.is_empty());
+        assert!(result.unresolved_fact_ids.is_empty());
+        assert!(!result.truncated);
     }
 
     #[tokio::test]

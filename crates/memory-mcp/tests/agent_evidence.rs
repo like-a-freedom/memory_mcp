@@ -65,6 +65,8 @@ async fn explicit_empty_grants_exclude_private_counterevidence() {
             .iter()
             .any(|i| i.evidence_status == Some(SnapshotEvidenceStatus::Conflicting))
     );
+    let granted = audit(&memory, Some(vec!["private".into()])).await;
+    assert_eq!(granted, unrestricted);
     let public = audit(&memory, Some(vec!["public".into()])).await;
     assert_eq!(public.items.len(), 1);
     assert_eq!(
