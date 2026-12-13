@@ -33,6 +33,8 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-14, 15.1–2 partial. dedicated_remote_inventory_blocks_future_tenant_schema reproduced a suspended tenant with version 999 passing inspection. The same test now rejects it on a fresh WebSocket SurrealDB 4.1.0 via the existing replica range. Focused HTTP Clippy passed.
+
 - 2026-12-14, 15.2 partial. A second conversion of the converted split pair changed the tenant digest while the registry stayed stable. Skip maintenance on complete catalogs with provenance, still require startup preflight and schema readiness. Repeated split_http_conversion_reopens_the_matched_registry_and_tenant_pair now matches the complete report. Focused HTTP Clippy passed.
 
 - 2026-12-14, 15.3–4 partial. split_http_conversion_reopens_the_matched_registry_and_tenant_pair failed on the shared-only implementation, then passed with separate locked sources and paired fingerprints. Nested output refused before creation, original report unchanged, converted pair reopened and inspected. Focused HTTP Clippy passed.

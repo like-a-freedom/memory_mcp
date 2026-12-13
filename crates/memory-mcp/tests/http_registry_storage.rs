@@ -977,3 +977,24 @@ async fn split_http_conversion_reopens_the_matched_registry_and_tenant_pair() {
             .unwrap()
     );
 }
+
+#[tokio::test]
+#[ignore = "requires a fresh dedicated loopback SurrealDB server"]
+async fn dedicated_remote_inventory_blocks_future_tenant_schema() {
+    use memory_mcp::storage::DbClient;
+    let (url, engine) = fresh_remote_target().await;
+    let config = offline_http_target(url, false).await;
+    let control = engine.bind_namespace("control", "control").await.unwrap();
+    control
+        .query(
+            "UPDATE ONLY tenant:ten_private SET schema_version=999;",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    let error = HttpProductionComposition::inspect_agent_storage(&config)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("unsupported tenant schema"));
+}

@@ -357,6 +357,9 @@ pub(crate) async fn inspect_bindings(
                     ));
                 }
             }
+            if !super::leases::migration::REPLICA_SCHEMA_RANGE.contains(&tenant.schema_version) {
+                return Err(MemoryError::Unavailable("unsupported tenant schema".into()));
+            }
             if !actual.remove(ns) {
                 return Err(MemoryError::Unavailable("tenant namespace mismatch".into()));
             }

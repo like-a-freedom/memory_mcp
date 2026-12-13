@@ -198,7 +198,8 @@ registry and individual binding fingerprints before changing schemas.
 
 The command does not start listeners, migrate schemas or acquire tenant
 leases. It checks catalog membership before selecting each database.
-Ready and suspended tenants must each own one namespace and one database.
+Ready and suspended tenants must each own one namespace and one database
+and have a registry schema version in the binary’s supported replica range.
 Purged tenants must be absent. Unresolved lifecycle states, duplicate or
 unregistered bindings and unfinished ledgers block the drill. The empty
 SurrealDB default main/main and configured startup probe are allowed only
