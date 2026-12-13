@@ -16,7 +16,7 @@ use chrono::{DateTime, Utc};
 
 use crate::error::MemoryError;
 pub use crate::memory::capabilities::remember::{
-    BatchWriter, RememberAuthority, RememberBatch, RememberItem, remember_batch,
+    BatchWriter, IdentityAssertion, RememberAuthority, RememberBatch, RememberItem, remember_batch,
 };
 use crate::memory::lifecycle_workers::LifecycleHandles;
 use crate::models::{
@@ -71,8 +71,17 @@ pub trait ObservationReader: Send + Sync {
     ) -> Result<Option<ObservationProcessing>, MemoryError>;
 }
 
+/// The source of a name assertion is distinct from the source of an attribute.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct IdentityEvidence {
+    pub source_id: String,
+    pub name: String,
+    pub aliases: Vec<String>,
+}
+
 /// A storage candidate is still subject to the current source-visibility policy.
 pub struct ObservationCandidate {
+    pub bindings: Vec<IdentityEvidence>,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub episode: crate::models::Episode,
@@ -80,6 +89,12 @@ pub struct ObservationCandidate {
 
 #[async_trait::async_trait]
 pub trait ObservationSearch: Send + Sync {
+    async fn lookup_identities(
+        &self,
+        keys: &[&str],
+        allowed_tags: &[String],
+    ) -> Result<Vec<IdentityEvidence>, MemoryError>;
+
     async fn search_observations(
         &self,
         query: &str,
@@ -140,6 +155,7 @@ pub enum ObservationProcessing {
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecalledObservation {
+    pub bindings: Vec<IdentityEvidence>,
     pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub content: String,
@@ -151,11 +167,13 @@ impl RecalledObservation {
     fn from_candidate(candidate: ObservationCandidate) -> Self {
         let ObservationCandidate {
             source_id,
+            bindings,
             episode,
             processing,
         } = candidate;
         Self {
             source_id,
+            bindings,
             processing,
             content: episode.content,
             observed_at: episode.t_ref,
@@ -733,6 +751,7 @@ mod addressed_observation_tests {
             Ok(self.0.clone().map(|episode| ObservationCandidate {
                 episode,
                 source_id: id.to_owned(),
+                bindings: vec![],
                 processing: None,
             }))
         }
@@ -767,6 +786,13 @@ mod addressed_observation_tests {
         struct Search;
         #[async_trait::async_trait]
         impl ObservationSearch for Search {
+            async fn lookup_identities(
+                &self,
+                _: &[&str],
+                _: &[String],
+            ) -> Result<Vec<IdentityEvidence>, MemoryError> {
+                Ok(vec![])
+            }
             async fn search_observations(
                 &self,
                 _: &str,
@@ -774,6 +800,7 @@ mod addressed_observation_tests {
                 _: usize,
             ) -> Result<Vec<ObservationCandidate>, MemoryError> {
                 Ok(vec![ObservationCandidate {
+                    bindings: vec![],
                     processing: None,
                     source_id: "src_private".into(),
                     episode: source(),
@@ -796,6 +823,13 @@ mod addressed_observation_tests {
         struct Search;
         #[async_trait::async_trait]
         impl ObservationSearch for Search {
+            async fn lookup_identities(
+                &self,
+                _: &[&str],
+                _: &[String],
+            ) -> Result<Vec<IdentityEvidence>, MemoryError> {
+                Ok(vec![])
+            }
             async fn search_observations(
                 &self,
                 _: &str,

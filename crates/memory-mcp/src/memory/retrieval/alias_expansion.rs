@@ -6,6 +6,55 @@ use serde_json::Value;
 
 use super::query_mode::query_phrase_candidates;
 
+/// Resolve an exact leading name. Never use fuzzy entity merges to transfer
+/// an attribute between observations.
+pub(super) async fn observation_subject(
+    search: &(impl crate::memory::api::ObservationSearch + ?Sized),
+    tags: &[String],
+    query: &str,
+) -> Result<Option<(String, Vec<crate::memory::api::IdentityEvidence>)>, crate::MemoryError> {
+    use crate::knowledge::entity_resolution::normalize_entity_name;
+    let normalized = normalize_entity_name(&normalized_subject(query));
+    if normalized.is_empty() {
+        return Ok(None);
+    }
+    let keys = normalized
+        .match_indices(' ')
+        .map(|(i, _)| &normalized[..i])
+        .chain(std::iter::once(normalized.as_str()))
+        .collect::<Vec<_>>();
+    let mut bindings = search.lookup_identities(&keys, tags).await?;
+    if bindings.is_empty() {
+        return Ok(None);
+    }
+    let matches = |binding: &crate::memory::api::IdentityEvidence, key: &str| {
+        std::iter::once(&binding.name)
+            .chain(&binding.aliases)
+            .any(|value| normalize_entity_name(value) == key)
+    };
+    let Some(key) = keys
+        .into_iter()
+        .rev()
+        .find(|key| bindings.iter().any(|b| matches(b, key)))
+    else {
+        return Err(crate::MemoryError::Storage(
+            "inconsistent identity lookup".into(),
+        ));
+    };
+    bindings.retain(|b| matches(b, key));
+    let name = normalize_entity_name(&bindings[0].name);
+    if bindings
+        .iter()
+        .any(|b| normalize_entity_name(&b.name) != name)
+    {
+        return Ok(None);
+    }
+    Ok(Some((
+        format!("{name}{}", &normalized[key.len()..]),
+        bindings,
+    )))
+}
+
 pub(super) fn normalized_subject(query: &str) -> String {
     let query_surface = super::query_mode::evidence_query_surface(query);
     let query = query_surface.as_ref();

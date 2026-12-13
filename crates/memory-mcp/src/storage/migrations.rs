@@ -214,6 +214,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "068_agent_observation_annotations.surql",
             sql: include_str!("../../migrations/068_agent_observation_annotations.surql"),
         },
+        MigrationScript {
+            file_name: "069_agent_identity_bindings.surql",
+            sql: include_str!("../../migrations/069_agent_identity_bindings.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -265,6 +269,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "066_agent_source_dependency.surql"
                 | "067_agent_assertion_identity.surql"
                 | "068_agent_observation_annotations.surql"
+                | "069_agent_identity_bindings.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -814,6 +819,7 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
             "fields source_episode, last_accessed",
         )],
         "episode" => &[
+            ("episode_identity_lookup", "fields identity_keys.*"),
             ("episode_episode_id", "fields episode_id"),
             ("episode_t_ref", "fields t_ref"),
             (
@@ -869,6 +875,9 @@ fn required_context_field_types(table: &str) -> &'static [(&'static str, &'stati
             ("declared_origin", "string"),
             ("external_source_ref", "string"),
             ("valid_from_hint", "datetime"),
+            ("identity_name", "string"),
+            ("identity_aliases", "array<string>"),
+            ("identity_keys", "array<string>"),
             ("t_ref", "option<datetime>"),
         ],
         "fact_access" => &[

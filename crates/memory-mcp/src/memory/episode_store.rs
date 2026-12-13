@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use super::api::{ObservationCandidate, ObservationProcessing};
+use super::api::{IdentityEvidence, ObservationCandidate, ObservationProcessing};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
@@ -164,6 +164,7 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
         Ok(Some(ObservationCandidate {
             episode,
             source_id: public_id.to_owned(),
+            bindings: vec![],
             processing: None,
         }))
     }
@@ -181,6 +182,21 @@ impl crate::memory::api::ObservationReader for EpisodeStoreClient {
 
 #[async_trait::async_trait]
 impl crate::memory::api::ObservationSearch for EpisodeStoreClient {
+    async fn lookup_identities(
+        &self,
+        keys: &[&str],
+        allowed_tags: &[String],
+    ) -> Result<Vec<IdentityEvidence>, MemoryError> {
+        let rows = self.db.query(
+            "SELECT identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_id
+             FROM episode WHERE identity_keys CONTAINSANY $keys
+             AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
+             ORDER BY source_id",
+            Some(json!({"keys": keys, "allowed_tags":allowed_tags}))).await?;
+        serde_json::from_value(rows)
+            .map_err(|_| MemoryError::Storage("invalid identity evidence".into()))
+    }
+
     async fn search_observations(
         &self,
         query: &str,
@@ -327,6 +343,7 @@ impl EpisodeStoreClient {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
             results.push(ObservationCandidate {
+                bindings: vec![],
                 processing: None,
                 source_id: public_id.to_owned(),
                 episode,
@@ -476,6 +493,9 @@ impl EpisodeStoreClient {
                     | "declared_origin"
                     | "external_source_ref"
                     | "valid_from_hint"
+                    | "identity_name"
+                    | "identity_aliases"
+                    | "identity_keys"
             )
         }) {
             return Err(MemoryError::Validation(

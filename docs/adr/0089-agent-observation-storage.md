@@ -236,6 +236,26 @@ transaction. See [ADR-0088](0088-agent-reasoning-and-evidence-boundaries.md)
 for support assessment and the [SurrealDB field reference](https://surrealdb.com/docs/reference/query-language/statements/define/field)
 for optional types. No historical text or time is rewritten.
 
+## Source identity assertions
+
+Migration 069 keeps optional original names, aliases and normalized lookup keys
+on the episode. This gives the assertion the same commit, source identity and
+visibility as its evidence. Existing episodes gain no invented assertions.
+Use Knowledge's NFKC, case and whitespace normalization and keep the supplied
+spellings for citation. The [Observer 47 regression](../evals/ALIAS_BINDING_FOLLOWUP_2026-12-09.md#alias-and-attribute-retrieval-through-the-public-cli)
+demonstrates why a successful fact extraction must not be a prerequisite.
+An exact binding can support a subject lookup without proving the requested
+attribute. The attribute still requires a matching observation.
+
+The Memory episode store owns the lookup because it selects source rows under
+their tag policy. Knowledge's global entity store remains separate from these
+attributed observations. A fuzzy merge would lose the basis needed for
+selective withdrawal. This refines the file allocation in plan 06.2.
+The [SurrealDB 4.x array index](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
+on `identity_keys.*` supports a single `CONTAINSANY` lookup. The integration
+fixture checks its plan. Rehearse index creation and rollback against the
+offline copy in 15 before any cutover.
+
 ## SurrealDB reference
 
 The workspace pins SurrealDB 4.1.0. The official documentation describes

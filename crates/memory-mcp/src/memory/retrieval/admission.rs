@@ -550,7 +550,7 @@ pub(super) fn episode_subject_evidence(
     clauses.join(". ")
 }
 
-fn candidate_matches_entity_names(names: &[&str], content: &str, linked: bool) -> bool {
+pub(super) fn candidate_matches_entity_names(names: &[&str], content: &str, linked: bool) -> bool {
     let fields = crate::knowledge::claims_policy::structural::explicit_schema_fields(content);
     if let Some(declared) = fields.get("subject") {
         let declared = crate::knowledge::entity_resolution::normalize_entity_name(declared);

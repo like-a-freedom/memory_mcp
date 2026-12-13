@@ -28,14 +28,26 @@ pub(in crate::memory) async fn select_visible_observations(
     query: &str,
     limit: usize,
 ) -> Result<Vec<ObservationCandidate>, MemoryError> {
-    let candidates = search
-        .search_observations(query, visibility.allowed_tags(), limit)
-        .await?;
+    let tags = visibility.allowed_tags();
+    let subject = super::alias_expansion::observation_subject(search, tags, query).await?;
+    let effective = subject.as_ref().map_or(query, |(q, _)| q.as_str());
+    let candidates = search.search_observations(effective, tags, limit).await?;
     let mut results = Vec::with_capacity(candidates.len());
-    for candidate in candidates {
-        if visibility.may_read(&candidate.episode).await? {
-            results.push(candidate);
+    for mut candidate in candidates {
+        if !visibility.may_read(&candidate.episode).await? {
+            continue;
         }
+        if let Some((_, bindings)) = &subject {
+            if !super::admission::candidate_matches_entity_names(
+                &[&bindings[0].name],
+                &candidate.episode.content,
+                false,
+            ) {
+                continue;
+            }
+            candidate.bindings.clone_from(bindings);
+        }
+        results.push(candidate);
     }
     Ok(results)
 }

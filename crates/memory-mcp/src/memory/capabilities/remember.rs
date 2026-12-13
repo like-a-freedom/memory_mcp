@@ -2,9 +2,13 @@
 use crate::error::MemoryError;
 use crate::memory::episode_store::{AgentItemOutcome, ItemRejection};
 
+pub use crate::knowledge::entity_resolution::IdentityAssertion;
+
 #[derive(Debug, serde::Serialize)]
 pub struct RememberItem {
     pub content: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identity: Option<IdentityAssertion>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub based_on: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -21,6 +25,7 @@ pub struct RememberItem {
 
 pub(crate) struct ValidatedObservation<'a> {
     pub item: &'a RememberItem,
+    pub identity_keys: Option<Vec<String>>,
     pub valid_from: Option<chrono::DateTime<chrono::Utc>>,
     pub observed_at: Option<chrono::DateTime<chrono::Utc>>,
     pub references: &'a [String],
@@ -86,6 +91,11 @@ impl RememberItem {
         }
         Ok(ValidatedObservation {
             item: self,
+            identity_keys: self.identity.as_ref().map(|assertion| assertion.lookup_keys().ok_or_else(||ItemRejection{
+                code:"invalid_identity".into(),
+                field:Some("identity".into()),
+                message:"Supply a name and at least one distinct nonblank alias without credentials.".into(),
+            })).transpose()?,
             valid_from,
             observed_at,
             references,
@@ -114,6 +124,7 @@ impl From<&str> for RememberItem {
         Self {
             content: content.to_owned(),
             based_on: None,
+            identity: None,
             observed_at: None,
             interpretation: None,
             origin: None,

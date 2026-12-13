@@ -19,12 +19,26 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 03 | Partial | Single-observation admission now reaches the atomic episode writer through the ingestion service; an isolated store confirms addressed read and distinct equal observations. Batch, retry and transport integration remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
-| 06–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
+| 06 | Partial | Exact source bindings, authorized lookup, normalized spellings and citations. Ambiguity and cross-project cases remain open. |
+| 07–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 06.1–2 partial. The zero-fact Observer 47 lookup initially
+  missed Mara's observation and duplicate normalized aliases were accepted.
+  Migration 069 indexes original-source assertions. Knowledge owns name
+  normalization. Memory owns the tag-filtered episode query in place of a
+  global entity lookup (see [ADR-0089](../../adr/0089-agent-observation-storage.md#source-identity-assertions)).
+  Three cases passed in `--test agent_identity -- alias_ identity_lookup_uses`
+  including EXPLAIN for the array-element index. Four more passed in
+  `--test agent_identity --test http_ready_schema_upgrade -- identity_lowercase identity_restricted identity_upgrade`.
+  These cover case folding, wrong-person exclusion, denial of a restricted
+  binding and full record equality after an isolated HTTP upgrade. Exact
+  leading subject resolution is partial. Project context, ambiguity,
+  withdrawn bindings (07) and live tenant isolation (12) remain open.
 
 - 2026-12-13, 05.1 and 05.4 complete for local storage and processing.
   Both new worker tests initially failed because the worker never loaded the

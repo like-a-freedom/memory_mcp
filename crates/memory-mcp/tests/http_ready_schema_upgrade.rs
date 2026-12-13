@@ -761,3 +761,34 @@ async fn ready_tenant_preserves_legacy_episode_when_installing_annotations() {
         .expect("check migration");
     assert_eq!(status, serde_json::json!(["applied"]));
 }
+
+#[tokio::test]
+async fn identity_upgrade_keeps_unattributed_sources_unchanged() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query("REMOVE INDEX episode_identity_lookup ON episode; REMOVE FIELD identity_keys ON episode; REMOVE FIELD identity_name ON episode; REMOVE FIELD identity_aliases ON episode; DELETE script_migration:⟨069_agent_identity_bindings_surql⟩",None,namespace).await.expect("rewind identity schema");
+    db.query("CREATE episode:historical SET episode_id='episode:historical', source_type='document', source_id='historical', content='Observer 47', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[]", None, namespace).await.expect("legacy source");
+    let before = db
+        .select_one("episode:historical", namespace)
+        .await
+        .expect("read")
+        .expect("episode");
+    let _runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("upgrade");
+    let after = db
+        .select_one("episode:historical", namespace)
+        .await
+        .expect("read")
+        .expect("episode");
+    assert_eq!(before, after);
+    let status = db
+        .query(
+            "SELECT VALUE status FROM script_migration:⟨069_agent_identity_bindings_surql⟩",
+            None,
+            namespace,
+        )
+        .await
+        .expect("migration");
+    assert_eq!(status, serde_json::json!(["applied"]));
+}

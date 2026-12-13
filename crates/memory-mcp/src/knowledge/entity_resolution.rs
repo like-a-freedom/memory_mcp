@@ -10,6 +10,32 @@ use crate::error::MemoryError;
 use crate::knowledge::entity_service::EntityService;
 use crate::models::EntityCandidate;
 
+/// A source-attributed name assertion, independent of global entity merges.
+#[derive(Debug, serde::Serialize)]
+pub struct IdentityAssertion {
+    pub name: String,
+    pub aliases: Vec<String>,
+}
+
+impl IdentityAssertion {
+    pub(crate) fn lookup_keys(&self) -> Option<Vec<String>> {
+        if self.aliases.is_empty() {
+            return None;
+        }
+        let mut keys = std::collections::BTreeSet::new();
+        for spelling in std::iter::once(&self.name).chain(&self.aliases) {
+            let key = normalize_entity_name(spelling);
+            if key.is_empty()
+                || crate::models::contains_credential_material(spelling)
+                || !keys.insert(key)
+            {
+                return None;
+            }
+        }
+        Some(keys.into_iter().collect())
+    }
+}
+
 /// Default similarity threshold for fuzzy entity matching.
 pub const DEFAULT_FUZZY_THRESHOLD: f64 = 0.85;
 

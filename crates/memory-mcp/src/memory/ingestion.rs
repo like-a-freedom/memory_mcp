@@ -348,6 +348,11 @@ impl super::api::BatchWriter for IngestionService {
                     record[field] = json!(text);
                 }
             }
+            if let Some(identity) = &observation.item.identity {
+                record["identity_name"] = json!(identity.name);
+                record["identity_aliases"] = json!(identity.aliases);
+                record["identity_keys"] = json!(observation.identity_keys);
+            }
             if let Some(time) = observation.valid_from {
                 record["valid_from_hint"] = json!(normalize_dt(time));
             }
