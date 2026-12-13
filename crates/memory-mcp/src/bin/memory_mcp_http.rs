@@ -86,6 +86,16 @@ enum Command {
 enum AgentUpgrade {
     /// Reconcile the registry and tenant databases on dedicated restored targets.
     Inspect,
+    /// Compare all registry and tenant inventories against the protected inspection.
+    Verify(ManifestArgs),
+    /// Check only the authorized API-key transition after migration 060.
+    VerifyGrants(ManifestArgs),
+}
+
+#[derive(Debug, Args)]
+struct ManifestArgs {
+    #[arg(long)]
+    manifest: std::path::PathBuf,
 }
 
 #[derive(Debug, Args)]
@@ -111,7 +121,11 @@ async fn run_maintenance(command: Command) -> ExitCode {
         return ExitCode::from(2);
     }
     let report=match command {
-        Command::AgentUpgrade{action:AgentUpgrade::Inspect}=>HttpProductionComposition::inspect_agent_storage(&cfg).await,
+        Command::AgentUpgrade{action}=>match action {
+            AgentUpgrade::Inspect=>HttpProductionComposition::inspect_agent_storage(&cfg).await,
+            AgentUpgrade::Verify(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,false).await,
+            AgentUpgrade::VerifyGrants(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,true).await,
+        },
         Command::SurrealdbV4Maintenance(args)=>HttpProductionComposition::run_surrealdb_v4_maintenance(
             &cfg,args.recover_ambiguous,args.confirm_no_prior_submitter_can_resume
         ).await.map(|(ready_tenants,tenant_databases)| serde_json::json!({

@@ -1431,7 +1431,7 @@ impl SurrealRegistryStore {
 
     // A missing grant is evidence of an old key only before the grants field exists.
     // After DDL, a missing marker could also mean a damaged post-upgrade registry.
-    async fn verify_grant_backfill_basis(&self) -> Result<(), MemoryError> {
+    async fn verify_grant_backfill_basis(&self) -> Result<bool, MemoryError> {
         let info = self
             .handle()
             .query_json("INFO FOR TABLE api_key", None)
@@ -1442,10 +1442,67 @@ impl SurrealRegistryStore {
             .and_then(|row| row.get("fields"))
             .and_then(Value::as_object)
             .ok_or_else(|| MemoryError::Storage("missing api key field metadata".into()))?;
-        if fields.contains_key("grants") {
+        let legacy = !fields.contains_key("grants");
+        if !legacy {
             self.require_grant_upgrade_marker().await?;
         }
-        Ok(())
+        Ok(legacy)
+    }
+
+    /// Compute the only permitted credential delta for 060. No raw key,
+    /// verifier or account identifier is included in the exported manifest.
+    pub(crate) async fn offline_grant_manifest(&self) -> Result<Value, MemoryError> {
+        use sha2::{Digest, Sha256};
+        let legacy = self.verify_grant_backfill_basis().await?;
+        let completed=self.handle().query_json(
+            "SELECT VALUE status FROM migration_ledger WHERE file_name='060_api_key_grants.surql' LIMIT 1",None
+        ).await?;
+        if legacy != completed.is_empty() {
+            return Err(MemoryError::Unavailable(
+                "inconsistent grant migration state".into(),
+            ));
+        }
+        let mut current = Sha256::new();
+        let mut expected = Sha256::new();
+        let mut reissue = Vec::new();
+        let mut cursor = None::<String>;
+        loop {
+            let rows=self.handle().query_json(
+                "SELECT *, record::id(id) AS __key, (status='active' AND (expires_at IS NONE OR expires_at > time::now())) AS __eligible
+                    FROM api_key WHERE $cursor IS NONE OR id>type::record('api_key',$cursor) ORDER BY id LIMIT 128",
+                Some(json!({"cursor":cursor}))
+            ).await.map_err(|_|MemoryError::Storage("cannot inventory credential grants".into()))?;
+            let done = rows.len() < 128;
+            for mut row in rows {
+                let invalid = || MemoryError::Unavailable("invalid grant inventory".into());
+                let fields = row.as_object_mut().ok_or_else(invalid)?;
+                let key = fields
+                    .remove("__key")
+                    .and_then(|v| v.as_str().map(str::to_owned))
+                    .ok_or_else(invalid)?;
+                let eligible = fields
+                    .remove("__eligible")
+                    .and_then(|v| v.as_bool())
+                    .ok_or_else(invalid)?;
+                current.update(Sha256::digest(row.to_string()));
+                if legacy && eligible {
+                    if row.get("grants").is_some() {
+                        return Err(invalid());
+                    }
+                    row["grants"] = json!([MEMORY_READ_SCOPE, MEMORY_WRITE_SCOPE]);
+                    reissue.push(hex::encode(Sha256::digest(key.as_bytes())));
+                }
+                expected.update(Sha256::digest(row.to_string()));
+                cursor = Some(key);
+            }
+            if done {
+                break;
+            }
+        }
+        Ok(
+            json!({"policy":"060-read-write-v1","legacy":legacy,"current_sha256":hex::encode(current.finalize()),
+            "expected_sha256":hex::encode(expected.finalize()),"withdrawal_reissue":reissue}),
+        )
     }
 
     async fn require_grant_upgrade_marker(&self) -> Result<(), MemoryError> {

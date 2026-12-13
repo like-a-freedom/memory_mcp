@@ -230,6 +230,7 @@ pub(crate) async fn inspect_bindings(
     use std::collections::BTreeSet;
 
     store.check_offline_registry().await?;
+    let grants = store.offline_grant_manifest().await?;
     let control = store
         .privileged_engine()
         .bind_namespace(store.namespace(), store.database())
@@ -312,8 +313,26 @@ pub(crate) async fn inspect_bindings(
         json!([store.namespace(), store.database()]).to_string(),
     ));
     Ok(
-        json!({"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.digest(),"tenants":tenants}),
+        json!({"grant_upgrade":grants,"registry_binding_sha256":binding,"registry_sha256":control.inventory().await?.digest(),"tenants":tenants}),
     )
+}
+
+pub(crate) fn verify_grant_transition(
+    before: &serde_json::Value,
+    after: &serde_json::Value,
+) -> Result<(), MemoryError> {
+    let baseline = &before["grant_upgrade"];
+    let result = &after["grant_upgrade"];
+    if before["registry_binding_sha256"] != after["registry_binding_sha256"]
+        || baseline["policy"] != result["policy"]
+        || result["legacy"] != false
+        || baseline["expected_sha256"] != result["current_sha256"]
+    {
+        return Err(MemoryError::Unavailable(
+            "credential transition differs from approved policy".into(),
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

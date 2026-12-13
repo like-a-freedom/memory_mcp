@@ -83,6 +83,31 @@ impl HttpProductionComposition {
         .await
     }
 
+    /// Verify an unchanged restore or just the allowed 060 credential transition.
+    pub async fn verify_agent_storage(
+        config: &HttpConfig,
+        manifest: &std::path::Path,
+        grants_only: bool,
+    ) -> Result<serde_json::Value, MemoryError> {
+        let invalid = || MemoryError::ConfigInvalid("invalid HTTP inspection manifest".into());
+        let file = std::fs::File::open(manifest).map_err(|_| invalid())?;
+        let expected: serde_json::Value =
+            serde_json::from_reader(std::io::BufReader::new(file)).map_err(|_| invalid())?;
+        let actual = Self::inspect_agent_storage(config).await?;
+        let scope = if grants_only {
+            super::storage_inventory::verify_grant_transition(&expected, &actual)?;
+            "api_key_grants"
+        } else {
+            if actual != expected {
+                return Err(MemoryError::Unavailable(
+                    "HTTP restore inventory mismatch".into(),
+                ));
+            }
+            "full_restore"
+        };
+        Ok(serde_json::json!({"verified":scope}))
+    }
+
     /// Connect the control Registry and the privileged tenant engine
     /// from config. The physical local-store inventory runs before either
     /// engine opens; equivalent local paths with matching credentials share

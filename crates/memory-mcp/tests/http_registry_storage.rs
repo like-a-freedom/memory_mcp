@@ -503,22 +503,13 @@ fn collect_binary(mut child: std::process::Child) -> std::process::Output {
 #[tokio::test]
 #[ignore = "requires a fresh dedicated loopback SurrealDB server"]
 async fn dedicated_remote_inventory_preserves_cold_binding() {
-    use memory_mcp::http::registry::SurrealRegistryStore;
-    let url = std::env::var("MEMORY_TEST_FRESH_WS").unwrap();
-    let port = url
-        .strip_prefix("ws://127.0.0.1:")
-        .unwrap()
-        .parse::<u16>()
-        .unwrap();
-    assert!(port > 0);
+    let (url, engine) = fresh_remote_target().await;
     let mut target = HttpConfig::default_for_test().control_db;
     target.url = url.clone();
     target.username = "root".into();
     target.password = "root".into();
     target.namespace = "main".into();
     target.database = "main".into();
-    let engine = SurrealRegistryStore::connect_engine(&target).await.unwrap();
-    assert_eq!(engine.list_namespaces().await.unwrap(), ["main"]);
     let mut missing = HttpConfig::default_for_test();
     missing.control_db = target.clone();
     missing.control_db.namespace = "missing".into();
@@ -538,4 +529,77 @@ async fn dedicated_remote_inventory_preserves_cold_binding() {
         .await
         .unwrap();
     assert_eq!(report, again);
+}
+
+#[tokio::test]
+#[ignore = "requires a fresh dedicated loopback SurrealDB server"]
+async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withdrawal() {
+    use memory_mcp::storage::DbClient;
+    let (url, engine) = fresh_remote_target().await;
+    let config = offline_http_target(url, false).await;
+    let control = engine.bind_namespace("control", "control").await.unwrap();
+    let sql="REMOVE FIELD grants ON api_key; REMOVE TABLE api_key_grant_upgrade;
+        DELETE migration_ledger WHERE file_name='060_api_key_grants.surql';
+        CREATE api_key:legacy SET id='legacy',account_id='account',name='private-marker',verifier='abcd',status='active',created_at=time::now(),version=7;
+        CREATE api_key:expired SET id='expired',account_id='account',name='expired',verifier='abcd',status='active',created_at=d'2020-01-01T00:00:00Z',expires_at=d'2021-01-01T00:00:00Z',version=3;";
+    control.query(sql, None, "control").await.unwrap();
+    let before = HttpProductionComposition::inspect_agent_storage(&config)
+        .await
+        .unwrap();
+    assert_eq!(
+        before["grant_upgrade"]["withdrawal_reissue"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert!(!before.to_string().contains("private-marker"));
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join("manifest.json");
+    std::fs::write(&file, before.to_string()).unwrap();
+    let verify = |verb: &str| {
+        let child = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"))
+            .env_clear()
+            .envs(binary_env(&config.control_db.url))
+            .args(["agent-upgrade", verb, "--manifest"])
+            .arg(&file)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        collect_binary(child).status.success()
+    };
+    assert!(verify("verify"));
+    let _composition = HttpProductionComposition::connect(&config).await.unwrap();
+    assert!(!verify("verify"));
+    assert!(verify("verify-grants"));
+    control
+        .query(
+            "UPDATE api_key:legacy SET grants=['memory:read','memory:write','memory:retract']",
+            None,
+            "control",
+        )
+        .await
+        .unwrap();
+    assert!(!verify("verify-grants"));
+}
+
+async fn fresh_remote_target() -> (String, memory_mcp::http::registry::PrivilegedEngine) {
+    use memory_mcp::http::registry::SurrealRegistryStore;
+    let url = std::env::var("MEMORY_TEST_FRESH_WS").unwrap();
+    let port = url
+        .strip_prefix("ws://127.0.0.1:")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    assert!(port > 0);
+    let mut target = HttpConfig::default_for_test().control_db;
+    target.url = url.clone();
+    target.username = "root".into();
+    target.password = "root".into();
+    target.namespace = "main".into();
+    target.database = "main".into();
+    let engine = SurrealRegistryStore::connect_engine(&target).await.unwrap();
+    assert_eq!(engine.list_namespaces().await.unwrap(), ["main"]);
+    (url, engine)
 }
