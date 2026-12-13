@@ -11,4 +11,6 @@ Replace the placeholder with a verified public ID.
 {"ids":["claim_REPLACE"],"reason":"superseded"}
 ```
 
+Use up to 64 IDs of at most 128 UTF-8 bytes each. Give a nonblank reason within 4096 bytes.
+
 Check each result. `already_retracted` needs no repeat. `unavailable` does not reveal whether the target exists. Withdrawal preserves the audit trail and does not erase stored content.

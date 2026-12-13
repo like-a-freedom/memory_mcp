@@ -650,3 +650,19 @@ async fn escaped_withdrawal_receipt_keeps_all_maximum_positions() {
     assert_eq!(results.last().unwrap()["id"], ids[63]);
     assert!(bytes <= 128 * 1024, "{bytes}");
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn nested_identity_ends_at_alias_strings_without_losing_sibling_positions() {
+    let mut client = Client::new().await;
+    let response = client.call("remember",json!({"items":[
+        {"content":"Atlas"},
+        {"content":"Atlas is Project A","identity":{"name":"Atlas","aliases":["Project A"]}},
+        {"content":"Bad alias","identity":{"name":"Atlas","aliases":[["Project A"]]}}
+    ]})).await;
+    let positions = &response["structuredContent"]["results"];
+    assert_eq!(positions[0]["status"], "stored");
+    assert_eq!(positions[1]["status"], "stored");
+    assert_eq!(positions[2]["error"]["field"], "identity");
+    assert_eq!(positions[2]["error"]["code"], "invalid_item");
+}
