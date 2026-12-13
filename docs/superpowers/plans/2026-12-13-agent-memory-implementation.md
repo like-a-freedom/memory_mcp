@@ -534,14 +534,13 @@ checks, comprehensive action-path verification, and transport wiring remain open
   session. Require explicit retraction grants and fail closed on missing policy. Test revoke across
   replicas, role downgrade, expired credentials and replay under a different key. For stdio the
   process owner defines the allowed operations at startup and the host can approve each separately.
-- [ ] Before enabling owner-authorized withdrawal issuance, fix the OIDC recent-auth boundary:
-  session creation currently records the server's session-creation time rather than the provider's
-  verified authentication time, so a fresh session can be backed by an old SSO login. Request
-  `max_age` and validate the signed ID token's `auth_time` per
-  [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), bind
-  that proof to the intended account and session, and fail closed when it is absent, stale or in
-  the future. Cover existing sessions, invitation sessions and SSO reuse; do not infer fresh
-  authentication from cookie creation or from a caller-supplied timestamp.
+- [ ] Before enabling owner-authorized withdrawal issuance, prove the OIDC recent-auth boundary:
+  the implementation now requests `max_age`, validates the signed ID token's `auth_time` per
+  [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest), and
+  stores the provider time in normal and invitation sessions. Migration `061` makes existing
+  unverified sessions stale without deleting them. Verify the upgraded production-equivalent
+  registry and a real supported provider during the cutover rehearsal; account policy and issuance
+  remain separate unfinished work.
 - [ ] In S/http/{principal,runtime/pool,runtime/storage}.rs and composition roots derive the binding
   only from trusted state. Check task and resource ownership at use time. Test two HTTP tenants and
   two local processes using different namespaces on the same permitted engine as well as separate

@@ -57,6 +57,7 @@ impl ControlPlaneSession {
         raw_cookie: &str,
         browser_policy_epoch: u64,
         cfg: &crate::http::config::HttpConfig,
+        auth_time: DateTime<Utc>,
     ) -> Result<Self, MemoryError> {
         let now = Utc::now();
         Ok(Self {
@@ -67,7 +68,7 @@ impl ControlPlaneSession {
             )?),
             account_id: account.id.clone(),
             browser_policy_epoch: Some(browser_policy_epoch),
-            auth_time: now,
+            auth_time,
             idle_expiry: now + chrono::Duration::minutes(30),
             absolute_expiry: now + chrono::Duration::hours(24),
         })
@@ -329,8 +330,9 @@ mod resolve_session_tests {
         cookie: &str,
     ) -> ControlPlaneSession {
         let policy = state.browser_policy.as_ref().expect("oidc fence").clone();
-        let session = ControlPlaneSession::new(account, cookie, policy.epoch, &state.config)
-            .expect("session");
+        let session =
+            ControlPlaneSession::new(account, cookie, policy.epoch, &state.config, Utc::now())
+                .expect("session");
         state
             .registry
             .sessions()
@@ -377,8 +379,9 @@ mod resolve_session_tests {
         let (state, account) = state_with_account().await;
         let cookie = "expired-cookie";
         let policy = state.browser_policy.as_ref().expect("oidc fence").clone();
-        let mut session = ControlPlaneSession::new(&account, cookie, policy.epoch, &state.config)
-            .expect("session");
+        let mut session =
+            ControlPlaneSession::new(&account, cookie, policy.epoch, &state.config, Utc::now())
+                .expect("session");
         session.idle_expiry = Utc::now() - chrono::Duration::seconds(1);
         session.absolute_expiry = Utc::now() - chrono::Duration::seconds(1);
         state

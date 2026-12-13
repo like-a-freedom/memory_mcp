@@ -456,6 +456,24 @@ async fn callback_inner(
         ));
     }
 
+    // The ID token is signature-, issuer-, audience- and nonce-validated above.
+    // A new cookie alone is not proof of a new provider authentication.
+    let auth_time = claims
+        .auth_time
+        .and_then(|seconds| i64::try_from(seconds).ok())
+        .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0))
+        .ok_or_else(|| reject("auth_time_missing_or_invalid"))?;
+    let age = Utc::now().signed_duration_since(auth_time);
+    if age < chrono::Duration::zero()
+        || age
+            > chrono::Duration::from_std(super::super::recent_auth::DEFAULT_REAUTH_MAX_AGE)
+                .map_err(|error| {
+                    ApiError::Internal(MemoryError::ConfigInvalid(error.to_string()))
+                })?
+    {
+        return Err(reject("auth_time_outside_window"));
+    }
+
     let subject_verifier_bytes =
         identity_subject_verifier(&state.config.keys.identity_index, &claims.iss, &claims.sub)?;
     let subject_verifier = SubjectVerifier(subject_verifier_bytes);
@@ -504,8 +522,11 @@ async fn callback_inner(
                 &account_id,
                 &invited_by,
                 replace,
-                &claims.iss,
-                subject_verifier,
+                VerifiedInvitationIdentity {
+                    issuer: &claims.iss,
+                    subject_verifier,
+                    auth_time,
+                },
                 &request_headers,
             )
             .await;
@@ -565,7 +586,7 @@ async fn callback_inner(
         .await
         .map_err(ApiError::Internal)?;
 
-    let headers = issue_session(state, &account, policy).await?;
+    let headers = issue_session(state, &account, policy, auth_time).await?;
     Ok((
         headers,
         axum::response::Redirect::to(&console_home(&state.config.base_path)),
@@ -683,21 +704,27 @@ pub async fn start_invite_flow(
 /// browser holds no session yet, sign it in as the bound Account — the
 /// acceptance is the first login (R2). An existing session is left alone.
 #[cfg(feature = "control-plane")]
-pub(crate) async fn accept_invitation(
+struct VerifiedInvitationIdentity<'a> {
+    issuer: &'a str,
+    subject_verifier: SubjectVerifier,
+    auth_time: chrono::DateTime<Utc>,
+}
+
+#[cfg(feature = "control-plane")]
+async fn accept_invitation(
     state: &std::sync::Arc<HttpState>,
     account_id: &str,
     invited_by: &str,
     replace: bool,
-    issuer: &str,
-    subject_verifier: SubjectVerifier,
+    identity: VerifiedInvitationIdentity<'_>,
     request_headers: &axum::http::header::HeaderMap,
 ) -> Result<(axum::http::header::HeaderMap, axum::response::Redirect), ApiError> {
     crate::identity::api::link_verified_identity(
         state.verified_identity_transactions.as_ref(),
         &crate::identity::api::VerifiedIdentityCommand {
             account_id: account_id.to_owned(),
-            issuer: issuer.to_owned(),
-            subject_verifier: subject_verifier.0,
+            issuer: identity.issuer.to_owned(),
+            subject_verifier: identity.subject_verifier.0,
             actor: invited_by.to_owned(),
             mode: if replace {
                 crate::identity::api::LinkMode::Replace
@@ -723,6 +750,7 @@ pub(crate) async fn accept_invitation(
         state.invitation_session_port.as_ref(),
         account_id,
         cookie_value,
+        identity.auth_time,
     )
     .await
     .map_err(ApiError::Internal)?;
@@ -753,9 +781,16 @@ async fn issue_session(
     state: &std::sync::Arc<HttpState>,
     account: &crate::http::registry::models::Account,
     policy: &crate::http::registry::models::BrowserPolicyFence,
+    auth_time: chrono::DateTime<Utc>,
 ) -> Result<axum::http::header::HeaderMap, ApiError> {
     let cookie_value = crate::control::session::generate_session_cookie_value();
-    let session = ControlPlaneSession::new(account, &cookie_value, policy.epoch, &state.config)?;
+    let session = ControlPlaneSession::new(
+        account,
+        &cookie_value,
+        policy.epoch,
+        &state.config,
+        auth_time,
+    )?;
     state
         .registry
         .sessions()
@@ -1192,13 +1227,17 @@ mod tests {
             .await
             .expect("test HTTP state");
 
+        let provider_auth_time = chrono::Utc::now() - chrono::Duration::minutes(2);
         let (headers, redirect) = accept_invitation(
             &state,
             "acct_one",
             "admin_root",
             false,
-            "https://idp.example.com",
-            verifier(0xA7),
+            VerifiedInvitationIdentity {
+                issuer: "https://idp.example.com",
+                subject_verifier: verifier(0xA7),
+                auth_time: provider_auth_time,
+            },
             &axum::http::HeaderMap::new(),
         )
         .await
@@ -1209,6 +1248,19 @@ mod tests {
             headers.get(axum::http::header::SET_COOKIE).is_some(),
             "an acceptance without a session must sign the browser in"
         );
+        let cookie = headers
+            .get(axum::http::header::SET_COOKIE)
+            .expect("session cookie")
+            .to_str()
+            .expect("ASCII");
+        let cookie =
+            crate::control::session::parse_session_cookie(cookie, "").expect("cookie value");
+        let session = crate::control::session::resolve_session_record(&state, cookie)
+            .await
+            .ok()
+            .expect("stored invitation session");
+        assert_eq!(session.account_id, "acct_one");
+        assert_eq!(session.auth_time, provider_auth_time);
         let redirect_response = axum::response::IntoResponse::into_response(redirect);
         assert_eq!(
             redirect_response.status(),
@@ -1275,8 +1327,11 @@ mod tests {
             "acct_one",
             "admin_root",
             false,
-            "https://idp.example.com",
-            verifier(0xA8),
+            VerifiedInvitationIdentity {
+                issuer: "https://idp.example.com",
+                subject_verifier: verifier(0xA8),
+                auth_time: chrono::Utc::now(),
+            },
             &request_headers,
         )
         .await
@@ -1322,8 +1377,11 @@ mod tests {
             "acct_one",
             "admin_root",
             true,
-            "https://idp.example.com",
-            verifier(0xB2),
+            VerifiedInvitationIdentity {
+                issuer: "https://idp.example.com",
+                subject_verifier: verifier(0xB2),
+                auth_time: chrono::Utc::now(),
+            },
             &axum::http::HeaderMap::new(),
         )
         .await
@@ -1686,6 +1744,7 @@ mod browser_flow_tests {
             cookie,
             policy.epoch,
             &state.config,
+            chrono::Utc::now(),
         )
         .expect("session");
         state
@@ -1704,6 +1763,7 @@ mod browser_flow_tests {
             "iss": provider.base_url(),
             "aud": AUDIENCE,
             "nonce": nonce,
+            "auth_time": chrono::Utc::now().timestamp(),
             "exp": FAR_FUTURE,
         }))
     }
@@ -1794,6 +1854,99 @@ mod browser_flow_tests {
             cookie.contains("__Host-memory_mcp_session="),
             "got: {cookie}"
         );
+    }
+
+    #[tokio::test]
+    async fn sign_in_refuses_an_id_token_without_authentication_time() {
+        let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+        let state = state_for(&provider, SignupMode::Open).await;
+        let router = build_router(state, None).expect("router builds");
+        let (flow_state, nonce) = start_sign_in(router.clone()).await;
+        provider.set_token_answer(TokenAnswer::IdToken(sign_id_token(&serde_json::json!({
+            "sub": "user-1", "iss": provider.base_url(), "aud": AUDIENCE,
+            "nonce": nonce, "exp": FAR_FUTURE
+        }))));
+        let response = get(
+            router,
+            &format!("/auth/oidc/callback?state={flow_state}&code=auth-code"),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            !response
+                .headers()
+                .contains_key(axum::http::header::SET_COOKIE)
+        );
+    }
+
+    async fn sign_in_with_auth_time(auth_time: i64) -> axum::response::Response {
+        let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+        let state = state_for(&provider, SignupMode::Open).await;
+        let router = build_router(state, None).expect("router builds");
+        let (flow_state, nonce) = start_sign_in(router.clone()).await;
+        provider.set_token_answer(TokenAnswer::IdToken(sign_id_token(&serde_json::json!({
+            "sub": "user-1", "iss": provider.base_url(), "aud": AUDIENCE,
+            "nonce": nonce, "exp": FAR_FUTURE, "auth_time": auth_time
+        }))));
+        get(
+            router,
+            &format!("/auth/oidc/callback?state={flow_state}&code=auth-code"),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn sign_in_refuses_old_provider_authentication() {
+        let response = sign_in_with_auth_time(chrono::Utc::now().timestamp() - 601).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            !response
+                .headers()
+                .contains_key(axum::http::header::SET_COOKIE)
+        );
+    }
+
+    #[tokio::test]
+    async fn sign_in_refuses_future_provider_authentication() {
+        let response = sign_in_with_auth_time(chrono::Utc::now().timestamp() + 60).await;
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+        assert!(
+            !response
+                .headers()
+                .contains_key(axum::http::header::SET_COOKIE)
+        );
+    }
+
+    #[tokio::test]
+    async fn sign_in_persists_provider_authentication_time_in_session() {
+        let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+        let state = state_for(&provider, SignupMode::Open).await;
+        let router = build_router(state.clone(), None).expect("router builds");
+        let (flow_state, nonce) = start_sign_in(router.clone()).await;
+        let auth_time = chrono::Utc::now().timestamp() - 120;
+        provider.set_token_answer(TokenAnswer::IdToken(sign_id_token(&serde_json::json!({
+            "sub": "user-1", "iss": provider.base_url(), "aud": AUDIENCE,
+            "nonce": nonce, "exp": FAR_FUTURE, "auth_time": auth_time
+        }))));
+        let response = get(
+            router,
+            &format!("/auth/oidc/callback?state={flow_state}&code=auth-code"),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::SEE_OTHER);
+        let cookie = response
+            .headers()
+            .get(axum::http::header::SET_COOKIE)
+            .expect("cookie")
+            .to_str()
+            .expect("ASCII");
+        let cookie_value =
+            crate::control::session::parse_session_cookie(cookie, "").expect("session cookie");
+        let session = crate::control::session::resolve_session_record(&state, cookie_value)
+            .await
+            .ok()
+            .expect("stored session");
+        assert_eq!(session.auth_time.timestamp(), auth_time);
     }
 
     /// A sign-in that succeeds is counted, and it is counted as a plain
@@ -2040,6 +2193,7 @@ mod browser_flow_tests {
             &cookie,
             policy.epoch,
             &state.config,
+            chrono::Utc::now(),
         )
         .expect("session");
         state

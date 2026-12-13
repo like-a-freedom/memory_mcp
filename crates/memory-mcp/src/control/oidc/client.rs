@@ -150,6 +150,12 @@ impl OidcClient {
             .url();
 
         url.query_pairs_mut().append_pair("nonce", nonce.as_str());
+        url.query_pairs_mut().append_pair(
+            "max_age",
+            &super::super::recent_auth::DEFAULT_REAUTH_MAX_AGE
+                .as_secs()
+                .to_string(),
+        );
 
         Ok(url.to_string())
     }
@@ -488,6 +494,7 @@ mod tests {
             Some("openid profile")
         );
         assert_eq!(query.get("state").map(String::as_str), Some("state /?&"));
+        assert_eq!(query.get("max_age").map(String::as_str), Some("600"));
         assert_eq!(query.get("nonce").map(String::as_str), Some("nonce +/="));
         assert_eq!(
             query.get("code_challenge").map(String::as_str),

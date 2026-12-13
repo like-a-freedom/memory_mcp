@@ -24,7 +24,11 @@ impl InvitationSessionPort for RecordingSessionPort {
         Ok(self.has_session)
     }
 
-    async fn issue_session(&self, account_id: &str) -> Result<InvitationSession, MemoryError> {
+    async fn issue_session(
+        &self,
+        account_id: &str,
+        _auth_time: chrono::DateTime<chrono::Utc>,
+    ) -> Result<InvitationSession, MemoryError> {
         if self.fail_issue {
             return Err(MemoryError::Storage("session write failed".into()));
         }
@@ -45,7 +49,7 @@ async fn invitation_session_preserves_existing_or_issues_exactly_once() {
         ..RecordingSessionPort::default()
     };
     assert_eq!(
-        ensure_invitation_session(&existing, "acct_one", None)
+        ensure_invitation_session(&existing, "acct_one", None, chrono::Utc::now())
             .await
             .expect("existing session"),
         None
@@ -53,7 +57,7 @@ async fn invitation_session_preserves_existing_or_issues_exactly_once() {
     assert!(existing.issued.lock().expect("issued lock").is_empty());
 
     let missing = RecordingSessionPort::default();
-    let session = ensure_invitation_session(&missing, "acct_one", None)
+    let session = ensure_invitation_session(&missing, "acct_one", None, chrono::Utc::now())
         .await
         .expect("new session")
         .expect("session issued");
@@ -70,7 +74,7 @@ async fn invitation_session_failure_is_reported_after_identity_commit() {
         fail_issue: true,
         ..RecordingSessionPort::default()
     };
-    let error = ensure_invitation_session(&port, "acct_one", None)
+    let error = ensure_invitation_session(&port, "acct_one", None, chrono::Utc::now())
         .await
         .expect_err("session storage failure");
     assert!(error.to_string().contains("session write failed"));

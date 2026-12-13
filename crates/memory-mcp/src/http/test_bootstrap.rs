@@ -352,6 +352,7 @@ async fn seed_session_one(
         cookie_value,
         policy.epoch,
         &state.config,
+        chrono::Utc::now(),
     )?;
     // The InMemoryStore refuses to overwrite an existing cookie hash
     // or session id. Restart-safe: if we have already seeded this

@@ -101,7 +101,7 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
     let params: std::collections::HashMap<String, String> =
         url.query_pairs().into_owned().collect();
     let id_token = oidc_provider::sign(
-        &serde_json::json!({"sub":"rate-limit-user","iss":p.issuer(),"aud":"memory-mcp","exp":4102444800u64,"nonce":params["nonce"]}),
+        &serde_json::json!({"sub":"rate-limit-user","iss":p.issuer(),"aud":"memory-mcp","exp":4102444800u64,"nonce":params["nonce"],"auth_time":chrono::Utc::now().timestamp()}),
         "key-1",
     );
     p.set_reply(
@@ -342,7 +342,7 @@ async fn cold_outage_recovers_and_completes_browser_sign_in() {
     let params: std::collections::HashMap<String, String> =
         url.query_pairs().into_owned().collect();
     let token = oidc_provider::sign(
-        &serde_json::json!({"sub":"resilience-user","iss":p.issuer(),"aud":"memory-mcp","exp":4102444800u64,"nonce":params["nonce"]}),
+        &serde_json::json!({"sub":"resilience-user","iss":p.issuer(),"aud":"memory-mcp","exp":4102444800u64,"nonce":params["nonce"],"auth_time":chrono::Utc::now().timestamp()}),
         "key-1",
     );
     p.set_reply(

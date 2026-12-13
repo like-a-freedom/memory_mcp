@@ -141,18 +141,23 @@ pub trait InvitationSessionPort: Send + Sync {
         cookie: Option<&str>,
     ) -> Result<bool, MemoryError>;
 
-    async fn issue_session(&self, account_id: &str) -> Result<InvitationSession, MemoryError>;
+    async fn issue_session(
+        &self,
+        account_id: &str,
+        auth_time: chrono::DateTime<chrono::Utc>,
+    ) -> Result<InvitationSession, MemoryError>;
 }
 
 pub async fn ensure_invitation_session(
     port: &(impl InvitationSessionPort + ?Sized),
     account_id: &str,
     cookie: Option<&str>,
+    auth_time: chrono::DateTime<chrono::Utc>,
 ) -> Result<Option<InvitationSession>, MemoryError> {
     if port.has_valid_session(account_id, cookie).await? {
         return Ok(None);
     }
-    port.issue_session(account_id).await.map(Some)
+    port.issue_session(account_id, auth_time).await.map(Some)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]

@@ -61,7 +61,11 @@ impl InvitationSessionPort for ControlSessionInvitationAdapter {
         Ok(true)
     }
 
-    async fn issue_session(&self, account_id: &str) -> Result<InvitationSession, MemoryError> {
+    async fn issue_session(
+        &self,
+        account_id: &str,
+        auth_time: chrono::DateTime<chrono::Utc>,
+    ) -> Result<InvitationSession, MemoryError> {
         let account = self
             .accounts
             .find_account_by_id(account_id)
@@ -73,6 +77,7 @@ impl InvitationSessionPort for ControlSessionInvitationAdapter {
             &cookie_value,
             self.policy.epoch,
             &self.config,
+            auth_time,
         )?;
         self.sessions.store_session(&self.policy, &session).await?;
         Ok(InvitationSession { cookie_value })

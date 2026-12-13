@@ -160,12 +160,12 @@ Document the credential change before cutover. Clients relying on legacy
 invalidation need a new grant for withdrawal. Existing access to ingestion
 cannot confer the new grant.
 
-The current OIDC session records session creation time as `auth_time`; it does not prove when the
-identity provider last authenticated the user. Therefore the existing recent-auth check is not
-sufficient to authorize withdrawal issuance. Implement and verify the provider-backed proof and
-account policy described in task 12 before enabling that issuance. OpenID Connect specifies
-[`max_age` and the `auth_time` claim](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
-for this purpose. Existing sessions and invitation flows must not bypass the proof.
+OIDC browser authentication requests `max_age=600` and requires the signed ID token's `auth_time`
+to be present and within that window. The provider's time, not cookie creation time, becomes the
+session's authentication time, including on invitation acceptance. Missing, stale, malformed or
+future claims are refused. This follows [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest).
+The provider must support this contract; deployments need synchronized clocks. The account policy
+and owner-authorized withdrawal issuance in task 12 remain incomplete.
 
 Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
 before enabling the candidate. A control upgrade can be required even when
@@ -178,3 +178,10 @@ retry cannot grant a later key whose grants are missing. Missing grants fail clo
 keys no longer authorize `invalidate`; ordinary key issuance does not yet offer the explicit
 withdrawal grant. Do not cut over until its owner-authorization workflow and the remaining task
 and action-path tests in task 12 are implemented and verified.
+
+Control migration `061_oidc_auth_time_upgrade` also requires the old servers to be stopped. It
+keeps legacy browser sessions but resets their unverified authentication time so sensitive actions
+require a new provider login. The reset and one-time marker share a transaction; startup rejects a
+missing marker and a replay does not reset sessions created after the upgrade. This follows the
+[SurrealDB transaction model](https://surrealdb.com/docs/reference/query-language/statements/begin)
+and changes no tenant memory data.

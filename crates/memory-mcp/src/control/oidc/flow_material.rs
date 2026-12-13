@@ -213,6 +213,8 @@ pub struct AccessClaims {
     pub aud: Audience,
     pub exp: u64,
     pub nonce: Option<String>,
+    /// Provider-signed NumericDate of the end user's authentication.
+    pub auth_time: Option<u64>,
     /// Optional provider-asserted display attributes. Many providers issue
     /// neither claim, so these must never be required: without
     /// `#[serde(default)]` a token lacking the key would fail to decode and

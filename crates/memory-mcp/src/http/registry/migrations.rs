@@ -21,6 +21,7 @@ pub const REGISTRY_MIGRATIONS: &[&str] = &[
     "051_local_admin_table_permissions",
     "052_account_display_name",
     "060_api_key_grants",
+    "061_oidc_auth_time_upgrade",
 ];
 
 /// Migration ids the registry needs. The actual SQL is in the

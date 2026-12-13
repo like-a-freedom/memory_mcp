@@ -1360,6 +1360,7 @@ impl SurrealRegistryStore {
                 &[],
             ),
             ("api_key_grant_upgrade", &["completed_at"], &[]),
+            ("oidc_auth_time_upgrade", &["completed_at"], &[]),
             (
                 "external_identity",
                 &[
@@ -1527,6 +1528,19 @@ impl SurrealRegistryStore {
         if marker.is_empty() {
             return Err(MemoryError::Storage(
                 "api key grant upgrade marker is missing".into(),
+            ));
+        }
+        let marker = self
+            .handle()
+            .query_json(
+                "SELECT id FROM oidc_auth_time_upgrade:legacy WHERE completed_at IS NOT NONE",
+                None,
+            )
+            .await
+            .map_err(|error| map_storage_error("verify OIDC auth time upgrade", error))?;
+        if marker.is_empty() {
+            return Err(MemoryError::Storage(
+                "OIDC auth time upgrade marker is missing".into(),
             ));
         }
         Ok(())
