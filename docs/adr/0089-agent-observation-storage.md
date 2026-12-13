@@ -346,3 +346,25 @@ Use the revision clock and concrete record checks described above. Apply
 suppression before pagination, even for past business-time queries.
 The [composite index](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
 starts with the episode for both excerpt and assertion lookups.
+
+### Derived observations and withdrawal
+
+For a raw observation the server cannot prove that a paraphrase excludes a
+withdrawn passage. Withhold the complete derivative if any recorded upstream
+source is missing, withdrawn, partially withdrawn or outside the current tag
+policy. Preserve its receipt and audit edges. Reauthorize a repeated request
+before disclosing the receipt. An unrelated source remains eligible.
+
+Use one native [array::fold](https://surrealdb.com/docs/reference/query-language/functions/database-functions/array)
+over indexed dependency frontiers. Inspect at most seven hops, fetching at
+most 65 edges per level to detect overflow above 64. Deduplicate parent IDs
+after counting edges. Reject cycles and overflow by requiring an empty final
+frontier. These provisional engineering limits bound database work on the
+isolated implementation. Stage 14 must measure and qualify the limits before
+release. Apply the same check starting at proposed edges inside admission,
+so the write cannot acknowledge an immediately unreadable chain. After a
+failed write, only a fresh negative check permits a terminal basis rejection.
+
+The raw-source check does not establish support or independence. Evidence
+assessment still belongs to stage 08. Stored projections, cached responses
+and alternate presentation paths each need their own verification.

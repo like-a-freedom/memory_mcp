@@ -64,6 +64,7 @@ pub struct ObservationReceipt {
 pub trait ObservationReader: Send + Sync {
     async fn read_observation(
         &self,
+        allowed_tags: &[String],
         public_id: &str,
     ) -> Result<Option<ObservationCandidate>, MemoryError>;
 
@@ -128,6 +129,11 @@ pub trait ObservationSearch: Send + Sync {
 /// Trusted, caller-specific source visibility decision.
 #[async_trait::async_trait]
 pub trait ObservationVisibility: Send + Sync {
+    /// Unknown policies grant no tagged ancestors.
+    fn basis_tags(&self) -> &[String] {
+        &[]
+    }
+
     async fn may_read(&self, source: &crate::models::Episode) -> Result<bool, MemoryError>;
 }
 
@@ -154,6 +160,10 @@ impl PolicyTagVisibility {
 
 #[async_trait::async_trait]
 impl ObservationVisibility for PolicyTagVisibility {
+    fn basis_tags(&self) -> &[String] {
+        self.allowed_tags()
+    }
+
     async fn may_read(&self, source: &crate::models::Episode) -> Result<bool, MemoryError> {
         let tags: Vec<&str> = source.policy_tags.iter().map(String::as_str).collect();
         Ok(crate::memory::retrieval::filtering::policy_tags_allowed(
@@ -225,7 +235,10 @@ pub async fn recall_observation(
     visibility: &(impl ObservationVisibility + ?Sized),
     public_id: &str,
 ) -> Result<Option<RecalledObservation>, MemoryError> {
-    let Some(mut source) = reader.read_observation(public_id).await? else {
+    let Some(mut source) = reader
+        .read_observation(visibility.basis_tags(), public_id)
+        .await?
+    else {
         return Ok(None);
     };
     if !visibility.may_read(&source.episode).await? {
@@ -760,6 +773,7 @@ mod addressed_observation_tests {
 
         async fn read_observation(
             &self,
+            _: &[String],
             id: &str,
         ) -> Result<Option<ObservationCandidate>, MemoryError> {
             Ok(self.0.clone().map(|episode| ObservationCandidate {

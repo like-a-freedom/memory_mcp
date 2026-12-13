@@ -33,6 +33,16 @@ pub(crate) struct ValidatedObservation<'a> {
     pub references: &'a [String],
 }
 
+impl ItemRejection {
+    pub(crate) fn unavailable_reference() -> Self {
+        ItemRejection {
+            code: "reference_unavailable".into(),
+            message: "Use accessible evidence already stored in memory".into(),
+            field: Some("based_on".into()),
+        }
+    }
+}
+
 impl RememberItem {
     pub(crate) fn validate(
         &self,
@@ -85,11 +95,7 @@ impl RememberItem {
         )?;
         let references = self.based_on.as_deref().unwrap_or_default();
         if references.iter().any(|id| !visible.contains(id)) {
-            return Err(ItemRejection {
-                code: "reference_unavailable".into(),
-                message: "Use accessible evidence already stored in memory".into(),
-                field: Some("based_on".into()),
-            });
+            return Err(ItemRejection::unavailable_reference());
         }
         Ok(ValidatedObservation {
             item: self,

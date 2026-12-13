@@ -756,3 +756,181 @@ async fn claim_withdrawal_fences_a_leased_source_once_under_competing_retries() 
         json!(["withdrawn"])
     );
 }
+
+async fn derived_source(service: &MemoryService, basis: &str, text: &str) -> String {
+    let receipts = remember_batch(
+        service,
+        &Local,
+        &RememberBatch {
+            items: vec![RememberItem {
+                based_on: Some(vec![basis.to_owned()]),
+                ..text.into()
+            }],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("derive");
+    let [Stored(id)] = receipts.as_slice() else {
+        panic!("expected derived source")
+    };
+    id.clone()
+}
+
+#[tokio::test]
+async fn withdrawn_ancestor_hides_a_summary_of_a_copy_and_blocks_reuse() {
+    let (db, service) = setup().await;
+    let (_, basis) = roster(&service).await;
+    let copy = derived_source(&service, &basis, "Copy of the probe").await;
+    let summary = derived_source(&service, &copy, "Synthesis from probe").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let policy = PolicyTagVisibility::new(vec![]);
+    assert!(
+        recall_observation(&store, &policy, &summary)
+            .await
+            .expect("visible")
+            .is_some()
+    );
+    retract(&store, &Local, &[basis], "retired")
+        .await
+        .expect("withdraw");
+    assert!(
+        recall_observation(&store, &policy, &summary)
+            .await
+            .expect("hidden")
+            .is_none()
+    );
+    assert!(
+        search_observations(&store, &policy, "Synthesis", 1)
+            .await
+            .expect("search")
+            .items
+            .is_empty()
+    );
+    let receipts = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![RememberItem {
+                based_on: Some(vec![summary]),
+                .."Reuse".into()
+            }],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(matches!(
+        receipts.as_slice(),
+        [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(_)]
+    ));
+}
+
+#[tokio::test]
+async fn withdrawn_ancestor_masks_keyed_replay_without_replacing_the_receipt() {
+    let (db, service) = setup().await;
+    let (_, basis) = roster(&service).await;
+    let batch = RememberBatch {
+        items: vec![RememberItem {
+            based_on: Some(vec![basis.clone()]),
+            .."Reuse".into()
+        }],
+        idempotency_key: Some("copy".into()),
+    };
+    let original = remember_batch(&service, &Local, &batch)
+        .await
+        .expect("admit");
+    let [Stored(id)] = original.as_slice() else {
+        panic!("receipt")
+    };
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    retract(&store, &Local, &[basis], "retired")
+        .await
+        .expect("withdraw");
+    let replay = remember_batch(&service, &Local, &batch)
+        .await
+        .expect("replay");
+    assert!(
+        matches!(replay.as_slice(), [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(reason)] if reason.code=="reference_unavailable")
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE source_id FROM agent_request_item WHERE source_id=$id",
+            Some(json!({"id":id})),
+            "tenant"
+        )
+        .await
+        .expect("audit"),
+        json!([id])
+    );
+}
+
+#[tokio::test]
+async fn restricted_ancestor_masks_a_copy_only_for_readers_outside_its_policy() {
+    let (db, service) = setup().await;
+    let (_, basis) = roster(&service).await;
+    let copy = derived_source(&service, &basis, "Synthesis").await;
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    db.query("UPDATE episode SET policy_tags=['team'] WHERE episode_id IN (SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$id)",Some(json!({"id":basis})),"tenant").await.expect("restrict");
+    let denied = PolicyTagVisibility::new(vec![]);
+    let allowed = PolicyTagVisibility::new(vec!["team".into()]);
+    assert!(
+        recall_observation(&store, &denied, &copy)
+            .await
+            .expect("hidden")
+            .is_none()
+    );
+    assert!(
+        search_observations(&store, &denied, "Synthesis", 1)
+            .await
+            .expect("search")
+            .items
+            .is_empty()
+    );
+    assert!(
+        recall_observation(&store, &allowed, &copy)
+            .await
+            .expect("visible")
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn excessive_ancestry_is_rejected_before_storing_an_unreadable_summary() {
+    let (db, service) = setup().await;
+    let (_, mut basis) = roster(&service).await;
+    for _ in 0..7 {
+        basis = derived_source(&service, &basis, "Copy").await;
+    }
+    let store = EpisodeStoreClient::new(db.clone(), "tenant");
+    assert!(
+        recall_observation(&store, &PolicyTagVisibility::new(vec![]), &basis)
+            .await
+            .expect("at limit")
+            .is_some()
+    );
+    let batch = RememberBatch {
+        items: vec![RememberItem {
+            based_on: Some(vec![basis]),
+            .."Too deep".into()
+        }],
+        idempotency_key: None,
+    };
+    let receipts = remember_batch(&service, &Local, &batch)
+        .await
+        .expect("batch");
+    assert!(matches!(
+        receipts.as_slice(),
+        [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(_)]
+    ));
+    assert_eq!(
+        db.query(
+            "SELECT VALUE episode_id FROM episode WHERE content='Too deep'",
+            None,
+            "tenant"
+        )
+        .await
+        .expect("audit"),
+        json!([])
+    );
+}

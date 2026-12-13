@@ -14,7 +14,7 @@
 //! in [`crate::memory::episode_context_store`], which is memory's
 //! retrieval read.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use serde_json::{Value, json};
 
@@ -27,12 +27,42 @@ const AGENT_ENRICHMENT_VERSION: i64 = 1;
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.
 const RAW_VISIBLE: &str = "array::len((SELECT VALUE revision FROM agent_claim_withdrawal WHERE source_episode_id = $parent.episode_id LIMIT 1)) = 0";
-static VISIBLE_REFERENCES: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+// Start at a source identity. A missing, withdrawn or partially withdrawn
+// parent makes the entire raw derivation unsafe. Overflow and cycles fail closed.
+const CHECK_BASIS_LEVEL: &str = "|$edges, $step| {
+    IF $edges = NONE OR $edges = [] { RETURN $edges; };
+    IF array::len($edges) > 64 { RETURN NONE; };
+    LET $parents = array::distinct($edges);
+    LET $active = SELECT VALUE public_id FROM agent_source_identity
+        WHERE public_id IN $parents AND withdrawal_revision IS NONE
+        AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.episode_id
+            AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = []
+                 OR policy_tags CONTAINSANY $allowed_tags) LIMIT 1)) = 1
+        AND array::len((SELECT VALUE revision FROM agent_claim_withdrawal
+            WHERE source_episode_id = $parent.episode_id LIMIT 1)) = 0;
+    IF array::len($active) != array::len($parents) { RETURN NONE; };
+    RETURN (SELECT VALUE target_source_id FROM agent_source_dependency
+        WHERE source_id IN $active LIMIT 65);
+}";
+
+fn basis_check(initial_edges: &str) -> String {
+    format!("array::fold(<array>0..7, {initial_edges}, {CHECK_BASIS_LEVEL}) = []")
+}
+
+static BASIS_VISIBLE: LazyLock<String> = LazyLock::new(|| {
+    basis_check(
+        "(SELECT VALUE target_source_id FROM agent_source_dependency WHERE source_id = $parent.public_id LIMIT 65)",
+    )
+});
+static ADMISSIBLE_BASIS: LazyLock<String> = LazyLock::new(|| basis_check("$__agent_source_refs"));
+
+static VISIBLE_REFERENCES: LazyLock<String> = LazyLock::new(|| {
+    let basis = BASIS_VISIBLE.as_str();
     format!(
         "SELECT VALUE public_id FROM agent_source_identity \
-    WHERE withdrawal_revision IS NONE AND {RAW_VISIBLE} AND public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
+    WHERE withdrawal_revision IS NONE AND {RAW_VISIBLE} AND {basis} AND public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
     WHERE episode_id = $parent.episode_id AND (policy_tags IS NONE OR policy_tags IS NULL \
-    OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1)) = 1"
+    OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags) LIMIT 1)) = 1"
     )
 });
 
@@ -83,11 +113,16 @@ pub struct AgentItemInput<'a> {
 
 // The local worker has no access to tagged, inactive or archived sources.
 // Use the same predicate before NER and inside the conditional publication.
-const LOCAL_SOURCE: &str = "FROM type::record('episode', $key) WHERE episode_id = $episode \
+static LOCAL_SOURCE: LazyLock<String> = LazyLock::new(|| {
+    let basis = BASIS_VISIBLE.as_str();
+    format!(
+        "FROM type::record('episode', $key) WHERE episode_id = $episode \
     AND array::len((SELECT VALUE revision FROM agent_claim_withdrawal WHERE source_episode_id = $episode LIMIT 1)) = 0 AND source_type = 'observation' AND policy_tags = [] AND archived_at IS NONE \
     AND (status IS NONE OR status = 'active') \
     AND array::len((SELECT VALUE public_id FROM agent_source_identity \
-        WHERE withdrawal_revision IS NONE AND episode_id = $episode AND public_id = $public LIMIT 1)) = 1";
+        WHERE withdrawal_revision IS NONE AND episode_id = $episode AND public_id = $public AND {basis} LIMIT 1)) = 1"
+    )
+});
 
 pub(crate) struct EnrichmentInput {
     pub(crate) content: String,
@@ -110,11 +145,11 @@ impl EpisodeStoreClient {
             .ok_or_else(unavailable)?;
         let episode = job.episode_id.as_deref().ok_or_else(unavailable)?;
         let key = episode.strip_prefix("episode:").ok_or_else(unavailable)?;
-        let bindings = json!({"key": key, "public":public, "episode":episode, "job":job.job_id, "version": AGENT_ENRICHMENT_VERSION});
+        let bindings = json!({"allowed_tags":[], "key": key, "public":public, "episode":episode, "job":job.job_id, "version": AGENT_ENRICHMENT_VERSION});
         let rows = self
             .db
             .query(
-                &format!("SELECT VALUE content {LOCAL_SOURCE}"),
+                &format!("SELECT VALUE content {}", LOCAL_SOURCE.as_str()),
                 Some(bindings.clone()),
             )
             .await?;
@@ -136,7 +171,7 @@ impl EpisodeStoreClient {
             "UPDATE type::record('event_projection_job', $job) SET mentions = $spans, status = 'completed', completed_at = <string>time::now()
              WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > time::now()
              AND job_id = $job AND episode_id = $episode AND processing_version = $version AND event_id IS NONE
-             AND array::len((SELECT VALUE episode_id {LOCAL_SOURCE} AND content = $content)) = 1 RETURN job_id"
+             AND array::len((SELECT VALUE episode_id {} AND content = $content)) = 1 RETURN job_id", LOCAL_SOURCE.as_str()
         ), Some(vars)).await?;
         if rows.as_array().is_some_and(|r| r.len() == 1) {
             Ok(())
@@ -216,9 +251,13 @@ impl super::api::WithdrawalStore for EpisodeStoreClient {
 impl crate::memory::api::ObservationReader for EpisodeStoreClient {
     async fn read_observation(
         &self,
+        allowed_tags: &[String],
         public_id: &str,
     ) -> Result<Option<ObservationCandidate>, MemoryError> {
-        let Some(record) = self.select_agent_observation(public_id).await? else {
+        let Some(record) = self
+            .select_visible_observation(public_id, allowed_tags)
+            .await?
+        else {
             return Ok(None);
         };
         let episode = record
@@ -250,10 +289,11 @@ impl crate::memory::api::ObservationSearch for EpisodeStoreClient {
         keys: &[&str],
         allowed_tags: &[String],
     ) -> Result<Vec<IdentityEvidence>, MemoryError> {
+        let basis = BASIS_VISIBLE.as_str();
         let rows = self.db.query(
             &format!("SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
              FROM episode WHERE identity_keys CONTAINSANY $keys AND {RAW_VISIBLE}
-             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)) = 1
+             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)) = 1
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
              ORDER BY source_id"),
             Some(json!({"keys": keys, "allowed_tags":allowed_tags}))).await?;
@@ -352,14 +392,23 @@ impl EpisodeStoreClient {
         &self,
         public_id: &str,
     ) -> Result<Option<Value>, MemoryError> {
+        self.select_visible_observation(public_id, &[]).await
+    }
+
+    async fn select_visible_observation(
+        &self,
+        public_id: &str,
+        allowed_tags: &[String],
+    ) -> Result<Option<Value>, MemoryError> {
         if !valid_source_id(public_id) {
             return Ok(None);
         }
+        let basis = BASIS_VISIBLE.as_str();
         let rows = self
             .db
             .query(
-                &format!("SELECT episode_id FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {RAW_VISIBLE} LIMIT 1"),
-                Some(json!({"public_id": public_id})),
+                &format!("SELECT episode_id FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {RAW_VISIBLE} AND {basis} LIMIT 1"),
+                Some(json!({"public_id": public_id,"allowed_tags":allowed_tags})),
             )
             .await?;
         let rows = rows.as_array().ok_or_else(|| {
@@ -383,8 +432,8 @@ impl EpisodeStoreClient {
         Ok(Some(source))
     }
 
-    /// Internal lexical lookup. The trusted tag set is mandatory; operation grants,
-    /// withdrawal and transport authorization are enforced by the future use case.
+    /// Internal lexical lookup under current source and dependency visibility.
+    /// The caller still enforces the operation grant.
     async fn search_agent_observations(
         &self,
         query: &str,
@@ -402,13 +451,14 @@ impl EpisodeStoreClient {
         } else {
             ("content @1@ $query", "search::score(1)")
         };
+        let basis = BASIS_VISIBLE.as_str();
         let sql = format!(
             "SELECT *, record::id(id) AS record_key, {score} AS score,
                 (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_public_id
              FROM episode WHERE {predicate} AND {RAW_VISIBLE}
              AND ($unbound OR (name_origin ?? NULL) = $origin)
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)) > 0
+             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)) > 0
              ORDER BY score DESC, episode_id ASC LIMIT $limit"
         );
         let rows = self.db.query(&sql, Some(json!({
@@ -697,13 +747,31 @@ impl EpisodeStoreClient {
                 &VISIBLE_REFERENCES,
                 Some(json!({
                     "__agent_source_refs": ids,
-                    "__agent_allowed_tags": allowed_tags,
+                    "allowed_tags": allowed_tags,
                 })),
             )
             .await?;
         serde_json::from_value(rows).map_err(|_| {
             MemoryError::Storage("source reference lookup returned invalid rows".into())
         })
+    }
+
+    pub(super) async fn admissible_basis(
+        &self,
+        ids: &[String],
+        tags: &[String],
+    ) -> Result<bool, MemoryError> {
+        let ids = ids.iter().collect::<std::collections::BTreeSet<_>>();
+        let rows = self
+            .db
+            .query(
+                &format!("RETURN [{}]", ADMISSIBLE_BASIS.as_str()),
+                Some(json!({"__agent_source_refs":ids,"allowed_tags":tags})),
+            )
+            .await?;
+        rows[0]
+            .as_bool()
+            .ok_or_else(|| MemoryError::Storage("invalid evidence check".into()))
     }
 
     /// Commit an item and its accessible source references in one transaction.
@@ -807,10 +875,7 @@ impl EpisodeStoreClient {
         let source_refs: std::collections::BTreeSet<&str> =
             references.source_ids.iter().map(String::as_str).collect();
         bindings.insert("__agent_source_refs".into(), json!(source_refs));
-        bindings.insert(
-            "__agent_allowed_tags".into(),
-            json!(references.allowed_tags),
-        );
+        bindings.insert("allowed_tags".into(), json!(references.allowed_tags));
         // The public source id is server-assigned and unique for an episode.  Its
         // restricted alphabet makes this versioned job identity unambiguous.
         bindings.insert(
@@ -840,15 +905,14 @@ impl EpisodeStoreClient {
         let correction_sql = correction
             .map(|target| target.bind(bindings, &mut revision))
             .unwrap_or_default();
-        let visible_references = VISIBLE_REFERENCES.as_str();
+        let admissible = ADMISSIBLE_BASIS.as_str();
         let mutation = format!(
             "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
              IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
              IF array::len($__agent_source_refs) > 0 {{ \
-                 LET $__visible = {visible_references}; \
-                 IF array::len($__visible) != array::len($__agent_source_refs) {{ THROW 'referenced source is unavailable'; }}; \
+                 IF !({admissible}) {{ THROW 'referenced source is unavailable'; }}; \
              }}; \
              {source_sql}; {correction_sql} \
              FOR $__ref IN $__agent_source_refs {{ CREATE agent_source_dependency SET source_id = $__agent_public_id, target_source_id = $__ref; }}; \
@@ -972,12 +1036,24 @@ impl EpisodeStoreClient {
         let field = row.get("rejection_field").and_then(Value::as_str);
         match (source_id, code, message, field) {
             (Some(source_id), None, None, None) => {
-                if self.select_agent_observation(source_id).await?.is_none() {
-                    return Err(MemoryError::Storage(
+                // A receipt attests a commit. Its caller checks current reference
+                // access separately, including when masking a prior success.
+                let state = self.db.query(&format!(
+                    "SELECT VALUE (withdrawal_revision IS NONE AND {RAW_VISIBLE})
+                     FROM agent_source_identity WHERE public_id = $id
+                     AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.episode_id LIMIT 1)) = 1 LIMIT 1"
+                ), Some(json!({"id":source_id}))).await?;
+                match state[0].as_bool() {
+                    Some(true) => Ok(Some(AgentItemOutcome::Stored(source_id.to_owned()))),
+                    Some(false) => Ok(Some(AgentItemOutcome::Rejected(ItemRejection {
+                        code: "source_unavailable".into(),
+                        message: "The stored source is unavailable.".into(),
+                        field: None,
+                    }))),
+                    None => Err(MemoryError::Storage(
                         "item receipt points to a missing source".into(),
-                    ));
+                    )),
                 }
-                Ok(Some(AgentItemOutcome::Stored(source_id.to_owned())))
             }
             (None, Some(code), Some(message), field)
                 if !code.trim().is_empty() && !message.trim().is_empty() =>

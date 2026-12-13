@@ -431,7 +431,19 @@ impl super::api::BatchWriter for IngestionService {
                 .await;
             // Another correction may have won after admission. Only a fresh
             // negative lookup makes this terminal. Keep storage failures retryable.
-            if result.is_err() && item.corrects.is_some() && resolve().await?.is_none() {
+            if result.is_err()
+                && !observation.references.is_empty()
+                && !self
+                    .episode_store
+                    .admissible_basis(observation.references, tags.unwrap_or_default())
+                    .await?
+            {
+                let reason = super::episode_store::ItemRejection::unavailable_reference();
+                self.episode_store
+                    .reject_agent_observation(&request, index, reason.clone())
+                    .await?;
+                results.push(AgentItemOutcome::Rejected(reason));
+            } else if result.is_err() && item.corrects.is_some() && resolve().await?.is_none() {
                 results.push(
                     self.episode_store
                         .reject_agent_observation(&request, index, unavailable())

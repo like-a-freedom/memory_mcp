@@ -28,6 +28,16 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 07.3 partial. Four red tests exposed indirect raw disclosure,
+  a storage error during keyed replay, ignored changes in upstream tags and
+  acceptance of a chain too deep to read. The internal observation paths now
+  check recorded source dependencies before disclosure and inside admission.
+  Seven hops and 64 edges per level are provisional bounds (ADR-0089).
+  Five selected agent_retract cases, four agent_remember cases, the addressed
+  visibility failure test and scoped Clippy passed. The library linker warned
+  about unwind size. Relation endpoints, other presentations and projection
+  support still require verification. Checklist unchanged.
+
 - 2026-12-13, 07.1 scenarios and part of 07.3. Three cases first returned
   Unavailable for a visible claim. Migration 073 and the Knowledge checks now
   preserve one authorized decision. A fourth failing case left the worker lease
