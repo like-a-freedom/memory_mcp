@@ -8,11 +8,19 @@ pub struct RememberBatch {
     pub idempotency_key: Option<String>,
 }
 
+/// A trusted adapter checks the current write grant and the original binding.
+/// A changed owner or namespace must invalidate the operation.
+#[async_trait::async_trait]
+pub trait RememberAuthority: Send + Sync {
+    fn owner(&self) -> &str;
+    async fn authorize(&self) -> Result<(), MemoryError>;
+}
+
 #[async_trait::async_trait]
 pub trait BatchWriter: Send + Sync {
     async fn write_batch(
         &self,
-        owner: &str,
+        authority: &dyn RememberAuthority,
         command: &RememberBatch,
     ) -> Result<Vec<AgentItemOutcome>, MemoryError>;
 }
@@ -20,10 +28,10 @@ pub trait BatchWriter: Send + Sync {
 /// The stable owner comes from the authenticated binding, never from tool input.
 pub async fn remember_batch(
     writer: &(impl BatchWriter + ?Sized),
-    owner: &str,
+    authority: &dyn RememberAuthority,
     command: &RememberBatch,
 ) -> Result<Vec<AgentItemOutcome>, MemoryError> {
-    if owner.trim().is_empty()
+    if authority.owner().trim().is_empty()
         || command.items.is_empty()
         || command
             .idempotency_key
@@ -34,5 +42,9 @@ pub async fn remember_batch(
             "remember requires an owner, items and a nonblank key if supplied".into(),
         ));
     }
-    writer.write_batch(owner, command).await
+    authority.authorize().await?;
+    let outcome = writer.write_batch(authority, command).await;
+    // Even an idempotency conflict reveals a prior request.
+    authority.authorize().await?;
+    outcome
 }

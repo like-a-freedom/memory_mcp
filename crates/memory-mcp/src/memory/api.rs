@@ -15,7 +15,9 @@
 use chrono::{DateTime, Utc};
 
 use crate::error::MemoryError;
-pub use crate::memory::capabilities::remember::{BatchWriter, RememberBatch, remember_batch};
+pub use crate::memory::capabilities::remember::{
+    BatchWriter, RememberAuthority, RememberBatch, remember_batch,
+};
 use crate::memory::lifecycle_workers::LifecycleHandles;
 use crate::models::{
     AssembledContextItem, ContextAssemblyResult, ExtractResult, TemporalContextQuery,

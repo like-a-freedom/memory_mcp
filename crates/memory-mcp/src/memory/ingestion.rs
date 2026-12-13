@@ -285,10 +285,11 @@ fn observation_record(content: &str) -> (String, String, Value) {
 impl super::api::BatchWriter for IngestionService {
     async fn write_batch(
         &self,
-        owner: &str,
+        authority: &dyn super::api::RememberAuthority,
         command: &super::api::RememberBatch,
     ) -> Result<Vec<super::episode_store::AgentItemOutcome>, MemoryError> {
         use super::episode_store::{AgentItemInput, ItemRejection, SourceReferences};
+        let owner = authority.owner();
         // One caller-bucket charge per submission, including a replay.
         self.rate_limiter.check_access(Some(&AccessPayload {
             caller_id: Some(owner.to_owned()),
@@ -310,6 +311,9 @@ impl super::api::BatchWriter for IngestionService {
         };
         let mut results = Vec::with_capacity(command.items.len());
         for (index, content) in command.items.iter().enumerate() {
+            if index > 0 {
+                authority.authorize().await?;
+            }
             if content.trim().is_empty() || crate::models::contains_credential_material(content) {
                 results.push(
                     self.episode_store
@@ -470,6 +474,18 @@ mod tests {
         assert!(matches!(result, Err(MemoryError::Validation(_))));
     }
 
+    struct LocalAuthority;
+
+    #[async_trait::async_trait]
+    impl crate::memory::api::RememberAuthority for LocalAuthority {
+        fn owner(&self) -> &str {
+            "owner"
+        }
+        async fn authorize(&self) -> Result<(), MemoryError> {
+            Ok(())
+        }
+    }
+
     #[tokio::test]
     async fn batch_admission_charges_once_per_submission_including_replay() {
         use crate::memory::api::{RememberBatch, remember_batch};
@@ -481,15 +497,15 @@ mod tests {
             items: vec!["original".into(), " ".into(), "original".into()],
             idempotency_key: Some("retry".into()),
         };
-        let first = remember_batch(&service, "owner", &command)
+        let first = remember_batch(&service, &LocalAuthority, &command)
             .await
             .expect("first token");
         assert!(matches!(first.as_slice(), [Stored(a), Rejected(_), Stored(b)] if a != b));
-        let replay = remember_batch(&service, "owner", &command)
+        let replay = remember_batch(&service, &LocalAuthority, &command)
             .await
             .expect("second token");
         assert_eq!(first, replay);
-        let denied = remember_batch(&service, "owner", &command).await;
+        let denied = remember_batch(&service, &LocalAuthority, &command).await;
         assert!(
             matches!(denied, Err(MemoryError::Validation(message)) if message == "rate limit exceeded")
         );

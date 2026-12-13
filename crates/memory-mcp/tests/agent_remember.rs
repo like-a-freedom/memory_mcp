@@ -79,6 +79,10 @@ impl DbClient for ConcurrentLookup {
 }
 
 async fn store() -> RequestStoreClient {
+    RequestStoreClient::new(request_database().await, "tenant")
+}
+
+async fn request_database() -> Arc<SurrealDbClient> {
     let db = Arc::new(
         SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
             .await
@@ -87,7 +91,7 @@ async fn store() -> RequestStoreClient {
     db.apply_migrations("tenant")
         .await
         .expect("apply migrations");
-    RequestStoreClient::new(db, "tenant")
+    db
 }
 
 #[tokio::test]
@@ -493,6 +497,86 @@ async fn open_request_store(path: &std::path::Path) -> Arc<SurrealDbClient> {
     db
 }
 
+#[derive(Default)]
+struct TestAuthority {
+    revoke_after_admission: bool,
+    admitted: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait::async_trait]
+impl memory_mcp::memory::api::RememberAuthority for TestAuthority {
+    fn owner(&self) -> &str {
+        "owner"
+    }
+    async fn authorize(&self) -> Result<(), memory_mcp::MemoryError> {
+        if self.revoke_after_admission
+            && self
+                .admitted
+                .swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(memory_mcp::MemoryError::Auth(
+                "write permission revoked".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn replay_cannot_return_a_receipt_after_revocation() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    let db = request_database().await;
+    let service =
+        memory_mcp::service::MemoryService::new(db, "tenant".into(), "warn".into(), 50, 100)
+            .expect("service");
+    let command = RememberBatch {
+        items: vec!["original".into()],
+        idempotency_key: Some("retry".into()),
+    };
+    remember_batch(&service, &TestAuthority::default(), &command)
+        .await
+        .expect("store");
+    let revoked = TestAuthority {
+        revoke_after_admission: true,
+        ..Default::default()
+    };
+    let replay = remember_batch(&service, &revoked, &command).await;
+    assert!(
+        matches!(replay, Err(memory_mcp::MemoryError::Auth(_))),
+        "revocation must withhold the stored outcome"
+    );
+}
+
+#[tokio::test]
+async fn revocation_stops_unfinished_positions() {
+    use memory_mcp::memory::api::{RememberBatch, remember_batch};
+    let db = request_database().await;
+    let service = memory_mcp::service::MemoryService::new(
+        db.clone(),
+        "tenant".into(),
+        "warn".into(),
+        50,
+        100,
+    )
+    .expect("service");
+    let command = RememberBatch {
+        items: vec!["original".into(), "next".into()],
+        idempotency_key: Some("retry".into()),
+    };
+    let revoked = TestAuthority {
+        revoke_after_admission: true,
+        ..Default::default()
+    };
+    let result = remember_batch(&service, &revoked, &command).await;
+    assert!(matches!(result, Err(memory_mcp::MemoryError::Auth(_))));
+    assert_eq!(
+        db.query("SELECT VALUE content FROM episode", None, "tenant")
+            .await
+            .expect("read committed items"),
+        json!(["original"])
+    );
+}
+
 fn batch_payload() -> serde_json::Value {
     json!({"items":[{"content":"original"},{"content":"next"}]})
 }
@@ -593,15 +677,16 @@ async fn recover_after_process_kill_at_item_zero() {
         items: vec!["original".into(), "next".into()],
         idempotency_key: Some("retry".into()),
     };
-    let results = memory_mcp::memory::api::remember_batch(&service, "owner", &command)
-        .await
-        .expect("resume automatically");
+    let results =
+        memory_mcp::memory::api::remember_batch(&service, &TestAuthority::default(), &command)
+            .await
+            .expect("resume automatically");
     use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
     assert!(
         matches!(results.as_slice(), [Stored(first), Stored(next)] if first == "src_first" && next != first)
     );
     assert_eq!(
-        memory_mcp::memory::api::remember_batch(&service, "owner", &command)
+        memory_mcp::memory::api::remember_batch(&service, &TestAuthority::default(), &command)
             .await
             .expect("replay"),
         results

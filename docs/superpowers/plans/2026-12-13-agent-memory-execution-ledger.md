@@ -26,6 +26,15 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 05.2 partial. With only an admission check,
+  `replay_cannot_return_a_receipt_after_revocation` returned a stored receipt
+  after the authority revoked access. The Memory use case now checks the
+  trusted adapter before admission and before returning outcomes or conflicts.
+  Ingestion rechecks between items. Four cases passed with
+  `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --lib --test agent_remember -- replay_cannot_return_a_receipt_after_revocation recover_after_process_kill_at_item_zero batch_admission_charges_once_per_submission_including_replay revocation_stops_unfinished_positions`.
+  These use controlled authorities. No atomicity across the control and tenant
+  stores is claimed. Real transport principals and rebinding belong to 12.
+
 - 2026-12-13, 05.1–2 partial. The process-kill scenario first failed to compile
   against the missing Memory batch API. With the new internal operation,
   `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --test agent_remember -- recover_after_process_kill_at_item_zero`
