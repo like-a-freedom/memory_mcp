@@ -2,11 +2,12 @@
 use super::{CallToolResult, ErrorData, MemoryMcp, Parameters, RecallParams};
 use crate::MemoryError;
 use crate::memory::api::{
-    PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority, RetractOutcome,
-    remember_batch, retract,
+    BatchPosition, IdentityAssertion, PolicyTagVisibility, RememberAuthority, RememberBatch,
+    RememberItem, RetractAuthority, RetractOutcome, SubmittedBatch, remember_batch, retract,
 };
-use crate::memory::episode_store::{AgentItemOutcome, EpisodeStoreClient};
+use crate::memory::episode_store::{AgentItemOutcome, EpisodeStoreClient, ItemRejection};
 use rmcp::{handler::server::common::schema_for_type, tool, tool_router};
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -14,6 +15,61 @@ use serde_json::{Value, json};
 struct Withdrawal {
     ids: Vec<String>,
     reason: String,
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+enum Position {
+    Observation(Box<RememberItem>),
+    Malformed(Value),
+}
+
+impl Position {
+    fn decode(value: Value) -> Self {
+        if value
+            .as_object()
+            .is_some_and(|fields| !fields.values().any(Value::is_null))
+            && let Ok(item) = RememberItem::deserialize(&value)
+        {
+            return Self::Observation(Box::new(item));
+        }
+        Self::Malformed(value)
+    }
+}
+
+impl BatchPosition for Position {
+    fn observation(&self) -> Result<&RememberItem, ItemRejection> {
+        match self {
+            Self::Observation(item) => Ok(item),
+            Self::Malformed(value) => {
+                let field = if !value["content"].is_string() {
+                    Some("content")
+                } else if value
+                    .get("identity")
+                    .is_some_and(|v| IdentityAssertion::deserialize(v).is_err())
+                {
+                    Some("identity")
+                } else {
+                    [
+                        "observed_at",
+                        "valid_from",
+                        "corrects",
+                        "interpretation",
+                        "source_ref",
+                        "origin",
+                    ]
+                    .into_iter()
+                    .find(|f| value.get(*f).is_some_and(|v| !v.is_string()))
+                };
+                Err(ItemRejection {
+                    code: "invalid_item".into(),
+                    field: field.map(str::to_owned),
+                    message: "Supply an observation matching the item schema. Omit unknown values."
+                        .into(),
+                })
+            }
+        }
+    }
 }
 
 impl MemoryMcp {
@@ -125,12 +181,21 @@ impl MemoryMcp {
         if raw.to_string().len() > limit || raw.get("idempotency_key").is_some_and(Value::is_null) {
             return Ok(failure(MemoryError::Validation("invalid envelope".into())));
         }
-        let Ok(batch) = serde_json::from_value::<RememberBatch>(raw) else {
+        let Ok(batch) = serde_json::from_value::<SubmittedBatch<Value>>(raw) else {
             return Ok(failure(MemoryError::Validation("invalid batch".into())));
         };
-        if batch.items.len() > 64 || batch.items.iter().any(|i| i.content.len() > 256 * 1024) {
+        if batch.items.len() > 64
+            || batch
+                .items
+                .iter()
+                .any(|i| i["content"].as_str().is_some_and(|c| c.len() > 256 * 1024))
+        {
             return Ok(failure(MemoryError::Validation("request too large".into())));
         }
+        let batch = SubmittedBatch {
+            items: batch.items.into_iter().map(Position::decode).collect(),
+            idempotency_key: batch.idempotency_key,
+        };
         let outcomes = match remember_batch(self.service.as_ref(), self, &batch).await {
             Ok(items) => items,
             Err(e) => return Ok(failure(e)),

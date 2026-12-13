@@ -146,9 +146,22 @@ impl From<&str> for RememberItem {
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct RememberBatch {
-    pub items: Vec<RememberItem>,
+pub struct SubmittedBatch<T> {
+    pub items: Vec<T>,
     pub idempotency_key: Option<String>,
+}
+
+pub type RememberBatch = SubmittedBatch<RememberItem>;
+
+/// Keep the submitted position in the retry digest even when decoding failed.
+pub trait BatchPosition: serde::Serialize + Sync {
+    fn observation(&self) -> Result<&RememberItem, ItemRejection>;
+}
+
+impl BatchPosition for RememberItem {
+    fn observation(&self) -> Result<&RememberItem, ItemRejection> {
+        Ok(self)
+    }
 }
 
 /// A trusted adapter checks the current write grant and the original binding.
@@ -174,18 +187,18 @@ pub trait RememberAuthority: Send + Sync {
 
 #[async_trait::async_trait]
 pub trait BatchWriter: Send + Sync {
-    async fn write_batch(
+    async fn write_batch<T: BatchPosition>(
         &self,
         authority: &dyn RememberAuthority,
-        command: &RememberBatch,
+        command: &SubmittedBatch<T>,
     ) -> Result<Vec<AgentItemOutcome>, MemoryError>;
 }
 
 /// The stable owner comes from the authenticated binding, never from tool input.
-pub async fn remember_batch(
+pub async fn remember_batch<T: BatchPosition>(
     writer: &(impl BatchWriter + ?Sized),
     authority: &dyn RememberAuthority,
-    command: &RememberBatch,
+    command: &SubmittedBatch<T>,
 ) -> Result<Vec<AgentItemOutcome>, MemoryError> {
     if authority.owner().trim().is_empty()
         || command.items.is_empty()

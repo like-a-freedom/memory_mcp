@@ -112,3 +112,32 @@ async fn candidate_source_lifecycle() {
     );
     worker.abort();
 }
+
+#[tokio::test]
+async fn candidate_malformed_item_preserves_sibling_and_retry_identity() {
+    if option_env!("MEMORY_MCP_AGENT_CATALOG") != Some("candidate") {
+        return;
+    }
+    let mcp = MemoryMcp::new(common::make_service().await);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let mut args = json!({"idempotency_key":"batch","items":[{"content":"Atlas","identity":{"aliases":[]}},{"content":"Valid"},{"content":"Other","observed_at":null}]});
+    let first = call(&mut io, "remember", args.clone()).await;
+    assert_eq!(first["results"][0]["error"]["field"], "identity");
+    assert_eq!(first["results"][1]["status"], "stored");
+    assert_eq!(first["results"][2]["error"]["field"], "observed_at");
+    assert_eq!(first, call(&mut io, "remember", args.clone()).await);
+    args["items"][0]["identity"] = json!(false);
+    let conflict = request(
+        &mut io,
+        "tools/call",
+        json!({"name":"remember","arguments":args}),
+    )
+    .await;
+    assert_eq!(
+        conflict["result"]["structuredContent"]["code"],
+        "idempotency_conflict"
+    );
+    worker.abort();
+}

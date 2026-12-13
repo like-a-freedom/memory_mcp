@@ -32,6 +32,12 @@ items depend on later use cases and transport tests as recorded in the plan.
 
 ## Evidence log
 
+- 2026-12-13, 11.1–2 partial. candidate_malformed_item_preserves_sibling_and_retry_identity
+  first got a whole-call invalid_arguments. Now malformed identity and explicit null time
+  receive indexed refusals, a valid sibling commits, identical replay returns the same
+  receipts and changing only the malformed item conflicts. The original observation-time
+  regression passed (51 cases filtered out). Scoped Clippy passed.
+
 - 2026-12-13, 11.1–2 partial. The modern stdio catalog returned eight names in the
   candidate before routing and the lifecycle had no tool payload. Both agent_wire
   cases pass with test-fixtures and MEMORY_MCP_AGENT_CATALOG=candidate at compile time.

@@ -283,10 +283,10 @@ fn observation_record(content: &str) -> (String, String, Value) {
 
 #[async_trait::async_trait]
 impl super::api::BatchWriter for IngestionService {
-    async fn write_batch(
+    async fn write_batch<T: crate::memory::api::BatchPosition>(
         &self,
         authority: &dyn super::api::RememberAuthority,
-        command: &super::api::RememberBatch,
+        command: &super::api::SubmittedBatch<T>,
     ) -> Result<Vec<super::episode_store::AgentItemOutcome>, MemoryError> {
         use super::episode_store::{AgentItemInput, AgentItemOutcome, SourceReferences};
         let owner = authority.owner();
@@ -306,7 +306,10 @@ impl super::api::BatchWriter for IngestionService {
             payload["name_origin"] = json!(origin);
         }
         let lineage = authority.correction_lineage();
-        if command.items.iter().any(|item| item.corrects.is_some())
+        if command
+            .items
+            .iter()
+            .any(|item| item.observation().is_ok_and(|i| i.corrects.is_some()))
             && let Some(lineage) = lineage
         {
             payload["correction_lineage"] = json!(lineage);
@@ -325,6 +328,7 @@ impl super::api::BatchWriter for IngestionService {
                 let ids = command
                     .items
                     .iter()
+                    .filter_map(|item| item.observation().ok())
                     .flat_map(|item| item.based_on.as_deref().unwrap_or_default())
                     .map(String::as_str)
                     .collect();
@@ -337,6 +341,17 @@ impl super::api::BatchWriter for IngestionService {
             if index > 0 {
                 authority.authorize().await?;
             }
+            let item = match item.observation() {
+                Ok(item) => item,
+                Err(reason) => {
+                    results.push(
+                        self.episode_store
+                            .reject_agent_observation(&request, index, reason)
+                            .await?,
+                    );
+                    continue;
+                }
+            };
             let mut validated = item.validate(&visible);
             let start = validated.as_ref().ok().and_then(|v| v.valid_from);
             let resolve = || async {
@@ -633,7 +648,8 @@ mod tests {
     #[tokio::test]
     async fn provider_free_batch_preserves_conflicting_evidence_without_promoting_inferences() {
         use crate::memory::api::{
-            PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
+            PolicyTagVisibility, RememberBatch, RememberItem, SubmittedBatch, remember_batch,
+            search_observations,
         };
         use crate::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
         let service = ingestion_service().await.expect("isolated storage");

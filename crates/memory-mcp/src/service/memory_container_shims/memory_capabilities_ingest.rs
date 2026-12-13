@@ -40,10 +40,10 @@ impl crate::memory::api::ObservationWriter for crate::service::MemoryService {
 
 #[async_trait::async_trait]
 impl crate::memory::api::BatchWriter for crate::service::MemoryService {
-    async fn write_batch(
+    async fn write_batch<T: crate::memory::api::BatchPosition>(
         &self,
         authority: &dyn crate::memory::api::RememberAuthority,
-        command: &crate::memory::api::RememberBatch,
+        command: &crate::memory::api::SubmittedBatch<T>,
     ) -> Result<Vec<crate::memory::episode_store::AgentItemOutcome>, MemoryError> {
         crate::memory::api::BatchWriter::write_batch(&self.ingestion_service, authority, command)
             .await
