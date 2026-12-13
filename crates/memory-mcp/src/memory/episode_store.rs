@@ -23,6 +23,15 @@ use crate::storage::{BoundDbClient, DbClient};
 
 const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
+fn valid_source_id(id: &str) -> bool {
+    id.strip_prefix("src_").is_some_and(|suffix| {
+        !suffix.is_empty()
+            && suffix
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    })
+}
+
 /// A terminal rejection determined by the item validation use case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemRejection {
@@ -144,7 +153,7 @@ impl EpisodeStoreClient {
                     LET $existing = SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $item.episode_id;
                     IF array::len($existing) = 0 {
                         CREATE agent_source_identity CONTENT $item;
-                    } ELSE IF array::len($existing) != 1 OR !string::starts_with($existing[0], 'src_') {
+                    } ELSE IF array::len($existing) != 1 OR !string::matches($existing[0], /^src_[A-Za-z0-9_]+$/) {
                         THROW 'invalid source identity';
                     };
                 }", Some(json!({"mappings":mappings}))).await?;
@@ -158,6 +167,9 @@ impl EpisodeStoreClient {
         &self,
         public_id: &str,
     ) -> Result<Option<Value>, MemoryError> {
+        if !valid_source_id(public_id) {
+            return Ok(None);
+        }
         let rows = self
             .db
             .query(
@@ -180,6 +192,9 @@ impl EpisodeStoreClient {
         let source = self.select_episode(record_id).await?.ok_or_else(|| {
             MemoryError::Storage("source identity points to a missing episode".into())
         })?;
+        if source["episode_id"] != record_id {
+            return Err(MemoryError::Storage("episode identity mismatch".into()));
+        }
         Ok(Some(source))
     }
 
@@ -192,7 +207,7 @@ impl EpisodeStoreClient {
         limit: usize,
     ) -> Result<Vec<crate::memory::api::ObservationSearchCandidate>, MemoryError> {
         let rows = self.db.query(
-            "SELECT *, search::score(1) AS score, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id FROM episode WHERE content @1@ $query AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags) AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0 ORDER BY score DESC, episode_id ASC LIMIT $limit",
+            "SELECT *, record::id(id) AS record_key, search::score(1) AS score, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)[0] AS source_public_id FROM episode WHERE content @1@ $query AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags) AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id LIMIT 1)) > 0 ORDER BY score DESC, episode_id ASC LIMIT $limit",
             Some(json!({"query": query, "allowed_tags": allowed_tags, "limit": limit})),
         ).await?;
         let rows = rows
@@ -204,9 +219,16 @@ impl EpisodeStoreClient {
                 .as_object()
                 .and_then(crate::memory::record_parsing::episode_from_record)
                 .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
+            let key = row["record_key"]
+                .as_str()
+                .ok_or_else(|| MemoryError::Storage("unsupported episode key".into()))?;
+            if row["episode_id"] != format!("episode:{key}") {
+                return Err(MemoryError::Storage("episode identity mismatch".into()));
+            }
             let public_id = row
                 .get("source_public_id")
                 .and_then(Value::as_str)
+                .filter(|id| valid_source_id(id))
                 .ok_or_else(|| {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
@@ -312,12 +334,7 @@ impl EpisodeStoreClient {
                 "episode identity does not match record id".into(),
             ));
         }
-        if !public_id.starts_with("src_")
-            || public_id.len() <= 4
-            || !public_id[4..]
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-        {
+        if !valid_source_id(public_id) {
             return Err(MemoryError::Validation(
                 "invalid public source identity".into(),
             ));
@@ -1028,6 +1045,64 @@ mod tests {
             )
             .await
             .expect("seed episode should succeed");
+    }
+
+    async fn mapped_source_fixture(public_id: &str) -> EpisodeStoreClient {
+        let store = EpisodeStoreClient::new(make_db().await, "org");
+        seed_episode(&store, "episode:old-one", "2026-01-01T00:00:00Z").await;
+        store.db.query(
+            "CREATE agent_source_identity SET public_id = $public_id, episode_id = 'episode:old-one'",
+            Some(json!({"public_id": public_id})),
+        ).await.expect("seed mapping");
+        store
+    }
+
+    #[tokio::test]
+    async fn source_integrity_search_preserves_existing_opaque_id() {
+        use crate::memory::api::{PolicyTagVisibility, search_observations};
+        let store = mapped_source_fixture("src_old").await;
+        crate::storage::map_historical_identities(&store.db)
+            .await
+            .unwrap();
+        let hits = search_observations(&store, &PolicyTagVisibility::new(vec![]), "content", 1)
+            .await
+            .unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].source_id, "src_old");
+    }
+
+    #[tokio::test]
+    async fn source_integrity_search_refuses_record_keys_in_public_ids() {
+        use crate::memory::api::{PolicyTagVisibility, search_observations};
+        let store = mapped_source_fixture("src_episode:old-one").await;
+        let result =
+            search_observations(&store, &PolicyTagVisibility::new(vec![]), "content", 1).await;
+        assert!(matches!(result, Err(crate::MemoryError::Storage(_))));
+    }
+
+    #[tokio::test]
+    async fn source_integrity_rejects_mismatched_addressed_episode() {
+        let store = mapped_source_fixture("src_old").await;
+        store
+            .db
+            .query(
+                "UPDATE episode:⟨old-one⟩ SET episode_id = 'episode:other'",
+                None,
+            )
+            .await
+            .unwrap();
+        let result = store.select_agent_observation("src_old").await;
+        assert!(matches!(result, Err(crate::MemoryError::Storage(_))));
+    }
+
+    #[tokio::test]
+    async fn source_integrity_conversion_refuses_embedded_record_key() {
+        let store = mapped_source_fixture("src_episode:old-one").await;
+        assert!(
+            crate::storage::map_historical_identities(&store.db)
+                .await
+                .is_err()
+        );
     }
 
     /// An empty store has never learned anything, which reads as absent.

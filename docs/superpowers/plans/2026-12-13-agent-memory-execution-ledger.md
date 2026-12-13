@@ -27,6 +27,14 @@ further stage 05 work. Completed slices do not by themselves close either stage.
 
 ## Evidence log
 
+- 2026-12-13, 04.2. Three source_integrity_ cases failed before the fix. Search and
+  offline conversion accepted a public ID containing an episode key, and addressed
+  lookup returned a row whose episode_id disagreed with the mapped record. All seven
+  cases passed with `cargo gc test -p memory_mcp --locked --features fs-watch,mcp-apps,streamable-http,test-fixtures --lib source_integrity_ -- offline_identity_mapping_`,
+  including preservation of an existing opaque ID. See SurrealDB
+  [record::id](https://surrealdb.com/docs/reference/query-language/functions/database-functions/record)
+  and [string::matches](https://surrealdb.com/docs/reference/query-language/functions/database-functions/string).
+
 - 2026-12-13, stage 04, item 2 of 4, partial. The offline storage API now maps existing
   episodes and persisted claims in a bound copy. Three isolated offline_identity_mapping
   scenarios verified stable replay with unchanged episode and revision history, rejection of
