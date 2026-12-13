@@ -727,4 +727,13 @@ async fn rejected_outbox_event_rolls_back_observation_identity_and_revision() {
         .await
         .expect("read events");
     assert_eq!(events, json!([]));
+    let clock = db
+        .query(
+            "SELECT VALUE latest_revision FROM knowledge_revision_clock:active",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("read revision clock");
+    assert_eq!(clock, json!([0]));
 }

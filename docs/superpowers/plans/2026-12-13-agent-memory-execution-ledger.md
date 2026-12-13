@@ -20,7 +20,7 @@ cutover has been performed. The legacy `eval-harness` and its redesign are out o
 - 2026-12-13, stage 04: `agent_storage::rejected_outbox_event_rolls_back_observation_identity_and_revision`
   exercises a real isolated embedded SurrealDB with the HTTP feature set. A temporary field assertion
   rejects event insertion and the test checks no acknowledgment, episode, public identity, revision,
-  or event. The existing transaction passed. As a sensitivity control, changing the assertion to
+  event, or advancement of the revision clock. The existing transaction passed. As a sensitivity control, changing the assertion to
   accept the event made the test fail at the expected acknowledgment check; the rejection was then
   restored. This proves neither durable-job atomicity nor crash recovery, which belong to stage 05.
 - 2026-12-13, stage 12: `agent_key_issuance_race` passed two real embedded SurrealDB scenarios:
