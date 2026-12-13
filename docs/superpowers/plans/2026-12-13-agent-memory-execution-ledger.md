@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 13 of 61 plan checkboxes complete, 48 of 61 remain open
-(78.7%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 14 of 61 plan checkboxes complete, 47 of 61 remain open
+(77.0%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -20,13 +20,29 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
 | 05 | 05.1, 05.3 and 05.4 complete locally, 05.2 partial | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Claim references, task convergence, HTTP authority and withdrawal fencing require later stages. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
-| 07 | Partial, 07.1–3 | Source-only withdrawal on the internal observation path. Claim selection, corrections, succession, derived support and remaining renderers are open. |
+| 07 | 07.1 scenarios complete, 07.2–3 partial | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Authority, derived support and rendering remain open. |
 | 08–11, 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | Partial, work returns after 04–10 | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Explicit owner policy, authorization races, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 07.1 scenarios and part of 07.3. Three cases first returned
+  Unavailable for a visible claim. Migration 073 and the Knowledge checks now
+  preserve one authorized decision. A fourth failing case left the worker lease
+  active. Revoking the indexed source-version job in the same transaction fixed it.
+  Five selected agent_retract cases passed, including competing reasons, mixed IDs,
+  stricter fact tags, subsequent source withdrawal and refusal of raw fallback.
+  Two embedded cases passed, including
+  withdrawn_budget_stays_hidden_across_rebuild_without_erasing_location_or_witness.
+  A stale rebuild and split are persisted for audit but neither the current nor
+  earlier snapshot restores the budget. The location and independent witness survive.
+  The scheduled boundary and worker interleaving are covered by the earlier
+  assemble_context_reconciliation and agent_remember cases below. HTTP 073
+  checksum refusal and scoped Clippy passed. The library linker warned about
+  unwind size. Keep 07.3 open for derived sources, other rendering paths and
+  rebuilds that change subject or comparison semantics.
 
 - 2026-12-13, 07.1–2 partial. The internal remember path now accepts a public
   correction target on a single untagged, open-ended AttributeV1 projection

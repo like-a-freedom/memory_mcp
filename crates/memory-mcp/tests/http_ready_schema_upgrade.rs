@@ -872,3 +872,25 @@ async fn http_correction_catalog_drift_blocks_admission() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn http_claim_withdrawal_catalog_drift_blocks_admission() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query(
+        "UPDATE script_migration:⟨073_claim_withdrawal_surql⟩ SET checksum='foreign'",
+        None,
+        namespace,
+    )
+    .await
+    .expect("drift");
+    let error = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .err()
+        .expect("drift must block admission")
+        .to_string();
+    assert!(
+        error.contains("073_claim_withdrawal.surql") && error.contains("modified"),
+        "{error}"
+    );
+}

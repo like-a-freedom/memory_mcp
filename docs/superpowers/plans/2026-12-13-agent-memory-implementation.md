@@ -393,7 +393,7 @@ authorization must be implemented before it is exposed.
 
 ### 07. Separate correction, supersession and withdrawal
 
-- [ ] M/tests/agent_retract.rs — correct a false value, schedule a later change, retract one budget
+- [x] M/tests/agent_retract.rs — correct a false value, schedule a later change, retract one budget
   claim, retract a whole source, replay overlapping IDs, withdraw during extraction and rebuild.
   Verify location survives, an independent witness remains valid and original reasons survive
   retries.

@@ -230,6 +230,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "072_claim_correction.surql",
             sql: include_str!("../../migrations/072_claim_correction.surql"),
         },
+        MigrationScript {
+            file_name: "073_claim_withdrawal.surql",
+            sql: include_str!("../../migrations/073_claim_withdrawal.surql"),
+        },
         // NOTE: SaaS-specific migrations (040+) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -285,6 +289,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "070_observation_name_origin.surql"
                 | "071_source_withdrawal.surql"
                 | "072_claim_correction.surql"
+                | "073_claim_withdrawal.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());
@@ -504,6 +509,7 @@ pub const EXPECTED_SCHEMA_TABLES: &[&str] = &[
     "agent_request",
     "agent_request_item",
     "agent_source_dependency",
+    "agent_claim_withdrawal",
     "agent_assertion_identity",
     "agent_assertion_projection",
 ];
@@ -814,6 +820,10 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
                 "fields owner_id, operation, retry_key unique",
             ),
         ],
+        "agent_claim_withdrawal" => &[(
+            "agent_claim_withdrawal_slot",
+            "fields source_episode_id, subject_key, comparison_key_hash",
+        )],
         "agent_assertion_identity" => &[
             ("agent_assertion_public", "fields public_id unique"),
             ("agent_assertion_key", "fields assertion_key unique"),
@@ -881,6 +891,15 @@ fn required_context_field_types(table: &str) -> &'static [(&'static str, &'stati
             ("retry_key", "string"),
             ("payload_digest", "string"),
         ],
+        "agent_claim_withdrawal" => &[
+            ("source_episode_id", "string"),
+            ("subject_key", "string"),
+            ("comparison_key_hash", "string"),
+            ("reason", "string"),
+            ("revision", "int"),
+            ("withdrawn_at", "datetime"),
+            ("attempt", "string"),
+        ],
         "agent_assertion_identity" => &[("public_id", "string"), ("assertion_key", "string")],
         "agent_assertion_projection" => &[("claim_id", "string"), ("public_id", "string")],
         "agent_source_identity" => &[
@@ -924,6 +943,7 @@ fn schema_definition_matches(
         || table == "agent_request"
         || table == "agent_request_item"
         || table == "agent_source_dependency"
+        || table == "agent_claim_withdrawal"
         || table == "agent_assertion_identity"
         || table == "agent_assertion_projection"
     {
@@ -1409,6 +1429,15 @@ fn required_schema_fields(table: &str) -> &'static [&'static str] {
             "retry_key",
             "payload_digest",
         ],
+        "agent_claim_withdrawal" => &[
+            "source_episode_id",
+            "subject_key",
+            "comparison_key_hash",
+            "reason",
+            "revision",
+            "withdrawn_at",
+            "attempt",
+        ],
         "agent_assertion_identity" => &["public_id", "assertion_key"],
         "agent_assertion_projection" => &["claim_id", "public_id"],
         "agent_source_identity" => &[
@@ -1681,6 +1710,7 @@ fn required_schema_indexes(table: &str) -> &'static [&'static str] {
     match table {
         "agent_request_item" => &["agent_request_item_position"],
         "agent_request" => &["agent_request_identity", "agent_request_key"],
+        "agent_claim_withdrawal" => &["agent_claim_withdrawal_slot"],
         "agent_assertion_identity" => &["agent_assertion_public", "agent_assertion_key"],
         "agent_assertion_projection" => &[
             "agent_assertion_projection_claim",

@@ -58,6 +58,91 @@ fn stable_assertion_key(claim: &Claim) -> Result<String, MemoryError> {
     ))
 }
 
+const ACTIVE_SUPPORT: &str = "array::len((SELECT VALUE revision FROM agent_claim_withdrawal
+    WHERE source_episode_id = $parent.source_episode_id AND subject_key = $parent.subject_key
+    AND comparison_key_hash = $parent.comparison_key_hash LIMIT 1)) = 0
+    AND array::len((SELECT VALUE public_id FROM agent_source_identity
+    WHERE episode_id = $parent.source_episode_id AND withdrawal_revision IS NOT NONE LIMIT 1)) = 0";
+
+/// Resolve an immutable projection, then recheck its access dependencies both
+/// at commit and before disclosing the winning attempt (including on replay).
+pub(crate) async fn withdraw_assertion(
+    db: &BoundDbClient,
+    public: &str,
+    reason: &str,
+    tags: &[String],
+    attempt: &str,
+    processing_version: i64,
+) -> Result<Value, MemoryError> {
+    use serde_json::json;
+    let links = db.query(
+        "SELECT VALUE claim_id FROM agent_assertion_projection WHERE public_id = $public ORDER BY claim_id LIMIT 1",
+        Some(json!({"public":public}))).await?;
+    let Some(id) = links[0].as_str() else {
+        return Ok(json!([]));
+    };
+    let Some(key) = id.strip_prefix("claim:").filter(|s| !s.is_empty()) else {
+        return Ok(json!([]));
+    };
+    let rows = db.query("SELECT *, (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $public LIMIT 1)[0] AS basis
+        FROM type::record('claim', $key) WHERE claim_id = $id", Some(json!({"key":key,"id":id,"public":public}))).await?;
+    let Some(row) = rows.get(0) else {
+        return Ok(json!([]));
+    };
+    let claim: Claim = serde_json::from_value(row.clone())
+        .map_err(|_| MemoryError::Storage("invalid withdrawal target".into()))?;
+    if claim.namespace != db.namespace() || row["basis"] != stable_assertion_key(&claim)? {
+        return Ok(json!([]));
+    }
+    let (Some(episode), Some(fact)) = (
+        claim.source_episode_id.as_ref().strip_prefix("episode:"),
+        claim.source_fact_id.as_ref().strip_prefix("fact:"),
+    ) else {
+        return Ok(json!([]));
+    };
+    let vars = json!({
+        "public":public,"id_key":key,"projection":id,"basis":row["basis"],"tags":tags,
+        "episode_key":episode,"fact_key":fact,"episode":claim.source_episode_id,"fact":claim.source_fact_id,
+        "subject":claim.subject_key,"dimension":claim.comparison_key_hash,
+        "reason":reason,"attempt":attempt,"version":processing_version,
+        "__knowledge_revision_key":format!("claim_withdrawn:{public}"),
+        "__knowledge_revision_kind":"claim_withdrawn","__knowledge_revision_record_id":public
+    });
+    let authorized = |lock: &str| {
+        let visible = "(policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $tags)";
+        format!("array::len((SELECT VALUE episode_id FROM type::record('episode',$episode_key)
+            WHERE episode_id = $episode AND {visible} {lock})) = 1
+            AND array::len((SELECT VALUE fact_id FROM type::record('fact',$fact_key)
+            WHERE fact_id = $fact AND source_episode = $episode AND {visible} {lock})) = 1
+            AND array::len((SELECT VALUE claim_id FROM type::record('claim',$id_key)
+            WHERE claim_id = $projection AND source_episode_id = $episode AND source_fact_id = $fact
+            AND subject_key = $subject AND comparison_key_hash = $dimension AND {visible} {lock})) = 1
+            AND (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $public LIMIT 1) = [$basis]
+            AND (SELECT VALUE public_id FROM agent_assertion_projection WHERE claim_id = $projection LIMIT 1) = [$public]")
+    };
+    let revision = super::revisions::revision_transaction_script(
+        "CREATE type::record('agent_claim_withdrawal',$public) SET source_episode_id = $episode,
+         subject_key = $subject, comparison_key_hash = $dimension, reason = $reason,
+         attempt = $attempt, revision = $__knowledge_revision, withdrawn_at = $__recorded_at;
+         UPDATE event_projection_job SET status = 'withdrawn', lease_owner = NONE, lease_expires_at = NONE
+           WHERE episode_id = $episode AND processing_version = $version AND event_id IS NONE",
+        "",
+    );
+    db.transaction_query(
+        &format!("IF {} {{ {revision} }}", authorized("FOR UPDATE")),
+        Some(vars.clone()),
+    )
+    .await?;
+    db.query(
+        &format!(
+            "SELECT VALUE attempt FROM type::record('agent_claim_withdrawal',$public) WHERE {}",
+            authorized("")
+        ),
+        Some(vars),
+    )
+    .await
+}
+
 /// A single immutable projection identified by the public assertion and its
 /// verified original source. Only Knowledge constructs this mutation.
 pub(crate) struct CorrectionTarget {
@@ -102,11 +187,11 @@ impl CorrectionTarget {
         vars.insert("__prior_key".into(), Value::from(key));
         vars.insert("__prior_id".into(), Value::from(id.as_str()));
         vars.insert("__prior_receipt".into(), serde_json::json!(replay));
-        let rows=db.query("SELECT *, (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $__correction_id LIMIT 1)[0] AS basis
+        let rows=db.query(&format!("SELECT *, (SELECT VALUE assertion_key FROM agent_assertion_identity WHERE public_id = $__correction_id LIMIT 1)[0] AS basis
              FROM type::record('claim', $__prior_key)
              WHERE claim_id = $__prior_id AND source_lineage = $__lineage AND policy_tags = [] AND known_revision IS NOT NONE
              AND ((closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE)
-                 OR ($__prior_receipt IS NOT NULL AND corrected_by = $__prior_receipt))",Some(Value::Object(vars.clone()))).await?;
+                 OR ($__prior_receipt IS NOT NULL AND corrected_by = $__prior_receipt)) AND {ACTIVE_SUPPORT}"),Some(Value::Object(vars.clone()))).await?;
         let Some(row) = rows.get(0) else {
             return Ok(None);
         };
@@ -172,7 +257,7 @@ impl CorrectionTarget {
              LET $__corrected = UPDATE type::record('claim', $__prior_key)
                SET corrected_by = $__agent_public_id, closed_revision = $__knowledge_revision, t_invalid_ingested = $__recorded_at
                WHERE claim_id = $__prior_id AND known_revision = $__prior_revision AND source_episode_id = $__prior_episode
-                 AND source_lineage = $__lineage AND policy_tags = [] AND closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE RETURN claim_id;
+                 AND source_lineage = $__lineage AND policy_tags = [] AND closed_revision IS NONE AND t_invalid_ingested IS NONE AND corrected_by IS NONE AND {ACTIVE_SUPPORT} RETURN claim_id;
              IF array::len($__corrected) != 1 {{ THROW 'correction target unavailable'; }};",Self::LINKS,Self::SOURCE,Self::FACT)
     }
 }
@@ -561,12 +646,15 @@ impl SurrealClaimStore {
         Ok(true)
     }
 
-    fn candidate_query_sql(after_claim_id: bool) -> &'static str {
-        if after_claim_id {
-            "SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND corrected_by IS NONE AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE)) AND claim_id > $after ORDER BY claim_id LIMIT $limit"
+    fn candidate_query_sql(after_claim_id: bool) -> String {
+        let cursor = if after_claim_id {
+            "AND claim_id > $after"
         } else {
-            "SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND corrected_by IS NONE AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE)) ORDER BY claim_id LIMIT $limit"
-        }
+            ""
+        };
+        format!("SELECT * FROM claim WHERE slot_fingerprint = $slot_fp AND corrected_by IS NONE
+            AND (identity_version = $identity_version OR ($identity_version = 'legacy' AND identity_version IS NONE))
+            {cursor} AND {ACTIVE_SUPPORT} ORDER BY claim_id LIMIT $limit")
     }
 
     async fn select_temporal_claims_by_facts(
@@ -592,7 +680,7 @@ impl SurrealClaimStore {
         };
         let sql = format!(
             "SELECT * FROM claim WHERE source_fact_id IN $fact_ids \
-             AND ({transaction_visibility}) \
+             AND {ACTIVE_SUPPORT} AND ({transaction_visibility}) \
              AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff)) \
              AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff)) \
              ORDER BY source_fact_id ASC, claim_id ASC LIMIT $limit"
@@ -640,7 +728,7 @@ impl SurrealClaimStore {
         };
         let sql = format!(
             "SELECT * FROM claim WHERE claim_id IN $claim_ids \
-             AND ({transaction_visibility}) \
+             AND {ACTIVE_SUPPORT} AND ({transaction_visibility}) \
              AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= type::datetime($cutoff)) \
              AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > type::datetime($cutoff)) \
              ORDER BY claim_id ASC LIMIT $limit"
@@ -912,7 +1000,7 @@ impl ClaimStore for SurrealClaimStore {
             };
             vars.insert("after".to_string(), Value::String(after.to_string()));
         }
-        let result = self.db.query(sql, Some(vars)).await?;
+        let result = self.db.query(&sql, Some(vars)).await?;
         let records = Self::deserialize_vec(result);
         records
             .into_iter()
@@ -928,9 +1016,11 @@ impl ClaimStore for SurrealClaimStore {
         q: ClaimsForFactsQuery<'_>,
     ) -> Result<Vec<Claim>, MemoryError> {
         let fact_ids: Vec<&str> = q.fact_ids.iter().map(|f| f.as_ref()).collect();
-        let sql = "SELECT * FROM claim WHERE source_fact_id IN $fact_ids AND corrected_by IS NONE";
+        let sql = format!(
+            "SELECT * FROM claim WHERE source_fact_id IN $fact_ids AND corrected_by IS NONE AND {ACTIVE_SUPPORT}"
+        );
         let vars = serde_json::json!({"fact_ids": fact_ids});
-        let result = self.db.query(sql, Some(vars)).await?;
+        let result = self.db.query(&sql, Some(vars)).await?;
         let records = Self::deserialize_vec(result);
         records
             .into_iter()
@@ -1755,6 +1845,111 @@ mod tests {
     }
 
     // Integration: this exercises the actual claim writer and isolated SurrealDB.
+    // Embedded integration. Project the same budget with a different extractor
+    // and a different fact id after withdrawal, retaining the original episode.
+    #[tokio::test]
+    async fn withdrawn_budget_stays_hidden_across_rebuild_without_erasing_location_or_witness() {
+        use crate::memory::api::{RetractOutcome, WithdrawalStore};
+        let db = Arc::new(
+            crate::storage::SurrealDbClient::connect_in_memory("withdrawal", "org", "error")
+                .await
+                .expect("open"),
+        );
+        db.apply_migrations("org").await.expect("migrate");
+        let store = SurrealClaimStore::new(db.clone(), "org");
+        let episodes = crate::storage::EpisodeStoreClient::new(db, "org");
+        store.db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='budget and location', t_ingested=time::now(), policy_tags=[]",None).await.expect("episode");
+        seed_fact(
+            &store,
+            &test_fact(
+                "fact:report",
+                "episode:report",
+                "budget and location",
+                chrono::DateTime::UNIX_EPOCH,
+                &[],
+            ),
+        )
+        .await;
+        let budget = fact_claim("budget", "fact:report", "episode:report");
+        seed_claims(&store, vec![budget.clone()]).await;
+        let ids = store
+            .db
+            .query("SELECT VALUE public_id FROM agent_assertion_identity", None)
+            .await
+            .expect("public id");
+        let public = ids[0].as_str().expect("public id");
+        let mut witness = budget.clone();
+        witness.claim_id = crate::models::ClaimId::from_raw("claim:witness".into());
+        witness.source_fact_id = FactId::from("fact:witness");
+        witness.derivation.source_fact_id = witness.source_fact_id.clone();
+        witness.source_episode_id = EpisodeId::from("episode:witness");
+        witness.derivation.source_episode_id = witness.source_episode_id.clone();
+        seed_claims(
+            &store,
+            vec![
+                fact_claim("location", "fact:report", "episode:report"),
+                witness,
+            ],
+        )
+        .await;
+        // A worker has already computed both projections from the old input.
+        let mut rebuilt = budget.clone();
+        rebuilt.claim_id = crate::models::ClaimId::from_raw("claim:rebuilt".into());
+        rebuilt.extractor_fingerprint =
+            crate::models::claim::ExtractorFingerprint::compute(2, "rebuild");
+        rebuilt.derivation.extractor_fingerprint = rebuilt.extractor_fingerprint.clone();
+        let mut split = rebuilt.clone();
+        split.claim_id = crate::models::ClaimId::from_raw("claim:split".into());
+        split.source_fact_id = FactId::from("fact:split");
+        split.derivation.source_fact_id = split.source_fact_id.clone();
+        assert_eq!(
+            episodes
+                .withdraw(public, "wrong amount", &[])
+                .await
+                .expect("withdraw"),
+            RetractOutcome::Retracted
+        );
+        seed_claims(&store, vec![rebuilt, split]).await;
+        let audit = store.db.query(
+            "SELECT VALUE claim_id FROM claim WHERE claim_id IN ['claim:budget','claim:rebuilt','claim:split'] ORDER BY claim_id",
+            None,
+        ).await.expect("audit");
+        assert_eq!(
+            audit,
+            serde_json::json!(["claim:budget", "claim:rebuilt", "claim:split"])
+        );
+        let facts = [
+            FactId::from("fact:report"),
+            FactId::from("fact:witness"),
+            FactId::from("fact:split"),
+        ];
+        let visible = store
+            .select_claims_for_facts(ClaimsForFactsQuery { fact_ids: &facts })
+            .await
+            .expect("active");
+        let mut ids = visible
+            .iter()
+            .map(|c| c.claim_id.as_ref())
+            .collect::<Vec<_>>();
+        ids.sort();
+        assert_eq!(ids, ["claim:location", "claim:witness"]);
+        let past = store
+            .claims_by_facts_at(&facts, "2030-01-01T00:00:00Z", Some(1), 10)
+            .await
+            .expect("snapshot");
+        assert!(
+            past.is_empty(),
+            "old snapshot must enforce the current withdrawal"
+        );
+        assert_eq!(
+            episodes
+                .withdraw(public, "retry", &[])
+                .await
+                .expect("replay"),
+            RetractOutcome::AlreadyRetracted
+        );
+    }
+
     #[tokio::test]
     async fn rebuilt_claims_keep_one_public_identity_and_both_projection_links() {
         let store = embedded_claim_store().await;

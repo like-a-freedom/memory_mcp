@@ -619,3 +619,140 @@ async fn correction_replay_cannot_disclose_a_restricted_receipt() {
         stored
     );
 }
+
+#[tokio::test]
+async fn claim_withdrawal_preserves_first_reason_and_blocks_raw_fallback() {
+    let (db, service, claim) = budget_claim().await;
+    db.query(
+        "CREATE agent_source_identity SET public_id='src_budget',episode_id='episode:budget'",
+        None,
+        "org",
+    )
+    .await
+    .expect("map original");
+    let store = EpisodeStoreClient::new(db.clone(), "org");
+    let policy = PolicyTagVisibility::new(vec![]);
+    assert!(
+        recall_observation(&store, &policy, "src_budget")
+            .await
+            .expect("before")
+            .is_some()
+    );
+    let ids = [claim.clone(), "claim_foreign".into(), claim.clone()];
+    assert_eq!(
+        retract(&store, &Local, &ids, "first")
+            .await
+            .expect("withdraw"),
+        [Retracted, Unavailable, AlreadyRetracted]
+    );
+    assert_eq!(
+        retract(&store, &Local, &ids[..1], "changed")
+            .await
+            .expect("replay"),
+        [AlreadyRetracted]
+    );
+    assert_eq!(db.query("SELECT VALUE reason FROM agent_claim_withdrawal WHERE withdrawn_at IS NOT NONE AND revision IS NOT NONE",None,"org").await.expect("audit"),json!(["first"]));
+    assert!(
+        recall_observation(&store, &policy, "src_budget")
+            .await
+            .expect("withheld")
+            .is_none()
+    );
+    assert!(
+        search_observations(&store, &policy, "budget", 5)
+            .await
+            .expect("search")
+            .items
+            .is_empty()
+    );
+    let results = remember_batch(
+        &service,
+        &Connector("fs:budget"),
+        &RememberBatch {
+            items: vec![correction(&claim)],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("batch");
+    assert!(matches!(
+        results.as_slice(),
+        [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(_)]
+    ));
+    assert_eq!(
+        retract(&store, &Local, &["src_budget".into()], "whole source")
+            .await
+            .expect("withdraw source"),
+        [Retracted]
+    );
+}
+
+#[tokio::test]
+async fn claim_withdrawal_reauthorizes_before_revealing_a_prior_decision() {
+    let (db, _, claim) = budget_claim().await;
+    let store = EpisodeStoreClient::new(db.clone(), "org");
+    let ids = [claim, "claim_unknown".into()];
+    assert_eq!(
+        retract(&store, &Local, &ids, "first")
+            .await
+            .expect("withdraw"),
+        [Retracted, Unavailable]
+    );
+    db.query("UPDATE fact SET policy_tags=['private']", None, "org")
+        .await
+        .expect("restrict");
+    assert_eq!(
+        retract(&store, &Local, &ids, "retry")
+            .await
+            .expect("replay"),
+        [Unavailable, Unavailable]
+    );
+}
+
+#[tokio::test]
+async fn claim_withdrawal_fences_a_leased_source_once_under_competing_retries() {
+    let (db, _, claim) = budget_claim().await;
+    let store = EpisodeStoreClient::new(db.clone(), "org");
+    db.query(
+        "CREATE event_projection_job:budget SET job_id='remember:v1:src_budget',
+              episode_id='episode:budget', processing_version=1, origin_kind='observation',
+              created_at=<string>time::now(), status='leased', lease_owner='worker'",
+        None,
+        "org",
+    )
+    .await
+    .expect("lease");
+    let ids = [claim];
+    let (left, right) = tokio::join!(
+        retract(&store, &Local, &ids, "left"),
+        retract(&store, &Local, &ids, "right")
+    );
+    let reason = match (
+        left.expect("left").as_slice(),
+        right.expect("right").as_slice(),
+    ) {
+        ([Retracted], [AlreadyRetracted]) => "left",
+        ([AlreadyRetracted], [Retracted]) => "right",
+        other => panic!("expected one winner {other:?}"),
+    };
+    assert_eq!(
+        db.query(
+            "SELECT VALUE reason FROM agent_claim_withdrawal",
+            None,
+            "org"
+        )
+        .await
+        .expect("audit"),
+        json!([reason])
+    );
+    assert_eq!(
+        db.query(
+            "SELECT VALUE status FROM event_projection_job:budget WHERE lease_owner IS NONE",
+            None,
+            "org"
+        )
+        .await
+        .expect("lease revoked"),
+        json!(["withdrawn"])
+    );
+}

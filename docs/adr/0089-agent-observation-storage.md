@@ -329,3 +329,20 @@ the selected records, without protecting new matching rows. The revision
 clock serializes competing revisioned writes. A failed transaction with
 no receipt requires a fresh target lookup. Only loss of eligibility turns
 it into a terminal item rejection. Preserve the storage error otherwise.
+
+### Selective withdrawal (073)
+
+Keep one decision per opaque public assertion in the tenant namespace. Match
+re-extraction conservatively by episode, subject and comparison key. Fact
+splits, changed values and changed policy fingerprints must not undo the
+decision. This withholds ambiguous values in that dimension of the same
+source, while leaving another dimension and independent witnesses eligible.
+A change to the subject or comparison algorithm needs explicit remapping
+before publishing rebuilt data. Withhold the entire original excerpt when
+safe redaction is unavailable. Retain the source mapping for subsequent
+whole-source withdrawal. Never erase historical projections.
+
+Use the revision clock and concrete record checks described above. Apply
+suppression before pagination, even for past business-time queries.
+The [composite index](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
+starts with the episode for both excerpt and assertion lookups.

@@ -26,10 +26,15 @@ const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.
-const VISIBLE_REFERENCES: &str = "SELECT VALUE public_id FROM agent_source_identity \
-    WHERE withdrawal_revision IS NONE AND public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
+const RAW_VISIBLE: &str = "array::len((SELECT VALUE revision FROM agent_claim_withdrawal WHERE source_episode_id = $parent.episode_id LIMIT 1)) = 0";
+static VISIBLE_REFERENCES: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    format!(
+        "SELECT VALUE public_id FROM agent_source_identity \
+    WHERE withdrawal_revision IS NONE AND {RAW_VISIBLE} AND public_id IN $__agent_source_refs AND array::len((SELECT VALUE episode_id FROM episode \
     WHERE episode_id = $parent.episode_id AND (policy_tags IS NONE OR policy_tags IS NULL \
-    OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1)) = 1";
+    OR policy_tags = [] OR policy_tags CONTAINSANY $__agent_allowed_tags) LIMIT 1)) = 1"
+    )
+});
 
 /// The version describes the durable mapping. Callers treat the whole ID as opaque.
 pub(super) fn new_source_id() -> String {
@@ -79,7 +84,7 @@ pub struct AgentItemInput<'a> {
 // The local worker has no access to tagged, inactive or archived sources.
 // Use the same predicate before NER and inside the conditional publication.
 const LOCAL_SOURCE: &str = "FROM type::record('episode', $key) WHERE episode_id = $episode \
-    AND source_type = 'observation' AND policy_tags = [] AND archived_at IS NONE \
+    AND array::len((SELECT VALUE revision FROM agent_claim_withdrawal WHERE source_episode_id = $episode LIMIT 1)) = 0 AND source_type = 'observation' AND policy_tags = [] AND archived_at IS NONE \
     AND (status IS NONE OR status = 'active') \
     AND array::len((SELECT VALUE public_id FROM agent_source_identity \
         WHERE withdrawal_revision IS NONE AND episode_id = $episode AND public_id = $public LIMIT 1)) = 1";
@@ -157,35 +162,47 @@ impl super::api::WithdrawalStore for EpisodeStoreClient {
         tags: &[String],
     ) -> Result<super::api::RetractOutcome, MemoryError> {
         use super::api::RetractOutcome;
-        if !valid_source_id(id) {
-            return Ok(RetractOutcome::Unavailable);
-        }
-        const TARGET: &str = "FROM agent_source_identity WHERE public_id = $public
+        let attempt = uuid::Uuid::new_v4().to_string();
+        let rows = if id.starts_with("claim_") {
+            crate::knowledge::claims::withdraw_assertion(
+                &self.db,
+                id,
+                reason,
+                tags,
+                &attempt,
+                AGENT_ENRICHMENT_VERSION,
+            )
+            .await?
+        } else if valid_source_id(id) {
+            const TARGET: &str = "FROM agent_source_identity WHERE public_id = $public
             AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.episode_id
             AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $tags) LIMIT 1)) = 1";
-        let attempt = uuid::Uuid::new_v4().to_string();
-        let mutation = "UPDATE $target[0].id SET withdrawal_attempt = $attempt, withdrawal_revision = $__knowledge_revision,
+
+            let mutation = "UPDATE $target[0].id SET withdrawal_attempt = $attempt, withdrawal_revision = $__knowledge_revision,
                 withdrawn_at = $__recorded_at, withdrawal_reason = $reason;
             UPDATE type::record('event_projection_job', $job) SET status = 'withdrawn', lease_owner = NONE, lease_expires_at = NONE
                 WHERE episode_id = $target[0].episode_id AND event_id IS NONE";
-        let revision = crate::knowledge::revisions::revision_transaction_script(mutation, "");
-        let sql = format!(
+            let revision = crate::knowledge::revisions::revision_transaction_script(mutation, "");
+            let sql = format!(
             "LET $target = SELECT id, episode_id {TARGET} AND withdrawal_revision IS NONE LIMIT 1;
              IF array::len($target) = 1 {{ {revision} }}"
         );
-        self.db
-            .transaction_query(
-                &sql,
-                Some(json!({
-                    "public":id,"tags":tags,"reason":reason,"attempt":attempt,
-                    "job":format!("remember:v{AGENT_ENRICHMENT_VERSION}:{id}"),
-                    "__knowledge_revision_key":format!("source_withdrawn:{id}"),
-                    "__knowledge_revision_kind":"source_withdrawn",
-                    "__knowledge_revision_record_id":id
-                })),
-            )
-            .await?;
-        let rows=self.db.query(&format!("SELECT VALUE withdrawal_attempt {TARGET} AND withdrawal_revision IS NOT NONE LIMIT 1"),Some(json!({"public":id,"tags":tags}))).await?;
+            self.db
+                .transaction_query(
+                    &sql,
+                    Some(json!({
+                        "public":id,"tags":tags,"reason":reason,"attempt":attempt,
+                        "job":format!("remember:v{AGENT_ENRICHMENT_VERSION}:{id}"),
+                        "__knowledge_revision_key":format!("source_withdrawn:{id}"),
+                        "__knowledge_revision_kind":"source_withdrawn",
+                        "__knowledge_revision_record_id":id
+                    })),
+                )
+                .await?;
+            self.db.query(&format!("SELECT VALUE withdrawal_attempt {TARGET} AND withdrawal_revision IS NOT NONE LIMIT 1"),Some(json!({"public":id,"tags":tags}))).await?
+        } else {
+            return Ok(RetractOutcome::Unavailable);
+        };
         match rows.as_array().map(Vec::as_slice) {
             Some([]) => Ok(RetractOutcome::Unavailable),
             Some([Value::String(winner)]) if winner == &attempt => Ok(RetractOutcome::Retracted),
@@ -234,11 +251,11 @@ impl crate::memory::api::ObservationSearch for EpisodeStoreClient {
         allowed_tags: &[String],
     ) -> Result<Vec<IdentityEvidence>, MemoryError> {
         let rows = self.db.query(
-            "SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
-             FROM episode WHERE identity_keys CONTAINSANY $keys
+            &format!("SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
+             FROM episode WHERE identity_keys CONTAINSANY $keys AND {RAW_VISIBLE}
              AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)) = 1
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             ORDER BY source_id",
+             ORDER BY source_id"),
             Some(json!({"keys": keys, "allowed_tags":allowed_tags}))).await?;
         let bindings: Vec<IdentityEvidence> = serde_json::from_value(rows)
             .map_err(|_| MemoryError::Storage("invalid identity evidence".into()))?;
@@ -341,7 +358,7 @@ impl EpisodeStoreClient {
         let rows = self
             .db
             .query(
-                "SELECT episode_id FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id LIMIT 1",
+                &format!("SELECT episode_id FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {RAW_VISIBLE} LIMIT 1"),
                 Some(json!({"public_id": public_id})),
             )
             .await?;
@@ -388,7 +405,7 @@ impl EpisodeStoreClient {
         let sql = format!(
             "SELECT *, record::id(id) AS record_key, {score} AS score,
                 (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_public_id
-             FROM episode WHERE {predicate}
+             FROM episode WHERE {predicate} AND {RAW_VISIBLE}
              AND ($unbound OR (name_origin ?? NULL) = $origin)
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
              AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)) > 0
@@ -677,7 +694,7 @@ impl EpisodeStoreClient {
         let rows = self
             .db
             .query(
-                VISIBLE_REFERENCES,
+                &VISIBLE_REFERENCES,
                 Some(json!({
                     "__agent_source_refs": ids,
                     "__agent_allowed_tags": allowed_tags,
@@ -823,13 +840,14 @@ impl EpisodeStoreClient {
         let correction_sql = correction
             .map(|target| target.bind(bindings, &mut revision))
             .unwrap_or_default();
+        let visible_references = VISIBLE_REFERENCES.as_str();
         let mutation = format!(
             "LET $__request = SELECT VALUE request_id FROM agent_request WHERE request_id = $__agent_request_id LIMIT 1; \
              IF array::len($__request) != 1 {{ THROW 'agent request is missing'; }}; \
              LET $__receipt = SELECT VALUE request_id FROM agent_request_item WHERE request_id = $__agent_request_id AND item_index = $__agent_item_index LIMIT 1; \
              IF array::len($__receipt) != 0 {{ THROW 'agent item already committed'; }}; \
              IF array::len($__agent_source_refs) > 0 {{ \
-                 LET $__visible = {VISIBLE_REFERENCES}; \
+                 LET $__visible = {visible_references}; \
                  IF array::len($__visible) != array::len($__agent_source_refs) {{ THROW 'referenced source is unavailable'; }}; \
              }}; \
              {source_sql}; {correction_sql} \
