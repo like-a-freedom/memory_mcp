@@ -4,8 +4,8 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-13: 29 of 61 plan checkboxes complete, 32 of 61 remain open
-(52.5%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-13: 30 of 61 plan checkboxes complete, 31 of 61 remain open
+(50.8%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
@@ -24,13 +24,24 @@ items depend on later use cases and transport tests as recorded in the plan.
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
-| 11 | 11.1–2 complete, 11.3 partial | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery and retention verified. Legacy drain and remaining admission checks open. |
+| 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13, 15 | Not complete | Follow the execution map in the plan; no new endpoint is released. |
 | 12 | 12.3 complete, others partial | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. Owner authentication, full matrix and transport binding remain open. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Qualification and isolated migration rehearsal must pass before any production cutover. |
 
 ## Evidence log
+
+- 2026-12-13, 11.3 complete on fixtures. Pre-045 missing-kind task
+  drained by control extraction dispatch with a controlled extractor, one
+  artifact and no remaining claim. Fixture retention originally expired at
+  creation. Set a live window for the drain and verify expiry separately.
+  Candidate initially hid even owner-bound terminal extract results.
+  candidate_http_retained_extract_is_readable_only_until_expiry now passes
+  alongside the control second-key isolation case and candidate queued
+  remember. Oversize without Tasks refused before reserving a key. Scoped
+  Clippy passed. These checks cover isolated workers, not an installed
+  historical release or the production drain in 15–16.
 
 - 2026-12-13, 11.1 complete. candidate_framed_recall_preserves_escaped_citations
   initially found no next-step guidance. Cursor-only guidance is now budgeted

@@ -694,3 +694,96 @@ async fn candidate_framed_recall_preserves_escaped_citations() {
     assert_eq!(text(page) + &text(&next), content);
     worker.abort();
 }
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_retained_extract_is_readable_only_until_expiry() {
+    use memory_mcp::http::tasks::{
+        scheduler::execute_one_task_for_test,
+        state::{TASK_KIND_EXTRACT, TaskStore},
+        worker::DurableTaskStore,
+    };
+    use memory_mcp::storage::{BoundDbClient, DbClient};
+    use std::sync::Arc;
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.task_sync_max_bytes = 30;
+    let (router, key, registry) = http_queue(config).await;
+    let submitted = agent_http::request(
+        &router,
+        key,
+        "tools/call",
+        "remember",
+        json!({"name":"remember","arguments":{"items":[{"content":"bind actor"}]}}),
+    )
+    .await;
+    let task = submitted["result"]["taskId"].as_str().expect("task");
+    let original = registry
+        .api_keys()
+        .find_api_key("ak_01234567-89ab-4cde-8f01-23456789abcd")
+        .await
+        .unwrap()
+        .unwrap();
+    let (db, tenant) = task_tenant(&registry, &original.account_id).await;
+    let ns = tenant.namespace_binding.namespace;
+    let store = DurableTaskStore::new(Arc::new(BoundDbClient::new(db.clone(), &ns)), tenant.id);
+    let owner = store.load(task).await.unwrap().unwrap().params["owner"].clone();
+    store.set_cancellation_intent(task).await.unwrap();
+    let id = store
+        .enqueue(
+            TASK_KIND_EXTRACT,
+            "drain",
+            json!({"owner":owner,"arguments":{"content":"sample"}}),
+        )
+        .await
+        .unwrap();
+    execute_one_task_for_test(
+        &store,
+        db.clone(),
+        &ns,
+        Arc::new(memory_mcp::platform::fault_injection::NoFaults),
+        Arc::new(|_| {
+            Box::pin(async { Ok(json!({"result":{"episode_id":"episode:old","facts":[]}})) })
+        }),
+    )
+    .await
+    .unwrap();
+    let read = || agent_http::request(&router, key, "tasks/get", &id, json!({"taskId":id}));
+    let reply = read().await;
+    assert_eq!(
+        reply["result"]["result"]["structuredContent"]["result"]["episode_id"], "episode:old",
+        "{reply}"
+    );
+    db.query(
+        "UPDATE type::record('tenant_task',$id) SET retention_expiry=time::now() - 1s",
+        Some(json!({"id":id})),
+        &ns,
+    )
+    .await
+    .unwrap();
+    assert_eq!(read().await["error"]["code"], -32602);
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_oversized_without_negotiation_does_not_reserve_key() {
+    let mcp = MemoryMcp::new(common::make_service().await).with_task_sync_max_bytes(80);
+    let (server, client) = tokio::io::duplex(128 * 1024);
+    let worker = tokio::spawn(async move { mcp.serve(server).await });
+    let mut io = BufReader::new(client);
+    let large = json!({"name":"remember","arguments":{"items":[{"content":"\\".repeat(24)}],"idempotency_key":"small"}});
+    let reply = request(&mut io, "tools/call", large).await;
+    assert_eq!(
+        reply["result"]["structuredContent"]["code"], "invalid_arguments",
+        "{reply}"
+    );
+    let result = call(
+        &mut io,
+        "remember",
+        json!({"items":[{"content":"small"}],"idempotency_key":"small"}),
+    )
+    .await;
+    assert_eq!(result["results"][0]["status"], "stored");
+    worker.abort();
+}

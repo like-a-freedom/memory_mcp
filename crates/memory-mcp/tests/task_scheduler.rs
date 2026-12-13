@@ -1108,7 +1108,7 @@ async fn a_task_row_written_without_a_kind_reads_back_as_extract() {
     let now = chrono::Utc::now().to_rfc3339();
     let seeded = DbClient::query(
         &*h.client,
-        "CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, fingerprint = 'fp-legacy', state = 'queued', version = 1, cancellation_intent = false, params = { episode_id: 'episode:legacy' }, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($now)",
+        "CREATE type::record('tenant_task', $id) SET tenant_id = $tenant_id, fingerprint = 'fp-legacy', state = 'queued', version = 1, cancellation_intent = false, params = { episode_id: 'episode:legacy' }, created_at = type::datetime($now), updated_at = type::datetime($now), retention_expiry = type::datetime($now) + 1h",
         Some(serde_json::json!({
             "id": task_id,
             "tenant_id": "ten_sched",
@@ -1133,6 +1133,25 @@ async fn a_task_row_written_without_a_kind_reads_back_as_extract() {
         .expect("legacy row present");
 
     assert_eq!(record.kind, TASK_KIND_EXTRACT);
+    execute_one_task_for_test(
+        &h.store,
+        h.client.clone(),
+        &h.namespace,
+        no_faults(),
+        succeeding_extractor(),
+    )
+    .await
+    .expect("drain pre-045 extraction");
+    let drained = h.store.load(task_id).await.unwrap().unwrap();
+    assert_eq!(drained.state, TaskState::Completed);
+    assert_eq!(h.store.count_committed_artifacts().await.unwrap(), 1);
+    assert!(
+        h.store
+            .claim_next_due("after-drain")
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 /// The discriminator is persisted, not inferred: a reembed row reads back as

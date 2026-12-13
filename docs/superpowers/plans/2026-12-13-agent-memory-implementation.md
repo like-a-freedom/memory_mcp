@@ -489,7 +489,7 @@ authorization must be implemented before it is exposed.
   S/mcp/handlers/request_execution.rs and S/tools add thin adapters. Select catalog at composition
   time in evaluation builds. Bind recall to read-only behavior. Ensure generic discovery, resource
   subscriptions and tool descriptions cannot expose legacy names in C.
-- [ ] Separate durable internal enrichment from MCP Tasks. Keep bounded remember synchronous through
+- [x] Separate durable internal enrichment from MCP Tasks. Keep bounded remember synchronous through
   source commit. For negotiated task execution apply existing task admission to remember in
   S/http/tasks/{state,worker,scheduler}.rs and local task dispatch. In
   S/bootstrap/integration/durable_tasks.rs replace extract-only enqueue and filtering with explicit
@@ -525,8 +525,8 @@ a different account remains independent. Migration 063 and agent_authority now v
 withdrawal policy, transactional revocation, downgrade conflicts and competing key issuance.
 The issuing transaction rechecks the current tenant plan and account state.
 Existing `invalidate` and app decay/archive actions require retract. Ordinary issuance currently
-creates read/write keys; explicit owner-authorized retract issuance remains pending. This does not enable the candidate interface: extract task ownership and write-only result access
-are covered. Remember task reauthorization, action-path verification and transport wiring remain open.
+creates read/write keys; explicit owner-authorized retract issuance remains pending. Candidate remember task reauthorization, cancellation recovery and retention are
+verified in isolated tests. Action-path and credential matrix verification remain open.
 
 - [ ] M/tests/agent_authority.rs — matrix of read, write, retract and combinations for OIDC, each
   other supported credential and local policy. Test discovery and initialization separately from

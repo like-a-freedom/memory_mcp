@@ -982,10 +982,10 @@ impl ServerHandler for MemoryMcp {
                             let result = record.result.ok_or_else(|| {
                                 ErrorData::internal_error("completed task has no result", None)
                             })?;
-                            let result = if Self::candidate() {
-                                serde_json::from_value::<CallToolResult>(result).map_err(|_| {
-                                    ErrorData::internal_error("invalid remember result", None)
-                                })?
+                            let result = if let Some(remember) = result.get("mcp_remember_v1") {
+                                serde_json::from_value::<CallToolResult>(remember.clone()).map_err(
+                                    |_| ErrorData::internal_error("invalid remember result", None),
+                                )?
                             } else if result.get("mcp_tool_error_v1").is_some() {
                                 let error: crate::mcp::DurableToolError =
                                     serde_json::from_value(result).map_err(|error| {

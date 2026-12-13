@@ -156,8 +156,8 @@ Mixed-permission app sessions require all grants locally. Unknown and empty
 grants reject startup before storage initialization. This policy applies to
 MCP invocations only. See [local setup](../../README.md).
 
-HTTP tasks require the originating operation's grant. Current extraction and
-planned remember tasks both require write, including for the result. The request
+HTTP tasks require the originating operation's grant. Control extraction and
+candidate remember tasks both require write, including for the result. The request
 binds the durable adapter to a digest of tenant, account, credential kind and
 key ID or keyed OIDC identity. Separate keys on one account must never coalesce
 submissions, read each other's results or cancel each other's tasks. Credential
@@ -165,6 +165,14 @@ rotation with a new key ID requires a fresh submission. Operator tasks stay priv
 The existing flexible tenant task parameters hold server-assigned ownership
 outside client arguments. Drain tasks before upgrade. Rows without verified
 ownership can finish internally but cannot be claimed by an MCP caller.
+The candidate permits a retained terminal extraction result only for its
+verified owner until expiry. It cannot dispatch new extractions. A single
+extraction artifact cannot certify a batch. For remember, recover positions
+from the request ledger under current authority. Register the leased task as
+a [transaction dependency](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause)
+for each new receipt so a concurrent lease change or cancellation aborts the
+write. A key binding covers the verifier and grants by digest. The grant list
+itself remains in the control registry.
 
 Persist explicit grants per API key in the control registry. Migrate valid
 legacy keys to existing read and write access only. Preserve expiry and

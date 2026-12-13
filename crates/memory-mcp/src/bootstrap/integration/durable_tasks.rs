@@ -36,7 +36,10 @@ impl DurableTaskAdapter {
     }
 
     fn owns(&self, record: &crate::http::tasks::state::TenantTaskRecord) -> bool {
-        record.kind == self.kind()
+        let terminal = crate::http::tasks::state::is_terminal(record.state);
+        // Only retained terminal results cross the catalog transition.
+        let retained_extract = terminal && record.kind == TASK_KIND_EXTRACT;
+        (record.kind == self.kind() || retained_extract)
             && record
                 .params
                 .get("owner")
@@ -78,7 +81,13 @@ impl DurableTaskPort for DurableTaskAdapter {
                 updated_at: record.updated_at,
                 retention_expiry: record.retention_expiry,
                 progress: record.progress,
-                result: record.result,
+                result: if record.kind == TASK_KIND_REMEMBER {
+                    record
+                        .result
+                        .map(|result| serde_json::json!({"mcp_remember_v1":result}))
+                } else {
+                    record.result
+                },
                 error: record.error,
             }))
     }
