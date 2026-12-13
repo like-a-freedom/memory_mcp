@@ -13,30 +13,46 @@ fn incomplete() -> MemoryError {
     MemoryError::Storage("incomplete offline inventory".into())
 }
 
+#[derive(PartialEq)]
+pub(crate) struct Inventory(std::collections::BTreeMap<String, [u8; 32]>);
+
+impl Inventory {
+    pub(crate) fn digest(&self) -> String {
+        let mut hash = Sha256::new();
+        hash.update(b"memory-inventory-cbor-v2");
+        for (name, digest) in &self.0 {
+            hash.update(Sha256::digest(name.as_bytes()));
+            hash.update(digest);
+        }
+        hex::encode(hash.finalize())
+    }
+
+    pub(crate) fn tables(&self) -> impl Iterator<Item = (&str, &[u8; 32])> {
+        self.0.iter().map(|(name, digest)| (name.as_str(), digest))
+    }
+}
+
 impl SurrealDbClient {
-    pub(crate) async fn inventory_digest(&self) -> Result<String, MemoryError> {
+    pub(crate) async fn inventory(&self) -> Result<Inventory, MemoryError> {
         let info = self
             .maintenance_query("INFO FOR DB", None)
             .await
             .map_err(|_| incomplete())?;
         let info = info.as_array().and_then(|v| v.first()).unwrap_or(&info);
-        let mut names = info["tables"]
+        let names = info["tables"]
             .as_object()
             .ok_or_else(incomplete)?
             .keys()
             .collect::<Vec<_>>();
-        names.sort_unstable();
-        let mut hash = Sha256::new();
-        hash.update(b"memory-inventory-cbor-v2");
+        let mut inventory = std::collections::BTreeMap::new();
         for name in names {
             let digest = match &self.engine {
                 DbEngine::Local(db) | DbEngine::Mem(db) => table_digest(db, name).await?,
                 DbEngine::Remote(db) => table_digest(db, name).await?,
             };
-            hash.update(Sha256::digest(name.as_bytes()));
-            hash.update(digest);
+            inventory.insert(name.clone(), digest);
         }
-        Ok(hex::encode(hash.finalize()))
+        Ok(Inventory(inventory))
     }
 }
 

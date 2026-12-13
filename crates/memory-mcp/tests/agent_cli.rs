@@ -217,9 +217,13 @@ fn inspection(store: &TempDir) -> Command {
 }
 
 fn inspect_into(store: &TempDir, destination: &str) -> Command {
+    offline_copy(store, "inspect", destination)
+}
+
+fn offline_copy(store: &TempDir, verb: &str, destination: &str) -> Command {
     let mut command = local_command(store, "agent-upgrade");
     command
-        .arg("inspect")
+        .arg(verb)
         .arg("--source")
         .arg(store.path().join("db"))
         .arg("--destination")
@@ -378,4 +382,63 @@ async fn verify_rejects_source_changed_since_inspection() {
         diagnostics.contains("source changed since inspection"),
         "{diagnostics}"
     );
+}
+
+#[tokio::test]
+#[ignore = "operator process"]
+async fn rehearse_legacy_primary_preserves_original_and_maps_source_on_copy() {
+    use memory_mcp::storage::{DbClient, EpisodeStoreClient};
+    use std::sync::Arc;
+    let store = tempfile::tempdir().unwrap();
+    let db = Arc::new(fixture_db(&store, "db").await);
+    db.apply_migrations_impl("local_cli").await.unwrap();
+    db.query("REMOVE TABLE agent_source_identity;
+              DELETE script_migration WHERE script_name IN ['058_agent_source_identity.surql','071_source_withdrawal.surql'];",None,"local_cli").await.unwrap();
+    EpisodeStoreClient::new(db.clone(), "local_cli")
+        .create(
+            "episode:before",
+            json!({
+                "episode_id":"episode:before","source_type":"document","source_id":"old",
+                "content":"private-marker","t_ref":"2026-01-01T00:00:00Z",
+                "t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]
+            }),
+        )
+        .await
+        .unwrap();
+    let before = db
+        .select_one("episode:before", "local_cli")
+        .await
+        .unwrap()
+        .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let response = run(&store, offline_copy(&store, "rehearse", "copy"), true);
+    assert_eq!(response["missing"], 0);
+    assert!(!response.to_string().contains("private-marker"));
+    let copy = fixture_db(&store, "copy").await;
+    assert_eq!(
+        copy.select_one("episode:before", "local_cli")
+            .await
+            .unwrap()
+            .unwrap(),
+        before
+    );
+    let ids = copy
+        .query(
+            "SELECT VALUE public_id FROM agent_source_identity WHERE episode_id='episode:before'",
+            None,
+            "local_cli",
+        )
+        .await
+        .unwrap();
+    assert_eq!(ids.as_array().unwrap().len(), 1);
+    assert!(ids[0].as_str().unwrap().starts_with("src_"));
+    copy.shutdown().await.unwrap();
+    let source = fixture_db(&store, "db").await;
+    let info = source
+        .query("INFO FOR DB", None, "local_cli")
+        .await
+        .unwrap();
+    assert!(info[0]["tables"].get("agent_source_identity").is_none());
+    source.shutdown().await.unwrap();
 }

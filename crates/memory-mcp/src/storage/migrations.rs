@@ -698,7 +698,7 @@ async fn ensure_migration_runner_schema(
         .await
 }
 
-async fn verify_schema_postconditions(
+pub(crate) async fn verify_schema_postconditions(
     client: &SurrealDbClient,
     namespace: &str,
 ) -> Result<(), MemoryError> {

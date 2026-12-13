@@ -1,4 +1,5 @@
 //! Offline primary store inspection. Only the private copy is opened by SurrealDB.
+use crate::storage::{BoundDbClient, client::Inventory, map_historical_identities};
 use crate::{
     MemoryError,
     config::SurrealConfig,
@@ -6,7 +7,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{fs, path::Path};
+use std::{fs, path::Path, sync::Arc};
 
 #[derive(Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -95,11 +96,11 @@ fn lock_store(source: &Path) -> Result<fs::File, MemoryError> {
     Ok(lock)
 }
 
-pub(crate) async fn inspect(
+fn copy_store(
     source: &Path,
     destination: &Path,
     mut config: SurrealConfig,
-) -> Result<Inspection, MemoryError> {
+) -> Result<(SurrealConfig, [u8; 32]), MemoryError> {
     let source = existing_store(source)?;
     let lock = lock_store(&source)?;
     let invalid =
@@ -123,6 +124,15 @@ pub(crate) async fn inspect(
         return Err(failed());
     }
     drop(lock);
+    Ok((config, digest))
+}
+
+pub(crate) async fn inspect(
+    source: &Path,
+    destination: &Path,
+    config: SurrealConfig,
+) -> Result<Inspection, MemoryError> {
+    let (config, digest) = copy_store(source, destination, config)?;
     inventory(config, digest).await
 }
 
@@ -175,7 +185,7 @@ async fn inventory(config: SurrealConfig, digest: [u8; 32]) -> Result<Inspection
             "no memory ledger at the requested binding".into(),
         ));
     }
-    let inventory_sha256 = client.inventory_digest().await?;
+    let inventory_sha256 = client.inventory().await?.digest();
     client.shutdown().await?;
     Ok(Inspection {
         inventory_sha256,
@@ -186,4 +196,102 @@ async fn inventory(config: SurrealConfig, digest: [u8; 32]) -> Result<Inspection
         unfinished: catalog.pending,
         missing: migrations::versioned_migrations().len() - catalog.applied - catalog.pending,
     })
+}
+
+// Ignore only engine maintenance bookkeeping and newly created identity
+// tables. Existing nonempty mappings, including withdrawals, must be stable.
+fn preserved_digest(inventory: &Inventory, original: &Inventory) -> [u8; 32] {
+    let empty: [u8; 32] = Sha256::digest([]).into();
+    let mut hash = Sha256::new();
+    for (name, digest) in inventory.tables() {
+        if *digest == empty
+            || matches!(
+                name,
+                "script_migration"
+                    | "memory_v4_maintenance_claim"
+                    | "memory_v4_maintenance_provenance"
+            )
+        {
+            continue;
+        }
+        if matches!(
+            name,
+            "agent_source_identity" | "agent_assertion_identity" | "agent_assertion_projection"
+        ) && !original
+            .tables()
+            .any(|(table, data)| table == name && *data != empty)
+        {
+            continue;
+        }
+        hash.update(Sha256::digest(name.as_bytes()));
+        hash.update(digest);
+    }
+    hash.finalize().into()
+}
+
+pub(crate) async fn rehearse(
+    source: &Path,
+    destination: &Path,
+    config: SurrealConfig,
+    migrate: impl AsyncFn(&Arc<SurrealDbClient>, &str) -> Result<(), MemoryError>,
+) -> Result<Inspection, MemoryError> {
+    let (config, digest) = copy_store(source, destination, config)?;
+    let ns = config.active_namespace().as_str();
+    let db = Arc::new(
+        SurrealDbClient::connect(&config)
+            .await
+            .map_err(|_| MemoryError::Unavailable("cannot open the isolated copy".into()))?,
+    );
+    let before = db.inventory().await?;
+    let migrate_once = async || -> Result<(), MemoryError> {
+        use crate::storage::v4_maintenance::{
+            self, DatabaseRole, RecoveryAuthorization, V4CatalogIntent, V4MaintenancePort,
+        };
+        let catalog = migrations::inspect_memory_catalog(&db, ns).await?;
+        if catalog.applied == 0 || catalog.pending > 0 {
+            return Err(MemoryError::Unavailable(
+                "rehearsal requires a completed memory ledger".into(),
+            ));
+        }
+        // A fresh v4 maintenance attempt changes the durable attempt ID.
+        // On a current catalog verify readiness without starting another one.
+        if catalog.applied != migrations::versioned_migrations().len()
+            || db.read_provenance().await?.is_none()
+        {
+            migrate(&db, ns).await?;
+        }
+        v4_maintenance::preflight_v4_catalog_with_recovery(
+            db.as_ref(),
+            DatabaseRole::PrimaryMemory,
+            false,
+            false,
+            V4CatalogIntent::Startup,
+            RecoveryAuthorization::None,
+        )
+        .await?;
+        migrations::verify_schema_postconditions(&db, ns).await?;
+        map_historical_identities(&BoundDbClient::new(db.clone(), ns)).await
+    };
+    migrate_once().await?;
+    let after = db.inventory().await?;
+    if preserved_digest(&after, &before) != preserved_digest(&before, &before) {
+        return Err(MemoryError::Unavailable(
+            "migration changed protected records".into(),
+        ));
+    }
+    migrate_once().await?;
+    if db.inventory().await? != after {
+        return Err(MemoryError::Unavailable(
+            "repeated migration changed the inventory".into(),
+        ));
+    }
+    db.shutdown().await?;
+    drop(db);
+    let result = inventory(config, digest).await?;
+    if result.missing != 0 || result.unfinished != 0 || result.inventory_sha256 != after.digest() {
+        return Err(MemoryError::Unavailable(
+            "reopened inventory differs from rehearsal".into(),
+        ));
+    }
+    Ok(result)
 }

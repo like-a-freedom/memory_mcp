@@ -1,6 +1,7 @@
 //! SurrealDB client implementation.
 
 mod inventory;
+pub(crate) use inventory::Inventory;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

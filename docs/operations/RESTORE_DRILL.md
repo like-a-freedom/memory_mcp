@@ -115,3 +115,27 @@ a new inspection. A mismatched copy must stay offline. This compares current
 records before transformation. It does not check historical engine versions,
 schema definitions, external registry grants or the correctness of a later
 identity mapping.
+
+### Rehearse an embedded primary upgrade
+
+Use another new directory, with all writers still stopped.
+
+```sh
+memory_mcp agent-upgrade rehearse \
+  --source /drill/primary --destination /drill/rehearsal \
+  --namespace main --database memory
+```
+
+The same copy checks apply. The rehearsal rejects an absent or unfinished
+memory ledger. It runs required v4 maintenance on the copy, checks startup
+readiness, and assigns missing public IDs to historical episodes and claims.
+It compares protected records before and after the operation. Migration
+bookkeeping and new public identity tables may change. Existing nonempty
+mapping tables must remain identical, so partly populated mappings that
+require extension currently fail this check.
+
+A second pass must produce the same complete inventory. The command closes
+and reopens the copy and compares it again. Keep its JSON report separate
+from the inspection report. Use the rehearsal report to verify the rehearsed
+copy. The original source must still match its physical fingerprint.
+This isolated rehearsal does not authorize replacing a live store.
