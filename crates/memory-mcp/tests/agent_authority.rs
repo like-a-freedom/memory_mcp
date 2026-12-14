@@ -462,30 +462,6 @@ async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
 }
 
 #[tokio::test]
-async fn candidate_namespace_projection_only_advances_its_own_job() {
-    use serde_json::json;
-    let (state, router) = tenants().await;
-    let alpha = seed_collision(&state, ALPHA, "Mara Hale lives in Paris.").await;
-    seed_collision(&state, BETA, "Other text").await;
-    let guard = state.pool.acquire_or_wait(&alpha).await.unwrap();
-    let service = guard.runtime().mcp_service.service();
-    assert_eq!(
-        memory_mcp::service::agent_memory::run_projection_pass(service.as_ref())
-            .await
-            .unwrap(),
-        1
-    );
-    drop(guard);
-    let processing = async |key: &str| {
-        let reply = invoke(&router, key, "recall", json!({"ids":["src_same"]})).await;
-        reply["items"][0]["processing"].clone()
-    };
-    assert_eq!(processing(BETA).await, "pending");
-    let done = processing(ALPHA).await;
-    assert!(done["complete"]["mentions"].is_array(), "{done}");
-}
-
-#[tokio::test]
 async fn candidate_task_downgrade_hides_prior_reference_receipt() {
     use memory_mcp::http::{
         registry::RegistryHandle, test_bootstrap::apply_bootstrap_entries,
@@ -732,7 +708,7 @@ async fn candidate_write_only_discovery_omits_read_capabilities() {
 }
 
 #[tokio::test]
-async fn candidate_http_remember_reaches_tenant_enrichment_without_manual_leasing() {
+async fn retired_mentions_http_maintenance_keeps_source_tenant_local() {
     use memory_mcp::http::tasks::scheduler::scheduler_job_with_options;
     use serde_json::json;
     let (state, router) = tenants().await;
@@ -749,11 +725,8 @@ async fn candidate_http_remember_reaches_tenant_enrichment_without_manual_leasin
         .await
         .expect("maintenance");
     let page = invoke(&router, ALPHA, "recall", json!({"ids":[id]})).await;
-    let processing = &page["items"][0]["processing"];
-    assert!(
-        processing["complete"]["mentions"].is_array(),
-        "{processing}"
-    );
+    assert_eq!(page["items"][0]["id"], id);
+    assert!(page["items"][0].get("processing").is_none());
     let other = invoke(&router, BETA, "recall", json!({"ids":[id]})).await;
     assert_eq!(other["items"], json!([{"status":"unavailable"}]));
 }

@@ -19,11 +19,10 @@ pub(super) async fn select(
     view: &ObservationSnapshot<'_>,
     access: &PolicyTagVisibility,
     selector: RecallSelector,
-    current: bool,
 ) -> Result<Selection, MemoryError> {
     match selector {
         RecallSelector::Ids(ids) => Ok(Selection {
-            read: view.addressed_sources(access, &ids, current).await?,
+            read: view.read_sources(access, &ids).await?,
             ids,
             search: None,
         }),

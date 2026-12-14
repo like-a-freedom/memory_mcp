@@ -170,9 +170,10 @@ async fn interrupted_withdrawal_rolls_back_only_the_failed_target() {
     let (db, service) = setup().await;
     let (id, other) = roster(&service).await;
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
-    db.query("UPDATE type::record('event_projection_job',$job) SET refuse = true;
+    db.query("LET $episode = (SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$public)[0];
+              CREATE type::record('event_projection_job',$job) SET job_id=$job,episode_id=$episode,processing_version=1,status='pending',origin_kind='unknown',created_at='2026-01-01T00:00:00Z',refuse=true;
               DEFINE FIELD OVERWRITE status ON event_projection_job TYPE string ASSERT $value != 'withdrawn' OR refuse IS NONE",
-             Some(json!({"job":format!("remember:v1:{other}")})),"tenant").await.expect("inject failure at second job");
+             Some(json!({"job":format!("remember:v1:{other}"),"public":other})),"tenant").await.expect("inject failure at second job");
     let ids = [id, other];
     retract(&store, &Local, &ids, "first")
         .await
@@ -433,7 +434,7 @@ async fn correction_rollback_leaves_an_open_claim_and_no_receipt() {
         items: vec![correction(&claim)],
         idempotency_key: Some("retry".into()),
     };
-    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1",None,"org").await.expect("inject job failure");
+    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string> ASSERT $value IS NONE",None,"org").await.expect("inject receipt failure");
     remember_batch(&service, &Connector("fs:budget"), &command)
         .await
         .expect_err("rollback");
@@ -451,7 +452,7 @@ async fn correction_rollback_leaves_an_open_claim_and_no_receipt() {
         json!([])
     );
     db.query(
-        "DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int>",
+        "DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string>",
         None,
         "org",
     )

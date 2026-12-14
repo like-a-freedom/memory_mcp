@@ -1,11 +1,7 @@
-use super::{
-    AGENT_ENRICHMENT_VERSION, EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id,
-};
+use super::{EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id};
 use crate::error::MemoryError;
 use crate::knowledge::queries::BASIS_VISIBLE;
-use crate::memory::api::{
-    EvidenceWindow, IdentityEvidence, ObservationCandidate, ObservationProcessing, WindowAxis,
-};
+use crate::memory::api::{EvidenceWindow, IdentityEvidence, ObservationCandidate, WindowAxis};
 use serde_json::{Value, json};
 
 // Ingestion may precede commit. Migration and processing times cannot
@@ -44,7 +40,6 @@ fn observation_candidate(
             source_ref: text("external_source_ref"),
         },
         recorded_at: recording(row)?,
-        processing: None,
         source_id: public_id.to_owned(),
         episode,
     })
@@ -75,20 +70,6 @@ impl ObservationSnapshot<'_> {
             number: self.snapshot.known_revision,
             include_unversioned: self.include_unversioned,
         }
-    }
-
-    /// One version-scoped lookup for already authorized, distinct sources.
-    pub(in crate::memory) async fn attach_current_processing<'a>(
-        &self,
-        sources: impl Iterator<Item = &'a mut crate::memory::api::ObservationCandidate>,
-    ) -> Result<(), MemoryError> {
-        self.store
-            .attach_processing(
-                sources
-                    .map(|s| (s.episode.episode_id.as_str(), &mut s.processing))
-                    .collect(),
-            )
-            .await
     }
 
     pub(in crate::memory) async fn assertion_basis(
@@ -280,21 +261,6 @@ impl<T: ObservationScope> crate::memory::api::ObservationReader for T {
             return Ok(None);
         };
         observation_candidate(&record, public_id).map(Some)
-    }
-
-    async fn load_processing(
-        &self,
-        episode_id: &str,
-    ) -> Result<Option<ObservationProcessing>, MemoryError> {
-        // Processing jobs are mutable and have no revisioned history.
-        if self.pinned().is_some() {
-            return Ok(None);
-        }
-        let mut state = None;
-        self.store()
-            .attach_processing([(episode_id, &mut state)].into())
-            .await?;
-        Ok(state)
     }
 }
 
@@ -512,63 +478,6 @@ impl EpisodeStoreClient {
                 })?;
             results.push(observation_candidate(row, public_id)?);
         }
-        if snapshot.is_some() {
-            return Ok(results);
-        }
-        let positions = results
-            .iter_mut()
-            .map(|candidate| {
-                (
-                    candidate.episode.episode_id.as_str(),
-                    &mut candidate.processing,
-                )
-            })
-            .collect();
-        self.attach_processing(positions).await?;
         Ok(results)
-    }
-
-    /// One bounded lookup for the selected sources. Old lifecycle jobs have no
-    /// processing version and cannot certify completion for an observation.
-    async fn attach_processing(
-        &self,
-        mut positions: std::collections::HashMap<&str, &mut Option<ObservationProcessing>>,
-    ) -> Result<(), MemoryError> {
-        if positions.is_empty() {
-            return Ok(());
-        }
-        let ids = positions.keys().copied().collect::<Vec<_>>();
-        let rows = self.db.query(
-            "SELECT episode_id, status, mentions FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version",
-            Some(json!({"ids":ids, "version": AGENT_ENRICHMENT_VERSION})),
-        ).await?;
-        #[derive(serde::Deserialize)]
-        struct JobState {
-            episode_id: String,
-            status: String,
-            mentions: Option<Vec<(usize, usize)>>,
-        }
-        let states: Vec<JobState> = serde_json::from_value(rows)
-            .map_err(|_| MemoryError::Storage("invalid observation processing rows".into()))?;
-        for state in states {
-            let slot = positions.remove(state.episode_id.as_str()).ok_or_else(|| {
-                MemoryError::Storage("unexpected observation job identity".into())
-            })?;
-            *slot = Some(match state.status.as_str() {
-                "pending" | "awaiting_policy" | "leased" => ObservationProcessing::Pending,
-                "completed" => ObservationProcessing::Complete {
-                    mentions: state.mentions.ok_or_else(|| {
-                        MemoryError::Storage("missing observation processing output".into())
-                    })?,
-                },
-                "dead_letter" => ObservationProcessing::Failed,
-                _ => {
-                    return Err(MemoryError::Storage(
-                        "unknown observation processing status".into(),
-                    ));
-                }
-            });
-        }
-        Ok(())
     }
 }

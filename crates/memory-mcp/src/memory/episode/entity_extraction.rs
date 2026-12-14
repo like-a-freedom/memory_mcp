@@ -90,7 +90,7 @@ pub async fn extract_entities(
 /// does not cross the boundary. Capture it at the call site and re-enter the
 /// scope inside, so the extractor's own events (`ner.*`) carry the same
 /// `req=` as the request that awaited them.
-pub(crate) async fn run_ner_extraction(
+async fn run_ner_extraction(
     extractor: std::sync::Arc<dyn crate::knowledge::entity_extraction::EntityExtractor>,
     content: &str,
     zero_shot_labels: Option<&[String]>,

@@ -877,19 +877,6 @@ async fn admission_returns_an_addressable_durable_source() {
     let receipt = store_observation(&service, "  preserved café\n")
         .await
         .expect("admit observation");
-    let jobs = db
-        .query(
-            "SELECT VALUE episode_id FROM event_projection_job",
-            None,
-            "tenant",
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        jobs.as_array().unwrap().len(),
-        1,
-        "a single observation must also schedule enrichment"
-    );
     let reader = EpisodeStoreClient::new(db, "tenant");
     let source = recall_observation(
         &reader,
@@ -1081,7 +1068,7 @@ async fn http_runtime_admission_commits_source_and_change_event_together() {
 }
 
 #[tokio::test]
-async fn enrichment_job_failure_rolls_back_the_source_receipt_and_revision() {
+async fn receipt_failure_rolls_back_the_source_and_revision() {
     let db = Arc::new(
         SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
             .await
@@ -1092,7 +1079,7 @@ async fn enrichment_job_failure_rolls_back_the_source_receipt_and_revision() {
         .reserve_remember("owner", "retry", &json!({"items":[{"content":"original"}]}))
         .await
         .expect("reserve request");
-    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1", None, "tenant").await.expect("inject failure");
+    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string> ASSERT $value IS NONE", None, "tenant").await.expect("inject failure");
     let result = EpisodeStoreClient::new(db.clone(), "tenant").create_agent_observation_with_receipt(&request, 0, "episode:broken", "src_broken", json!({"episode_id":"episode:broken", "source_type":"observation", "source_id":"broken", "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await;
     assert!(result.is_err());
     // Read each owner table directly so a failed multi-statement write cannot hide a partial commit.

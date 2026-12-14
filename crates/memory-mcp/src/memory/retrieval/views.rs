@@ -70,7 +70,6 @@ fn excerpt(source: &RecalledObservation, detail: RecallDetail) -> ObservationExc
         source_id: &source.source_id,
         content,
         attribution: &source.attribution,
-        processing: source.processing.as_ref(),
         observed_at: source.observed_at,
         recorded_at: source.recorded_at,
         next_offset: (content.len() < source.content.len()).then_some(count),

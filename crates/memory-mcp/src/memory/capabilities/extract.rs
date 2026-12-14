@@ -104,25 +104,6 @@ impl crate::memory::api::EpisodeExtractionPort for ExtractionPort<'_> {
     }
 }
 
-/// Only exact source text can anchor a mention. A mention carries no
-/// assertion about identity, aliases, or when an event took place.
-pub(crate) async fn extract_mentions(
-    extractor: std::sync::Arc<dyn crate::knowledge::entity_extraction::EntityExtractor>,
-    content: &str,
-) -> Result<Vec<(usize, usize)>, MemoryError> {
-    let candidates = crate::memory::episode::run_ner_extraction(extractor, content, None).await?;
-    let mut spans = std::collections::BTreeSet::new();
-    for candidate in candidates {
-        let name = candidate.canonical_name.trim();
-        if !name.is_empty()
-            && let Some(start) = content.find(name)
-        {
-            spans.insert((start, start + name.len()));
-        }
-    }
-    Ok(spans.into_iter().collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

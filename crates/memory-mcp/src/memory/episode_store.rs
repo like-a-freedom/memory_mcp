@@ -21,13 +21,13 @@ use serde_json::{Value, json};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
-mod enrichment;
 mod observations;
 mod writes;
 
 pub use observations::ObservationSnapshot;
 
-pub(super) const AGENT_ENRICHMENT_VERSION: i64 = 1;
+// Retained only to fence pre-cutover jobs during withdrawal.
+const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.

@@ -154,7 +154,7 @@ impl RecallPages {
         };
         let view = view.using_window(window);
         let selection::Selection { read, ids, search } =
-            selection::select(&view, access, selector, current).await?;
+            selection::select(&view, access, selector).await?;
         let snapshot = match key {
             Some(key) => key,
             None => {
@@ -260,8 +260,6 @@ impl RecallPages {
         // Rehydrate the pinned order by reference, never by a changing search score.
         let mut read = view.read_sources(access, &cursor.ids).await?;
         let subject = if let Some(query) = cursor.query.as_deref() {
-            read.limitations
-                .retain(|l| *l != SourceLimitation::UnversionedProcessing);
             if cursor.selection_truncated
                 && !read.limitations.contains(&SourceLimitation::Truncated)
             {

@@ -277,7 +277,7 @@ impl memory_mcp::memory::api::RememberAuthority for Local {
 }
 
 #[tokio::test]
-async fn query_cursor_keeps_order_across_projection_and_insert_and_replays_identically() {
+async fn query_cursor_ignores_legacy_mentions_and_insert_and_replays_identically() {
     use memory_mcp::memory::api::{RememberBatch, remember_batch};
     use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
     let memory = common::TestMemory::new(false).await;
@@ -306,12 +306,12 @@ async fn query_cursor_keeps_order_across_projection_and_insert_and_replays_ident
         panic!("first fragment")
     };
     assert_eq!(&head.source_id, later);
-    assert_eq!(
-        memory_mcp::service::agent_memory::run_projection_pass(&memory.service)
-            .await
-            .expect("enrich"),
-        2
-    );
+    memory.db_client.query(
+        "LET $episode = (SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$public)[0];
+         CREATE event_projection_job:old SET job_id='old',episode_id=$episode,processing_version=1,
+         status='completed',mentions=[[0,5]],origin_kind='unknown',created_at='2026-01-01T00:00:00Z'",
+        Some(serde_json::json!({"public":later})), "org",
+    ).await.expect("seed retained offsets");
     store_observation(&memory.service, "Atlas new")
         .await
         .expect("insert");
@@ -643,7 +643,6 @@ fn escaped_page(bytes: usize) -> memory_mcp::memory::api::SourcePage {
             selection: vec![Some(RecalledObservation {
                 evidence: vec![],
                 attribution: Default::default(),
-                processing: None,
                 source_id: format!("src_v1_{}", "a".repeat(32)),
                 content: "🦀\"\\".into(),
                 observed_at: None,

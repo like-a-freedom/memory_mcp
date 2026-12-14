@@ -15,19 +15,16 @@
 pub(crate) use super::continuation::RecallPayload;
 pub use super::continuation::{RecallPages, SourcePage};
 pub(crate) use super::projection::project_local;
-#[cfg(feature = "streamable-http")]
-pub(crate) use super::projection::project_tenant_source;
 pub use super::retrieval::{EvidenceWindow, WindowAxis};
 pub(crate) use super::upgrade::verify_upgraded_recall;
 pub use super::visible_graph::VisibleGraph;
 
 pub use super::capabilities::recall::{
     ClaimEvidence, ConflictQuote, IdentityEvidence, InterpretationStatus, ObservationAttribution,
-    ObservationCandidate, ObservationExcerpt, ObservationProcessing, ObservationReader,
-    ObservationSearch, ObservationSelection, ObservationVisibility, PolicyTagVisibility,
-    RecallBoundary, RecallDetail, RecallRequest, RecallSelector, RecalledObservation,
-    SourceLimitation, SourceRead, SourceView, SubjectMatch, recall_observation,
-    search_observations,
+    ObservationCandidate, ObservationExcerpt, ObservationReader, ObservationSearch,
+    ObservationSelection, ObservationVisibility, PolicyTagVisibility, RecallBoundary, RecallDetail,
+    RecallRequest, RecallSelector, RecalledObservation, SourceLimitation, SourceRead, SourceView,
+    SubjectMatch, recall_observation, search_observations,
 };
 
 pub use crate::memory::capabilities::retract::{

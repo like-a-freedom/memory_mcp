@@ -608,7 +608,6 @@ pub const HTTP_OPERATIONS: &[&str] = &[
     "http.task.bind_failed",
     "http.task.requeue_failed",
     "http.task.reconcile_failed",
-    "http.task.projection_failed",
     "http.task.execution_failed",
     "http.task.delete_expired_failed",
     "http.app_session.bind_failed",
