@@ -1,11 +1,17 @@
 //! A controlled stdio peer. Each read is a barrier on an actual client request.
 #![cfg(unix)]
+mod agent_support;
+use agent_support::BoundedOutput;
 use serde_json::{Value, json};
-use std::{fs, os::unix::fs::PermissionsExt, process::Command};
+use std::{fs, os::unix::fs::PermissionsExt};
+use tokio::process::Command;
 fn exercise(tail: &str) -> (i32, Value, String) {
     peer(tail, "page2")
 }
 fn peer(tail: &str, cursor: &str) -> (i32, Value, String) {
+    discovery(tail, cursor, "{}", "{}")
+}
+fn discovery(tail: &str, cursor: &str, old: &str, new: &str) -> (i32, Value, String) {
     let temp = tempfile::tempdir().unwrap();
     let binary = temp.path().join("peer");
     let profile = temp.path().join("profile.json");
@@ -31,7 +37,7 @@ echo '{"jsonrpc":"2.0","id":4,"result":{"structuredContent":{"results":[{"status
 read -r query
 case "$query" in *src_example*|*SQLite*) exit 7;; esac
 "#;
-    let script = script.replace("page2", cursor);
+    let script = script.replace("page2", cursor).replace(old, new);
     fs::write(&binary, format!("{script}{tail}\n")).unwrap();
     fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
     let r = Command::new(env!("CARGO_BIN_EXE_memory-agent-eval"))
@@ -40,7 +46,7 @@ case "$query" in *src_example*|*SQLite*) exit 7;; esac
         .arg(profile)
         .arg("--output")
         .arg(&output)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(!output.join("store").exists());
     let report = serde_json::from_slice(&fs::read(output.join("result.json")).unwrap()).unwrap();
@@ -77,4 +83,28 @@ fn empty_cursor_invalidates_catalog_before_writes() {
     assert_eq!(code, 2);
     assert!(events.contains("invalid discovery pagination"));
     assert!(!events.contains("src_example"));
+}
+
+#[test]
+fn discovery_rejects_numeric_query() {
+    let (code, _, events) = discovery(
+        "exit 7",
+        "page2",
+        r#""query":{"type":"string"}"#,
+        r#""query":{"type":"number"}"#,
+    );
+    assert_eq!(code, 2);
+    assert!(events.contains("incompatible input schema"));
+}
+
+#[test]
+fn discovery_rejects_required_query_for_id_reads() {
+    let (code, _, events) = discovery(
+        "exit 7",
+        "page2",
+        r#""properties":{"query""#,
+        r#""required":["query"],"properties":{"query""#,
+    );
+    assert_eq!(code, 2);
+    assert!(events.contains("incompatible input schema"));
 }

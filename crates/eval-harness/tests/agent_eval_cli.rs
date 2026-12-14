@@ -1,9 +1,11 @@
-use std::process::Command;
+mod agent_support;
+use agent_support::BoundedOutput;
+use tokio::process::Command;
 #[test]
 fn help_runs_without_legacy() {
     let out = Command::new(env!("CARGO_BIN_EXE_memory-agent-eval"))
         .arg("--help")
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).contains("memory-agent-eval"));
@@ -23,12 +25,12 @@ fn validate(p: Value) -> std::process::Output {
         .arg("validate")
         .arg("--profile")
         .arg(path)
-        .output()
+        .bounded_output()
         .unwrap()
 }
 #[test]
 fn lists_builtin_suites() {
-    let r = cli().arg("list").output().unwrap();
+    let r = cli().arg("list").bounded_output().unwrap();
     assert!(String::from_utf8_lossy(&r.stdout).contains("mcp-lifecycle-smoke"));
 }
 #[test]
@@ -69,7 +71,7 @@ fn preflight_without_side_effects() {
         .arg(path)
         .arg("--output")
         .arg(&output)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(String::from_utf8_lossy(&r.stderr).contains("unknown suite"));
     assert!(!output.exists());
@@ -78,7 +80,7 @@ fn preflight_without_side_effects() {
 fn merge_rejects_missing_input() {
     let r = cli()
         .args(["merge", "--input", "missing", "--output", "absent"])
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(!String::from_utf8_lossy(&r.stderr).contains("unrecognized subcommand"));
     assert_eq!(r.status.code(), Some(2));

@@ -1,6 +1,9 @@
 #![cfg(not(feature = "legacy"))]
+mod agent_support;
+use agent_support::BoundedOutput;
 use serde_json::Value;
-use std::{fs, path::Path, process::Command};
+use std::{fs, path::Path};
+use tokio::process::Command;
 fn cli() -> Command {
     Command::new(env!("CARGO_BIN_EXE_memory-agent-eval"))
 }
@@ -22,7 +25,7 @@ fn separate_trials_merge_offline() {
                 "--output",
             ])
             .arg(&dir)
-            .output()
+            .bounded_output()
             .unwrap();
         assert!(r.status.success(), "{r:?} {:?}", read(&dir, "result.json"));
         assert!(read(&dir, "result.json")["verdict"].is_null());
@@ -40,7 +43,7 @@ fn separate_trials_merge_offline() {
         .arg(&a)
         .arg("--output")
         .arg(&merged)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(r.status.success(), "{r:?}");
     let result = read(&merged, "result.json");
@@ -63,7 +66,7 @@ fn separate_trials_merge_offline() {
         .arg(&a)
         .arg("--output")
         .arg(root.path().join("missing"))
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(missing.status.code(), Some(2));
     let r = cli()
@@ -74,7 +77,7 @@ fn separate_trials_merge_offline() {
         .arg(&a)
         .arg("--output")
         .arg(root.path().join("dup"))
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(r.status.code(), Some(2));
 }

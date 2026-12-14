@@ -1,8 +1,8 @@
 use super::*;
 use capture::Trace;
 use eval_harness::{
-    CorpusSplit, EvalCaseOutcome, GateStatus, LabelTrust, RunVerdict, derive_run_verdict,
-    evaluate_metric_gate, evaluate_missing_metric,
+    CorpusSplit, EvalCaseOutcome, LabelTrust, RunVerdict, derive_run_verdict, evaluate_metric_gate,
+    evaluate_missing_metric, evaluate_trial_budget,
 };
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -126,14 +126,6 @@ pub async fn run(
     }
     publish(reg, bundle, &dir, vec![])
 }
-fn budget_status(times: impl IntoIterator<Item = u64>, seconds: u64) -> GateStatus {
-    let sum = times.into_iter().try_fold(0_u64, u64::checked_add);
-    if sum.is_some_and(|ms| ms <= seconds.saturating_mul(1000)) {
-        GateStatus::Passed
-    } else {
-        GateStatus::Invalid
-    }
-}
 fn publish(reg: &Registry, b: Bundle, dir: &Path, parents: Vec<String>) -> Result<u8> {
     let seal = digest(&b)?;
     serde_json::to_writer(File::create_new(dir.join("trace.json"))?, &b)?;
@@ -214,7 +206,7 @@ fn publish(reg: &Registry, b: Bundle, dir: &Path, parents: Vec<String>) -> Resul
             gates.push(decision);
         }
     }
-    let budget = budget_status(
+    let budget = evaluate_trial_budget(
         b.traces.iter().map(|t| t.duration_ms),
         b.profile.time_budget_seconds,
     );
@@ -320,13 +312,16 @@ pub fn replay(
 }
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use eval_harness::{GateStatus, evaluate_trial_budget};
     #[test]
     fn combined_trials_must_fit_the_declared_budget() {
-        assert_eq!(budget_status([650, 600], 1), GateStatus::Invalid);
+        assert_eq!(evaluate_trial_budget([650, 600], 1), GateStatus::Invalid);
     }
     #[test]
     fn time_cost_is_checked_without_integer_wrap() {
-        assert_eq!(budget_status([u64::MAX, 1], 90), GateStatus::Invalid);
+        assert_eq!(
+            evaluate_trial_budget([u64::MAX, 1], 90),
+            GateStatus::Invalid
+        );
     }
 }

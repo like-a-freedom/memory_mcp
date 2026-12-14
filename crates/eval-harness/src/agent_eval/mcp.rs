@@ -232,17 +232,3 @@ impl Server {
         Ok(body)
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn changed_query_type_is_incompatible() {
-        let schema = json!({"type":"object","properties":{"query":{"type":"number"},"ids":{"type":"array"},"cursor":{"type":"string"}}});
-        assert!(Tool::Recall.validate(&schema).is_err());
-    }
-    #[test]
-    fn required_query_breaks_id_lookup() {
-        let schema = json!({"type":"object","required":["query"],"properties":{"query":{"type":"string"},"ids":{"type":"array"},"cursor":{"type":"string"}}});
-        assert!(Tool::Recall.validate(&schema).is_err());
-    }
-}

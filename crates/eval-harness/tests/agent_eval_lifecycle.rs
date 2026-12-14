@@ -1,6 +1,9 @@
 #![cfg(not(feature = "legacy"))]
+mod agent_support;
+use agent_support::BoundedOutput;
 use serde_json::Value;
-use std::{path::Path, process::Command};
+use std::path::Path;
+use tokio::process::Command;
 #[test]
 fn live_lifecycle() {
     let tmp = tempfile::tempdir().unwrap();
@@ -13,7 +16,7 @@ fn live_lifecycle() {
         .arg(profile)
         .arg("--output")
         .arg(&dest)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(result.status.success(), "{result:?}");
     let report: Value =
@@ -35,7 +38,7 @@ fn broken_pipe_invalidates_and_cleans_up() {
             "--output",
         ])
         .arg(&dest)
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(result.status.code(), Some(2));
     let report: Value =

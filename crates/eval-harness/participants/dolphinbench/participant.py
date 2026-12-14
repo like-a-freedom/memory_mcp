@@ -5,7 +5,16 @@ import json
 from contextlib import nullcontext
 from pathlib import Path
 
-from checkpoint import ENV, PROTOCOL, TIMEOUT, Server, accepted, clone, drain, inventory
+from checkpoint import (
+    ENV,
+    PROTOCOL,
+    TIMEOUT,
+    Server,
+    accepted,
+    clone,
+    verify_sources,
+    inventory,
+)
 from examples.mcp_connection import connect_apps
 from harness.adapter import InteractionRecord
 from harness.runner import digest, save
@@ -118,21 +127,22 @@ async def converse(request, server, folder, backend=None):
             seen.add(call["id"])
             if name in ("recall", "remember"):
                 result = server.call(name, args)
-                body = result["structuredContent"]
-                if name == "remember":
+                body = result if result.get("isError") else result["structuredContent"]
+                if name == "remember" and not result.get("isError"):
                     accepted(len(args["items"]), body["results"])
                     receipts.extend(body["results"])
             else:
                 reply = await apps.call_tool(name, args)
                 result = reply.model_dump(mode="json", by_alias=True, exclude_none=True)
-                if (
-                    reply.isError
-                    or len(reply.content) != 1
-                    or reply.content[0].type != "text"
-                ):
-                    raise ValueError("Invalid app result")
-                body = load_json(reply.content[0].text)
-                actions.append({"tool": name, "args": args, "result": body})
+                if reply.isError:
+                    # An MCP rejection is visible to the agent but did not
+                    # execute an app action. Reconciliation checks the log.
+                    body = result
+                else:
+                    if len(reply.content) != 1 or reply.content[0].type != "text":
+                        raise ValueError("Invalid app result")
+                    body = load_json(reply.content[0].text)
+                    actions.append({"tool": name, "args": args, "result": body})
             native.append(result)
             messages.append(
                 {
@@ -278,7 +288,7 @@ class Participant:
         try:
             prefix = list(self.evidence(persona, "ingestion"))
             ids = [r["id"] for row in prefix for r in row[3] if r["status"] == "stored"]
-            observations = drain(server, ids)
+            observations = verify_sources(server, ids)
         finally:
             server.close()
         receipt = {

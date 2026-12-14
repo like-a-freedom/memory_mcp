@@ -1,4 +1,6 @@
-use std::process::Command;
+mod agent_support;
+use agent_support::BoundedOutput;
+use tokio::process::Command;
 
 fn cli() -> Command {
     Command::new(env!("CARGO_BIN_EXE_memory-agent-eval"))
@@ -6,7 +8,7 @@ fn cli() -> Command {
 
 #[test]
 fn discovery_distinguishes_execution_modes() {
-    let output = cli().arg("list").output().unwrap();
+    let output = cli().arg("list").bounded_output().unwrap();
     let list = String::from_utf8(output.stdout).unwrap();
     assert!(list.contains("dolphinbench\texternal"));
     assert!(list.contains("mcp-lifecycle-smoke\tnative"));
@@ -24,7 +26,7 @@ fn native_suite_cannot_import() {
             "--output",
             "unused",
         ])
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("native suite"));
@@ -42,7 +44,7 @@ fn external_suite_cannot_start_capture() {
         .arg(profile)
         .arg("--output")
         .arg(&out)
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("external suite"));
@@ -60,7 +62,7 @@ fn archive_cannot_supply_its_own_trust_anchor() {
         .arg(dir.path())
         .arg("--output")
         .arg(&result)
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("DOLPHINBENCH_RECEIPT_SHA256"));

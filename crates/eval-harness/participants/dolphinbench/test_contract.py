@@ -8,19 +8,24 @@ from release import sha, verify_files
 
 
 class Contract(unittest.TestCase):
-    def test_observation(self):
-        for state, expected in [
-            ("pending", "pending"),
-            ("failed", "failed"),
-            (None, "unavailable"),
-            ({"complete": {"mentions": []}}, "complete"),
-            ({"complete": {}}, "unavailable"),
-        ]:
-            with self.subTest(state=state):
-                self.assertEqual(
-                    observe("s", {"items": [{"id": "s", "processing": state}]}),
-                    expected,
-                )
+    def test_visible_source_without_processing(self):
+        page = {"items": [{"id": "s", "content": "Atlas"}], "coverage": "partial"}
+        self.assertEqual(observe("s", page), "visible")
+
+    def test_wrong_source(self):
+        page = {"items": [{"id": "other", "content": "Atlas"}]}
+        self.assertEqual(observe("s", page), "unavailable")
+
+    def test_rejection_then_recovery(self):
+        from unittest.mock import Mock
+        from checkpoint import Server
+
+        peer = Mock()
+        refusal = {"isError": True, "content": [{"type": "text", "text": "invalid"}]}
+        success = {"structuredContent": {"items": []}}
+        peer.rpc.side_effect = [{"result": refusal}, {"result": success}]
+        self.assertEqual(Server.call(peer, "recall", {}), refusal)
+        self.assertEqual(Server.call(peer, "recall", {"query": "Atlas"}), success)
 
     def test_missing_source(self):
         self.assertEqual(observe("s", {"items": []}), "unavailable")
@@ -62,37 +67,33 @@ class Contract(unittest.TestCase):
                 with self.assertRaises((ValueError, FileNotFoundError)):
                     verify_files(root, files)
 
-    def test_terminal_failure_stops_drain(self):
+    def test_missing_content_blocks_freeze(self):
         from unittest.mock import Mock
 
-        from checkpoint import drain
+        from checkpoint import verify_sources
 
         server = Mock()
-        server.call.return_value = {
-            "structuredContent": {"items": [{"id": "s", "processing": "failed"}]}
-        }
-        with self.assertRaisesRegex(ValueError, "failed"):
-            drain(server, ["s"])
+        server.call.return_value = {"structuredContent": {"items": [{"id": "s"}]}}
+        with self.assertRaisesRegex(ValueError, "unavailable"):
+            verify_sources(server, ["s"])
 
-    def test_pending_times_out(self):
+    def test_verification_times_out(self):
         from unittest.mock import Mock, patch
 
-        from checkpoint import drain
+        from checkpoint import verify_sources
 
         server = Mock()
-        server.call.return_value = {
-            "structuredContent": {"items": [{"id": "s", "processing": "pending"}]}
-        }
+        server.call.return_value = {"structuredContent": {"items": [{"id": "s"}]}}
         with (
-            patch("checkpoint.monotonic", side_effect=[0, 0, 1, 1]),
+            patch("checkpoint.monotonic", side_effect=[0, 1]),
             self.assertRaises(TimeoutError),
         ):
-            drain(server, ["s"], seconds=1)
+            verify_sources(server, ["s"], seconds=1)
 
     def test_zero_writes(self):
-        from checkpoint import drain
+        from checkpoint import verify_sources
 
-        self.assertEqual(drain(None, []), [])
+        self.assertEqual(verify_sources(None, []), [])
 
     def test_forced_shutdown_is_failure(self):
         import subprocess
@@ -122,9 +123,7 @@ class Contract(unittest.TestCase):
             child.kill.assert_called_once()
 
     def test_malformed_observation(self):
-        bad = {
-            "items": [{"id": "s", "processing": {"complete": {"mentions": [[7, 1]]}}}]
-        }
+        bad = {"items": [{"id": "s", "content": ["invalid"]}]}
         self.assertEqual(observe("s", bad), "unavailable")
 
     def test_malformed_app_result(self):

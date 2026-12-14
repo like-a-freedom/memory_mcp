@@ -1,6 +1,9 @@
 #![cfg(not(feature = "legacy"))]
+mod agent_support;
+use agent_support::BoundedOutput;
 use serde_json::Value;
-use std::{fs, path::Path, process::Command};
+use std::{fs, path::Path};
+use tokio::process::Command;
 fn cli() -> Command {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory-agent-eval"));
     cmd.env_remove("MEMORY_MCP_BINARY");
@@ -22,7 +25,7 @@ fn offline_round_trip_and_integrity() {
             "--output",
         ])
         .arg(&input)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(r.status.success(), "{r:?}");
     let r = cli()
@@ -30,7 +33,7 @@ fn offline_round_trip_and_integrity() {
         .arg(&input)
         .arg("--output")
         .arg(&output)
-        .output()
+        .bounded_output()
         .unwrap();
     assert!(r.status.success(), "{r:?}");
     assert_eq!(result(&input)["summaries"], result(&output)["summaries"]);
@@ -47,7 +50,7 @@ fn offline_round_trip_and_integrity() {
         .arg(input)
         .arg("--output")
         .arg(root.path().join("bad"))
-        .output()
+        .bounded_output()
         .unwrap();
     assert_eq!(r.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&r.stderr).contains("digest"));

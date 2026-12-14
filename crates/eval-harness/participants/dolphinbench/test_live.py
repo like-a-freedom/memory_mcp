@@ -168,7 +168,7 @@ class Live(unittest.TestCase):
                                 "structuredContent"
                             ],
                         ),
-                        "complete",
+                        "visible",
                     )
                 foreign = receipts["alex" if persona == "morgan" else "morgan"]["ids"][
                     0

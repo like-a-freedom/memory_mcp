@@ -2,6 +2,16 @@ use crate::artifact::{GateDecision, GateFailureReason, GateStatus, RunArtifact};
 use crate::error::EvalError;
 use crate::profile::GateDecl;
 
+/// Check the total elapsed time across all trials, including merged shards.
+pub fn evaluate_trial_budget(times: impl IntoIterator<Item = u64>, seconds: u64) -> GateStatus {
+    let sum = times.into_iter().try_fold(0_u64, u64::checked_add);
+    if sum.is_some_and(|ms| ms <= seconds.saturating_mul(1000)) {
+        GateStatus::Passed
+    } else {
+        GateStatus::Invalid
+    }
+}
+
 fn find_observed_metric(
     artifact: &RunArtifact,
     target: &crate::profile::GateTarget,

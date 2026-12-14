@@ -2,7 +2,7 @@
 
 ## v3 evaluation scope
 
-The [isolated evaluator](../evals/ADDING_A_SUITE.md) builds with `--no-default-features`. Its dedicated job checks synthetic stdio behavior against an ordinary server binary and fast Rust import fixtures for routing, valid scores and rejected measurements. The [full DolphinBench round trip](../evals/DOLPHINBENCH_IMPORT.md) runs separately with the pinned Python environment and upstream checkout. It provides no evidence of model quality or comparative performance.
+The [isolated evaluator](../evals/ADDING_A_SUITE.md) builds with `--no-default-features`. The Linux quality job reuses the default integration-test binary and checks synthetic stdio behavior against an ordinary server binary and fast Rust import fixtures for routing, valid scores and rejected measurements. The [full DolphinBench round trip](../evals/DOLPHINBENCH_IMPORT.md) runs separately with the pinned Python environment and upstream checkout. It provides no evidence of model quality or comparative performance.
 
 The legacy portion of `eval-harness`, model comparisons, deterministic decision
 job and its performance smoke are suspended pending a separate redesign.

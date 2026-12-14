@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
-from time import monotonic, sleep
+from time import monotonic
 
 from release import sha
 
@@ -57,46 +57,24 @@ def observe(source, result):
     items = result.get("items")
     if not isinstance(items, list) or len(items) != 1 or items[0].get("id") != source:
         return "unavailable"
-    state = items[0].get("processing")
-    if state in ("pending", "failed"):
-        return state
-    if (
-        isinstance(state, dict)
-        and set(state) == {"complete"}
-        and isinstance(state["complete"], dict)
-        and isinstance(state["complete"].get("mentions"), list)
-        and all(
-            isinstance(span, list)
-            and len(span) == 2
-            and all(type(n) is int for n in span)
-            and 0 <= span[0] < span[1] <= len(items[0].get("content", "").encode())
-            for span in state["complete"]["mentions"]
-        )
-    ):
-        return "complete"
-    return "unavailable"
+    content = items[0].get("content")
+    return "visible" if isinstance(content, str) and content.strip() else "unavailable"
 
 
-def drain(server, ids, seconds=TIMEOUT):
+def verify_sources(server, ids, seconds=TIMEOUT):
     deadline = monotonic() + seconds
-    pending = set(ids)
     observations = []
-    while pending:
-        for source in sorted(pending):
-            remaining = deadline - monotonic()
-            if remaining <= 0:
-                raise TimeoutError("Processing incomplete")
-            result = server.call("recall", {"ids": [source]}, remaining)[
-                "structuredContent"
-            ]
-            state = observe(source, result)
-            observations.append([source, state])
-            if state == "complete":
-                pending.remove(source)
-            elif state != "pending":
-                raise ValueError(f"Processing {state}")
-        if pending:
-            sleep(min(0.5, max(0, deadline - monotonic())))
+    for source in sorted(set(ids)):
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Source verification incomplete")
+        result = server.call("recall", {"ids": [source]}, remaining)
+        if (
+            result.get("isError")
+            or observe(source, result["structuredContent"]) != "visible"
+        ):
+            raise ValueError("Stored source unavailable")
+        observations.append([source, "visible"])
     return observations
 
 
@@ -179,10 +157,12 @@ class Server:
     def call(self, name, args, timeout=TIMEOUT):
         reply = self.rpc("tools/call", {"name": name, "arguments": args}, timeout)
         result = reply.get("result", {})
-        if (
-            "error" in reply
-            or result.get("isError")
-            or not isinstance(result.get("structuredContent"), dict)
+        if "error" in reply or not isinstance(result, dict):
+            raise ValueError("Invalid MCP response")
+        if result.get("isError") is True and isinstance(result.get("content"), list):
+            return result
+        if result.get("isError", False) is not False or not isinstance(
+            result.get("structuredContent"), dict
         ):
             raise ValueError("Invalid memory result")
         return result
