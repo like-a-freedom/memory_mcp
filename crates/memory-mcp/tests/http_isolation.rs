@@ -52,15 +52,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
                 &key,
                 "tools/call",
                 serde_json::json!({
-                    "name": "ingest",
-                    "arguments": {
-                        "content": content,
-                        "source_type": "isolation_test",
-                        "source_id": format!("tenant_a_{i}"),
-                        "t_ref": "2026-08-27T00:00:00Z",
-                        "t_ingested": null,
-                        "policy_tags": []
-                    }
+                    "name": "remember", "arguments": {"items":[{"content": content}]}
                 }),
             )
             .await
@@ -79,15 +71,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
                 &key,
                 "tools/call",
                 serde_json::json!({
-                    "name": "ingest",
-                    "arguments": {
-                        "content": content,
-                        "source_type": "isolation_test",
-                        "source_id": format!("tenant_b_{i}"),
-                        "t_ref": "2026-08-27T00:00:00Z",
-                        "t_ingested": null,
-                        "policy_tags": []
-                    }
+                    "name": "remember", "arguments": {"items":[{"content": content}]}
                 }),
             )
             .await
@@ -110,17 +94,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         BOOTSTRAP_KEY_A,
         "tools/call",
         serde_json::json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "tenant_b_memory",
-                "fact_types": [],
-                "as_of": "2026-08-28T00:00:00Z",
-                "budget": 20,
-                "compact": true,
-                "view_mode": null,
-                "window_start": null,
-                "window_end": null
-            }
+            "name": "recall", "arguments": {"query": "tenant_b_memory"}
         }),
     )
     .await;
@@ -132,17 +106,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         BOOTSTRAP_KEY_B,
         "tools/call",
         serde_json::json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "tenant_a_memory",
-                "fact_types": [],
-                "as_of": "2026-08-28T00:00:00Z",
-                "budget": 20,
-                "compact": true,
-                "view_mode": null,
-                "window_start": null,
-                "window_end": null
-            }
+            "name": "recall", "arguments": {"query": "tenant_a_memory"}
         }),
     )
     .await;
@@ -181,15 +145,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         BOOTSTRAP_KEY_A,
         "tools/call",
         serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "content": "tenant_a_positive_control_marker",
-                "source_type": "isolation_test",
-                "source_id": "tenant_a_positive_control",
-                "t_ref": "2026-08-27T00:00:00Z",
-                "t_ingested": null,
-                "policy_tags": []
-            }
+            "name": "remember", "arguments": {"items":[{"content": "tenant_a_positive_control_marker"}]}
         }),
     )
     .await;
@@ -197,7 +153,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         owner_ingest["http_status"], 200,
         "owner ingest failed: {owner_ingest}"
     );
-    let episode_id = owner_ingest["payload"]["result"]["structuredContent"]["result"]
+    let episode_id = owner_ingest["payload"]["result"]["structuredContent"]["results"][0]["id"]
         .as_str()
         .unwrap_or_else(|| panic!("owner ingest must return an episode id: {owner_ingest}"));
 
@@ -207,11 +163,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         BOOTSTRAP_KEY_A,
         "tools/call",
         serde_json::json!({
-            "name": "explain",
-            "arguments": {
-                "context_items": format!("[\"{episode_id}\"]"),
-                "compact": false
-            }
+            "name": "recall", "arguments": {"ids":[episode_id]}
         }),
     )
     .await;
@@ -220,11 +172,11 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         "owner explain failed: {owner_explanation}"
     );
     assert!(
-        owner_explanation["payload"]["result"]["structuredContent"]["result"]
+        owner_explanation["payload"]["result"]["structuredContent"]["items"]
             .as_array()
             .is_some_and(|items| {
                 items.iter().any(|item| {
-                    item["citation_context"]
+                    item["content"]
                         .as_str()
                         .is_some_and(|content| content.contains("tenant_a_positive_control_marker"))
                 })
@@ -238,11 +190,7 @@ async fn two_tenants_share_no_state_under_high_concurrency() {
         BOOTSTRAP_KEY_B,
         "tools/call",
         serde_json::json!({
-            "name": "explain",
-            "arguments": {
-                "context_items": format!("[\"{episode_id}\"]"),
-                "compact": false
-            }
+            "name": "recall", "arguments": {"ids":[episode_id]}
         }),
     )
     .await;
@@ -306,15 +254,7 @@ async fn alternate_tenants_ingest_then_recall_isolated() {
                 &key,
                 "tools/call",
                 serde_json::json!({
-                    "name": "ingest",
-                    "arguments": {
-                        "content": marker,
-                        "source_type": "isolation_test",
-                        "source_id": format!("alt_{i}"),
-                        "t_ref": "2026-08-27T00:00:00Z",
-                        "t_ingested": null,
-                        "policy_tags": []
-                    }
+                    "name": "remember", "arguments": {"items":[{"content": marker}]}
                 }),
             )
             .await
@@ -335,17 +275,7 @@ async fn alternate_tenants_ingest_then_recall_isolated() {
         BOOTSTRAP_KEY_A,
         "tools/call",
         serde_json::json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "alt_b_unique_marker",
-                "fact_types": [],
-                "as_of": "2026-08-28T00:00:00Z",
-                "budget": 50,
-                "compact": true,
-                "view_mode": null,
-                "window_start": null,
-                "window_end": null
-            }
+            "name": "recall", "arguments": {"query": "alt_b_unique_marker"}
         }),
     )
     .await;
@@ -364,17 +294,7 @@ async fn alternate_tenants_ingest_then_recall_isolated() {
         BOOTSTRAP_KEY_B,
         "tools/call",
         serde_json::json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "alt_a_unique_marker",
-                "fact_types": [],
-                "as_of": "2026-08-28T00:00:00Z",
-                "budget": 50,
-                "compact": true,
-                "view_mode": null,
-                "window_start": null,
-                "window_end": null
-            }
+            "name": "recall", "arguments": {"query": "alt_a_unique_marker"}
         }),
     )
     .await;
@@ -417,63 +337,40 @@ async fn alternate_tenants_ingest_independent_quotas() {
     let client = fixture.client().clone();
     let base = fixture.base_url.clone();
 
-    let big = "X".repeat(300);
-    let mut handles = Vec::new();
-    for i in 0..3 {
-        for (key, owner) in [(BOOTSTRAP_KEY_A, "A"), (BOOTSTRAP_KEY_B, "B")] {
-            let c = client.clone();
-            let url = base.clone();
-            let key = key.to_string();
-            let content = format!("{big}_{owner}_{i}");
-            handles.push(tokio::spawn(async move {
-                mcp_call(
-                    &c,
-                    &url,
-                    &key,
-                    "tools/call",
-                    serde_json::json!({
-                        "name": "ingest",
-                        "arguments": {
-                            "content": content,
-                            "source_type": "quota_test",
-                            "source_id": format!("quota_{owner}_{i}"),
-                            "t_ref": "2026-08-27T00:00:00Z",
-                            "t_ingested": null,
-                            "policy_tags": []
-                        }
-                    }),
-                )
-                .await
-            }));
-        }
-    }
-    let mut results_a = Vec::new();
-    let mut results_b = Vec::new();
-    for h in handles {
-        let r = h.await.expect("ingest task joins");
-        if r["payload"]["result"]["structuredContent"]["result"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("X_A_")
-        {
-            results_a.push(r);
-        } else {
-            results_b.push(r);
-        }
-    }
-    // We just need to prove the two tenants do not share a
-    // counter. With the same quota config applied to both, if
-    // the counters were shared tenant B would see the same
-    // denials tenant A sees. Assert that B sees at least one
-    // success even when A's quota may have been exceeded. The
-    // interleaved order means B's success count must be >=
-    // A's success count - 1 (the small per-tenant budget means
-    // late-ingest A's may fail, but B's were interleaved and
-    // thus independent).
-    let a_succeeded = results_a.iter().filter(|r| r["http_status"] == 200).count();
-    let b_succeeded = results_b.iter().filter(|r| r["http_status"] == 200).count();
-    assert!(
-        b_succeeded >= 1 || a_succeeded >= 1,
-        "at least one ingest from each tenant must complete: a={a_succeeded} b={b_succeeded}"
+    let write = |key, content: String| {
+        mcp_call(
+            &client,
+            &base,
+            key,
+            "tools/call",
+            serde_json::json!({"name":"remember","arguments":{"items":[{"content":content}]}}),
+        )
+    };
+    let first = write(BOOTSTRAP_KEY_A, "a".repeat(1024)).await;
+    assert_eq!(
+        first["payload"]["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{first}"
     );
+    let over = write(BOOTSTRAP_KEY_A, "x".to_owned()).await;
+    assert_eq!(over["http_status"], 429, "{over}");
+    let other = write(BOOTSTRAP_KEY_B, "b".repeat(1024)).await;
+    assert_eq!(
+        other["payload"]["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{other}"
+    );
+}
+
+#[tokio::test]
+async fn remember_reserves_all_positions_against_the_episode_limit() {
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig {
+            tenants: isolation_tenants(),
+            ..HttpServerConfig::default()
+        }
+        .with_env("MEMORY_MCP_HTTP_MAX_EPISODE_COUNT", "1"),
+    )
+    .await;
+    let response = mcp_call(fixture.client(), &fixture.base_url, BOOTSTRAP_KEY_A, "tools/call",
+        serde_json::json!({"name":"remember","arguments":{"items":[{"content":"one"},{"content":"two"}]}})).await;
+    assert_eq!(response["http_status"], 429, "{response}");
 }

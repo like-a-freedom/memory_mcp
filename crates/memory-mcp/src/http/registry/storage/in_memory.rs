@@ -1295,6 +1295,7 @@ impl UsageStore for InMemoryStore {
         &self,
         tenant_id: &str,
         source_bytes: u64,
+        episodes: u64,
         plan: &crate::operations::quota::QuotaPlan,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<crate::operations::quota::QuotaDecision, MemoryError> {
@@ -1304,6 +1305,7 @@ impl UsageStore for InMemoryStore {
             plan,
             counter,
             source_bytes,
+            episodes,
             now,
         ))
     }
@@ -1313,10 +1315,13 @@ impl UsageStore for InMemoryStore {
         tenant_id: &str,
         expected: crate::operations::quota::UsageCounter,
     ) -> Result<(), MemoryError> {
-        self.usage
-            .lock()
-            .expect("poisoned")
-            .insert(tenant_id.to_owned(), expected);
+        let mut usage = self.lock_usage();
+        let current = usage.entry(tenant_id.to_owned()).or_default();
+        if current.window_start == expected.window_start
+            && current.ingest_current_minute == expected.ingest_current_minute
+        {
+            *current = expected;
+        }
         Ok(())
     }
 

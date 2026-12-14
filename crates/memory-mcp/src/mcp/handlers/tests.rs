@@ -88,16 +88,14 @@ fn durable_task_fingerprint_includes_parameters() {
     assert!(first.starts_with("extract:"));
 }
 
-#[test]
-fn build_server_config_enables_tools_resources_and_sets_instructions() {
-    let info = MemoryMcp::build_server_config();
+#[tokio::test]
+async fn build_server_config_enables_tools_resources_and_sets_instructions() {
+    let info = create_test_mcp().await.get_info();
     let capabilities = serde_json::to_value(&info.capabilities).unwrap();
 
     assert_eq!(
         info.instructions.as_deref(),
-        Some(
-            "Memory MCP server: stores facts about entities and relationships, resolves aliases, and assembles long-term context. All tool arguments and structured results use flat snake_case JSON keys that must match the published schemas exactly. Do not wrap tool arguments in `payload`.",
-        ),
+        Some(MemoryMcp::SERVER_INSTRUCTIONS)
     );
     assert!(capabilities.get("tools").is_some());
     assert!(capabilities.get("resources").is_some());
@@ -110,10 +108,10 @@ fn build_server_config_enables_tools_resources_and_sets_instructions() {
 }
 
 #[tokio::test]
-async fn tool_router_still_exposes_extract_and_non_task_tools() {
+async fn agent_router_exposes_remember_and_recall() {
     let mcp = create_test_mcp().await;
-    assert!(mcp.get_tool("extract").is_some());
-    assert!(mcp.get_tool("ingest").is_some());
+    assert!(mcp.get_tool("remember").is_some());
+    assert!(mcp.get_tool("recall").is_some());
 }
 
 #[tokio::test]
@@ -494,47 +492,4 @@ fn content_hash_is_deterministic() {
     let hash1 = content_hash("same content");
     let hash2 = content_hash("same content");
     assert_eq!(hash1, hash2);
-}
-
-#[cfg(feature = "streamable-http")]
-#[test]
-fn inline_extract_rejects_payload_over_sync_limit() {
-    let mut arguments = serde_json::Map::new();
-    arguments.insert("content".into(), serde_json::Value::String("x".repeat(128)));
-    let err = MemoryMcp::check_inline_extract_size(Some(&arguments), 64)
-        .expect_err("oversize inline extract must be rejected");
-    assert_eq!(err.code.0, -32021);
-}
-
-#[cfg(feature = "streamable-http")]
-#[test]
-fn inline_extract_accepts_payload_within_sync_limit() {
-    let mut arguments = serde_json::Map::new();
-    arguments.insert("content".into(), serde_json::Value::String("ok".into()));
-    MemoryMcp::check_inline_extract_size(Some(&arguments), 64)
-        .expect("payload within the limit must pass");
-}
-
-#[cfg(feature = "streamable-http")]
-#[test]
-fn inline_extract_accepts_text_alias_within_sync_limit() {
-    // `text` is the documented fallback alias for inline payloads.
-    let mut arguments = serde_json::Map::new();
-    arguments.insert("text".into(), serde_json::Value::String("hello".into()));
-    MemoryMcp::check_inline_extract_size(Some(&arguments), 64)
-        .expect("text alias within the limit must pass");
-}
-
-#[cfg(feature = "streamable-http")]
-#[test]
-fn inline_extract_skips_non_string_arguments() {
-    // A non-string `content` falls through to the regular
-    // extract path; the helper reports zero bytes measured.
-    let mut arguments = serde_json::Map::new();
-    arguments.insert(
-        "content".into(),
-        serde_json::Value::Number(serde_json::Number::from(42)),
-    );
-    MemoryMcp::check_inline_extract_size(Some(&arguments), 1)
-        .expect("non-string content is not measured by the helper");
 }

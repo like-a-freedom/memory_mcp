@@ -160,6 +160,7 @@ pub fn enforce_ingest(
     plan: &QuotaPlan,
     counter: &mut UsageCounter,
     source_bytes: u64,
+    episodes: u64,
     now: DateTime<Utc>,
 ) -> QuotaDecision {
     if plan.ingest_per_minute == 0 {
@@ -177,7 +178,7 @@ pub fn enforce_ingest(
             guidance: "the tenant has reached its cumulative ingest-byte limit".into(),
         };
     }
-    if counter.episode_count >= plan.max_episode_count {
+    if counter.episode_count.saturating_add(episodes) > plan.max_episode_count {
         return QuotaDecision::Deny {
             reason: "episode_count_exceeded".into(),
             retry_after_secs: 0,
@@ -201,7 +202,7 @@ pub fn enforce_ingest(
     }
     counter.ingest_current_minute += 1;
     counter.ingested_bytes = counter.ingested_bytes.saturating_add(source_bytes);
-    counter.episode_count = counter.episode_count.saturating_add(1);
+    counter.episode_count = counter.episode_count.saturating_add(episodes);
     QuotaDecision::Allow
 }
 

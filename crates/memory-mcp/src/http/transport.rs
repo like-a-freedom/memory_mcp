@@ -269,7 +269,7 @@ pub async fn forward_subscription_for_test(
             name: None,
             app_action: None,
             subscription: true,
-            ingest_source_bytes: None,
+            ingest_cost: None,
         });
     let is_subscription = is_subscription_request(&req);
     let server_config = build_server_config(&http_config);
@@ -346,7 +346,7 @@ mod tests {
                 name: None,
                 app_action: None,
                 subscription: true,
-                ingest_source_bytes: None,
+                ingest_cost: None,
             });
         assert!(is_subscription_request(&req));
 
@@ -367,7 +367,7 @@ mod tests {
                 name: None,
                 app_action: None,
                 subscription: false,
-                ingest_source_bytes: None,
+                ingest_cost: None,
             });
         assert!(!is_subscription_request(&ordinary));
     }

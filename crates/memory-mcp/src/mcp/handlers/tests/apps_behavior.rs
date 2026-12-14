@@ -17,7 +17,7 @@ async fn create_test_entity(mcp: &MemoryMcp, canonical_name: &str) -> String {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn public_tools_expose_open_app_and_app_command() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
 
     assert!(mcp.get_tool("open_app").is_some());
     assert!(mcp.get_tool("app_command").is_some());
@@ -45,7 +45,7 @@ fn list_resource_templates_exposes_public_app_session_templates() {
 async fn app_command_preserves_internal_session_errors() {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
     mcp.session_manager
         .insert(
             "ses:broken".to_string(),
@@ -93,7 +93,7 @@ async fn tool_calls_resume_after_rate_limit_window_expires() {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
     {
         let mut window = mcp.tool_call_window.lock().unwrap();
         window.calls = TOOL_CALLS_PER_MINUTE;
@@ -136,7 +136,7 @@ async fn tool_call_limit_is_shared_across_server_clones() {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
     let next_mcp = mcp.clone();
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { mcp.serve(server_io).await });
@@ -217,7 +217,7 @@ async fn app_command_reports_transient_graph_failure_as_tool_error() {
         ))
     });
     let service = MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100).unwrap();
-    let mcp = MemoryMcp::new(service);
+    let mcp = MemoryMcp::new(service).with_operator_catalog();
     mcp.session_manager
         .insert(
             "ses:graph".into(),
@@ -272,7 +272,7 @@ async fn open_inspector_reports_transient_failure_as_tool_error() {
         ))
     });
     let service = MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100).unwrap();
-    let mcp = MemoryMcp::new(service);
+    let mcp = MemoryMcp::new(service).with_operator_catalog();
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { mcp.serve(server_io).await });
     let (reader, mut writer) = tokio::io::split(client_io);
@@ -327,7 +327,7 @@ async fn reviewable_report() -> (MemoryMcp, crate::storage::EpisodeStoreClient) 
         .await
         .expect("fact");
     (
-        MemoryMcp::new(service),
+        MemoryMcp::new(service).with_operator_catalog(),
         crate::storage::EpisodeStoreClient::new(db, "org"),
     )
 }
@@ -402,7 +402,7 @@ async fn withdrawn_graph() -> (MemoryMcp, OpenAppParams, String, String) {
             CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
     let service =
         MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
-    let mcp = MemoryMcp::new(service);
+    let mcp = MemoryMcp::new(service).with_operator_catalog();
     let from = create_test_entity(&mcp, "Graph Source").await;
     let to = create_test_entity(&mcp, "Graph Target").await;
     let mut attributes = crate::models::EdgeAttributes::inferred();
@@ -501,7 +501,7 @@ async fn withdrawal_blocks_inspector_open_and_previously_issued_resource() {
             CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
     let service =
         MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
-    let mcp = MemoryMcp::new(service);
+    let mcp = MemoryMcp::new(service).with_operator_catalog();
     let params: OpenAppParams = serde_json::from_value(
         serde_json::json!({"app":"inspector","target_type":"episode","target_id":"episode:report"}),
     )
@@ -530,7 +530,7 @@ async fn withdrawal_blocks_inspector_open_and_previously_issued_resource() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn open_app_inspector_returns_session_backed_envelope() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
     let entity_id = create_test_entity(&mcp, "Inspector Alice").await;
 
     let response = mcp
@@ -576,7 +576,7 @@ async fn open_app_inspector_returns_session_backed_envelope() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn read_resource_returns_public_ingestion_review_session_html_document() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
 
     let open_result = mcp
         .open_app(Parameters(OpenAppParams {
@@ -629,7 +629,7 @@ async fn read_resource_returns_public_ingestion_review_session_html_document() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn app_command_mutates_ingestion_review_items_and_closes_session() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
 
     let open_result = mcp
         .open_app(Parameters(OpenAppParams {
@@ -773,8 +773,9 @@ async fn durable_ingestion_review_ready_to_close(
         bound,
         "org".into(),
     ));
-    let mcp =
-        MemoryMcp::new_http(service, "org", plan, tasks).with_durable_app_sessions(Arc::new(store));
+    let mcp = MemoryMcp::new_http(service, "org", plan, tasks)
+        .with_operator_catalog()
+        .with_durable_app_sessions(Arc::new(store));
 
     let opened = mcp
         .open_app(Parameters(OpenAppParams {
@@ -836,49 +837,23 @@ async fn durable_ingestion_review_ready_to_close(
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 #[tokio::test]
 async fn durable_app_session_limit_is_a_tool_error() {
-    use rmcp::ServiceExt;
-    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-
     let (mcp, _) = durable_ingestion_review_ready_to_close(crate::operations::quota::QuotaPlan {
         max_open_app_sessions: 1,
         ..Default::default()
     })
     .await;
-    let (server_io, client_io) = tokio::io::duplex(8192);
-    let task = tokio::spawn(async move { mcp.serve(server_io).await });
-    let (reader, mut writer) = tokio::io::split(client_io);
-    let mut reader = BufReader::new(reader);
-    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
-        "name":"open_app", "arguments":{"app":"ingestion_review", "source_text":"Another draft."},
-        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
-    }});
-    writer
-        .write_all(format!("{request}\n").as_bytes())
-        .await
-        .unwrap();
-    let mut line = String::new();
-    tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        reader.read_line(&mut line),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-    let response: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(response["result"]["isError"], true, "{response}");
-    assert!(
-        response["result"]["content"]
-            .to_string()
-            .contains("app_session_cap_reached"),
-        "{response}"
-    );
-    assert!(
-        !response["result"]["content"]
-            .to_string()
-            .contains("capture identity")
-    );
-    drop(writer);
-    task.abort();
+    let args = serde_json::from_value(json!({
+        "app":"ingestion_review", "source_text":"Another draft."
+    }))
+    .expect("valid operator request");
+    let Err(ToolFailure::Execution(error)) = mcp.open_app(Parameters(args)).await else {
+        panic!("session limit must be a tool error")
+    };
+    let result = crate::mcp::execution_error_result(error);
+    assert_eq!(result.is_error, Some(true));
+    let body = serde_json::to_string(&result.content).expect("tool error");
+    assert!(body.contains("app_session_cap_reached"), "{body}");
+    assert!(!body.contains("capture identity"));
 }
 
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
@@ -913,17 +888,18 @@ async fn withdrawn_review() -> (MemoryMcp, String, String) {
         .expect("draft")
         .to_owned();
     let db = mcp.service.db_client_for_port();
-    db.query(
-        "CREATE agent_source_identity SET public_id='src_report',episode_id=$episode",
-        Some(serde_json::json!({"episode":draft})),
-        "org",
-    )
-    .await
-    .expect("map");
+    let ids = db
+        .query(
+            "SELECT VALUE public_id FROM agent_source_identity WHERE episode_id=$episode LIMIT 1",
+            Some(serde_json::json!({"episode":draft})),
+            "org",
+        )
+        .await
+        .expect("map");
     let store = crate::storage::EpisodeStoreClient::new(db, "org");
     assert_eq!(
         store
-            .withdraw("src_report", "retired", &[])
+            .withdraw(ids[0].as_str().expect("public source"), "retired", &[])
             .await
             .expect("withdraw"),
         RetractOutcome::Retracted
@@ -1049,7 +1025,7 @@ async fn durable_cancel_review_reports_success_and_closes_session() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn app_session_guidance_forbids_reopening_to_refresh() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
 
     let opened = mcp
         .open_app(Parameters(OpenAppParams {
@@ -1120,7 +1096,7 @@ async fn app_session_guidance_forbids_reopening_to_refresh() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn lifecycle_app_commands_archive_and_restore_candidates() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
     let stale_episode_id = crate::service::memory_container_shims::memory_capabilities_ingest::IngestCapability::ingest_from_service(
             mcp.service().as_ref(),
             IngestRequest {
@@ -1253,7 +1229,7 @@ async fn lifecycle_app_commands_archive_and_restore_candidates() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn lifecycle_app_dry_run_actions_report_without_mutating_state() {
-    let mcp = create_test_mcp().await;
+    let mcp = create_test_mcp().await.with_operator_catalog();
     let open_result = mcp
         .open_app(Parameters(OpenAppParams {
             app: "lifecycle".to_string(),

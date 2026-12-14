@@ -213,7 +213,7 @@ async fn retry_reconcile_and_retain_with_policy(
                 );
             }
         }
-        if crate::MemoryMcp::candidate() {
+        {
             let current = || async {
                 let bound = tenant_store.find_tenant_by_id(&tenant.id).await?;
                 if bound.is_some_and(|t| {

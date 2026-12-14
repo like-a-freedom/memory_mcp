@@ -141,8 +141,8 @@ impl ServeDriver {
             }),
         );
         assert!(
-            response.get("error").is_none(),
-            "initialize must succeed: {response}"
+            response["result"]["serverInfo"]["version"] == env!("CARGO_PKG_VERSION"),
+            "initialize must advertise this release: {response}"
         );
     }
 
@@ -179,7 +179,7 @@ fn serve_reaches_readiness_and_ingests_startup_file() {
     let mut driver = ServeDriver::spawn(Some(inbox.path()));
     driver.initialize();
 
-    // Poll through the assemble-context tool until a fact from the startup
+    // Poll through the recall tool until a fact from the startup
     // file is queryable.
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     let mut found = false;
@@ -189,12 +189,12 @@ fn serve_reaches_readiness_and_ingests_startup_file() {
             2,
             "tools/call",
             serde_json::json!({
-                "name": "assemble_context",
-                "arguments": {"query": "Alice Smith ARR", "budget": 10}
+                "name": "recall",
+                "arguments": {"query": "Alice Smith ARR"}
             }),
         );
         let result = last_response
-            .pointer("/result/structuredContent/result")
+            .pointer("/result/structuredContent/items")
             .and_then(|value| value.as_array())
             .map(Vec::len)
             .unwrap_or(0);
@@ -237,17 +237,12 @@ fn corrupt_file_leaves_mcp_responsive() {
         3,
         "tools/call",
         serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "source_type": "test",
-                "source_id": "responsive-1",
-                "content": "Alice Smith from OpenAI presented Project Atlas.",
-                "t_ref": "2026-02-05T00:00:00Z"
-            }
+            "name": "remember",
+            "arguments": {"items":[{"content":"Alice Smith from OpenAI presented Project Atlas."}]}
         }),
     );
     assert!(
-        response.get("error").is_none(),
+        response["result"]["structuredContent"]["results"][0]["status"] == "stored",
         "MCP must stay responsive after a corrupt file: {response}"
     );
 

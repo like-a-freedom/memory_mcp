@@ -24,8 +24,8 @@ impl StdioGrants {
         let grants = Self::read_grants()?;
         let operator=match std::env::var_os("MEMORY_MCP_STDIO_CATALOG").as_deref(){
             None=>false,
-            Some(name) if name=="operator" && super::MemoryMcp::candidate() && cfg!(feature="mcp-apps") && grants.len()==MEMORY_SCOPES.len()=>true,
-            Some(_)=>return Err(crate::MemoryError::ConfigInvalid("MEMORY_MCP_STDIO_CATALOG=operator requires an apps-enabled candidate with all local grants".into())),
+            Some(name) if name=="operator" && cfg!(feature="mcp-apps") && grants.len()==MEMORY_SCOPES.len()=>true,
+            Some(_)=>return Err(crate::MemoryError::ConfigInvalid("MEMORY_MCP_STDIO_CATALOG=operator requires an apps-enabled build with all local grants".into())),
         };
         Ok(Self { grants, operator })
     }

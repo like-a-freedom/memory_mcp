@@ -517,7 +517,7 @@ mod tests {
                 name: name.map(str::to_owned),
                 app_action: action.map(str::to_owned),
                 subscription: false,
-                ingest_source_bytes: None,
+                ingest_cost: None,
             });
         let state = crate::http::HttpState::default_for_test().await;
         Router::new()
@@ -543,7 +543,7 @@ mod tests {
                 name: Some("assemble_context".into()),
                 app_action: None,
                 subscription: false,
-                ingest_source_bytes: None,
+                ingest_cost: None,
             });
         let response = Router::new()
             .route("/", post(accept_any))
@@ -575,7 +575,7 @@ mod tests {
                 name: Some("ingest".into()),
                 app_action: None,
                 subscription: false,
-                ingest_source_bytes: None,
+                ingest_cost: None,
             });
         let response = Router::new()
             .route("/", post(accept_any))
@@ -642,7 +642,7 @@ mod tests {
                 name: Some(name.into()),
                 app_action: None,
                 subscription: false,
-                ingest_source_bytes: None,
+                ingest_cost: None,
             });
         let state = crate::http::HttpState::default_for_test().await;
         Router::new()

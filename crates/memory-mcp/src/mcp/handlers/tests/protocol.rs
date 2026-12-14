@@ -202,7 +202,7 @@ async fn durable_task_ignores_unknown_input_responses() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-async fn oversized_inline_extract_requires_tasks_capability() {
+async fn oversized_sync_remember_is_rejected() {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     let server = create_test_mcp().await.with_task_sync_max_bytes(1);
@@ -211,7 +211,7 @@ async fn oversized_inline_extract_requires_tasks_capability() {
     let (reader, mut writer) = tokio::io::split(client_io);
     let mut reader = BufReader::new(reader);
     let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
-        "name":"extract", "arguments":{"content":"too large"}, "_meta": {
+        "name":"remember", "arguments":{"items":[{"content":"too large"}]}, "_meta": {
             "io.modelcontextprotocol/protocolVersion":"2026-07-28",
             "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
             "io.modelcontextprotocol/clientCapabilities":{}
@@ -230,26 +230,29 @@ async fn oversized_inline_extract_requires_tasks_capability() {
     .unwrap()
     .unwrap();
     let response: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(response["error"]["code"], -32021, "{response}");
-    assert!(response["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"].is_object(), "{response}");
+    assert_eq!(
+        response["result"]["structuredContent"]["code"], "invalid_arguments",
+        "{response}"
+    );
     drop(writer);
     task.abort();
 }
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-async fn repeated_extract_returns_existing_task_status_and_timestamps() {
+async fn repeated_remember_returns_existing_task_status_and_timestamps() {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     let server = create_test_mcp()
         .await
+        .with_task_sync_max_bytes(1)
         .with_durable_tasks(Arc::new(CompletedTaskFixture));
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { server.serve(server_io).await });
     let (reader, mut writer) = tokio::io::split(client_io);
     let mut reader = BufReader::new(reader);
     let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
-        "name":"extract", "arguments":{"content":"example"}, "_meta": {
+        "name":"remember", "arguments":{"items":[{"content":"example"}],"idempotency_key":"example"}, "_meta": {
             "io.modelcontextprotocol/protocolVersion":"2026-07-28",
             "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
             "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
@@ -285,7 +288,7 @@ async fn resource_list_rejects_an_invalid_cursor() {
 }
 
 #[tokio::test]
-async fn modern_stdio_can_open_and_cancel_an_empty_subscription() {
+async fn agent_stdio_refuses_unadvertised_subscription() {
     use rmcp::ServiceExt;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -311,38 +314,7 @@ async fn modern_stdio_can_open_and_cancel_an_empty_subscription() {
         .unwrap()
         .unwrap();
     let response: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(
-        response["method"], "notifications/subscriptions/acknowledged",
-        "{response}"
-    );
-    assert_eq!(response["params"]["notifications"], json!({}));
-    assert_eq!(
-        response["params"]["_meta"]["io.modelcontextprotocol/subscriptionId"],
-        7
-    );
-    let cancel =
-        json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}});
-    writer
-        .write_all(format!("{cancel}\n").as_bytes())
-        .await
-        .unwrap();
-    let discovery = json!({"jsonrpc":"2.0", "id":8, "method":"server/discover", "params":{"_meta":{
-        "io.modelcontextprotocol/protocolVersion":"2026-07-28",
-        "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
-        "io.modelcontextprotocol/clientCapabilities":{}
-    }}});
-    writer
-        .write_all(format!("{discovery}\n").as_bytes())
-        .await
-        .unwrap();
-    line.clear();
-    tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
-        .await
-        .unwrap()
-        .unwrap();
-    let response: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(response["id"], 8, "{response}");
-    assert_eq!(response["result"]["resultType"], "complete", "{response}");
+    assert!(response["error"].is_object(), "{response}");
     drop(writer);
     task.abort();
 }
@@ -567,7 +539,8 @@ async fn http_disconnect_cancels_inflight_extraction() {
         entered: entered.clone(),
         dropped: dropped.clone(),
     }))
-    .await;
+    .await
+    .with_extractor_probe();
     let config = crate::http::transport::build_server_config(
         &crate::http::config::HttpConfig::default_for_test(),
     );
@@ -622,7 +595,8 @@ async fn modern_stdio_cancellation_stops_work_and_suppresses_response() {
         entered: entered.clone(),
         dropped: dropped.clone(),
     }))
-    .await;
+    .await
+    .with_extractor_probe();
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move {
         let service = server.serve(server_io).await.unwrap();

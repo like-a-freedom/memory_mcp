@@ -1,8 +1,18 @@
 ---
 name: memory-maintenance
-description: Invalidate outdated or superseded Memory MCP facts while preserving history.
+description: Withdraw a specific source or claim while preserving history.
 ---
 
-# Maintain facts
+Use `retract` only with explicit authority. Confirm the target and scope. Withdrawing an entire source can affect several claims. Prefer the specific claim ID for a disputed assertion.
 
-Confirm the fact ID and the evidence for its change. For a replacement, first capture and extract the newer source and verify the replacement was stored. Then call `invalidate` with `fact_id`, a reason, and the valid-time boundary `t_invalid`. Invalidation preserves history; it is not deletion. Do not infer that a fact is outdated merely because retrieval returned nothing.
+Replace the placeholder with a verified public ID.
+
+```json
+{"ids":["claim_REPLACE"],"reason":"superseded"}
+```
+
+Use up to 64 IDs of at most 128 UTF-8 bytes each. Give a nonblank reason within 4096 bytes.
+
+Check each result. `already_retracted` needs no repeat. `unavailable` does not reveal whether the target exists. Withdrawal preserves the audit trail and does not erase stored content.
+
+A retracted result confirms the withdrawal. Match results by ID. Never substitute internal fact or episode IDs.

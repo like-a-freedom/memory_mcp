@@ -40,9 +40,7 @@ async fn call(io: &mut BufReader<DuplexStream>, name: &str, arguments: Value) ->
 }
 
 #[tokio::test]
-#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
 async fn candidate_source_lifecycle() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
     let worker = tokio::spawn(async move { mcp.serve(server).await });
@@ -75,9 +73,7 @@ async fn candidate_source_lifecycle() {
 }
 
 #[tokio::test]
-#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
 async fn candidate_malformed_item_preserves_sibling_and_retry_identity() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
     let worker = tokio::spawn(async move { mcp.serve(server).await });
@@ -164,9 +160,7 @@ async fn http_catalog_matches_the_built_artifact() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
 async fn candidate_http_synchronous_write() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let (router, key) = http_fixture().await;
     let discovery = agent_http::request(&router, key, "server/discover", "", json!({})).await;
     assert!(!discovery.to_string().contains("assemble_context"));
@@ -201,27 +195,7 @@ fn assert_catalog(reply: &Value) {
         .iter()
         .map(|t| t["name"].as_str().expect("name"))
         .collect::<Vec<_>>();
-    let expected = match option_env!("MEMORY_MCP_AGENT_CATALOG") {
-        Some("candidate") => vec!["recall", "remember", "retract"],
-        _ if cfg!(feature = "mcp-apps") => vec![
-            "app_command",
-            "assemble_context",
-            "explain",
-            "extract",
-            "ingest",
-            "invalidate",
-            "open_app",
-            "resolve",
-        ],
-        _ => vec![
-            "assemble_context",
-            "explain",
-            "extract",
-            "ingest",
-            "invalidate",
-            "resolve",
-        ],
-    };
+    let expected = vec!["recall", "remember", "retract"];
     assert_eq!(names, expected);
 }
 
@@ -241,9 +215,7 @@ async fn handshake_catalog_matches_the_built_artifact() {
 }
 
 #[tokio::test]
-#[ignore = "requires MEMORY_MCP_AGENT_CATALOG=candidate at build time"]
 async fn candidate_retract_limit_precedes_first_mutation() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
     let worker = tokio::spawn(async move { mcp.serve(server).await });
@@ -268,9 +240,7 @@ async fn candidate_retract_limit_precedes_first_mutation() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_discovery_excludes_legacy_surfaces() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
     let worker = tokio::spawn(async move { mcp.serve(server).await });
@@ -345,25 +315,20 @@ async fn candidate_discovery_excludes_legacy_surfaces() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_discovery_refuses_resource_subscription() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let (router, key) = http_fixture().await;
     let filter = rmcp::model::SubscriptionFilter::builder()
         .resource_subscription("ui://memory/app/graph/closed-session")
         .build();
     let params = serde_json::to_value(rmcp::model::SubscriptionsListenRequestParams::new(filter))
         .expect("subscription");
-    let reply = agent_http::request(&router, key, "subscriptions/listen", "", params).await;
-    assert_eq!(reply["error"]["code"], -32602, "{reply}");
-    assert_eq!(reply["error"]["message"], "subscription is not authorized");
+    let (status, _) = agent_http::response(&router, key, "subscriptions/listen", "", params).await;
+    assert_eq!(status, axum::http::StatusCode::FORBIDDEN);
 }
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_local_task_converges_with_synchronous_keyed_write() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let service = common::make_service().await;
     let mcp = MemoryMcp::new(service.clone()).with_task_sync_max_bytes(80);
     let (server, client) = tokio::io::duplex(128 * 1024);
@@ -405,7 +370,6 @@ async fn candidate_local_task_converges_with_synchronous_keyed_write() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_queued_remember_survives_disconnect() {
     use memory_mcp::http::{
         leases::scheduler::MaintenanceSchedule, tasks::scheduler::scheduler_job_with_options,
@@ -436,7 +400,6 @@ async fn candidate_http_queued_remember_survives_disconnect() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_revoked_worker_cannot_write_or_poison_retry() {
     use memory_mcp::http::{
         leases::scheduler::MaintenanceSchedule, tasks::scheduler::scheduler_job_with_options,
@@ -495,7 +458,6 @@ use agent_http::task_tenant;
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_recover_cancelled_prefix_and_resume() {
     use memory_mcp::http::{
         leases::scheduler::MaintenanceSchedule,
@@ -569,7 +531,6 @@ async fn candidate_http_recover_cancelled_prefix_and_resume() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_retention_preserves_sync_replay_on_new_replica() {
     use memory_mcp::http::{
         router::build_router,
@@ -632,7 +593,6 @@ async fn candidate_http_retention_preserves_sync_replay_on_new_replica() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_independent_unkeyed_submissions() {
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
     config.task_sync_max_bytes = 30;
@@ -647,7 +607,6 @@ async fn candidate_http_independent_unkeyed_submissions() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_framed_recall_preserves_escaped_citations() {
     let mcp = MemoryMcp::new(common::make_service().await);
     let (server, client) = tokio::io::duplex(128 * 1024);
@@ -687,7 +646,6 @@ async fn candidate_framed_recall_preserves_escaped_citations() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_retained_extract_is_readable_only_until_expiry() {
     use memory_mcp::http::tasks::{
         scheduler::execute_one_task_for_test,
@@ -756,7 +714,6 @@ async fn candidate_http_retained_extract_is_readable_only_until_expiry() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_oversized_without_negotiation_does_not_reserve_key() {
     let mcp = MemoryMcp::new(common::make_service().await).with_task_sync_max_bytes(80);
     let (server, client) = tokio::io::duplex(128 * 1024);
@@ -780,7 +737,6 @@ async fn candidate_oversized_without_negotiation_does_not_reserve_key() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_maximum_receipts_preserve_every_position() {
     use memory_mcp::http::{
         leases::scheduler::MaintenanceSchedule, tasks::scheduler::scheduler_job_with_options,
@@ -822,7 +778,6 @@ async fn candidate_http_maximum_receipts_preserve_every_position() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_maximum_withdrawal_preserves_escaped_ids() {
     let (router, key) = agent_http::candidate_key(&["memory:retract"]).await;
     let ids = vec!["\u{1}".repeat(128); 64];
@@ -879,7 +834,6 @@ async fn negotiated_at_size(size: usize) -> Value {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_task_argument_below_limit() {
     let reply = negotiated_at_size(8 * 1024 * 1024 - 1).await;
     assert!(reply["result"]["taskId"].is_string(), "{reply}");
@@ -887,7 +841,6 @@ async fn candidate_task_argument_below_limit() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_task_argument_at_limit() {
     let reply = negotiated_at_size(8 * 1024 * 1024).await;
     assert!(reply["result"]["taskId"].is_string(), "{reply}");
@@ -895,7 +848,6 @@ async fn candidate_task_argument_at_limit() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_task_argument_above_limit() {
     let reply = negotiated_at_size(8 * 1024 * 1024 + 1).await;
     assert_eq!(

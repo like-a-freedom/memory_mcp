@@ -34,7 +34,7 @@ fn ingest_allows_under_limit() {
     counter.window_start = now;
     for _ in 0..3 {
         std::assert_matches!(
-            enforce_ingest(&plan(5), &mut counter, 0, now),
+            enforce_ingest(&plan(5), &mut counter, 0, 1, now),
             QuotaDecision::Allow
         );
     }
@@ -48,11 +48,11 @@ fn quota_exceeded_rejects_ingest_with_retry_guidance() {
     counter.window_start = now;
     for _ in 0..5 {
         std::assert_matches!(
-            enforce_ingest(&plan(5), &mut counter, 0, now),
+            enforce_ingest(&plan(5), &mut counter, 0, 1, now),
             QuotaDecision::Allow
         );
     }
-    let decision = enforce_ingest(&plan(5), &mut counter, 0, now);
+    let decision = enforce_ingest(&plan(5), &mut counter, 0, 1, now);
     match decision {
         QuotaDecision::Deny {
             reason,
@@ -72,7 +72,7 @@ fn zero_per_minute_disables_ingest() {
     let mut counter = UsageCounter::default();
     let now = Utc::now();
     counter.window_start = now;
-    assert!(enforce_ingest(&plan(0), &mut counter, 0, now).is_deny());
+    assert!(enforce_ingest(&plan(0), &mut counter, 0, 1, now).is_deny());
 }
 
 #[test]
@@ -82,15 +82,15 @@ fn window_rolls_after_60s() {
     counter.window_start = t0;
     for _ in 0..2 {
         std::assert_matches!(
-            enforce_ingest(&plan(2), &mut counter, 0, t0),
+            enforce_ingest(&plan(2), &mut counter, 0, 1, t0),
             QuotaDecision::Allow
         );
     }
-    assert!(enforce_ingest(&plan(2), &mut counter, 0, t0).is_deny());
+    assert!(enforce_ingest(&plan(2), &mut counter, 0, 1, t0).is_deny());
 
     let t1 = t0 + chrono::Duration::seconds(61);
     std::assert_matches!(
-        enforce_ingest(&plan(2), &mut counter, 0, t1),
+        enforce_ingest(&plan(2), &mut counter, 0, 1, t1),
         QuotaDecision::Allow
     );
     assert_eq!(counter.ingest_current_minute, 1);
@@ -129,9 +129,9 @@ fn a_denial_never_mutates_the_counter() {
 
     for denied in [
         // ingest disabled
-        enforce_ingest(&plan(0), &mut before.clone(), 0, now),
+        enforce_ingest(&plan(0), &mut before.clone(), 0, 1, now),
         // rate
-        enforce_ingest(&plan(4), &mut before.clone(), 0, now),
+        enforce_ingest(&plan(4), &mut before.clone(), 0, 1, now),
     ] {
         assert!(denied.is_deny(), "this case must be a denial");
 
@@ -141,7 +141,7 @@ fn a_denial_never_mutates_the_counter() {
             ingested_bytes: 10,
             episode_count: 2,
         };
-        assert!(enforce_ingest(&plan(4), &mut after, 0, now).is_deny());
+        assert!(enforce_ingest(&plan(4), &mut after, 0, 1, now).is_deny());
         assert_eq!(
             after.ingest_current_minute, 4,
             "the minute count is untouched"
@@ -163,7 +163,7 @@ fn a_denial_never_mutates_the_counter() {
         ..QuotaPlan::default()
     };
     assert!(
-        enforce_ingest(&tiny_ceiling, &mut after, 1, now).is_deny(),
+        enforce_ingest(&tiny_ceiling, &mut after, 1, 1, now).is_deny(),
         "10 already-ingested bytes exceed a ceiling of 5"
     );
     assert_eq!(after.ingested_bytes, 10);
@@ -202,7 +202,7 @@ fn every_denial_reason_is_a_bounded_token() {
             ingested_bytes: 0,
             episode_count: 0,
         };
-        if let QuotaDecision::Deny { reason, .. } = enforce_ingest(&case, &mut counter, 1, now) {
+        if let QuotaDecision::Deny { reason, .. } = enforce_ingest(&case, &mut counter, 1, 1, now) {
             reasons.push(reason);
         }
     }
@@ -288,7 +288,7 @@ fn a_window_older_than_sixty_seconds_rolls_before_the_rate_check() {
         episode_count: 0,
     };
     std::assert_matches!(
-        enforce_ingest(&plan(1), &mut counter, 0, t0),
+        enforce_ingest(&plan(1), &mut counter, 0, 1, t0),
         QuotaDecision::Allow,
         "a stale window must be rolled before the rate is checked, or a busy \
          minute denies forever"

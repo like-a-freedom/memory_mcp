@@ -97,7 +97,7 @@ impl Fixture {
             Arc::new(extractor),
         )
         .expect("memory service");
-        let handler = MemoryMcp::new(service);
+        let handler = MemoryMcp::new(service).with_extractor_probe();
         let config = transport::build_server_config(&HttpConfig::default_for_test());
         let service = transport::build_mcp_service(move || Ok(handler.clone()), config);
         let router = Router::new().route(

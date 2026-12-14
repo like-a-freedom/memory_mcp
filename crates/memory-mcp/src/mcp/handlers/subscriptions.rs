@@ -10,7 +10,7 @@ impl MemoryMcp {
         shutdown: tokio_util::sync::CancellationToken,
         requested: Option<&rmcp::model::SubscriptionFilter>,
     ) -> Result<SubscriptionMcp, crate::error::MemoryError> {
-        if Self::candidate() {
+        if !self.operator_catalog() {
             return Err(crate::MemoryError::Validation(
                 "Subscriptions unavailable".into(),
             ));

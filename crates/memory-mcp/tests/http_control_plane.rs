@@ -546,7 +546,6 @@ async fn write_key_cannot_trigger_fact_invalidation_through_app_command() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_issue_read_only_key_cannot_write() {
     let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
     let client = reqwest::Client::builder()

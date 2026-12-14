@@ -206,9 +206,6 @@ pub async fn create_api_key(
         .iter()
         .any(|grant| grant == crate::models::registry::MEMORY_RETRACT_SCOPE)
     {
-        if !crate::mcp::MemoryMcp::candidate() {
-            return Err(ApiError::Forbidden);
-        }
         super::recent_auth::require_recent_auth(
             &session,
             super::recent_auth::DEFAULT_REAUTH_MAX_AGE,

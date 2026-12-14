@@ -1,4 +1,4 @@
-//! Candidate catalog. Selection is immutable for the life of the artifact.
+//! Agent catalog and per-connection authorization.
 use super::{CallToolResult, ErrorData, MemoryMcp, Parameters, RecallParams};
 use crate::MemoryError;
 use crate::memory::api::{PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority};
@@ -21,12 +21,12 @@ fn invalid(field: &str, message: &str) -> CallToolResult {
 
 impl MemoryMcp {
     pub(super) fn remember_tasks(&self) -> bool {
-        if !Self::candidate() || !self.permitted("remember") {
+        if !self.permitted("remember") {
             return false;
         }
         #[cfg(feature = "streamable-http")]
-        if self.tenant.is_some() || self.durable_tasks.is_some() {
-            return self.tenant.is_some() && self.durable_tasks.is_some();
+        if self.tenant.is_some() {
+            return self.durable_tasks.is_some();
         }
         !self.modern_protocol_only
     }
@@ -83,14 +83,8 @@ impl MemoryMcp {
         Ok(CallToolResponse::Task(CreateTaskResult::new(task)))
     }
 
-    pub(crate) fn candidate() -> bool {
-        cfg!(feature = "test-fixtures")
-            && option_env!("MEMORY_MCP_AGENT_CATALOG") == Some("candidate")
-    }
-
     pub(super) async fn authorize_task(&self) -> Result<(), rmcp::ErrorData> {
-        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
-        {
+        if !self.remember_tasks() || self.require("remember").await.is_err() {
             return Err(rmcp::ErrorData::invalid_request(
                 "Operation unavailable",
                 None,
@@ -103,13 +97,10 @@ impl MemoryMcp {
         &self,
     ) -> Result<crate::mcp::skills::Catalog, rmcp::ErrorData> {
         use crate::mcp::skills::Catalog;
-        if !Self::candidate() {
-            return Ok(Catalog::control());
-        }
         self.require("recall")
             .await
             .map_err(crate::mcp::mcp_error)?;
-        Ok(Catalog::candidate(|tool| self.permitted(tool)))
+        Ok(Catalog::for_grants(|tool| self.permitted(tool)))
     }
 
     pub(super) fn permitted(&self, tool: &str) -> bool {
@@ -144,7 +135,14 @@ async fn execute_remember(
     actor: &dyn RememberAuthority,
     batch: &SubmittedBatch<Position>,
 ) -> CallToolResult {
-    remember_response(agent::remember(writer, actor, batch).await)
+    let outcome = agent::remember(writer, actor, batch).await;
+    if let Ok(receipts) = &outcome {
+        tracing::info!(
+            op = "knowledge.remember",
+            positions = receipts.results.len()
+        );
+    }
+    remember_response(outcome)
 }
 
 pub(crate) fn remember_response(

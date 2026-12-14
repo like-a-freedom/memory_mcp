@@ -88,11 +88,7 @@ impl MemoryMcp {
             tenant.tasks.clone(),
             owner.clone(),
         );
-        let tasks = if Self::candidate() {
-            tasks.for_remember(&principal)
-        } else {
-            tasks
-        };
+        let tasks = tasks.for_remember(&principal);
         handler = handler.with_durable_tasks(Arc::new(tasks));
         #[cfg(feature = "mcp-apps")]
         if handler.operator_catalog()
@@ -105,7 +101,7 @@ impl MemoryMcp {
             authenticator,
             owner,
         });
-        if Self::candidate() && !handler.operator_catalog() {
+        if !handler.operator_catalog() {
             handler.retain_tools(|name| access.permits(name));
         }
         handler.request = Some(access);

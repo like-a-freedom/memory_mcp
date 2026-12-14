@@ -6,7 +6,7 @@
 //! It is intentionally split into two layers:
 //!
 //! 1. **Public-surface freeze** (`public_surface_snapshot`): a synchronous,
-//!    network-free test that pins the exact eight MCP tool names and the
+//!    network-free test that pins the exact three MCP tool names and the
 //!    ordinary CLI command snapshot, and asserts the absence of every
 //!    lifecycle-only verb forbidden from the public surface.
 //! 2. **Lifecycle fixture coverage** (`lifecycle_fixture_covers_core_risks`):
@@ -26,11 +26,14 @@ use clap::{CommandFactory, Parser};
 use memory_mcp::cli::Cli;
 use serde::Deserialize;
 
-/// The exact eight MCP tool names exposed by the server.
+/// The exact three MCP tool names exposed by the server.
 ///
 /// This is the frozen public surface. Adding a name here requires a separate
 /// ADR and the evidence gate.
-const EXPECTED_MCP_TOOLS: &[&str] = &[
+const EXPECTED_MCP_TOOLS: &[&str] = &["remember", "recall", "retract"];
+
+/// MCP tool names that must never appear in the public surface.
+const FORBIDDEN_MCP_TOOLS: &[&str] = &[
     "ingest",
     "extract",
     "resolve",
@@ -39,10 +42,6 @@ const EXPECTED_MCP_TOOLS: &[&str] = &[
     "invalidate",
     "open_app",
     "app_command",
-];
-
-/// MCP tool names that must never appear in the public surface.
-const FORBIDDEN_MCP_TOOLS: &[&str] = &[
     "prepare_task",
     "record_event",
     "hook",
@@ -106,19 +105,6 @@ const FORBIDDEN_CLI_SUBCOMMANDS: &[&str] = &[
     "rollback",
     "procedure",
     "procedures",
-];
-
-/// Required input fields for the six core public tools.
-///
-/// Optional result provenance is tested separately and cannot rename or
-/// remove current required fields.
-const REQUIRED_TOOL_FIELDS: &[(&str, &[&str])] = &[
-    ("ingest", &["source_type", "source_id", "content", "t_ref"]),
-    ("extract", &["episode_id", "content", "text"]),
-    ("resolve", &["entity_type", "canonical_name"]),
-    ("invalidate", &["fact_id", "reason", "t_invalid"]),
-    ("explain", &["context_items"]),
-    ("assemble_context", &["query"]),
 ];
 
 const CORPUS_PATH: &str = "tests/fixtures/agent_memory_lifecycle_cases.json";
@@ -198,14 +184,14 @@ fn live_cli_surface_matches_snapshot() {
 
 #[test]
 fn public_surface_snapshot() {
-    // The eight canonical MCP tool names.
+    // The three canonical MCP tool names.
     let expected: HashSet<&str> = EXPECTED_MCP_TOOLS.iter().copied().collect();
     assert_eq!(
         expected.len(),
         EXPECTED_MCP_TOOLS.len(),
         "EXPECTED_MCP_TOOLS must not contain duplicates"
     );
-    assert_eq!(expected.len(), 8, "exactly eight MCP tools are exposed");
+    assert_eq!(expected.len(), 3, "exactly three MCP tools are exposed");
 
     // No forbidden lifecycle-only verb may leak into the public surface.
     for forbidden in FORBIDDEN_MCP_TOOLS {
@@ -223,21 +209,13 @@ fn public_surface_snapshot() {
             "forbidden ordinary CLI subcommand leaked: {forbidden}"
         );
     }
-
-    // The six core tools must keep their required input fields.
-    for (tool, fields) in REQUIRED_TOOL_FIELDS {
-        assert!(
-            !fields.is_empty(),
-            "REQUIRED_TOOL_FIELDS for {tool} must list at least one field"
-        );
-    }
 }
 
 /// Introspect the live `MemoryMcp` tool registry and assert it matches the
 /// frozen surface exactly.
 ///
 /// Unlike the self-referential `public_surface_snapshot`, this test catches a
-/// 9th `#[tool]` method added to `MemoryMcp` because it queries the actual
+/// fourth `#[tool]` method added to `MemoryMcp` because it queries the actual
 /// `ToolRouter` populated by the `#[tool_router]` macro.
 #[tokio::test]
 async fn public_surface_matches_live_tool_registry() {
@@ -387,8 +365,8 @@ fn run_agent_memory_lifecycle_baseline() {
 /// or persisted unlinked exposure trace. This is the cumulative gate.
 #[test]
 fn core_agent_memory_release_gate() {
-    // 1. Public surface remains exactly eight MCP tools.
-    assert_eq!(EXPECTED_MCP_TOOLS.len(), 8, "exactly eight MCP tools");
+    // 1. Public surface remains exactly three MCP tools.
+    assert_eq!(EXPECTED_MCP_TOOLS.len(), 3, "exactly three MCP tools");
     for forbidden in FORBIDDEN_MCP_TOOLS {
         assert!(!EXPECTED_MCP_TOOLS.contains(forbidden));
     }
@@ -396,11 +374,6 @@ fn core_agent_memory_release_gate() {
     // 2. No forbidden CLI subcommands.
     for forbidden in FORBIDDEN_CLI_SUBCOMMANDS {
         assert!(!EXPECTED_CLI_SUBCOMMANDS.contains(forbidden));
-    }
-
-    // 3. Required tool fields are documented.
-    for (tool, fields) in REQUIRED_TOOL_FIELDS {
-        assert!(!fields.is_empty(), "{tool} must list required fields");
     }
 
     // 4. The lifecycle corpus covers every risk family.

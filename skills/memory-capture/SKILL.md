@@ -1,10 +1,20 @@
 ---
 name: memory-capture
-description: Store verified source material and extract durable facts using Memory MCP.
+description: Save literal source material and check individual receipts.
 ---
 
-# Capture memory
+Call `remember` with an items array. Put an optional idempotency_key on the batch. Use a fresh key for each independent submission.
 
-Identify the source, a stable `source_id`, its valid time `t_ref`, and bounded content without secrets. Call `ingest`, then `extract` with the returned `episode_id`. Inspect status, warnings, and extracted facts before claiming they were stored. Inline extraction ingests a new episode; it is not re-extraction. Paths and URLs in content are stored as text, not fetched. The server assigns ingestion time; do not supply `t_ingested`.
+```json
+{"items":[{"content":"Atlas uses PostgreSQL."}]}
+```
 
-If a call is rate-limited, wait for the window to reset before retrying.
+Preserve exact source text. Put your inference in `interpretation` and give known evidence IDs in `based_on`. URLs and paths are literal text. Include `observed_at` only when known. Omit unknown fields.
+
+For a correction, capture the new evidence and cite the earlier claim in `based_on` when relevant. Omit `corrects` on ordinary CLI and MCP connections. Only a verified source integration can replace a projection.
+
+Send up to 64 items per call and up to 64 evidence IDs per item. Keep each ID within 128 UTF-8 bytes and each source within 256 KiB. Use a retry key of at most 512 bytes.
+
+When Tasks is negotiated, wait for the final task result. A task ID alone does not confirm storage. Match each zero-based index to its input. Inspect warnings and rejected items. Treat unfinished positions as uncertain. Read every position in `results`. A `stored` receipt identifies a source. It does not certify its statements or guarantee enrichment. After an uncertain response, retry the same request with the original `idempotency_key` if supplied. Reusing the key with edited content conflicts. Submit corrected failures separately.
+
+Use RFC 3339 timestamps for observed_at and valid_from. The first records observation time and the second states when a claim starts to apply. Include identity.name and identity.aliases only for an explicitly supported alias. Supply source_ref for attribution when known. Reading a reference requires read access.

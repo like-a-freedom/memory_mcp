@@ -36,14 +36,16 @@ fn is_loopback_public_url(url: &str) -> bool {
 pub(super) fn validate(cfg: &HttpConfig) -> Result<(), MemoryError> {
     if let Some(keys) = &cfg.operator_key_ids
         && (!cfg!(feature = "mcp-apps")
-            || !crate::mcp::MemoryMcp::candidate()
             || keys.is_empty()
             || keys.iter().any(|id| {
                 !id.strip_prefix("ak_")
                     .is_some_and(crate::http::principal::api_keys::is_canonical_uuid)
             }))
     {
-        return Err(MemoryError::ConfigInvalid("MEMORY_MCP_HTTP_OPERATOR_KEY_IDS requires public key IDs and an apps-enabled candidate".into()));
+        return Err(MemoryError::ConfigInvalid(
+            "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS requires public key IDs and an apps-enabled build"
+                .into(),
+        ));
     }
     super::super::storage_inventory::preflight(&cfg.control_db, &cfg.tenant_db)?;
 

@@ -443,11 +443,12 @@ pub trait UsageStore: Send + Sync + 'static {
         &self,
         tenant_id: &str,
         source_bytes: u64,
+        episodes: u64,
         plan: &crate::operations::quota::QuotaPlan,
         now: chrono::DateTime<chrono::Utc>,
     ) -> Result<crate::operations::quota::QuotaDecision, MemoryError>;
 
-    /// Reconcile usage counters after drift detection.
+    /// Repair cumulative counters only if the observed admission window and count still match.
     async fn reconcile_usage(
         &self,
         tenant_id: &str,

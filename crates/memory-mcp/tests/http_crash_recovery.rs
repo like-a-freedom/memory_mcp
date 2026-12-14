@@ -945,15 +945,7 @@ async fn http_fixture_recovers_after_lease_claim_fault() {
         UNIT_KEY_A,
         "tools/call",
         serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "content": format!("{name}_marker"),
-                "source_type": "crash_recovery",
-                "source_id": format!("{name}_marker_1"),
-                "t_ref": "2026-09-02T00:00:00Z",
-                "t_ingested": null,
-                "policy_tags": []
-            }
+            "name": "remember", "arguments": {"items":[{"content": format!("{name}_marker")}]}
         }),
     )
     .await;
@@ -969,15 +961,7 @@ async fn http_fixture_recovers_after_lease_claim_fault() {
             UNIT_KEY_A,
             "tools/call",
             serde_json::json!({
-                "name": "ingest",
-                "arguments": {
-                    "content": format!("{name}_marker"),
-                    "source_type": "crash_recovery",
-                    "source_id": format!("{name}_marker_attempt_{attempts}"),
-                    "t_ref": "2026-09-02T00:00:00Z",
-                    "t_ingested": null,
-                    "policy_tags": []
-                }
+                "name": "remember", "arguments": {"items":[{"content": format!("{name}_marker")}]}
             }),
         )
         .await;
@@ -986,5 +970,9 @@ async fn http_fixture_recovers_after_lease_claim_fault() {
     assert_eq!(
         ingest["http_status"], 200,
         "ingest must succeed after crash recovery; got {ingest}"
+    );
+    assert_eq!(
+        ingest["payload"]["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{ingest}"
     );
 }

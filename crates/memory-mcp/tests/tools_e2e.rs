@@ -24,8 +24,16 @@ struct StdioMcpProcess {
 
 impl StdioMcpProcess {
     fn start() -> Self {
+        Self::with_catalog(None)
+    }
+    fn with_catalog(catalog: Option<&str>) -> Self {
         let temp_dir = tempfile::tempdir().expect("create stdio MCP data directory");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_memory_mcp"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_memory_mcp"));
+        command.env_remove("MEMORY_MCP_STDIO_CATALOG");
+        if let Some(name) = catalog {
+            command.env("MEMORY_MCP_STDIO_CATALOG", name);
+        }
+        let mut child = command
             .arg("serve")
             .env("SURREALDB_EMBEDDED", "true")
             .env("SURREALDB_DATA_DIR", temp_dir.path())
@@ -140,8 +148,8 @@ impl StdioMcpProcess {
         );
         let capabilities = &response["result"]["capabilities"];
         assert!(
-            capabilities["extensions"]["io.modelcontextprotocol/tasks"].is_object(),
-            "server must advertise the tasks extension: {response}"
+            capabilities["extensions"]["io.modelcontextprotocol/tasks"].is_null(),
+            "operator endpoint cannot submit tasks: {response}"
         );
         self.notify("notifications/initialized", serde_json::json!({}));
     }
@@ -338,232 +346,64 @@ fn test_legacy_session_does_not_enable_modern_tasks() {
         2,
         "tools/call",
         serde_json::json!({
-            "name": "extract", "arguments": {"episode_id": "episode:missing-task-e2e"}
+            "name": "remember", "arguments": {"items":[{"content":"legacy session"}]}
         }),
     );
-    assert!(
-        response["error"].is_object(),
-        "legacy session must not receive modern task: {response}"
+    assert!(response["result"]["taskId"].is_null(), "{response}");
+    assert_eq!(
+        response["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{response}"
     );
 }
 
 #[test]
-fn test_mcp_extract_task_lifecycle_over_stdio() {
-    let mut synchronous_client = StdioMcpProcess::start();
-    synchronous_client.initialize(false);
-    let ingest = synchronous_client.request(
-        2,
-        "tools/call",
-        serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "source_type": "email",
-                "source_id": "TASK-E2E-1",
-                "content": "Alice Smith will deliver ARR $1M by Friday.",
-                "t_ref": "2026-02-05T00:00:00Z"
-            }
-        }),
-    );
-    let episode_id = ingest["result"]["structuredContent"]["result"]
-        .as_str()
-        .unwrap_or_else(|| panic!("missing episode id in ingest response: {ingest}"))
-        .to_string();
-    let synchronous = synchronous_client.request(
-        3,
-        "tools/call",
-        serde_json::json!({
-            "name": "extract",
-            "arguments": {"episode_id": episode_id}
-        }),
-    );
-    assert!(synchronous["result"]["structuredContent"].is_object());
-    assert!(synchronous["result"]["taskId"].is_null());
-    let synchronous_structured_content = synchronous["result"]["structuredContent"].clone();
-    let synchronous_failure = synchronous_client.request(
-        4,
-        "tools/call",
-        serde_json::json!({
-            "name": "extract",
-            "arguments": {"episode_id": "episode:missing-task-e2e"}
-        }),
-    );
-    assert!(synchronous_failure["error"].is_object());
-
-    let mut task_client = StdioMcpProcess::start();
-    task_client.initialize(true);
-    let task_ingest = task_client.request(
-        2,
-        "tools/call",
-        serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "source_type": "email",
-                "source_id": "TASK-E2E-1",
-                "content": "Alice Smith will deliver ARR $1M by Friday.",
-                "t_ref": "2026-02-05T00:00:00Z"
-            }
-        }),
-    );
-    let task_episode_id = task_ingest["result"]["structuredContent"]["result"]
-        .as_str()
-        .unwrap_or_else(|| panic!("missing task episode id: {task_ingest}"));
-    assert!(task_ingest["result"]["taskId"].is_null());
-
-    let created = task_client.request(
-        3,
-        "tools/call",
-        serde_json::json!({
-            "name": "extract",
-            "arguments": {"episode_id": task_episode_id}
-        }),
-    );
-    let task_id = created["result"]["taskId"]
-        .as_str()
-        .unwrap_or_else(|| panic!("missing flattened task id: {created}"))
-        .to_string();
-    assert!(created["result"]["task"].is_null());
-    assert_eq!(created["result"]["status"], "working");
-    let created_at = created["result"]["createdAt"].clone();
-    let poll_interval_ms = created["result"]["pollIntervalMs"]
-        .as_u64()
-        .unwrap_or(1_000);
-
+fn test_mcp_remember_task_lifecycle_over_stdio() {
+    let mut client = StdioMcpProcess::start();
+    client.initialize(true);
     let mut request_id = 4;
-    let completed = task_client.wait_for_terminal_task(&mut request_id, &task_id, poll_interval_ms);
-    assert_eq!(completed["result"]["status"], "completed");
-    assert_eq!(completed["result"]["createdAt"], created_at);
-    assert_eq!(
-        completed["result"]["result"]["structuredContent"],
-        synchronous_structured_content
-    );
-    assert!(completed["result"]["error"].is_null());
-
-    let update_ack = task_client.request(
-        request_id,
-        "tasks/update",
-        serde_json::json!({"taskId": task_id, "inputResponses": {}}),
-    );
-    request_id += 1;
-    assert!(update_ack["result"].is_object());
-
-    let unknown = task_client.request(
-        request_id,
-        "tasks/get",
-        serde_json::json!({"taskId": "missing-task"}),
-    );
-    request_id += 1;
-    assert_eq!(unknown["error"]["code"], -32602);
+    let items = (0..5)
+        .map(|i| serde_json::json!({"content":format!("{i}{}", "a".repeat(215000))}))
+        .collect::<Vec<_>>();
+    let args = serde_json::json!({"name":"remember","arguments":{"items":items,"idempotency_key":"batch"}});
+    let created = client.request(2, "tools/call", args.clone());
+    let id = created["result"]["taskId"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{created}"));
+    let terminal = client.wait_for_terminal_task(&mut request_id, id, 100);
+    assert_eq!(terminal["result"]["status"], "completed", "{terminal}");
+    let receipts = &terminal["result"]["result"]["structuredContent"]["results"];
+    assert_eq!(receipts.as_array().expect("receipts").len(), 5);
     assert!(
-        unknown["error"]["message"]
-            .as_str()
-            .is_some_and(|message| message.contains("unknown task: missing-task")),
-        "unexpected unknown-task response: {unknown}"
+        receipts
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["status"] == "stored")
     );
-    for method in ["tasks/update", "tasks/cancel"] {
-        let params = if method == "tasks/update" {
-            serde_json::json!({"taskId": "missing-task", "inputResponses": {}})
-        } else {
-            serde_json::json!({"taskId": "missing-task"})
-        };
-        let response = task_client.request(request_id, method, params);
-        request_id += 1;
-        assert_eq!(response["error"]["code"], -32602);
-    }
-    for method in ["tasks/list", "tasks/result"] {
-        let response = task_client.request(request_id, method, serde_json::json!({}));
-        request_id += 1;
-        assert_eq!(response["error"]["code"], -32601);
-    }
-
-    let asynchronous_failure = task_client.request(
-        request_id,
-        "tools/call",
-        serde_json::json!({
-            "name": "extract",
-            "arguments": {"episode_id": "episode:missing-task-e2e"}
-        }),
-    );
+    let replay = client.request(request_id, "tools/call", args);
+    let retry_id = replay["result"]["taskId"].as_str().expect("retry task");
     request_id += 1;
-    let failed_task_id = asynchronous_failure["result"]["taskId"]
-        .as_str()
-        .unwrap_or_else(|| panic!("missing failed task id: {asynchronous_failure}"))
-        .to_string();
-    let failed_poll_interval_ms = asynchronous_failure["result"]["pollIntervalMs"]
-        .as_u64()
-        .unwrap_or(1_000);
-    let failed_status = task_client.wait_for_terminal_task(
-        &mut request_id,
-        &failed_task_id,
-        failed_poll_interval_ms,
-    );
-    assert_eq!(failed_status["result"]["status"], "failed");
-    assert_eq!(
-        failed_status["result"]["error"]["code"],
-        synchronous_failure["error"]["code"]
-    );
-    assert!(failed_status["result"]["result"].is_null());
-
-    let long_content = "Alice Smith met OpenAI in Moscow. ".repeat(25_000);
-    let long_ingest = task_client.request(
-        request_id,
-        "tools/call",
-        serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "source_type": "document",
-                "source_id": "TASK-E2E-CANCEL",
-                "content": long_content,
-                "t_ref": "2026-02-05T00:00:00Z"
-            }
-        }),
-    );
-    request_id += 1;
-    let long_episode_id = long_ingest["result"]["structuredContent"]["result"]
-        .as_str()
-        .unwrap_or_else(|| panic!("missing long episode id: {long_ingest}"));
-    let cancellable = task_client.request(
-        request_id,
-        "tools/call",
-        serde_json::json!({
-            "name": "extract",
-            "arguments": {"episode_id": long_episode_id}
-        }),
-    );
-    request_id += 1;
-    let cancellable_id = cancellable["result"]["taskId"]
-        .as_str()
-        .unwrap_or_else(|| panic!("missing cancellable task id: {cancellable}"))
-        .to_string();
-    let cancellable_created_at = cancellable["result"]["createdAt"].clone();
-    let cancellable_poll_interval_ms = cancellable["result"]["pollIntervalMs"]
-        .as_u64()
-        .unwrap_or(1_000);
-    let cancelled = task_client.request(
+    let cancelled = client.request(
         request_id,
         "tasks/cancel",
-        serde_json::json!({"taskId": cancellable_id}),
+        serde_json::json!({"taskId":retry_id}),
     );
+    assert!(cancelled["result"].is_object(), "{cancelled}");
     request_id += 1;
-    assert!(cancelled["result"].is_object());
-    let cancelled_status = task_client.wait_for_terminal_task(
-        &mut request_id,
-        &cancellable_id,
-        cancellable_poll_interval_ms,
-    );
-    std::assert_matches!(
-        cancelled_status["result"]["status"].as_str(),
-        Some("completed" | "failed" | "cancelled")
-    );
-    assert_eq!(
-        cancelled_status["result"]["createdAt"],
-        cancellable_created_at
+    let final_state = client.wait_for_terminal_task(&mut request_id, retry_id, 100);
+    assert!(
+        matches!(
+            final_state["result"]["status"].as_str(),
+            Some("cancelled" | "completed")
+        ),
+        "{final_state}"
     );
 }
 
 #[cfg(feature = "mcp-apps")]
 #[test]
 fn test_mcp_resources_read_over_stdio() {
-    let mut client = StdioMcpProcess::start();
+    let mut client = StdioMcpProcess::with_catalog(Some("operator"));
     client.initialize(false);
 
     let listed = client.request(2, "resources/list", serde_json::json!({}));

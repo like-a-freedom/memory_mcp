@@ -22,7 +22,6 @@ impl Drop for Client {
 }
 impl Client {
     async fn new() -> Self {
-        assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
         Self::with_service(common::make_service().await)
     }
     fn with_service(service: memory_mcp::service::MemoryService) -> Self {
@@ -59,7 +58,6 @@ impl Client {
     }
 }
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn selector_contract() {
     let mut client = Client::new().await;
     let invalid = client
@@ -88,7 +86,6 @@ async fn selector_contract() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn observation_contract() {
     let mut client = Client::new().await;
     let receipt = client
@@ -128,7 +125,6 @@ async fn observation_contract() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn withdrawal_contract() {
     let mut client = Client::new().await;
     let refused = client
@@ -149,7 +145,6 @@ async fn withdrawal_contract() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn receipt_output() {
     let mut client = Client::new().await;
     let remember = client.tool("remember").await;
@@ -175,7 +170,6 @@ async fn receipt_output() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn addressed_output() {
     let mut client = Client::new().await;
     let stored=client.call("remember",json!({"items":[{"content":"Atlas uses PostgreSQL in production.","origin":"tool_observation"}]})).await;
@@ -200,7 +194,6 @@ async fn addressed_output() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn processing_is_live_only_on_initial_addressed_read() {
     let mut client = Client::new().await;
     let stored = client
@@ -236,7 +229,6 @@ async fn processing_is_live_only_on_initial_addressed_read() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn handle_refusal() {
     let mut client = Client::new().await;
     let refused = client.call("recall", json!({"cursor":"cursor_B"})).await;
@@ -263,7 +255,6 @@ async fn handle_refusal() {
 mod claim_fixture;
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn example_claim_withdrawal_replay() {
     let (_db, service, claim) = claim_fixture::budget_claim().await;
     let mut client = Client::with_service(service);
@@ -281,7 +272,6 @@ async fn example_claim_withdrawal_replay() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn example_alias_and_procedure() {
     let mut client = Client::new().await;
     let text = "Atlas staging rebuild failed while the writer was active. It succeeded after the writer stopped.";
@@ -302,7 +292,6 @@ async fn example_alias_and_procedure() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn example_window_refinement_and_continuation() {
     let mut client = Client::new().await;
     let content = "Atlas deployment observations production database ".repeat(120);
@@ -408,7 +397,6 @@ async fn migrated_claim() -> (Client, String, String) {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn current_recall_finds_migrated_evidence_without_inventing_history() {
     let (mut client, source, claim) = migrated_claim().await;
     let found = client.call("recall", json!({"query":"Atlas budget"})).await;
@@ -434,7 +422,6 @@ async fn current_recall_finds_migrated_evidence_without_inventing_history() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn explicit_history_excludes_migrated_evidence_without_a_revision() {
     let (mut client, source, claim) = migrated_claim().await;
     let history = client
@@ -459,7 +446,6 @@ async fn explicit_history_excludes_migrated_evidence_without_a_revision() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_by_id_has_visible_grounding() {
     let (memory, source, claim) = with_projected_claim(CLAIM_TEXT).await;
     let mut client = Client::with_service(memory.service);
@@ -475,7 +461,6 @@ async fn projected_claim_by_id_has_visible_grounding() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_search_returns_citable_id() {
     let (memory, source, claim) = with_projected_claim(CLAIM_TEXT).await;
     let mut client = Client::with_service(memory.service);
@@ -490,7 +475,6 @@ async fn projected_claim_search_returns_citable_id() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_withdrawal_invalidates_pinned_access() {
     let (memory, _, claim) = with_projected_claim(CLAIM_TEXT).await;
     let mut client = Client::with_service(memory.service);
@@ -511,19 +495,16 @@ async fn projected_claim_withdrawal_invalidates_pinned_access() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_quote_below_brief_limit() {
     check_brief_quote(299, false).await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_quote_at_brief_limit() {
     check_brief_quote(300, false).await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_quote_above_brief_limit() {
     check_brief_quote(301, true).await;
 }
@@ -550,7 +531,6 @@ async fn check_brief_quote(length: usize, truncated: bool) {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn projected_claim_rechecks_fact_policy() {
     use memory_mcp::storage::DbClient;
     let (memory, _, claim) = with_projected_claim(CLAIM_TEXT).await;
@@ -570,7 +550,6 @@ async fn projected_claim_rechecks_fact_policy() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn reference_admission_limits_precede_visibility_and_correction_lookup() {
     let mut client = Client::new().await;
     let id = |bytes| format!("{}{}", "я".repeat(63), "x".repeat(bytes - 126));
@@ -626,7 +605,6 @@ async fn check_admission(tool: &str, limit: usize, request: impl Fn(usize) -> Va
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn trial_boundary_retry_key() {
     check_admission(
         "remember",
@@ -637,13 +615,11 @@ async fn trial_boundary_retry_key() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn trial_boundary_query() {
     check_admission("recall", 4096, |n| json!({"query":boundary_text(n)})).await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn trial_boundary_withdrawal_reason() {
     check_admission(
         "retract",
@@ -654,7 +630,6 @@ async fn trial_boundary_withdrawal_reason() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn trial_boundary_source_bytes() {
     check_admission(
         "remember",
@@ -665,7 +640,6 @@ async fn trial_boundary_source_bytes() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn trial_boundary_item_count() {
     check_admission(
         "remember",
@@ -676,14 +650,12 @@ async fn trial_boundary_item_count() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn trial_boundary_addressed_count() {
     check_admission("recall", 64, |n| json!({"ids":vec!["src_absent";n]})).await;
 }
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn negotiated_boundary_counts_reserialized_escaped_arguments() {
     let args = |suffix: &str| json!({"items":[{"content":format!("я\"\\{suffix}")}]});
     let limit = args("a").to_string().len();
@@ -712,7 +684,6 @@ async fn negotiated_boundary_counts_reserialized_escaped_arguments() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn escaped_withdrawal_receipt_keeps_all_maximum_positions() {
     let mut client = Client::new().await;
     let ids = vec!["\u{1}".repeat(128); 64];
@@ -733,7 +704,6 @@ async fn escaped_withdrawal_receipt_keeps_all_maximum_positions() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn nested_identity_ends_at_alias_strings_without_losing_sibling_positions() {
     let mut client = Client::new().await;
     let response = client.call("remember",json!({"items":[
@@ -749,7 +719,6 @@ async fn nested_identity_ends_at_alias_strings_without_losing_sibling_positions(
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn selective_withdrawal_keeps_only_the_independently_quoted_sibling() {
     use memory_mcp::storage::DbClient;
     const LOCATION: &str = "subject: Atlas; dimension: location; value: Paris";
@@ -816,7 +785,6 @@ async fn selective_withdrawal_keeps_only_the_independently_quoted_sibling() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn attribution_that_cannot_fit_recall_is_rejected_per_item() {
     let mut client = Client::new().await;
     let escaped = format!("text{}", "\u{0001}".repeat(6000));
@@ -837,7 +805,6 @@ async fn attribution_that_cannot_fit_recall_is_rejected_per_item() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn claim_reference_follows_the_current_claim_policy_and_withdrawal() {
     use memory_mcp::storage::DbClient;
     let (memory, _, claim) = with_projected_claim(CLAIM_TEXT).await;
@@ -882,5 +849,44 @@ async fn claim_reference_follows_the_current_claim_policy_and_withdrawal() {
     assert_eq!(
         withdrawn["structuredContent"]["items"][0],
         json!({"status":"unavailable"})
+    );
+}
+
+async fn example(client: &mut Client, path: &str) -> Value {
+    let file = request(
+        &mut client.io,
+        "resources/read",
+        json!({"uri":format!("skill://{path}")}),
+    )
+    .await;
+    let body = file["result"]["contents"][0]["text"]
+        .as_str()
+        .expect("served skill");
+    let (_, block) = body.split_once("```json\n").expect("example");
+    serde_json::from_str(block.split_once("\n```").expect("closed block").0).expect("JSON")
+}
+
+#[tokio::test]
+async fn served_examples_complete_memory_lifecycle() {
+    let mut client = Client::new().await;
+    let args = example(&mut client, "memory-capture/SKILL.md").await;
+    let stored = client.call("remember", args).await;
+    let receipt = &stored["structuredContent"]["results"][0];
+    assert_eq!(receipt["status"], "stored", "{stored}");
+    let query = example(&mut client, "memory-recall/SKILL.md").await;
+    let read = client.call("recall", query).await;
+    assert!(read["structuredContent"]["coverage"].is_string(), "{read}");
+    let past = example(&mut client, "memory-recall/references/temporal.md").await;
+    let history = client.call("recall", past).await;
+    assert!(
+        history["structuredContent"]["coverage"].is_string(),
+        "{history}"
+    );
+    let mut withdrawal = example(&mut client, "memory-maintenance/SKILL.md").await;
+    withdrawal["ids"][0] = receipt["id"].clone();
+    let result = client.call("retract", withdrawal).await;
+    assert_eq!(
+        result["structuredContent"]["results"][0]["status"], "retracted",
+        "{result}"
     );
 }

@@ -183,9 +183,15 @@ async fn modern_request_accepts_omitted_client_info() {
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn unknown_app_is_returned_as_tool_error() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
     let response = common::http_server::mcp_call(
         fixture.client(),
         &fixture.base_url,
@@ -200,7 +206,7 @@ async fn unknown_app_is_returned_as_tool_error() {
 }
 
 #[tokio::test]
-async fn invalid_extract_argument_with_tasks_is_a_tool_error() {
+async fn invalid_remember_argument_with_tasks_is_a_tool_error() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
@@ -215,11 +221,11 @@ async fn invalid_extract_argument_with_tasks_is_a_tool_error() {
         .header("accept", "application/json, text/event-stream")
         .header("MCP-Protocol-Version", "2026-07-28")
         .header("Mcp-Method", "tools/call")
-        .header("Mcp-Name", "extract")
+        .header("Mcp-Name", "remember")
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .json(
             &json!({"jsonrpc":"2.0", "id":42, "method":"tools/call", "params":{
-                "name":"extract", "arguments":{"episode_id":5}, "_meta":meta
+                "name":"remember", "arguments":{"items":5}, "_meta":meta
             }}),
         )
         .send()
@@ -231,7 +237,7 @@ async fn invalid_extract_argument_with_tasks_is_a_tool_error() {
 }
 
 #[tokio::test]
-async fn extract_validation_is_returned_as_tool_error() {
+async fn remember_validation_is_returned_as_tool_error() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
@@ -240,7 +246,7 @@ async fn extract_validation_is_returned_as_tool_error() {
         &fixture.base_url,
         BOOTSTRAP_KEY,
         "tools/call",
-        json!({"name":"extract", "arguments":{}}),
+        json!({"name":"remember", "arguments":{}}),
     )
     .await;
     assert_eq!(response["http_status"], 200, "{response}");
@@ -257,8 +263,8 @@ async fn tool_validation_error_is_returned_to_the_model() {
         &fixture.base_url,
         BOOTSTRAP_KEY,
         "tools/call",
-        json!({"name":"ingest", "arguments":{
-            "source_type":"document", "source_id":"test", "content":"text", "t_ref":"invalid"
+        json!({"name":"remember", "arguments":{
+            "items":false
         }}),
     )
     .await;
@@ -267,7 +273,7 @@ async fn tool_validation_error_is_returned_to_the_model() {
     assert_eq!(result["isError"], true, "{response}");
     let text = result["content"][0]["text"].as_str().expect("error text");
     assert!(
-        text.contains("t_ref") && text.contains("guidance"),
+        text.contains("invalid_arguments") && text.contains("items"),
         "{text}"
     );
 }
@@ -635,10 +641,17 @@ async fn subscription_does_not_acknowledge_unowned_session() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn declared_task_capability_does_not_block_resource_subscription() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
     let mut meta = common::http_server::modern_meta();
     meta["io.modelcontextprotocol/clientCapabilities"] =
         json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
@@ -844,7 +857,7 @@ async fn skills_are_discovered_and_read_over_http() {
             "skills/list" => {
                 assert_eq!(
                     body["result"]["skills"].as_array().expect("skills").len(),
-                    5
+                    2
                 );
                 assert_eq!(body["result"]["resultType"], "complete");
                 assert!(body["result"]["ttlMs"].as_u64().is_some(), "{body}");
@@ -874,10 +887,17 @@ async fn skills_are_discovered_and_read_over_http() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
     let mut response = fixture.client().post(format!("{}/mcp", fixture.base_url))
         .header("host", "localhost").header("content-type", "application/json")
         .header("accept", "application/json, text/event-stream")
@@ -929,7 +949,7 @@ async fn disabled_apps_are_not_acknowledged_as_subscribed_resources() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
-    let mut response = fixture
+    let response = fixture
         .client()
         .post(format!("{}/mcp", fixture.base_url))
         .header("host", "localhost")
@@ -946,55 +966,19 @@ async fn disabled_apps_are_not_acknowledged_as_subscribed_resources() {
         .send()
         .await
         .expect("subscription request");
-    assert_eq!(response.status(), 200);
-    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        let mut bytes = Vec::new();
-        while !bytes.windows(2).any(|window| window == b"\n\n") {
-            bytes.extend_from_slice(
-                &response
-                    .chunk()
-                    .await
-                    .expect("body")
-                    .expect("acknowledgment"),
-            );
-            assert!(bytes.len() <= 65536);
-        }
-        bytes
-    })
-    .await
-    .expect("acknowledgment deadline");
-    let text = std::str::from_utf8(&bytes).unwrap();
-    let message: Value = serde_json::from_str(
-        text.lines()
-            .find_map(|line| line.strip_prefix("data: "))
-            .unwrap(),
-    )
-    .unwrap();
-    assert_eq!(
-        message["method"],
-        "notifications/subscriptions/acknowledged"
-    );
-    assert_eq!(message["params"]["notifications"], json!({}), "{message}");
-    assert_eq!(
-        text.lines()
-            .filter(|line| line.starts_with("data: "))
-            .count(),
-        1,
-        "{text}"
-    );
-    assert!(
-        tokio::time::timeout(std::time::Duration::from_millis(300), response.chunk())
-            .await
-            .is_err(),
-        "an empty accepted filter must remain open"
-    );
+    assert_eq!(response.status(), 403);
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn disconnected_subscription_releases_http_admission_slot() {
     let fixture = HttpServerFixture::spawn(
         HttpServerConfig::default()
             .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            )
             .with_env("MEMORY_MCP_HTTP_SUBSCRIPTION_LIMIT", "1"),
     )
     .await;
@@ -1044,9 +1028,15 @@ async fn disconnected_subscription_releases_http_admission_slot() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn subscription_delivers_only_requested_session_invalidation() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
     let call_tool =
         |id, name, arguments| {
             fixture.client().post(format!("{}/mcp", fixture.base_url))
@@ -1192,9 +1182,15 @@ async fn subscription_delivers_only_requested_session_invalidation() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn mixed_subscription_acknowledges_only_supported_notifications() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
     let mut response = fixture
         .client()
         .post(format!("{}/mcp", fixture.base_url))
@@ -1844,7 +1840,7 @@ async fn missing_mcp_name_returns_400_before_authentication() {
         "id": 1,
         "method": "tools/call",
         "params": {
-            "name": "ingest",
+            "name": "remember",
             "arguments": {},
             "_meta": common::http_server::modern_meta()
         },
@@ -1876,7 +1872,7 @@ async fn mismatched_mcp_name_returns_400() {
         "id": 1,
         "method": "tools/call",
         "params": {
-            "name": "ingest",
+            "name": "remember",
             "arguments": {},
             "_meta": common::http_server::modern_meta()
         },
@@ -1998,15 +1994,7 @@ async fn tools_call_requires_matching_mcp_name() {
         "id": 1,
         "method": "tools/call",
         "params": {
-            "name": "ingest",
-            "arguments": {
-                "content": "conformance marker",
-                "source_type": "conformance",
-                "source_id": "conformance-tools-call",
-                "t_ref": "2026-08-27T00:00:00Z",
-                "t_ingested": null,
-                "policy_tags": []
-            },
+            "name": "remember", "arguments": {"items":[{"content":"conformance marker"}]},
             "_meta": common::http_server::modern_meta()
         },
     });
@@ -2018,7 +2006,7 @@ async fn tools_call_requires_matching_mcp_name() {
         .header("accept", "application/json, text/event-stream")
         .header("MCP-Protocol-Version", "2026-07-28")
         .header("Mcp-Method", "tools/call")
-        .header("Mcp-Name", "ingest")
+        .header("Mcp-Name", "remember")
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .body(body.to_string())
         .send()
@@ -2106,25 +2094,9 @@ async fn response_body_drop_releases_admission_permit() {
         "jsonrpc": "2.0",
         "id": 1,
         "method": "tools/call",
-        "name": "ingest",
-        "arguments": {
-            "content": "drop-test-marker",
-            "source_type": "conformance",
-            "source_id": "drop-test",
-            "t_ref": "2026-08-27T00:00:00Z",
-            "t_ingested": null,
-            "policy_tags": []
-        },
+        "name": "remember", "arguments": {"items":[{"content":"drop-test-marker"}]},
         "params": {
-            "name": "ingest",
-            "arguments": {
-                "content": "drop-test-marker",
-                "source_type": "conformance",
-                "source_id": "drop-test",
-                "t_ref": "2026-08-27T00:00:00Z",
-                "t_ingested": null,
-                "policy_tags": []
-            },
+            "name": "remember", "arguments": {"items":[{"content":"drop-test-marker"}]},
             "_meta": common::http_server::modern_meta()
         },
     });
@@ -2136,7 +2108,7 @@ async fn response_body_drop_releases_admission_permit() {
         .header("accept", "application/json, text/event-stream")
         .header("MCP-Protocol-Version", "2026-07-28")
         .header("Mcp-Method", "tools/call")
-        .header("Mcp-Name", "ingest")
+        .header("Mcp-Name", "remember")
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .body(body.to_string())
         .send()
@@ -2188,15 +2160,7 @@ async fn modern_tools_call_returns_envelope_with_result_block() {
         "id": 1,
         "method": "tools/call",
         "params": {
-            "name": "ingest",
-            "arguments": {
-                "content": "modern-envelope-marker",
-                "source_type": "conformance",
-                "source_id": "envelope-marker",
-                "t_ref": "2026-08-27T00:00:00Z",
-                "t_ingested": null,
-                "policy_tags": []
-            },
+            "name": "remember", "arguments": {"items":[{"content":"modern-envelope-marker"}]},
             "_meta": common::http_server::modern_meta()
         },
     });
@@ -2208,7 +2172,7 @@ async fn modern_tools_call_returns_envelope_with_result_block() {
         .header("accept", "application/json, text/event-stream")
         .header("MCP-Protocol-Version", "2026-07-28")
         .header("Mcp-Method", "tools/call")
-        .header("Mcp-Name", "ingest")
+        .header("Mcp-Name", "remember")
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .body(body.to_string())
         .send()
@@ -2222,145 +2186,52 @@ async fn modern_tools_call_returns_envelope_with_result_block() {
         .expect("data line");
     let payload: serde_json::Value =
         serde_json::from_str(data_line).expect("data line is valid JSON");
-    // Modern envelope: payload.result.structuredContent.result is a string
-    // (the episode id).
-    let structured = &payload["result"]["structuredContent"]["result"];
+    let receipt = &payload["result"]["structuredContent"]["results"][0];
+    assert_eq!(receipt["status"], "stored", "{payload}");
     assert!(
-        structured.is_string(),
-        "modern envelope must expose result.structuredContent.result as a string: {payload}"
-    );
-    assert!(
-        structured.as_str().unwrap().starts_with("episode:"),
-        "ingest result must be an episode id: {payload}"
+        receipt["id"]
+            .as_str()
+            .is_some_and(|id| id.starts_with("src_")),
+        "{payload}"
     );
 }
 
 #[tokio::test]
-async fn streamable_http_assembles_the_requested_exact_knowledge_snapshot() {
+async fn streamable_http_reuses_the_requested_knowledge_snapshot() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
-
-    let initial = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "violet archive marker",
-                "fact_types": [],
-                "valid_at": "2026-11-21T00:00:00Z",
-                "known_at": "2099-01-01T00:00:00Z",
-                "budget": 5,
-                "compact": true
-            }
-        }),
-    )
-    .await;
+    let call = |name, arguments: Value| {
+        common::http_server::mcp_call(
+            fixture.client(),
+            &fixture.base_url,
+            BOOTSTRAP_KEY,
+            "tools/call",
+            json!({"name":name,"arguments":arguments}),
+        )
+    };
+    let initial = call("recall", json!({"query":"Atlas"})).await;
+    let snapshot = &initial["payload"]["result"]["structuredContent"]["snapshot"];
+    assert!(snapshot.is_string(), "{initial}");
+    let saved = call("remember", json!({"items":[{"content":"Atlas changed"}]})).await;
+    let id = &saved["payload"]["result"]["structuredContent"]["results"][0]["id"];
+    assert!(id.is_string(), "{saved}");
+    let current = call("recall", json!({"ids":[id]})).await;
     assert_eq!(
-        initial["http_status"], 200,
-        "initial read failed: {initial}"
+        current["payload"]["result"]["structuredContent"]["items"][0]["content"], "Atlas changed",
+        "{current}"
     );
-    let initial_result = &initial["payload"]["result"]["structuredContent"];
-    let initial_revision = initial_result["context"]["snapshot"]["known_revision"]
-        .as_i64()
-        .expect("HTTP context exposes the committed snapshot revision");
-
-    let stored = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "ingest",
-            "arguments": {
-                "content": "The violet archive marker was written after the requested snapshot.",
-                "source_type": "temporal_http_test",
-                "source_id": "violet-archive-marker",
-                "t_ref": "2026-11-01T00:00:00Z",
-                "policy_tags": []
-            }
-        }),
-    )
-    .await;
-    assert_eq!(stored["http_status"], 200, "HTTP ingest failed: {stored}");
-
-    let historical = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "violet archive marker",
-                "fact_types": [],
-                "valid_at": "2026-11-21T00:00:00Z",
-                "known_revision": initial_revision,
-                "budget": 5,
-                "compact": true
-            }
-        }),
-    )
-    .await;
+    let past = call("recall", json!({"ids":[id],"snapshot":snapshot})).await;
+    let result = &past["payload"]["result"]["structuredContent"];
     assert_eq!(
-        historical["http_status"], 200,
-        "historical read failed: {historical}"
+        result["known_at"], initial["payload"]["result"]["structuredContent"]["known_at"],
+        "{past}"
     );
-    let historical_result = &historical["payload"]["result"]["structuredContent"];
-    assert_eq!(historical_result["status"], "success");
-    assert_eq!(
-        historical_result["context"]["snapshot"]["known_revision"],
-        initial_revision
-    );
-    assert_eq!(
-        historical_result["context"]["completeness"], "partial",
-        "an exact historical snapshot must disclose bypassed selector channels"
-    );
-    assert!(
-        historical_result["result"]
-            .as_array()
-            .is_some_and(Vec::is_empty),
-        "the later episode must not leak into the earlier HTTP snapshot: {historical_result}"
-    );
-
-    let current = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": "violet archive marker",
-                "fact_types": [],
-                "valid_at": "2026-11-21T00:00:00Z",
-                "known_at": "2099-01-01T00:00:00Z",
-                "budget": 5,
-                "compact": true
-            }
-        }),
-    )
-    .await;
-    assert_eq!(
-        current["http_status"], 200,
-        "current read failed: {current}"
-    );
-    let current_result = &current["payload"]["result"]["structuredContent"];
-    assert!(
-        current_result["result"]
-            .as_array()
-            .is_some_and(|items| items.iter().any(|item| item["content"]
-                .as_str()
-                .is_some_and(|content| content.contains("violet archive marker")))),
-        "the later episode remains visible in a current HTTP snapshot: {current_result}"
-    );
+    assert_eq!(result["items"][0]["status"], "unavailable", "{past}");
 }
 
 #[tokio::test]
-async fn streamable_http_ingest_keeps_reference_content_literal_and_refuses_credentials() {
+async fn streamable_http_remember_keeps_reference_content_literal_and_refuses_credentials() {
     use std::time::Duration;
 
     let root = tempfile::tempdir().expect("temporary source root");
@@ -2387,240 +2258,33 @@ async fn streamable_http_ingest_keeps_reference_content_literal_and_refuses_cred
         .expect("make local canary nonblocking");
     let listener = tokio::net::TcpListener::from_std(listener).expect("tokio canary listener");
 
-    let ingest_path = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "ingest",
-            "arguments": {
-                "content": literal_path,
-                "source_type": "agent_note",
-                "source_id": "http-source-id-path-canary",
-                "t_ref": "2020-01-01T12:00:00Z",
-                "policy_tags": ["http-policy-tag-path-canary"],
-                "source_group": "http-source-group-path-canary",
-                "source_position": 1
-            }
-        }),
-    )
-    .await;
-    assert_eq!(ingest_path["http_status"], 200);
-    let episode_id = ingest_path["payload"]["result"]["structuredContent"]["result"]
-        .as_str()
-        .expect("literal path ingest returns its episode id")
-        .to_string();
-
-    let extract_path = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "extract",
-            "arguments": {"episode_id": episode_id}
-        }),
-    )
-    .await;
-    assert_eq!(extract_path["http_status"], 200);
-    assert_eq!(
-        extract_path["payload"]["result"]["structuredContent"]["status"],
-        "success"
-    );
-
-    let ingest_url = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "ingest",
-            "arguments": {
-                "content": loopback_url,
-                "source_type": "agent_note",
-                "source_id": "http-source-id-url-canary",
-                "t_ref": "2020-01-01T12:01:00Z",
-                "policy_tags": ["http-policy-tag-url-canary"],
-                "source_group": "http-source-group-url-canary",
-                "source_position": 2
-            }
-        }),
-    )
-    .await;
-    assert_eq!(ingest_url["http_status"], 200);
-    let url_episode_id = ingest_url["payload"]["result"]["structuredContent"]["result"]
-        .as_str()
-        .expect("loopback URL ingest returns its episode id")
-        .to_string();
-
-    let extract_url = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "extract",
-            "arguments": {"episode_id": url_episode_id}
-        }),
-    )
-    .await;
-    assert_eq!(extract_url["http_status"], 200);
-    assert_eq!(
-        extract_url["payload"]["result"]["structuredContent"]["status"],
-        "success"
-    );
-
-    let path_context = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": format!("Which exact source path should I remember? {literal_path}"),
-                "fact_types": [],
-                "valid_at": "2026-11-22T12:00:00Z",
-                "known_at": "2099-01-01T00:00:00Z",
-                "budget": 5,
-                "compact": true
-            }
-        }),
-    )
-    .await;
-    let path_items = path_context["payload"]["result"]["structuredContent"]["result"]
-        .as_array()
-        .expect("path recall returns a context list");
-    assert!(path_items.iter().any(|item| {
-        item["content"]
-            .as_str()
-            .is_some_and(|content| content.contains(&literal_path))
-    }));
-    assert!(!path_context.to_string().contains(private_file_text));
-
-    let url_context = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "assemble_context",
-            "arguments": {
-                "query": format!("Which exact URL should I remember as a reference? {loopback_url}"),
-                "fact_types": [],
-                "valid_at": "2026-11-22T12:00:00Z",
-                "known_at": "2099-01-01T00:00:00Z",
-                "budget": 5,
-                "compact": true
-            }
-        }),
-    )
-    .await;
-    let url_items = url_context["payload"]["result"]["structuredContent"]["result"]
-        .as_array()
-        .expect("URL recall returns a context list");
-    assert!(url_items.iter().any(|item| {
-        item["content"]
-            .as_str()
-            .is_some_and(|content| content.contains(&loopback_url))
-    }));
-    assert!(
-        tokio::time::timeout(Duration::from_millis(250), listener.accept())
-            .await
-            .is_err(),
-        "literal agent URL must not make a request to its loopback target"
-    );
-
     let secret = "http-source-authority-credential-canary";
-    let refused = common::http_server::mcp_call(
+    let saved = common::http_server::mcp_call(fixture.client(),&fixture.base_url,BOOTSTRAP_KEY,"tools/call",
+        json!({"name":"remember","arguments":{"items":[{"content":literal_path},{"content":loopback_url},{"content":format!("API_KEY={secret}")}]}})).await;
+    let receipts = &saved["payload"]["result"]["structuredContent"]["results"];
+    assert_eq!(receipts[2]["error"]["code"], "invalid_content", "{saved}");
+    assert!(!saved.to_string().contains(secret));
+    let read = common::http_server::mcp_call(
         fixture.client(),
         &fixture.base_url,
         BOOTSTRAP_KEY,
         "tools/call",
-        json!({
-            "name": "ingest",
-            "arguments": {
-                "content": format!("API_KEY={secret}"),
-                "source_type": "agent_note",
-                "source_id": "http-source-id-credential-canary",
-                "t_ref": "2020-01-01T12:02:00Z",
-                "policy_tags": []
-            }
-        }),
+        json!({"name":"recall","arguments":{"ids":[receipts[0]["id"],receipts[1]["id"]]}}),
     )
     .await;
+    let items = &read["payload"]["result"]["structuredContent"]["items"];
+    assert_eq!(items[0]["content"], literal_path, "{read}");
+    assert_eq!(items[1]["content"], loopback_url, "{read}");
+    assert!(!read.to_string().contains(private_file_text));
     assert!(
-        refused["payload"]["error"].is_object() || refused["payload"]["result"]["isError"] == true,
-        "credential material must be refused through real HTTP ingest: {refused}"
+        tokio::time::timeout(Duration::from_millis(100), listener.accept())
+            .await
+            .is_err()
     );
-    assert!(!refused.to_string().contains(secret));
-
-    let inline_secret = "http-inline-extract-credential-canary";
-    let inline_refused = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "extract",
-            "arguments": {
-                "content": format!("API_KEY={inline_secret}"),
-                "source_type": "agent_note",
-                "source_id": "http-inline-extract-source-id-canary",
-                "t_ref": "2020-01-01T12:03:00Z"
-            }
-        }),
-    )
-    .await;
-    assert!(
-        inline_refused["payload"]["error"].is_object()
-            || inline_refused["payload"]["result"]["isError"] == true,
-        "inline extract must refuse credential-bearing content: {inline_refused}"
-    );
-    assert!(!inline_refused.to_string().contains(inline_secret));
-
-    let malformed_id = "http-malformed-record-id-canary";
-    let malformed = common::http_server::mcp_call(
-        fixture.client(),
-        &fixture.base_url,
-        BOOTSTRAP_KEY,
-        "tools/call",
-        json!({
-            "name": "extract",
-            "arguments": {"episode_id": malformed_id}
-        }),
-    )
-    .await;
-    assert!(
-        malformed["payload"]["error"].is_object()
-            || malformed["payload"]["result"]["isError"] == true,
-        "malformed record IDs must be refused through HTTP: {malformed}"
-    );
-    assert!(
-        malformed.to_string().contains("missing its table prefix"),
-        "the response should explain the correction: {malformed}"
-    );
-    assert!(
-        !malformed.to_string().contains(malformed_id),
-        "the response must not echo the malformed identifier: {malformed}"
-    );
-
-    let logs = std::fs::read_to_string(&log_path).expect("HTTP server log file");
-    assert!(!logs.contains(&literal_path));
-    assert!(!logs.contains(private_file_text));
-    assert!(!logs.contains(&loopback_url));
+    let logs = std::fs::read_to_string(log_path).expect("log");
     assert!(!logs.contains(secret));
-    assert!(!logs.contains("http-source-id-path-canary"));
-    assert!(!logs.contains("http-source-id-url-canary"));
-    assert!(!logs.contains("http-source-id-credential-canary"));
-    assert!(!logs.contains(inline_secret));
-    assert!(!logs.contains("http-inline-extract-source-id-canary"));
-    assert!(!logs.contains(malformed_id));
-    assert!(!logs.contains("http-source-group-path-canary"));
-    assert!(!logs.contains("http-source-group-url-canary"));
-    assert!(!logs.contains("http-policy-tag-path-canary"));
-    assert!(!logs.contains("http-policy-tag-url-canary"));
+    assert!(!logs.contains(&literal_path));
+    assert!(!logs.contains(&loopback_url));
 }
 
 #[tokio::test]
@@ -2747,26 +2411,12 @@ async fn both_eras_reach_the_same_tools() {
         let tools = response["payload"]["result"]["tools"]
             .as_array()
             .expect("tools");
-        for (name, destructive, open_world) in [
-            ("ingest", false, false),
-            ("extract", true, true),
-            ("resolve", true, false),
-            ("invalidate", true, false),
-            ("explain", true, false),
-            ("assemble_context", true, true),
-            ("open_app", true, true),
-            ("app_command", true, true),
-        ] {
-            let tool = tools
-                .iter()
-                .find(|tool| tool["name"] == name)
-                .expect("tool");
+        for (name, read_only, destructive) in [("remember", false, false), ("recall", true, false)]
+        {
+            let tool = tools.iter().find(|t| t["name"] == name).expect("tool");
+            assert_eq!(tool["annotations"]["readOnlyHint"], read_only, "{name}");
             assert_eq!(
-                tool["annotations"],
-                json!({
-                    "readOnlyHint": false, "destructiveHint": destructive,
-                    "idempotentHint": false, "openWorldHint": open_world
-                }),
+                tool["annotations"]["destructiveHint"], destructive,
                 "{name}"
             );
         }
@@ -2790,8 +2440,8 @@ async fn both_eras_reach_the_same_tools() {
     );
     assert_eq!(
         modern_tools.len(),
-        8,
-        "the public surface is eight tools: {modern_tools:?}"
+        2,
+        "the default HTTP key has read and write grants: {modern_tools:?}"
     );
 }
 
@@ -2807,13 +2457,7 @@ async fn legacy_tools_call_succeeds_without_the_modern_mirrored_headers() {
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
     let params = serde_json::json!({
-        "name": "ingest",
-        "arguments": {
-            "source_type": "inline",
-            "source_id": "legacy-era-tools-call",
-            "content": "Legacy era clients must be able to call tools.",
-            "t_ref": "2026-01-01T00:00:00Z",
-        },
+        "name": "remember", "arguments": {"items":[{"content":"Legacy era clients must be able to call tools."}]},
     });
     let legacy = common::http_server::legacy_mcp_call(
         fixture.client(),

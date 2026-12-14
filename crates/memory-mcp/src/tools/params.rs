@@ -186,6 +186,15 @@ impl BatchPosition for Position {
     }
 }
 
+/// Measure the same bounded content at HTTP admission and tool dispatch.
+/// A malformed position cannot hide the bytes of its valid siblings.
+pub(crate) fn observation_bytes(items: &[Value]) -> Option<u64> {
+    let sizes = items
+        .iter()
+        .map(|item| item["content"].as_str().map_or(0, str::len));
+    crate::memory::api::bounded_observations(sizes.clone()).then(|| sizes.sum::<usize>() as u64)
+}
+
 pub(crate) fn parse_remember(
     raw: Value,
     limit: usize,
@@ -209,12 +218,7 @@ pub(crate) fn parse_remember(
             "Supply an items array and optional idempotency_key.",
         )
     })?;
-    if !crate::memory::api::bounded_observations(
-        batch
-            .items
-            .iter()
-            .map(|item| item["content"].as_str().map_or(0, str::len)),
-    ) {
+    if observation_bytes(&batch.items).is_none() {
         return Err((
             "items",
             "Supply 1 to 64 observations of at most 256 KiB of content each.",

@@ -117,7 +117,7 @@ async fn time_call(
 
 fn extract_episode_id(payload_text: &str) -> Option<String> {
     let payload: Value = serde_json::from_str(payload_text).ok()?;
-    payload["result"]["structuredContent"]["result"]
+    payload["result"]["structuredContent"]["results"][0]["id"]
         .as_str()
         .map(str::to_owned)
 }
@@ -127,11 +127,11 @@ fn explain_response_contains_marker(payload_text: &str, marker: &str) -> bool {
         Ok(value) => value,
         Err(_) => return false,
     };
-    payload["result"]["structuredContent"]["result"]
+    payload["result"]["structuredContent"]["items"]
         .as_array()
         .is_some_and(|items| {
             items.iter().any(|item| {
-                item["citation_context"]
+                item["content"]
                     .as_str()
                     .is_some_and(|context| context.contains(marker))
             })
@@ -156,7 +156,7 @@ async fn run_load(
         let url = base_url.clone();
         let key = tenant.api_key.clone();
         let content = marker_for(idx);
-        let t_ref = "2026-08-27T00:00:00Z";
+
         ingest_handles.push(tokio::spawn(async move {
             time_call(
                 &c,
@@ -164,15 +164,7 @@ async fn run_load(
                 &key,
                 "tools/call",
                 serde_json::json!({
-                    "name": "ingest",
-                    "arguments": {
-                        "content": content,
-                        "source_type": "load_test",
-                        "source_id": format!("load_t{:03}", idx),
-                        "t_ref": t_ref,
-                        "t_ingested": null,
-                        "policy_tags": []
-                    }
+                    "name": "remember", "arguments": {"items":[{"content": content}]}
                 }),
             )
             .await
@@ -204,11 +196,7 @@ async fn run_load(
                 &key,
                 "tools/call",
                 serde_json::json!({
-                    "name": "explain",
-                    "arguments": {
-                        "context_items": format!("[\"{episode_id}\"]"),
-                        "compact": false
-                    }
+                    "name": "recall", "arguments": {"ids":[episode_id]}
                 }),
             )
             .await

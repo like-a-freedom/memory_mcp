@@ -24,7 +24,7 @@ use crate::service::apps::session::AppSessionState;
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 use crate::service::apps::session::SessionManager;
 
-fn resource_not_found(uri: &str) -> ErrorData {
+pub(super) fn resource_not_found(uri: &str) -> ErrorData {
     ErrorData::resource_not_found("Resource not found", Some(json!({"uri": uri})))
 }
 

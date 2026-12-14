@@ -1,3 +1,11 @@
 # Temporal recall
 
-`valid_at` selects valid time; `known_at` or `known_revision` selects what was known. Do not combine `as_of` with these fields, or `known_at` with `known_revision`. Historical results can be partial. For an empty partial result, follow its guidance; if it allows one refinement, preserve the snapshot with the returned `context.snapshot.valid_at` and `context.snapshot.known_revision`. An empty retry does not establish absence.
+Use `valid_at` for what was true then and `known_at` for what had been recorded then. Each omitted clock defaults to now. Use both for an as-known-then answer about that time.
+
+To restrict observations to November use a half-open window.
+
+```json
+{"query":"Atlas deployment observations","window":{"from":"2026-11-01","before":"2026-12-01","axis":"observation"}}
+```
+
+For a different question at the same cutoffs, send the returned `snapshot` with the new query or IDs. Omit both explicit clocks. Review inferred filters and any limitations before drawing conclusions.

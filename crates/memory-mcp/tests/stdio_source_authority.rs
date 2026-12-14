@@ -132,50 +132,6 @@ impl StdioServer {
         assert!(response.get("error").is_none(), "initialize: {response}");
     }
 
-    fn ingest_and_extract(
-        &mut self,
-        id: i64,
-        reference: &str,
-        source_id: &str,
-        source_group: &str,
-        policy_tag: &str,
-    ) -> Value {
-        let ingested = self.call_tool(
-            id,
-            "ingest",
-            json!({
-                "source_type": "agent_note",
-                "source_id": source_id,
-                "content": reference,
-                "t_ref": format!("2020-01-01T12:{:02}:00Z", id),
-                "policy_tags": [policy_tag],
-                "source_group": source_group,
-                "source_position": id
-            }),
-        );
-        assert!(
-            ingested.get("error").is_none(),
-            "ingest {reference}: {ingested}"
-        );
-        let episode_id = ingested
-            .pointer("/result/structuredContent/result")
-            .and_then(Value::as_str)
-            .expect("ingest returns stable episode id")
-            .to_owned();
-
-        let extracted = self.call_tool(id + 1, "extract", json!({"episode_id": episode_id}));
-        assert!(
-            extracted.get("error").is_none(),
-            "extract {reference}: {extracted}"
-        );
-        assert_eq!(
-            extracted.pointer("/result/structuredContent/status"),
-            Some(&json!("success")),
-            "extract must derive the literal note"
-        );
-        extracted
-    }
-
     fn close(mut self) -> String {
         drop(self.stdin);
         let deadline = std::time::Instant::now() + Duration::from_secs(35);
@@ -217,7 +173,7 @@ fn legacy_stdio_missing_resource_reports_not_found() {
 #[test]
 #[cfg(feature = "mcp-apps")]
 fn legacy_stdio_missing_app_session_reports_not_found() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     server.initialize();
     let uri = "ui://memory/app/inspector/missing-session";
     let response = server.request(2, "resources/read", json!({"uri": uri}));
@@ -311,7 +267,7 @@ fn modern_stdio_accepts_omitted_client_info() {
 #[test]
 #[cfg(feature = "mcp-apps")]
 fn modern_stdio_app_session_resource_lifecycle() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {}
@@ -366,7 +322,7 @@ fn modern_stdio_app_session_resource_lifecycle() {
 #[test]
 #[cfg(feature = "mcp-apps")]
 fn modern_stdio_missing_app_session_reports_tool_error() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let response = server.request(
         1,
         "tools/call",
@@ -388,7 +344,7 @@ fn modern_stdio_missing_app_session_reports_tool_error() {
 #[test]
 #[cfg(feature = "mcp-apps")]
 fn modern_stdio_unknown_app_reports_tool_error() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let response = server.request(
         1,
         "tools/call",
@@ -429,13 +385,7 @@ fn modern_stdio_disabled_app_reports_tool_error() {
             }
         }),
     );
-    assert_eq!(response["result"]["isError"], true, "{response}");
-    assert!(
-        response["result"]["content"][0]["text"]
-            .as_str()
-            .is_some_and(|text| text.contains("disabled")),
-        "{response}"
-    );
+    assert_eq!(response["error"]["code"], -32602, "{response}");
     server.close();
 }
 
@@ -461,7 +411,7 @@ fn modern_stdio_read_resource_without_uri_reports_invalid_params() {
 fn modern_stdio_malformed_tool_call_remains_a_protocol_error() {
     let mut server = StdioServer::start();
     let response = server.request(1, "tools/call", json!({
-        "name":"extract", "arguments":"not an object", "_meta":{
+        "name":"remember", "arguments":"not an object", "_meta":{
             "io.modelcontextprotocol/protocolVersion":"2026-07-28",
             "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
             "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
@@ -472,7 +422,7 @@ fn modern_stdio_malformed_tool_call_remains_a_protocol_error() {
 }
 
 #[test]
-fn modern_stdio_invalid_extract_argument_matches_with_and_without_tasks() {
+fn modern_stdio_invalid_remember_argument_matches_with_and_without_tasks() {
     let mut server = StdioServer::start();
     let mut meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -482,14 +432,14 @@ fn modern_stdio_invalid_extract_argument_matches_with_and_without_tasks() {
     let direct = server.request(
         1,
         "tools/call",
-        json!({"name":"extract", "arguments":{"episode_id":5}, "_meta":meta}),
+        json!({"name":"remember", "arguments":{"items":5}, "_meta":meta}),
     );
     meta["io.modelcontextprotocol/clientCapabilities"] =
         json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
     let task_capable = server.request(
         2,
         "tools/call",
-        json!({"name":"extract", "arguments":{"episode_id":5}, "_meta":meta}),
+        json!({"name":"remember", "arguments":{"items":5}, "_meta":meta}),
     );
     assert_eq!(direct["result"]["isError"], true, "{direct}");
     assert_eq!(task_capable["result"]["isError"], true, "{task_capable}");
@@ -501,13 +451,13 @@ fn modern_stdio_invalid_extract_argument_matches_with_and_without_tasks() {
 }
 
 #[test]
-fn modern_stdio_extract_validation_is_a_tool_error() {
+fn modern_stdio_remember_validation_is_a_tool_error() {
     let mut server = StdioServer::start();
     let response = server.request(
         1,
         "tools/call",
         json!({
-            "name": "extract", "arguments": {}, "_meta": {
+            "name": "remember", "arguments": {}, "_meta": {
                 "io.modelcontextprotocol/protocolVersion": "2026-07-28",
                 "io.modelcontextprotocol/clientInfo": {"name":"test", "version":"1"},
                 "io.modelcontextprotocol/clientCapabilities": {}
@@ -519,7 +469,7 @@ fn modern_stdio_extract_validation_is_a_tool_error() {
 }
 
 #[test]
-fn modern_stdio_extract_task_validation_completes_with_tool_error() {
+fn modern_stdio_remember_validation_precedes_task_admission() {
     let mut server = StdioServer::start();
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -529,21 +479,10 @@ fn modern_stdio_extract_task_validation_completes_with_tool_error() {
     let started = server.request(
         1,
         "tools/call",
-        json!({"name":"extract", "arguments":{}, "_meta":meta}),
+        json!({"name":"remember", "arguments":{}, "_meta":meta}),
     );
-    let task_id = started["result"]["taskId"].as_str().expect("task id");
-    let deadline = std::time::Instant::now() + Duration::from_secs(10);
-    loop {
-        let response = server.request(2, "tasks/get", json!({"taskId":task_id, "_meta":meta}));
-        match response["result"]["status"].as_str() {
-            Some("completed") => {
-                assert_eq!(response["result"]["result"]["isError"], true, "{response}");
-                break;
-            }
-            Some("working") if std::time::Instant::now() < deadline => std::thread::yield_now(),
-            _ => panic!("unexpected task state: {response}"),
-        }
-    }
+    assert_eq!(started["result"]["isError"], true, "{started}");
+    assert!(started["result"].get("taskId").is_none());
     server.close();
 }
 
@@ -559,8 +498,8 @@ fn modern_stdio_tool_validation_error_is_a_tool_result() {
         1,
         "tools/call",
         json!({
-            "name": "explain",
-            "arguments": {"context_items": "not JSON"},
+            "name": "recall",
+            "arguments": {"query": ""},
             "_meta": meta
         }),
     );
@@ -629,7 +568,7 @@ fn modern_stdio_discovers_and_reads_skills_without_a_handshake() {
     );
     assert_eq!(discovery["result"]["cacheScope"], "private");
     let list = server.request(2, "skills/list", json!({"_meta": meta}));
-    assert_eq!(list["result"]["skills"].as_array().map(Vec::len), Some(5));
+    assert_eq!(list["result"]["skills"].as_array().map(Vec::len), Some(3));
     let read = server.request(
         3,
         "resources/read",
@@ -660,8 +599,9 @@ fn modern_stdio_tool_list_rejects_unissued_empty_cursor() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
@@ -696,8 +636,9 @@ fn modern_stdio_accepts_and_cancels_an_empty_subscription() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_correlates_concurrent_subscription_acknowledgements() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {}
@@ -738,8 +679,9 @@ fn modern_stdio_correlates_concurrent_subscription_acknowledgements() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_eof_closes_an_active_subscription() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let listen = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
         "_meta": {
             "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -764,8 +706,9 @@ fn modern_stdio_eof_closes_an_active_subscription() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_does_not_acknowledge_unavailable_resource_notifications() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let request = json!({"jsonrpc":"2.0", "id":7, "method":"subscriptions/listen", "params":{
         "_meta":{
             "io.modelcontextprotocol/protocolVersion":"2026-07-28",
@@ -793,8 +736,9 @@ fn modern_stdio_does_not_acknowledge_unavailable_resource_notifications() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_does_not_acknowledge_unsupported_task_notifications() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
@@ -970,7 +914,7 @@ fn stdio_serves_skill_metadata_and_referenced_resources() {
     let skills = listing["result"]["skills"]
         .as_array()
         .expect("skill catalog");
-    assert_eq!(skills.len(), 5);
+    assert_eq!(skills.len(), 3);
     let skill = skills
         .iter()
         .find(|item| item["frontmatter"]["name"] == "memory-recall")
@@ -1005,7 +949,7 @@ fn stdio_serves_skill_metadata_and_referenced_resources() {
 }
 
 #[test]
-fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
+fn stdio_remember_preserves_path_and_url_without_reading_or_fetching_them() {
     let mut server = StdioServer::start();
     server.initialize();
 
@@ -1023,218 +967,40 @@ fn stdio_ingest_preserves_path_and_url_without_reading_or_fetching_them() {
         listener.local_addr().expect("URL canary address")
     );
 
-    server.ingest_and_extract(
+    let saved = server.call_tool(
         2,
-        &literal_path,
-        "stdio-source-id-path-canary",
-        "stdio-source-group-path-canary",
-        "stdio-policy-tag-path-canary",
+        "remember",
+        json!({"items":[
+            {"content":literal_path}, {"content":literal_url}
+        ]}),
     );
-    server.ingest_and_extract(
+    let results = &saved["result"]["structuredContent"]["results"];
+    let reply = server.call_tool(
+        3,
+        "recall",
+        json!({"ids":[results[0]["id"],results[1]["id"]]}),
+    );
+    let items = &reply["result"]["structuredContent"]["items"];
+    assert_eq!(items[0]["content"], literal_path, "{reply}");
+    assert_eq!(items[1]["content"], literal_url, "{reply}");
+    assert!(!reply.to_string().contains(private_contents));
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    let withdrawn = server.call_tool(
         4,
-        &literal_url,
-        "stdio-source-id-url-canary",
-        "stdio-source-group-url-canary",
-        "stdio-policy-tag-url-canary",
+        "retract",
+        json!({"ids":[results[0]["id"]],"reason":"private-reason-canary"}),
     );
-
-    std::assert_matches!(
-        listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock,
-        "literal URL ingestion must not connect to its loopback target"
+    assert_eq!(
+        withdrawn["result"]["structuredContent"]["results"][0]["status"],
+        "retracted"
     );
-
-    let path_recall = server.call_tool(
-        6,
-        "assemble_context",
-        json!({
-            "query": format!("Which exact source path should I remember? {literal_path}"),
-            "fact_types": [],
-            "valid_at": "2026-11-22T12:00:00Z",
-            "known_at": "2099-01-01T00:00:00Z",
-            "budget": 5,
-            "compact": true
-        }),
-    );
-    assert!(
-        path_recall
-            .pointer("/result/structuredContent/result")
-            .and_then(Value::as_array)
-            .is_some_and(|items| items.iter().any(|item| item["content"]
-                .as_str()
-                .is_some_and(|content| content.contains(&literal_path)))),
-        "stdio recall should retain the exact path: {path_recall}"
-    );
-    assert!(!path_recall.to_string().contains(private_contents));
-
-    let url_recall = server.call_tool(
-        7,
-        "assemble_context",
-        json!({
-            "query": format!("Which exact URL should I remember as a reference? {literal_url}"),
-            "fact_types": [],
-            "valid_at": "2026-11-22T12:00:00Z",
-            "known_at": "2099-01-01T00:00:00Z",
-            "budget": 5,
-            "compact": true
-        }),
-    );
-    assert!(
-        url_recall
-            .pointer("/result/structuredContent/result")
-            .and_then(Value::as_array)
-            .is_some_and(|items| items.iter().any(|item| item["content"]
-                .as_str()
-                .is_some_and(|content| content.contains(&literal_url)))),
-        "stdio recall should retain the exact URL: {url_recall}"
-    );
-    std::assert_matches!(
-        listener.accept(), Err(error) if error.kind() == std::io::ErrorKind::WouldBlock,
-        "recall must not fetch the literal URL"
-    );
-
-    let secret = "stdio-source-authority-credential-canary";
-    let refused = server.call_tool(
-        8,
-        "ingest",
-        json!({
-            "source_type": "agent_note",
-            "source_id": "stdio-credential-refusal",
-            "content": format!("API_KEY={secret}"),
-            "t_ref": "2020-01-01T12:03:00Z",
-            "policy_tags": []
-        }),
-    );
-    assert!(
-        refused.get("error").is_some() || refused["result"]["isError"] == true,
-        "stdio should refuse high-confidence credential material: {refused}"
-    );
-    assert!(!refused.to_string().contains(secret));
-
-    let inline_secret = "stdio-inline-extract-credential-canary";
-    let inline_refused = server.call_tool(
-        9,
-        "extract",
-        json!({
-            "content": format!("API_KEY={inline_secret}"),
-            "source_type": "agent_note",
-            "source_id": "stdio-inline-extract-source-id-canary",
-            "t_ref": "2020-01-01T12:04:00Z"
-        }),
-    );
-    assert!(
-        inline_refused.get("error").is_some() || inline_refused["result"]["isError"] == true,
-        "inline extract must refuse credential-bearing content: {inline_refused}"
-    );
-    assert!(!inline_refused.to_string().contains(inline_secret));
-
-    let episode_id_canary = "episode:stdio-extract-episode-id-canary";
-    let missing_episode = server.call_tool(10, "extract", json!({"episode_id": episode_id_canary}));
-    assert!(
-        missing_episode.get("error").is_some() || missing_episode["result"]["isError"] == true,
-        "unknown episode should be reported as an error: {missing_episode}"
-    );
-
-    let entity_name_canary = "stdio-resolve-name-canary";
-    let _resolved = server.call_tool(
-        11,
-        "resolve",
-        json!({
-            "entity_type": "person",
-            "canonical_name": entity_name_canary,
-            "aliases": ["stdio-resolve-alias-canary"]
-        }),
-    );
-
-    let fact_id_canary = "fact:stdio-invalidate-fact-id-canary";
-    let missing_fact = server.call_tool(
-        12,
-        "invalidate",
-        json!({
-            "fact_id": fact_id_canary,
-            "reason": "stdio-invalidate-reason-canary",
-            "t_invalid": "2020-01-01T12:05:00Z"
-        }),
-    );
-    assert!(
-        missing_fact.get("error").is_some() || missing_fact["result"]["isError"] == true,
-        "unknown fact should be reported as an error: {missing_fact}"
-    );
-
-    let malformed_episode_id = "stdio-malformed-episode-id-canary";
-    let malformed_episode =
-        server.call_tool(13, "extract", json!({"episode_id": malformed_episode_id}));
-    assert!(
-        malformed_episode.get("error").is_some() || malformed_episode["result"]["isError"] == true,
-        "malformed episode ID should be reported as an error: {malformed_episode}"
-    );
-    assert!(
-        malformed_episode
-            .to_string()
-            .contains("missing its table prefix"),
-        "the caller should retain the actionable validation detail: {malformed_episode}"
-    );
-    assert!(
-        !malformed_episode.to_string().contains(malformed_episode_id),
-        "the validation response must not echo the malformed caller ID: {malformed_episode}"
-    );
-
-    let ordinary_query_canary = "stdio-ordinary-query-content-canary";
-    let ordinary_context = server.call_tool(
-        14,
-        "assemble_context",
-        json!({
-            "query": ordinary_query_canary,
-            "fact_types": [],
-            "budget": 5,
-            "compact": true
-        }),
-    );
-    assert!(
-        ordinary_context.get("error").is_none(),
-        "ordinary current recall should succeed: {ordinary_context}"
-    );
-
     let logs = server.close();
     assert!(!logs.contains(&literal_path));
-    assert!(!logs.contains(private_contents));
     assert!(!logs.contains(&literal_url));
-    assert!(!logs.contains(secret));
-    assert!(!logs.contains(inline_secret));
-    assert!(!logs.contains("stdio-inline-extract-source-id-canary"));
-    assert!(
-        !logs.contains(episode_id_canary),
-        "caller episode ID appeared in logs: {}",
-        logs.lines()
-            .filter(|line| line.contains(episode_id_canary))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-    assert!(!logs.contains(entity_name_canary));
-    assert!(!logs.contains("stdio-resolve-alias-canary"));
-    assert!(!logs.contains(fact_id_canary));
-    assert!(
-        !logs.contains(malformed_episode_id),
-        "malformed caller ID appeared in transport logs: {}",
-        logs.lines()
-            .filter(|line| line.contains(malformed_episode_id))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
-    assert!(!logs.contains("stdio-invalidate-reason-canary"));
-    assert!(!logs.contains("stdio-source-id-path-canary"));
-    assert!(!logs.contains("stdio-source-id-url-canary"));
-    assert!(!logs.contains("stdio-source-group-path-canary"));
-    assert!(!logs.contains("stdio-source-group-url-canary"));
-    assert!(!logs.contains("stdio-policy-tag-path-canary"));
-    assert!(!logs.contains("stdio-policy-tag-url-canary"));
-    assert!(
-        !logs.contains(ordinary_query_canary),
-        "ordinary query appeared in retrieval logs: {}",
-        logs.lines()
-            .filter(|line| line.contains(ordinary_query_canary))
-            .collect::<Vec<_>>()
-            .join("\n")
-    );
+    assert!(!logs.contains("private-reason-canary"));
 }
 
 #[test]
@@ -1249,8 +1015,8 @@ fn stdio_grants_read_only_filters_discovery_and_refuses_direct_mutation() {
         .map(|t| t["name"].as_str().unwrap())
         .collect::<Vec<_>>();
     names.sort();
-    assert_eq!(names, ["assemble_context", "explain"]);
-    let denied = server.call_tool(3, "ingest", json!({"content":"blocked"}));
+    assert_eq!(names, ["recall"]);
+    let denied = server.call_tool(3, "remember", json!({"items":[{"content":"blocked"}]}));
     assert!(denied.get("error").is_some(), "{denied}");
     server.close();
 }
@@ -1259,7 +1025,7 @@ fn stdio_grants_read_only_filters_discovery_and_refuses_direct_mutation() {
 fn stdio_grants_read_only_cannot_submit_task_outside_router() {
     let mut server = StdioServer::with_grants(Some("memory:read"));
     let denied=server.request(1,"tools/call",json!({
-        "name":"extract","arguments":{"content":"blocked"},"_meta":{
+        "name":"remember","arguments":{"items":[{"content":"blocked"}]},"_meta":{
             "io.modelcontextprotocol/protocolVersion":"2026-07-28",
             "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
             "io.modelcontextprotocol/clientCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}
@@ -1274,7 +1040,6 @@ mod grant_cases;
 macro_rules! stdio_case {
     ($name:ident,$grants:expr,$expected:expr) => {
         #[test]
-        #[ignore = "candidate build"]
         fn $name() {
             check_stdio_grants($grants, $expected);
         }
@@ -1283,7 +1048,6 @@ macro_rules! stdio_case {
 grant_cases::grant_cases!(stdio_case);
 
 fn check_stdio_grants(grants: &[&str], expected: &[&str]) {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let mut server = StdioServer::with_grants(Some(&grants.join(",")));
     server.initialize();
     let list = server.request(2, "tools/list", json!({}));
@@ -1349,7 +1113,6 @@ fn read_marker(server: &mut StdioServer, id: &str) -> Value {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn candidate_local_store_shared_path_distinct_namespaces() {
     // Reopen sequentially. The embedded engine has one file owner at a time.
     let store = tempfile::tempdir().unwrap();
@@ -1370,7 +1133,6 @@ fn candidate_local_store_shared_path_distinct_namespaces() {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn candidate_local_store_same_namespace_distinct_paths() {
     let first = tempfile::tempdir().unwrap();
     let second = tempfile::tempdir().unwrap();
@@ -1385,7 +1147,6 @@ fn candidate_local_store_same_namespace_distinct_paths() {
 
 #[test]
 #[cfg(feature = "mcp-apps")]
-#[ignore = "candidate build"]
 fn operator_stdio_is_separate_from_agent_routes() {
     let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     server.initialize();
@@ -1412,7 +1173,6 @@ fn operator_stdio_is_separate_from_agent_routes() {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn candidate_read_only_guidance_hides_mutations() {
     let mut server = StdioServer::with_grants(Some("memory:read"));
     let meta = json!({

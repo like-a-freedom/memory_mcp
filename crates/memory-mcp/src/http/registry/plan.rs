@@ -9,7 +9,6 @@
 #[cfg(feature = "streamable-http")]
 use crate::http::leases::scheduler::{MaintenanceJob, MaintenanceSchedule, SchedulerJob};
 #[cfg(feature = "streamable-http")]
-#[cfg(feature = "streamable-http")]
 use std::sync::Arc;
 
 use crate::operations::quota::{QuotaPlan, UsageCounter, usage_drift_report};
@@ -41,10 +40,18 @@ async fn reconcile_all(
         let Some(lease) = registry.acquire_maintenance_client(&tenant).await? else {
             return Ok(());
         };
+        // Observe the admission window before the tenant scan. A recent
+        // reservation may still be in flight, with no episode visible yet.
+        let current = usage.load_usage(&tenant.id).await?;
+        if current.ingest_current_minute > 0
+            && chrono::Utc::now() - current.window_start < chrono::Duration::minutes(2)
+        {
+            continue;
+        }
         let db = lease.client();
         let aggregate = db
             .query(
-                "SELECT count() AS episode_count, math::sum(string::len(content)) AS ingested_bytes FROM episode GROUP ALL",
+                "SELECT count() AS episode_count, math::sum(bytes::len(type::bytes(content))) AS ingested_bytes FROM episode GROUP ALL",
                 None,
                 &tenant.namespace_binding.namespace,
             )
@@ -61,7 +68,6 @@ async fn reconcile_all(
             .and_then(|value| value.get("ingested_bytes"))
             .and_then(serde_json::Value::as_u64)
             .unwrap_or(0);
-        let current = usage.load_usage(&tenant.id).await?;
         let registry_plan = usage.load_plan(tenant.plan_version).await?;
         let plan = QuotaPlan::from(&registry_plan);
         let report = usage_drift_report(

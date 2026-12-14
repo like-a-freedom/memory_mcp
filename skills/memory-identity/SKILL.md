@@ -1,8 +1,18 @@
 ---
 name: memory-identity
-description: Resolve a name and evidence-backed aliases to a canonical Memory MCP entity.
+description: Record an attributed alias or manually resolve a verified entity on an operator connection.
 ---
 
-# Resolve identity
+When the source establishes an alias, pass it with the original observation to `remember`.
 
-Use `resolve` when evidence supports treating names as the same person, organization, or other entity. Provide the entity type, canonical name, and supported aliases. Do not merge people based only on similar names. Inspect the returned entity ID and creation status; use `assemble_context` for retrieval.
+```json
+{"items":[{"content":"Observer 47 is Mara Hale.","identity":{"name":"Mara Hale","aliases":["Observer 47"]}}]}
+```
+
+Do not infer identity from spelling alone. For deliberate canonicalization an authorized operator can call `resolve` on the separate operator connection.
+
+```json
+{"canonical_name":"Atlas","entity_type":"project","aliases":["Atlas DB"]}
+```
+
+Use the returned entity ID for inspection. It is not a public claim or source ID.

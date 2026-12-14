@@ -178,36 +178,16 @@ fn stdio_mcp_stdout_stays_json_rpc_while_stderr_carries_progress() {
     );
     request(2, "notifications/initialized", serde_json::json!({}));
 
-    let ingest = request(
+    let saved = request(
         3,
         "tools/call",
         serde_json::json!({
-            "name": "ingest",
-            "arguments": {
-                "source_type": "test",
-                "source_id": "progress-channels-1",
-                "content": "Alice Smith from OpenAI presented Project Atlas in Moscow.",
-                "t_ref": "2026-02-05T00:00:00Z",
-                "scope": "org"
-            }
+            "name":"remember","arguments":{"items":[{"content":"Alice Smith from OpenAI presented Project Atlas in Moscow."}]}
         }),
     );
-    let episode_id = ingest["result"]["structuredContent"]["result"]
-        .as_str()
-        .expect("ingest returns an episode id")
-        .to_string();
-
-    let extracted = request(
-        4,
-        "tools/call",
-        serde_json::json!({
-            "name": "extract",
-            "arguments": {"episode_id": episode_id}
-        }),
-    );
-    assert!(
-        extracted.get("error").is_none(),
-        "extract must succeed: {extracted}"
+    assert_eq!(
+        saved["result"]["structuredContent"]["results"][0]["status"], "stored",
+        "{saved}"
     );
 
     // Every stdout line was already validated as JSON-RPC by the request loop;

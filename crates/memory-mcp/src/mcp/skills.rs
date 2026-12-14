@@ -10,40 +10,6 @@ struct Entry {
     body: &'static str,
     reference: Option<&'static str>,
 }
-const ENTRIES: &[Entry] = &[
-    Entry {
-        name: "memory-capture",
-        description: "Store verified source material and extract durable facts using Memory MCP.",
-        body: include_str!("../../../../skills/memory-capture/SKILL.md"),
-        reference: None,
-    },
-    Entry {
-        name: "memory-recall",
-        description: "Retrieve relevant memory and inspect source evidence with Memory MCP.",
-        body: include_str!("../../../../skills/memory-recall/SKILL.md"),
-        reference: Some(include_str!(
-            "../../../../skills/memory-recall/references/temporal.md"
-        )),
-    },
-    Entry {
-        name: "memory-identity",
-        description: "Resolve a name and evidence-backed aliases to a canonical Memory MCP entity.",
-        body: include_str!("../../../../skills/memory-identity/SKILL.md"),
-        reference: None,
-    },
-    Entry {
-        name: "memory-maintenance",
-        description: "Invalidate outdated or superseded Memory MCP facts while preserving history.",
-        body: include_str!("../../../../skills/memory-maintenance/SKILL.md"),
-        reference: None,
-    },
-    Entry {
-        name: "memory-apps",
-        description: "Open and operate Memory MCP app sessions when an interactive workflow is needed.",
-        body: include_str!("../../../../skills/memory-apps/SKILL.md"),
-        reference: None,
-    },
-];
 fn files(entry: &Entry) -> Vec<(String, &'static str)> {
     let mut files = vec![(format!("skill://{}/SKILL.md", entry.name), entry.body)];
     if let Some(reference) = entry.reference {
@@ -67,13 +33,13 @@ fn skill(entry: &Entry) -> Skill {
         ),
     )
 }
-const CANDIDATE: &[(&str, Entry)] = &[
+const ENTRIES: &[(&str, Entry)] = &[
     (
         "remember",
         Entry {
             name: "memory-capture",
             description: "Save literal source material and check individual receipts.",
-            body: include_str!("../../../../skills/candidate/memory-capture/SKILL.md"),
+            body: include_str!("../../../../skills/memory-capture/SKILL.md"),
             reference: None,
         },
     ),
@@ -82,9 +48,9 @@ const CANDIDATE: &[(&str, Entry)] = &[
         Entry {
             name: "memory-recall",
             description: "Retrieve attributable evidence and check coverage.",
-            body: include_str!("../../../../skills/candidate/memory-recall/SKILL.md"),
+            body: include_str!("../../../../skills/memory-recall/SKILL.md"),
             reference: Some(include_str!(
-                "../../../../skills/candidate/memory-recall/references/temporal.md"
+                "../../../../skills/memory-recall/references/temporal.md"
             )),
         },
     ),
@@ -93,7 +59,7 @@ const CANDIDATE: &[(&str, Entry)] = &[
         Entry {
             name: "memory-maintenance",
             description: "Withdraw a specific source or claim while preserving history.",
-            body: include_str!("../../../../skills/candidate/memory-maintenance/SKILL.md"),
+            body: include_str!("../../../../skills/memory-maintenance/SKILL.md"),
             reference: None,
         },
     ),
@@ -102,12 +68,9 @@ const CANDIDATE: &[(&str, Entry)] = &[
 pub(super) struct Catalog(Vec<&'static Entry>);
 
 impl Catalog {
-    pub(super) fn control() -> Self {
-        Self(ENTRIES.iter().collect())
-    }
-    pub(super) fn candidate(permitted: impl Fn(&str) -> bool) -> Self {
+    pub(super) fn for_grants(permitted: impl Fn(&str) -> bool) -> Self {
         Self(
-            CANDIDATE
+            ENTRIES
                 .iter()
                 .filter_map(|(tool, entry)| permitted(tool).then_some(entry))
                 .collect(),
@@ -152,7 +115,7 @@ mod tests {
     use super::*;
     #[test]
     fn skill_resource_exposes_frontmatter_metadata() {
-        let resource = Catalog::control()
+        let resource = Catalog::for_grants(|_| true)
             .resources()
             .into_iter()
             .find(|resource| resource.uri == "skill://memory-recall/SKILL.md")
@@ -160,15 +123,12 @@ mod tests {
         assert_eq!(resource.name, "memory-recall");
         assert_eq!(
             resource.description.as_deref(),
-            Some("Retrieve relevant memory and inspect source evidence with Memory MCP.")
+            Some("Retrieve attributable evidence and check coverage.")
         );
     }
     #[test]
     fn skill_manifests_match_served_files_and_frontmatter() {
-        for entry in ENTRIES
-            .iter()
-            .chain(CANDIDATE.iter().map(|(_, entry)| entry))
-        {
+        for (_, entry) in ENTRIES {
             let skill = skill(entry);
             skill.validate().expect("valid manifest");
             assert!(entry.body.starts_with(&format!(
@@ -188,10 +148,14 @@ mod tests {
             }
         }
         assert!(
-            Catalog::control()
+            Catalog::for_grants(|_| true)
                 .read("skill://memory-recall/../SKILL.md")
                 .is_none()
         );
-        assert!(Catalog::control().get("skill://unknown/SKILL.md").is_err());
+        assert!(
+            Catalog::for_grants(|_| true)
+                .get("skill://unknown/SKILL.md")
+                .is_err()
+        );
     }
 }

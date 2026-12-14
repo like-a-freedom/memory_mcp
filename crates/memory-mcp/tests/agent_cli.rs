@@ -69,7 +69,6 @@ fn capture(store: &TempDir, mut command: Command, success: bool) -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn remember_stdin_reports_partial_failure_and_preserves_receipt() {
     let store = tempfile::tempdir().unwrap();
     let saved = invoke(
@@ -96,7 +95,6 @@ fn remember_stdin_reports_partial_failure_and_preserves_receipt() {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn recall_continues_across_processes_only_in_the_original_store() {
     let store = tempfile::tempdir().unwrap();
     let content = "private-marker Atlas production database ".repeat(120);
@@ -128,7 +126,6 @@ fn recall_continues_across_processes_only_in_the_original_store() {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn recall_continues_across_processes_with_pinned_snapshot() {
     let store = tempfile::tempdir().unwrap();
     let save = |text: &str| {
@@ -160,7 +157,6 @@ fn recall_continues_across_processes_with_pinned_snapshot() {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn imported_file_is_recallable_once_after_retry() {
     let store = tempfile::tempdir().unwrap();
     let content = "Zephyr calibration private-marker";
@@ -198,7 +194,6 @@ fn imported_file_is_recallable_once_after_retry() {
 
 #[cfg(unix)]
 #[test]
-#[ignore = "candidate build"]
 fn precompact_hook_imports_a_recallable_literal() {
     let store = tempfile::tempdir().unwrap();
     // A precompact event occurs during an existing session. Keep first-run
@@ -232,7 +227,6 @@ fn precompact_hook_imports_a_recallable_literal() {
 }
 
 #[test]
-#[ignore = "candidate build"]
 fn remember_offline_does_not_resolve_an_extraction_backend() {
     let store = tempfile::tempdir().unwrap();
     let request = store.path().join("offline.json");
@@ -601,7 +595,7 @@ async fn unfinished_conversion_blocks_ordinary_writers() {
 }
 
 #[test]
-#[ignore = "candidate build and operator process"]
+#[ignore = "operator process"]
 fn converted_primary_keeps_retry_identity_and_retires_old_cursors() {
     let store = tempfile::tempdir().unwrap();
     let request = json!({"items":[{"content":"private-marker Atlas production database ".repeat(120)}],"idempotency_key":"maintenance-retry"});
@@ -623,7 +617,7 @@ fn converted_primary_keeps_retry_identity_and_retires_old_cursors() {
 }
 
 #[test]
-#[ignore = "candidate build and operator process"]
+#[ignore = "operator process"]
 fn primary_forward_recovery_preserves_post_open_acknowledgement() {
     let store = tempfile::tempdir().unwrap();
     let path = |name: &str| store.path().join(name);
@@ -698,14 +692,12 @@ fn interrupted_disk_copy_preserves_source_and_refuses_resume() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_missing_withdrawal_revision() {
     verify_damaged_withdrawal("DELETE knowledge_revision WHERE operation_kind='source_withdrawn'")
         .await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_resurrected_source() {
     verify_damaged_withdrawal("UPDATE agent_source_identity SET withdrawal_revision=NONE, withdrawal_reason=NONE, withdrawal_attempt=NONE, withdrawn_at=NONE").await;
 }
@@ -822,31 +814,26 @@ async fn reject_broken_link(sql: &str) {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_claim_whose_fact_points_elsewhere() {
     reject_broken_link("UPDATE fact SET source_episode='episode:unrelated'").await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_orphaned_source_dependency() {
     reject_broken_link("CREATE agent_source_dependency SET source_id=(SELECT VALUE public_id FROM agent_source_identity LIMIT 1)[0], target_source_id='src_missing'").await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_orphaned_receipt() {
     reject_broken_link("UPDATE agent_request_item SET source_id='src_missing'").await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_orphaned_enrichment() {
     reject_broken_link("UPDATE event_projection_job SET episode_id='episode:missing'").await;
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_rejects_retargeted_claim_withdrawal() {
     use memory_mcp::storage::DbClient;
     let (store, ids) = projected_store().await;
@@ -887,7 +874,6 @@ async fn rehearse_rejects_retargeted_claim_withdrawal() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_extends_existing_identities_without_changing_original_receipts() {
     use memory_mcp::storage::DbClient;
     let (store, args, original) = mixed_mappings().await;
@@ -938,7 +924,6 @@ async fn mixed_mappings() -> (TempDir, Option<Value>, Value) {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn rehearse_extends_only_when_original_mappings_stay_intact() {
     use memory_mcp::storage::DbClient;
     let (store, _, _) = mixed_mappings().await;
@@ -976,7 +961,6 @@ fn upgrade_prepare_primary_keeps_a_cold_backup_and_checks_current_recall() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn upgrade_samples_visible_history_after_a_full_page_of_withdrawals() {
     use memory_mcp::storage::DbClient;
     let store = tempfile::tempdir().unwrap();

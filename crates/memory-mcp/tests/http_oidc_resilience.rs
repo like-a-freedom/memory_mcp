@@ -144,7 +144,7 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
             &s.base_url,
             &access,
             "tools/call",
-            serde_json::json!({"name":"extract","arguments":{}}),
+            serde_json::json!({"name":"remember","arguments":{}}),
         )
     };
     let limited = tokio::time::timeout(Duration::from_secs(45), async {
@@ -152,7 +152,10 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
             let response = call().await;
             assert_eq!(response["http_status"], 200, "{response}");
             assert_eq!(response["payload"]["result"]["isError"], true, "{response}");
-            assert!(response.to_string().contains("episode_id"), "{response}");
+            assert!(
+                response.to_string().contains("invalid_arguments"),
+                "{response}"
+            );
         }
         call().await
     })
@@ -165,12 +168,12 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
         &s.base_url,
         "mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_conformancesuite0123456789abcdef",
         "tools/call",
-        serde_json::json!({"name":"extract","arguments":{}}),
+        serde_json::json!({"name":"remember","arguments":{}}),
     )
     .await;
     assert_eq!(other["http_status"], 200, "{other}");
     assert_eq!(other["payload"]["result"]["isError"], true, "{other}");
-    assert!(other.to_string().contains("episode_id"), "{other}");
+    assert!(other.to_string().contains("invalid_arguments"), "{other}");
 }
 #[tokio::test]
 async fn unknown_key_with_failed_refresh_returns_503() {
@@ -486,9 +489,7 @@ async fn blocked_jwks_shutdown_reaps_child() {
 mod grant_cases;
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_signed_grants_on_one_tenant_runtime() {
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let (provider, server, _) = ready_identity().await;
     macro_rules! signed_case {
         ($name:ident,$grants:expr,$expected:expr $(,)?) => {

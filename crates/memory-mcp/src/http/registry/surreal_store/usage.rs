@@ -91,6 +91,7 @@ impl UsageStore for SurrealRegistryStore {
         &self,
         tenant_id: &str,
         source_bytes: u64,
+        episodes: u64,
         plan: &crate::operations::quota::QuotaPlan,
         now: DateTime<Utc>,
     ) -> Result<crate::operations::quota::QuotaDecision, MemoryError> {
@@ -116,13 +117,14 @@ impl UsageStore for SurrealRegistryStore {
             let reserve = self
                 .handle()
                 .query_json(
-                    "UPDATE type::record($table, $tenant_id) SET ingest_window_start = IF ingest_window_start <= type::datetime($cutoff) THEN type::datetime($now) ELSE ingest_window_start END, ingest_current_minute = IF ingest_window_start <= type::datetime($cutoff) THEN 1 ELSE ingest_current_minute + 1 END, ingested_bytes = ingested_bytes + $bytes, episode_count = episode_count + 1, updated_at = time::now() WHERE tenant_id = $tenant_id AND ingested_bytes + $bytes <= $max_bytes AND episode_count < $max_episodes AND (ingest_current_minute < $per_minute OR ingest_window_start <= type::datetime($cutoff)) RETURN AFTER",
+                    "UPDATE type::record($table, $tenant_id) SET ingest_window_start = IF ingest_window_start <= type::datetime($cutoff) THEN type::datetime($now) ELSE ingest_window_start END, ingest_current_minute = IF ingest_window_start <= type::datetime($cutoff) THEN 1 ELSE ingest_current_minute + 1 END, ingested_bytes = ingested_bytes + $bytes, episode_count = episode_count + $episodes, updated_at = time::now() WHERE tenant_id = $tenant_id AND ingested_bytes + $bytes <= $max_bytes AND episode_count + $episodes <= $max_episodes AND $per_minute > 0 AND (ingest_current_minute < $per_minute OR ingest_window_start <= type::datetime($cutoff)) RETURN AFTER",
                     Some(json!({
                         "table": "usage",
                         "tenant_id": tenant_id,
                         "now": now.to_rfc3339(),
                         "cutoff": (now - chrono::Duration::seconds(60)).to_rfc3339(),
                         "bytes": source_bytes,
+                        "episodes": episodes,
                         "max_bytes": plan.max_ingested_bytes,
                         "max_episodes": plan.max_episode_count,
                         "per_minute": plan.ingest_per_minute,
@@ -145,8 +147,13 @@ impl UsageStore for SurrealRegistryStore {
             }
             let current = self.load_usage(tenant_id).await?;
             let mut probe = current;
-            let decision =
-                crate::operations::quota::enforce_ingest(plan, &mut probe, source_bytes, now);
+            let decision = crate::operations::quota::enforce_ingest(
+                plan,
+                &mut probe,
+                source_bytes,
+                episodes,
+                now,
+            );
             if decision.is_deny() {
                 return Ok(decision);
             }
@@ -163,7 +170,7 @@ impl UsageStore for SurrealRegistryStore {
     ) -> Result<(), MemoryError> {
         self.handle()
             .query_json(
-                "UPSERT type::record($table, $tenant_id) SET tenant_id = $tenant_id, ingest_window_start = type::datetime($window), ingest_current_minute = $count, ingested_bytes = $bytes, episode_count = $episodes, open_app_sessions = IF open_app_sessions IS NONE THEN 0 ELSE open_app_sessions END, active_api_keys = IF active_api_keys IS NONE THEN 0 ELSE active_api_keys END, updated_at = time::now()",
+                "UPSERT type::record($table, $tenant_id) SET tenant_id = $tenant_id, ingest_window_start = type::datetime($window), ingest_current_minute = $count, ingested_bytes = $bytes, episode_count = $episodes, open_app_sessions = IF open_app_sessions IS NONE THEN 0 ELSE open_app_sessions END, active_api_keys = IF active_api_keys IS NONE THEN 0 ELSE active_api_keys END, updated_at = time::now() WHERE (ingest_window_start IS NONE OR ingest_window_start = type::datetime($window)) AND (ingest_current_minute IS NONE OR ingest_current_minute = $count)",
                 Some(json!({"table": "usage", "tenant_id": tenant_id, "window": expected.window_start.to_rfc3339(), "count": expected.ingest_current_minute, "bytes": expected.ingested_bytes, "episodes": expected.episode_count})),
             )
             .await

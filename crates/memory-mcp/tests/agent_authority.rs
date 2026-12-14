@@ -278,7 +278,6 @@ async fn http_task_second_key_on_same_account_cannot_read_or_cancel() {
 
 async fn check_key(grants: &[&str], expected: &[&str]) {
     use serde_json::json;
-    assert_eq!(option_env!("MEMORY_MCP_AGENT_CATALOG"), Some("candidate"));
     let (router, key) = agent_http::candidate_key(grants).await;
     let init = agent_http::legacy(&router, &key, "initialize", json!({
         "protocolVersion":"2025-11-25", "capabilities":{}, "clientInfo":{"name":"authority","version":"1"}
@@ -323,7 +322,6 @@ async fn check_key(grants: &[&str], expected: &[&str]) {
 macro_rules! key_case {
     ($name:ident,$grants:expr,$expected:expr) => {
         #[tokio::test]
-        #[ignore = "candidate build"]
         async fn $name() {
             check_key($grants, $expected).await;
         }
@@ -334,7 +332,6 @@ mod grant_cases;
 grant_cases::grant_cases!(key_case);
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_task_owner_after_revocation() {
     use memory_mcp::http::{router::build_router, tasks::scheduler::scheduler_job_with_options};
     use serde_json::json;
@@ -464,7 +461,6 @@ async fn seed_collision(
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_namespace_collision_survives_eviction() {
     use serde_json::json;
     let (state, router) = tenants().await;
@@ -486,7 +482,6 @@ async fn candidate_namespace_collision_survives_eviction() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
     use serde_json::json;
     let (_state, router) = tenants().await;
@@ -512,7 +507,6 @@ async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_namespace_projection_only_advances_its_own_job() {
     use serde_json::json;
     let (state, router) = tenants().await;
@@ -537,7 +531,6 @@ async fn candidate_namespace_projection_only_advances_its_own_job() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_task_downgrade_hides_prior_reference_receipt() {
     use memory_mcp::http::{
         registry::RegistryHandle, test_bootstrap::apply_bootstrap_entries,
@@ -623,7 +616,6 @@ async fn candidate_task_downgrade_hides_prior_reference_receipt() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_writer_denied_indirect_withdrawal() {
     use serde_json::json;
     let (router, key) = agent_http::candidate_key(&["memory:write"]).await;
@@ -659,7 +651,6 @@ async fn candidate_writer_denied_indirect_withdrawal() {
 
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn operator_catalog_requires_explicit_key_for_manual_resolution() {
     use serde_json::json;
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
@@ -713,7 +704,6 @@ async fn operator_catalog_requires_explicit_key_for_manual_resolution() {
 
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn operator_session_is_private_to_its_opening_key() {
     use serde_json::json;
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
@@ -771,7 +761,6 @@ async fn operator_session_is_private_to_its_opening_key() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_write_only_discovery_omits_read_capabilities() {
     let (router, key) = agent_http::candidate_key(&["memory:write"]).await;
     let discovery =
@@ -788,7 +777,6 @@ async fn candidate_write_only_discovery_omits_read_capabilities() {
 }
 
 #[tokio::test]
-#[ignore = "candidate build"]
 async fn candidate_http_remember_reaches_tenant_enrichment_without_manual_leasing() {
     use memory_mcp::http::tasks::scheduler::scheduler_job_with_options;
     use serde_json::json;

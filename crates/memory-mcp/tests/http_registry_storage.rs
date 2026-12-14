@@ -235,13 +235,41 @@ async fn real_registry_store_admits_ingest_on_mem_engine() {
     let decision = comp
         .registry
         .usage()
-        .reserve_ingest_usage("ten_diag", 1024, &plan_contract, now)
+        .reserve_ingest_usage("ten_diag", 1024, 1, &plan_contract, now)
         .await
         .expect("reserve_ingest_usage must succeed");
     std::assert_matches!(
         decision,
         memory_mcp::operations::quota::QuotaDecision::Allow,
         "fresh usage row must admit ingest within quota, got {decision:?}"
+    );
+}
+
+#[tokio::test]
+async fn stale_reconciliation_cannot_erase_a_new_reservation() {
+    let mut config = HttpConfig::default_for_test();
+    config.control_db.url = "mem://".into();
+    config.tenant_db.url = "mem://".into();
+    let comp = HttpProductionComposition::connect(&config)
+        .await
+        .expect("connect");
+    let usage = comp.registry.usage();
+    let snapshot = usage.load_usage("ten_diag").await.expect("load");
+    usage
+        .reserve_ingest_usage("ten_diag", 1024, 1, &Default::default(), chrono::Utc::now())
+        .await
+        .expect("reserve");
+    usage
+        .reconcile_usage("ten_diag", snapshot)
+        .await
+        .expect("reconcile");
+    assert_eq!(
+        usage
+            .load_usage("ten_diag")
+            .await
+            .expect("reload")
+            .ingested_bytes,
+        1024
     );
 }
 
@@ -296,7 +324,9 @@ fn the_sql_predicate_covers_every_reason_the_policy_can_produce() {
         };
         let now = chrono::Utc::now();
         let mut probe = counter;
-        if let QuotaDecision::Deny { reason, .. } = enforce_ingest(&quota, &mut probe, bytes, now) {
+        if let QuotaDecision::Deny { reason, .. } =
+            enforce_ingest(&quota, &mut probe, bytes, 1, now)
+        {
             expected.push(reason);
         }
     }
@@ -312,7 +342,7 @@ fn the_sql_predicate_covers_every_reason_the_policy_can_produce() {
     // over the whole statement would find every reason's column there and pass
     // against a `WHERE` that checks nothing. That is not a hypothetical: the
     // first version of this test searched the whole statement and passed with
-    // `episode_count < $max_episodes` renamed in the `WHERE` clause only.
+    // `episode_count + $episodes <= $max_episodes` renamed in the `WHERE` clause only.
     let predicate = predicate
         .split_once(" WHERE ")
         .map(|(_, tail)| tail)
@@ -320,9 +350,9 @@ fn the_sql_predicate_covers_every_reason_the_policy_can_produce() {
 
     for reason in &expected {
         let needle = match reason.as_str() {
-            "ingest_disabled" => "ingest_current_minute < $per_minute",
+            "ingest_disabled" => "$per_minute > 0",
             "ingested_bytes_exceeded" => "ingested_bytes + $bytes <= $max_bytes",
-            "episode_count_exceeded" => "episode_count < $max_episodes",
+            "episode_count_exceeded" => "episode_count + $episodes <= $max_episodes",
             "ingest_rate_exceeded" => "ingest_window_start <= type::datetime($cutoff)",
             other => panic!(
                 "the policy produced `{other}`, which this test does not know how \

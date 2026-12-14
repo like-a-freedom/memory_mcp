@@ -46,10 +46,10 @@ pub(crate) struct ValidatedMcpRequest {
     /// Validated app action from the same JSON-RPC envelope as the tool name.
     pub(crate) app_action: Option<String>,
     pub(crate) subscription: bool,
-    /// UTF-8 byte length of an inline `ingest` content argument.
-    /// `None` means this request is not an inline ingest or its
+    /// UTF-8 content bytes and observation count in a `remember` batch.
+    /// `None` means this request is not a submission or its
     /// arguments are not structurally valid enough to reserve quota.
-    pub(crate) ingest_source_bytes: Option<u64>,
+    pub(crate) ingest_cost: Option<(u64, u64)>,
 }
 
 /// Preserve the task extension field that the current rmcp filter does not
@@ -183,18 +183,19 @@ fn json_params(body: &Value) -> Option<&serde_json::Map<String, Value>> {
     body.get("params")?.as_object()
 }
 
-fn inline_ingest_source_bytes(body_method: &str, body: &Value) -> Option<u64> {
+fn inline_ingest_cost(body_method: &str, body: &Value) -> Option<(u64, u64)> {
     if body_method != "tools/call" {
         return None;
     }
     let params = json_params(body)?;
-    if params.get("name").and_then(Value::as_str) != Some("ingest") {
+    if params.get("name")?.as_str()? != "remember" {
         return None;
     }
-    let arguments = params.get("arguments")?.as_object()?.clone();
-    let parsed: crate::tools::params::IngestParams =
-        serde_json::from_value(Value::Object(arguments)).ok()?;
-    u64::try_from(parsed.content.len()).ok()
+    let items = params.get("arguments")?.get("items")?.as_array()?;
+    Some((
+        crate::tools::params::observation_bytes(items)?,
+        items.len() as u64,
+    ))
 }
 
 pub(super) fn quota_denied_response(
@@ -736,7 +737,7 @@ pub async fn prevalidate_mcp(
             })
             .flatten(),
         subscription: body_method == "subscriptions/listen",
-        ingest_source_bytes: inline_ingest_source_bytes(body_method, &value),
+        ingest_cost: inline_ingest_cost(body_method, &value),
     };
     let task_subscription_error = (body_method == "subscriptions/listen"
         && modern_version == Some(crate::http::transport::PROTOCOL_VERSION.as_str()))
@@ -917,7 +918,9 @@ mod tests {
     async fn echo_body(mut request: Request<Body>) -> Response {
         let validated = request.extensions().get::<ValidatedMcpRequest>();
         let subscription = validated.is_some_and(|validated| validated.subscription);
-        let ingest_source_bytes = validated.and_then(|validated| validated.ingest_source_bytes);
+        let ingest_cost = validated
+            .and_then(|validated| validated.ingest_cost)
+            .map(|cost| cost.0);
         let body = request
             .body_mut()
             .collect()
@@ -927,7 +930,7 @@ mod tests {
         (
             StatusCode::OK,
             format!(
-                "{subscription}:bytes={ingest_source_bytes:?}:{}",
+                "{subscription}:bytes={ingest_cost:?}:{}",
                 String::from_utf8_lossy(&body)
             ),
         )
@@ -1141,26 +1144,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn inline_ingest_uses_utf8_byte_length_for_quota() {
+    async fn remember_batch_uses_utf8_byte_length_for_quota() {
         let mut request = modern_request(
             "tools/call",
             json!({
                 "_meta": metadata(),
-                "name": "ingest",
-                "arguments": {
-                    "source_type": "inline",
-                    "source_id": "bytes-test",
-                    "content": "ёж",
-                    "t_ref": "2026-01-01T00:00:00Z"
-                }
+                "name": "remember",
+                "arguments":{"items":[{"content":"ёж"},{"content":42},{"content":"ABC"}]}
             }),
         );
         request
             .headers_mut()
-            .insert("Mcp-Name", "ingest".parse().expect("header"));
+            .insert("Mcp-Name", "remember".parse().expect("header"));
         let response = dispatch(request).await;
         assert_eq!(response.status(), StatusCode::OK);
-        assert!(response_body(response).await.contains("bytes=Some(4)"));
+        assert!(response_body(response).await.contains("bytes=Some(7)"));
     }
 
     #[tokio::test]
@@ -1171,30 +1169,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn structurally_invalid_ingest_arguments_do_not_reserve_quota() {
+    async fn structurally_invalid_remember_arguments_do_not_reserve_quota() {
         let mut request = modern_request(
             "tools/call",
             json!({
                 "_meta": metadata(),
-                "name": "ingest",
-                "arguments": {
-                    "source_type": "inline",
-                    "source_id": "invalid-test",
-                    "content": 42,
-                    "t_ref": "2026-01-01T00:00:00Z"
-                }
+                "name": "remember",
+                "arguments":{"items":42}
             }),
         );
         request
             .headers_mut()
-            .insert("Mcp-Name", "ingest".parse().expect("header"));
+            .insert("Mcp-Name", "remember".parse().expect("header"));
         let response = dispatch(request).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert!(response_body(response).await.contains("bytes=None"));
     }
 
     #[tokio::test]
-    async fn legacy_ingest_reserves_quota_without_mirrored_headers() {
+    async fn legacy_remember_reserves_quota_without_mirrored_headers() {
         // A legacy-shaped request must still populate `ValidatedMcpRequest`
         // from the body. If it did not, the extension would be absent and
         // `acquire_runtime` would skip the ingest quota pre-reservation
@@ -1204,13 +1197,8 @@ mod tests {
             "id": 1,
             "method": "tools/call",
             "params": {
-                "name": "ingest",
-                "arguments": {
-                    "source_type": "inline",
-                    "source_id": "legacy-quota-test",
-                    "content": "ёж",
-                    "t_ref": "2026-01-01T00:00:00Z"
-                }
+                "name": "remember",
+                "arguments":{"items":[{"content":"ёж"},{"content":42},{"content":"ABC"}]}
             }
         });
         let request = Request::builder()
@@ -1226,8 +1214,8 @@ mod tests {
         // `echo_body` renders as `<subscription>:bytes=<n>:<body>`.
         let echoed = response_body(response).await;
         assert!(
-            echoed.starts_with("false:bytes=Some(4):"),
-            "a legacy ingest must still be classified and must still reserve \
+            echoed.starts_with("false:bytes=Some(7):"),
+            "a legacy remember must still be classified and must still reserve \
              its quota: {echoed}"
         );
     }

@@ -86,13 +86,7 @@ async fn a_tool_event_shares_the_access_lines_request_id() {
         "id": 1,
         "method": "tools/call",
         "params": {
-            "name": "ingest",
-            "arguments": {
-                "source_type": "note",
-                "source_id": "correlation-1",
-                "content": "correlation smoke",
-                "t_ref": "2026-10-08T00:00:00Z",
-            },
+            "name": "remember", "arguments": {"items":[{"content":"correlation smoke"}]},
             "_meta": modern_meta(),
         },
     });
@@ -107,11 +101,11 @@ async fn a_tool_event_shares_the_access_lines_request_id() {
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .header("mcp-protocol-version", "2026-07-28")
         .header("mcp-method", "tools/call")
-        .header("mcp-name", "ingest")
+        .header("mcp-name", "remember")
         .body(body.to_string())
         .send()
         .await
-        .expect("send ingest");
+        .expect("send remember");
     assert_eq!(response.status().as_u16(), 200);
     let request_id = response
         .headers()
@@ -140,8 +134,8 @@ async fn a_tool_event_shares_the_access_lines_request_id() {
 
     let tool_line = log
         .lines()
-        .find(|line| line.contains("\"op\":\"ingest.done\""))
-        .unwrap_or_else(|| panic!("no ingest.done event in the server log:\n{log}"));
+        .find(|line| line.contains("\"op\":\"knowledge.remember\""))
+        .unwrap_or_else(|| panic!("no knowledge.remember event in the server log:\n{log}"));
     assert!(
         tool_line.contains(&format!("\"request_id\":\"{request_id}\"")),
         "the tool event must carry the id the response advertised ({request_id}), \
