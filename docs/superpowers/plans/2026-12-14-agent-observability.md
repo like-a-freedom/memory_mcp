@@ -104,7 +104,8 @@ loads rules or that notifications arrive.
   A visible conflict can be exactly the right answer. Avoid using mention
   counts, extracted fact volume or recall/capture ratio as accuracy.
 - [x] For durable tasks track acceptance, terminal status, retry and time
-  to completion. Derive oldest pending age only from bounded authoritative
+  to completion. Dispatch age is sampled only when work starts.
+- [ ] Deferred until all namespaces can be covered. Derive oldest pending age only from bounded authoritative
   scheduler data with an explicit sampling timestamp. Never present the
   last visited namespace as a global gauge. Test a stalled queue while the
   scheduler itself is healthy and consecutive successful retries.

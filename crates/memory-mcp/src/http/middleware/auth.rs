@@ -194,6 +194,15 @@ pub async fn authorize_scope(
                 .any(|grant| principal.permits(grant)),
         };
         if !permitted {
+            if request.method == "tools/call"
+                && let Some(tool) = request
+                    .name
+                    .as_deref()
+                    .and_then(crate::shared::observability::agent_tool)
+            {
+                metrics::counter!(crate::shared::observability::METRIC_AGENT_DENIALS,"tool"=>tool)
+                    .increment(1);
+            }
             if matches!(
                 principal,
                 crate::http::principal::AuthenticatedPrincipal::ApiKey { .. }

@@ -14,12 +14,7 @@ pub(super) struct AgentCall {
 
 impl AgentCall {
     pub(super) fn start(request: &CallToolRequestParams) -> Option<Self> {
-        let tool = match request.name.as_ref() {
-            "remember" => "remember",
-            "recall" => "recall",
-            "retract" => "retract",
-            _ => return None,
-        };
+        let tool = agent_tool(&request.name)?;
         let selector = match &request.arguments {
             Some(args) if args.contains_key("cursor") => "cursor",
             Some(args) if args.contains_key("ids") => "ids",
@@ -48,6 +43,10 @@ impl AgentCall {
                         _ => "refused",
                     }
                 } else if self.tool == "recall" {
+                    if let Some(text) = result.content.first().and_then(|block| block.as_text()) {
+                        metrics::histogram!(METRIC_AGENT_BYTES,"selector"=>self.selector)
+                            .record(text.text.len() as f64);
+                    }
                     record_page(body, self.selector);
                     "ok"
                 } else {
@@ -106,6 +105,9 @@ fn record_page(body: &Value, selector: &'static str) {
         metrics::counter!(METRIC_AGENT_PAGES,"selector"=>selector,"signal"=>kind).increment(1)
     };
     signal("all");
+    if body["cursor"].is_string() {
+        signal("has_more");
+    }
     let Some(items) = body["items"].as_array() else {
         return;
     };

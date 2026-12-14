@@ -1475,8 +1475,7 @@ def product() -> dict:
                 "returning user are the same number, so activation and retention "
                 "are not on this dashboard at all. And the local-admin sign-in "
                 "path mints the same session cookie without being counted here, so "
-                "this is the OIDC flow's arrivals, not the deployment's. See "
-                "*Reference*.",
+                "this panel covers only the OIDC flow.",
                 unit="ops",
                 legend_calcs=["mean", "max"],
             ),
@@ -1506,18 +1505,34 @@ def product() -> dict:
     ))
 
     sections.insert(0, ("Agent outcomes", [
-        timeseries("New observations · 1h", [target("memory:agent_commits:increase1h", "commits")],
-                   (0, 7, 8, 7), "Successful item transactions. Replays produce no new commit."),
-        timeseries("Remember receipts · 1h", [target('memory:agent_results:increase1h{tool="remember"}', "{{result}}")],
-                   (8, 7, 8, 7), "Includes replayed receipts. Warnings can overlap a stored item."),
-        timeseries("Withdrawals · 1h", [target('memory:agent_results:increase1h{tool="retract"}', "{{result}}")],
-                   (16, 7, 8, 7), "Unavailable covers missing and hidden targets."),
-        timeseries("Recall pages and evidence · 1h", [
+        timeseries("Tool access · 1h", [
+            target("sum by (tool) (memory:agent_calls:increase1h)", "{{tool}} · dispatched"),
+            target("memory:agent_scope_denials:increase1h", "{{tool}} · denied"),
+        ], (0, 7, 8, 7), "Missing scopes are checked before dispatch. If a tool is absent, verify tools/list with that credential. A quiet client may never attempt a denied call."),
+        timeseries("New writes and receipts · 1h", [
+            target("memory:agent_commits:increase1h", "new observations"),
+            target('memory:agent_results:increase1h{tool="remember"}', "{{result}} receipts"),
+        ], (8, 7, 8, 7), "Replays can return stored receipts without a new commit. Warnings overlap stored positions. Do not subtract these counters to estimate duplicates."),
+        timeseries("Remember tasks · 1h", [
+            target("memory:agent_task_enqueued:increase1h", "new tasks"),
+            target("memory:agent_tasks:increase1h", "{{outcome}}"),
+        ], (16, 7, 8, 7), "Tasks can finish in a later window. Inspect worker attempts and completion latency in Agent dispatch."),
+        timeseries("Evidence returned · 1h", [
             target('memory:agent_recall_pages:increase1h{signal=~"all|empty|evidence|unavailable"}', "{{selector}} · {{signal}}"),
-        ], (0, 8, 12, 8), "Each signal counts once per page. Evidence means an accessible item, regardless of relevance.", y=7),
-        timeseries("Coverage and conflicts · 1h", [
-            target('memory:agent_recall_pages:increase1h{signal!~"all|empty|evidence|unavailable"}', "{{selector}} · {{signal}}"),
-        ], (12, 8, 12, 8), "Signals overlap. Addressed reads can have unversioned sources. Conflicts can be correct.", y=7),
+        ], (0, 7, 8, 7), "Each signal counts once per page. An accessible item may be irrelevant. An empty search does not prove absence.", y=7),
+        timeseries("Recall payload · mean over 1h", [
+            target("memory:agent_recall_payload_bytes:mean1h", "{{selector}}"),
+        ], (8, 7, 8, 7), "Bytes in one serialized JSON result. This excludes duplicate protocol representation, transport framing and model-specific tokenization.", y=7, unit="bytes"),
+        timeseries("Withdrawals · 1h", [
+            target('memory:agent_results:increase1h{tool="retract"}', "{{result}}"),
+        ], (16, 7, 8, 7), "Unavailable covers missing and hidden targets. Verify search visibility with the isolated round-trip probe.", y=7),
+        timeseries("Coverage and citation limits · 1h", [
+            target('memory:agent_recall_pages:increase1h{signal!~"all|empty|evidence|unavailable|has_more|conflict"}', "{{selector}} · {{signal}}"),
+        ], (0, 7, 12, 7), "Signals overlap. Addressed reads can have unversioned sources. Count partial once per page.", y=14),
+        timeseries("Conflicts and continuation · 1h", [
+            target('memory:agent_recall_pages:increase1h{signal=~"conflict|has_more"}', "{{selector}} · {{signal}}"),
+            target('memory:agent_recall_pages:increase1h{selector="cursor",signal="all"}', "continuations read"),
+        ], (12, 7, 12, 7), "Conflicts may be the correct evidence. A cursor offers another page. Requests can cross windows or repeat, so these counts cannot establish abandonment.", y=14),
     ], False))
 
     return dashboard(

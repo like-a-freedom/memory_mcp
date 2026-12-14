@@ -473,6 +473,13 @@ groups:
           (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome="5xx"}[3d])) or vector(0))
           /
           (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome=~"2xx|3xx|5xx"}[3d])) > 0)
+      - record: memory:agent_scope_denials:increase1h
+        expr: sum by (tool) (increase(memory_agent_scope_denials_total[1h]))
+      - record: memory:agent_recall_payload_bytes:mean1h
+        expr: |
+          sum by (selector) (increase(memory_agent_recall_payload_bytes_sum[1h]))
+          /
+          (sum by (selector) (increase(memory_agent_recall_payload_bytes_count[1h])) > 0)
       - record: memory:agent_calls:increase1h
         expr: sum by (tool, outcome) (increase(memory_agent_calls_total[1h]))
       - record: memory:agent_results:increase1h

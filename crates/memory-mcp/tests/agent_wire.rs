@@ -855,3 +855,44 @@ async fn candidate_task_argument_above_limit() {
         "{reply}"
     );
 }
+
+/// Safe release probe. The router and registry live only in this test database.
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn isolated_memory_round_trip_honors_the_catalog_and_withdrawal() {
+    let (state, _, key) =
+        agent_http::key_pair(&["memory:read", "memory:write", "memory:retract"], None).await;
+    let router = memory_mcp::http::router::build_router(state, None).unwrap();
+    let list = agent_http::request(&router, &key, "tools/list", "", json!({})).await;
+    let names = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["recall", "remember", "retract"]);
+    let call = async |tool: &str, args: Value| {
+        let reply = agent_http::request(
+            &router,
+            &key,
+            "tools/call",
+            tool,
+            json!({"name":tool,"arguments":args}),
+        )
+        .await;
+        assert_eq!(reply["result"]["isError"], false);
+        reply["result"]["structuredContent"].clone()
+    };
+    let args = json!({"items":[{"content":"Zephyr uses PostgreSQL.","source_ref":"probe"}],"idempotency_key":"probe"});
+    let receipt = call("remember", args.clone()).await;
+    let id = receipt["results"][0]["id"].as_str().unwrap();
+    assert_eq!(call("remember", args).await, receipt);
+    let search = json!({"query":"Zephyr"});
+    let visible = call("recall", search.clone()).await;
+    assert_eq!(visible["items"].as_array().unwrap().len(), 1);
+    assert_eq!(visible["items"][0]["id"], id);
+    assert_eq!(visible["items"][0]["attribution"]["source_ref"], "probe");
+    let withdrawal = call("retract", json!({"ids":[id],"reason":"end of probe"})).await;
+    assert_eq!(withdrawal["results"][0]["status"], "retracted");
+    assert_eq!(call("recall", search).await["items"], json!([]));
+}

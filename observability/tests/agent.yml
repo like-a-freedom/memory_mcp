@@ -138,3 +138,22 @@ tests:
       - expr: 'memory:claim_relations:active or memory:operation_results:increase1h or memory:operation_results:increase1d'
         eval_time: 5m
         exp_samples: []
+  - name: Payload cost uses a weighted mean and excludes idle selectors
+    interval: 1m
+    input_series:
+      - series: 'memory_agent_recall_payload_bytes_count{instance="a",selector="query"}'
+        values: '0+1x60'
+      - series: 'memory_agent_recall_payload_bytes_sum{instance="a",selector="query"}'
+        values: '0+100x60'
+      - series: 'memory_agent_recall_payload_bytes_count{instance="b",selector="query"}'
+        values: '0+3x60'
+      - series: 'memory_agent_recall_payload_bytes_sum{instance="b",selector="query"}'
+        values: '0+900x60'
+      - series: 'memory_agent_recall_payload_bytes_count{selector="cursor"}'
+        values: '0x60'
+      - series: 'memory_agent_recall_payload_bytes_sum{selector="cursor"}'
+        values: '0x60'
+    promql_expr_test:
+      - expr: round(memory:agent_recall_payload_bytes:mean1h)
+        eval_time: 60m
+        exp_samples: [{labels: '{selector="query"}', value: 250}]

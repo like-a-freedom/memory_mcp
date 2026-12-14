@@ -35,7 +35,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Successful item transactions. Replays produce no new commit.",
+          "description": "Missing scopes are checked before dispatch. If a tool is absent, verify tools/list with that credential. A quiet client may never attempt a denied call.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -108,13 +108,24 @@
                 "uid": "${datasource}"
               },
               "editorMode": "code",
-              "expr": "memory:agent_commits:increase1h",
-              "legendFormat": "commits",
+              "expr": "sum by (tool) (memory:agent_calls:increase1h)",
+              "legendFormat": "{{tool}} \u00b7 dispatched",
               "range": true,
               "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_scope_denials:increase1h",
+              "legendFormat": "{{tool}} \u00b7 denied",
+              "range": true,
+              "refId": "B"
             }
           ],
-          "title": "New observations \u00b7 1h",
+          "title": "Tool access \u00b7 1h",
           "type": "timeseries"
         },
         {
@@ -122,7 +133,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Includes replayed receipts. Warnings can overlap a stored item.",
+          "description": "Replays can return stored receipts without a new commit. Warnings overlap stored positions. Do not subtract these counters to estimate duplicates.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -195,13 +206,24 @@
                 "uid": "${datasource}"
               },
               "editorMode": "code",
-              "expr": "memory:agent_results:increase1h{tool=\"remember\"}",
-              "legendFormat": "{{result}}",
+              "expr": "memory:agent_commits:increase1h",
+              "legendFormat": "new observations",
               "range": true,
               "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_results:increase1h{tool=\"remember\"}",
+              "legendFormat": "{{result}} receipts",
+              "range": true,
+              "refId": "B"
             }
           ],
-          "title": "Remember receipts \u00b7 1h",
+          "title": "New writes and receipts \u00b7 1h",
           "type": "timeseries"
         },
         {
@@ -209,7 +231,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Unavailable covers missing and hidden targets.",
+          "description": "Tasks can finish in a later window. Inspect worker attempts and completion latency in Agent dispatch.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -282,13 +304,24 @@
                 "uid": "${datasource}"
               },
               "editorMode": "code",
-              "expr": "memory:agent_results:increase1h{tool=\"retract\"}",
-              "legendFormat": "{{result}}",
+              "expr": "memory:agent_task_enqueued:increase1h",
+              "legendFormat": "new tasks",
               "range": true,
               "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_tasks:increase1h",
+              "legendFormat": "{{outcome}}",
+              "range": true,
+              "refId": "B"
             }
           ],
-          "title": "Withdrawals \u00b7 1h",
+          "title": "Remember tasks \u00b7 1h",
           "type": "timeseries"
         },
         {
@@ -296,7 +329,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Each signal counts once per page. Evidence means an accessible item, regardless of relevance.",
+          "description": "Each signal counts once per page. An accessible item may be irrelevant. An empty search does not prove absence.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -340,8 +373,8 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 8,
-            "w": 12,
+            "h": 7,
+            "w": 8,
             "x": 0,
             "y": 8
           },
@@ -375,7 +408,7 @@
               "refId": "A"
             }
           ],
-          "title": "Recall pages and evidence \u00b7 1h",
+          "title": "Evidence returned \u00b7 1h",
           "type": "timeseries"
         },
         {
@@ -383,7 +416,94 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Signals overlap. Addressed reads can have unversioned sources. Conflicts can be correct.",
+          "description": "Bytes in one serialized JSON result. This excludes duplicate protocol representation, transport framing and model-specific tokenization.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 8,
+            "y": 8
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_recall_payload_bytes:mean1h",
+              "legendFormat": "{{selector}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Recall payload \u00b7 mean over 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Unavailable covers missing and hidden targets. Verify search visibility with the isolated round-trip probe.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -427,9 +547,9 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
+            "h": 7,
+            "w": 8,
+            "x": 16,
             "y": 8
           },
           "id": 0,
@@ -456,13 +576,198 @@
                 "uid": "${datasource}"
               },
               "editorMode": "code",
-              "expr": "memory:agent_recall_pages:increase1h{signal!~\"all|empty|evidence|unavailable\"}",
+              "expr": "memory:agent_results:increase1h{tool=\"retract\"}",
+              "legendFormat": "{{result}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Withdrawals \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Signals overlap. Addressed reads can have unversioned sources. Count partial once per page.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 0,
+            "y": 15
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_recall_pages:increase1h{signal!~\"all|empty|evidence|unavailable|has_more|conflict\"}",
               "legendFormat": "{{selector}} \u00b7 {{signal}}",
               "range": true,
               "refId": "A"
             }
           ],
-          "title": "Coverage and conflicts \u00b7 1h",
+          "title": "Coverage and citation limits \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Conflicts may be the correct evidence. A cursor offers another page. Requests can cross windows or repeat, so these counts cannot establish abandonment.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 15
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_recall_pages:increase1h{signal=~\"conflict|has_more\"}",
+              "legendFormat": "{{selector}} \u00b7 {{signal}}",
+              "range": true,
+              "refId": "A"
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_recall_pages:increase1h{selector=\"cursor\",signal=\"all\"}",
+              "legendFormat": "continuations read",
+              "range": true,
+              "refId": "B"
+            }
+          ],
+          "title": "Conflicts and continuation \u00b7 1h",
           "type": "timeseries"
         }
       ],
@@ -475,7 +780,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 16
+        "y": 22
       },
       "id": 0,
       "panels": [
@@ -663,7 +968,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 23
       },
       "id": 0,
       "panels": [
@@ -764,7 +1069,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 24
       },
       "id": 0,
       "panels": [
@@ -950,7 +1255,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 25
       },
       "id": 0,
       "panels": [
@@ -1090,7 +1395,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 26
       },
       "id": 0,
       "panels": [
@@ -1191,7 +1496,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 27
       },
       "id": 0,
       "panels": [
@@ -1292,7 +1597,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 28
       },
       "id": 0,
       "panels": [
@@ -1301,7 +1606,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Sign-ins that completed and issued a session.\n\nThe other half of the refusal row below this one: sign-ins through the OIDC browser flow that completed and issued a session. **It counts arrivals and nothing about who they are** \u2014 no account, no subject, no tenant label, because a metric carrying an identifier is a disclosure rather than a measurement.\n\nTwo honest limits, both deliberate. A first sign-up and a returning user are the same number, so activation and retention are not on this dashboard at all. And the local-admin sign-in path mints the same session cookie without being counted here, so this is the OIDC flow's arrivals, not the deployment's. See *Reference*.",
+          "description": "Sign-ins that completed and issued a session.\n\nThe other half of the refusal row below this one: sign-ins through the OIDC browser flow that completed and issued a session. **It counts arrivals and nothing about who they are** \u2014 no account, no subject, no tenant label, because a metric carrying an identifier is a disclosure rather than a measurement.\n\nTwo honest limits, both deliberate. A first sign-up and a returning user are the same number, so activation and retention are not on this dashboard at all. And the local-admin sign-in path mints the same session cookie without being counted here, so this panel covers only the OIDC flow.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1393,7 +1698,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 29
       },
       "id": 0,
       "panels": [

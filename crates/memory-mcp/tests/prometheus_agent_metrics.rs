@@ -65,7 +65,8 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
         .expect("stored");
     let replay = call("remember", args).await;
     assert_eq!(first["result"], replay["result"]);
-    call("recall", json!({"query":"missing-marker"})).await;
+    let page = call("recall", json!({"query":"missing-marker"})).await;
+    let size = page["result"]["content"][0]["text"].as_str().unwrap().len();
     call("recall", json!({"ids":[id,"src_missing"]})).await;
     call("recall", json!({"cursor":"cursor_B"})).await;
     call("retract", json!({"ids":[id],"reason":"secret-marker"})).await;
@@ -339,4 +340,50 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
             && !after.contains("not-authorized")
             && !after.contains("secret-marker")
     );
+
+    assert_eq!(
+        value(
+            &after,
+            "memory_agent_scope_denials_total",
+            &["tool=\"remember\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &after,
+            "memory_agent_recall_payload_bytes_sum",
+            &["selector=\"query\""]
+        ),
+        size as u64
+    );
+    assert_eq!(
+        value(&after, "memory_agent_recall_payload_bytes_count", &[]),
+        2
+    );
+
+    let persisted = poll().await;
+    let stored = persisted["result"]["result"]["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("task source");
+    let first = call("recall", json!({"ids":[stored],"detail":"brief"})).await;
+    let cursor = first["result"]["structuredContent"]["cursor"]
+        .as_str()
+        .expect("continuation");
+    let next = call("recall", json!({"cursor":cursor})).await;
+    assert!(
+        next["result"]["structuredContent"]["items"]
+            .as_array()
+            .is_some_and(|rows| !rows.is_empty())
+    );
+    let rendered = scrape(&router).await;
+    assert_eq!(
+        value(
+            &rendered,
+            "memory_agent_recall_pages_total",
+            &["selector=\"ids\"", "signal=\"has_more\""]
+        ),
+        1
+    );
+    assert!(!rendered.contains(cursor));
 }

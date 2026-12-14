@@ -1,6 +1,6 @@
 # Observability
 
-Two Grafana dashboards, 52 recording rules in ten groups and 17
+Two Grafana dashboards, 54 recording rules in ten groups and 17
 alerts over the metrics the `streamable-http` profile exports on `/metrics`, plus
 the scrape configuration that gets those metrics to a collector in the first
 place.
@@ -21,7 +21,7 @@ Run `cargo run -p xtask -- check-observability` to execute the full gate.
 
 ```
 observability/
-├── recording_rules.yml     52 rules in 10 groups
+├── recording_rules.yml     54 rules in 10 groups
 ├── alerts.yml              17 alerts in 7 groups
 ├── prometheus.yml          scrape + rule_files, for Prometheus
 ├── vmagent/
@@ -136,7 +136,7 @@ access failure does not establish that a series is absent from VictoriaMetrics.
 instance p95, worker progress, MCP HTTP responses, target health and the
 availability comparison. A protocol request can succeed at the HTTP layer
 while the tool returns a refusal or a server error. A request blocked before
-dispatch appears only in HTTP and access diagnostics. An interrupted future
+dispatch stays outside tool calls. HTTP grant denials for known agent tools also have a separate counter. An interrupted future
 does not establish that a write rolled back.
 
 **Product → Agent outcomes** shows new observations, receipts, withdrawals
@@ -147,9 +147,11 @@ accuracy and citation fidelity require independently judged examples.
 | Exported family (prefix `memory_agent_`) | Interpretation |
 |---|---|
 | `calls_total`, `call_duration_seconds` | One dispatch and elapsed time per recognized tool. Accepted means a task handle was returned. Repeated submissions can return the same handle. |
+| `scope_denials_total` | HTTP grant refusals by recognized agent tool before dispatch. Excludes unknown names and authentication failures. |
+| `recall_payload_bytes` | UTF-8 bytes of the successful JSON text per selector, excluding transport framing. This measures context cost approximately, without counting tokens. |
 | `commits_total` | Successful new observation transactions, excluding ledger replay. Process counters can miss an event across a crash. |
 | `results_total` | Positions returned by tool and result, including replay. A warning can overlap stored. Retract keeps missing and hidden indistinguishable. |
-| `recall_pages_total` | Successful pages by query, IDs or cursor. Divide each signal by `all` for the same selector. Signals overlap. Addressed reads can have `unversioned_sources` and partial coverage even when every item is accessible. |
+| `recall_pages_total` | Successful pages by query, IDs or cursor. Divide each signal by `all` for the same selector. Signals overlap. `has_more` means a continuation was offered. Cursor reads cannot establish that the agent used a particular offer. Addressed reads can have `unversioned_sources` and partial coverage even when every item is accessible. |
 | `task_enqueued_total` | New durable tasks only. A replay returning an existing handle does not increment this counter. |
 | `task_attempts_total`, `task_dispatch_age_seconds` | Initial or subsequent worker execution and seconds since creation at dispatch. A stalled queue with no dispatch gives no new samples. |
 | `tasks_total`, `task_duration_seconds` | Committed terminal transitions, including queued cancellation, and seconds since creation. Completed tasks may contain rejected positions. Repeated polling adds nothing. |
@@ -479,3 +481,16 @@ strings, so the registry is the family inventory.
 ## OIDC diagnostics
 
 Query `memory_oidc_provider_ready` by `component` (`metadata`, `jwks`) and `memory_oidc_provider_requests_total` by `stage` (`discovery`, `jwks`, `token`) and `outcome` (`success`, `unavailable`, `invalid_response`, `refused`). Readiness measures usable provider material, not overall HTTP health; JWKS expires at 300 seconds despite refresh failures. Disabled OIDC emits no series. These bounded families are available for operator triage; dedicated dashboards and alerts are deferred. See [the outage runbook](../docs/operations/LIMITATIONS.md) and [transition logs](../docs/operations/LOGGING.md).
+
+### Limits of the agent signals
+
+RememberNoProgress looks for recent demand without completions. A burst
+ages out after 15 minutes even if its tasks remain pending. A busy tenant
+can also mask a stalled one. Inspect durable state before retrying.
+The scheduler visits a bounded subset of namespaces. Dispatch age cannot
+establish the oldest outstanding task across the service.
+
+Use [interactive evaluation](https://proceedings.iclr.cc/paper_files/paper/2026/hash/0856bc553d3e3b9827e5140d0ad3bf8d-Abstract-Conference.html)
+to check how memory changes actions. Test updates, time and abstention
+against [known answers](https://openreview.net/pdf?id=pZiyCaVuti).
+Keep these scores separate from live page counts and error rates.

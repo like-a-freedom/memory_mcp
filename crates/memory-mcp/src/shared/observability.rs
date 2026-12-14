@@ -30,6 +30,20 @@
 
 use std::time::Instant;
 
+/// Keep client-supplied names out of both HTTP and dispatch labels.
+pub(crate) fn agent_tool(name: &str) -> Option<&'static str> {
+    match name {
+        "remember" => Some("remember"),
+        "recall" => Some("recall"),
+        "retract" => Some("retract"),
+        _ => None,
+    }
+}
+
+/// Authenticated agent calls rejected before dispatch for missing scope.
+pub const METRIC_AGENT_DENIALS: &str = "memory_agent_scope_denials_total";
+/// Successful recall payload size, using the existing JSON text block.
+pub const METRIC_AGENT_BYTES: &str = "memory_agent_recall_payload_bytes";
 /// Agent tool dispatches by tool and response outcome. Task acceptance is not completion.
 pub const METRIC_AGENT_CALLS: &str = "memory_agent_calls_total";
 /// Agent dispatch latency by tool including rejected calls, excluding asynchronous task time.
@@ -351,6 +365,18 @@ pub struct MetricDescription {
 
 /// Every family this crate exports, in the order a reader meets them.
 pub const DESCRIPTIONS: &[MetricDescription] = &[
+    MetricDescription {
+        name: METRIC_AGENT_DENIALS,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "Authenticated agent calls rejected before dispatch for missing scope.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_BYTES,
+        kind: MetricKind::Histogram,
+        unit: Some(metrics::Unit::Bytes),
+        help: "Successful recall payload bytes in one JSON text block, excluding protocol framing.",
+    },
     MetricDescription {
         name: METRIC_AGENT_CALLS,
         kind: MetricKind::Counter,

@@ -105,8 +105,8 @@ Renaming ingest or counting scheduler ticks would conflate those events.
 Use the [bounded agent families](../../observability/README.md#agent-dashboards).
 Record dispatch outcomes and authorized evidence at the MCP boundary, new
 observations at commit, and durable work at creation, worker execution and
-successful terminal transition. Count HTTP refusals before dispatch only in
-transport diagnostics. Keep missing signals distinguishable from measured zero.
+successful terminal transition. Exclude pre-dispatch refusals from tool calls. Count HTTP grant
+denials separately for the three recognized agent tools. Keep missing signals distinguishable from measured zero.
 A gauge stamped by one lifecycle pass cannot describe the inventory of all
 SurrealDB namespaces.
 
