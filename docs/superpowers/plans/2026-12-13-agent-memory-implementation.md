@@ -637,7 +637,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   detection from mutation. Block incompatible startup before normal migrations or writer
   initialization. Use S/storage/v4_maintenance.rs as a maintenance precedent. Never auto-create an
   absent legacy store. Prove no conversion is needed if formats match.
-- [x] Provide operator-only maintenance commands for inspect, rehearse, convert, verify and resume
+- [ ] Provide operator-only maintenance commands for inspect, rehearse, convert, verify and resume
   against explicit isolated destinations. Journal source fingerprint, binding, schema versions,
   phase, last committed range and digest. Refuse source/destination aliasing or resume on changed
   input. Commit checkpoint with each idempotent range. Refuse unsupported formats. Keep user
@@ -649,7 +649,7 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   after a new write. Update docs/operations/{RESTORE_DRILL,FACT_ACCESS_UPGRADE}.md. No release
   without demonstrated restore.
 
-- [x] Include registry grants, actor-bound idempotency records, unfinished tasks, ledger and clock,
+- [ ] Include registry grants, actor-bound idempotency records, unfinished tasks, ledger and clock,
   outbox position and pending enrichment in the reconciliation manifest. Invalidate ephemeral
   handles on switch. Prove a client retry across the maintenance window cannot create another
   source. Keep a versioned allowlist for intentional grant changes, including withdrawal now
