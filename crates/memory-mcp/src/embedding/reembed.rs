@@ -20,11 +20,11 @@ mod batch;
 mod checkpoint;
 use super::api::ReembedProgressReporter;
 use checkpoint::{
-    existing_failed_fact_ids, existing_namespace_counters, update_pass_namespace_progress,
+    Checkpoint, existing_failed_fact_ids, existing_namespace_counters,
+    update_pass_namespace_progress,
 };
 mod index;
 
-const REEMBED_JOB_ID: &str = "embedding_job:fact_reembed";
 const REEMBED_BATCH_SIZE: i32 = 100;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -176,8 +176,7 @@ impl ReembedJob<'_> {
 
         progress.on_job_started(pass.summary.total_facts, pass.resumed, pass.resumed_count);
 
-        self.persist_pass_job(&pass, "running", None, None, None)
-            .await?;
+        self.persist_pass_job(&pass, Checkpoint::Started).await?;
 
         // Drop the HNSW index before rewriting facts.
         // SurrealDB enforces vector dimension at the index level, so the
@@ -223,7 +222,7 @@ impl ReembedJob<'_> {
 
         let started_at = Instant::now();
         let started_at_rfc3339 = chrono::Utc::now().to_rfc3339();
-        let existing_job = self.store.load_record(REEMBED_JOB_ID).await?;
+        let existing_job = self.store.load_job().await?;
         let resumable_job = existing_job.filter(|job| {
             job.get("target_signature").and_then(json_string) == Some(target_signature.as_str())
         });
@@ -396,14 +395,7 @@ impl ReembedJob<'_> {
         pass: &ReembedPass,
     ) -> Result<(), MemoryError> {
         progress.on_interrupted(&pass.summary, pass.started_at.elapsed());
-        self.persist_pass_job(
-            pass,
-            "interrupted",
-            None,
-            Some(&chrono::Utc::now().to_rfc3339()),
-            None,
-        )
-        .await?;
+        self.persist_pass_job(pass, Checkpoint::Interrupted).await?;
         Ok(())
     }
 
@@ -424,14 +416,8 @@ impl ReembedJob<'_> {
         {
             self.write_embedding_state(EmbeddingStateStatus::Failed, None)
                 .await?;
-            self.persist_pass_job(
-                pass,
-                "completed_with_errors",
-                None,
-                Some(&chrono::Utc::now().to_rfc3339()),
-                None,
-            )
-            .await?;
+            self.persist_pass_job(pass, Checkpoint::CompletedWithErrors)
+                .await?;
             return Ok(ReembedOutcome::CompletedWithErrors);
         }
         // All facts rewritten successfully — recreate the HNSW index with
@@ -454,20 +440,7 @@ impl ReembedJob<'_> {
         );
         progress.on_index_recreated(namespace);
 
-        let outcome = if pass.summary.failed_facts == 0 {
-            ReembedOutcome::Completed
-        } else {
-            ReembedOutcome::CompletedWithErrors
-        };
-        let final_status = if pass.summary.failed_facts == 0 {
-            "completed"
-        } else {
-            "completed_with_errors"
-        };
-
-        let finished_at = chrono::Utc::now().to_rfc3339();
-        self.persist_pass_job(pass, final_status, None, Some(&finished_at), None)
-            .await?;
+        self.persist_pass_job(pass, Checkpoint::Completed).await?;
         self.write_embedding_state(EmbeddingStateStatus::Ready, Some(&pass.target_signature))
             .await?;
         self.logger.log(
@@ -509,7 +482,7 @@ impl ReembedJob<'_> {
             LogLevel::Info,
         );
 
-        Ok(outcome)
+        Ok(ReembedOutcome::Completed)
     }
 
     fn log_reembed_progress(

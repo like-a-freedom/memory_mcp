@@ -1,8 +1,19 @@
 //! Persist the resumable pass and its namespace progress without changing the durable record shape.
 use super::{
-    EmbeddingStateStatus, MemoryError, NamespaceBatchState, REEMBED_JOB_ID, ReembedJob,
-    ReembedPass, Value, eta_seconds, facts_per_second, json, json_i64,
+    EmbeddingStateStatus, MemoryError, NamespaceBatchState, ReembedJob, ReembedPass, Value,
+    eta_seconds, facts_per_second, json, json_i64,
 };
+
+use crate::embedding::reembed_store::REEMBED_JOB_ID;
+
+pub(super) enum Checkpoint<'a> {
+    Started,
+    Running,
+    Failed(&'a str),
+    Interrupted,
+    CompletedWithErrors,
+    Completed,
+}
 
 impl ReembedJob<'_> {
     pub(super) async fn write_embedding_state(
@@ -27,11 +38,19 @@ impl ReembedJob<'_> {
     pub(super) async fn persist_pass_job(
         &self,
         pass: &ReembedPass,
-        status: &str,
-        current_namespace: Option<&str>,
-        finished_at: Option<&str>,
-        last_error: Option<&str>,
+        checkpoint: Checkpoint<'_>,
     ) -> Result<(), MemoryError> {
+        use Checkpoint::*;
+        let namespace = self.store.namespace();
+        let now = chrono::Utc::now().to_rfc3339();
+        let (status, current_namespace, last_error, finished_at) = match checkpoint {
+            Started => ("running", None, None, None),
+            Running => ("running", Some(namespace), None, None),
+            Failed(error) => ("failed", Some(namespace), Some(error), Some(&now)),
+            Interrupted => ("interrupted", None, None, Some(&now)),
+            CompletedWithErrors => ("completed_with_errors", None, None, Some(&now)),
+            Completed => ("completed", None, None, Some(&now)),
+        };
         let summary = &pass.summary;
         let elapsed = pass.started_at.elapsed();
         let started_at = &pass.started_at_rfc3339;
@@ -43,7 +62,7 @@ impl ReembedJob<'_> {
             "provider": embedding_state.provider.provider_name(),
             "model": embedding_state.model.clone(),
             "dimension": pass.target_dimension,
-            "namespaces": vec![self.store.namespace()],
+            "namespaces": [namespace],
             "requested_at": started_at,
             "total_facts": summary.total_facts,
             "processed_facts": summary.processed_facts,
@@ -55,11 +74,11 @@ impl ReembedJob<'_> {
             "namespace_progress": pass.namespace_progress,
             "last_error": last_error,
             "started_at": started_at,
-            "updated_at": chrono::Utc::now().to_rfc3339(),
+            "updated_at": now,
             "finished_at": finished_at,
         });
 
-        self.store.upsert_job(REEMBED_JOB_ID, payload).await
+        self.store.upsert_job(payload).await
     }
 }
 

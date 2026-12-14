@@ -1,5 +1,5 @@
 use super::{
-    BatchOutcome, CancellationToken, EmbeddingStateStatus, LogLevel, MemoryError,
+    BatchOutcome, CancellationToken, Checkpoint, EmbeddingStateStatus, LogLevel, MemoryError,
     NamespaceBatchState, ReembedJob, ReembedOptions, ReembedOutcome, ReembedPass,
     ReembedProgressReporter, facts_per_second, json_string, update_pass_namespace_progress,
 };
@@ -74,14 +74,8 @@ impl ReembedJob<'_> {
                         let error_message = format!(
                             "reembed exceeded max_failures ({max_failures}) after fact {fact_id}: {err}"
                         );
-                        self.persist_pass_job(
-                            pass,
-                            "failed",
-                            Some(namespace),
-                            Some(&chrono::Utc::now().to_rfc3339()),
-                            Some(&error_message),
-                        )
-                        .await?;
+                        self.persist_pass_job(pass, Checkpoint::Failed(&error_message))
+                            .await?;
                         self.logger.log(
                             std::collections::HashMap::from([
                                 ("op".to_string(), json!("reembed.job_failed")),
@@ -150,8 +144,7 @@ impl ReembedJob<'_> {
         pass.summary.succeeded_facts += 1;
         ns_state.record_success(updated_fact_id);
         update_pass_namespace_progress(pass, namespace, "running", ns_state);
-        self.persist_pass_job(pass, "running", Some(namespace), None, None)
-            .await?;
+        self.persist_pass_job(pass, Checkpoint::Running).await?;
         self.logger.log(
             std::collections::HashMap::from([
                 ("op".to_string(), json!("reembed.cursor_advanced")),
@@ -186,8 +179,7 @@ impl ReembedJob<'_> {
         ns_state.record_failure(fact_id);
         pass.summary.failed_fact_ids.push(fact_id.to_string());
         update_pass_namespace_progress(pass, namespace, "running", ns_state);
-        self.persist_pass_job(pass, "running", Some(namespace), None, None)
-            .await?;
+        self.persist_pass_job(pass, Checkpoint::Running).await?;
         self.logger.log(
             std::collections::HashMap::from([
                 ("op".to_string(), json!("reembed.fact_failed")),

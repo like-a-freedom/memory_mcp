@@ -318,35 +318,6 @@ pub async fn generate_and_update(
     update_canonical_vector(port, fact_id, vector, identity, clock_now(), policy).await
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{
-        BackfillPageDecision, BatchAdvance, SkipReason, VectorApplication, backfill_page_decision,
-        batch_advance,
-    };
-
-    #[test]
-    fn an_empty_backfill_page_with_remaining_facts_restarts_the_scan() {
-        assert_eq!(
-            backfill_page_decision(1),
-            BackfillPageDecision::RestartFromBeginning
-        );
-    }
-
-    #[test]
-    fn an_empty_backfill_page_without_remaining_facts_completes() {
-        assert_eq!(backfill_page_decision(0), BackfillPageDecision::Complete);
-    }
-
-    #[test]
-    fn disabled_provider_does_not_advance_backfill_checkpoint() {
-        assert_eq!(
-            batch_advance(VectorApplication::Skipped(SkipReason::ProviderDisabled)),
-            BatchAdvance::Halt(SkipReason::ProviderDisabled)
-        );
-    }
-}
-
 /// Progress events emitted by the reembed loop.
 ///
 /// The reporter implementation decides how to surface them (bar update,
@@ -395,4 +366,33 @@ pub trait ReembedProgressReporter: Send + Sync {
         summary: &ReembedSummary,
         elapsed: std::time::Duration,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        BackfillPageDecision, BatchAdvance, SkipReason, VectorApplication, backfill_page_decision,
+        batch_advance,
+    };
+
+    #[test]
+    fn an_empty_backfill_page_with_remaining_facts_restarts_the_scan() {
+        assert_eq!(
+            backfill_page_decision(1),
+            BackfillPageDecision::RestartFromBeginning
+        );
+    }
+
+    #[test]
+    fn an_empty_backfill_page_without_remaining_facts_completes() {
+        assert_eq!(backfill_page_decision(0), BackfillPageDecision::Complete);
+    }
+
+    #[test]
+    fn disabled_provider_does_not_advance_backfill_checkpoint() {
+        assert_eq!(
+            batch_advance(VectorApplication::Skipped(SkipReason::ProviderDisabled)),
+            BatchAdvance::Halt(SkipReason::ProviderDisabled)
+        );
+    }
 }

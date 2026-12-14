@@ -391,6 +391,9 @@ async fn reembed_resume_after_restart_uses_persisted_job_state() {
         .expect("select job")
         .expect("stored job");
     assert_eq!(job.get("status"), Some(&json!("completed")));
+    assert!(job["finished_at"].is_string());
+    assert!(job["current_namespace"].is_null());
+    assert!(job["last_error"].is_null());
 }
 
 #[tokio::test]
@@ -506,6 +509,13 @@ async fn reembed_failure_marks_job_failed() {
         .expect("select job")
         .expect("stored job");
     assert_eq!(job.get("status"), Some(&json!("failed")));
+    assert_eq!(job["current_namespace"], TEST_NAMESPACE);
+    assert!(job["finished_at"].is_string());
+    assert!(
+        job["last_error"]
+            .as_str()
+            .is_some_and(|error| error.contains("fact:bad"))
+    );
 }
 
 #[tokio::test]

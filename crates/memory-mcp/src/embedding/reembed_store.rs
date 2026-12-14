@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient, is_missing_index_error};
 
+pub(super) const REEMBED_JOB_ID: &str = "embedding_job:fact_reembed";
+
 /// Name of the fact embedding HNSW index owned by the reembed flow.
 pub const EMBEDDING_INDEX_NAME: &str = "fact_embedding_hnsw";
 
@@ -19,7 +21,7 @@ pub enum IndexRemoval {
     AlreadyAbsent,
 }
 
-/// Read-side store for the batch reembed worker.
+/// Index maintenance and checkpoints for one bound namespace.
 #[derive(Clone)]
 pub struct ReembedStoreClient {
     db: BoundDbClient,
@@ -126,21 +128,20 @@ impl ReembedStoreClient {
         self.db.query(&sql, None).await.map(|_| ())
     }
 
-    /// Load a reembed-owned record by ID.
-    pub async fn load_record(&self, record_id: &str) -> Result<Option<Value>, MemoryError> {
-        self.db.select_one(record_id).await
+    pub(super) async fn load_job(&self) -> Result<Option<Value>, MemoryError> {
+        self.db.select_one(REEMBED_JOB_ID).await
     }
 
     /// Create or update a reembed job row without exposing routing.
     ///
     /// The temporal columns are the job table's, so they are named here
     /// rather than left to the client to guess from the record id.
-    pub async fn upsert_job(&self, record_id: &str, payload: Value) -> Result<(), MemoryError> {
+    pub(super) async fn upsert_job(&self, payload: Value) -> Result<(), MemoryError> {
         let fields = crate::embedding::queries::EMBEDDING_JOB_TEMPORAL_FIELDS;
-        if self.db.select_one(record_id).await?.is_some() {
-            self.db.update(record_id, payload, fields).await?;
+        if self.db.select_one(REEMBED_JOB_ID).await?.is_some() {
+            self.db.update(REEMBED_JOB_ID, payload, fields).await?;
         } else {
-            self.db.create(record_id, payload, fields).await?;
+            self.db.create(REEMBED_JOB_ID, payload, fields).await?;
         }
         Ok(())
     }
