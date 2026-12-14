@@ -53,6 +53,7 @@ fn observation_candidate(
         attribution: super::api::ObservationAttribution {
             based_on,
             interpretation: text("agent_interpretation"),
+            interpretation_status: None,
             declared_origin: text("declared_origin"),
             source_ref: text("external_source_ref"),
         },

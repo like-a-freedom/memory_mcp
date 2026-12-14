@@ -296,17 +296,20 @@ impl super::episode_store::ObservationSnapshot<'_> {
         &self,
         mut read: SourceRead<T>,
         visibility: &PolicyTagVisibility,
-        sources: impl FnOnce(&T) -> Vec<&RecalledObservation>,
+        sources: impl FnOnce(&mut T) -> Vec<&mut RecalledObservation>,
     ) -> Result<SourceRead<T>, MemoryError> {
-        let visible = sources(&read.selection);
+        let visible = sources(&mut read.selection);
         // Disclose only dependencies already returned to this reader.
         if visible.iter().any(|s| !s.attribution.based_on.is_empty()) {
             read.limitations.push(SourceLimitation::UnverifiedBasis);
         }
-        let ids = visible.into_iter().map(|s| s.source_id.as_str()).collect();
+        let ids = visible.iter().map(|s| s.source_id.as_str()).collect();
         let (pairs, truncated) = self.conflicts(ids, visibility.allowed_tags()).await?;
         if pairs.iter().flatten().any(|side| side.quote.is_none()) {
             read.limitations.push(SourceLimitation::IncompleteCitation);
+        }
+        for source in visible {
+            source.check_interpretation(&pairs);
         }
         read.conflicts = pairs;
         if truncated && !read.limitations.contains(&SourceLimitation::Truncated) {
@@ -336,8 +339,10 @@ impl super::episode_store::ObservationSnapshot<'_> {
             read.selection.items.truncate(limit);
             read.limitations.push(SourceLimitation::Truncated);
         }
-        self.attach_conflicts(read, visibility, |selected| selected.items.iter().collect())
-            .await
+        self.attach_conflicts(read, visibility, |selected| {
+            selected.items.iter_mut().collect()
+        })
+        .await
     }
 
     pub async fn read_sources(
@@ -434,7 +439,7 @@ impl super::episode_store::ObservationSnapshot<'_> {
         }
         let mut read = self
             .attach_conflicts(read, visibility, |selected| {
-                selected.iter().flatten().collect()
+                selected.iter_mut().flatten().collect()
             })
             .await?;
         for (id, position) in ids.iter().zip(&mut read.selection) {
@@ -555,6 +560,15 @@ pub enum ObservationProcessing {
     Failed,
 }
 
+/// Textual grounding only. No status turns agent commentary into evidence.
+#[derive(schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InterpretationStatus {
+    Unverified,
+    Verbatim,
+    ConflictsWithSource,
+}
+
 /// Submitted context, separate from the verbatim observation. Never
 /// interpret a declared origin or external reference as verified authority.
 #[derive(schemars::JsonSchema, Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -563,6 +577,8 @@ pub struct ObservationAttribution {
     pub based_on: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interpretation: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interpretation_status: Option<InterpretationStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub declared_origin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -610,6 +626,24 @@ impl super::episode_context_store::Assertion {
 }
 
 impl RecalledObservation {
+    fn check_interpretation(&mut self, pairs: &[[ConflictQuote; 2]]) {
+        let Some(text) = self.attribution.interpretation.as_deref() else {
+            return;
+        };
+        // Require an explicit visible conflict and exact opposing quote.
+        // Overlapping names and lexical negation prove nothing.
+        if pairs.iter().any(|pair| {
+            pair.iter().any(|side| {
+                side.source_id == self.source_id && side.quote.as_deref().is_some_and(|q| q != text)
+            }) && pair
+                .iter()
+                .any(|side| side.source_id != self.source_id && side.quote.as_deref() == Some(text))
+        }) {
+            self.attribution.interpretation_status =
+                Some(InterpretationStatus::ConflictsWithSource);
+        }
+    }
+
     pub(super) fn render_claim(&mut self, assertion: &super::episode_context_store::Assertion) {
         self.evidence.push(ClaimEvidence {
             source_id: self.source_id.clone(),
@@ -622,12 +656,19 @@ impl RecalledObservation {
 
     pub(super) fn from_candidate(candidate: ObservationCandidate) -> Self {
         let ObservationCandidate {
-            attribution,
+            mut attribution,
             source_id,
             episode,
             processing,
             recorded_at,
         } = candidate;
+        attribution.interpretation_status = attribution.interpretation.as_deref().map(|text| {
+            if episode.content == text || episode.content.lines().any(|line| line == text) {
+                InterpretationStatus::Verbatim
+            } else {
+                InterpretationStatus::Unverified
+            }
+        });
         Self {
             evidence: vec![],
             attribution,

@@ -45,8 +45,18 @@ same safe error. Resolve references against already committed evidence. A
 client cannot supply a public ID for a new record or refer to a future batch
 position. Preserve supplied text exactly after checking it is nonblank.
 
+Each of `interpretation` and `source_ref` must fit in 8192 UTF-8 bytes after
+JSON escaping, excluding enclosing quotes. Check this per item at runtime.
+Both fields repeat on each page. The remaining half of a 32 KiB page must
+accommodate reference IDs, source text and response metadata.
+
 Check interpretation against attributable source spans and established
 claim relations. Unsupported elaborations stay attributed inferences.
+When an interpretation is present, return `interpretation_status` in the
+attribution. Mark an exact original or standalone line `verbatim`. Use
+`conflicts_with_source` only for an exact match to the opposing quote of a
+visible conflict with a different verified quote on this source. Otherwise
+use `unverified`. Recompute this on read under current permissions.
 Flag known conflict, preserve the original and never let interpretation
 supply an independent basis or override a claim. If a valid_from applies
 unambiguously to just one assertion, apply it there only. If scope remains

@@ -921,6 +921,10 @@ async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
         .expect("source search")
         .items;
     assert!(matches!(found.as_slice(), [item] if item.content == "Atlas planned"));
+    assert_eq!(
+        json!(found[0].attribution)["interpretation_status"],
+        "unverified"
+    );
     assert!(
         search_observations(&store, &policy, "deployed", 5)
             .await

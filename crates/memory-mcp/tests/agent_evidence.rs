@@ -676,6 +676,7 @@ async fn one_source_budget_preserves_both_conflict_quotes_and_public_references(
     use memory_mcp::memory::api::PolicyTagVisibility;
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = projected_observations(false).await;
+    memory.db_client.query("UPDATE episode SET agent_interpretation = 'subject: Atlas; dimension: budget; value: 55'",None,"org").await.unwrap();
     let store = EpisodeStoreClient::from(&memory.service);
     let view = store
         .observation_snapshot(TemporalContextQuery::default())
@@ -702,6 +703,17 @@ async fn one_source_budget_preserves_both_conflict_quotes_and_public_references(
     assert_eq!(page.render(Full).conflicts, page.conflicts);
     let ids = pair.clone().map(|side| side.source_id);
     let addressed = view.read_sources(&access, &ids).await.expect("ids");
+    let status_for = |value: &str| {
+        let item = addressed
+            .selection
+            .iter()
+            .flatten()
+            .find(|item| item.content.ends_with(value))
+            .unwrap();
+        serde_json::json!(item.attribution)["interpretation_status"].clone()
+    };
+    assert_eq!(status_for("30"), "conflicts_with_source");
+    assert_eq!(status_for("55"), "verbatim");
     assert_eq!(addressed.conflicts, page.conflicts);
     assert_eq!(
         addressed.selection[0].as_ref().expect("first").content,

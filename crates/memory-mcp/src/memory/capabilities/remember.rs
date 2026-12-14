@@ -4,6 +4,10 @@ use crate::memory::episode_store::{AgentItemOutcome, ItemRejection};
 
 pub use crate::knowledge::entity_resolution::IdentityAssertion;
 
+// Attribution repeats intact on every page, unlike the source body.
+// Reserve the remaining half for reference IDs and the page envelope.
+const MAX_ATTRIBUTION_FIELD: usize = 8192;
+
 const DECLARED_ORIGINS: [&str; 4] = [
     "user_statement",
     "external_source",
@@ -29,13 +33,13 @@ pub struct RememberItem {
     #[schemars(default,with="String", extend("format"="date-time"))]
     pub observed_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default, with = "String")]
+    #[schemars(default, with = "String", extend("maxLength"=MAX_ATTRIBUTION_FIELD))]
     pub interpretation: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String",extend("enum"=DECLARED_ORIGINS))]
     pub origin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default, with = "String")]
+    #[schemars(default, with = "String", extend("maxLength"=MAX_ATTRIBUTION_FIELD))]
     pub source_ref: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String", extend("format"="date-time"))]
@@ -79,11 +83,17 @@ impl RememberItem {
             ("source_ref", self.source_ref.as_deref()),
         ] {
             if value.is_some_and(|text| {
-                text.trim().is_empty() || crate::models::contains_credential_material(text)
+                text.trim().is_empty()
+                    || text.len() > MAX_ATTRIBUTION_FIELD
+                    || !serde_json::to_vec(text)
+                        .is_ok_and(|encoded| encoded.len() <= MAX_ATTRIBUTION_FIELD + 2)
+                    || crate::models::contains_credential_material(text)
             }) {
                 return Err(ItemRejection {
                     code: "invalid_content".into(),
-                    message: "Supply nonblank text without credentials.".into(),
+                    message:
+                        "Supply nonblank text without credentials, up to 8192 JSON-escaped bytes."
+                            .into(),
                     field: Some(field.into()),
                 });
             }

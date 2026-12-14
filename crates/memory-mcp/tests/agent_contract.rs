@@ -754,3 +754,24 @@ async fn selective_withdrawal_keeps_only_the_independently_quoted_sibling() {
     );
     assert!(!response.to_string().contains("budget"));
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn attribution_that_cannot_fit_recall_is_rejected_per_item() {
+    let mut client = Client::new().await;
+    let escaped = format!("text{}", "\u{0001}".repeat(6000));
+    let response = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Atlas","source_ref": escaped},
+                {"content":"Atlas","interpretation": escaped},
+                {"content":"Atlas","source_ref":"review"}
+            ]}),
+        )
+        .await;
+    let positions = &response["structuredContent"]["results"];
+    assert_eq!(positions[0]["error"]["field"], "source_ref");
+    assert_eq!(positions[1]["error"]["field"], "interpretation");
+    assert_eq!(positions[2]["status"], "stored");
+}
