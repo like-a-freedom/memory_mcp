@@ -201,6 +201,9 @@ fn imported_file_is_recallable_once_after_retry() {
 #[ignore = "candidate build"]
 fn precompact_hook_imports_a_recallable_literal() {
     let store = tempfile::tempdir().unwrap();
+    // A precompact event occurs during an existing session. Keep first-run
+    // schema installation outside the hook's 15-second receipt deadline.
+    invoke(&store, "recall", json!({"query":"Zephyr"}), false, true);
     let mut command = Command::new("bash");
     command
         .arg(concat!(

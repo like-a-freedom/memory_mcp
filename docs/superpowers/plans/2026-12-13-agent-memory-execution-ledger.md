@@ -74,8 +74,22 @@ Release qualification and production operations remain separate.
 | 10.1 | Six agent_pages cases passed, including Unicode traversal during inserts and cross-replica eviction. |
 | 10.2 | Traced continuation and shared cache validation. Changed attribution invalidated the cursor. An oversized citation could not issue a non-advancing page. |
 | 10.3 | Escaped values shared the serialized budget without skipped positions. Snapshot refinement could not restore a withdrawn cache hit. |
+| 11.1 | Three discovery handshakes and seven candidate wire cases passed. Covered escaped citations inside protocol frames. |
+| 11.2 | Checked candidate adapters and build selector against discovery_excludes_legacy_surfaces. Published catalog still awaits 14 and 16. |
+| 11.3 | Checked local and durable task adapters after 6591e099. Synchronous replay, disconnect, cancelled prefix, replica retention and expiry of old task results passed. |
+| 12.1 | Rechecked write-only refusal, receipt downgrade and tenant ID collision after eviction. Full credential matrix is prior evidence. |
+| 12.2 | Traced authorization through middleware, principal and task reauthorization. Downgrade concealed the original receipt. |
+| 12.3 | Competing account keys could not both take the final slot. Removing withdrawal policy revoked only affected keys. |
+| 12.4 | Reviewed provider-time validation and 061. Prior Keycloak and standalone registry evidence below. Deployment issuer remains a release gate. |
+| 12.5 | HTTP tenant enrichment ran through maintenance without manual leasing. Eviction and CLI cross-store isolation passed. |
+| 12.6 | Rechecked indirect withdrawal and stale task receipts. Seven existing integration cases have prior evidence at 90041386. |
+| 13.1 | Partial stdin failure and import retry passed. Hook failed once during parallel cold starts, passed alone and passed beside import on an initialized session. |
+| 13.2 | Traced StorageOnly dispatch. Two cross-process CLI cursor checks passed, including pinning and rejection by a different store. |
+| 13.3 | Verified explicit operator credential requirement for manual resolution and session ownership by the opening key. |
 
 ## Evidence log
+
+- 2026-12-14, sequential review 11–13. Ten wire cases, eight authority and operator cases and five distinct CLI cases passed. Set up a real session before testing precompact so first-run DDL does not compete with its receipt timeout. Kept the production timeout and cold file import coverage.
 
 - 2026-12-14, sequential review 06–10. All 30 focused scenarios passed. Documented that a successful targeted replacement requires a verified connector. No built-in client may borrow authority from agent metadata.
 
