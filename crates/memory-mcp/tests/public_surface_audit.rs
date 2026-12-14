@@ -15,8 +15,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[path = "support/production_source.rs"]
+mod production_source;
 #[path = "support/rust_source.rs"]
 mod rust_source;
+use production_source::{production_files, rust_files, test_cfg_item_end};
 
 /// The re-exported names that still have a consumer, and where it is.
 ///
@@ -398,12 +401,41 @@ fn public_methods_are_found_in_split_impl_files() {
     )
     .expect("write fixture");
 
-    let methods = collect_public_methods(&src);
+    let methods = collect_public_methods(&production_files(&src));
     assert!(
         methods
             .iter()
             .any(|method| { method.name == "reembed_all_facts" && method.file == file }),
         "split inherent impl methods must be inventoried: {methods:?}"
+    );
+}
+
+#[test]
+fn external_test_modules_do_not_supply_production_methods() {
+    let dir = tempfile::tempdir().expect("source tree");
+    let src = dir.path();
+    fs::write(
+        src.join("lib.rs"),
+        "#[cfg(all(test, feature = \"x\"))] mod fixtures; mod tests;",
+    )
+    .unwrap();
+    fs::create_dir(src.join("fixtures")).unwrap();
+    fs::write(src.join("fixtures.rs"), "mod nested;").unwrap();
+    fs::write(
+        src.join("fixtures/nested.rs"),
+        "impl MemoryService { pub fn fixture() {} }",
+    )
+    .unwrap();
+    fs::write(
+        src.join("tests.rs"),
+        "impl MemoryService { pub fn production() {} }",
+    )
+    .unwrap();
+
+    let methods = collect_public_methods(&production_files(src));
+    assert_eq!(
+        methods.iter().map(|m| m.name.as_str()).collect::<Vec<_>>(),
+        ["production"]
     );
 }
 
@@ -419,7 +451,7 @@ fn test_cfg_methods_do_not_enter_the_public_inventory() {
     )
     .expect("write fixture");
 
-    let methods = collect_public_methods(&src);
+    let methods = collect_public_methods(&production_files(&src));
     assert_eq!(
         methods
             .iter()
@@ -509,7 +541,7 @@ fn public_inventory_filters_compound_test_gates_and_keeps_feature_union() {
     )
     .expect("write source fixture");
 
-    let names: BTreeSet<String> = collect_public_methods(&src)
+    let names: BTreeSet<String> = collect_public_methods(&production_files(&src))
         .into_iter()
         .map(|method| method.name)
         .collect();
@@ -721,7 +753,8 @@ fn every_public_container_method_has_a_production_caller() {
         ),
     ];
 
-    let declared = collect_public_methods(&src);
+    let production = production_files(&src);
+    let declared = collect_public_methods(&production);
     assert!(
         !declared.is_empty(),
         "no `pub` methods found on MemoryService — the scan is broken, not the code"
@@ -734,9 +767,9 @@ fn every_public_container_method_has_a_production_caller() {
         "TEST_ONLY contains method(s) absent from the public inventory:\n\n{}",
         stale_test_only.join("\n")
     );
-    let production_calls = count_calls_in_files(&rust_files(&src), &names, true);
+    let production_calls = count_calls_in_files(&production, &names, true);
     let mut test_files = rust_files(&manifest.join("tests"));
-    test_files.extend(declared.iter().map(|method| method.file.clone()));
+    test_files.extend(rust_files(&src));
     test_files.sort();
     test_files.dedup();
     let test_calls = count_calls_in_files(&test_files, &names, false);
@@ -803,10 +836,10 @@ struct DeclaredMethod {
     file: PathBuf,
 }
 
-fn collect_public_methods(src: &Path) -> Vec<DeclaredMethod> {
+fn collect_public_methods(files: &[PathBuf]) -> Vec<DeclaredMethod> {
     let mut found = Vec::new();
-    for file in rust_files(src) {
-        let Ok(text) = std::fs::read_to_string(&file) else {
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(file) else {
             continue;
         };
         let tokens = rust_source::tokenize(&text)
@@ -890,215 +923,6 @@ fn collect_public_methods(src: &Path) -> Vec<DeclaredMethod> {
         }
     }
     found
-}
-
-fn rust_files(root: &Path) -> Vec<PathBuf> {
-    let mut files = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(directory) = stack.pop() {
-        let entries = std::fs::read_dir(&directory)
-            .unwrap_or_else(|error| panic!("{} is not readable: {error}", directory.display()));
-        for entry in entries {
-            let entry = entry.unwrap_or_else(|error| {
-                panic!("unreadable entry in {}: {error}", directory.display())
-            });
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                files.push(path);
-            }
-        }
-    }
-    files.sort();
-    files
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CfgValue {
-    True,
-    False,
-    Unknown,
-}
-
-fn test_cfg_item_end(
-    tokens: &[rust_source::Token],
-    attribute: usize,
-) -> Result<Option<usize>, String> {
-    if tokens.get(attribute).is_none_or(|token| token.text != "#")
-        || tokens
-            .get(attribute + 1)
-            .is_none_or(|token| token.text != "[")
-        || tokens
-            .get(attribute + 2)
-            .is_none_or(|token| token.text != "cfg")
-    {
-        return Ok(None);
-    }
-    let attribute_end = rust_source::matching_group(tokens, attribute + 1)
-        .ok_or_else(|| "unterminated cfg attribute".to_string())?;
-    let expression_open = attribute + 3;
-    if tokens
-        .get(expression_open)
-        .is_none_or(|token| token.text != "(")
-    {
-        return Err("expected a parenthesized cfg expression".into());
-    }
-    let expression_end = rust_source::matching_group(tokens, expression_open)
-        .ok_or_else(|| "unterminated cfg expression".to_string())?;
-    if expression_end + 1 != attribute_end {
-        return Err("unexpected tokens after cfg expression".into());
-    }
-    if cfg_value_when_test_is_false(&tokens[expression_open + 1..expression_end])?
-        != CfgValue::False
-    {
-        return Ok(None);
-    }
-
-    let mut cursor = attribute_end + 1;
-    let mut angles = 0usize;
-    let mut semicolon_item = false;
-    let mut kind_found = false;
-    while cursor < tokens.len() {
-        let text = tokens[cursor].text.as_str();
-        if angles == 0 {
-            if !kind_found {
-                match text {
-                    "const" => {
-                        semicolon_item = tokens
-                            .get(cursor + 1)
-                            .is_none_or(|token| token.text != "fn");
-                        kind_found = true;
-                    }
-                    "static" | "type" | "use" => {
-                        semicolon_item = true;
-                        kind_found = true;
-                    }
-                    "fn" | "mod" | "impl" | "struct" | "enum" | "trait" => kind_found = true,
-                    _ => {}
-                }
-            }
-            match text {
-                ";" => return Ok(Some(cursor)),
-                "{" if !semicolon_item => {
-                    return rust_source::matching_group(tokens, cursor)
-                        .map(Some)
-                        .ok_or_else(|| "unterminated cfg-gated item".to_string());
-                }
-                _ => {}
-            }
-        }
-        if rust_source::is_open_group(text) {
-            cursor = rust_source::matching_group(tokens, cursor)
-                .ok_or_else(|| "unterminated cfg-gated signature group".to_string())?
-                + 1;
-            continue;
-        }
-        match text {
-            "<" => angles += 1,
-            ">" if angles > 0 => angles -= 1,
-            _ => {}
-        }
-        cursor += 1;
-    }
-    Err("cfg-gated item has no body or semicolon".to_string())
-}
-
-fn cfg_value_when_test_is_false(expression: &[rust_source::Token]) -> Result<CfgValue, String> {
-    let Some(first) = expression.first() else {
-        return Err("empty cfg expression".into());
-    };
-    if matches!(first.text.as_str(), "all" | "any" | "not") {
-        if !expression.get(1).is_some_and(|token| token.text == "(") {
-            return Err(format!("unsupported cfg predicate `{}`", first.text));
-        }
-        let close = rust_source::matching_group(expression, 1)
-            .ok_or_else(|| format!("unterminated `{}` predicate", first.text))?;
-        if close + 1 != expression.len() {
-            return Err(format!("unexpected tokens in `{}` predicate", first.text));
-        }
-        let arguments = split_cfg_arguments(&expression[2..close])?;
-        if first.text == "not" {
-            if arguments.len() != 1 {
-                return Err("`not` cfg predicate requires exactly one argument".into());
-            }
-            return Ok(match cfg_value_when_test_is_false(arguments[0])? {
-                CfgValue::True => CfgValue::False,
-                CfgValue::False => CfgValue::True,
-                CfgValue::Unknown => CfgValue::Unknown,
-            });
-        }
-
-        let values = arguments
-            .iter()
-            .map(|argument| cfg_value_when_test_is_false(argument))
-            .collect::<Result<Vec<_>, _>>()?;
-        return if first.text == "all" {
-            if values.contains(&CfgValue::False) {
-                Ok(CfgValue::False)
-            } else if values.contains(&CfgValue::Unknown) {
-                Ok(CfgValue::Unknown)
-            } else {
-                Ok(CfgValue::True)
-            }
-        } else if values.contains(&CfgValue::True) {
-            Ok(CfgValue::True)
-        } else if values.contains(&CfgValue::Unknown) {
-            Ok(CfgValue::Unknown)
-        } else {
-            Ok(CfgValue::False)
-        };
-    }
-
-    if expression.len() == 1 && is_identifier(&first.text) {
-        return Ok(if first.text == "test" {
-            CfgValue::False
-        } else {
-            CfgValue::Unknown
-        });
-    }
-    if expression.len() == 3
-        && is_identifier(&expression[0].text)
-        && expression[1].text == "="
-        && expression[2].text == "<literal>"
-    {
-        return Ok(CfgValue::Unknown);
-    }
-    Err(format!(
-        "unsupported cfg expression `{}`",
-        render_tokens(expression)
-    ))
-}
-
-fn split_cfg_arguments(
-    expression: &[rust_source::Token],
-) -> Result<Vec<&[rust_source::Token]>, String> {
-    if expression.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut arguments = Vec::new();
-    let mut start = 0;
-    let mut index = 0;
-    while index < expression.len() {
-        if rust_source::is_open_group(&expression[index].text) {
-            index = rust_source::matching_group(expression, index)
-                .ok_or_else(|| "unterminated group in cfg expression".to_string())?
-                + 1;
-        } else if expression[index].text == "," {
-            if start == index {
-                return Err("empty argument in cfg expression".into());
-            }
-            arguments.push(&expression[start..index]);
-            start = index + 1;
-            index += 1;
-        } else {
-            index += 1;
-        }
-    }
-    if start < expression.len() {
-        arguments.push(&expression[start..]);
-    }
-    Ok(arguments)
 }
 
 fn count_calls_in_files(

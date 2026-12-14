@@ -12,6 +12,10 @@ use memory_mcp::knowledge::api::{
 };
 
 mod common;
+#[path = "support/production_source.rs"]
+mod production_source;
+#[path = "support/rust_source.rs"]
+mod rust_source;
 
 /// Records what was asked for so the test can prove the
 /// application layer cannot express an arbitrary table.
@@ -139,64 +143,40 @@ fn the_storage_platform_names_no_domain_table() {
 
     let storage_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/storage");
     let mut offenders: Vec<String> = Vec::new();
-    let mut stack = vec![storage_dir.clone()];
-    while let Some(current) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&current) else {
+    for path in production_source::production_files(&storage_dir) {
+        if path == storage_dir.join("table_scope.rs") {
             continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                stack.push(path.clone());
+        }
+        // Only the migration module owns full-schema checks, historical
+        // identity reconciliation and backfills across table owners.
+        if path == storage_dir.join("migrations.rs")
+            || path.starts_with(storage_dir.join("migrations"))
+        {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).expect("read storage source");
+        // Only trailing inline test modules end the production section.
+        // A test helper or external module can precede more production code.
+        let text = text
+            .split_once("#[cfg(test)]\nmod tests {")
+            .or_else(|| text.split_once("#[cfg(test)]\nmod platform_tests {"))
+            .map_or(text.as_str(), |(before, _)| before);
+        let relative = path
+            .trim_prefix(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
+            .display()
+            .to_string();
+        for (index, line) in text.lines().enumerate() {
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("//") || trimmed.is_empty() {
                 continue;
             }
-            if !path.extension().is_some_and(|ext| ext == "rs") {
-                continue;
-            }
-            // Two places in `storage/` legitimately name a domain table and
-            // must keep doing so: `table_scope.rs`, whose whole job is the
-            // partition between contexts, and the `#[cfg(test)]` modules. The
-            // claim is about production code that builds SQL for a domain.
-            let name = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or_default();
-            if name == "table_scope.rs" {
-                continue;
-            }
-            // Only the migration module owns full-schema checks, historical
-            // identity reconciliation and backfills across table owners.
-            if path == storage_dir.join("migrations.rs")
-                || path.starts_with(storage_dir.join("migrations"))
-            {
-                continue;
-            }
-            let Ok(text) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            // The `#[cfg(test)]` module at the end of the file is not
-            // production code, and a test may name any table it likes.
-            let text = match text.find("#[cfg(test)]") {
-                Some(at) => &text[..at],
-                None => &text[..],
-            };
-            let relative = path
-                .trim_prefix(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
-                .display()
-                .to_string();
-            for (index, line) in text.lines().enumerate() {
-                let trimmed = line.trim_start();
-                if trimmed.starts_with("//") || trimmed.is_empty() {
-                    continue;
-                }
-                for table in &domain_tables {
-                    if trimmed.contains(&format!("\"{table}\""))
-                        || trimmed.contains(&format!("'{table}'"))
-                        || trimmed.contains(&format!("FROM {table}"))
-                        || trimmed.contains(&format!(" type::record('{table}'"))
-                    {
-                        offenders.push(format!("{relative}:{}: {}", index + 1, trimmed));
-                    }
+            for table in &domain_tables {
+                if trimmed.contains(&format!("\"{table}\""))
+                    || trimmed.contains(&format!("'{table}'"))
+                    || trimmed.contains(&format!("FROM {table}"))
+                    || trimmed.contains(&format!(" type::record('{table}'"))
+                {
+                    offenders.push(format!("{relative}:{}: {}", index + 1, trimmed));
                 }
             }
         }

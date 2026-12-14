@@ -19,6 +19,7 @@ use crate::storage::client::SurrealDbClient;
 mod catalog;
 mod fact_access;
 mod lease;
+pub(super) mod managed_indexes;
 mod reconciliation;
 mod requirements;
 mod schema;
