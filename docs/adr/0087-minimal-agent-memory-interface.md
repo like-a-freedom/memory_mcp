@@ -101,9 +101,7 @@ request.
 Query and addressed recall use the same result structure. Detail controls
 how much supporting material is shown. Distinguish source evidence from
 claims, disclose inference, temporal applicability and conflicting evidence,
-and keep uncalibrated scores internal. Addressed source reads report
-processing as `pending`, `complete` or `failed`. Failed extraction leaves
-the source available subject to authorization and withdrawal. No mandatory
+and keep uncalibrated scores internal. [ADR-0091](0091-observation-mentions.md) retires observation processing metadata. No mandatory
 polling or separate status tool is required.
 
 ## Durable withdrawal

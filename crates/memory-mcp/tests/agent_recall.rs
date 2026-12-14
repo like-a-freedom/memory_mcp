@@ -780,6 +780,6 @@ async fn addressed_sources_report_effective_window_and_unavailable_positions() {
     assert!(
         result
             .limitations
-            .contains(&SourceLimitation::UnversionedProcessing)
+            .contains(&SourceLimitation::UnversionedSources)
     );
 }

@@ -194,7 +194,7 @@ async fn addressed_output() {
 }
 
 #[tokio::test]
-async fn processing_is_live_only_on_initial_addressed_read() {
+async fn retired_mentions_absent_from_addressed_and_snapshot_reads() {
     let mut client = Client::new().await;
     let stored = client
         .call(
@@ -207,25 +207,42 @@ async fn processing_is_live_only_on_initial_addressed_read() {
         .expect("assigned id");
     let page = client.call("recall", json!({"ids":[id,id]})).await;
     let payload = &page["structuredContent"];
-    assert_eq!(payload["items"][0]["processing"], "pending", "{payload}");
-    assert_eq!(payload["items"][1]["processing"], "pending");
-    assert!(
-        payload["limitations"]
-            .as_array()
-            .expect("limitations")
-            .contains(&json!("processing_pending"))
-    );
+    assert_eq!(payload["items"][0]["id"], id);
+    assert_eq!(payload["items"][1]["id"], id);
+    assert!(payload["items"][0].get("processing").is_none());
+    assert_eq!(payload["limitations"], json!(["unversioned_sources"]));
+    assert_eq!(payload["coverage"], "partial");
     let replay = client
         .call("recall", json!({"ids":[id],"snapshot":payload["snapshot"]}))
         .await;
     let replay = &replay["structuredContent"];
     assert!(replay["items"][0].get("processing").is_none());
-    assert!(
-        replay["limitations"]
-            .as_array()
-            .expect("limitations")
-            .contains(&json!("unversioned_processing"))
-    );
+    assert_eq!(replay["items"][0]["id"], id);
+    assert_eq!(replay["limitations"], json!(["unversioned_sources"]));
+}
+
+#[tokio::test]
+async fn retired_mentions_absent_from_full_search_and_schema() {
+    let mut client = Client::new().await;
+    let stored = client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Atlas uses PostgreSQL in production."}]}),
+        )
+        .await;
+    let id = stored["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("assigned id");
+    let page = client
+        .call("recall", json!({"query":"Atlas","detail":"full"}))
+        .await;
+    let item = &page["structuredContent"]["items"][0];
+    assert_eq!(item["id"], id);
+    assert_eq!(item["content"], "Atlas uses PostgreSQL in production.");
+    assert!(item.get("processing").is_none());
+    let schema = client.tool("recall").await["outputSchema"].to_string();
+    assert!(!schema.contains("mentions"));
+    assert!(!schema.contains("processing"));
 }
 
 #[tokio::test]

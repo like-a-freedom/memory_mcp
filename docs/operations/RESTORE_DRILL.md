@@ -271,7 +271,7 @@ Before finalization the primary and every HTTP tenant use the same
 [SurrealQL selection checks](https://surrealdb.com/docs/reference/query-language/statements/select).
 Each claim must match one fact on the same episode. Both ends of each claim
 relation and source dependency must resolve. Each item must have a request
-and exactly one outcome. A stored receipt and a versioned enrichment job
+and exactly one outcome. Every stored receipt and any retained pre-cutover enrichment job
 must resolve to an existing source. A broken link stops conversion even
 when all original row hashes match. Keep the original offline and investigate
 the discrepancy before another attempt. Never delete the affected records
@@ -520,3 +520,24 @@ After verification, exercise representative source lookups, history, tag
 restrictions and withdrawn IDs before opening traffic. Run any required
 provider-specific reembedding separately under its own recovery procedure.
 Neither re-extraction nor regenerated vectors are evidence of original facts.
+
+### Observation metadata cutover
+
+For [ADR-0091](../adr/0091-observation-mentions.md), use a disposable
+embedded store and two CLI binaries with the same namespace and database.
+Keep the cursor key and store identity intact. Stop each process before
+opening the store with the next binary.
+
+1. With the old binary, store a long Unicode observation with an idempotency
+   key. Read by ID and save the first cursor, snapshot and receipt privately.
+   Copy the closed store. Resume once to obtain a reference page.
+2. With the new binary, resume the original cursor. Compare items and source
+   offset with the reference. Reopen the original snapshot and compare text.
+   Replay the original write and compare the public ID. Store a second source.
+3. Reopen with the old binary. Confirm the second source is readable with
+   `unversioned_processing`. Separately open the closed backup with the old
+   binary and compare the first source. This only tests embedded storage.
+   Keep the tenant restore and write reconciliation checks above.
+
+This drill passed locally on 2026-12-14 with builds from `2bb8a012`
+and `e66e86e8` using SurrealKV, regex NER and embeddings disabled.

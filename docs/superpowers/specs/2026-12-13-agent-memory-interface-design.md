@@ -118,7 +118,7 @@ is unknown. Indicate `unversioned_sources` and omit unsupported recording
 times. Preserve this distinction on refinement and continuation. Explicit
 historical boundaries exclude such records under [ADR-0089](../../adr/0089-agent-observation-storage.md#current-reads-after-an-upgrade-from-an-unversioned-store).
 
-Addressed source reads expose processing status independently of coverage.
+All reads omit observation processing metadata per [ADR-0091](../../adr/0091-observation-mentions.md).
 
 ### Selection and isolation
 
@@ -338,23 +338,18 @@ One observation, immediately readable by the returned source ID.
 {"results":[{"index":0,"id":"source_123","status":"stored"}]}
 ```
 
-Addressed recall before extraction finishes. Coverage concerns what could
-be established for the request. A raw observation cannot stand in for an
-extracted claim. The first addressed read without temporal cutoffs may report
-current job state for visible sources. A repeated ID has the same state within
-the page. Jobs have no versioned history. Snapshot, continuation and explicit
-time reads therefore omit mutable processing state and disclose
-`unversioned_processing` on addressed pages.
+Addressed recall (abridged). A receipt confirms storage. The cited text
+remains source material regardless of when it is read.
 
 ```json
 {"ids":["source_123"]}
 ```
 
 ```json
-{"items":[{"id":"source_123","content":"Atlas uses PostgreSQL in production.","processing":"pending"}],"coverage":"partial","limitations":["processing_pending"]}
+{"items":[{"id":"source_123","content":"Atlas uses PostgreSQL in production."}],"coverage":"partial","limitations":["unversioned_sources"]}
 ```
 
-Search after extraction. In the candidate, search returns a claim in place
+Search with existing claims. In the candidate, search returns a claim in place
 of an observation only when one visible assertion preserves its full text
 and has a nonblank verbatim quote. Otherwise keep the original observation.
 A direct claim ID can select a narrower assertion. Recheck the claim, fact,

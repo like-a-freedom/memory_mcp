@@ -4,10 +4,6 @@ struct Reader(Option<crate::models::Episode>);
 
 #[async_trait::async_trait]
 impl ObservationReader for Reader {
-    async fn load_processing(&self, _: &str) -> Result<Option<ObservationProcessing>, MemoryError> {
-        Ok(None)
-    }
-
     async fn read_observation(
         &self,
         _: &[String],
@@ -18,7 +14,6 @@ impl ObservationReader for Reader {
             recorded_at: None,
             episode,
             source_id: id.to_owned(),
-            processing: None,
         }))
     }
 }
@@ -70,7 +65,6 @@ async fn search_rechecks_visibility_before_returning_a_storage_candidate() {
             Ok(vec![ObservationCandidate {
                 attribution: Default::default(),
                 recorded_at: None,
-                processing: None,
                 source_id: "src_private".into(),
                 episode: source(),
             }])

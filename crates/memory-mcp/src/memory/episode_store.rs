@@ -4,8 +4,8 @@
 //! The store owns its queries; SQL for episode-domain reads lives here
 //! rather than on the universal `DbClient`.
 //!
-//! The episode write also composes the source identity, receipt and projection
-//! job in one transaction. The `edge`, `fact`,
+//! An observation commits its identity and receipt with the episode
+//! in one transaction. The `edge`, `fact`,
 //! `entity` and `community` reads and the edge write used to sit on
 //! this store too; they are knowledge's canonical tables and now live
 //! in [`crate::knowledge::graph_store::KnowledgeGraphStore`]. What
@@ -21,13 +21,13 @@ use serde_json::{Value, json};
 use crate::error::MemoryError;
 use crate::storage::{BoundDbClient, DbClient};
 
-mod enrichment;
 mod observations;
 mod writes;
 
 pub use observations::ObservationSnapshot;
 
-pub(super) const AGENT_ENRICHMENT_VERSION: i64 = 1;
+// Retained only to fence pre-cutover jobs during withdrawal.
+const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.

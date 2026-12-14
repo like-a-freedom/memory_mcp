@@ -99,6 +99,11 @@ _Avoid_: source quotation, independent confirmation
   **claims**, and identical wording can describe separate occurrences.
 _Avoid_: atomic fact, unique text
 
+- **Name mention** — an occurrence of a name in **source material**.
+  The same name may refer to different subjects. Its occurrence alone
+  establishes neither identity nor support for a **claim**.
+_Avoid_: resolved identity, evidence support
+
 - **Knowledge snapshot** — the state of knowledge at a particular point
   in its recorded history. A question about a past event can have different
   answers in successive snapshots as evidence arrives.

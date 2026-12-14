@@ -368,7 +368,7 @@ async fn project_retry_cannot_rebind_an_interrupted_envelope() {
 #[tokio::test]
 async fn alias_commit_failure_leaves_no_searchable_binding_or_receipt() {
     let (db, service) = setup().await;
-    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1",None,"tenant").await.expect("fail job creation after receipt");
+    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string> ASSERT $value IS NONE",None,"tenant").await.expect("fail receipt creation");
     let batch = RememberBatch {
         items: vec![assertion("Mara Hale", &["Observer 47"])],
         idempotency_key: Some("abort".into()),
@@ -377,12 +377,12 @@ async fn alias_commit_failure_leaves_no_searchable_binding_or_receipt() {
     let state=db.query("RETURN [(SELECT VALUE id FROM episode), (SELECT VALUE id FROM agent_source_identity), (SELECT VALUE id FROM knowledge_revision), (SELECT VALUE id FROM agent_request_item), (SELECT VALUE id FROM event_projection_job)]",None,"tenant").await.expect("inspect rollback");
     assert_eq!(state, json!([[], [], [], [], []]));
     db.query(
-        "DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int>",
+        "DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string>",
         None,
         "tenant",
     )
     .await
-    .expect("restore job field");
+    .expect("restore receipt field");
     let retried = remember_batch(&service, &Local, &batch)
         .await
         .expect("resume");

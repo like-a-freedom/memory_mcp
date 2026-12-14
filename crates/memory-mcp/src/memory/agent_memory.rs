@@ -229,25 +229,12 @@ impl AgentMemoryStore {
         now: &str,
         limit: i32,
     ) -> Result<Vec<EventProjectionJobRecord>, MemoryError> {
-        self.projection_jobs(now, limit, false).await
-    }
-
-    pub(super) async fn projection_jobs(
-        &self,
-        now: &str,
-        limit: i32,
-        tenant_sources: bool,
-    ) -> Result<Vec<EventProjectionJobRecord>, MemoryError> {
-        // Filter before LIMIT so lifecycle work cannot starve the tenant worker.
-        let sql = if tenant_sources {
-            "SELECT * FROM event_projection_job WHERE processing_version = $version AND event_id IS NONE
-             AND (status IN ['awaiting_policy', 'pending'] OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now))) LIMIT $limit"
-        } else {
-            "SELECT * FROM event_projection_job WHERE status = 'pending' OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now)) LIMIT $limit"
-        };
+        // A shared queue may still contain retired observation jobs.
+        let sql = "SELECT * FROM event_projection_job WHERE processing_version IS NONE AND event_id IS NOT NONE
+            AND (status = 'pending' OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now))) LIMIT $limit";
         let rows = self
             .client
-            .query(sql, Some(serde_json::json!({"now": now, "limit": limit, "version": super::episode_store::AGENT_ENRICHMENT_VERSION})))
+            .query(sql, Some(serde_json::json!({"now": now, "limit": limit})))
             .await?;
         rows.as_array()
             .map_or_default(Vec::as_slice)
@@ -265,18 +252,6 @@ impl AgentMemoryStore {
         now: &str,
         expires_at: &str,
     ) -> Result<bool, MemoryError> {
-        self.claim_job(job_id, lease_owner, now, expires_at, false)
-            .await
-    }
-
-    pub(super) async fn claim_job(
-        &self,
-        job_id: &str,
-        lease_owner: &str,
-        now: &str,
-        expires_at: &str,
-        tenant_sources: bool,
-    ) -> Result<bool, MemoryError> {
         validate_projection_lease(job_id, lease_owner, now, expires_at)?;
         let rows = self.client.query(
             "UPDATE type::record('event_projection_job', $job_id) MERGE
@@ -287,11 +262,11 @@ impl AgentMemoryStore {
                   attempts: IF status = 'leased' THEN attempts + 1 ELSE attempts END,
                   last_error: IF status = 'leased' THEN 'lease_expired' ELSE last_error END }
              END
-             WHERE ($tenant_sources = false OR (processing_version = $version AND event_id IS NONE))
-             AND (status = 'pending' OR ($tenant_sources AND status = 'awaiting_policy')
+             WHERE processing_version IS NONE AND event_id IS NOT NONE
+             AND (status = 'pending'
                 OR (status = 'leased' AND type::datetime(lease_expires_at) <= type::datetime($now)))
              RETURN status",
-            Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "expires": expires_at, "tenant_sources":tenant_sources, "version":super::episode_store::AGENT_ENRICHMENT_VERSION})),
+            Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "expires": expires_at})),
         ).await?;
         let rows = rows
             .as_array()
@@ -316,7 +291,7 @@ impl AgentMemoryStore {
     ) -> Result<bool, MemoryError> {
         validate_projection_lease(job_id, lease_owner, now, expires_at)?;
         let rows = self.client.query(
-            "UPDATE type::record('event_projection_job', $job_id) SET lease_expires_at = $expires WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) AND type::datetime(lease_expires_at) < type::datetime($expires) RETURN AFTER",
+            "UPDATE type::record('event_projection_job', $job_id) SET lease_expires_at = $expires WHERE processing_version IS NONE AND event_id IS NOT NONE AND status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) AND type::datetime(lease_expires_at) < type::datetime($expires) RETURN AFTER",
             Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "expires": expires_at})),
         ).await?;
         let rows = rows
@@ -325,7 +300,7 @@ impl AgentMemoryStore {
         Ok(!rows.is_empty())
     }
 
-    /// Complete a lifecycle event. Source jobs must publish under their own visibility guard.
+    /// Complete a lifecycle event only. Retained observation jobs stay inert.
     pub async fn complete_projection_job(
         &self,
         job_id: &str,
@@ -351,7 +326,7 @@ impl AgentMemoryStore {
         error: &str,
     ) -> Result<bool, MemoryError> {
         let rows = self.client.query(
-            "UPDATE type::record('event_projection_job', $job_id) SET attempts = attempts + 1, status = IF attempts + 1 >= max_attempts THEN 'dead_letter' ELSE 'pending' END, last_error = $error, dead_lettered_at = IF attempts + 1 >= max_attempts THEN $now ELSE NONE END WHERE status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) RETURN AFTER",
+            "UPDATE type::record('event_projection_job', $job_id) SET attempts = attempts + 1, status = IF attempts + 1 >= max_attempts THEN 'dead_letter' ELSE 'pending' END, last_error = $error, dead_lettered_at = IF attempts + 1 >= max_attempts THEN $now ELSE NONE END WHERE processing_version IS NONE AND event_id IS NOT NONE AND status = 'leased' AND lease_owner = $owner AND type::datetime(lease_expires_at) > type::datetime($now) RETURN AFTER",
             Some(serde_json::json!({"job_id": job_id, "owner": lease_owner, "now": now, "error": error})),
         ).await?;
         let rows = rows

@@ -11,12 +11,6 @@ pub trait ObservationReader: Send + Sync {
         allowed_tags: &[String],
         public_id: &str,
     ) -> Result<Option<ObservationCandidate>, MemoryError>;
-
-    /// Only resolve job state after the source passes the visibility check.
-    async fn load_processing(
-        &self,
-        episode_id: &str,
-    ) -> Result<Option<ObservationProcessing>, MemoryError>;
 }
 
 /// The source of a name assertion is distinct from the source of an attribute.
@@ -54,9 +48,6 @@ pub struct ObservationSelection {
 #[serde(rename_all = "snake_case")]
 pub enum SourceLimitation {
     UnversionedSources,
-    UnversionedProcessing,
-    ProcessingPending,
-    ProcessingFailed,
     IncompleteCitation,
     UnverifiedBasis,
     AmbiguousAxis,
@@ -131,7 +122,6 @@ pub struct ObservationExcerpt<'a> {
     pub source_id: &'a str,
     pub content: &'a str,
     pub attribution: &'a ObservationAttribution,
-    pub processing: Option<&'a ObservationProcessing>,
     pub observed_at: Option<DateTime<Utc>>,
     pub recorded_at: Option<DateTime<Utc>>,
     /// Unicode scalar offset within the original source.
@@ -240,15 +230,6 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
         visibility: &PolicyTagVisibility,
         ids: &[String],
     ) -> Result<SourceRead<Vec<Option<RecalledObservation>>>, MemoryError> {
-        self.addressed_sources(visibility, ids, false).await
-    }
-
-    pub(in crate::memory) async fn addressed_sources(
-        &self,
-        visibility: &PolicyTagVisibility,
-        ids: &[String],
-        live_processing: bool,
-    ) -> Result<SourceRead<Vec<Option<RecalledObservation>>>, MemoryError> {
         if ids.is_empty() || !bounded_ids(ids) {
             return Err(MemoryError::Validation(
                 "invalid addressed selection".into(),
@@ -288,15 +269,6 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
             };
             sources.push(source);
         }
-        if live_processing {
-            self.attach_current_processing(
-                sources
-                    .iter_mut()
-                    .zip(ids)
-                    .filter_map(|(source, id)| source.as_mut().filter(|s| s.source_id == *id)),
-            )
-            .await?;
-        }
         // Move each body once and only clone it for an explicit repeated position.
         let mut positions: Vec<Option<RecalledObservation>> = Vec::with_capacity(ids.len());
         for (index, source) in sources.into_iter().enumerate() {
@@ -307,26 +279,7 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
                 positions[original].clone()
             });
         }
-        let mut read = self.source_read(positions);
-        if !live_processing {
-            read.limitations
-                .push(SourceLimitation::UnversionedProcessing);
-        } else {
-            for (source, id) in read.selection.iter().zip(ids) {
-                let Some(source) = source.as_ref().filter(|s| s.source_id == *id) else {
-                    continue;
-                };
-                let limitation = match source.processing {
-                    Some(ObservationProcessing::Pending) => SourceLimitation::ProcessingPending,
-                    Some(ObservationProcessing::Failed) => SourceLimitation::ProcessingFailed,
-                    Some(ObservationProcessing::Complete { .. }) => continue,
-                    None => SourceLimitation::UnversionedProcessing,
-                };
-                if !read.limitations.contains(&limitation) {
-                    read.limitations.push(limitation)
-                }
-            }
-        }
+        let read = self.source_read(positions);
         let mut read = self
             .attach_conflicts(read, visibility, |selected| {
                 selected.iter_mut().flatten().collect()
@@ -347,7 +300,6 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
 pub struct ObservationCandidate {
     pub attribution: ObservationAttribution,
     pub recorded_at: Option<DateTime<Utc>>,
-    pub processing: Option<ObservationProcessing>,
     pub source_id: String,
     pub episode: crate::models::Episode,
 }
@@ -417,18 +369,6 @@ impl ObservationVisibility for PolicyTagVisibility {
     }
 }
 
-/// Background processing is independent of source durability.
-#[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ObservationProcessing {
-    Pending,
-    /// First exact match per name as half-open UTF-8 byte ranges in the source.
-    Complete {
-        mentions: Vec<(usize, usize)>,
-    },
-    Failed,
-}
-
 /// Textual grounding only. No status turns agent commentary into evidence.
 #[derive(schemars::JsonSchema, Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -467,8 +407,6 @@ pub struct RecalledObservation {
     pub evidence: Vec<ClaimEvidence>,
     #[serde(skip_serializing_if = "ObservationAttribution::is_empty")]
     pub attribution: ObservationAttribution,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub processing: Option<ObservationProcessing>,
     #[serde(rename = "id")]
     pub source_id: String,
     pub content: String,
@@ -523,7 +461,6 @@ impl RecalledObservation {
         });
         self.source_id.clone_from(&assertion.id);
         self.content.clone_from(&assertion.content);
-        self.processing = None;
     }
 
     pub(in crate::memory) fn from_candidate(candidate: ObservationCandidate) -> Self {
@@ -531,7 +468,6 @@ impl RecalledObservation {
             mut attribution,
             source_id,
             episode,
-            processing,
             recorded_at,
         } = candidate;
         attribution.interpretation_status = attribution.interpretation.as_deref().map(|text| {
@@ -545,7 +481,6 @@ impl RecalledObservation {
             evidence: vec![],
             attribution,
             source_id,
-            processing,
             content: episode.content,
             observed_at: episode.t_ref,
             recorded_at,
@@ -577,10 +512,9 @@ pub async fn recall_observation(
     visibility: &(impl ObservationVisibility + ?Sized),
     public_id: &str,
 ) -> Result<Option<RecalledObservation>, MemoryError> {
-    let Some(mut source) = visible_observation(reader, visibility, public_id).await? else {
+    let Some(source) = visible_observation(reader, visibility, public_id).await? else {
         return Ok(None);
     };
-    source.processing = reader.load_processing(&source.episode.episode_id).await?;
     Ok(Some(RecalledObservation::from_candidate(source)))
 }
 

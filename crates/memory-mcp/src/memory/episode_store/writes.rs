@@ -1,6 +1,6 @@
 use super::{
-    AGENT_ENRICHMENT_VERSION, AgentItemInput, AgentItemOutcome, EpisodeStoreClient, ItemRejection,
-    RAW_VISIBLE, SourceReferences, new_source_id, valid_public_id, valid_source_id,
+    AgentItemInput, AgentItemOutcome, EpisodeStoreClient, ItemRejection, RAW_VISIBLE,
+    SourceReferences, new_source_id, valid_public_id, valid_source_id,
 };
 use crate::error::MemoryError;
 use crate::knowledge::queries::{BASIS_VISIBLE, basis_check};
@@ -129,7 +129,7 @@ impl EpisodeStoreClient {
     }
 
     /// Imports and watched files already have a stable episode identity.
-    /// Publish an opaque source in the same revision without queuing a second job.
+    /// Publish an opaque source in the same revision.
     pub(crate) async fn create_imported_source(
         &self,
         record_id: &str,
@@ -177,7 +177,7 @@ impl EpisodeStoreClient {
     }
 
     /// Internal stdio-style item commit. Callers must reserve and authorize the
-    /// request first. The transaction also schedules enrichment.
+    /// request first.
     pub async fn create_agent_observation_with_receipt(
         &self,
         request_id: &str,
@@ -360,32 +360,6 @@ impl EpisodeStoreClient {
             references.source_ids.iter().map(String::as_str).collect();
         bindings.insert("__agent_source_refs".into(), json!(source_refs));
         bindings.insert("allowed_tags".into(), json!(references.allowed_tags));
-        // The public source id is server-assigned and unique for an episode.  Its
-        // restricted alphabet makes this versioned job identity unambiguous.
-        bindings.insert(
-            "__agent_job_id".into(),
-            json!(format!("remember:v{AGENT_ENRICHMENT_VERSION}:{public_id}")),
-        );
-        bindings.insert(
-            "__agent_job_version".into(),
-            json!(AGENT_ENRICHMENT_VERSION),
-        );
-        bindings.insert(
-            "__agent_job_created_at".into(),
-            json!(chrono::Utc::now().to_rfc3339()),
-        );
-        bindings.insert(
-            "__agent_job_max_attempts".into(),
-            json!(crate::platform::durable_work::DEFAULT_MAX_ATTEMPTS),
-        );
-        bindings.insert(
-            "__agent_job_status".into(),
-            json!(if resource_id.is_some() {
-                "awaiting_policy"
-            } else {
-                "pending"
-            }),
-        );
         let correction_sql = correction
             .map(|target| target.bind(bindings, &mut revision))
             .unwrap_or_default();
@@ -401,8 +375,7 @@ impl EpisodeStoreClient {
              }}; \
              {source_sql}; {correction_sql} \
              FOR $__ref IN $__agent_source_refs {{ CREATE agent_source_dependency SET source_id = $__agent_public_id, target_source_id = $__ref; }}; \
-             CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id; \
-             CREATE type::record('event_projection_job', $__agent_job_id) SET job_id = $__agent_job_id, episode_id = $__agent_episode_id, processing_version = $__agent_job_version, status = $__agent_job_status, attempts = 0, max_attempts = $__agent_job_max_attempts, origin_kind = 'unknown', created_at = $__agent_job_created_at"
+             CREATE agent_request_item SET request_id = $__agent_request_id, item_index = $__agent_item_index, source_id = $__agent_public_id"
         );
         #[cfg(feature = "streamable-http")]
         let write = if let Some(resource_id) = resource_id {

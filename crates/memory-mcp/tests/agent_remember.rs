@@ -4,17 +4,9 @@ use memory_mcp::memory::request_store::RequestStoreClient;
 use memory_mcp::storage::{DbClient, EpisodeStoreClient, SurrealDbClient};
 use serde_json::json;
 
-enum AfterRead {
-    Concurrent(Arc<tokio::sync::Barrier>),
-    Kill,
-    Restrict,
-    Withdraw,
-    WithdrawAncestor(surrealdb::Surreal<surrealdb::engine::local::Db>),
-}
-
 struct ControlledRead {
     inner: Arc<SurrealDbClient>,
-    action: AfterRead,
+    barrier: Arc<tokio::sync::Barrier>,
     first: std::sync::atomic::AtomicBool,
     target: &'static str,
 }
@@ -59,72 +51,17 @@ impl DbClient for ControlledRead {
         vars: Option<serde_json::Value>,
         namespace: &str,
     ) -> Result<serde_json::Value, memory_mcp::MemoryError> {
-        if let AfterRead::WithdrawAncestor(raw) = &self.action
-            && sql.starts_with("UPDATE type::record('event_projection_job', $job) SET mentions")
-        {
-            use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
-            // Execute the real worker update, then commit a withdrawal on the
-            // upstream source before the worker transaction can commit.
-            let tx = raw.clone().begin().await.expect("begin publish");
-            let mut rows = tx
-                .query(sql.to_owned())
-                .bind(vars.expect("publication inputs"))
-                .await
-                .expect("publication")
-                .check()
-                .expect("valid update");
-            let candidates: Vec<serde_json::Value> = rows.take(0).expect("changed job");
-            assert_eq!(candidates.len(), 1);
-            let store = EpisodeStoreClient::new(self.inner.clone(), namespace);
-            assert_eq!(
-                store
-                    .withdraw("src_parent", "withdraw upstream", &[])
-                    .await?,
-                RetractOutcome::Retracted
-            );
-            assert!(
-                tx.commit().await.is_err(),
-                "withdrawal must invalidate the publication snapshot"
-            );
-            return Err(memory_mcp::MemoryError::Transient(
-                "stale publication".into(),
-            ));
-        }
         let result = self.inner.query(sql, vars, namespace).await?;
         if sql.starts_with(self.target)
             && !self.first.swap(true, std::sync::atomic::Ordering::SeqCst)
         {
-            match &self.action {
-                AfterRead::Concurrent(barrier) => {
-                    assert!(
-                        result.as_array().is_some_and(Vec::is_empty),
-                        "both clients must observe an unreserved key"
-                    );
-                    tokio::time::timeout(std::time::Duration::from_secs(10), barrier.wait())
-                        .await
-                        .expect("both lookups must complete");
-                }
-                AfterRead::Kill => signal_and_wait_for_kill().await,
-                AfterRead::WithdrawAncestor(_) => {}
-                AfterRead::Withdraw => {
-                    use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
-                    assert_eq!(
-                        EpisodeStoreClient::new(self.inner.clone(), namespace)
-                            .withdraw("src_first", "withdraw while leased", &[])
-                            .await?,
-                        RetractOutcome::Retracted
-                    );
-                }
-                AfterRead::Restrict => {
-                    self.inner
-                        .query(
-                            "UPDATE episode:first SET policy_tags = ['private']",
-                            None,
-                            namespace,
-                        )
-                        .await?;
-                }
-            }
+            assert!(
+                result.as_array().is_some_and(Vec::is_empty),
+                "both clients must observe an unreserved key"
+            );
+            tokio::time::timeout(std::time::Duration::from_secs(10), self.barrier.wait())
+                .await
+                .expect("both lookups must complete");
         }
         Ok(result)
     }
@@ -327,7 +264,7 @@ async fn reference_cannot_cross_the_bound_surreal_namespace() {
 }
 
 #[tokio::test]
-async fn committed_item_has_one_durable_enrichment_job_even_after_replay() {
+async fn retired_mentions_create_no_jobs_even_after_replay() {
     let db = Arc::new(
         SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
             .await
@@ -359,24 +296,7 @@ async fn committed_item_has_one_durable_enrichment_job_even_after_replay() {
         .await
         .expect("replay");
     let jobs = db.query("SELECT episode_id, processing_version, status FROM event_projection_job WHERE episode_id = 'episode:one'", None, "tenant").await.expect("query jobs");
-    assert_eq!(
-        jobs,
-        json!([{"episode_id":"episode:one", "processing_version":1, "status":"pending"}])
-    );
-    let queue = memory_mcp::storage::AgentMemoryStore::new(db.clone(), "tenant");
-    let job = queue
-        .load_job("remember:v1:src_one")
-        .await
-        .expect("load job")
-        .expect("job exists");
-    assert_eq!(job.processing_version, Some(1));
-    assert_eq!(job.event_id, None);
-    let runnable = queue
-        .load_pending_jobs("2100-01-01T00:00:00Z", 50)
-        .await
-        .expect("load runnable jobs");
-    assert_eq!(runnable.len(), 1);
-    assert_eq!(runnable[0].job_id, job.job_id);
+    assert_eq!(jobs, json!([]));
 }
 
 #[tokio::test]
@@ -476,7 +396,7 @@ async fn concurrent_retries_resolve_to_one_request_identity() {
     let first = RequestStoreClient::new(
         Arc::new(ControlledRead {
             inner: first,
-            action: AfterRead::Concurrent(barrier.clone()),
+            barrier: barrier.clone(),
             first: std::sync::atomic::AtomicBool::new(false),
             target: "SELECT request_id, payload_digest FROM agent_request",
         }),
@@ -485,7 +405,7 @@ async fn concurrent_retries_resolve_to_one_request_identity() {
     let second = RequestStoreClient::new(
         Arc::new(ControlledRead {
             inner: second,
-            action: AfterRead::Concurrent(barrier),
+            barrier,
             first: std::sync::atomic::AtomicBool::new(false),
             target: "SELECT request_id, payload_digest FROM agent_request",
         }),
@@ -940,7 +860,7 @@ async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
         )
         .await
         .expect("job origin"),
-        json!(["unknown"])
+        json!([])
     );
 }
 
@@ -1051,7 +971,7 @@ async fn batch_attribution_preserves_both_values_without_deriving_authority_from
         )
         .await
         .expect("job origins"),
-        json!(["unknown", "unknown"])
+        json!([])
     );
     assert_eq!(
         db.query("SELECT VALUE id FROM claim", None, "tenant")
@@ -1059,76 +979,6 @@ async fn batch_attribution_preserves_both_values_without_deriving_authority_from
             .expect("no inferred claims"),
         json!([])
     );
-}
-
-#[tokio::test]
-async fn observation_processing_after_reopen_matches_addressed_and_lexical_reads() {
-    use memory_mcp::memory::api::{
-        ObservationProcessing::{Complete, Failed, Pending},
-        PolicyTagVisibility, RememberBatch, recall_observation, remember_batch,
-        search_observations,
-    };
-    use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
-    let directory = tempfile::tempdir().expect("isolated directory");
-    let db = open_request_store(directory.path()).await;
-    let service = memory_mcp::service::MemoryService::new(
-        db.clone(),
-        "tenant".into(),
-        "warn".into(),
-        50,
-        100,
-    )
-    .expect("service");
-    let command = RememberBatch {
-        items: vec![
-            "Atlas paused".into(),
-            "Atlas failed".into(),
-            "Atlas complete".into(),
-        ],
-        idempotency_key: None,
-    };
-    let results = remember_batch(&service, &TestAuthority::default(), &command)
-        .await
-        .expect("admit");
-    let [Stored(paused), Stored(failed), Stored(done)] = results.as_slice() else {
-        panic!("expected all sources committed")
-    };
-    // Pause one lease and block a second job at its final attempt.
-    db.query("UPDATE event_projection_job SET status = 'leased', lease_expires_at = '2100-01-01T00:00:00Z' WHERE episode_id IN (SELECT VALUE episode_id FROM episode WHERE content = 'Atlas paused'); UPDATE episode SET policy_tags = ['private'] WHERE content = 'Atlas failed'; UPDATE event_projection_job SET max_attempts = 1 WHERE episode_id IN (SELECT VALUE episode_id FROM episode WHERE content = 'Atlas failed')", None, "tenant").await.expect("prepare outcomes");
-    assert_eq!(
-        memory_mcp::service::agent_memory::run_projection_pass(&service)
-            .await
-            .expect("process"),
-        1
-    );
-    drop(service);
-    db.shutdown().await.expect("stop writer");
-    drop(db);
-    let reopened = open_request_store(directory.path()).await;
-    let store = EpisodeStoreClient::new(reopened.clone(), "tenant");
-    let policy = PolicyTagVisibility::new(vec!["private".into()]);
-    let found = search_observations(&store, &policy, "Atlas", 5)
-        .await
-        .expect("lexical search")
-        .items;
-    assert_eq!(found.len(), 3);
-    let check = async |id: &str, content: &str| {
-        let addressed = recall_observation(&store, &policy, id)
-            .await
-            .expect("lookup")
-            .expect("visible");
-        assert_eq!(addressed.content, content);
-        assert!(found.contains(&addressed));
-        addressed.processing
-    };
-    assert_eq!(check(paused, "Atlas paused").await, Some(Pending));
-    assert_eq!(check(failed, "Atlas failed").await, Some(Failed));
-    assert!(matches!(
-        check(done, "Atlas complete").await,
-        Some(Complete { .. })
-    ));
-    drop(store);
-    reopened.shutdown().await.expect("close reader");
 }
 
 fn batch_payload() -> serde_json::Value {
@@ -1329,11 +1179,8 @@ async fn reserved_request_survives_surreal_kv_restart() {
             "tenant",
         )
         .await
-        .expect("read recovered enrichment job");
-    assert_eq!(
-        jobs,
-        json!([{"episode_id":"episode:first", "processing_version":1, "status":"pending"}])
-    );
+        .expect("read jobs after restart");
+    assert_eq!(jobs, json!([]));
     assert_eq!(
         EpisodeStoreClient::new(reopened.clone(), "tenant")
             .read_agent_item_outcome(&replay, 1)
@@ -1600,7 +1447,7 @@ async fn http_item_replay_emits_one_event_with_one_receipt() {
         )
         .await
         .expect("HTTP job");
-    assert_eq!(held, json!(["awaiting_policy"]));
+    assert_eq!(held, json!([]));
     assert_eq!(events, json!(["episode_created"]));
     assert_eq!(revisions, json!([1]));
 }
@@ -1629,7 +1476,7 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
     let first = EpisodeStoreClient::new(
         Arc::new(ControlledRead {
             inner: a.clone(),
-            action: AfterRead::Concurrent(barrier.clone()),
+            barrier: barrier.clone(),
             first: std::sync::atomic::AtomicBool::new(false),
             target: "SELECT source_id, rejection_code",
         }),
@@ -1638,7 +1485,7 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
     let second = EpisodeStoreClient::new(
         Arc::new(ControlledRead {
             inner: b,
-            action: AfterRead::Concurrent(barrier),
+            barrier,
             first: std::sync::atomic::AtomicBool::new(false),
             target: "SELECT source_id, rejection_code",
         }),
@@ -1687,7 +1534,7 @@ async fn concurrent_item_attempts_commit_one_source_and_receipt() {
         )
         .await
         .expect("read jobs");
-    assert_eq!(jobs, json!([1]));
+    assert_eq!(jobs, json!([]));
 }
 
 #[cfg(feature = "streamable-http")]
@@ -1745,7 +1592,7 @@ async fn http_outbox_failure_rolls_back_source_dependencies() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-async fn http_enrichment_failure_does_not_publish_an_outbox_event() {
+async fn http_receipt_failure_does_not_publish_an_outbox_event() {
     let db = Arc::new(
         SurrealDbClient::connect_in_memory("agent_request", "tenant", "warn")
             .await
@@ -1759,7 +1606,7 @@ async fn http_enrichment_failure_does_not_publish_an_outbox_event() {
     )
     .await
     .expect("install outbox");
-    db.query("DEFINE FIELD OVERWRITE processing_version ON event_projection_job TYPE option<int> ASSERT $value != 1", None, "tenant").await.expect("inject failure");
+    db.query("DEFINE FIELD OVERWRITE source_id ON agent_request_item TYPE option<string> ASSERT $value != 'src_broken'", None, "tenant").await.expect("inject failure");
     let request = RequestStoreClient::new(db.clone(), "tenant")
         .reserve_remember("owner", "retry", &json!({"items":[{"content":"original"}]}))
         .await
@@ -2093,7 +1940,7 @@ async fn concurrent_rejection_and_storage_have_one_terminal_outcome() {
     let wrap = || {
         Arc::new(ControlledRead {
             inner: db.clone(),
-            action: AfterRead::Concurrent(barrier.clone()),
+            barrier: barrier.clone(),
             first: std::sync::atomic::AtomicBool::new(false),
             target: "SELECT source_id, rejection_code",
         })
@@ -2147,21 +1994,7 @@ async fn missing_rejection_field_blocks_schema_readiness() {
 }
 
 #[tokio::test]
-async fn observation_processing_lookup_uses_the_source_version_index() {
-    let db = request_database().await;
-    let plan = db.query(
-        "SELECT episode_id, status, mentions FROM event_projection_job WHERE episode_id IN $ids AND processing_version = $version EXPLAIN",
-        Some(json!({"ids":["episode:first","episode:second"], "version":1})), "tenant"
-    ).await.expect("inspect the batch processing lookup");
-    assert!(
-        plan.to_string()
-            .contains("event_projection_job_source_version"),
-        "unexpected plan {plan}"
-    );
-}
-
-#[tokio::test]
-async fn observation_processing_restricted_source_hides_invalid_job_state() {
+async fn retired_mentions_legacy_state_does_not_affect_visibility() {
     use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation};
     let dir = tempfile::tempdir().expect("directory");
     let db = open_request_store(dir.path()).await;
@@ -2175,18 +2008,20 @@ async fn observation_processing_restricted_source_hides_invalid_job_state() {
                "content":"original", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":["private"]}))
         .await.expect("restricted source");
     db.query(
-        "UPDATE event_projection_job SET status = 'unknown' WHERE episode_id = 'episode:secret'",
+        "CREATE event_projection_job:old SET job_id='old',episode_id='episode:secret',processing_version=1,status='completed',origin_kind='unknown',created_at='2026-01-01T00:00:00Z'",
         None,
         "tenant",
     )
     .await
-    .expect("damage job");
+    .expect("seed legacy job");
     let denied = PolicyTagVisibility::new(vec![]);
     let allowed = PolicyTagVisibility::new(vec!["private".into()]);
-    assert!(matches!(
-        recall_observation(&store, &allowed, "src_secret").await,
-        Err(memory_mcp::MemoryError::Storage(_))
-    ));
+    assert!(
+        recall_observation(&store, &allowed, "src_secret")
+            .await
+            .expect("read")
+            .is_some()
+    );
     assert_eq!(
         recall_observation(&store, &denied, "src_secret")
             .await
@@ -2196,126 +2031,42 @@ async fn observation_processing_restricted_source_hides_invalid_job_state() {
     db.shutdown().await.expect("close");
 }
 
-async fn start_source_pass(db: Arc<SurrealDbClient>, action: AfterRead) {
-    let request = RequestStoreClient::new(db.clone(), "tenant")
-        .reserve_remember("owner", "worker", &batch_payload())
-        .await
-        .expect("reserve");
-    EpisodeStoreClient::new(db.clone(), "tenant")
-        .create_agent_observation_with_receipt(&request, 0, "episode:first", "src_first",
-            json!({"episode_id":"episode:first", "source_type":"observation", "source_id":"first",
-                   "content":"Alice Smith moved to Paris.", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]}))
-        .await.expect("commit");
-    let controlled = Arc::new(ControlledRead {
-        inner: db,
-        action,
-        first: false.into(),
-        target: "SELECT VALUE content FROM type::record",
-    });
-    let service = memory_mcp::service::MemoryService::new(
-        controlled.clone(),
-        "tenant".into(),
-        "warn".into(),
-        50,
-        100,
-    )
-    .expect("service");
-    let count = memory_mcp::service::agent_memory::run_projection_pass(&service)
-        .await
-        .expect("pass");
-    assert!(
-        controlled.first.load(std::sync::atomic::Ordering::SeqCst),
-        "worker must load source"
-    );
-    assert_eq!(count, 0);
-}
-
-#[tokio::test]
-#[ignore = "spawned only by the enrichment recovery test"]
-async fn leased_source_child() {
-    let path = std::env::var_os("AGENT_REMEMBER_TEST_DIR").expect("isolated directory");
-    start_source_pass(
-        open_request_store(std::path::Path::new(&path)).await,
-        AfterRead::Kill,
-    )
-    .await;
-}
-
-#[tokio::test]
-async fn source_worker_recovers_after_kill_without_duplicate_output() {
-    use memory_mcp::service::agent_memory::run_projection_pass;
-    let dir = tempfile::tempdir().expect("isolated directory");
-    let db = kill_after_signal(&dir, "leased_source_child").await;
-    let expired = db.query("UPDATE event_projection_job SET lease_expires_at = '2026-01-01T00:00:00Z' WHERE status = 'leased' RETURN job_id",None,"tenant").await.expect("expire lost lease");
-    assert_eq!(expired, json!([{"job_id":"remember:v1:src_first"}]));
-    let service = memory_mcp::service::MemoryService::new(
-        db.clone(),
-        "tenant".into(),
-        "warn".into(),
-        50,
-        100,
-    )
-    .expect("service");
-    assert_eq!(run_projection_pass(&service).await.expect("retry"), 1);
-    assert_eq!(run_projection_pass(&service).await.expect("repeat"), 0);
-    let output = db
-        .query(
-            "SELECT status, attempts, mentions FROM event_projection_job",
-            None,
-            "tenant",
-        )
-        .await
-        .expect("output");
-    use memory_mcp::memory::api::{ObservationProcessing, PolicyTagVisibility, recall_observation};
-    let read = recall_observation(
-        &EpisodeStoreClient::new(db.clone(), "tenant"),
-        &PolicyTagVisibility::new(vec![]),
-        "src_first",
-    )
-    .await
-    .expect("read")
-    .expect("visible");
-    assert!(read.observed_at.is_none());
-    let Some(ObservationProcessing::Complete { mentions }) = read.processing else {
-        panic!("missing completed output")
-    };
-    assert_eq!(json!(mentions), output[0]["mentions"]);
-    assert!(
-        mentions
-            .iter()
-            .any(|&(start, end)| read.content.get(start..end) == Some("Alice Smith"))
-    );
-    assert_eq!(output[0]["attempts"], 1);
-    assert_eq!(output[0]["status"], "completed");
-    assert!(
-        output[0]["mentions"]
-            .as_array()
-            .is_some_and(|spans| !spans.is_empty()),
-        "{output}"
-    );
-    db.shutdown().await.expect("close");
-}
-
-#[tokio::test]
-async fn source_worker_rechecks_tags_before_publishing() {
-    let db = request_database().await;
-    start_source_pass(db.clone(), AfterRead::Restrict).await;
-    let output = db
-        .query(
-            "SELECT status, mentions IS NONE AS unpublished FROM event_projection_job",
-            None,
-            "tenant",
-        )
-        .await
-        .expect("output");
-    assert_eq!(output, json!([{"status":"pending", "unpublished":true}]));
-}
-
-#[tokio::test]
-async fn source_worker_cannot_skip_publication_by_completing_a_lifecycle_event() {
+async fn retained_lease() -> memory_mcp::storage::AgentMemoryStore {
     let db = request_database().await;
     db.query("CREATE event_projection_job:first SET job_id = 'first', episode_id = 'episode:first', processing_version = 1, status = 'leased', lease_owner = 'owner', lease_expires_at = '2026-01-01T00:01:00Z', origin_kind = 'unknown', created_at = '2026-01-01T00:00:00Z'", None, "tenant").await.expect("leased source job");
-    let queue = memory_mcp::storage::AgentMemoryStore::new(db, "tenant");
+    memory_mcp::storage::AgentMemoryStore::new(db, "tenant")
+}
+
+#[tokio::test]
+async fn retired_mentions_cannot_be_renewed_by_previous_owner() {
+    let queue = retained_lease().await;
+    assert!(
+        !queue
+            .renew_projection_job(
+                "first",
+                "owner",
+                "2026-01-01T00:00:01Z",
+                "2026-01-01T00:02:00Z"
+            )
+            .await
+            .expect("renew")
+    );
+}
+
+#[tokio::test]
+async fn retired_mentions_cannot_be_requeued_by_previous_owner() {
+    let queue = retained_lease().await;
+    assert!(
+        !queue
+            .fail_projection_job("first", "owner", "2026-01-01T00:00:01Z", "stale")
+            .await
+            .expect("fail")
+    );
+}
+
+#[tokio::test]
+async fn retired_mentions_cannot_be_completed_as_events() {
+    let queue = retained_lease().await;
     assert!(
         !queue
             .complete_projection_job("first", "owner", "2026-01-01T00:00:01Z")
@@ -2325,59 +2076,36 @@ async fn source_worker_cannot_skip_publication_by_completing_a_lifecycle_event()
 }
 
 #[tokio::test]
-async fn source_worker_cannot_publish_after_withdrawal() {
+async fn retired_mentions_cannot_starve_event_queue_or_be_claimed() {
     let db = request_database().await;
-    start_source_pass(db.clone(), AfterRead::Withdraw).await;
-    let output = db
-        .query(
-            "SELECT status, mentions IS NONE AS unpublished FROM event_projection_job",
-            None,
-            "tenant",
-        )
-        .await
-        .expect("output");
-    assert_eq!(output, json!([{"status":"withdrawn", "unpublished":true}]));
-}
-
-#[tokio::test]
-async fn source_worker_cannot_commit_across_an_ancestor_withdrawal() {
-    use surrealdb::{Surreal, engine::local::Mem};
-    let raw = Surreal::new::<Mem>(()).await.expect("open");
-    raw.use_ns("tenant").use_db("memory").await.expect("bind");
-    let db = Arc::new(SurrealDbClient::from_prebound_mem(
-        raw.clone(),
-        "tenant",
-        "warn",
-    ));
-    db.apply_migrations("tenant").await.expect("migrate");
-    let store = EpisodeStoreClient::new(db.clone(), "tenant");
-    store
-        .create_agent_observation(
-            "episode:parent",
-            "src_parent",
-            json!({
-                "episode_id":"episode:parent","source_type":"observation","source_id":"parent",
-                "content":"parent","t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]
-            }),
-        )
-        .await
-        .expect("parent");
-    db.query(
-        "CREATE agent_source_dependency SET source_id='src_first',target_source_id='src_parent'",
-        None,
-        "tenant",
-    )
-    .await
-    .expect("basis");
-    tokio::time::timeout(
-        std::time::Duration::from_secs(15),
-        start_source_pass(db.clone(), AfterRead::WithdrawAncestor(raw)),
-    )
-    .await
-    .expect("bounded publish");
-    let result=db.query("SELECT mentions IS NONE AS unpublished FROM event_projection_job WHERE episode_id='episode:first'",None,"tenant").await.expect("state");
-    assert_eq!(result, json!([{"unpublished":true}]));
-    assert_eq!(db.query("SELECT VALUE withdrawal_reason FROM agent_source_identity WHERE public_id='src_parent'",None,"tenant").await.expect("withdrawn"),json!(["withdraw upstream"]));
+    db.query("CREATE event_projection_job:old SET job_id='old', episode_id='episode:old', processing_version=1, status='leased',lease_owner='old',lease_expires_at='2026-01-01T00:00:01Z',origin_kind='unknown',created_at='2026-01-01T00:00:00Z';
+    CREATE event_projection_job:pending SET job_id='pending', episode_id='episode:pending', processing_version=1, status='pending',origin_kind='unknown',created_at='2026-01-01T00:00:00Z';
+    CREATE event_projection_job:live SET job_id='live',event_id='live',episode_id='episode:live',status='pending',origin_kind='lifecycle_adapter',created_at='2026-01-01T00:00:00Z'",None,"tenant").await.expect("mixed queue");
+    let queue = memory_mcp::storage::AgentMemoryStore::new(db, "tenant");
+    let now = "2026-01-01T00:00:02Z";
+    let jobs = queue.load_pending_jobs(now, 1).await.expect("queue");
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].job_id, "live");
+    assert_eq!(
+        queue
+            .load_pending_jobs(now, 50)
+            .await
+            .expect("unfiltered batch")
+            .len(),
+        1
+    );
+    assert!(
+        !queue
+            .claim_projection_job("old", "worker", now, "2026-01-01T00:01:00Z")
+            .await
+            .expect("expired lease")
+    );
+    assert!(
+        !queue
+            .claim_projection_job("pending", "worker", now, "2026-01-01T00:01:00Z")
+            .await
+            .expect("pending")
+    );
 }
 
 struct InterruptedTask {
