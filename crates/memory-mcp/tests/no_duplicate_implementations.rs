@@ -39,7 +39,7 @@ const CANONICAL: &[(&str, Option<&str>)] = &[
 /// from "consolidating" one and silently changing retrieval.
 const NOT_DUPLICATES: &[(&str, &str, &str)] = &[(
     "lexical_query_overlap_for_fact",
-    "src/memory/retrieval/lexical.rs",
+    "src/memory/retrieval/lexical/scoring.rs",
     "A `Fact`-typed entry point beside the `Value`-typed `lexical_query_overlap`. \
          One operation, two input types: the `Value` form parses the record first, \
          and the `Fact` form does not have to.",

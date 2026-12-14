@@ -7,7 +7,10 @@ use chrono::{DateTime, Utc};
 
 use crate::error::MemoryError;
 use crate::logging::LogLevel;
-use crate::memory::api::{ObservationExcerpt, RecallDetail, RecalledObservation};
+use crate::memory::api::{
+    ObservationExcerpt, ObservationSelection, RecallDetail, RecalledObservation, SourceLimitation,
+    SourceRead, SourceView, SubjectMatch,
+};
 use crate::models::{AccessPayload, AssembledContextItem, Episode};
 use crate::platform::log_event::log_event;
 use crate::storage::value_helpers::json_string;
@@ -17,10 +20,51 @@ use super::filtering::{
 };
 use super::types::RetrievalTier;
 
-pub(super) fn excerpt(
-    source: &RecalledObservation,
-    detail: RecallDetail,
-) -> ObservationExcerpt<'_> {
+impl SourceRead<ObservationSelection> {
+    pub fn render(&self, detail: RecallDetail) -> SourceView<'_> {
+        self.render_sources(
+            detail,
+            Some(&self.selection.subject),
+            self.selection.items.iter().map(Some),
+        )
+    }
+}
+impl SourceRead<Vec<Option<RecalledObservation>>> {
+    pub fn render(&self, detail: RecallDetail) -> SourceView<'_> {
+        self.render_sources(detail, None, self.selection.iter().map(Option::as_ref))
+    }
+}
+impl<T> SourceRead<T> {
+    fn render_sources<'a>(
+        &'a self,
+        detail: RecallDetail,
+        subject: Option<&'a SubjectMatch>,
+        sources: impl Iterator<Item = Option<&'a RecalledObservation>>,
+    ) -> SourceView<'a> {
+        let items = sources
+            .map(|s| s.map(|source| excerpt(source, detail)))
+            .collect::<Vec<_>>();
+        let mut limitations = self.limitations.clone();
+        if items
+            .iter()
+            .flatten()
+            .any(|item| item.next_offset.is_some())
+            && !limitations.contains(&SourceLimitation::Truncated)
+        {
+            limitations.push(SourceLimitation::Truncated);
+        }
+        SourceView {
+            items,
+            subject,
+            conflicts: &self.conflicts,
+            snapshot: &self.snapshot,
+            effective_window: self.effective_window,
+            limitations,
+        }
+    }
+}
+
+fn excerpt(source: &RecalledObservation, detail: RecallDetail) -> ObservationExcerpt<'_> {
     let (content, count) = super::budget::citation_prefix(&source.content, detail.scalar_limit());
     ObservationExcerpt {
         source_id: &source.source_id,
