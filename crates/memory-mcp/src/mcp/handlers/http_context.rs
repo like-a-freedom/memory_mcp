@@ -11,7 +11,8 @@ use tokio::sync::Semaphore;
 pub(super) struct TenantContext {
     tasks: Arc<dyn TaskStore>,
     pub(super) id: String,
-    pub(super) plan: QuotaPlan,
+    #[cfg(feature = "mcp-apps")]
+    pub(super) max_open_app_sessions: u32,
     pub(super) extraction_semaphore: Arc<Semaphore>,
 }
 
@@ -58,7 +59,8 @@ impl MemoryMcp {
         handler.tenant = Some(Arc::new(TenantContext {
             id,
             tasks,
-            plan,
+            #[cfg(feature = "mcp-apps")]
+            max_open_app_sessions: plan.max_open_app_sessions,
             extraction_semaphore: Arc::new(Semaphore::new(permits)),
         }));
         handler

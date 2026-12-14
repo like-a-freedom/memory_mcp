@@ -144,7 +144,7 @@ impl MemoryMcp {
                 .as_ref()
                 .ok_or_else(|| Self::internal_error("durable app session has no tenant binding"))?;
             let tenant_id = tenant.id.as_str();
-            let max_open_per_tenant = tenant.plan.max_open_app_sessions;
+            let max_open_per_tenant = tenant.max_open_app_sessions;
             let record =
                 crate::bootstrap::integration::provisioning_app_sessions::open_tenant_app_session(
                     store,
