@@ -22,7 +22,7 @@ serial=()
 extended=()
 while IFS= read -r target; do
   case "$target" in
-    tools_e2e|agent_evidence|claim_reconciliation_e2e)
+    tools_e2e|agent_evidence|claim_reconciliation_e2e|assemble_context_reconciliation|assemble_context_supersession_ranking|longmem_acceptance)
       if [[ $profile == default ]]; then
         serial+=(--test "$target")
       else
