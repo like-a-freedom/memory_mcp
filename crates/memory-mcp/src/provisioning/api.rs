@@ -359,13 +359,8 @@ pub trait ApiKeyIssuancePort: Send + Sync {
     async fn insert_key(&self, key: NewApiKeyRecord) -> Result<(), MemoryError>;
 }
 
-pub async fn create_api_key(
-    port: &(impl ApiKeyIssuancePort + ?Sized),
-    command: CreateApiKeyCommand,
-    now: DateTime<Utc>,
-) -> Result<CreatedApiKey, MemoryError> {
+pub fn validate_api_key_grants(grants: &[String]) -> Result<(), MemoryError> {
     use crate::models::registry::MEMORY_SCOPES;
-    let grants = &command.grants;
     if grants.is_empty()
         || grants.len() > MEMORY_SCOPES.len()
         || grants.iter().enumerate().any(|(i, grant)| {
@@ -374,6 +369,15 @@ pub async fn create_api_key(
     {
         return Err(MemoryError::Validation("invalid API key grants".into()));
     }
+    Ok(())
+}
+
+pub async fn create_api_key(
+    port: &(impl ApiKeyIssuancePort + ?Sized),
+    command: CreateApiKeyCommand,
+    now: DateTime<Utc>,
+) -> Result<CreatedApiKey, MemoryError> {
+    validate_api_key_grants(&command.grants)?;
     let owner = port.owner(&command.account_id).await?.ok_or_else(|| {
         MemoryError::NotFound(format!("account {} not found", command.account_id))
     })?;

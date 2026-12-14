@@ -339,6 +339,14 @@ pub trait ApiKeyStore: Send + Sync + 'static {
 
     async fn list_api_keys(&self, account_id: &str) -> Result<Vec<ApiKeyMeta>, MemoryError>;
 
+    async fn update_grants(
+        &self,
+        account_id: &str,
+        key_id: &str,
+        version: u64,
+        grants: &[String],
+    ) -> Result<(), MemoryError>;
+
     async fn revoke_api_key(&self, account_id: &str, key_id: &str) -> Result<(), MemoryError>;
 
     async fn touch_api_key(&self, key_id: &str, used_at: DateTime<Utc>) -> Result<(), MemoryError>;

@@ -442,6 +442,16 @@ mod tests {
             Ok(Vec::new())
         }
 
+        async fn update_grants(
+            &self,
+            _account_id: &str,
+            _key_id: &str,
+            _version: u64,
+            _grants: &[String],
+        ) -> Result<(), MemoryError> {
+            unreachable!()
+        }
+
         async fn revoke_api_key(
             &self,
             _account_id: &str,

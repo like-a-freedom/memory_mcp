@@ -135,7 +135,8 @@ pub fn build_router(
             )
             .route(
                 "/api/v1/account/api_keys/{id}",
-                delete(crate::control::account_api::revoke_api_key),
+                delete(crate::control::account_api::revoke_api_key)
+                    .patch(crate::control::account_api::update_grants),
             )
             .route(
                 "/api/v1/account/identity_links",

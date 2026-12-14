@@ -633,12 +633,6 @@ async fn issued_api_key_credential_authenticates_against_the_data_plane() {
 
 #[tokio::test]
 async fn list_api_keys_returns_bootstrap_key() {
-    // The `list_api_keys` Surreal query uses the documented
-    // `query_json` take-pattern that refuses a single value from
-    // a multi-row statement. With the bootstrap key as the only
-    // key for the account, the list result is exactly one row and
-    // the take succeeds. This proves the list endpoint is wired
-    // and the bootstrap provisioning wrote the expected record.
     let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
@@ -674,17 +668,6 @@ async fn list_api_keys_returns_bootstrap_key() {
 
 #[tokio::test]
 async fn create_and_revoke_api_key_round_trip() {
-    // The control-plane `list_api_keys` path triggers the documented
-    // `SurrealHandle::query_json` multi-row limitation: it uses
-    // `take::<Option<Value>>(0)` and refuses to take a single value
-    // from a statement that returns more than one row. Until that
-    // latent bug is fixed (see AGENTS.md / memory), the list call
-    // is only stable when the account has zero or one key total
-    // (active or revoked). The bootstrap path provisions one key,
-    // so we exercise the API-key *create* and *revoke* contract by
-    // observing their 201/204 responses directly, and document the
-    // list assertion that will be re-enabled once the query_json
-    // bug is fixed.
     let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(5))
@@ -697,9 +680,6 @@ async fn create_and_revoke_api_key_round_trip() {
     // The bootstrap key id is `ak_<uuid>` from the api key secret.
     let bootstrap_key_id = "ak_00000000-0000-4000-8000-000000000000";
 
-    // Revoke the bootstrap key first so the account has zero
-    // active keys. This single-row call avoids the query_json
-    // multi-row limitation (the UPDATE returns 1 row).
     let revoke_bootstrap = client
         .delete(format!(
             "{}/api/v1/account/api_keys/{bootstrap_key_id}",
@@ -729,11 +709,6 @@ async fn create_and_revoke_api_key_round_trip() {
     let body: serde_json::Value = create.json().await.expect("create json");
     let key_id = body["id"].as_str().expect("key id").to_string();
 
-    // Revoke the new key. The 204 + idempotent re-revoke below
-    // prove the revoke path returns 204 once the row is already
-    // gone (the storage layer treats `rows.is_empty()` as a
-    // successful no-op for an already-revoked key, but the
-    // Surreal `list_api_keys` row-count check rejects two rows).
     let revoke = client
         .delete(format!(
             "{}/api/v1/account/api_keys/{}",
@@ -746,12 +721,6 @@ async fn create_and_revoke_api_key_round_trip() {
         .await
         .expect("revoke api key");
     assert_eq!(revoke.status(), 204);
-
-    // The list endpoint is exercised by `identity_links` for a
-    // similar control-plane contract; it is also covered by
-    // Task 8 release-gate manual step. We intentionally omit a
-    // list assertion here to keep the test independent of the
-    // query_json latent bug, which is independent cleanup work.
 }
 
 #[tokio::test]
@@ -1467,4 +1436,73 @@ async fn start_link(
         .await
         .unwrap();
     link.status()
+}
+
+#[tokio::test]
+async fn edit_key_grants_changes_discovery_without_rotating_secret() {
+    let (fixture, _mock, cookie) = spawn_with_env(Vec::new()).await;
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .unwrap();
+    let base = &fixture.base_url;
+    let issued: serde_json::Value = issue_key(&client, base, &cookie, json!({"name":"edit"}))
+        .await
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let key = issued["secret"].as_str().unwrap();
+    let id = issued["id"].as_str().unwrap();
+    let before = mcp_call(&client, base, key, "tools/list", json!({})).await;
+    assert_eq!(before["http_status"], 200);
+    let patch = async |grants: serde_json::Value| {
+        let (_, csrf) = fetch_csrf(&client, base, &cookie).await;
+        client
+            .patch(format!("{base}/api/v1/account/api_keys/{id}"))
+            .header("host", "localhost")
+            .header("cookie", cookie_header(&cookie).1)
+            .header("x-csrf-token", csrf["csrf_token"].as_str().unwrap())
+            .header("content-type", "application/json")
+            .body(json!({"version":0,"grants":grants}).to_string())
+            .send()
+            .await
+            .unwrap()
+            .status()
+    };
+    let missing_csrf = client
+        .patch(format!("{base}/api/v1/account/api_keys/{id}"))
+        .header("host", "localhost")
+        .header("cookie", cookie_header(&cookie).1)
+        .body(json!({"version":0,"grants":["memory:write"]}).to_string())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_csrf.status(), 403);
+    assert_eq!(patch(json!([])).await, 400);
+    assert_eq!(patch(json!(["memory:retract"])).await, 403);
+    assert_eq!(patch(json!(["memory:read"])).await, 204);
+    assert_eq!(patch(json!(["memory:write"])).await, 409);
+    let list: Vec<serde_json::Value> = client
+        .get(format!("{base}/api/v1/account/api_keys"))
+        .header("host", "localhost")
+        .header("cookie", cookie_header(&cookie).1)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list.len(), 2);
+    let changed = list.iter().find(|k| k["id"] == id).unwrap();
+    assert_eq!(changed["grants"], json!(["memory:read"]));
+    assert_eq!(changed["version"], 1);
+    assert!(changed.get("secret").is_none() && changed.get("verifier").is_none());
+    let after = mcp_call(&client, base, key, "tools/list", json!({})).await;
+    let tools = after["payload"]["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "recall");
 }

@@ -140,6 +140,7 @@ pub(super) fn decode_client_view(row: &Value) -> LocalResult<ClientView> {
 pub(super) fn key_meta_from_api_key(row: &Value) -> LocalResult<ApiKeyMeta> {
     let key = super::super::decode_api_key(row).map_err(infra)?;
     Ok(ApiKeyMeta {
+        version: key.version,
         id: key.id,
         name: key.name,
         status: key.status,

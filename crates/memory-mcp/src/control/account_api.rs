@@ -18,6 +18,7 @@
 //!   non-secret API-key metadata.
 //! - `POST   /api/v1/account/api_keys`         — create a
 //!   new API key (one-time secret in the response body).
+//! - `PATCH  /api/v1/account/api_keys/:id`     — replace grants
 //! - `DELETE /api/v1/account/api_keys/:id`     — revoke
 //!   an API key by id.
 //! - `GET    /api/v1/account/identity_links`   — list
@@ -286,6 +287,37 @@ pub async fn list_api_keys(
         .list_api_keys(&session.account_id)
         .await?;
     json_response(StatusCode::OK, &keys)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GrantUpdate {
+    grants: Vec<String>,
+    version: u64,
+}
+
+pub async fn update_grants(
+    State(state): State<Arc<HttpState>>,
+    axum::extract::Extension(session): axum::extract::Extension<
+        super::session::ControlPlaneSession,
+    >,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    body: axum::body::Bytes,
+) -> Result<StatusCode, ApiError> {
+    super::recent_auth::require_recent_auth(&session, super::recent_auth::DEFAULT_REAUTH_MAX_AGE)?;
+    let req: GrantUpdate = serde_json::from_slice(&body).map_err(|_| ApiError::BadRequest)?;
+    crate::provisioning::api::validate_api_key_grants(&req.grants)
+        .map_err(|_| ApiError::BadRequest)?;
+    state
+        .registry
+        .api_keys()
+        .update_grants(&session.account_id, &id, req.version, &req.grants)
+        .await
+        .map_err(|err| match err {
+            crate::MemoryError::Auth(_) => ApiError::Forbidden,
+            other => ApiError::from(other),
+        })?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// DELETE /api/v1/account/api_keys/:id — revoke an API key.

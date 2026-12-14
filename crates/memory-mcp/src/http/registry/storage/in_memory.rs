@@ -981,6 +981,7 @@ impl ApiKeyStore for InMemoryStore {
             .iter()
             .filter(|k| k.account_id == account_id)
             .map(|k| ApiKeyMeta {
+                version: k.version,
                 id: k.id.clone(),
                 name: k.name.clone(),
                 status: k.status,
@@ -990,6 +991,37 @@ impl ApiKeyStore for InMemoryStore {
                 grants: k.grants.clone(),
             })
             .collect())
+    }
+
+    async fn update_grants(
+        &self,
+        account_id: &str,
+        key_id: &str,
+        version: u64,
+        grants: &[String],
+    ) -> Result<(), MemoryError> {
+        if grants
+            .iter()
+            .any(|g| g == crate::models::registry::MEMORY_RETRACT_SCOPE)
+        {
+            return Err(MemoryError::Auth("issuance denied".into()));
+        }
+        let mut keys = self.lock_api_keys();
+        let key = keys
+            .iter_mut()
+            .find(|k| {
+                k.id == key_id
+                    && k.account_id == account_id
+                    && k.version == version
+                    && k.status == ApiKeyStatus::Active
+                    && k.expires_at.is_none_or(|t| t > chrono::Utc::now())
+            })
+            .ok_or_else(|| MemoryError::Conflict("key unavailable".into()))?;
+        key.version = version
+            .checked_add(1)
+            .ok_or_else(|| MemoryError::Conflict("key version overflow".into()))?;
+        key.grants = grants.to_vec();
+        Ok(())
     }
 
     async fn revoke_api_key(&self, account_id: &str, key_id: &str) -> Result<(), MemoryError> {

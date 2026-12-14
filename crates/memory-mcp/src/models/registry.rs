@@ -118,6 +118,7 @@ pub enum ApiKeyStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiKeyMeta {
+    pub version: u64,
     pub id: String,
     pub name: String,
     pub status: ApiKeyStatus,
