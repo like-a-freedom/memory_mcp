@@ -64,9 +64,7 @@ impl DbClient for CountingDb {
                 "controlled entity name lookup failure".into(),
             ));
         }
-        if sql
-            == "SELECT * FROM claim_relation WHERE (left_fact_id IN $fact_ids OR right_fact_id IN $fact_ids) AND (t_invalid_ingested IS NONE OR t_invalid_ingested IS NULL)"
-        {
+        if sql.contains("FROM claim_relation") && sql.contains("left_fact_id IN $fact_ids") {
             let read = self.relation_reads.fetch_add(1, Ordering::SeqCst);
             if self.fail_relation_read_at == Some(read) {
                 return Err(MemoryError::Storage(

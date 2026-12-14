@@ -198,48 +198,15 @@ use agent_http::request as task_request;
 async fn http_task_second_key_on_same_account_cannot_read_or_cancel() {
     use memory_mcp::http::router::build_router;
     use serde_json::json;
-    let (state, peer, bearer) = agent_http::key_pair(&["memory:write"], None).await;
-    let second = state
-        .registry
-        .api_keys()
-        .find_api_key(agent_http::SCOPED_ID)
-        .await
-        .unwrap()
-        .unwrap();
-    let account = state
-        .registry
-        .accounts()
-        .find_account_by_id(&second.account_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let tenant = state
-        .registry
-        .tenants()
-        .find_tenant_by_id(&account.tenant_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let db = state
-        .registry
-        .tenant_engine()
-        .unwrap()
-        .bind(&tenant)
-        .await
-        .unwrap();
-    let namespace = tenant.namespace_binding.namespace;
-    let bound = Arc::new(memory_mcp::storage::BoundDbClient::new(
-        db.clone(),
-        namespace.clone(),
-    ));
-    let store = memory_mcp::http::tasks::worker::DurableTaskStore::new(bound, tenant.id);
+    let (state, peer, bearer) = agent_http::key_pair(&["memory:write"], Some(1)).await;
+    let registry = state.registry.clone();
     let router = build_router(state, None).expect("router");
     let created = task_request(
         &router,
         &bearer,
         "tools/call",
-        "extract",
-        json!({"name":"extract","arguments":{"content":"sample"}}),
+        "remember",
+        json!({"name":"remember","arguments":{"items":[{"content":"sample"}]}}),
     )
     .await;
     let task = created["result"]["taskId"]
@@ -250,29 +217,17 @@ async fn http_task_second_key_on_same_account_cannot_read_or_cancel() {
     assert_eq!(foreign["error"]["code"], -32602, "{foreign}");
     let cancel = task_request(&router, &peer, "tasks/cancel", task, params.clone()).await;
     assert_eq!(cancel["error"]["code"], -32602, "{cancel}");
-    memory_mcp::http::tasks::scheduler::execute_one_task_for_test(
-        &store,
-        db,
-        &namespace,
-        Arc::new(memory_mcp::platform::fault_injection::NoFaults),
-        Arc::new(|args| {
-            Box::pin(async move {
-                assert_eq!(args.content.as_deref(), Some("sample"));
-                Ok(json!({"result":{
-                    "episode_id":"episode:stub","facts":[],"entities":[],"links":[],"warnings":[]
-                }}))
-            })
-        }),
-    )
-    .await
-    .expect("execute");
+    memory_mcp::http::tasks::scheduler::scheduler_job_with_options(Default::default())
+        .invoke(registry, Default::default())
+        .await
+        .expect("execute");
     let hidden = task_request(&router, &peer, "tasks/get", task, params.clone()).await;
     assert_eq!(hidden["error"]["code"], -32602, "{hidden}");
     let owned = task_request(&router, &bearer, "tasks/get", task, params).await;
     assert_eq!(owned["result"]["status"], "completed", "{owned}");
     assert_eq!(
-        owned["result"]["result"]["structuredContent"]["result"]["episode_id"],
-        "episode:stub"
+        owned["result"]["result"]["structuredContent"]["results"][0]["status"],
+        "stored"
     );
 }
 

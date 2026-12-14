@@ -484,7 +484,7 @@ async fn lifecycle_background_worker_runtime_spawns_and_shuts_down_cleanly() {
 #[tokio::test]
 async fn lifecycle_recall_respects_withdrawal_across_sessions() {
     use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
-    use memory_mcp::storage::{DbClient, EpisodeStoreClient};
+    use memory_mcp::storage::EpisodeStoreClient;
     let (service, db) = common::make_service_with_client().await;
     let service = service.with_lifecycle_enabled(true);
     let episode = common::ingest_episode(
@@ -493,13 +493,7 @@ async fn lifecycle_recall_respects_withdrawal_across_sessions() {
         "subject: Atlas; dimension: budget; value: 42000",
     )
     .await;
-    db.query(
-        "CREATE agent_source_identity SET public_id='src_atlas', episode_id=$episode",
-        Some(serde_json::json!({"episode":episode})),
-        "org",
-    )
-    .await
-    .expect("map");
+    let source = common::public_source_id(&db, &episode).await;
     let event = recall_event("Atlas budget");
     let recall = async |session: &str| {
         let result = service
@@ -516,7 +510,7 @@ async fn lifecycle_recall_respects_withdrawal_across_sessions() {
     let store = EpisodeStoreClient::new(db, "org");
     assert_eq!(
         store
-            .withdraw("src_atlas", "retired", &[])
+            .withdraw(&source, "retired", &[])
             .await
             .expect("withdraw"),
         RetractOutcome::Retracted

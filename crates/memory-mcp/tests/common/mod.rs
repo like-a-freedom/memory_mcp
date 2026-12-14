@@ -120,6 +120,20 @@ pub async fn make_service_with_client_result()
 }
 
 #[allow(dead_code)]
+pub async fn public_source_id(db: &SurrealDbClient, episode: &str) -> String {
+    let ids = db
+        .query(
+            "SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $episode",
+            Some(json!({"episode": episode})),
+            TEST_ACTIVE_NAMESPACE,
+        )
+        .await
+        .expect("read the identity assigned during ingest");
+    assert_eq!(ids.as_array().expect("identity rows").len(), 1);
+    ids[0].as_str().expect("public source id").to_owned()
+}
+
+#[allow(dead_code)]
 pub async fn ingest_episode(service: &MemoryService, source_id: &str, content: &str) -> String {
     let request = IngestRequest {
         source_context: None,

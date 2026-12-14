@@ -489,18 +489,11 @@ async fn lineage() -> Lineage {
 impl Lineage {
     async fn withdraw(&self, episode: &str) {
         use memory_mcp::memory::api::{RetractOutcome, WithdrawalStore};
-        self.db
-            .query(
-                "CREATE agent_source_identity SET public_id='src_report', episode_id=$episode",
-                Some(json!({"episode":episode})),
-                "org",
-            )
-            .await
-            .expect("map");
+        let source = common::public_source_id(&self.db, episode).await;
         let store = memory_mcp::storage::EpisodeStoreClient::new(self.db.clone(), "org");
         assert_eq!(
             store
-                .withdraw("src_report", "retired", &["visible".into()])
+                .withdraw(&source, "retired", &["visible".into()])
                 .await
                 .expect("withdraw"),
             RetractOutcome::Retracted

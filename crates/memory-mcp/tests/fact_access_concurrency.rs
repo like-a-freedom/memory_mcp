@@ -34,6 +34,9 @@ impl Drop for Active<'_> {
 #[async_trait]
 impl DbClient for AccessDb {
     async fn query(&self, sql: &str, _: Option<Value>, _: &str) -> Result<Value, MemoryError> {
+        if sql.contains("FROM knowledge_revision_clock:active") {
+            return Ok(json!([{"latest_revision": 1}]));
+        }
         if sql.contains("UPDATE type::record('fact_access'") && sql.contains("access_count") {
             let n = self.started.fetch_add(1, Ordering::SeqCst);
             assert!(n < 5, "one write per returned fact");

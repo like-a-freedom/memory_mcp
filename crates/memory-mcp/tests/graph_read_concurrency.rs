@@ -28,6 +28,9 @@ impl Drop for ActiveRead<'_> {
 #[async_trait]
 impl DbClient for GraphFrontierDb {
     async fn query(&self, sql: &str, vars: Option<Value>, _: &str) -> Result<Value, MemoryError> {
+        if sql.contains("FROM knowledge_revision_clock:active") {
+            return Ok(json!([{"latest_revision": 1}]));
+        }
         if sql.contains("FROM edge") {
             let index = self.started.fetch_add(1, Ordering::SeqCst);
             assert!(index < 5, "exactly five unchanged32-seed batches");

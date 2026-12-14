@@ -1106,6 +1106,7 @@ async fn withdrawal_excludes_raw_facts_from_a_prior_revision() {
 async fn withdrawal_masks_unextracted_episode_and_its_summary_in_fallback() {
     use memory_mcp::tools::context::ToolContext;
     let tm = common::TestMemory::new(false).await;
+    let mut ids = Vec::new();
     for (public, text) in [
         (
             "src_probe",
@@ -1132,16 +1133,16 @@ async fn withdrawal_masks_unextracted_episode_and_its_summary_in_fallback() {
             )
             .await
             .expect("ingest without extraction");
-        tm.db_client
-            .query(
-                "CREATE agent_source_identity SET public_id=$public, episode_id=$episode",
-                Some(serde_json::json!({"public":public,"episode":episode})),
-                "org",
-            )
-            .await
-            .expect("map");
+        ids.push(common::public_source_id(&tm.db_client, &episode).await);
     }
-    tm.db_client.query("CREATE agent_source_dependency SET source_id='src_summary',target_source_id='src_probe'",None,"org").await.expect("derive");
+    tm.db_client
+        .query(
+            "CREATE agent_source_dependency SET source_id=$summary,target_source_id=$probe",
+            Some(serde_json::json!({"summary":ids[1],"probe":ids[0]})),
+            "org",
+        )
+        .await
+        .expect("derive");
     let read =
         |q| AssembleContextCapability::assemble_context_from_service(&tm.service, request(q));
     let before = read("archive key").await.expect("before");
@@ -1151,7 +1152,7 @@ async fn withdrawal_masks_unextracted_episode_and_its_summary_in_fallback() {
             .iter()
             .all(|item| item.fact_id.starts_with("episode_fallback:"))
     );
-    withdraw(&tm, "src_probe").await;
+    withdraw(&tm, &ids[0]).await;
     let after = read("archive key").await.expect("after");
     assert!(after.is_empty(), "{after:?}");
 }
