@@ -15,7 +15,7 @@ Each variant's `registration.json` pins exact query, original whole-store hashes
 source identity, complete reviewed serialized span, source hashes and30s read /45s
 process limit. A fresh complete disposable copy is used per process. Copy time is
 outside the process/read clocks. `capture-identity.json` pins the optimized test
-binary; `build.jsonl`/`.log` retain the build command. Six original snapshot files
+binary. Reproducible compiler output (`build.jsonl` and `build.log`) is archived in Git at `4159d995`. Each `capture.py` retains the command. Six original snapshot files
 are checked before and after each process (`snapshot-integrity.json`).
 
 The existing `full_history_evidence` public integration target requires the
