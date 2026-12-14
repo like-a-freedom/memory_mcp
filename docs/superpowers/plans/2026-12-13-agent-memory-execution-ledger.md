@@ -4,12 +4,14 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 44 of 61 plan checkboxes complete, 17 of 61 remain open
-(27.9%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 42 of 61 plan checkboxes complete, 19 of 61 remain open
+(31.1%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Open dependencies at 44/61:
+Open dependencies at 42/61:
+
+- 15.3–4 reopened for unattended preparation, readability checks and safe failure diagnostics.
 
 - 01–02 (9 items) and 14 (3 items) await separate evaluation work. The
   historical Task 01a commit `dd223a95` predates the scope exclusion and
@@ -34,7 +36,7 @@ Open dependencies at 44/61:
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1–3 complete, 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. CLI continuation works in both profiles. Comparative guidance qualification remains open. |
-| 15 | Verified on fixtures and a historical restore | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. The local 2026-11-29 backup rehearsal passed. The fresh cutover backup remains in 16. |
+| 15 | 15.3–4 reopened | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. The local 2026-11-29 backup rehearsal passed. The fresh cutover backup remains in 16. |
 | 12 | Complete on isolated fixtures | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.4 verified on Keycloak and upgraded standalone registry. Owner issuance verified end to end on that registry. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
@@ -88,11 +90,16 @@ Release qualification and production operations remain separate.
 | 13.3 | Verified explicit operator credential requirement for manual resolution and session ownership by the opening key. |
 | 15.1 | Exercised damaged and intact stores, resume and recovery with embedded fixtures and standalone SurrealKV 4.1.0. Restored a historical physical backup on local copies. |
 | 15.2 | Checked preflight and startup fences. Unsupported versions were rejected. A repeat conversion of the restored data produced a byte-identical manifest. |
-| 15.3 | Ran inspect, verify, upgrade-grants, verify-grants, rehearse and convert locally. Verified interrupted mapping resume on isolated fixtures. |
-| 15.4 | Checked orphan rejection, original restore and forward recovery. Compared five original tables on restored and converted copies and checked current recall for all 181 sources. See the drill below. |
+| 15.3 | Reopened. Ran inspect, verify, upgrade-grants, verify-grants, rehearse and convert locally. Verified interrupted mapping resume on isolated fixtures. |
+| 15.4 | Reopened. Checked orphan rejection, original restore and forward recovery. Compared five original tables on restored and converted copies and checked current recall for all 181 sources. See the drill below. |
 | 15.5 | Checked the 060–063 grant allowlist and preserved all seven credentials on the restored copy. Exercised receipt, job, handle retirement and post-write retry behavior on isolated fixtures. |
 
 ## Evidence log
+
+- 2026-12-14, 15.3–4 reopened. Three HTTP failure probes produced identical redacted
+  events, and the historical drill needed manual command sequencing and a temporary read probe.
+  Ruling: automate through offline readiness on a new private destination — the original and
+  backup must remain recoverable — switching service traffic and post-write recovery stay in 16.
 
 - 2026-12-14, sequential review 09.2, 10.3, 15.1–5. Closed the three reopened items after
   local reproduction and repair. Restored the physical 2026-11-29 14:59:42 UTC backup in

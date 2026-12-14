@@ -637,12 +637,13 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   detection from mutation. Block incompatible startup before normal migrations or writer
   initialization. Use S/storage/v4_maintenance.rs as a maintenance precedent. Never auto-create an
   absent legacy store. Prove no conversion is needed if formats match.
-- [x] Provide operator-only maintenance commands for inspect, rehearse, convert, verify and resume
+- [ ] Provide operator-only maintenance commands for inspect, rehearse, convert, verify and resume
   against explicit isolated destinations. Journal source fingerprint, binding, schema versions,
-  phase, last committed range and digest. Refuse source/destination aliasing or resume on changed
+  phase, last committed range and digest. Automate offline preparation through verified readiness.
+  Emit safe per-run diagnostics, phase timings and committed progress. Refuse source/destination aliasing or resume on changed
   input. Commit checkpoint with each idempotent range. Refuse unsupported formats. Keep user
   contents and credentials out of reports.
-- [x] Apply the [offline procedure](2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance) and [binding inventory](2026-12-13-agent-memory-interface.md#storage-inventory-and-release-decision). Compare
+- [ ] Apply the [offline procedure](2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance) and [binding inventory](2026-12-13-agent-memory-interface.md#storage-inventory-and-release-decision). Compare
   canonical per-object hashes, link endpoints, history and original access through explicit mapping.
   Reject orphaned projections, missing audit entries, resurrected claims or authorization changes.
   Rebuild derived indexes separately. Exercise both rollback before reopening and forward recovery
