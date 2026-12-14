@@ -24,10 +24,10 @@
 
 use async_trait::async_trait;
 use chrono::Utc;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::error::MemoryError;
-use crate::http::registry::models::{AccountStatus, ApiKeyMeta, TenantStatus};
+use crate::http::registry::models::ApiKeyMeta;
 use crate::service::local_admin::contracts::{
     AdminFence, AdminKeyInsert, AdminPrincipal, AdminState, AttemptDecision, AttemptDomain,
     AttemptInput, BrowserPolicyFence, ChallengeFinish, ChallengeIssue, ChallengeKind,
@@ -37,6 +37,11 @@ use crate::service::local_admin::contracts::{
 };
 
 use super::{SurrealRegistryStore, record_id_value, row_id as decode_record_id, status_from_row};
+
+mod client_view;
+mod guards;
+use client_view::{CLIENT_LIVE_PROJECTION, decode_client_view, decode_page, key_meta_from_api_key};
+use guards::{MUTATION_GUARD, POLICY_GUARD, with_guard};
 
 /// Credential attempts allowed per username bucket per fixed 15-minute window.
 const CREDENTIAL_USERNAME_CAP: u64 = 5;
@@ -141,137 +146,6 @@ fn decode_admin_state(raw: &str) -> LocalResult<AdminState> {
     }
 }
 
-/// The live `account`/`tenant` overlay appended to every client projection.
-///
-/// `local_admin_client` is a workflow sidecar: it owns the CAS guard
-/// `version` and the local-admin ownership scope, but it is only a
-/// point-in-time snapshot of provisioning state. The `account` and `tenant`
-/// rows written by the provisioning worker are authoritative, so the
-/// projection fetches them alongside the sidecar.
-///
-/// `$parent` is scoped to the *immediately enclosing* statement, so the
-/// tenant lookup cannot name the client row directly: it has to walk
-/// `local_admin_client → account → tenant`, invoking `$parent` once per
-/// level. Writing `$parent.account_id` inside the tenant subquery silently
-/// yields `NONE` (the account row has no `account_id` field) and the overlay
-/// disappears rather than failing.
-const CLIENT_LIVE_PROJECTION: &str = r#"
-           (SELECT VALUE tenant_id FROM account WHERE id = type::record('account', $parent.account_id) LIMIT 1)[0] AS tenant_id,
-           (SELECT VALUE status FROM account WHERE id = type::record('account', $parent.account_id) LIMIT 1)[0] AS live_account_status,
-           (SELECT VALUE (SELECT status, plan_version, schema_version, retry_stage FROM tenant
-                          WHERE id = type::record('tenant', $parent.tenant_id) LIMIT 1)[0]
-            FROM account WHERE id = type::record('account', $parent.account_id) LIMIT 1)[0] AS live_tenant
-"#;
-
-/// The live tenant fields the view needs.
-#[derive(serde::Deserialize)]
-struct LiveTenant {
-    status: TenantStatus,
-    plan_version: u32,
-    schema_version: u32,
-    #[serde(default)]
-    retry_stage: Option<TenantStatus>,
-}
-
-/// Decode a bare status token.
-fn decode_status_token<T: serde::de::DeserializeOwned>(raw: &str, label: &str) -> LocalResult<T> {
-    serde_json::from_value(Value::String(raw.to_owned()))
-        .map_err(|error| infra(MemoryError::Storage(format!("decode {label}: {error}"))))
-}
-
-/// Closed mapping from live provisioning state to a safe, bounded reason.
-///
-/// Only allowlisted stage tokens are rendered, so a raw storage or migration
-/// error can never reach a caller through this field.
-fn provisioning_reason(status: TenantStatus, retry_stage: Option<TenantStatus>) -> Option<String> {
-    match status {
-        TenantStatus::Failed => Some(match retry_stage {
-            Some(stage) => format!("provisioning failed at {}", stage_token(stage)),
-            None => "provisioning failed".to_owned(),
-        }),
-        TenantStatus::Reserved | TenantStatus::NamespaceCreating | TenantStatus::Migrating => {
-            retry_stage.map(|stage| format!("retrying from {}", stage_token(stage)))
-        }
-        TenantStatus::Ready
-        | TenantStatus::Suspended
-        | TenantStatus::Deleting
-        | TenantStatus::Purged => None,
-    }
-}
-
-/// Allowlisted token for one provisioning stage.
-fn stage_token(status: TenantStatus) -> &'static str {
-    match status {
-        TenantStatus::Reserved => "reserved",
-        TenantStatus::NamespaceCreating => "namespace_creating",
-        TenantStatus::Migrating => "migrating",
-        TenantStatus::Ready => "ready",
-        TenantStatus::Suspended => "suspended",
-        TenantStatus::Failed => "failed",
-        TenantStatus::Deleting => "deleting",
-        TenantStatus::Purged => "purged",
-    }
-}
-
-/// Decode a `local_admin_client` row plus its live `account`/`tenant` overlay.
-///
-/// Live values win when the referenced row is readable; the sidecar snapshot
-/// is the fallback, because a client whose account vanished must still render
-/// rather than fail the whole page. The CAS guard `version` always comes from
-/// the sidecar row — the tenant carries its own independent version.
-fn decode_client_view(row: &Value) -> LocalResult<ClientView> {
-    let live_tenant: Option<LiveTenant> = match row.get("live_tenant").filter(|v| v.is_object()) {
-        Some(value) => Some(serde_json::from_value(value.clone()).map_err(|error| {
-            infra(MemoryError::Storage(format!("decode live tenant: {error}")))
-        })?),
-        None => None,
-    };
-
-    let account_status = match row.get("live_account_status").and_then(Value::as_str) {
-        Some(raw) => decode_status_token::<AccountStatus>(raw, "live account status")?,
-        None => decode_status::<AccountStatus>(row, "account_status")?,
-    };
-
-    let tenant_status = match live_tenant.as_ref() {
-        Some(tenant) => tenant.status,
-        None => decode_status::<TenantStatus>(row, "tenant_status")?,
-    };
-
-    // A live record that predates a field falls back to the sidecar snapshot.
-    let plan_version = match live_tenant.as_ref() {
-        Some(tenant) => tenant.plan_version,
-        None => u32::try_from(require_u64(row, "plan_version")?).map_err(|_| {
-            infra(MemoryError::Storage(
-                "client plan_version out of range".into(),
-            ))
-        })?,
-    };
-    let schema_version = match live_tenant.as_ref() {
-        Some(tenant) => tenant.schema_version,
-        None => u32::try_from(require_u64(row, "schema_version")?).map_err(|_| {
-            infra(MemoryError::Storage(
-                "client schema_version out of range".into(),
-            ))
-        })?,
-    };
-
-    let provisioning_reason = live_tenant
-        .as_ref()
-        .and_then(|tenant| provisioning_reason(tenant.status, tenant.retry_stage));
-
-    Ok(ClientView {
-        account_id: require_str(row, "account_id")?,
-        tenant_id: require_str(row, "tenant_id")?,
-        display_name: require_str(row, "display_name")?,
-        account_status,
-        tenant_status,
-        plan_version,
-        schema_version,
-        version: require_u64(row, "version")?,
-        provisioning_reason,
-    })
-}
-
 /// Serialise a failure action to its allowlisted audit token.
 fn failure_action_token(action: FailureAction) -> &'static str {
     match action {
@@ -292,79 +166,6 @@ fn failure_reason_token(reason: FailureReason) -> &'static str {
         FailureReason::StaleFence => "stale_fence",
         FailureReason::Forbidden => "forbidden",
     }
-}
-
-/// The browser-auth policy guard, shared by every local-admin statement that
-/// reads or mutates under a policy fence.
-///
-/// It is a two-statement fragment and, inside a transaction, occupies result
-/// indices 1 and 2 (index 0 is the opening `BEGIN TRANSACTION`); the first
-/// method-specific statement is index 3. Each method that interpolates it here
-/// says so in its own doc comment, because the index arithmetic is what callers
-/// decode against.
-///
-/// The check is deliberately two statements rather than one. At the eight
-/// transaction sites the read must be in the same snapshot as the write that
-/// follows, and the throw must abort the transaction; checking the epoch in
-/// Rust first would leave a window between the check and the commit in which
-/// the policy epoch could advance. (`inspect_challenge` uses this fragment
-/// standalone, and its comment there explains why the snapshot argument does not
-/// apply to it — but it still uses the same rule, so an inspection and a
-/// mutation can never disagree about which epoch is current.)
-/// `BrowserPolicyStore` has no read method for exactly this reason — its two
-/// methods are both writes, and calling either to validate would mutate the
-/// policy. This fragment is the only way to read the row under the fence.
-///
-/// It is the *local* half of the fence. The OIDC half is a different constant,
-/// `OIDC_POLICY_GUARD`, which tests for `oidc` rather than `local` and runs as
-/// three statements; the two are not interchangeable and are not unified.
-const POLICY_GUARD: &str = r#"
-LET $guard_policy = (SELECT epoch, mode, methods FROM browser_auth_policy LIMIT 2);
-IF array::len($guard_policy) != 1 OR NOT ('local' IN $guard_policy[0].methods ?? [$guard_policy[0].mode]) OR $guard_policy[0].epoch != $epoch { THROW 'policy_stale'; };
-"#;
-
-/// The full mutation guard: the policy fence, then the presented admin, the
-/// presented session, and the two conflict writes.
-///
-/// A constant 8-statement fragment, so within any guarded mutation transaction it
-/// occupies result indices 1..=8 (index 0 is the opening `BEGIN TRANSACTION`) and
-/// the first method-specific statement is index 9. The two `UPDATE`s touch the
-/// admin `version` and the session row so a concurrent recovery, logout or
-/// rotation aborts the transaction. The session touch matches every live
-/// session, including the final 30 minutes of absolute lifetime, and caps the
-/// idle deadline at the absolute one.
-///
-/// It is [`POLICY_GUARD`] — the same two statements the read-only methods
-/// interpolate — followed by the admin and session checks, which those methods
-/// cannot use: they bind no `$admin_id`, `$generation` or `$session_verifier`.
-const MUTATION_GUARD: &str = r#"
-LET $guard_policy = (SELECT epoch, mode, methods FROM browser_auth_policy LIMIT 2);
-IF array::len($guard_policy) != 1 OR NOT ('local' IN $guard_policy[0].methods ?? [$guard_policy[0].mode]) OR $guard_policy[0].epoch != $epoch { THROW 'policy_stale'; };
-LET $guard_admin = (SELECT state, credential_generation FROM local_admin WHERE id = type::record('local_admin', $admin_id) LIMIT 1);
-IF array::len($guard_admin) = 0 OR $guard_admin[0].state != 'active' OR $guard_admin[0].credential_generation != $generation { THROW 'admin_stale'; };
-LET $guard_session = (SELECT id FROM local_admin_session WHERE cookie_verifier = $session_verifier AND admin_id = $admin_id AND credential_generation = $generation AND mode_epoch = $epoch AND revoked_at IS NONE AND idle_expiry > time::now() AND absolute_expiry > time::now() AND auth_time > time::now() - 600s LIMIT 1);
-IF array::len($guard_session) = 0 { THROW 'session_invalid'; };
-UPDATE type::record('local_admin', $admin_id) SET version = version + 1, updated_at = time::now();
-UPDATE local_admin_session SET idle_expiry = IF absolute_expiry > time::now() + 1800s { time::now() + 1800s } ELSE { absolute_expiry } WHERE cookie_verifier = $session_verifier AND revoked_at IS NONE;
-"#;
-
-/// Bind the guard parameters shared by every guarded mutation.
-fn guarded_vars(fence: &AdminFence) -> Map<String, Value> {
-    let mut vars = Map::new();
-    vars.insert("epoch".into(), json!(fence.policy.epoch));
-    vars.insert("admin_id".into(), json!(fence.admin_id.clone()));
-    vars.insert("generation".into(), json!(fence.credential_generation));
-    vars.insert("session_verifier".into(), json!(fence.session_id.clone()));
-    vars
-}
-
-/// Guard variables plus method-specific parameters.
-fn with_guard(fence: &AdminFence, extra: Value) -> Value {
-    let mut vars = guarded_vars(fence);
-    if let Value::Object(extra) = extra {
-        vars.extend(extra);
-    }
-    Value::Object(vars)
 }
 
 /// A fresh opaque id for a durable row.
@@ -1944,41 +1745,6 @@ struct BucketSpec {
     action: &'static str,
     window: &'static str,
     cap: u64,
-}
-
-/// Decode an issue-key row into public metadata.
-fn key_meta_from_api_key(row: &Value) -> LocalResult<ApiKeyMeta> {
-    let key = super::decode_api_key(row).map_err(infra)?;
-    Ok(ApiKeyMeta {
-        id: key.id,
-        name: key.name,
-        status: key.status,
-        created_at: key.created_at,
-        expires_at: key.expires_at,
-        last_used_at: key.last_used_at,
-        grants: key.grants,
-    })
-}
-
-/// Decode a `RETURN { items: (SELECT …) }` envelope into a page of rows.
-///
-/// The durable handle can only take a single value per statement, so
-/// multi-row reads are wrapped in one object; a missing or malformed
-/// envelope is an error, never an empty page.
-fn decode_page<T>(
-    row: Option<&Value>,
-    decode: impl Fn(&Value) -> LocalResult<T>,
-) -> LocalResult<Vec<T>> {
-    let row = row.ok_or_else(|| {
-        infra(MemoryError::Storage(
-            "list query returned no envelope".into(),
-        ))
-    })?;
-    let items = row
-        .get("items")
-        .and_then(Value::as_array)
-        .ok_or_else(|| infra(MemoryError::Storage("list envelope has no items".into())))?;
-    items.iter().map(decode).collect()
 }
 
 /// Seconds until the bucket window reopens when the persisted counter is
