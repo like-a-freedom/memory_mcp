@@ -32,6 +32,7 @@ pub mod record_parsing;
 pub mod request_store;
 pub mod retrieval;
 pub mod retrieval_deps;
+mod upgrade;
 mod visible_graph;
 pub use lifecycle_workers::LifecycleBackgroundWorkerRuntime;
 pub mod inbox_revision_store;

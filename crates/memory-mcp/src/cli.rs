@@ -91,7 +91,7 @@ pub enum Command {
     /// Consumed by hook scripts, not a public tool. Legacy scope/project event fields are rejected.
     #[command(hide = true)]
     LifecycleCapture(args::LifecycleCaptureArgs),
-    /// Inspect a stopped primary store using a new isolated working copy.
+    /// Prepare or verify an offline primary upgrade on isolated copies.
     #[command(subcommand)]
     AgentUpgrade(args::AgentUpgrade),
     /// Run the explicit pre-start SurrealDB 4 maintenance for stdio storage.

@@ -955,3 +955,53 @@ async fn rehearse_extends_only_when_original_mappings_stay_intact() {
         "{diagnostics}"
     );
 }
+
+#[test]
+#[ignore = "operator process"]
+fn upgrade_prepare_primary_keeps_a_cold_backup_and_checks_current_recall() {
+    let store = tempfile::tempdir().unwrap();
+    invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"private-marker"}]}),
+        false,
+        true,
+    );
+    let out = run(&store, offline_copy(&store, "prepare", "run"), true);
+    assert_eq!(out["status"], "READY");
+    assert!(out["recall_checked"].as_u64().unwrap() >= 1);
+    assert!(store.path().join("run/backup/LOCK").exists());
+    assert!(store.path().join("run/converted.json").exists());
+    assert!(!out.to_string().contains("private-marker"));
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn upgrade_samples_visible_history_after_a_full_page_of_withdrawals() {
+    use memory_mcp::storage::DbClient;
+    let store = tempfile::tempdir().unwrap();
+    let items: Vec<_> = (0..8)
+        .map(|i| json!({"content":format!("private-marker {i}")}))
+        .collect();
+    let receipt = invoke(&store, "remember", json!({"items":items}), false, true);
+    let ids: Vec<_> = receipt["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| &item["id"])
+        .collect();
+    let withdrawn = invoke(
+        &store,
+        "retract",
+        json!({"ids":ids,"reason":"obsolete"}),
+        false,
+        true,
+    );
+    assert_eq!(withdrawn["results"].as_array().unwrap().len(), 8);
+    let db = fixture_db(&store, "db").await;
+    db.query("CREATE episode:zzzzzzzz SET episode_id='episode:zzzzzzzz',source_type='document',source_id='old',content='private-marker', t_ingested=time::now(), scope='local_cli',visibility_scope='private',policy_tags=[]",None,"local_cli").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    let report = run(&store, offline_copy(&store, "prepare", "run"), true);
+    assert_eq!(report["recall_checked"], 1);
+}

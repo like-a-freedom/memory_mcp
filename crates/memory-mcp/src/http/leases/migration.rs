@@ -287,6 +287,7 @@ impl SurrealTenantMigrations {
         migrations::verify_schema_readiness(&db, ns).await?;
         let map = async || {
             map_identity_pages(&bound, true).await?;
+            crate::logging::upgrade::phase("verify_links");
             bound.verify_identity_links().await?;
             db.inventory().await
         };

@@ -21,6 +21,7 @@ It is designed for workflows where agents need more than short-lived chat contex
   - [Bi-temporal data model](#bi-temporal-data-model)
 - [Quick start](#quick-start)
 - [Remote deployment](#remote-deployment)
+- [Offline agent memory upgrade](#offline-agent-memory-upgrade)
 - [Upgrade to v1.40.0](#upgrade-to-v1400)
 - [Configuration](#configuration)
 - [Logging](#logging)
@@ -1045,6 +1046,35 @@ Confirm the reverse proxy enforces TLS, host, and origin. Confirm
 `/metrics` is restricted. Run the conformance suite. Complete the
 [operations runbooks](docs/operations/) (restore drill, credential rotation)
 and the §20.5 release evidence for open signup.
+
+## Offline agent memory upgrade
+
+Use `agent-upgrade prepare` for the candidate agent memory format on stopped
+SurrealKV stores. An **upgrade** includes backup, rehearsal, data and grant
+migrations, reconciliation and a read check. A **migration** is one change to
+the schema or stored records. Compatible additive migrations still run at startup.
+
+Stop every writer and prevent automatic restarts. Keep an independent backup.
+Choose **one** command for the storage profile and a fresh destination outside
+the input. See the [operator procedure](docs/operations/RESTORE_DRILL.md#automatic-offline-preparation)
+for space requirements, HTTP bindings, recovery and the cutover boundary.
+
+```sh
+# Primary store
+MEMORY_LOG_FORMAT=json memory_mcp agent-upgrade prepare \
+  --source /drill/primary --namespace main --database memory \
+  --destination /drill/primary-run
+
+# HTTP, with both configured storage URLs pointing to stopped local SurrealKV stores
+MEMORY_LOG_FORMAT=json memory_mcp_http agent-upgrade prepare \
+  --destination /drill/http-run
+```
+
+Require exit zero, `READY` and a matching `ready.json`. Only `converted/` is
+a candidate for the service. Preparation leaves the original in place and
+keeps traffic closed. On `RESUMABLE` or `BLOCKED` preserve the run and follow
+the [upgrade diagnostics](docs/operations/LOGGING.md#offline-upgrade-events).
+Use the separate procedure below for the older SurrealDB engine transition.
 
 ## Upgrade to v1.40.0
 

@@ -937,7 +937,14 @@ async fn http_conversion_resumes_after_failed_tenant_mapping() {
     let before = run("inspect");
     assert!(before.status.success());
     std::fs::write(&path, &before.stdout).unwrap();
-    assert!(!run("convert").status.success());
+    let failed = run("convert");
+    assert!(!failed.status.success());
+    let log = String::from_utf8(failed.stderr).unwrap();
+    assert!(
+        log.contains("RESUMABLE") && log.contains("mapping_transaction_failed"),
+        "{log}"
+    );
+    assert!(!log.contains("private-marker"));
     assert!(dest.is_dir());
     cfg.control_db.url = format!("surrealkv://{}", dest.display());
     let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
@@ -1416,4 +1423,153 @@ async fn split_inventory_rejects_stray_tenant_on_control_engine() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("unregistered"), "{error}");
+}
+
+fn offline_action(
+    url: &str,
+    action: &str,
+    option: &str,
+    file: &std::path::Path,
+) -> std::process::Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
+    cmd.env_clear()
+        .envs(binary_env(url))
+        .env("MEMORY_LOG_FORMAT", "json")
+        .args(["agent-upgrade", action, option])
+        .arg(file);
+    collect_binary(
+        cmd.stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    )
+}
+
+#[test]
+fn upgrade_diagnostics_classify_missing_manifest_without_leaking_arguments() {
+    let dir = tempfile::tempdir().unwrap();
+    let result = offline_action(
+        "surrealkv://unused",
+        "verify",
+        "--manifest",
+        &dir.path().join("private-marker"),
+    );
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    let log = String::from_utf8(result.stderr).unwrap();
+    assert!(!log.contains("private-marker"));
+    let event: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(event["action"], "verify");
+    assert_eq!(event["phase"], "manifest");
+    assert_eq!(event["reason"], "manifest_missing");
+    assert_eq!(event["status"], "BLOCKED");
+    assert!(event["run_id"].is_string());
+    assert!(event["duration_ms"].is_number());
+}
+
+#[tokio::test]
+async fn upgrade_prepare_verifies_legacy_grants_and_readability_in_one_run() {
+    use memory_mcp::{http::registry::SurrealRegistryStore, storage::DbClient};
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = offline_http_fixture(&dir, false).await;
+    let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
+        .await
+        .unwrap();
+    let db = engine.bind_namespace("control", "control").await.unwrap();
+    db.query(LEGACY_GRANT_FIXTURE, None, "control")
+        .await
+        .unwrap();
+    let tenant = engine
+        .bind_namespace("tns_private", "memory")
+        .await
+        .unwrap();
+    tenant
+        .query(
+            "DELETE script_migration WHERE script_name='074_recall_handles.surql'",
+            None,
+            "tns_private",
+        )
+        .await
+        .unwrap();
+    tenant.query("CREATE episode:same SET episode_id='episode:same',source_type='document',source_id='old',content='private-marker', t_ingested=time::now(), scope='tns_private',visibility_scope='private',policy_tags=[]",None,"tns_private").await.unwrap();
+    db.shutdown().await.unwrap();
+    drop((db, tenant, engine));
+    let root = dir.path().join("run");
+    let result = offline_action(&cfg.control_db.url, "prepare", "--destination", &root);
+    let log = String::from_utf8(result.stderr).unwrap();
+    assert!(result.status.success(), "{log}");
+    let out: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(out["status"], "READY");
+    assert!(out["recall_checked"].as_u64().unwrap() >= 1);
+    assert!(!format!("{log}{out}").contains("private-marker"));
+    assert!(!log.contains("tns_private"));
+    let events: Vec<serde_json::Value> = log
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let done = events.last().unwrap();
+    assert_eq!(done["status"], "READY");
+    assert_eq!(done["run_id"], out["run_id"]);
+    assert_eq!(out["withdrawal_reissue_count"], 1);
+    assert!(
+        events
+            .iter()
+            .any(|e| e["phase"] == "060_api_key_grants.surql")
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| e["phase"] == "074_recall_handles.surql")
+    );
+    assert!(events.iter().any(|e| e["phase"] == "map_sources"
+        && e["status"] == "COMMITTED"
+        && e["mapped_rows"] == 1));
+    assert!(
+        events
+            .iter()
+            .any(|e| e["previous_phase"] == "schema" && e["previous_phase_ms"].is_number())
+    );
+    assert!(root.join("backup/LOCK").exists());
+    let manifest = root.join("converted.json");
+    let url = format!("surrealkv://{}", root.join("converted").display());
+    assert!(
+        offline_action(&url, "verify", "--manifest", &manifest)
+            .status
+            .success()
+    );
+    assert!(
+        !offline_action(&cfg.control_db.url, "prepare", "--destination", &root)
+            .status
+            .success()
+    );
+}
+
+#[tokio::test]
+async fn upgrade_prepare_refuses_orphan_before_reporting_readiness() {
+    use memory_mcp::{http::registry::SurrealRegistryStore, storage::DbClient};
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = offline_http_fixture(&dir, false).await;
+    let engine = SurrealRegistryStore::connect_engine(&cfg.control_db)
+        .await
+        .unwrap();
+    let tenant = engine
+        .bind_namespace("tns_private", "memory")
+        .await
+        .unwrap();
+    tenant.query("CREATE agent_assertion_projection SET claim_id='claim:private-marker', public_id='claim_orphan'",None,"tns_private").await.unwrap();
+    tenant.shutdown().await.unwrap();
+    drop((tenant, engine));
+    let root = dir.path().join("run");
+    let result = offline_action(&cfg.control_db.url, "prepare", "--destination", &root);
+    assert!(!result.status.success());
+    let log = String::from_utf8(result.stderr).unwrap();
+    assert!(!log.contains("private-marker"));
+    let event: serde_json::Value = serde_json::from_str(log.lines().last().unwrap()).unwrap();
+    assert_eq!(event["status"], "BLOCKED");
+    assert_eq!(event["step"], "rehearse");
+    assert_eq!(event["reason"], "orphaned_identity");
+    assert_eq!(event["tenant_index"], 1);
+    assert!(!root.join("ready.json").exists());
+    assert!(!root.join("converted").exists());
+    assert!(root.join("backup/LOCK").is_file());
 }

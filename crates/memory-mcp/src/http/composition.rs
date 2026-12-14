@@ -74,11 +74,11 @@ async fn shutdown_local(engine: &super::registry::PrivilegedEngine) -> Result<()
 }
 
 fn read_inspection(manifest: &std::path::Path) -> Result<serde_json::Value, MemoryError> {
-    let invalid = || MemoryError::ConfigInvalid("invalid HTTP inspection manifest".into());
-    let file = std::fs::File::open(manifest).map_err(|_| invalid())?;
-    let expected: serde_json::Value =
-        serde_json::from_reader(std::io::BufReader::new(file)).map_err(|_| invalid())?;
-    Ok(expected)
+    let file = crate::operations::api::open_report(manifest)?;
+    serde_json::from_reader(std::io::BufReader::new(file)).map_err(|_| {
+        crate::logging::upgrade::reason("manifest_invalid");
+        MemoryError::ConfigInvalid("invalid HTTP inspection manifest".into())
+    })
 }
 
 impl HttpProductionComposition {
@@ -86,6 +86,15 @@ impl HttpProductionComposition {
     pub async fn inspect_agent_storage(
         config: &HttpConfig,
     ) -> Result<serde_json::Value, MemoryError> {
+        Self::check_agent_restore(config, false)
+            .await
+            .map(|(report, _)| report)
+    }
+
+    async fn check_agent_restore(
+        config: &HttpConfig,
+        recall: bool,
+    ) -> Result<(serde_json::Value, usize), MemoryError> {
         let inventory =
             super::storage_inventory::preflight_existing(&config.control_db, &config.tenant_db)?;
         let store = SurrealRegistryStore::connect_existing_registry(&config.control_db).await?;
@@ -94,13 +103,31 @@ impl HttpProductionComposition {
         } else {
             SurrealRegistryStore::inspect_engine(&config.tenant_db).await?
         };
-        let checked = super::storage_inventory::inspect_bindings(
-            &store,
-            &engine,
-            &config.tenant_db,
-            inventory.share_control_engine_with_tenants,
-            false,
-        )
+        let checked = async {
+            let inventory = super::storage_inventory::inspect_bindings(
+                &store,
+                &engine,
+                &config.tenant_db,
+                inventory.share_control_engine_with_tenants,
+                false,
+            )
+            .await?;
+            let mut count = 0;
+            if recall {
+                for (i, binding) in inventory.bindings.iter().enumerate() {
+                    crate::logging::upgrade::tenant(i + 1, inventory.bindings.len());
+                    crate::logging::upgrade::phase("recall");
+                    let db = engine
+                        .bind_namespace(&binding.namespace, &binding.database)
+                        .await?;
+                    count += crate::memory::api::verify_upgraded_recall(
+                        crate::storage::BoundDbClient::new(db, &binding.namespace),
+                    )
+                    .await?;
+                }
+            }
+            Ok((inventory.report, count))
+        }
         .await;
         // Embedded handles can retain the file lock after their last clone
         // drops. Release both stores before the next offline phase opens them.
@@ -108,7 +135,7 @@ impl HttpProductionComposition {
             shutdown_local(&engine).await?;
         }
         shutdown_local(&store.privileged_engine()).await?;
-        checked.map(|checked| checked.report)
+        checked
     }
 
     /// Verify an unchanged restore or just the allowed 060 credential transition.
@@ -118,12 +145,14 @@ impl HttpProductionComposition {
         grants_only: bool,
     ) -> Result<serde_json::Value, MemoryError> {
         let expected = read_inspection(manifest)?;
+        crate::logging::upgrade::phase("verify_inventory");
         let actual = Self::inspect_agent_storage(config).await?;
         let scope = if grants_only {
             super::storage_inventory::verify_grant_transition(&expected, &actual)?;
             "api_key_grants"
         } else {
             if actual != expected {
+                crate::logging::upgrade::reason("inventory_mismatch");
                 return Err(MemoryError::Unavailable(
                     "HTTP restore inventory mismatch".into(),
                 ));

@@ -1,5 +1,10 @@
 # Fact access storage upgrade and rollback
 
+For a candidate agent memory upgrade, start with
+[automatic offline preparation](RESTORE_DRILL.md#automatic-offline-preparation).
+The fact-access migration runs inside the memory catalog. Use the recovery
+procedure here only for the corresponding fact-access transition.
+
 Migration 057 copies the live access counter and last access time from legacy `fact` rows to `fact_access`. The application then reads and updates those values in the side table. The fact still carries the legacy fields for rollback. In a mixed deployment, an old binary continues writing the legacy fields while a new binary writes the side table. The migration lease coordinates migration runners. It does not fence legacy writers.
 
 ## Prepare and upgrade

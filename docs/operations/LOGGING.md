@@ -19,6 +19,49 @@ per line. Under the stdio transport stdout carries MCP protocol framing, so
 nothing is ever written there. The sink, format and colour are read once, when
 the subscriber is installed at startup.
 
+## Offline upgrade events
+
+For either `agent-upgrade` binary set `MEMORY_LOG_FORMAT=json` and
+`RUST_LOG=info`. Use a protected log outside all database and run directories.
+Keep stdout for the machine-readable result. The application emits
+`op=schema.agent_upgrade`. Filter on that operation and the random `run_id`
+to exclude storage-engine messages and other runs.
+
+```sh
+jq -c 'select(.op=="schema.agent_upgrade") |
+  {run_id,action,step,phase,status,tenant_index,tenant_count,checkpoint,
+   mapped_rows,previous_phase,previous_phase_ms,phase_ms,duration_ms,reason,error_code}' upgrade.ndjson
+```
+
+- `action` is the CLI command. `step` identifies work inside `prepare`.
+  `phase` locates a failure within that step. For a versioned registry or memory
+  migration it names the packaged SurrealQL script. The next `STARTED` event gives
+  the preceding phase and elapsed milliseconds. `duration_ms` covers the run.
+- `tenant_index` is the one-based position in the inspected tenant list.
+  Zero means no tenant has been selected for this phase. Use the protected
+  manifest for binding reconciliation. Events omit raw namespace names.
+- `COMMITTED` follows a successful mapping transaction. `checkpoint` counts
+  completed page transactions and `mapped_rows` counts their input rows in
+  this invocation, including rehearsal and idempotence passes. Neither is a
+  unique record count or a resume token. Durable recovery uses the on-disk journal.
+- `COMPLETED` means a single maintenance command succeeded. `READY` means
+  offline preparation passed. Errors include a stable `error_code`, a safe
+  `reason` and recovery guidance. Retain the last event even when no JSON
+  report was written. A killed process may leave only a partial stream.
+
+| Reason or phase | Operator check |
+| --- | --- |
+| `configuration`, `validate_config` | Check the selected build profile, storage and authentication settings. |
+| `store_missing`, `source_locked`, `invalid_destination` | Confirm the stopped store, all writer locks and a fresh sibling directory. |
+| `manifest_missing`, `manifest_invalid`, `manifest_unreadable` | Restore the correct protected report and check permissions. |
+| `copy_failed`, `report_write_failed` | Check free space and permissions. Discard no original data. Use a fresh run after diagnosis. |
+| `checkpoint_mismatch`, `inventory_mismatch`, `protected_records_changed` | Reconcile the input, binary, report and copy before retrying. Never edit the journal. |
+| `orphaned_identity`, `revision_ledger_mismatch`, `withdrawal_audit_mismatch`, `recall_mismatch` | Keep traffic closed and compare the affected binding against the backup. |
+| `mapping_transaction_failed` | Check the last confirmed page, correct the fault and follow the reported status. |
+
+See [preparation and recovery](RESTORE_DRILL.md#automatic-offline-preparation).
+Keep raw errors, memory text, identifiers, paths and credentials out of incident reports.
+
 ## Levels (ADR-0079)
 
 | Level | Use |

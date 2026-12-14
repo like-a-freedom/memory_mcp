@@ -501,3 +501,23 @@ and the [restore drill](../operations/RESTORE_DRILL.md).
 Check readability on a disposable clone after manifest verification.
 Opening a ready tenant can advance its registry compatibility version and
 a recall issues a durable snapshot. Neither belongs in the verified baseline.
+
+## Offline readiness belongs to the upgrade command
+
+Use `agent-upgrade prepare` for the whole offline workflow. Migrations are
+the individual schema and record changes within it. A start-up migration
+cannot stop an old writer or guarantee a recoverable baseline. Keep service
+shutdown, routing and post-write recovery under explicit operator control.
+
+A matching inventory missed a real regression in current recall on an
+unversioned restore. Both composition roots therefore require a rehearsal,
+a separately converted copy, reopened inventory reconciliation and bounded
+application reads before reporting offline readiness. Run read checks with
+ephemeral cursors to avoid mutating the verified application inventory.
+Do not compare randomly assigned public IDs across independent conversions.
+
+Raw backend errors can disclose memory and credentials. Retain redaction
+and expose safe phase, reason, tenant ordinal and committed page counts
+under a fresh run ID. The durable journal remains authoritative for recovery.
+See [automatic preparation](../operations/RESTORE_DRILL.md#automatic-offline-preparation)
+and [diagnostics](../operations/LOGGING.md#offline-upgrade-events).

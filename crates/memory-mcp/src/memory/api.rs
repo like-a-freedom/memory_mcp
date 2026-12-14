@@ -18,6 +18,7 @@ pub(crate) use super::projection::project_local;
 #[cfg(feature = "streamable-http")]
 pub(crate) use super::projection::project_tenant_source;
 pub use super::retrieval::{EvidenceWindow, WindowAxis};
+pub(crate) use super::upgrade::verify_upgraded_recall;
 pub use super::visible_graph::VisibleGraph;
 pub use crate::memory::capabilities::retract::{
     RetractAuthority, RetractOutcome, WithdrawalStore, retract,

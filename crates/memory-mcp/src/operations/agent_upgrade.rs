@@ -1,4 +1,5 @@
 //! Offline primary store inspection. Only the private copy is opened by SurrealDB.
+use crate::logging::upgrade as progress;
 use crate::storage::{BoundDbClient, client::Inventory, map_identity_pages};
 use crate::{
     MemoryError,
@@ -76,8 +77,10 @@ fn tree_digest(source: &Path, copy: Option<&Path>) -> std::io::Result<[u8; 32]> 
 }
 
 pub(crate) fn existing_store(path: &Path) -> Result<std::path::PathBuf, MemoryError> {
-    let missing =
-        || MemoryError::ConfigInvalid("inspection requires an existing SurrealKV store".into());
+    let missing = || {
+        progress::reason("store_missing");
+        MemoryError::ConfigInvalid("inspection requires an existing SurrealKV store".into())
+    };
     let source = path.canonicalize().map_err(|_| missing())?;
     if !source
         .join("manifest/00000000000000000000.manifest")
@@ -91,8 +94,10 @@ pub(crate) fn existing_store(path: &Path) -> Result<std::path::PathBuf, MemoryEr
 fn lock_store(source: &Path) -> Result<fs::File, MemoryError> {
     let lock = fs::File::open(source.join("LOCK"))
         .map_err(|_| MemoryError::Unavailable("source lock unavailable".into()))?;
-    lock.try_lock()
-        .map_err(|_| MemoryError::Unavailable("stop all writers before inspection".into()))?;
+    lock.try_lock().map_err(|_| {
+        progress::reason("source_locked");
+        MemoryError::Unavailable("stop all writers before inspection".into())
+    })?;
     Ok(lock)
 }
 
@@ -126,8 +131,10 @@ pub(crate) fn copy_offline_store(
     }
     let destination = parent.join(destination.file_name().ok_or_else(invalid)?);
     let path = destination.to_str().ok_or_else(invalid)?.to_owned();
-    let failed =
-        || MemoryError::Storage("offline copy failed; discard the incomplete destination".into());
+    let failed = || {
+        progress::reason("copy_failed");
+        MemoryError::Storage("offline copy failed; discard the incomplete destination".into())
+    };
     let digest = tree_digest(&source, Some(&destination)).map_err(|_| failed())?;
     if tree_digest(&destination, None).map_err(|_| failed())? != digest {
         return Err(failed());
@@ -140,7 +147,9 @@ pub(crate) async fn inspect(
     destination: &Path,
     config: SurrealConfig,
 ) -> Result<Inspection, MemoryError> {
+    progress::phase("copy");
     let (config, digest, _lock) = copy_store(source, destination, config)?;
+    progress::phase("inspect_inventory");
     inventory(config, digest).await
 }
 
@@ -151,9 +160,11 @@ pub(crate) async fn verify(
     manifest: &Path,
 ) -> Result<Inspection, MemoryError> {
     let expected = read_report(&config, manifest)?;
+    progress::phase("verify_inventory");
     let (config, digest, _lock) = existing_copy(source, destination, config, &expected)?;
     let actual = inventory(config, digest).await?;
     if actual != expected {
+        progress::reason("inventory_mismatch");
         return Err(MemoryError::Unavailable("logical manifest mismatch".into()));
     }
     Ok(actual)
@@ -183,10 +194,25 @@ async fn inventory(config: SurrealConfig, digest: [u8; 32]) -> Result<Inspection
     })
 }
 
+pub(crate) fn open_report(path: &Path) -> Result<fs::File, MemoryError> {
+    progress::phase("manifest");
+    fs::File::open(path).map_err(|err| {
+        progress::reason(if err.kind() == std::io::ErrorKind::NotFound {
+            "manifest_missing"
+        } else {
+            "manifest_unreadable"
+        });
+        MemoryError::ConfigInvalid("cannot open inspection manifest".into())
+    })
+}
+
 fn read_report(config: &SurrealConfig, manifest: &Path) -> Result<Inspection, MemoryError> {
     use std::io::Read;
-    let invalid = || MemoryError::ConfigInvalid("invalid inspection report or binding".into());
-    let file = fs::File::open(manifest).map_err(|_| invalid())?;
+    let invalid = || {
+        progress::reason("manifest_invalid");
+        MemoryError::ConfigInvalid("invalid inspection report or binding".into())
+    };
+    let file = open_report(manifest)?;
     if file.metadata().map_err(|_| invalid())?.len() > 16384 {
         return Err(invalid());
     }
@@ -264,7 +290,10 @@ pub(crate) async fn verify_preserved(
                     | "memory_v4_maintenance_provenance"
             )
     };
-    let invalid = || MemoryError::Unavailable("migration changed protected records".into());
+    let invalid = || {
+        progress::reason("protected_records_changed");
+        MemoryError::Unavailable("migration changed protected records".into())
+    };
     if !original
         .tables()
         .filter(protected)
@@ -302,13 +331,17 @@ pub(crate) async fn upgrade_copy(
         UpgradeMode::Rehearse => None,
         UpgradeMode::Convert(path) | UpgradeMode::Resume(path) => Some(read_report(&config, path)?),
     };
+    progress::phase("copy");
     let (config, digest, _lock) = match (&mode, &expected) {
         (UpgradeMode::Resume(_), Some(report)) => {
             existing_copy(source, destination, config, report)?
         }
         _ => copy_store(source, destination, config)?,
     };
-    let invalid = || MemoryError::Unavailable("invalid conversion journal or changed input".into());
+    let invalid = || {
+        progress::reason("checkpoint_mismatch");
+        MemoryError::Unavailable("invalid conversion journal or changed input".into())
+    };
     if expected
         .as_ref()
         .is_some_and(|report| report.source_sha256 != hex::encode(digest))
@@ -322,6 +355,7 @@ pub(crate) async fn upgrade_copy(
             .map_err(|_| MemoryError::Unavailable("cannot open the isolated copy".into()))?,
     );
     let bound = BoundDbClient::new(db.clone(), ns);
+    progress::phase("preflight");
     let current = db.inventory().await?;
     let has_journal = current
         .tables()
@@ -386,6 +420,7 @@ pub(crate) async fn upgrade_copy(
         use crate::storage::v4_maintenance::{
             self, DatabaseRole, RecoveryAuthorization, V4CatalogIntent, V4MaintenancePort,
         };
+        progress::phase("schema");
         let catalog = migrations::inspect_memory_catalog(&db, ns).await?;
         if catalog.applied == 0 || catalog.pending > 0 {
             return Err(MemoryError::Unavailable(
@@ -410,6 +445,7 @@ pub(crate) async fn upgrade_copy(
         .await?;
         migrations::verify_schema_postconditions(&db, ns).await?;
         map_identity_pages(&bound, true).await?;
+        progress::phase("verify_links");
         bound.verify_identity_links().await
     };
     migrate_once().await?;
@@ -421,6 +457,7 @@ pub(crate) async fn upgrade_copy(
             "repeated migration changed the inventory".into(),
         ));
     }
+    progress::phase("finalizing");
     let finalize = "DELETE recall_handle; REMOVE TABLE agent_upgrade_journal;";
     bound.transaction_query(finalize, None).await?;
     let after = after.finalized();
@@ -434,4 +471,123 @@ pub(crate) async fn upgrade_copy(
         ));
     }
     Ok(result)
+}
+
+/// Reserve a private, fresh directory before touching any source. Never reuse
+/// an interrupted run or allow a workspace under either input tree.
+pub(crate) fn workspace(
+    destination: &Path,
+    sources: &[&Path],
+) -> Result<std::path::PathBuf, MemoryError> {
+    progress::phase("workspace");
+    let invalid = || {
+        progress::reason("invalid_destination");
+        MemoryError::ConfigInvalid("choose a new directory outside the source store".into())
+    };
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let root = parent
+        .canonicalize()
+        .map_err(|_| invalid())?
+        .join(destination.file_name().ok_or_else(invalid)?);
+    for source in sources {
+        if root.starts_with(existing_store(source)?) {
+            return Err(invalid());
+        }
+    }
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&root).map_err(|_| invalid())?;
+    Ok(root)
+}
+
+pub(crate) fn save_report(
+    root: &Path,
+    name: &str,
+    report: &impl Serialize,
+) -> Result<std::path::PathBuf, MemoryError> {
+    use std::io::Write;
+    let failed = || {
+        progress::reason("report_write_failed");
+        MemoryError::Storage("cannot persist upgrade report".into())
+    };
+    let path = root.join(name);
+    let bytes = serde_json::to_vec_pretty(report).map_err(|_| failed())?;
+    let mut file = fs::File::create_new(&path).map_err(|_| failed())?;
+    file.write_all(&bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|_| failed())?;
+    Ok(path)
+}
+
+pub(crate) fn ready(
+    root: &Path,
+    checked: usize,
+    backup: [u8; 32],
+    bindings: usize,
+    reissue: usize,
+) -> Result<serde_json::Value, MemoryError> {
+    let report = serde_json::json!({"status":"READY","run_id":progress::run_id(),"withdrawal_reissue_count":reissue,"recall_checked":checked,"bindings":bindings,
+        "backup_sha256":hex::encode(backup),"manifest":"converted.json","destination":"converted"});
+    save_report(root, "ready.json", &report)?;
+    Ok(report)
+}
+
+pub(crate) async fn prepare_primary(
+    source: &Path,
+    destination: &Path,
+    config: SurrealConfig,
+    migrate: impl AsyncFn(&Arc<SurrealDbClient>, &str) -> Result<(), MemoryError>,
+) -> Result<serde_json::Value, MemoryError> {
+    let root = workspace(destination, &[source])?;
+    progress::step("backup");
+    let backup = root.join("backup");
+    let (_, digest, _lock) = copy_offline_store(source, &backup)?;
+    progress::step("inspect");
+    let restored = root.join("restored");
+    let before = inspect(&backup, &restored, config.clone()).await?;
+    let manifest = save_report(&root, "before.json", &before)?;
+    progress::step("verify_restore");
+    verify(&backup, &restored, config.clone(), &manifest).await?;
+    for step in ["rehearse", "convert"] {
+        progress::step(step);
+        let target = root.join(if step == "convert" {
+            "converted"
+        } else {
+            "rehearsal"
+        });
+        let result = upgrade_copy(
+            UpgradeMode::Convert(&manifest),
+            &backup,
+            &target,
+            config.clone(),
+            &migrate,
+        )
+        .await?;
+        let report = save_report(
+            &root,
+            if step == "convert" {
+                "converted.json"
+            } else {
+                "rehearsal.json"
+            },
+            &result,
+        )?;
+        progress::phase("verify_inventory");
+        verify(&backup, &target, config.clone(), &report).await?;
+    }
+    progress::step("recall");
+    let (cfg, _, _guard) = existing_copy(&backup, &root.join("converted"), config, &before)?;
+    let ns = cfg.active_namespace().as_str().to_owned();
+    let client = Arc::new(SurrealDbClient::connect(&cfg).await?);
+    let checked =
+        crate::memory::api::verify_upgraded_recall(BoundDbClient::new(client.clone(), ns)).await;
+    client.shutdown().await?;
+    ready(&root, checked?, digest, 1, 0)
 }

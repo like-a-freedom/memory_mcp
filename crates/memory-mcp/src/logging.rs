@@ -30,6 +30,7 @@ use tracing_subscriber::layer::{Context, Filter, Layer, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 
 pub mod correlation;
+pub mod upgrade;
 
 /// Log level for filtering log output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -1340,7 +1341,9 @@ fn sanitize_log_value(key: &str, value: &Value) -> Value {
     let normalized = key.to_ascii_lowercase().replace('-', "_");
     let structured_container =
         matches!(normalized.as_str(), "args" | "params" | "payload") && value.is_object();
-    if is_sensitive_log_field(key) && !structured_container {
+    if (normalized == "namespace" && upgrade::run_id().is_some())
+        || (is_sensitive_log_field(key) && !structured_container)
+    {
         return Value::String("[redacted]".to_string());
     }
 

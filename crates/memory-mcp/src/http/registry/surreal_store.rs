@@ -1368,6 +1368,7 @@ impl SurrealRegistryStore {
                 }
             }
 
+            crate::logging::upgrade::phase(file_name);
             let execution = async {
                 if file_name == "060_api_key_grants.surql" {
                     self.verify_grant_backfill_basis().await?;
@@ -1414,6 +1415,7 @@ impl SurrealRegistryStore {
             }
             verified.push(file_name.to_owned());
         }
+        crate::logging::upgrade::phase("registry_postconditions");
         self.verify_registry_schema().await?;
         Ok(verified)
     }

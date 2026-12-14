@@ -367,6 +367,8 @@ pub struct SurrealdbV4MaintenanceArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum AgentUpgrade {
+    /// Back up the stopped store, rehearse, convert and verify in a new directory.
+    Prepare(UpgradeBinding),
     /// Copy an offline SurrealKV store and inspect its ledger without applying migrations.
     Inspect(UpgradeBinding),
     /// Rehearse schema migration and identity mapping twice on a new offline copy.

@@ -97,9 +97,11 @@ pub(crate) async fn map_identity_pages(
     db: &BoundDbClient,
     journal: bool,
 ) -> Result<(), crate::MemoryError> {
+    crate::logging::upgrade::phase("map_sources");
     EpisodeStoreClient::from_bound(db.clone())
         .map_existing_sources(journal)
         .await?;
+    crate::logging::upgrade::phase("map_assertions");
     crate::knowledge::claims::SurrealClaimStore::new(db.db.clone(), db.namespace())
         .map_existing_assertions(journal)
         .await

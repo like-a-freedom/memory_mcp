@@ -27,9 +27,7 @@ fn log_failure(op: &str, error: &dyn std::fmt::Display) {
             serde_json::Value::String(error.to_string()),
         ),
     ]);
-    if op == "http.agent_upgrade_failed" {
-        event.insert("guidance".into(),serde_json::json!("Keep writers stopped. Verify the source, manifest and isolated destination before resuming. Preserve the original and backup."));
-    } else if op == "http.maintenance_failed" {
+    if op == "http.maintenance_failed" {
         // Static operator instructions survive redaction; backend details,
         // credentials and caller-controlled values remain in the error field.
         event.insert(
@@ -75,7 +73,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Inventory an isolated HTTP restore without workers or schema changes.
+    /// Prepare and verify an offline HTTP upgrade without starting workers.
     AgentUpgrade {
         #[command(subcommand)]
         action: AgentUpgrade,
@@ -86,6 +84,11 @@ enum Command {
 
 #[derive(Debug, Subcommand)]
 enum AgentUpgrade {
+    /// Back up stopped embedded stores, rehearse, convert and verify in a new directory.
+    Prepare {
+        #[arg(long)]
+        destination: std::path::PathBuf,
+    },
     /// Reconcile the registry and tenant databases on dedicated restored targets.
     Inspect,
     /// Rehearse tenant conversion on a fresh copy of the embedded stores.
@@ -126,11 +129,68 @@ struct MaintenanceArgs {
     confirm_no_prior_submitter_can_resume: bool,
 }
 
-async fn run_maintenance(command: Command) -> ExitCode {
-    let failure = match &command {
-        Command::AgentUpgrade { .. } => "http.agent_upgrade_failed",
-        Command::SurrealdbV4Maintenance(_) => "http.maintenance_failed",
+async fn run_upgrade(action: AgentUpgrade) -> Result<(), memory_mcp::MemoryError> {
+    use memory_mcp::logging::upgrade;
+    type Http = HttpProductionComposition;
+    let label = match &action {
+        AgentUpgrade::Prepare { .. } => "prepare",
+        AgentUpgrade::Rehearse(_) => "rehearse",
+        AgentUpgrade::Convert(_) => "convert",
+        AgentUpgrade::Resume(_) => "resume",
+        AgentUpgrade::Inspect => "inspect",
+        AgentUpgrade::Verify(_) => "verify",
+        AgentUpgrade::UpgradeGrants(_) => "upgrade-grants",
+        AgentUpgrade::VerifyGrants(_) => "verify-grants",
     };
+    upgrade::run(label, async {
+        let cfg = HttpConfig::from_env()?;
+        upgrade::phase("validate_config");
+        cfg.validate()?;
+        upgrade::phase(label);
+        let response = match action {
+            AgentUpgrade::Prepare { destination } => {
+                Http::prepare_agent_storage(&cfg, &destination).await
+            }
+            AgentUpgrade::Rehearse(args) | AgentUpgrade::Convert(args) => {
+                Http::convert_agent_storage(&cfg, &args.manifest, &args.destination, false).await
+            }
+            AgentUpgrade::Resume(args) => {
+                Http::convert_agent_storage(&cfg, &args.manifest, &args.destination, true).await
+            }
+            AgentUpgrade::Inspect => Http::inspect_agent_storage(&cfg).await,
+            AgentUpgrade::Verify(args) => {
+                Http::verify_agent_storage(&cfg, &args.manifest, false).await
+            }
+            AgentUpgrade::UpgradeGrants(args) => {
+                Http::upgrade_agent_grants(&cfg, &args.manifest, &args.destination).await
+            }
+            AgentUpgrade::VerifyGrants(args) => {
+                Http::verify_agent_storage(&cfg, &args.manifest, true).await
+            }
+        }?;
+        upgrade::phase("report");
+        let mut stdout = std::io::stdout().lock();
+        let failed = |_| memory_mcp::MemoryError::Storage("upgrade report delivery failed".into());
+        serde_json::to_writer_pretty(&mut stdout, &response)
+            .map_err(|_| memory_mcp::MemoryError::Storage("invalid upgrade report".into()))?;
+        writeln!(stdout)
+            .and_then(|_| stdout.flush())
+            .map_err(failed)
+    })
+    .await
+}
+
+async fn run_maintenance(command: Command) -> ExitCode {
+    let args = match command {
+        Command::AgentUpgrade { action } => {
+            return match run_upgrade(action).await {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::from(2),
+            };
+        }
+        Command::SurrealdbV4Maintenance(args) => args,
+    };
+    let failure = "http.maintenance_failed";
     let cfg = match HttpConfig::from_env() {
         Ok(config) => config,
         Err(err) => {
@@ -142,21 +202,11 @@ async fn run_maintenance(command: Command) -> ExitCode {
         log_failure(failure, &err);
         return ExitCode::from(2);
     }
-    let report=match command {
-        Command::AgentUpgrade{action}=>match action {
-            AgentUpgrade::Rehearse(args)|AgentUpgrade::Convert(args)=>HttpProductionComposition::convert_agent_storage(&cfg,&args.manifest,&args.destination,false).await,
-            AgentUpgrade::Resume(args)=>HttpProductionComposition::convert_agent_storage(&cfg,&args.manifest,&args.destination,true).await,
-            AgentUpgrade::Inspect=>HttpProductionComposition::inspect_agent_storage(&cfg).await,
-            AgentUpgrade::Verify(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,false).await,
-            AgentUpgrade::UpgradeGrants(args)=>HttpProductionComposition::upgrade_agent_grants(&cfg,&args.manifest,&args.destination).await,
-            AgentUpgrade::VerifyGrants(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,true).await,
-        },
-        Command::SurrealdbV4Maintenance(args)=>HttpProductionComposition::run_surrealdb_v4_maintenance(
+    let report=HttpProductionComposition::run_surrealdb_v4_maintenance(
             &cfg,args.recover_ambiguous,args.confirm_no_prior_submitter_can_resume
         ).await.map(|(ready_tenants,tenant_databases)| serde_json::json!({
             "status":"completed","role":"http","ready_tenants":ready_tenants,"tenant_databases":tenant_databases,
-        })),
-    };
+        }));
     match report {
         Ok(response) => {
             let mut stdout = std::io::stdout().lock();

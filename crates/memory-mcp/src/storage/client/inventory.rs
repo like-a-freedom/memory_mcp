@@ -208,6 +208,7 @@ impl super::BoundDbClient {
                     LIMIT 1)
             ])",None).await.map_err(|_|incomplete())?;
         if broken != serde_json::json!([]) {
+            crate::logging::upgrade::reason("orphaned_identity");
             return Err(MemoryError::Unavailable("orphaned identity mapping".into()));
         }
         self.verify_withdrawals().await?;
@@ -229,6 +230,7 @@ impl super::BoundDbClient {
             None,
         ).await.map_err(|_| incomplete())?;
         if result != serde_json::json!([true]) {
+            crate::logging::upgrade::reason("revision_ledger_mismatch");
             return Err(MemoryError::Unavailable(
                 "inconsistent knowledge revision ledger".into(),
             ));
@@ -262,6 +264,7 @@ impl super::BoundDbClient {
                         LIMIT 1) != [revision] LIMIT 1)
             ]",None).await.map_err(|_|incomplete())?;
         if broken != serde_json::json!([[], [], [], []]) {
+            crate::logging::upgrade::reason("withdrawal_audit_mismatch");
             return Err(MemoryError::Unavailable(
                 "inconsistent withdrawal audit".into(),
             ));
@@ -297,6 +300,14 @@ impl super::BoundDbClient {
             ),
             _ => return Err(incomplete()),
         };
+        let rows = vars[if phase == "episode" {
+            "mappings"
+        } else {
+            "__assertion_mappings"
+        }]
+        .as_array()
+        .ok_or_else(incomplete)?
+        .len();
         vars["phase"] = phase.into();
         vars["last_key"] = last_key.ok_or_else(incomplete)?.into();
         let sql = format!(
@@ -323,6 +334,11 @@ impl super::BoundDbClient {
         );
         self.transaction_query(&sql, Some(vars))
             .await
-            .map_err(|_| MemoryError::Storage("identity page or checkpoint failed".into()))
+            .map_err(|_| {
+                crate::logging::upgrade::reason("mapping_transaction_failed");
+                MemoryError::Storage("identity page or checkpoint failed".into())
+            })?;
+        crate::logging::upgrade::checkpoint(rows);
+        Ok(())
     }
 }

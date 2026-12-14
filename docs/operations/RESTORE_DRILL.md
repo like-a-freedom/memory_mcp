@@ -63,6 +63,81 @@ For the one-time embedded v3-to-v4 conversion and rollback procedure, follow
 conformance and isolation commands in the Verification section and record the
 deployment, commit, and key-rotation result manually.
 
+## Automatic offline preparation
+
+Use `agent-upgrade prepare` for the candidate application format. This is a
+planned maintenance operation. The disaster recovery and credential rotation
+policy above applies to a separate incident recovery. The [manual commands](#offline-primary-inspection-for-the-agent-memory-candidate)
+below remain useful for diagnosis, independent verification and recovery.
+
+1. Schedule downtime. Disable automatic restarts, stop all application writers,
+   workers, hooks and imports. For standalone SurrealKV, stop SurrealDB cleanly.
+   Keep the compatible binary, an independent consistent backup and any trusted
+   pre-window inventory. Compare that inventory against the restored input.
+2. Select the exact namespace and database. For HTTP load the normal service
+   configuration and set `SURREALDB_CONTROL_URL` and `SURREALDB_TENANT_URL`
+   to `surrealkv://` paths of the stopped stores. Use the same path for a
+   shared engine. Preserve both namespace/database bindings. No remote URL
+   or in-memory target can be a preparation input. Disable v3 engine upgrades.
+3. Choose a new directory outside all stores, with an existing private parent.
+   Budget for four full copies plus one more if HTTP grants need upgrading,
+   with headroom for indexes and the engine log. Keep all reports private.
+   Place logs outside the input and destination. Use one profile per run.
+
+```sh
+umask 077
+export MEMORY_LOG_FORMAT=json RUST_LOG=info
+# Primary
+MEMORY_LOG_FILE=/drill/primary.ndjson memory_mcp agent-upgrade prepare \
+  --source /drill/primary --namespace main --database memory \
+  --destination /drill/primary-run
+
+# HTTP
+MEMORY_LOG_FILE=/drill/http.ndjson memory_mcp_http agent-upgrade prepare \
+  --destination /drill/http-run
+```
+
+The process locks the inputs, creates and hashes `backup/`, restores it into
+`restored/` and verifies `before.json`. HTTP applies only the authorized
+060–063 transition when needed, verifies `prepared/` and saves `prepared.json`.
+The original store and `backup/` stay closed to the database engine.
+Rehearsal and conversion each use a fresh copy. Each pass checks idempotence,
+reconciles protected rows and mappings, closes the engine and verifies the
+reopened inventory. Independent copies can generate different new public IDs.
+Compare each copy to its own report.
+
+Preparation also runs bounded addressed reads through `RecallPages` in
+each binding without network calls, background jobs or persistent handles.
+It checks visible text prefixes and IDs, denial for restricted records and
+explicit time boundaries for versioned and unversioned evidence. The sample
+covers up to eight records per tag group per binding. `recall_checked` counts
+sampled sources, including expected denials. Zero indicates no eligible
+sample, for example in an empty store. Inspect unexpected zero counts.
+The full object reconciliation runs independently of this sample.
+
+| Outcome | Action |
+| --- | --- |
+| `READY` | Require exit zero, a `ready.json` matching stdout and a verified `converted.json` manifest. Check the binding count and `withdrawal_reissue_count`. For HTTP, the protected `before.json` lists key fingerprints. Never grant withdrawal implicitly. |
+| `RESUMABLE` | A mapping transaction failed during conversion or resume. Preserve the journal and fix the fault. The explicit `resume` command validates the original inputs again. |
+| `BLOCKED` or missing terminal event | Keep traffic closed. Inspect the [last phase and reason](LOGGING.md#offline-upgrade-events). Preserve this run and use a new directory for another full preparation. A failed rehearsal never qualifies its copy. |
+
+For primary recovery use `--source /drill/primary-run/backup`,
+`--manifest /drill/primary-run/before.json` and `--destination /drill/primary-run/converted`
+with the same namespace and database. For HTTP point both storage URLs at
+`prepared/` with `prepared.json` when that grant step succeeded, otherwise
+use `restored/` with `before.json`. For split engines use the `control/`
+and `tenants/` children of the selected directory. Run `agent-upgrade resume`
+against `converted/`, save its stdout separately and verify that result.
+A successful manual resume completes conversion only. Repeat preparation
+in a new directory for a fresh automatic readiness decision.
+
+Only `converted/` is a deployment candidate. Before switching, recheck the
+protected manifest, derived indexes, representative answers, effective grants
+and the actual deployment transport. Keep the original and backup isolated.
+Preparation never changes service configuration or starts or stops services.
+See [WebSocket reopening](#reopen-a-websocket-deployment-backed-by-standalone-surrealkv)
+and [forward recovery after writes](#recover-after-opening-the-websocket-target-for-writes).
+
 ## Offline primary inspection for the agent memory candidate
 
 Use a stopped, disposable SurrealKV 4 primary fixture. Keep the original and a

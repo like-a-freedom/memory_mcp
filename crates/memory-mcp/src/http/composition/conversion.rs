@@ -4,6 +4,7 @@ use super::{
     HttpConfig, HttpProductionComposition, SurrealRegistryStore, SurrealTenantMigrations,
     read_inspection,
 };
+use crate::logging::upgrade as progress;
 use crate::{
     MemoryError,
     http::storage_inventory::{
@@ -16,6 +17,7 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 fn mismatch() -> MemoryError {
+    progress::reason("checkpoint_mismatch");
     MemoryError::Unavailable("HTTP conversion source, inventory or checkpoint mismatch".into())
 }
 
@@ -24,11 +26,16 @@ fn isolated_copy(
     destination: &Path,
     resume: bool,
 ) -> Result<(HttpConfig, OfflineCopies), MemoryError> {
+    progress::phase(if resume { "open_checkpoint" } else { "copy" });
     let copies = copy_http_store(&config.control_db, &config.tenant_db, destination, resume)?;
+    Ok((copied_config(config, &copies), copies))
+}
+
+fn copied_config(config: &HttpConfig, copies: &OfflineCopies) -> HttpConfig {
     let mut copy = config.clone();
     copy.control_db.url.clone_from(&copies.control_url);
     copy.tenant_db.url.clone_from(&copies.tenant_url);
-    Ok((copy, copies))
+    copy
 }
 
 impl HttpProductionComposition {
@@ -44,10 +51,12 @@ impl HttpProductionComposition {
             return Err(mismatch());
         }
         let store = SurrealRegistryStore::connect_existing_registry(&copy.control_db).await?;
+        progress::phase("apply_grants");
         store.upgrade_offline_grants().await?;
         super::shutdown_local(&store.privileged_engine()).await?;
         drop(store);
         let after = Self::inspect_agent_storage(&copy).await?;
+        progress::phase("verify_grants");
         verify_grant_transition(&expected, &after)?;
         Ok(after)
     }
@@ -94,6 +103,7 @@ impl HttpProductionComposition {
         } else {
             Value::Null
         };
+        progress::phase("preflight");
         let checked =
             inspect_bindings(&store, &engine, &copy.tenant_db, copies.shared, resume).await?;
         if (!resume && checked.report != expected)
@@ -140,7 +150,9 @@ impl HttpProductionComposition {
                 return Err(mismatch());
             }
             let mut digests = Vec::new();
-            for (binding, row) in checked.bindings.iter().zip(tenants) {
+            for (index, (binding, row)) in checked.bindings.iter().zip(tenants).enumerate() {
+                progress::tenant(index + 1, tenants.len());
+                progress::phase("schema");
                 digests.push(migrations.map_offline_binding(binding, row).await?);
             }
             control.transaction_query("UPDATE ONLY agent_upgrade_journal:http SET phase='finalizing',digests=$digests;",
@@ -150,7 +162,9 @@ impl HttpProductionComposition {
         if digests.len() != checked.bindings.len() {
             return Err(mismatch());
         }
-        for (binding, digest) in checked.bindings.iter().zip(&digests) {
+        for (index, (binding, digest)) in checked.bindings.iter().zip(&digests).enumerate() {
+            progress::tenant(index + 1, digests.len());
+            progress::phase("finalizing");
             let tenant = engine
                 .bind_namespace(&binding.namespace, &binding.database)
                 .await?;
@@ -169,6 +183,8 @@ impl HttpProductionComposition {
                 )
                 .await?;
         }
+        progress::tenant(0, digests.len());
+        progress::phase("reconcile");
         let after = inspect_bindings(&store, &engine, &copy.tenant_db, copies.shared, true)
             .await?
             .report;
@@ -199,5 +215,62 @@ impl HttpProductionComposition {
             return Err(mismatch());
         }
         Ok(after)
+    }
+}
+
+impl HttpProductionComposition {
+    /// Prepare a cold HTTP copy. Neither the original nor the backup is opened
+    /// by an engine. Hold both original file locks through the readiness check.
+    pub async fn prepare_agent_storage(
+        config: &HttpConfig,
+        destination: &Path,
+    ) -> Result<Value, MemoryError> {
+        use crate::operations::api::{ready, save_report};
+        let root = crate::http::storage_inventory::upgrade_workspace(
+            &config.control_db,
+            &config.tenant_db,
+            destination,
+        )?;
+        progress::step("backup");
+        let (backup, locks) = isolated_copy(config, &root.join("backup"), false)?;
+        progress::step("inspect");
+        let (restore, _guard) = isolated_copy(&backup, &root.join("restored"), false)?;
+        let before = Self::inspect_agent_storage(&restore).await?;
+        let original = save_report(&root, "before.json", &before)?;
+        progress::step("verify_restore");
+        Self::verify_agent_storage(&restore, &original, false).await?;
+        let (source, manifest) = if before["grant_upgrade"]["current_catalog"] == true {
+            (restore, original)
+        } else {
+            progress::step("upgrade-grants");
+            let path = root.join("prepared");
+            let after = Self::upgrade_agent_grants(&restore, &original, &path).await?;
+            let report = save_report(&root, "prepared.json", &after)?;
+            let (prepared, _locks) = isolated_copy(&restore, &path, true)?;
+            Self::verify_agent_storage(&prepared, &original, true).await?;
+            (prepared, report)
+        };
+        let convert = async |step: &'static str, name: &str| {
+            progress::step(step);
+            let path = root.join(name);
+            let result = Self::convert_agent_storage(&source, &manifest, &path, false).await?;
+            let report = save_report(&root, &format!("{name}.json"), &result)?;
+            let (target, _locks) = isolated_copy(&source, &path, true)?;
+            Self::verify_agent_storage(&target, &report, false).await?;
+            Ok::<_, MemoryError>((target, result))
+        };
+        convert("rehearse", "rehearsal").await?;
+        let (target, result) = convert("convert", "converted").await?;
+        progress::step("recall");
+        let (verified, checked) = Self::check_agent_restore(&target, true).await?;
+        if verified != result {
+            return Err(mismatch());
+        }
+        let tenants = result["tenants"].as_array().ok_or_else(mismatch)?.len();
+        let reissue = before["grant_upgrade"]["withdrawal_reissue"]
+            .as_array()
+            .ok_or_else(mismatch)?
+            .len();
+        ready(&root, checked, locks.source, tenants, reissue)
     }
 }

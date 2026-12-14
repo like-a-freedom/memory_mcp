@@ -481,6 +481,22 @@ pub(crate) fn verify_grant_transition(
     Ok(())
 }
 
+pub(crate) fn upgrade_workspace(
+    control: &SurrealTargetConfig,
+    tenant: &SurrealTargetConfig,
+    destination: &Path,
+) -> Result<PathBuf, MemoryError> {
+    preflight_existing(control, tenant)?;
+    let (StorageTarget::Embedded(a), StorageTarget::Embedded(b)) =
+        (classify_target(control)?, classify_target(tenant)?)
+    else {
+        return Err(MemoryError::ConfigInvalid(
+            "offline preparation requires embedded stores".into(),
+        ));
+    };
+    crate::operations::api::workspace(destination, &[&a, &b])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

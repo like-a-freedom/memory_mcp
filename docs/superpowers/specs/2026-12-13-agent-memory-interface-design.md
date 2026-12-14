@@ -417,6 +417,22 @@ An admitted batch with one invalid observation.
 {"results":[{"index":0,"id":"source_123","status":"stored"},{"index":1,"status":"rejected","error":{"code":"invalid_timestamp","message":"Supply a valid observation time.","field":"observed_at","retryable":false}}]}
 ```
 
+## Offline upgrade contract
+
+Both operator binaries provide `agent-upgrade prepare` for stopped embedded stores.
+Hold the original locks while creating a protected backup, verifying a restore,
+applying any approved grant transition, rehearsing and converting independently.
+Verify the reopened manifests and sample current and historical addressed recall
+in each binding. Sample only after filtering withdrawn or ineligible sources.
+An eligible restricted source must stay inaccessible to a reader without tags.
+
+Require a successful exit and matching `READY` report for automatic offline
+readiness. Use `RESUMABLE` for a failed conversion mapping transaction subject
+to journal validation. Other failures are `BLOCKED`. Record phase, safe reason,
+timings, tenant position and committed progress. No command changes live routing.
+See the [upgrade procedure](../../operations/RESTORE_DRILL.md#automatic-offline-preparation)
+and [ADR-0089](../../adr/0089-agent-observation-storage.md#offline-readiness-belongs-to-the-upgrade-command).
+
 ## Qualification
 
 Follow the [paired comparisons](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation)

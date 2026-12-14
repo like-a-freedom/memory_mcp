@@ -708,6 +708,7 @@ pub(crate) async fn run_migrations(
         apply_versioned_migration(client, namespace, migration).await?;
     }
 
+    crate::logging::upgrade::phase("schema_postconditions");
     verify_schema_postconditions(client, namespace).await?;
 
     client.migration_logger().log(
@@ -1233,6 +1234,7 @@ async fn apply_versioned_migration(
         tokio::time::sleep(Duration::from_millis(MIGRATION_POLL_INTERVAL_MS)).await;
     }
 
+    crate::logging::upgrade::phase(migration.file_name);
     let execution = async {
         if migration_has_statements(&rendered_sql) {
             client
