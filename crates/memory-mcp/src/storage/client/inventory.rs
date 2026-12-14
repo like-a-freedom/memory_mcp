@@ -168,7 +168,7 @@ impl super::BoundDbClient {
     /// reverse links too, including historical projections and withdrawn rows.
     pub(crate) async fn verify_identity_links(&self) -> Result<(), MemoryError> {
         let broken = self.query(r"
-            RETURN [
+            RETURN array::flatten([
                 (SELECT VALUE true FROM agent_source_identity WHERE
                     !string::starts_with(episode_id, 'episode:')
                     OR !record::exists(type::record('episode',string::slice(episode_id,8)))
@@ -184,9 +184,29 @@ impl super::BoundDbClient {
                     LIMIT 1),
                 (SELECT VALUE true FROM claim WHERE
                     array::len((SELECT VALUE id FROM agent_source_identity WHERE episode_id=$parent.source_episode_id LIMIT 1))=0
+                    OR (SELECT VALUE source_episode FROM fact WHERE fact_id=$parent.source_fact_id LIMIT 2) != [source_episode_id]
+                    LIMIT 1),
+                (SELECT VALUE true FROM claim_relation WHERE
+                    !record::exists(type::record('claim',string::slice(left_claim_id,6)))
+                    OR !record::exists(type::record('claim',string::slice(right_claim_id,6)))
+                    LIMIT 1),
+                (SELECT VALUE true FROM agent_source_dependency WHERE
+                    source_id = target_source_id
+                    OR (SELECT VALUE public_id FROM agent_source_identity WHERE public_id=$parent.source_id LIMIT 1) != [source_id]
+                    OR (SELECT VALUE public_id FROM agent_source_identity WHERE public_id=$parent.target_source_id LIMIT 1) != [target_source_id]
+                    LIMIT 1),
+                (SELECT VALUE true FROM agent_request_item WHERE
+                    (SELECT VALUE request_id FROM agent_request WHERE request_id=$parent.request_id LIMIT 1) != [request_id]
+                    OR (source_id IS NONE) = (rejection_code IS NONE)
+                    OR (source_id IS NOT NONE AND
+                        (SELECT VALUE public_id FROM agent_source_identity WHERE public_id=$parent.source_id LIMIT 1) != [source_id])
+                    LIMIT 1),
+                (SELECT VALUE true FROM event_projection_job WHERE processing_version IS NOT NONE
+                    AND (episode_id IS NONE OR
+                        (SELECT VALUE episode_id FROM agent_source_identity WHERE episode_id=$parent.episode_id LIMIT 1) != [episode_id])
                     LIMIT 1)
-            ]",None).await.map_err(|_|incomplete())?;
-        if broken != serde_json::json!([[], [], [], []]) {
+            ])",None).await.map_err(|_|incomplete())?;
+        if broken != serde_json::json!([]) {
             return Err(MemoryError::Unavailable("orphaned identity mapping".into()));
         }
         self.verify_withdrawals().await?;

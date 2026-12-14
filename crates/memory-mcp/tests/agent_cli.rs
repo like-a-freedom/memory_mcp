@@ -762,9 +762,7 @@ async fn rehearse_rejects_a_gap_below_the_current_revision() {
     );
 }
 
-#[tokio::test]
-#[ignore = "candidate build"]
-async fn rehearse_rejects_retargeted_claim_withdrawal() {
+async fn projected_store() -> (TempDir, Value) {
     use memory_mcp::service::{
         MemoryService, memory_container_shims::memory_capabilities_extract::ExtractCapability,
     };
@@ -801,6 +799,54 @@ async fn rehearse_rejects_retargeted_claim_withdrawal() {
     drop(service);
     db.shutdown().await.unwrap();
     drop(db);
+    (store, ids)
+}
+
+async fn reject_broken_link(sql: &str) {
+    use memory_mcp::storage::DbClient;
+    let (store, _) = projected_store().await;
+    let db = fixture_db(&store, "db").await;
+    let changed = db.query(sql, None, "local_cli").await.unwrap();
+    assert_eq!(changed.as_array().unwrap().len(), 1);
+    db.shutdown().await.unwrap();
+    drop(db);
+    capture(&store, offline_copy(&store, "rehearse", "copy"), false);
+    let diagnostics = std::fs::read_to_string(store.path().join("stderr")).unwrap();
+    assert!(
+        diagnostics.contains("orphaned identity mapping"),
+        "{diagnostics}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_claim_whose_fact_points_elsewhere() {
+    reject_broken_link("UPDATE fact SET source_episode='episode:unrelated'").await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_orphaned_source_dependency() {
+    reject_broken_link("CREATE agent_source_dependency SET source_id=(SELECT VALUE public_id FROM agent_source_identity LIMIT 1)[0], target_source_id='src_missing'").await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_orphaned_receipt() {
+    reject_broken_link("UPDATE agent_request_item SET source_id='src_missing'").await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_orphaned_enrichment() {
+    reject_broken_link("UPDATE event_projection_job SET episode_id='episode:missing'").await;
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn rehearse_rejects_retargeted_claim_withdrawal() {
+    use memory_mcp::storage::DbClient;
+    let (store, ids) = projected_store().await;
     let result = invoke(
         &store,
         "retract",

@@ -129,12 +129,18 @@ memory_mcp agent-upgrade rehearse \
 The same copy checks apply. The rehearsal rejects an absent or unfinished
 memory ledger. It runs required v4 maintenance on the copy, checks startup
 readiness, and assigns missing public IDs to historical episodes and claims.
-It rejects dangling source and claim mappings, projections without public
-identities, identities without projections, and claims without mapped sources.
-It compares protected records before and after the operation. Migration
-bookkeeping and new public identity tables may change. Existing nonempty
-mapping tables must remain identical, so partly populated mappings that
-require extension currently fail this check.
+Before finalization the primary and every HTTP tenant use the same
+[SurrealQL selection checks](https://surrealdb.com/docs/reference/query-language/statements/select).
+Each claim must match one fact on the same episode. Both ends of each claim
+relation and source dependency must resolve. Each item must have a request
+and exactly one outcome. A stored receipt and a versioned enrichment job
+must resolve to an existing source. A broken link stops conversion even
+when all original row hashes match. Keep the original offline and investigate
+the discrepancy before another attempt. Never delete the affected records
+to force the check through.
+
+Existing mappings must survive unchanged. Partly populated tables may gain
+journaled identities as described [below](#separate-derived-data-from-identity-reconciliation).
 
 A second pass must produce the same complete inventory. The command closes
 and reopens the copy and compares it again. Keep its JSON report separate
