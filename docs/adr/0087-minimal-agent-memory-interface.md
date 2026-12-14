@@ -236,7 +236,7 @@ session, checks recent authentication on an explicit withdrawal request and
 delegates the policy check to the fenced registry transaction. Local administrator
 issuance cannot grant withdrawal. Deployment remains subject to qualification.
 
-In v3.0.1 an authenticated account owner can replace the grants of an active
+In v3.1.0 an authenticated account owner can replace the grants of an active
 key after recent authentication. Sharing the issuance transaction's policy
 fence prevents a concurrent opt-out from leaving withdrawal enabled.
 A key version precondition prevents an outdated form from restoring removed

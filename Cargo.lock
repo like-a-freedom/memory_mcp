@@ -5196,7 +5196,7 @@ dependencies = [
 
 [[package]]
 name = "memory_mcp"
-version = "3.0.1"
+version = "3.1.0"
 dependencies = [
  "anno",
  "argon2 0.6.0",

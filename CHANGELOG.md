@@ -11,7 +11,12 @@ All notable changes to this project will be documented in this file.
 - Stop scheduling name-offset extraction for new observations. Preserve
   existing records for rollback. See [ADR-0091](docs/adr/0091-observation-mentions.md).
 
-## [3.0.1] - 2026-12-14
+## [3.1.0] - 2026-12-14
+
+- **Client change** — recall no longer includes observation processing or mention offsets. Remove assumptions about `processing_pending`, `processing_failed` and `unversioned_processing`. Existing records remain available for rollback.
+- Recover descriptive source searches with a required subject when strict matching finds no sources. Verify details against returned evidence.
+- Track agent dispatch, grants, receipts, commits, recall and durable tasks in Prometheus and two English Grafana dashboards.
+- Add an isolated agent evaluation CLI, synthetic lifecycle checks and a DolphinBench participant. Comparative quality remains unqualified.
 
 - Choose and inspect Recall, Remember and Retract permissions in the OIDC account console.
 - Edit active keys without replacing the secret. Recent authentication, account policy and version checks protect changes.

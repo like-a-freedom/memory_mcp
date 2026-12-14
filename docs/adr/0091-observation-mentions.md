@@ -1,6 +1,6 @@
 # Retire name offsets from agent recall
 
-Accepted for a future breaking change, outside v3.0.1.
+Accepted for v3.1.0. The owner approved a minor release despite the response change because no strict client depends on the field.
 
 The first literal occurrence of a detected name can be inside another
 name. In “XDR Expert uses XDR”, searching for “XDR” points into the
@@ -24,7 +24,7 @@ the incompatible response change.
 This supersedes only the observation processing provisions of
 [ADR-0087](0087-minimal-agent-memory-interface.md) and
 [ADR-0089](0089-agent-observation-storage.md) at cutover.
-The v3.0.1 contract remains in effect until then.
+The proposed v3.0.1 patch was folded into this release.
 
 Remove the entire observation `processing` field, including pending and
 failed variants. Retire only `processing_pending`, `processing_failed`

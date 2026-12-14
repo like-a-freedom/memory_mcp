@@ -2623,7 +2623,7 @@ In particular:
 
 ## CLI mode
 
-Clients upgrading from 3.0.1 should stop reading `items[].processing` and its mention ranges. Use receipts for storage and `coverage` and `limitations` for evidence gaps. See [ADR-0091](docs/adr/0091-observation-mentions.md).
+Clients upgrading from 3.0.0 should stop reading `items[].processing` and its mention ranges. Use receipts for storage and `coverage` and `limitations` for evidence gaps. See [ADR-0091](docs/adr/0091-observation-mentions.md).
 
 The three agent operations share use cases with the CLI. Operator commands also expose lower-level processing stages.
 

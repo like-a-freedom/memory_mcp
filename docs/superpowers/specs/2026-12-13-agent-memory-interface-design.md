@@ -73,7 +73,7 @@ source. Reject request-wide failures before accepting any item.
 
 | Input | Meaning |
 |---|---|
-| `query` | Search text |
+| `query` | Search text. Lead with the subject and distinctive terms. |
 | `ids` | Addressed array of source or claim IDs |
 | `cursor` | Opaque continuation used alone |
 | `detail` | Optional `brief`, `standard` (default) or `full` |
@@ -98,6 +98,17 @@ head. No qualifying revision means an empty historical view. Preserve
 [historical omissions](../../compatibility/TEMPORAL_CONTEXT.md) until
 revision-visible replacements pass replay tests. Omit unprovable channels
 with partial coverage. Never infer earlier knowledge from migration time.
+
+In v3.1, observation search splits hyphens between letters for full-text
+search after identity resolution. Only an empty strict observation result
+can trigger descriptive fallback. Preserve the leading topic or resolved
+alias, temporal and visibility filters. Require at least three distinct
+descriptors before fallback and match at least two distinct stems and half
+of the stem set. Reject relaxation for numeric descriptors, quoted phrases
+and the supported English and Russian negation markers. A match does not
+prove every descriptor. Check the returned text and attribution.
+This retrieval policy is independent of evaluation. Pin the binary digest
+when comparing results across versions.
 
 The server issues any snapshot and continuation handles. A refined query
 can reuse the snapshot. A cursor resumes the same selection and parameters.
