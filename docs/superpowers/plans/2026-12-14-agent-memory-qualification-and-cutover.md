@@ -34,7 +34,8 @@ the smallest affected regression set. Requalify any changed release artifact.
 
 ## 01. Establish the observable baseline
 
-- [ ] **01.1** Run `python3 scripts/test_measure_memory_catalog.py` and `python3 scripts/measure_memory_catalog.py target/debug/memory_mcp`. Compare the
+- [ ] **01.1** Run `python3 -m unittest discover -s scripts -p test_measure_memory_catalog.py`
+  and `python3 scripts/measure_memory_catalog.py target/debug/memory_mcp`. Compare the
   [diagnostic](../../evals/AGENT_MEMORY_CATALOG_2026-12-13.json) only for the same binary hash.
   Capture authenticated HTTP and modern protocol catalogs separately with the existing transport
   fixtures. Count actual model input tokens using the evaluated host. Catalog bytes alone cannot
