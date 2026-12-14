@@ -337,6 +337,8 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
 
     let mut http_config = HttpConfig::default_for_test();
     http_config.runtime_idle_ttl = Duration::ZERO;
+    let key_id = "ak_01234567-89ab-4cde-8f01-23456789abcd";
+    http_config.operator_key_ids = Some(vec![key_id.into()]);
     let runtime_registry = RegistryHandle::in_memory_with_default_mem_engine().await;
     let runtime_tenant = Tenant {
         id: "tenant_subscription".to_string(),
@@ -402,7 +404,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         display_name: None,
     };
     let api_key = ApiKey {
-        id: "key_subscription".to_string(),
+        id: key_id.to_string(),
         account_id: account.id.clone(),
         name: "ownership test".to_string(),
         verifier: KeyedVerifier([0; 32]),
@@ -780,7 +782,7 @@ mod stream_lifecycle {
                 Arc::new(RateLimiter::new(8, Duration::from_secs(1), 32)),
             ));
             (
-                MemoryMcp::new_http(service, "tenant", Default::default(), tasks),
+                MemoryMcp::new_http(service, "tenant", Default::default(), tasks, true),
                 AuthenticatedPrincipal::ApiKey {
                     account: Arc::new(account),
                     key_id: key.id,

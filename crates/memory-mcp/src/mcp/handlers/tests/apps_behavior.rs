@@ -773,8 +773,7 @@ async fn durable_ingestion_review_ready_to_close(
         bound,
         "org".into(),
     ));
-    let mcp = MemoryMcp::new_http(service, "org", plan, tasks)
-        .with_operator_catalog()
+    let mcp = MemoryMcp::new_http(service, "org", plan, tasks, true)
         .with_durable_app_sessions(Arc::new(store));
 
     let opened = mcp

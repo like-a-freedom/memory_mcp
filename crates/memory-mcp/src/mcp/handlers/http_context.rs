@@ -45,12 +45,16 @@ impl MemoryMcp {
         id: impl Into<String>,
         plan: QuotaPlan,
         tasks: Arc<dyn TaskStore>,
+        operator_catalog: bool,
     ) -> Self {
         let id = id.into();
         let permits = usize::try_from(plan.extraction_concurrency)
             .unwrap_or(Semaphore::MAX_PERMITS)
             .clamp(1, Semaphore::MAX_PERMITS);
         let mut handler = Self::new(service);
+        if operator_catalog {
+            handler = handler.with_operator_catalog();
+        }
         handler.modern_protocol_only = true;
         handler.recall = Arc::new(crate::memory::api::RecallPages::for_tenant(
             handler.service.as_ref().into(),

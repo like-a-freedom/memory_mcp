@@ -513,12 +513,15 @@ impl TenantRuntime {
                 options.task_queue_capacity,
             ),
         );
-        let mut mcp_service = MemoryMcp::new_http(service, tenant.id.clone(), plan, task_store)
-            .with_task_sync_max_bytes(options.task_sync_max_bytes);
+        let mut mcp_service = MemoryMcp::new_http(
+            service,
+            tenant.id.clone(),
+            plan,
+            task_store,
+            options.operator_catalog,
+        )
+        .with_task_sync_max_bytes(options.task_sync_max_bytes);
 
-        if options.operator_catalog {
-            mcp_service = mcp_service.with_operator_catalog();
-        }
         // Wire durable backends. The stdio path never reaches
         // this function (it uses the test pool), so the
         // feature-gated overlay is unconditional here.
