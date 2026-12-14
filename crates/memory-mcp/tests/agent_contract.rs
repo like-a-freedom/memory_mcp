@@ -400,6 +400,64 @@ async fn with_projected_fact(content: &str, quote: &str) -> (common::TestMemory,
     )
 }
 
+async fn migrated_claim() -> (Client, String, String) {
+    use memory_mcp::storage::DbClient;
+    let (memory, source, claim) = with_projected_claim(CLAIM_TEXT).await;
+    memory.db_client.query("UPDATE episode SET known_revision=NONE; UPDATE fact SET known_revision=NONE; UPDATE claim SET known_revision=NONE;",None,"org").await.unwrap();
+    (Client::with_service(memory.service), source, claim)
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn current_recall_finds_migrated_evidence_without_inventing_history() {
+    let (mut client, source, claim) = migrated_claim().await;
+    let found = client.call("recall", json!({"query":"Atlas budget"})).await;
+    let page = &found["structuredContent"];
+    assert_eq!(page["items"][0]["id"], claim, "{page}");
+    assert_eq!(page["items"][0]["evidence"][0]["source_id"], source);
+    assert!(
+        page["limitations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("unversioned_sources"))
+    );
+    let next = client
+        .call(
+            "recall",
+            json!({"ids":[source,claim],"snapshot":page["snapshot"]}),
+        )
+        .await;
+    let items = &next["structuredContent"]["items"];
+    assert_eq!(items[0]["id"], source, "{items}");
+    assert!(items[0]["recorded_at"].is_null());
+    assert_eq!(items[1]["id"], claim);
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn explicit_history_excludes_migrated_evidence_without_a_revision() {
+    let (mut client, source, claim) = migrated_claim().await;
+    let history = client
+        .call(
+            "recall",
+            json!({"ids":[source,claim],"known_at":"2026-12-01T00:00:00Z"}),
+        )
+        .await;
+    let page = &history["structuredContent"];
+    assert_eq!(
+        page["items"],
+        json!([{"status":"unavailable"},{"status":"unavailable"}]),
+        "{page}"
+    );
+    let next = client
+        .call(
+            "recall",
+            json!({"query":"Atlas budget","snapshot":page["snapshot"]}),
+        )
+        .await;
+    assert_eq!(next["structuredContent"]["items"], json!([]), "{next}");
+}
+
 #[tokio::test]
 #[ignore = "candidate build"]
 async fn projected_claim_by_id_has_visible_grounding() {

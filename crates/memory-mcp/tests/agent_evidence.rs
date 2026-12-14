@@ -674,6 +674,97 @@ async fn projected_observations(derived: bool) -> common::TestMemory {
 }
 
 #[tokio::test]
+async fn oversized_conflicting_quotes_leave_room_for_the_selected_source() {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RecallDetail, RecallPages, SourceLimitation,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = projected_observations(false).await;
+    let body = "Atlas budget ".to_owned() + &"\"".repeat(9000);
+    memory
+        .db_client
+        .query(
+            "UPDATE episode SET content=$text; UPDATE fact SET quote=$text",
+            Some(serde_json::json!({"text":body})),
+            "org",
+        )
+        .await
+        .unwrap();
+    let ids = memory
+        .db_client
+        .query(
+            "SELECT VALUE public_id FROM agent_source_identity LIMIT 1",
+            None,
+            "org",
+        )
+        .await
+        .unwrap();
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let page = pages
+        .addressed(
+            "local",
+            &PolicyTagVisibility::new(vec![]),
+            &[ids[0].as_str().unwrap().to_owned()],
+            RecallDetail::Full,
+        )
+        .await
+        .unwrap();
+    assert!(
+        page.read.selection[0]
+            .as_ref()
+            .is_some_and(|s| !s.content.is_empty())
+    );
+    let [pair] = page.read.conflicts.as_slice() else {
+        panic!("missing dispute")
+    };
+    assert!(pair.iter().all(|side| {
+        side.quote
+            .as_ref()
+            .is_some_and(|q| !q.is_empty() && body.starts_with(q))
+    }));
+    assert!(
+        page.read
+            .limitations
+            .contains(&SourceLimitation::IncompleteCitation)
+    );
+    assert!(page.cursor.is_some());
+}
+
+#[tokio::test]
+async fn migrated_conflict_retains_both_quotes_only_while_authorized() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, RecallPages};
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = projected_observations(false).await;
+    memory.db_client.query("UPDATE episode SET known_revision=NONE; UPDATE fact SET known_revision=NONE; UPDATE claim SET known_revision=NONE; UPDATE claim_relation SET known_revision=NONE;",None,"org").await.unwrap();
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let access = PolicyTagVisibility::new(vec![]);
+    let found = pages
+        .search("local", &access, "Atlas budget", RecallDetail::Brief, None)
+        .await
+        .unwrap();
+    let [pair] = found.read.conflicts.as_slice() else {
+        panic!("missing conflict")
+    };
+    assert!(pair[0].quote.is_some() && pair[1].quote.is_some());
+    memory
+        .db_client
+        .query("UPDATE fact SET policy_tags=['restricted']", None, "org")
+        .await
+        .unwrap();
+    let next = pages
+        .search(
+            "local",
+            &access,
+            "Atlas budget",
+            RecallDetail::Brief,
+            Some(&found.snapshot),
+        )
+        .await
+        .unwrap();
+    assert!(next.read.conflicts.is_empty());
+}
+
+#[tokio::test]
 async fn one_source_budget_preserves_both_conflict_quotes_and_public_references() {
     use memory_mcp::memory::api::PolicyTagVisibility;
     use memory_mcp::storage::EpisodeStoreClient;

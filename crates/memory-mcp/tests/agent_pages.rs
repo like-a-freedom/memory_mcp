@@ -7,6 +7,32 @@ use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, RecallPages};
 use memory_mcp::storage::{DbClient, EpisodeStoreClient};
 
 #[tokio::test]
+async fn migrated_source_resumes_without_a_fabricated_recording_time() {
+    let memory = common::TestMemory::new(false).await;
+    let content = "Zephyr legacy ".repeat(24);
+    let source = store_observation(&memory.service, &content).await.unwrap();
+    memory
+        .db_client
+        .query("UPDATE episode SET known_revision=NONE", None, "org")
+        .await
+        .unwrap();
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed("local", &tags, &[source.source_id], RecallDetail::Brief)
+        .await
+        .unwrap();
+    let second = pages
+        .resume("local", &tags, &first.cursor.unwrap())
+        .await
+        .unwrap();
+    let start = first.read.selection[0].as_ref().unwrap();
+    let end = second.read.selection[0].as_ref().unwrap();
+    assert_eq!(format!("{}{}", start.content, end.content), content);
+    assert!(start.recorded_at.is_none() && end.recorded_at.is_none());
+}
+
+#[tokio::test]
 async fn unicode_cursor_ignores_later_inserts_and_reconstructs_each_scalar_once() {
     let memory = common::TestMemory::new(false).await;
     let original = "🔍е\u{301}🦀".repeat(140);

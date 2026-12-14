@@ -4,14 +4,12 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 42 of 61 plan checkboxes complete, 19 of 61 remain open
-(31.1%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 44 of 61 plan checkboxes complete, 17 of 61 remain open
+(27.9%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Open dependencies at 42/61:
-
-- 09.2 and 15.4 reopened for unknown revisions excluding every migrated episode from current recall.
+Open dependencies at 44/61:
 
 - 01–02 (9 items) and 14 (3 items) await separate evaluation work. The
   historical Task 01a commit `dd223a95` predates the scope exclusion and
@@ -31,12 +29,12 @@ Open dependencies at 42/61:
 | 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
-| 09 | 09.2 reopened | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
+| 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
 | 13 | 13.1–3 complete, 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. CLI continuation works in both profiles. Comparative guidance qualification remains open. |
-| 15 | 09.2 and 15.4 reopened | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. Production backup rehearsal remains in 16. |
+| 15 | Verified on fixtures and a historical restore | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. The local 2026-11-29 backup rehearsal passed. The fresh cutover backup remains in 16. |
 | 12 | Complete on isolated fixtures | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.4 verified on Keycloak and upgraded standalone registry. Owner issuance verified end to end on that registry. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
@@ -72,10 +70,10 @@ Release qualification and production operations remain separate.
 | 08.2 | Followed Knowledge assessment after access filtering. Twenty copies did not promote a probe, independent measurements corroborated. Label exposure remains gated on 14. |
 | 08.3 | Checked explanation, conflict budget and procedure rendering. Both material quotes remained with a one-source budget and lost permission suppressed pinned disclosure. |
 | 09.1 | Six agent_recall cases passed, including distinct event, observation, transaction and effective dates plus tied commits. |
-| 09.2 | Checked temporal selection and pinning. Replayed audit and pinned source paths ignored later aliases, conflicts and distractors. Ambiguous range returned partial coverage. |
+| 09.2 | Checked temporal selection and pinning. Replayed audit and pinned source paths ignored later aliases, conflicts and distractors. Ambiguous range returned partial coverage. Current reads and their handles admit unversioned evidence. Explicit historical reads remain strict. |
 | 10.1 | Six agent_pages cases passed, including Unicode traversal during inserts and cross-replica eviction. |
 | 10.2 | Traced continuation and shared cache validation. Changed attribution invalidated the cursor. An oversized citation could not issue a non-advancing page. |
-| 10.3 | Escaped values shared the serialized budget without skipped positions. Snapshot refinement could not restore a withdrawn cache hit. |
+| 10.3 | Escaped values shared the serialized budget without skipped positions. Snapshot refinement could not restore a withdrawn cache hit. Bounded conflict pairs leave room for the selected source. |
 | 11.1 | Three discovery handshakes and seven candidate wire cases passed. Covered escaped citations inside protocol frames. |
 | 11.2 | Checked candidate adapters and build selector against discovery_excludes_legacy_surfaces. Published catalog still awaits 14 and 16. |
 | 11.3 | Checked local and durable task adapters after 6591e099. Synchronous replay, disconnect, cancelled prefix, replica retention and expiry of old task results passed. |
@@ -88,8 +86,35 @@ Release qualification and production operations remain separate.
 | 13.1 | Partial stdin failure and import retry passed. Hook failed once during parallel cold starts, passed alone and passed beside import on an initialized session. |
 | 13.2 | Traced StorageOnly dispatch. Two cross-process CLI cursor checks passed, including pinning and rejection by a different store. |
 | 13.3 | Verified explicit operator credential requirement for manual resolution and session ownership by the opening key. |
+| 15.1 | Exercised damaged and intact stores, resume and recovery with embedded fixtures and standalone SurrealKV 4.1.0. Restored a historical physical backup on local copies. |
+| 15.2 | Checked preflight and startup fences. Unsupported versions were rejected. A repeat conversion of the restored data produced a byte-identical manifest. |
+| 15.3 | Ran inspect, verify, upgrade-grants, verify-grants, rehearse and convert locally. Verified interrupted mapping resume on isolated fixtures. |
+| 15.4 | Checked orphan rejection, original restore and forward recovery. Compared five original tables on restored and converted copies and checked current recall for all 181 sources. See the drill below. |
+| 15.5 | Checked the 060–063 grant allowlist and preserved all seven credentials on the restored copy. Exercised receipt, job, handle retirement and post-write retry behavior on isolated fixtures. |
 
 ## Evidence log
+
+- 2026-12-14, sequential review 09.2, 10.3, 15.1–5. Closed the three reopened items after
+  local reproduction and repair. Restored the physical 2026-11-29 14:59:42 UTC backup in
+  isolation. Confirmed the archive checksum before and after the drill. Used a temporary local
+  principal only on disposable copies. No server-side testing or production changes.
+  The original manifests verified even while current recall hid every unversioned episode.
+  After admitting those sources for current reads, large conflict pairs could still block a
+  single addressed source. Regression tests reproduced both failures. The fixes preserve strict
+  time travel and pin the selection rule, bound conflict citations and disclose omissions.
+  Seventeen focused checks passed across evidence, pages, contracts, temporal recall, CLI and
+  knowledge. On a disposable converted clone the HTTP tenant runtime checked 181 addressed
+  sources individually. With no tags, all 153 permitted IDs returned matching text prefixes
+  without fabricated recording times and all 28 restricted IDs stayed hidden.
+  The non-fixture HTTP binary on SurrealDB 4.1.0 repeated conversion, verification and a
+  pre-write restore check. The repeat manifest matched byte for byte. Independent row digests
+  matched for 181 episodes, 2,579 facts, 1,755 claims, 31,986 claim relations and 3,583 entities.
+  Registry inspection found four namespaces and one bound tenant. Control migrations advanced
+  from 9 to 13 and memory migrations from 34 to 51. Opening the isolated tenant advanced its
+  registry compatibility version from 46 to 47. Post-write recovery remains fixture evidence.
+  This historical backup cannot qualify the current live database or replace step 16.
+  Package formatting and focused Clippy passed. Workspace formatting reported differences only
+  in three excluded paired_agent files. Checklist and review matrix match at 44/61.
 
 - 2026-12-14, reopened 09.2, 10.3 and 15.4. Independent digests of five tables matched after two conversions, yet all 181 old episodes lacked a creation revision and the candidate returned no current observation. After restoring current reads the full replay hit a single-source response too large to page. Reproduced both on synthetic data.
 

@@ -245,7 +245,7 @@ pub(super) async fn assemble_revision_bounded_context(
             &*service.relation_read,
             crate::knowledge::api::TemporalRelationsQuery {
                 fact_ids: relation_fact_ids.clone(),
-                known_revision: Some(known_revision),
+                known_revision: Some(crate::knowledge::api::ReadRevision::exact(known_revision)),
                 cutoff: valid_at,
                 policy_tags: request
                     .access

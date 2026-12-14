@@ -546,7 +546,7 @@ fn source_context_window_limit(windows: &[SourcePositionWindow]) -> i64 {
 pub(super) async fn source_conflicts(
     db: &BoundDbClient,
     reader: &dyn crate::knowledge::api::RelationReadPort,
-    snapshot: &crate::models::ContextSnapshot,
+    view: &super::episode_store::ObservationSnapshot<'_>,
     tags: &[String],
     mut vars: Value,
     filter: &str,
@@ -556,9 +556,9 @@ pub(super) async fn source_conflicts(
         TEMPORAL_RELATION_MAX_BATCH_ROWS as CAP, TEMPORAL_RELATION_MAX_COUNTERPARTS,
         TEMPORAL_RELATION_MAX_DEPTH, TemporalRelationsQuery, temporal_relations,
     };
-    use crate::knowledge::claims::REVISION_VISIBLE_FACT_IDS;
+    let facts = crate::knowledge::claims::revision_visible_fact_ids();
     use crate::knowledge::queries::{BASIS_VISIBLE, READABLE_TAGS};
-    let sql=format!("{REVISION_VISIBLE_FACT_IDS} AND {READABLE_TAGS}
+    let sql=format!("{facts} AND {READABLE_TAGS}
         AND source_episode IN (SELECT VALUE episode_id FROM agent_source_identity WHERE public_id IN $ids AND withdrawal_revision IS NONE)
         ORDER BY fact_id LIMIT {}",CAP+1);
     let rows = db.query_rows(&sql, Some(vars.clone())).await?;
@@ -575,8 +575,8 @@ pub(super) async fn source_conflicts(
         reader,
         TemporalRelationsQuery {
             fact_ids: seeds.clone(),
-            known_revision: Some(snapshot.known_revision),
-            cutoff: snapshot.valid_at,
+            known_revision: Some(view.read_revision()),
+            cutoff: view.boundary().valid_at,
             policy_tags: Some(tags.to_vec()),
             counterpart_limit: TEMPORAL_RELATION_MAX_COUNTERPARTS,
             max_relation_depth: TEMPORAL_RELATION_MAX_DEPTH,
@@ -640,9 +640,10 @@ pub(super) async fn visible_assertions(
     db: &BoundDbClient,
     ids: &[&str],
     tags: &[String],
-    boundary: &crate::models::ContextSnapshot,
+    view: &super::episode_store::ObservationSnapshot<'_>,
 ) -> Result<Vec<Assertion>, MemoryError> {
-    use crate::knowledge::claims::{REVISION_VISIBLE_FACT_IDS, VISIBLE_ASSERTION};
+    use crate::knowledge::claims::VISIBLE_ASSERTION;
+    let facts = crate::knowledge::claims::revision_visible_fact_ids();
     use crate::knowledge::queries::READABLE_TAGS;
     if ids.is_empty() {
         return Ok(vec![]);
@@ -662,14 +663,14 @@ pub(super) async fn visible_assertions(
           (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id=$parent.source_episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source,
           (SELECT content, quote FROM fact WHERE fact_id=$parent.source_fact_id AND source_episode=$parent.source_episode_id AND {READABLE_TAGS} LIMIT 1)[0] AS basis
         FROM claim WHERE {selector}
-          AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS} AND fact_id = $parent.source_fact_id)
+          AND source_fact_id IN ({facts} AND fact_id = $parent.source_fact_id)
           AND {visible}
     ) WHERE source IS NOT NONE AND basis IS NOT NONE AND assertion IS NOT NONE ORDER BY public_id LIMIT 65");
     let rows = db
         .query_rows(
             &sql,
             Some(json!({"ids":ids,"allowed_tags":tags,
-        "known_revision":boundary.known_revision,"cutoff":boundary.valid_at})),
+        "known_revision":view.boundary().known_revision,"include_unversioned":view.read_revision().include_unversioned,"cutoff":view.boundary().valid_at})),
         )
         .await?;
     rows.into_iter()

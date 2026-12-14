@@ -234,13 +234,30 @@ pub async fn owned_episode_scan(
 
 // ─── Relation reads ───────────────────────────────────────────────────────────
 
+/// A committed upper bound. Only a current read may also include
+/// pre-ledger rows with no proven transaction time.
+#[derive(Clone, Copy)]
+pub(crate) struct ReadRevision {
+    pub number: i64,
+    pub include_unversioned: bool,
+}
+
+impl ReadRevision {
+    pub(crate) fn exact(number: i64) -> Self {
+        Self {
+            number,
+            include_unversioned: false,
+        }
+    }
+}
+
 /// Historical relation read rooted at facts already selected for the caller.
 /// `policy_tags` uses the same any-of semantics as retrieval access filtering.
 pub(crate) struct TemporalRelationsQuery {
     pub fact_ids: Vec<crate::models::FactId>,
     /// Exact committed transaction boundary. `None` preserves the legacy
     /// timestamp selector used by current retrieval.
-    pub known_revision: Option<i64>,
+    pub known_revision: Option<ReadRevision>,
     pub cutoff: chrono::DateTime<chrono::Utc>,
     pub policy_tags: Option<Vec<String>>,
     pub counterpart_limit: usize,

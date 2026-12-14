@@ -479,3 +479,25 @@ and tag policy. Memory then requires its entire text to equal a verbatim
 standalone line in the original. A mixed quote or an inferred paraphrase
 cannot establish an independent span. Suppress source-wide attribution along
 with the raw body in this case.
+
+## Current reads after an upgrade from an unversioned store
+
+A restored catalog can have public mappings for every episode and claim
+with no committed creation revisions. Applying a strict revision cutoff to
+every read then hides the entire history even though verification of all
+record digests succeeds. The 2026-11-29 backup reproduced this failure.
+
+For a new recall without an explicit valid or knowledge instant, include
+the existing unversioned sources alongside revision-bounded evidence.
+Apply the same rule to the underlying fact, assertion and relation reads.
+Retain validity, withdrawal, current permissions and provenance checks.
+A pinned handle carries the selection rule. Only the initial current read
+samples mutable processing status. Explicit time travel and recording-time
+windows still require evidence for the requested boundary. Never backfill
+a creation revision from an ingestion date. Report partial coverage.
+See the [SurrealDB absence semantics](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null)
+and the [restore drill](../operations/RESTORE_DRILL.md).
+
+Check readability on a disposable clone after manifest verification.
+Opening a ready tenant can advance its registry compatibility version and
+a recall issues a durable snapshot. Neither belongs in the verified baseline.

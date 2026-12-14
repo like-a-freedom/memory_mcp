@@ -89,7 +89,7 @@ pub(crate) fn build_select_episode_candidate_batch_query(
 // Only a committed correction binds this hint to a single assertion.
 // Ordinary observations may have multiple dates. Keep t_ref intact
 // for provenance and observation-window filtering.
-pub(super) const AT_REVISION:&str = "known_revision IS NOT NONE AND known_revision <= $known_revision AND (IF source_type = 'observation' AND valid_from_hint IS NOT NONE
+pub(super) const AT_REVISION:&str = "((known_revision IS NOT NONE AND known_revision <= $known_revision) OR ($include_unversioned AND known_revision IS NONE)) AND (IF source_type = 'observation' AND valid_from_hint IS NOT NONE
             AND array::len((SELECT VALUE revision FROM knowledge_revision
                 WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
                 AND affected_record_ids[0] = $parent.episode_id
@@ -113,6 +113,7 @@ pub(crate) fn build_select_episodes_at_revision_query(
         ("allowed_tags".to_string(), json!(allowed_tags)),
         ("valid_at".to_string(), json!(valid_at)),
         ("known_revision".to_string(), json!(known_revision)),
+        ("include_unversioned".to_string(), json!(false)),
         ("limit".to_string(), json!(limit.max(1))),
     ]);
     if let Some(query) = query_contains.filter(|query| !query.trim().is_empty()) {

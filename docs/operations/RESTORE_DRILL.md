@@ -306,6 +306,19 @@ and a fresh isolated copy. Never remove the fence manually. Keep the report
 from a successful run and run `agent-upgrade verify` against the converted
 configuration with that report before considering a switch.
 
+### Check access to restored observations
+
+After verification, clone the converted store again for the runtime check.
+Opening a tenant may advance its registry version and recall persists handles.
+Keep the verified baseline offline. Use the same namespace binding, disable
+external providers and exercise current addressed recall with a known policy.
+Check visible IDs and text against the source in memory. Confirm that restricted
+IDs stay hidden, including when a source has many conflicts. For sources without
+a creation revision, check that current recall reports incomplete history and
+does not invent a recording time. Check historical reads separately against
+known revision boundaries. Record only aggregate results. A matching manifest
+alone cannot show that the application can retrieve the restored sources.
+
 ### Reopen a WebSocket deployment backed by standalone SurrealKV
 
 The tested path uses the [SurrealKV disk engine](https://surrealdb.com/docs/reference/cli/db/commands/start)

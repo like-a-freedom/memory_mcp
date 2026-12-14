@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{self, Value};
 use sha2::{Digest, Sha256};
 
+use super::api::ReadRevision;
 use super::queries::READABLE_TAGS;
 use crate::error::MemoryError;
 use crate::models::claim::{Claim, ClaimIdentityVersion, ClaimJob, ClaimRelation};
@@ -14,17 +15,31 @@ use crate::models::{EpisodeId, FactId};
 use crate::shared::temporal::normalize_dt;
 use crate::storage::{BoundDbClient, DbClient};
 
-pub(crate) const REVISION_VISIBLE_FACT_IDS: &str = "SELECT VALUE fact_id FROM fact WHERE \
-    known_revision IS NOT NONE AND known_revision <= $known_revision \
-    AND (closed_revision IS NONE OR closed_revision > $known_revision \
-         OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)) \
-    AND t_valid <= type::datetime($cutoff)";
+// Unversioned facts have no reliable closure revision. A known invalidity
+// still bounds their use today. A revisioned row follows its pinned history.
+const FACT_AT_REVISION: &str = "t_valid <= type::datetime($cutoff) AND (
+    (known_revision IS NOT NONE AND known_revision <= $known_revision
+     AND (closed_revision IS NONE OR closed_revision > $known_revision
+          OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)))
+    OR ($include_unversioned AND known_revision IS NONE
+        AND (t_invalid IS NONE OR t_invalid > type::datetime($cutoff))
+        AND (t_invalid_ingested IS NONE OR closed_revision > $known_revision)))";
+
+pub(crate) fn revision_visible_fact_ids() -> String {
+    format!("SELECT VALUE fact_id FROM fact WHERE {FACT_AT_REVISION}")
+}
+
+const PROJECTION_AT_REVISION: &str =
+    "((known_revision IS NOT NONE AND known_revision <= $known_revision)
+    OR ($include_unversioned AND known_revision IS NONE
+        AND (t_invalid_ingested IS NONE OR closed_revision > $known_revision)))";
 
 static REVISION_VISIBLE_CLAIM: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let facts = revision_visible_fact_ids();
     format!(
-        "known_revision IS NOT NONE AND known_revision <= $known_revision \
+        "{PROJECTION_AT_REVISION} \
                  AND (closed_revision IS NONE OR closed_revision > $known_revision \
-                      OR (corrected_by IS NONE AND source_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
+                      OR (corrected_by IS NONE AND source_fact_id IN ({facts})))"
     )
 });
 
@@ -398,7 +413,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         &self,
         fact_ids: &[FactId],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError>;
@@ -407,7 +422,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         &self,
         claim_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<RelationClaim>, MemoryError>;
@@ -416,7 +431,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         &self,
         claim_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<ClaimRelation>, MemoryError>;
@@ -425,7 +440,7 @@ pub(crate) trait TemporalRelationReadStore: Send + Sync {
         &self,
         fact_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<TemporalCounterpartFact>, MemoryError>;
@@ -737,7 +752,7 @@ impl SurrealClaimStore {
         &self,
         fact_ids: &[FactId],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError> {
@@ -766,7 +781,8 @@ impl SurrealClaimStore {
                 Some(serde_json::json!({
                     "fact_ids": ids,
                     "cutoff": cutoff,
-                    "known_revision": known_revision,
+                    "known_revision": known_revision.map(|r|r.number),
+                    "include_unversioned":known_revision.is_some_and(|r|r.include_unversioned),
                     "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
@@ -785,7 +801,7 @@ impl SurrealClaimStore {
         &self,
         claim_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<RelationClaim>, MemoryError> {
@@ -816,7 +832,8 @@ impl SurrealClaimStore {
                 Some(serde_json::json!({
                     "claim_ids": claim_ids,
                     "cutoff": cutoff,
-                    "known_revision": known_revision,
+                    "known_revision": known_revision.map(|r|r.number),
+                    "include_unversioned":known_revision.is_some_and(|r|r.include_unversioned),
                     "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
@@ -835,7 +852,7 @@ impl SurrealClaimStore {
         &self,
         claim_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<ClaimRelation>, MemoryError> {
@@ -843,11 +860,12 @@ impl SurrealClaimStore {
             return Ok(vec![]);
         }
         let transaction_visibility = if known_revision.is_some() {
+            let facts = revision_visible_fact_ids();
             format!(
-                "known_revision IS NOT NONE AND known_revision <= $known_revision \
+                "{PROJECTION_AT_REVISION} \
                  AND (closed_revision IS NONE OR closed_revision > $known_revision \
-                      OR (left_fact_id IN ({REVISION_VISIBLE_FACT_IDS}) \
-                          AND right_fact_id IN ({REVISION_VISIBLE_FACT_IDS})))"
+                      OR (left_fact_id IN ({facts}) \
+                          AND right_fact_id IN ({facts})))"
             )
         } else {
             "(t_ingested IS NONE OR t_ingested IS NULL OR t_ingested <= type::datetime($cutoff)) \
@@ -879,7 +897,8 @@ impl SurrealClaimStore {
                 Some(serde_json::json!({
                     "claim_ids": claim_ids,
                     "cutoff": cutoff,
-                    "known_revision": known_revision,
+                    "known_revision": known_revision.map(|r|r.number),
+                    "include_unversioned":known_revision.is_some_and(|r|r.include_unversioned),
                     "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
@@ -898,7 +917,7 @@ impl SurrealClaimStore {
         &self,
         fact_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<TemporalCounterpartFact>, MemoryError> {
@@ -908,9 +927,7 @@ impl SurrealClaimStore {
         let sql = if known_revision.is_some() {
             format!(
                 "SELECT fact_id, policy_tags FROM fact WHERE fact_id IN $fact_ids AND {READABLE_TAGS} \
-             AND known_revision IS NOT NONE AND known_revision <= $known_revision \
-             AND (closed_revision IS NONE OR closed_revision > $known_revision OR t_invalid IS NONE OR t_invalid > type::datetime($cutoff)) \
-             AND t_valid <= type::datetime($cutoff) \
+             AND {FACT_AT_REVISION}
              ORDER BY fact_id ASC LIMIT $limit"
             )
         } else {
@@ -926,7 +943,8 @@ impl SurrealClaimStore {
                 Some(serde_json::json!({
                     "fact_ids": fact_ids,
                     "cutoff": cutoff,
-                    "known_revision": known_revision,
+                    "known_revision": known_revision.map(|r|r.number),
+                    "include_unversioned":known_revision.is_some_and(|r|r.include_unversioned),
                     "allowed_tags": allowed_tags,
                     "limit": limit,
                 })),
@@ -949,7 +967,7 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         &self,
         fact_ids: &[FactId],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<Claim>, MemoryError> {
@@ -961,7 +979,7 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         &self,
         claim_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<RelationClaim>, MemoryError> {
@@ -973,7 +991,7 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         &self,
         claim_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<ClaimRelation>, MemoryError> {
@@ -991,7 +1009,7 @@ impl TemporalRelationReadStore for SurrealClaimStore {
         &self,
         fact_ids: &[String],
         cutoff: &str,
-        known_revision: Option<i64>,
+        known_revision: Option<ReadRevision>,
         allowed_tags: Option<&[String]>,
         limit: usize,
     ) -> Result<Vec<TemporalCounterpartFact>, MemoryError> {
@@ -2052,7 +2070,13 @@ mod tests {
         ids.sort();
         assert_eq!(ids, ["claim:location", "claim:witness"]);
         let past = store
-            .claims_by_facts_at(&facts, "2030-01-01T00:00:00Z", Some(1), None, 10)
+            .claims_by_facts_at(
+                &facts,
+                "2030-01-01T00:00:00Z",
+                Some(crate::knowledge::api::ReadRevision::exact(1)),
+                None,
+                10,
+            )
             .await
             .expect("snapshot");
         assert!(
@@ -3091,7 +3115,15 @@ mod tests {
         assert_eq!(read().await.expect("before").len(), 1);
         let cutoff = normalize_dt(chrono::DateTime::UNIX_EPOCH);
         let ids = ["claim:budget".into()];
-        let snapshot = || store.claims_by_ids_at(&ids, &cutoff, Some(1), None, 1);
+        let snapshot = || {
+            store.claims_by_ids_at(
+                &ids,
+                &cutoff,
+                Some(crate::knowledge::api::ReadRevision::exact(1)),
+                None,
+                1,
+            )
+        };
         assert_eq!(snapshot().await.expect("prior").len(), 1);
         store.db.query("UPDATE agent_source_identity SET withdrawal_revision=2,withdrawal_reason='retired' WHERE public_id='src_origin'",None).await.expect("withdraw");
         assert!(read().await.expect("current").is_empty());
@@ -3128,12 +3160,24 @@ mod tests {
         let facts = [FactId::from("fact:report")];
         let cutoff = normalize_dt(when);
         let before = store
-            .claims_by_facts_at(&facts, &cutoff, Some(2), None, 10)
+            .claims_by_facts_at(
+                &facts,
+                &cutoff,
+                Some(crate::knowledge::api::ReadRevision::exact(2)),
+                None,
+                10,
+            )
             .await
             .expect("preceding snapshot");
         assert_eq!(before.len(), 2);
         let after = store
-            .claims_by_facts_at(&facts, &cutoff, Some(3), None, 10)
+            .claims_by_facts_at(
+                &facts,
+                &cutoff,
+                Some(crate::knowledge::api::ReadRevision::exact(3)),
+                None,
+                10,
+            )
             .await
             .expect("corrected snapshot");
         assert_eq!(
@@ -3144,7 +3188,13 @@ mod tests {
             ["claim:location"]
         );
         let addressed = store
-            .claims_by_ids_at(&["claim:budget".into()], &cutoff, Some(3), None, 1)
+            .claims_by_ids_at(
+                &["claim:budget".into()],
+                &cutoff,
+                Some(crate::knowledge::api::ReadRevision::exact(3)),
+                None,
+                1,
+            )
             .await
             .expect("addressed lookup");
         assert!(addressed.is_empty());

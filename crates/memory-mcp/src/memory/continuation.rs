@@ -25,6 +25,46 @@ pub struct SourcePage {
 
 const MAX_PAYLOAD: usize = 32 * 1024;
 
+// Conflicts repeat on each page. Keep pairs intact and leave space for
+// the selected source, its attribution, citation and a continuation.
+fn bound_conflicts(read: &mut Addressed, detail: RecallDetail) {
+    let mut remaining = MAX_PAYLOAD / 4;
+    let mut clipped = false;
+    let mut kept = 0;
+    for pair in &mut read.conflicts {
+        for side in pair.iter_mut() {
+            if let Some(quote) = &mut side.quote {
+                let (prefix, _) = super::retrieval::bounded_prefix(
+                    quote,
+                    detail.scalar_limit(),
+                    MAX_PAYLOAD / 10,
+                );
+                clipped |= prefix.len() < quote.len();
+                quote.truncate(prefix.len());
+            }
+        }
+        let bytes = serde_json::json!(pair).to_string().len() + 1;
+        let Some(left) = remaining.checked_sub(bytes) else {
+            break;
+        };
+        remaining = left;
+        kept += 1;
+    }
+    if kept < read.conflicts.len() {
+        read.conflicts.truncate(kept);
+        if !read.limitations.contains(&SourceLimitation::Truncated) {
+            read.limitations.push(SourceLimitation::Truncated);
+        }
+    }
+    if clipped
+        && !read
+            .limitations
+            .contains(&SourceLimitation::IncompleteCitation)
+    {
+        read.limitations.push(SourceLimitation::IncompleteCitation);
+    }
+}
+
 fn too_large() -> MemoryError {
     MemoryError::Validation("Recall metadata exceeds the page budget. Narrow the selection.".into())
 }
@@ -141,7 +181,10 @@ struct Cursor {
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 enum Handle {
-    Snapshot(ContextSnapshot),
+    Snapshot {
+        boundary: ContextSnapshot,
+        include_unversioned: bool,
+    },
     Cursor(Cursor),
 }
 struct Entry {
@@ -298,8 +341,9 @@ impl RecallPages {
                 }
             }
         }
-        // Mutable job state is only meaningful on the initial, unconstrained read.
-        let live_processing = matches!(
+        // Only current reads admit pre-ledger sources. A continuation inherits
+        // this selection rule but never takes another sample of mutable jobs.
+        let current = matches!(
             boundary,
             RecallBoundary::Times {
                 valid_at: None,
@@ -315,15 +359,15 @@ impl RecallPages {
                         known_at,
                         known_revision: None,
                     })
-                    .await?,
+                    .await?
+                    .including_unversioned(current),
                 None,
             ),
         };
         let view = view.using_window(window);
         let (read, ids, search) = match selector {
             RecallSelector::Ids(ids) => (
-                view.addressed_sources(access, &ids, live_processing)
-                    .await?,
+                view.addressed_sources(access, &ids, current).await?,
                 ids,
                 None,
             ),
@@ -376,8 +420,14 @@ impl RecallPages {
         let snapshot = match key {
             Some(key) => key,
             None => {
-                self.save(owner, Handle::Snapshot(read.snapshot.clone()))
-                    .await?
+                self.save(
+                    owner,
+                    Handle::Snapshot {
+                        boundary: read.snapshot.clone(),
+                        include_unversioned: current,
+                    },
+                )
+                .await?
             }
         };
         let (query, subject) = search.unzip();
@@ -420,10 +470,17 @@ impl RecallPages {
         owner: &str,
         token: &str,
     ) -> Result<super::episode_store::ObservationSnapshot<'_>, MemoryError> {
-        let Some(Handle::Snapshot(boundary)) = self.lookup(owner, token).await? else {
+        let Some(Handle::Snapshot {
+            boundary,
+            include_unversioned,
+        }) = self.lookup(owner, token).await?
+        else {
             return Err(invalid_snapshot());
         };
-        Ok(self.store.pinned_observations(boundary))
+        Ok(self
+            .store
+            .pinned_observations(boundary)
+            .including_unversioned(include_unversioned))
     }
 
     pub async fn refine(
@@ -510,6 +567,7 @@ impl RecallPages {
         }
         // Hash full evidence before rendering so a changed citation invalidates
         // continuation even when only its prefix fits the requested detail.
+        bound_conflicts(&mut read, cursor.detail);
         for evidence in read
             .selection
             .iter_mut()

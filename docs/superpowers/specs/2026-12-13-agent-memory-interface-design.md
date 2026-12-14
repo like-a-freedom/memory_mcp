@@ -107,6 +107,17 @@ rules on every read. Do not silently advance a failed continuation.
 Return `items` and `coverage`, including an empty array for an empty search.
 Disclose meaningful limitations, truncation and continuation when available.
 Preserve attribution and unresolved conflicts at every detail level.
+Reserve at most 8 KiB per page for repeated conflict pairs. Bound each
+side by the requested detail and one tenth of the serialized page budget
+after JSON escaping. Keep both references together. Signal clipped quotes
+with `incomplete_citation` and omitted pairs with `truncated`. Bind the cursor
+to the full authorized evidence before shortening the rendered page.
+
+Current recall includes migrated observations whose creation revision
+is unknown. Indicate `unversioned_sources` and omit unsupported recording
+times. Preserve this distinction on refinement and continuation. Explicit
+historical boundaries exclude such records under [ADR-0089](../../adr/0089-agent-observation-storage.md#current-reads-after-an-upgrade-from-an-unversioned-store).
+
 Addressed source reads expose processing status independently of coverage.
 
 ### Selection and isolation

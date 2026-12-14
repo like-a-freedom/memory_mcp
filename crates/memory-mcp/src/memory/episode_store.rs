@@ -312,12 +312,25 @@ impl super::api::WithdrawalStore for EpisodeStoreClient {
 /// A read-only binding to the same namespace and revision for IDs, aliases
 /// and search. Current policy and withdrawal checks still apply on every call.
 pub struct ObservationSnapshot<'a> {
+    include_unversioned: bool,
     store: &'a EpisodeStoreClient,
     snapshot: crate::models::ContextSnapshot,
     window: Option<EvidenceWindow>,
 }
 
 impl ObservationSnapshot<'_> {
+    pub(super) fn including_unversioned(mut self, enabled: bool) -> Self {
+        self.include_unversioned = enabled;
+        self
+    }
+
+    pub(super) fn read_revision(&self) -> crate::knowledge::api::ReadRevision {
+        crate::knowledge::api::ReadRevision {
+            number: self.snapshot.known_revision,
+            include_unversioned: self.include_unversioned,
+        }
+    }
+
     /// One version-scoped lookup for already authorized, distinct sources.
     pub(super) async fn attach_current_processing<'a>(
         &self,
@@ -350,14 +363,8 @@ impl ObservationSnapshot<'_> {
         ids: &[&str],
         tags: &[String],
     ) -> Result<Vec<super::episode_context_store::Assertion>, MemoryError> {
-        super::episode_context_store::visible_assertions(
-            lookup,
-            &self.store.db,
-            ids,
-            tags,
-            &self.snapshot,
-        )
-        .await
+        super::episode_context_store::visible_assertions(lookup, &self.store.db, ids, tags, self)
+            .await
     }
 
     pub(super) async fn conflicts(
@@ -373,7 +380,7 @@ impl ObservationSnapshot<'_> {
         super::episode_context_store::source_conflicts(
             &self.store.db,
             reader,
-            &self.snapshot,
+            self,
             tags,
             vars,
             &filter,
@@ -422,6 +429,7 @@ impl EpisodeStoreClient {
     ) -> ObservationSnapshot<'_> {
         ObservationSnapshot {
             store: self,
+            include_unversioned: false,
             window: None,
             snapshot,
         }
@@ -469,6 +477,7 @@ fn temporal_filter(snapshot: Option<&ObservationSnapshot<'_>>, vars: &mut Value)
     };
     vars["valid_at"] = json!(view.snapshot.valid_at);
     vars["known_revision"] = json!(view.snapshot.known_revision);
+    vars["include_unversioned"] = json!(view.include_unversioned);
     let mut filter = super::queries::AT_REVISION.to_owned();
     let Some(window) = view.window else {
         return filter;
