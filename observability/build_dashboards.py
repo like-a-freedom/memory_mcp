@@ -1382,187 +1382,35 @@ def technical() -> dict:
 
 
 def product() -> dict:
-    """The product owner's dashboard. No percentiles, no RED.
-
-    A product owner asks five questions: is the memory growing, how old is it,
-    are people arriving, what are they doing, and is the knowledge any good. A
-    latency percentile answers none of them, so there is none here — a
-    dashboard that makes its reader wade through p99 to reach "how much did we
-    learn this week" is a dashboard that gets skimmed.
-
-    The five questions are read from two sides, because they answer different
-    ones: what the *store* holds, and what the *service* was asked for. A store
-    can be large, growing, fresh and entirely unread, and every one of those
-    is a product state worth being able to see.
-    """
+    """Delivery outcomes first. Keep legacy pipeline diagnostics separate."""
     sections: list[tuple[str, list[dict]]] = []
 
-    stock = [
-        stat(
-            "Active facts",
-            'max(memory_operation_stock{result="active_facts"})',
-            "short",
-            (0, 5, 6, 5),
-            "Facts currently in the knowledge graph, as of the last stock "
-            "stamp.\n\n"
-            "**A level, not a total.** The level is stamped by the periodic "
-            "hygiene pass — on the decay cadence, hourly by default — and by "
-            "any lifecycle-dashboard read; read the value, because a rate "
-            "here would only tell you how often the stamp was written.",
-            y=1,
-        ),
-        stat(
-            "Communities",
-            'max(memory_operation_stock{result="communities"})',
-            "short",
-            (6, 5, 6, 5),
-            "Detected communities in the knowledge graph, stamped by the "
-            "same periodic pass as the facts beside it. A rising number "
-            "with a flat fact count means the graph is fragmenting — more, "
-            "smaller clusters — which is worth knowing before it becomes a "
-            "search problem.",
-            y=1,
-        ),
-        stat(
-            "Active relations",
-            "memory:claim_relations:active",
-            "short",
-            (12, 5, 6, 5),
-            "Claim relations currently stored. The structured layer over the "
-            "facts on the left.\n\n"
-            "**Under-reports by design**: a series exists only after its first "
-            "write, so a schema with no relations of some outcome is absent "
-            "rather than zero.",
-            y=1,
-        ),
-        stat(
-            "Archival candidates",
-            'max(memory_operation_stock{result="archival_candidates"})',
-            "short",
-            (18, 5, 6, 5),
-            "Episodes old enough to archive but not yet archived, stamped "
-            "by the same periodic pass. A standing non-zero here is a "
-            "retention policy that is not being run; a sudden jump is old "
-            "data arriving all at once.",
-            y=1,
-        ),
-    ]
-
-    sections.append(("Pipeline stock", stock))
+    sections.append(("Pipeline samples", [
+        timeseries("Latest stock by reporting process", [
+            target('memory_operation_stock{result=~"active_facts|communities|archival_candidates"}',
+                   "{{instance}} · {{operation}} · {{result}}"),
+        ], (0, 7, 16, 7), "Latest local lifecycle sample. Successive readings can represent different namespaces. No fleet inventory or growth rate can be inferred."),
+        timeseries("Reported claim relations", [
+            target("memory:claim_relations:active", "reported relations"),
+        ], (16, 7, 8, 7), "Only observed pipeline projections contribute. This is not a count of agent observations."),
+    ]))
     sections.append(("Last write", [
         timeseries("Time since last knowledge write", [target("memory:knowledge:age_seconds", "age")],
                    (0, 7, 24, 7), "Latest observed write across reporting processes. Quiet periods and replays are normal.", unit="dtdurations")
     ]))
-    growth = [
-        timeseries(
-            "Stock over time",
-            [
-                target(
-                    'max by (result) (memory_operation_stock{result=~'
-                    '"active_facts|communities|archival_candidates"})',
-                    "{{result}}",
-                )
-            ],
-            (0, 8, 24, 8),
-            "The three levels from *Overview*, as curves rather than "
-            "numbers.\n\n"
-            "**A level answers 'how much', only a curve answers 'is it "
-            "working'.** Facts flat while input keeps arriving is the shape "
-            "extraction has stopped; facts flat *and* communities rising means "
-            "the graph is fragmenting into smaller, more numerous clusters, "
-            "which shows up as a search problem months before anyone reports "
-            "one.\n\n"
-            "**Step-like, and the steps are honest.** These levels are "
-            "stamped by the periodic hygiene pass — hourly by default — and "
-            "by lifecycle-dashboard reads, so each step is one such stamp. "
-            "The archival backlog is the curve to watch for direction: a "
-            "standing non-zero means archiving is not being run, a rising "
-            "line means the policy is falling behind, and a falling line to "
-            "zero means it is keeping up. Communities are counted, not "
-            "sized: more communities with the same fact count is "
-            "fragmentation, not enrichment.",
-            unit="short",
-            min_=0,
-            legend_calcs=["lastNotNull", "mean"],
-        ),
-    ]
-    sections.append((
-        "Pipeline production",
-        [
-            timeseries(
-                "Knowledge produced, last 24 hours",
-                [target("memory:operation_results:increase1d", "{{result}}")],
-                (0, 8, 24, 8),
-                "Facts, entities, links and episodes extracted in the last day — the "
-                "answer to 'what did this deployment learn'.\n\n"
-                "Read as an **increase over a window**, not a rate. A rate of "
-                "'facts per second' is a number nobody asks for; 'how much did we "
-                "extract today' is the question, and it is the one this panel is "
-                "built for.",
-                unit="short",
-                stack=True,
-                legend_calcs=["sum"],
-            ),
-        ],
-    ))
-    sections.append((
-        "Knowledge produced, last hour",
-        [
-            timeseries(
-                "Knowledge produced, last hour",
-                [target("memory:operation_results:increase1h", "{{result}}")],
-                (0, 8, 24, 8),
-                "The same, over an hour, so a slow day can be told apart from a dead "
-                "one. A flat line here with a busy 24-hour panel is the normal shape "
-                "of a deployment nobody is using right now.",
-                unit="short",
-                stack=True,
-                legend_calcs=["sum"],
-            ),
-        ],
-    ))
-
-    yield_row = [
-        stat(
-            "Facts per episode, last 24 hours",
-            "memory:operation_results:facts_per_episode1d",
-            "short",
-            (0, 7, 12, 7),
-            "How much an episode is worth, over a day.\n\n"
-            "**The counter-metric to the fact count.** A fact total that "
-            "rises while this falls means the same extraction is being asked "
-            "for more input and returning less per episode — more volume "
-            "hiding worse understanding, which is invisible in the totals and "
-            "obvious here.\n\n"
-            "A day with fewer than one ingested episode reads as no yield "
-            "rather than a ratio of a fraction of an episode: the denominator "
-            "is floored at one, so the number is honest about being thin.\n\n"
-            "**Re-extracting an episode inflates it**: the denominator counts "
-            "episodes as they were *ingested*, so extracting the same episode "
-            "twice raises this without a second episode ever arriving. Read it "
-            "as yield per ingested episode, which is what it is.",
-        ),
-        stat(
-            "Links per entity, last 24 hours",
-            "memory:operation_results:links_per_entity1d",
-            "short",
-            (12, 7, 12, 7),
-            "Whether what was found is connected to anything, over a day.\n\n"
-            "Facts say *what* was found; links say whether it landed in a "
-            "graph or in a pile. Extraction that produces entities and almost "
-            "no links is a product that stores text with names attached — "
-            "which still answers a direct query and still fails the one an "
-            "agent asks when it needs to know how two things relate.\n\n"
-            "**Yield is a shape, not a score.** There is no target: it "
-            "depends entirely on what is being ingested, and a codebase "
-            "ingested once and a chat log ingested daily have nothing in "
-            "common. Watch the direction, against the input. Whether the "
-            "facts are *true* is the evaluation suite's subject "
-            "(`crates/eval-harness`), and retrieval quality needs a judged "
-            "query set — neither is pretended at by a counter.",
-        ),
-    ]
-    sections.append(("What each episode yields", yield_row))
+    sections.append(("Operator pipeline output", [
+        timeseries(f"Pipeline results · {window}", [
+            target(f"memory:operation_results:increase{window}", "{{result}}")
+        ], (12 * index, 7, 12, 7), "Rolling operator results. Reprocessing can contribute repeatedly. Agent commits and retrieval quality are measured separately.",
+                   legend_calcs=["lastNotNull"])
+        for index, window in enumerate(("1h", "1d"))
+    ]))
+    sections.append(("Operator extraction ratios", [
+        stat("Facts per ingested episode · 24h", "memory:operation_results:facts_per_episode1d",
+             "short", (0, 6, 12, 6), "Re-extraction and inline input skew this ratio. It is not a measure of truth or usefulness."),
+        stat("Links per extracted entity · 24h", "memory:operation_results:links_per_entity1d",
+             "short", (12, 6, 12, 6), "Graph output depends on input type and extraction settings. Compare like workloads only."),
+    ]))
 
     sections.append((
         "Extraction warnings",
@@ -1674,9 +1522,7 @@ def product() -> dict:
 
     return dashboard(
         "memory_mcp — product",
-        "What the system holds, how fresh it is, what people ask it for, and "
-        "what it learns. No latency percentiles: those answer an operational "
-        "question, not a product one. For latency, saturation and failures, "
+        "Agent writes, evidence delivery and withdrawals. For latency and failures, "
         f"see the technical dashboard: {CROSS_LINK['product'][0]}.",
         rows(sections),
         tags=["memory_mcp", "product"],

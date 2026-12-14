@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "What the system holds, how fresh it is, what people ask it for, and what it learns. No latency percentiles: those answer an operational question, not a product one. For latency, saturation and failures, see the technical dashboard: /d/memory_mcp-technical.",
+  "description": "Agent writes, evidence delivery and withdrawals. For latency and failures, see the technical dashboard: /d/memory_mcp-technical.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -484,46 +484,70 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Facts currently in the knowledge graph, as of the last stock stamp.\n\n**A level, not a total.** The level is stamped by the periodic hygiene pass \u2014 on the decay cadence, hourly by default \u2014 and by any lifecycle-dashboard read; read the value, because a rate here would only tell you how often the stamp was written.",
+          "description": "Latest local lifecycle sample. Successive readings can represent different namespaces. No fleet inventory or growth rate can be inferred.",
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
               "color": {
-                "mode": "thresholds"
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
               },
               "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": null
-                  }
-                ]
-              }
+              "min": 0,
+              "unit": "short"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 5,
-            "w": 6,
+            "h": 7,
+            "w": 16,
             "x": 0,
-            "y": 1
+            "y": 0
           },
           "id": 0,
           "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
+            "legend": {
               "calcs": [
-                "lastNotNull"
+                "mean",
+                "max"
               ],
-              "fields": "",
-              "values": false
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
             },
-            "textMode": "auto"
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
           },
           "pluginVersion": "13.2.4",
           "targets": [
@@ -533,123 +557,84 @@
                 "uid": "${datasource}"
               },
               "editorMode": "code",
-              "expr": "max(memory_operation_stock{result=\"active_facts\"})",
-              "legendFormat": "",
+              "expr": "memory_operation_stock{result=~\"active_facts|communities|archival_candidates\"}",
+              "legendFormat": "{{instance}} \u00b7 {{operation}} \u00b7 {{result}}",
               "range": true,
               "refId": "A"
             }
           ],
-          "title": "Active facts",
-          "type": "stat"
+          "title": "Latest stock by reporting process",
+          "type": "timeseries"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Detected communities in the knowledge graph, stamped by the same periodic pass as the facts beside it. A rising number with a flat fact count means the graph is fragmenting \u2014 more, smaller clusters \u2014 which is worth knowing before it becomes a search problem.",
+          "description": "Only observed pipeline projections contribute. This is not a count of agent observations.",
           "fieldConfig": {
             "defaults": {
-              "unit": "short",
               "color": {
-                "mode": "thresholds"
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
               },
               "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": null
-                  }
-                ]
-              }
+              "min": 0,
+              "unit": "short"
             },
             "overrides": []
           },
           "gridPos": {
-            "h": 5,
-            "w": 6,
-            "x": 6,
-            "y": 1
+            "h": 7,
+            "w": 8,
+            "x": 16,
+            "y": 0
           },
           "id": 0,
           "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
+            "legend": {
               "calcs": [
-                "lastNotNull"
+                "mean",
+                "max"
               ],
-              "fields": "",
-              "values": false
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
             },
-            "textMode": "auto"
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "max(memory_operation_stock{result=\"communities\"})",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
             }
-          ],
-          "title": "Communities",
-          "type": "stat"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Claim relations currently stored. The structured layer over the facts on the left.\n\n**Under-reports by design**: a series exists only after its first write, so a schema with no relations of some outcome is absent rather than zero.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 6,
-            "x": 12,
-            "y": 1
-          },
-          "id": 0,
-          "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
           },
           "pluginVersion": "13.2.4",
           "targets": [
@@ -660,79 +645,16 @@
               },
               "editorMode": "code",
               "expr": "memory:claim_relations:active",
-              "legendFormat": "",
+              "legendFormat": "reported relations",
               "range": true,
               "refId": "A"
             }
           ],
-          "title": "Active relations",
-          "type": "stat"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Episodes old enough to archive but not yet archived, stamped by the same periodic pass. A standing non-zero here is a retention policy that is not being run; a sudden jump is old data arriving all at once.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 6,
-            "x": 18,
-            "y": 1
-          },
-          "id": 0,
-          "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "max(memory_operation_stock{result=\"archival_candidates\"})",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Archival candidates",
-          "type": "stat"
+          "title": "Reported claim relations",
+          "type": "timeseries"
         }
       ],
-      "title": "Pipeline stock",
+      "title": "Pipeline samples",
       "type": "row"
     },
     {
@@ -851,7 +773,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Facts, entities, links and episodes extracted in the last day \u2014 the answer to 'what did this deployment learn'.\n\nRead as an **increase over a window**, not a rate. A rate of 'facts per second' is a number nobody asks for; 'how much did we extract today' is the question, and it is the one this panel is built for.",
+          "description": "Rolling operator results. Reprocessing can contribute repeatedly. Agent commits and retrieval quality are measured separately.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -882,7 +804,7 @@
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "normal"
+                  "mode": "none"
                 },
                 "thresholdsStyle": {
                   "mode": "off"
@@ -895,8 +817,8 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 8,
-            "w": 24,
+            "h": 7,
+            "w": 12,
             "x": 0,
             "y": 0
           },
@@ -904,107 +826,7 @@
           "options": {
             "legend": {
               "calcs": [
-                "sum"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_results:increase1d",
-              "legendFormat": "{{result}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Knowledge produced, last 24 hours",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Pipeline production",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 19
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "The same, over an hour, so a slow day can be told apart from a dead one. A flat line here with a busy 24-hour panel is the normal shape of a deployment nobody is using right now.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "sum"
+                "lastNotNull"
               ],
               "displayMode": "table",
               "placement": "right",
@@ -1029,11 +851,97 @@
               "refId": "A"
             }
           ],
-          "title": "Knowledge produced, last hour",
+          "title": "Pipeline results \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Rolling operator results. Reprocessing can contribute repeatedly. Agent commits and retrieval quality are measured separately.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 12,
+            "x": 12,
+            "y": 0
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:operation_results:increase1d",
+              "legendFormat": "{{result}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Pipeline results \u00b7 1d",
           "type": "timeseries"
         }
       ],
-      "title": "Knowledge produced, last hour",
+      "title": "Operator pipeline output",
       "type": "row"
     },
     {
@@ -1042,7 +950,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 19
       },
       "id": 0,
       "panels": [
@@ -1051,7 +959,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "How much an episode is worth, over a day.\n\n**The counter-metric to the fact count.** A fact total that rises while this falls means the same extraction is being asked for more input and returning less per episode \u2014 more volume hiding worse understanding, which is invisible in the totals and obvious here.\n\nA day with fewer than one ingested episode reads as no yield rather than a ratio of a fraction of an episode: the denominator is floored at one, so the number is honest about being thin.\n\n**Re-extracting an episode inflates it**: the denominator counts episodes as they were *ingested*, so extracting the same episode twice raises this without a second episode ever arriving. Read it as yield per ingested episode, which is what it is.",
+          "description": "Re-extraction and inline input skew this ratio. It is not a measure of truth or usefulness.",
           "fieldConfig": {
             "defaults": {
               "unit": "short",
@@ -1072,7 +980,7 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 7,
+            "h": 6,
             "w": 12,
             "x": 0,
             "y": 0
@@ -1106,7 +1014,7 @@
               "refId": "A"
             }
           ],
-          "title": "Facts per episode, last 24 hours",
+          "title": "Facts per ingested episode \u00b7 24h",
           "type": "stat"
         },
         {
@@ -1114,7 +1022,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "Whether what was found is connected to anything, over a day.\n\nFacts say *what* was found; links say whether it landed in a graph or in a pile. Extraction that produces entities and almost no links is a product that stores text with names attached \u2014 which still answers a direct query and still fails the one an agent asks when it needs to know how two things relate.\n\n**Yield is a shape, not a score.** There is no target: it depends entirely on what is being ingested, and a codebase ingested once and a chat log ingested daily have nothing in common. Watch the direction, against the input. Whether the facts are *true* is the evaluation suite's subject (`crates/eval-harness`), and retrieval quality needs a judged query set \u2014 neither is pretended at by a counter.",
+          "description": "Graph output depends on input type and extraction settings. Compare like workloads only.",
           "fieldConfig": {
             "defaults": {
               "unit": "short",
@@ -1135,7 +1043,7 @@
             "overrides": []
           },
           "gridPos": {
-            "h": 7,
+            "h": 6,
             "w": 12,
             "x": 12,
             "y": 0
@@ -1169,11 +1077,11 @@
               "refId": "A"
             }
           ],
-          "title": "Links per entity, last 24 hours",
+          "title": "Links per extracted entity \u00b7 24h",
           "type": "stat"
         }
       ],
-      "title": "What each episode yields",
+      "title": "Operator extraction ratios",
       "type": "row"
     },
     {
@@ -1182,7 +1090,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 20
       },
       "id": 0,
       "panels": [
@@ -1283,7 +1191,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 21
       },
       "id": 0,
       "panels": [
@@ -1384,7 +1292,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 22
       },
       "id": 0,
       "panels": [
@@ -1485,7 +1393,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 23
       },
       "id": 0,
       "panels": [

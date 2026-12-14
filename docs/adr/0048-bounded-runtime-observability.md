@@ -94,6 +94,28 @@ The runtime profile determines how the recorder is installed: HTTP's
 stdio/local builds make metric calls no-ops without the `prometheus` feature and
 open a separate listener only when `MEMORY_PROMETHEUS_LISTEN_ADDR` is set.
 
+### Three-tool HTTP amendment (2026-12-14)
+
+The six-operation vocabulary above remains useful for operator and maintenance
+work. The [agent contract](0087-minimal-agent-memory-interface.md) requires
+separate units. A dispatch can return a task handle, an item receipt can be
+replayed, and a recall page can expose several overlapping limitations.
+Renaming ingest or counting scheduler ticks would conflate those events.
+
+Use the [bounded agent families](../../observability/README.md#agent-dashboards).
+Record dispatch outcomes and authorized evidence at the MCP boundary, new
+observations at commit, and durable work at creation, worker execution and
+successful terminal transition. Count HTTP refusals before dispatch only in
+transport diagnostics. Keep missing signals distinguishable from measured zero.
+A gauge stamped by one lifecycle pass cannot describe the inventory of all
+SurrealDB namespaces.
+
+The [source-grounded outcome gate](../superpowers/specs/2026-11-29-source-grounded-memory-outcomes-design.md)
+distinguishes available evidence from the answer an external agent produces.
+Production counts cannot establish correctness or prove a gain from reducing
+the tool catalog. Retain the [historical measurement limits](../performance/extract-quality-production-observation-2026-11-25.md)
+when comparing releases.
+
 ## Consequences
 
 ### Positive

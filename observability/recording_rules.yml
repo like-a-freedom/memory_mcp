@@ -236,32 +236,11 @@ groups:
             memory_operation_duration_seconds{quantile="0.95"}
           )
 
-      # Work produced over a day, by result kind.
-      #
-      # `increase()` and a 1d window, not `rate()`: this family counts things
-      # produced, so a rate of "facts per second" is a number nobody asks for.
-      # "How much knowledge did this deployment extract today" is. A day with
-      # nothing produced reads a flat 0 rather than a gap.
+      # A missing operator pipeline is different from a measured quiet one.
       - record: memory:operation_results:increase1d
-        expr: |
-          (
-            sum by (result) (
-              increase(memory_operation_results_total[1d])
-            )
-          )
-          or vector(0)
-
-      # And over an hour, for a shorter window on the same dashboard. A dead
-      # hour reads a flat 0, which is how a slow day is told apart from a
-      # dead one rather than from an unmeasured one.
+        expr: sum by (result) (increase(memory_operation_results_total[1d]))
       - record: memory:operation_results:increase1h
-        expr: |
-          (
-            sum by (result) (
-              increase(memory_operation_results_total[1h])
-            )
-          )
-          or vector(0)
+        expr: sum by (result) (increase(memory_operation_results_total[1h]))
 
   # ─── Pipeline stages ────────────────────────────────────────────────────────
   #
@@ -415,12 +394,9 @@ groups:
       # A level, so it is read as it stands rather than by rate. Note that the
       # sum under-reports: a series only exists once it has been set at least
       # once, so a schema with no relations of some outcome is absent rather
-      # than zero. The gauge's own description says so. The fallback below
-      # only covers no series at all — a store with nothing counted yet reads
-      # 0, which is what an empty store holds.
+      # than zero. The gauge's own description says so.
       - record: memory:claim_relations:active
-        expr: |
-          sum(memory_claim_relations_active) or vector(0)
+        expr: sum(memory_claim_relations_active)
 
       # Mean candidates per claim slot.
       #

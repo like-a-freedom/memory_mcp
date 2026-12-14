@@ -209,10 +209,17 @@ scrapes under `/memory/metrics`, 46 successful MCP HTTP requests and
 average target availability of 1. The old recall rule returned zero and
 NoIngestActivity was firing. The HTTP counts cannot establish how many
 agent writes or reads occurred. Both deployed Grafana dashboards pointed
-at the same data source. A separate 24-hour query
+at the same data source. A separate 24-hour query spanning both v2.1.4 and v3.0.0
 reported 435 MCP 2xx, 11 4xx and 10 5xx. Those responses imply a 2.25%
 eligible error fraction over that window only. This baseline predates the
 new instrumentation.
+
+A subsequent four-hour window filtered to `env="prod",job="memory_mcp"`
+returned 960 build samples, all v3.0.0, 34 successful MCP HTTP requests
+and 8,636 successful task scheduler passes. No operation-call, operation-stock
+or agent series were returned. Neither scheduler passes nor HTTP requests
+can recover the number of agent writes. Never join these windows into a
+before/after estimate.
 
 ## Ten figures that mislead if read naively
 

@@ -129,3 +129,12 @@ tests:
       - expr: ALERTS{alertname=~"HighErrorRate|SustainedErrorRate",alertstate="firing"}
         eval_time: 16m
         exp_samples: []
+  - name: Missing operator telemetry cannot establish zero inventory or production
+    interval: 1m
+    input_series:
+      - series: 'up{job="memory_mcp"}'
+        values: '1x5'
+    promql_expr_test:
+      - expr: 'memory:claim_relations:active or memory:operation_results:increase1h or memory:operation_results:increase1d'
+        eval_time: 5m
+        exp_samples: []
