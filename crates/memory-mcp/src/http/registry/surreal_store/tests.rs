@@ -146,6 +146,41 @@ async fn registry_catalog_finishes_its_v4_maintenance_record() {
     assert_eq!(claim[0]["state"], "completed");
 }
 
+fn additional_key() -> ApiKey {
+    ApiKey {
+        id: "ak_shared_2".into(),
+        account_id: "acct_shared".into(),
+        name: "second".into(),
+        verifier: KeyedVerifier([8; 32]),
+        status: ApiKeyStatus::Active,
+        created_at: Utc::now(),
+        expires_at: None,
+        last_used_at: None,
+        version: 0,
+        grants: vec!["memory:read".into(), "memory:write".into()],
+    }
+}
+
+#[tokio::test]
+async fn reserved_tenant_denies_key_issuance() {
+    let store = SurrealRegistryStore::connect_in_memory("control", "registry")
+        .await
+        .unwrap();
+    store
+        .ensure_plan(&crate::http::registry::models::Plan::default())
+        .await
+        .unwrap();
+    store
+        .create_account_bundle(&account(), &tenant(), None)
+        .await
+        .unwrap();
+    let result = store
+        .create_api_key_if_below_limit(&additional_key(), 1)
+        .await;
+    std::assert_matches!(result, Err(MemoryError::Auth(_)));
+    assert!(store.find_api_key("ak_shared_2").await.unwrap().is_none());
+}
+
 #[tokio::test]
 async fn durable_registry_persists_across_store_handles() {
     let db = Arc::new(Surreal::new::<Mem>(()).await.expect("mem engine"));
@@ -170,8 +205,13 @@ async fn durable_registry_persists_across_store_handles() {
         account_id: "acct_shared".into(),
         created_at: Utc::now(),
     };
+    let ready = Tenant {
+        status: TenantStatus::Ready,
+        schema_version: 44,
+        ..tenant()
+    };
     first
-        .create_account_bundle(&account(), &tenant(), Some(&identity))
+        .create_account_bundle(&account(), &ready, Some(&identity))
         .await
         .expect("create account bundle");
 
@@ -210,18 +250,7 @@ async fn durable_registry_persists_across_store_handles() {
         grants: vec!["memory:read".into(), "memory:write".into()],
     };
     second.write_api_key(&key).await.expect("write API key");
-    let second_key = ApiKey {
-        id: "ak_shared_2".into(),
-        account_id: "acct_shared".into(),
-        name: "second".into(),
-        verifier: KeyedVerifier([8; 32]),
-        status: ApiKeyStatus::Active,
-        created_at: Utc::now(),
-        expires_at: None,
-        last_used_at: None,
-        version: 0,
-        grants: vec!["memory:read".into(), "memory:write".into()],
-    };
+    let second_key = additional_key();
     let cap_result = second.create_api_key_if_below_limit(&second_key, 1).await;
     std::assert_matches!(
         cap_result, Err(MemoryError::Conflict(message)) if message.contains("limit")
