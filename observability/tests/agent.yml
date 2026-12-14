@@ -1,0 +1,131 @@
+rule_files:
+  - ../recording_rules.yml
+  - ../alerts.yml
+evaluation_interval: 1m
+tests:
+  - name: Scrapes, probes and quiet clients do not spend the budget
+    interval: 1m
+    input_series:
+      - series: 'up{job="memory_mcp"}'
+        values: '1x15'
+      - series: 'memory_http_requests_total{route="/memory/metrics",outcome="5xx"}'
+        values: '0+100x15'
+      - series: 'memory_http_requests_total{route="/health/live",outcome="2xx"}'
+        values: '0+100x15'
+      - series: 'memory_http_requests_total{route="/mcp",outcome="2xx"}'
+        values: '1x15'
+    promql_expr_test:
+      - expr: memory:mcp:error_ratio5m
+        eval_time: 10m
+        exp_samples: []
+    alert_rule_test:
+      - alertname: HighErrorRate
+        eval_time: 10m
+        exp_alerts: []
+  - name: Count eligible traffic across prefixes and counter resets before aggregation
+    interval: 1m
+    input_series:
+      - series: 'memory_http_requests_total{instance="a",route="/mcp",outcome="2xx"}'
+        values: '20 24 28 4 8 12'
+      - series: 'memory_http_requests_total{instance="b",route="/memory/mcp",outcome="2xx"}'
+        values: '0 5 10 _ 20 25'
+      - series: 'memory_http_requests_total{route="/mcp",outcome="5xx"}'
+        values: '0+1x5'
+      - series: 'memory_http_requests_total{route="/mcp",outcome="4xx"}'
+        values: '0+40x5'
+      - series: 'memory_http_requests_total{route="/metrics",outcome="2xx"}'
+        values: '0+50x5'
+    promql_expr_test:
+      - expr: round(memory:mcp:error_ratio5m * 100)
+        eval_time: 5m
+        exp_samples:
+          - labels: '{}'
+            value: 10
+  - name: Missing target is different from a down target
+    interval: 1m
+    input_series:
+      - series: 'up{job="memory_mcp"}'
+        values: '0x4 1 stale'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="ScrapeTargetDown",alertstate="firing"})
+        eval_time: 4m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: ALERTS{alertname="ScrapeTargetDown"}
+        eval_time: 6m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="ScrapeTargetMissing",alertstate="firing"})
+        eval_time: 17m
+        exp_samples: [{labels: '{}', value: 1}]
+  - name: Burn requires current errors and clears after recovery
+    interval: 1m
+    input_series:
+      - series: 'memory_http_requests_total{route="/memory/mcp",outcome="5xx"}'
+        values: '0+1x10 10x20'
+      - series: 'memory_http_requests_total{route="/memory/mcp",outcome="2xx"}'
+        values: '0+9x30'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="HighErrorRate",alertstate="firing"})
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: ALERTS{alertname="HighErrorRate"}
+        eval_time: 18m
+        exp_samples: []
+  - name: Agent results count separately from commits and failures
+    interval: 1m
+    input_series:
+      - series: 'memory_agent_calls_total{tool="recall",outcome="invalid"}'
+        values: '0+25x60'
+      - series: 'memory_agent_calls_total{tool="remember",outcome="error"}'
+        values: '0+1x10 10x50'
+      - series: 'memory_agent_results_total{tool="remember",result="stored"}'
+        values: '0+2x60'
+      - series: 'memory_agent_commits_total'
+        values: '0+1x60'
+      - series: 'memory_agent_tasks_total{outcome="failed"}'
+        values: '0+1x10 10x50'
+    promql_expr_test:
+      - expr: count by (tool) (ALERTS{alertname="AgentServerFailures",alertstate="firing"})
+        eval_time: 9m
+        exp_samples: [{labels: '{tool="remember"}', value: 1}]
+      - expr: count(ALERTS{alertname="RememberWorkerFailures",alertstate="firing"})
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: ALERTS{alertname=~"AgentServerFailures|RememberWorkerFailures"}
+        eval_time: 30m
+        exp_samples: []
+      - expr: sum(memory:agent_results:increase1h) / memory:agent_commits:increase1h
+        eval_time: 60m
+        exp_samples: [{labels: '{}', value: 2}]
+  - name: Jobs run but new durable work makes no progress, then recovers
+    interval: 1m
+    input_series:
+      - series: 'memory_agent_task_enqueued_total'
+        values: '0+1x30'
+      - series: 'memory_agent_tasks_total{outcome="completed"}'
+        values: '0x20 1+1x9'
+      - series: 'memory_background_jobs_total{pass="task",outcome="ok"}'
+        values: '0+1x30'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="RememberNoProgress",alertstate="firing"})
+        eval_time: 19m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: ALERTS{alertname="RememberNoProgress"}
+        eval_time: 24m
+        exp_samples: []
+  - name: A single failure remains visible without paging a quiet installation
+    interval: 1m
+    input_series:
+      - series: 'memory_http_requests_total{route="/mcp",outcome="5xx"}'
+        values: '0x6 1x12'
+      - series: 'memory_http_requests_total{route="/mcp",outcome="2xx"}'
+        values: '0+1x18'
+    promql_expr_test:
+      - expr: round(memory:mcp:error_ratio5m * 100)
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 17}]
+      - expr: ALERTS{alertname=~"HighErrorRate|SustainedErrorRate",alertstate="firing"}
+        eval_time: 10m
+        exp_samples: []
+      - expr: ALERTS{alertname=~"HighErrorRate|SustainedErrorRate",alertstate="firing"}
+        eval_time: 16m
+        exp_samples: []

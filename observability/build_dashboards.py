@@ -344,6 +344,33 @@ def technical() -> dict:
     """
     sections: list[Section] = []
 
+    sections.append(("Agent dispatch", [
+        timeseries("Calls by outcome · 1h", [
+            target("memory:agent_calls:increase1h", "{{tool}} · {{outcome}}")
+        ], (0, 8, 12, 8), "Tool responses, including application errors inside HTTP 200. Accepted means handed to a task."),
+        timeseries("Worst instance p95", [
+            target("memory:agent_call_duration:worst_p95", "{{tool}}"),
+            target("memory:agent_task_dispatch_age:worst_p95", "age at dispatch"),
+            target("memory:agent_task_duration:worst_p95", "creation to terminal"),
+            target("memory:mcp:worst_p95", "MCP HTTP"),
+        ], (12, 8, 12, 8), "Process summary quantiles. Dispatch age includes retries and excludes work still waiting.", unit="s"),
+        timeseries("Remember workers · 1h", [
+            target("memory:agent_task_enqueued:increase1h", "new tasks"),
+            target("memory:agent_task_attempts:increase1h", "{{attempt}} attempt"),
+            target("memory:agent_tasks:increase1h", "{{outcome}}"),
+        ], (0, 7, 8, 7), "Execution attempts and committed terminal transitions. Polling is excluded.", y=8),
+        timeseries("MCP transport · 5m", [
+            target("memory:mcp:traffic5m", "{{outcome}}"),
+        ], (8, 7, 8, 7), "Includes protocol requests. Client errors are excluded from the error budget.", y=8, unit="reqps"),
+        timeseries("Scrape health", [
+            target('up{job="memory_mcp"}', "{{instance}}")
+        ], (16, 7, 8, 7), "Zero means down. No series requires checking discovery and the collector.", y=8),
+        timeseries("Availability · 5xx fraction", [
+            target("memory:mcp:error_ratio5m", "MCP eligible"),
+            target("memory:http_requests:error_ratio5m", "all routes (legacy)"),
+        ], (0, 6, 24, 6), "MCP 5xx divided by MCP 2xx, 3xx and 5xx. Gaps indicate no eligible samples. Compare before switching alert routing.", y=15, unit="percentunit"),
+    ], False))
+
     # ─── The helicopter view ──────────────────────────────────────────────────
     #
     # Everything above the fold exists to answer one question in about five
@@ -577,7 +604,7 @@ def technical() -> dict:
             "sum(memory:http_requests:server_error_rate5m)",
             "reqps",
             (0, 5, 4, 5),
-            "Requests per second answered 5xx. The availability signal: a 5xx is "
+            "Requests per second answered 5xx. Across all routes, a 5xx is "
             "a request the service failed to serve, whatever the client sent. "
             "Read against the traffic panel beside it — a high rate on a quiet "
             "service and a low rate on a busy one are different problems.",
@@ -623,8 +650,8 @@ def technical() -> dict:
             "memory:http_requests:error_ratio5m",
             "percentunit",
             (12, 5, 4, 5),
-            "Server errors over all requests. The figure an SLO is written "
-            "against. A 0.1% ratio on a busy service is more failures than a "
+            "Server errors over all requests. Includes scrapes and differs from the MCP objective. "
+            "A 0.1% ratio on a busy service is more failures than a "
             "10% ratio on a quiet one, which is why the rate is beside it "
             "rather than instead of it.",
             thresholds=[
@@ -647,7 +674,7 @@ def technical() -> dict:
             "- **Traffic** — a sudden collapse is its own incident, and no error "
             "panel will show it: a service receiving nothing fails nothing.\n"
             "- **Error ratio** — errors as a fraction of what arrived, which is "
-            "what an SLO is stated in.\n\n"
+            "useful for transport diagnostics only.\n\n"
             "Everything below explains one of these four. Read top to bottom "
             "until something is non-zero, then stop — you have found it.",
             (16, 5, 8, 5),
@@ -1421,64 +1448,11 @@ def product() -> dict:
         ),
     ]
 
-    knowledge_age = stat(
-        "Knowledge age",
-        "memory:knowledge:age_seconds",
-        "dtdurations",
-        (0, 8, 24, 8),
-        "How old the newest knowledge in the store is.\n\n"
-        "**The number that decides whether any other number here can be "
-        "trusted.** A memory service whose last write was three days ago "
-        "still serves confident answers, from a world that has moved on — "
-        "every other panel below can look perfectly healthy while this one "
-        "climbs.\n\n"
-        "**The stamp is written by the two writes that add knowledge** — the "
-        "episode store and the extraction — and nothing else: a recall reads "
-        "knowledge and changes nothing, so a busy service nobody writes to "
-        "ages visibly instead of looking permanently fresh.\n\n"
-        "**No data means nothing has ever been captured**, which is a "
-        "different statement from 'zero' and the reason this panel cannot "
-        "lie about a service that never learned anything.\n\n"
-        "Above an hour it is yellow and above a day red, which are the "
-        "colours an on-call engineer reads as *stale*, not thresholds an "
-        "alert enforces — and the alert's own threshold is six hours, so a "
-        "panel sitting amber at seven is not a contradiction, it is the gap "
-        "between noticing and paging. `KnowledgeStale` additionally "
-        "requires capture traffic in the last two hours, from MCP calls or "
-        "the inbox watcher, so a deployment nobody is using never turns "
-        "this panel's colour into a ticket.",
-        thresholds=[
-            {"color": "green", "value": None},
-            {"color": "yellow", "value": 3600},
-            {"color": "red", "value": 86400},
-        ],
-        graph_mode="area",
-        y=14,
-    )
-    freshness = [
-        timeseries(
-            "How fast the knowledge is ageing",
-            [target("memory:knowledge:age_seconds", "age")],
-            (0, 7, 24, 7),
-            "The same figure over time, which is the shape that tells a "
-            "deployment apart from itself: a rising staircase is normal and "
-            "expected between writes, and a staircase that never steps is "
-            "capture that has stopped.\n\n"
-            "**No counter can answer this instead.** A service that stopped "
-            "learning a week ago has every symptom of one that stopped an "
-            "hour ago; only the capture-path stamp, refreshed by writes and "
-            "never by reads, tells them apart.\n\n"
-            "No threshold line is drawn on this panel — the stat above it "
-            "carries the colours, and a second set of lines here would be "
-            "the same numbers twice. Read the trend, not a single sample: "
-            "the age only ever grows until the next write pulls it back.",
-            unit="dtdurations",
-            min_=0,
-            legend_calcs=["lastNotNull", "max"],
-        ),
-    ]
-    sections.append(("How fresh is the knowledge", freshness))
-
+    sections.append(("Pipeline stock", stock))
+    sections.append(("Last write", [
+        timeseries("Time since last knowledge write", [target("memory:knowledge:age_seconds", "age")],
+                   (0, 7, 24, 7), "Latest observed write across reporting processes. Quiet periods and replays are normal.", unit="dtdurations")
+    ]))
     growth = [
         timeseries(
             "Stock over time",
@@ -1512,132 +1486,8 @@ def product() -> dict:
             legend_calcs=["lastNotNull", "mean"],
         ),
     ]
-    sections.append(("How it is growing", growth))
-
     sections.append((
-        "What people are doing",
-        [
-            timeseries(
-                "Operations per minute, by operation",
-                [target("memory:operation_calls:rate15m", "{{operation}}")],
-                (0, 8, 24, 8),
-                "Which operations people and agents are actually calling. This is "
-                "the adoption signal: a feature nobody calls is a feature nobody "
-                "needs, and this is where that shows up before anyone says so.\n\n"
-                "Measured over MCP rather than HTTP, so it counts tool calls on the "
-                "data plane and not only browser requests.",
-                unit="ops",
-                legend_calcs=["mean", "max", "sum"],
-            ),
-        ],
-    ))
-    sections.append((
-        "Success and failure by operation",
-        [
-            timeseries(
-                "Success and failure by operation",
-                [
-                    target(
-                        'sum by (operation, outcome) (rate(memory_operation_calls_total[15m])) or vector(0)',
-                        "{{operation}} · {{outcome}}",
-                    )
-                ],
-                (0, 8, 24, 8),
-                "The same operations split by outcome. The default outcome is "
-                "`error` and it is set on every early return, so a failure here is "
-                "every failure — not only the ones somebody wrote an explicit branch "
-                "for.\n\n"
-                "A rising `error` line on one operation while the others hold steady "
-                "is that operation breaking, not the service.",
-                unit="ops",
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
-
-    context_delivered = timeseries(
-        "Context delivered, per second",
-        [target("memory:lifecycle:recall:rate15m", "{{operation}}")],
-        (0, 8, 24, 8),
-        "The recall half of the loop, by operation: `assemble_context` is "
-        "context handed to an agent, and with it `resolve` and `explain`, "
-        "which only mean anything against knowledge that already exists.\n\n"
-        "**This is the value moment, and for a service reached through "
-        "MCP it is as close to a north-star figure as these metrics "
-        "honestly get** — the calls that delivered something. Compare it "
-        "against the capture row below: a store that grows while this "
-        "stays flat is being written to and never read, which is the "
-        "condition `WriteOnlyArchive` alerts on.",
-        y=6,
-        unit="ops",
-        legend_calcs=["mean", "max"],
-    )
-    sections.append((
-        "Context delivered",
-        [
-            timeseries(
-                "Recall against capture",
-                [
-                    target("memory:lifecycle:recall:rate15m_total", "recall"),
-                    target("memory:lifecycle:capture:rate15m_total", "capture (asked for)"),
-                    target("memory:lifecycle:inbox_capture:rate15m_total", "capture (inbox)"),
-                ],
-                (0, 8, 24, 8),
-                "Both sides of the loop on one scale, with nothing left to the "
-                "reader but the comparison.\n\n"
-                "**Two capture lines, because capture has two doors.** `capture "
-                "(asked for)` is MCP `ingest` and `extract` calls; `capture "
-                "(inbox)` is episodes the filesystem watcher carried in without "
-                "anyone asking. A deployment that only uses the watcher reads a "
-                "flat capture (asked for) at zero and a live capture (inbox) — "
-                "which is a working deployment, not an idle one.\n\n"
-                "All three are rates over the same window, so this compares "
-                "*shape*, not size: a deployment ten times busier than another is "
-                "not better at recalling, it is just bigger. Lines that cross are "
-                "normal — recall bursts when an agent asks, capture arrives in "
-                "batches. Lines that never cross are not.",
-                unit="ops",
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
-    sections.append((
-        "Recalls per capture",
-        [
-            stat(
-                "Recalls per capture",
-                "memory:lifecycle:recalls_per_capture15m",
-                "short",
-                (0, 8, 24, 8),
-                "How many times knowledge was read back for every time it was "
-                "written, over fifteen minutes.\n\n"
-                "**Below one means storing more than reading** — where a memory "
-                "system sits while an agent is still learning a project, and well "
-                "above once it has context worth reusing. A very large number "
-                "means recall with almost no capture: what is stored is being used "
-                "and nothing is coming in to replace it.\n\n"
-                "**Capture here is what callers asked for** — MCP ingest and "
-                "extract. Inbox capture is a separate line on the *Context "
-                "delivered* row above, so a "
-                "watcher-fed deployment reads *0* here — no recalls against no "
-                "asked-for capture — rather than a ratio built on a denominator "
-                "that does not exist. Zero with no recall is "
-                "the write-only archive, shown rather than hidden behind a gap.\n\n"
-                "Read it as a shape, never as a target. It is a rate over a recent "
-                "window, so a quiet half hour and a busy one differ by an order of "
-                "magnitude on the same day.",
-                thresholds=[
-                    {"color": "red", "value": None},
-                    {"color": "yellow", "value": 1},
-                    {"color": "green", "value": 3},
-                ],
-                graph_mode="area",
-            ),
-        ],
-    ))
-
-    sections.append((
-        "What was learned",
+        "Pipeline production",
         [
             timeseries(
                 "Knowledge produced, last 24 hours",
@@ -1714,23 +1564,6 @@ def product() -> dict:
     ]
     sections.append(("What each episode yields", yield_row))
 
-    sections.append((
-        "Is the knowledge any good",
-        [
-            timeseries(
-                "Failure rate by operation",
-                [target("memory:operation_calls:error_ratio15m", "{{operation}}")],
-                (0, 8, 24, 8),
-                "The fraction of calls that failed, per operation. Read against the "
-                "*What people are doing* row: a high ratio on a rarely-used "
-                "operation matters far less than a low one on the operation "
-                "everyone depends on.",
-                unit="percentunit",
-                min_=0,
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
     sections.append((
         "Extraction warnings",
         [
@@ -1824,85 +1657,20 @@ def product() -> dict:
         ],
     ))
 
-    sections.append((
-        "Reference",
-        [
-            text(
-                "How to read this dashboard",
-                "**There are no latency percentiles here, on purpose.** This "
-                "dashboard answers product questions — is the memory growing, "
-                "are people arriving, what are they doing, is the knowledge any "
-                "good. A p99 answers none of them, and a dashboard that makes "
-                "its reader wade past it to reach the useful number is one that "
-                "gets skimmed. Latency lives on the technical dashboard, which "
-                "links here.\n\n"
-                "**Five figures that mislead if read naively:**\n\n"
-                "1. *Overview* reads levels, not totals. These used to be "
-                "added to a counter, so the metric was the sum of every "
-                "inventory ever read — opening the dashboard grew it by the "
-                "size of the store.\n"
-                "2. *What was learned* reads an **increase over a window**, not "
-                "a rate. The underlying family counts things produced; its rate "
-                "is not a quantity anyone asks about.\n"
-                "3. *Context delivered* splits operations by what they do to "
-                "the store — capture (`ingest`, `extract`) against recall "
-                "(`assemble_context`, `resolve`, `explain`) — and leaves "
-                "maintenance passes in neither. Splitting by name alone would "
-                "put a decay pass next to a capture and call the sum "
-                "traffic.\n"
-                "4. *What each episode yields* and *recalls per capture* are "
-                "**rates over a recent window**, so a quiet half hour and a "
-                "busy one differ by an order of magnitude on the same day. "
-                "They are shapes to read, not numbers to hold.\n"
-                "5. *Access and automation* counts **arrivals and refusals "
-                "through the OIDC flow, never people**. A first sign-up and a "
-                "returning user are the same number, there is no label that "
-                "could tell them apart without turning a traffic measure into "
-                "a disclosure, and the local-admin path is not counted at "
-                "all.\n\n"
-                "**Known gaps, deliberately:**\n\n"
-                "- No per-tenant breakdown. A tenant label would be unbounded in "
-                "cardinality; the tenant fingerprint is in the logs instead, "
-                "where a high-cardinality field belongs.\n"
-                "- No active-user, activation or retention metric. Every one of "
-                "them needs a user identifier to count, and this product's "
-                "position is that a metric carrying one is a disclosure. "
-                "Operations are counted instead: *Context delivered* is the "
-                "closest honest stand-in, and it is a stand-in.\n"
-                "- No token or cost-per-query figure. The tokens this service "
-                "hands *back* are the caller's to measure — it never sees the "
-                "model's bill for them, and what extraction spends internally "
-                "belongs to the evaluation harness rather than to a product "
-                "dashboard. A number here would be invented.\n"
-                "- No retrieval-quality figure. Whether recall found the *right* "
-                "facts needs a judged query set, which is what "
-                "`crates/eval-harness` is for. A counter cannot answer it and "
-                "is not pretending to.\n"
-                "- No ingestion figure for a filesystem inbox. Filesystem "
-                "ingestion is the stdio-only path, and this dashboard "
-                "describes the HTTP profile that cannot run it, so a panel "
-                "here would be empty in every SaaS deployment. Knowledge that "
-                "arrives through the `ingest` tool is already counted: it "
-                "shows up in *What was learned*, and its freshness in *How "
-                "fresh is the knowledge*.\n"
-                "- *How fresh is the knowledge* reads no data until the first "
-                "capture. That is not a zero age; it is a service that has "
-                "never learned anything, which is the more urgent of the two "
-                "states to be able to tell apart.",
-                (0, 12, 24, 12),
-            )
-        ],
-    ))
-
-    overview = row(
-        "Overview",
-        [*stock, context_delivered, knowledge_age],
-        collapsed=False,
-    )
-    overview_bottom = max(
-        panel["gridPos"]["y"] + panel["gridPos"]["h"]
-        for panel in overview["panels"]
-    )
+    sections.insert(0, ("Agent outcomes", [
+        timeseries("New observations · 1h", [target("memory:agent_commits:increase1h", "commits")],
+                   (0, 7, 8, 7), "Successful item transactions. Replays produce no new commit."),
+        timeseries("Remember receipts · 1h", [target('memory:agent_results:increase1h{tool="remember"}', "{{result}}")],
+                   (8, 7, 8, 7), "Includes replayed receipts. Warnings can overlap a stored item."),
+        timeseries("Withdrawals · 1h", [target('memory:agent_results:increase1h{tool="retract"}', "{{result}}")],
+                   (16, 7, 8, 7), "Unavailable covers missing and hidden targets."),
+        timeseries("Recall pages and evidence · 1h", [
+            target('memory:agent_recall_pages:increase1h{signal=~"all|empty|evidence|unavailable"}', "{{selector}} · {{signal}}"),
+        ], (0, 8, 12, 8), "Each signal counts once per page. Evidence means an accessible item, regardless of relevance.", y=7),
+        timeseries("Coverage and conflicts · 1h", [
+            target('memory:agent_recall_pages:increase1h{signal!~"all|empty|evidence|unavailable"}', "{{selector}} · {{signal}}"),
+        ], (12, 8, 12, 8), "Signals overlap. Addressed reads can have unversioned sources. Conflicts can be correct.", y=7),
+    ], False))
 
     return dashboard(
         "memory_mcp — product",
@@ -1910,7 +1678,7 @@ def product() -> dict:
         "what it learns. No latency percentiles: those answer an operational "
         "question, not a product one. For latency, saturation and failures, "
         f"see the technical dashboard: {CROSS_LINK['product'][0]}.",
-        [overview, *rows(sections, start_y=overview_bottom)],
+        rows(sections),
         tags=["memory_mcp", "product"],
         cross_link=(CROSS_LINK["product"][0], CROSS_LINK["product"][1]),
     )

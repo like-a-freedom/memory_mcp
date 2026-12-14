@@ -67,7 +67,7 @@ groups:
             rate(memory_http_requests_total{outcome=~"4xx|5xx"}[5m])
           )
 
-      # Server errors alone, service-wide. The availability signal: 5xx is a
+      # Server errors alone, service-wide. For transport diagnostics, 5xx is a
       # request the service failed to serve, whatever the client sent.
       #
       # `or vector(0)`: series are created lazily per label set, so on a
@@ -79,7 +79,7 @@ groups:
         expr: |
           sum(rate(memory_http_requests_total{outcome="5xx"}[5m])) or vector(0)
 
-      # The error ratio an SLO is written against: bad requests over all
+      # Legacy diagnostic ratio for comparison: bad requests over all
       # requests. Recorded rather than left to each panel because the division
       # needs a guard — a quiet window has no requests at all, and a bare
       # `errors / requests` is `0/0` there rather than zero.
@@ -464,135 +464,60 @@ groups:
           )
           or vector(0)
 
-  # ─── Lifecycle ──────────────────────────────────────────────────────────────
-  #
-  # The recall-then-capture loop, and the two questions about it that no
-  # counter answers alone.
-  #
-  # Operations split by what they do to the store, not by how they are named:
-  # capture puts new knowledge in (`ingest`, `extract`), recall takes it out
-  # (`assemble_context`, plus the two reads that only make sense against
-  # existing knowledge — `resolve` and `explain`). Maintenance operations are
-  # in neither: they neither grow the knowledge nor serve a caller. Splitting
-  # by name alone would put a decay pass next to a capture and call the sum
-  # "traffic".
-  #
-  # The catch is that the operation counters are counted at the MCP adapter, so
-  # a deployment whose knowledge arrives unattended — the filesystem watcher
-  # storing episodes through the ingestion service without an MCP call — moves
-  # the knowledge without moving anything below. That is what the inbox rules
-  # are for: they are the other half of "capture", kept as a separate series
-  # rather than folded in, because a summed capture cannot be read back to the
-  # path that produced it.
-  - name: memory-lifecycle
-    interval: 30s
+  # Aggregate after rate to handle independent counter resets.
+  - name: memory-agent
+    interval: 1m
     rules:
-      # Recall, per second. This is the value moment: context delivered to an
-      # agent is what the product is for, and for an API-shaped product the
-      # calls processed are the closest thing to a north-star figure.
-      #
-      # The fallback is the idle deployment: fifteen minutes without a recall
-      # is 0 recalls per second, not an unmeasured loop.
-      - record: memory:lifecycle:recall:rate15m
+      - record: memory:mcp:traffic5m
+        expr: sum by (outcome) (rate(memory_http_requests_total{route=~"(.*/)?mcp"}[5m]))
+      - record: memory:mcp:worst_p95
+        expr: max(memory_http_request_duration_seconds{route=~"(.*/)?mcp",quantile="0.95",outcome=~"2xx|3xx|5xx"})
+      - record: memory:mcp:error_ratio5m
         expr: |
-          (
-            sum by (operation) (
-              rate(memory_operation_calls_total{operation=~"assemble_context|explain|resolve"}[15m])
-            )
-          )
-          or vector(0)
-
-      - record: memory:lifecycle:recall:rate15m_total
-        expr: |
-          (
-            sum(
-              rate(memory_operation_calls_total{operation=~"assemble_context|explain|resolve"}[15m])
-            )
-          )
-          or vector(0)
-
-      # Capture through MCP, per second: knowledge entering the store because a
-      # caller asked for it. Same idle fallback as recall above.
-      - record: memory:lifecycle:capture:rate15m
-        expr: |
-          (
-            sum by (operation) (
-              rate(memory_operation_calls_total{operation=~"ingest|extract"}[15m])
-            )
-          )
-          or vector(0)
-
-      - record: memory:lifecycle:capture:rate15m_total
-        expr: |
-          (
-            sum(
-              rate(memory_operation_calls_total{operation=~"ingest|extract"}[15m])
-            )
-          )
-          or vector(0)
-
-      # Capture that nobody asked for: episodes the filesystem watcher carried
-      # in from the inbox, by what happened to each revision.
-      #
-      # `processed` is the outcome that means the episode was stored, so it is
-      # the one comparable with the MCP capture above. `failed` beside it is the
-      # whole reason this series is here: a watcher that keeps failing produces
-      # capture traffic that never becomes knowledge, which is invisible in the
-      # operation counters because no operation runs.
-      - record: memory:lifecycle:inbox_capture:rate15m
-        expr: |
-          sum by (outcome) (
-            rate(memory_fs_watch_revisions_total[15m])
-          )
-
-      - record: memory:lifecycle:inbox_capture:rate15m_total
-        expr: |
-          sum(rate(memory_fs_watch_revisions_total{outcome="processed"}[15m]))
-
-      # Recalls per capture — the shape of the loop, not its size.
-      #
-      # Both sides are rates, so a deployment ten times busier than another does
-      # not read as ten times better at recalling.
-      #
-      # Capture here is the MCP figure. Unattended inbox capture is a separate
-      # series on purpose, so a watcher-only deployment — where recall happens
-      # and no MCP capture series exists at all — reads *0* rather than a
-      # number built on a denominator that does not exist: no recalls against
-      # no asked-for capture. That is the honest reading of "this ratio is
-      # about what people asked for".
-      #
-      # Absence is read rather than dropped on the numerator, because the case
-      # that matters most is a deployment whose only traffic is capture:
-      # `recall or capture * 0` puts the zero there explicitly, so the panel
-      # shows `0` — a write-only archive, visible — instead of *No data*, which
-      # would read as "not measured" for the one state the panel exists to
-      # show. A deployment with neither side reads 0: the totals below always
-      # resolve, so the numerator is an explicit zero rather than an absence.
-      #
-      # The floor on the denominator, with the same `or vector(0)` treatment, is
-      # what keeps a capture that almost stopped from erasing the ratio: recall
-      # against no capture is large, which is the truth — what is stored is
-      # being used and nothing is coming in to replace it.
-      - record: memory:lifecycle:recalls_per_capture15m
-        expr: |
-          (
-            memory:lifecycle:recall:rate15m_total
-            or
-            (memory:lifecycle:capture:rate15m_total * 0)
-          )
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome="5xx"}[5m])) or vector(0))
           /
-          clamp_min(memory:lifecycle:capture:rate15m_total or vector(0), 0.000001)
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome=~"2xx|3xx|5xx"}[5m])) > 0)
+      - record: memory:mcp:error_ratio30m
+        expr: |
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome="5xx"}[30m])) or vector(0))
+          /
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome=~"2xx|3xx|5xx"}[30m])) > 0)
+      - record: memory:mcp:error_ratio1h
+        expr: |
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome="5xx"}[1h])) or vector(0))
+          /
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome=~"2xx|3xx|5xx"}[1h])) > 0)
+      - record: memory:mcp:error_ratio6h
+        expr: |
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome="5xx"}[6h])) or vector(0))
+          /
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome=~"2xx|3xx|5xx"}[6h])) > 0)
+      - record: memory:mcp:error_ratio3d
+        expr: |
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome="5xx"}[3d])) or vector(0))
+          /
+          (sum(rate(memory_http_requests_total{route=~"(.*/)?mcp",outcome=~"2xx|3xx|5xx"}[3d])) > 0)
+      - record: memory:agent_calls:increase1h
+        expr: sum by (tool, outcome) (increase(memory_agent_calls_total[1h]))
+      - record: memory:agent_results:increase1h
+        expr: sum by (tool, result) (increase(memory_agent_results_total[1h]))
+      - record: memory:agent_commits:increase1h
+        expr: sum (increase(memory_agent_commits_total[1h]))
+      - record: memory:agent_recall_pages:increase1h
+        expr: sum by (selector, signal) (increase(memory_agent_recall_pages_total[1h]))
+      - record: memory:agent_task_enqueued:increase1h
+        expr: sum(increase(memory_agent_task_enqueued_total[1h]))
+      - record: memory:agent_tasks:increase1h
+        expr: sum by (outcome) (increase(memory_agent_tasks_total[1h]))
+      - record: memory:agent_task_attempts:increase1h
+        expr: sum by (attempt) (increase(memory_agent_task_attempts_total[1h]))
+      - record: memory:agent_call_duration:worst_p95
+        expr: max by (tool) (memory_agent_call_duration_seconds{quantile="0.95"})
+      - record: memory:agent_task_dispatch_age:worst_p95
+        expr: max (memory_agent_task_dispatch_age_seconds{quantile="0.95"})
+      - record: memory:agent_task_duration:worst_p95
+        expr: max (memory_agent_task_duration_seconds{quantile="0.95"})
 
-      # How old the newest knowledge is, in seconds.
-      #
-      # Derived here rather than in each panel because `time()` is read against
-      # the stamp, and one evaluation per interval is cheaper than one per panel
-      # refresh. The cost of that choice is a staircase rather than a smooth
-      # ramp — the rule is evaluated every 30 s, so the age moves in 30-second
-      # steps — which the panel beside it says out loud. The stamp itself is
-      # absent until the first write, so this series is absent too: a
-      # deployment that has never learned anything has no age to report, and
-      # zero would claim it learned something at the epoch.
       - record: memory:knowledge:age_seconds
         expr: |
           time() - max(memory_knowledge_last_write_timestamp_seconds)

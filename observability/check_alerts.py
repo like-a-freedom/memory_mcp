@@ -145,10 +145,8 @@ def main() -> int:
             #
             # Keyed on a repeated *query*, not on a repeated window string: a
             # rule may legitimately read two different series over the same
-            # window — the capture side of `KnowledgeStale` adds MCP calls to
-            # watcher revisions at the same `[2h]` — and that is one window
-            # applied twice, not a multi-window rule that cannot clear. What
-            # the defect looks like is the same selector and range evaluated
+            # window.
+            # A duplicate selector and range instead means the same query
             # twice, which is what is flagged here.
             #
             # Also not keyed on the presence of `and`: `or vector(0)` is a

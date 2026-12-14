@@ -35,6 +35,455 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
+          "description": "Successful item transactions. Replays produce no new commit.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 0,
+            "y": 1
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_commits:increase1h",
+              "legendFormat": "commits",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "New observations \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Includes replayed receipts. Warnings can overlap a stored item.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 8,
+            "y": 1
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_results:increase1h{tool=\"remember\"}",
+              "legendFormat": "{{result}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Remember receipts \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Unavailable covers missing and hidden targets.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 8,
+            "x": 16,
+            "y": 1
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_results:increase1h{tool=\"retract\"}",
+              "legendFormat": "{{result}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Withdrawals \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Each signal counts once per page. Evidence means an accessible item, regardless of relevance.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_recall_pages:increase1h{signal=~\"all|empty|evidence|unavailable\"}",
+              "legendFormat": "{{selector}} \u00b7 {{signal}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Recall pages and evidence \u00b7 1h",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "description": "Signals overlap. Addressed reads can have unversioned sources. Conflicts can be correct.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisBorderShow": false,
+                "axisCenteredZero": false,
+                "axisLabel": "",
+                "axisPlacement": "auto",
+                "barAlignment": 0,
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "gradientMode": "none",
+                "hideFrom": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": false
+                },
+                "insertNulls": false,
+                "lineInterpolation": "linear",
+                "lineWidth": 1,
+                "pointSize": 5,
+                "scaleDistribution": {
+                  "type": "linear"
+                },
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                },
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "mappings": [],
+              "min": 0,
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+          },
+          "id": 0,
+          "options": {
+            "legend": {
+              "calcs": [
+                "mean",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "right",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "pluginVersion": "13.2.4",
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "memory:agent_recall_pages:increase1h{signal!~\"all|empty|evidence|unavailable\"}",
+              "legendFormat": "{{selector}} \u00b7 {{signal}}",
+              "range": true,
+              "refId": "A"
+            }
+          ],
+          "title": "Coverage and conflicts \u00b7 1h",
+          "type": "timeseries"
+        }
+      ],
+      "title": "Agent outcomes",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "id": 0,
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
           "description": "Facts currently in the knowledge graph, as of the last stock stamp.\n\n**A level, not a total.** The level is stamped by the periodic hygiene pass \u2014 on the decay cadence, hourly by default \u2014 and by any lifecycle-dashboard read; read the value, because a rate here would only tell you how often the stamp was written.",
           "fieldConfig": {
             "defaults": {
@@ -281,167 +730,9 @@
           ],
           "title": "Archival candidates",
           "type": "stat"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "The recall half of the loop, by operation: `assemble_context` is context handed to an agent, and with it `resolve` and `explain`, which only mean anything against knowledge that already exists.\n\n**This is the value moment, and for a service reached through MCP it is as close to a north-star figure as these metrics honestly get** \u2014 the calls that delivered something. Compare it against the capture row below: a store that grows while this stays flat is being written to and never read, which is the condition `WriteOnlyArchive` alerts on.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 6
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:lifecycle:recall:rate15m",
-              "legendFormat": "{{operation}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Context delivered, per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "How old the newest knowledge in the store is.\n\n**The number that decides whether any other number here can be trusted.** A memory service whose last write was three days ago still serves confident answers, from a world that has moved on \u2014 every other panel below can look perfectly healthy while this one climbs.\n\n**The stamp is written by the two writes that add knowledge** \u2014 the episode store and the extraction \u2014 and nothing else: a recall reads knowledge and changes nothing, so a busy service nobody writes to ages visibly instead of looking permanently fresh.\n\n**No data means nothing has ever been captured**, which is a different statement from 'zero' and the reason this panel cannot lie about a service that never learned anything.\n\nAbove an hour it is yellow and above a day red, which are the colours an on-call engineer reads as *stale*, not thresholds an alert enforces \u2014 and the alert's own threshold is six hours, so a panel sitting amber at seven is not a contradiction, it is the gap between noticing and paging. `KnowledgeStale` additionally requires capture traffic in the last two hours, from MCP calls or the inbox watcher, so a deployment nobody is using never turns this panel's colour into a ticket.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "dtdurations",
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green",
-                    "value": null
-                  },
-                  {
-                    "color": "yellow",
-                    "value": 3600
-                  },
-                  {
-                    "color": "red",
-                    "value": 86400
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 14
-          },
-          "id": 0,
-          "options": {
-            "colorMode": "value",
-            "graphMode": "area",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:knowledge:age_seconds",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Knowledge age",
-          "type": "stat"
         }
       ],
-      "title": "Overview",
+      "title": "Pipeline stock",
       "type": "row"
     },
     {
@@ -450,7 +741,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 17
       },
       "id": 0,
       "panels": [
@@ -459,7 +750,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "description": "The same figure over time, which is the shape that tells a deployment apart from itself: a rising staircase is normal and expected between writes, and a staircase that never steps is capture that has stopped.\n\n**No counter can answer this instead.** A service that stopped learning a week ago has every symptom of one that stopped an hour ago; only the capture-path stamp, refreshed by writes and never by reads, tells them apart.\n\nNo threshold line is drawn on this panel \u2014 the stat above it carries the colours, and a second set of lines here would be the same numbers twice. Read the trend, not a single sample: the age only ever grows until the next write pulls it back.",
+          "description": "Latest observed write across reporting processes. Quiet periods and replays are normal.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -512,7 +803,7 @@
           "options": {
             "legend": {
               "calcs": [
-                "lastNotNull",
+                "mean",
                 "max"
               ],
               "displayMode": "table",
@@ -538,11 +829,11 @@
               "refId": "A"
             }
           ],
-          "title": "How fast the knowledge is ageing",
+          "title": "Time since last knowledge write",
           "type": "timeseries"
         }
       ],
-      "title": "How fresh is the knowledge",
+      "title": "Last write",
       "type": "row"
     },
     {
@@ -551,519 +842,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "The three levels from *Overview*, as curves rather than numbers.\n\n**A level answers 'how much', only a curve answers 'is it working'.** Facts flat while input keeps arriving is the shape extraction has stopped; facts flat *and* communities rising means the graph is fragmenting into smaller, more numerous clusters, which shows up as a search problem months before anyone reports one.\n\n**Step-like, and the steps are honest.** These levels are stamped by the periodic hygiene pass \u2014 hourly by default \u2014 and by lifecycle-dashboard reads, so each step is one such stamp. The archival backlog is the curve to watch for direction: a standing non-zero means archiving is not being run, a rising line means the policy is falling behind, and a falling line to zero means it is keeping up. Communities are counted, not sized: more communities with the same fact count is fragmentation, not enrichment.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "lastNotNull",
-                "mean"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "max by (result) (memory_operation_stock{result=~\"active_facts|communities|archival_candidates\"})",
-              "legendFormat": "{{result}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Stock over time",
-          "type": "timeseries"
-        }
-      ],
-      "title": "How it is growing",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 24
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Which operations people and agents are actually calling. This is the adoption signal: a feature nobody calls is a feature nobody needs, and this is where that shows up before anyone says so.\n\nMeasured over MCP rather than HTTP, so it counts tool calls on the data plane and not only browser requests.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max",
-                "sum"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_calls:rate15m",
-              "legendFormat": "{{operation}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Operations per minute, by operation",
-          "type": "timeseries"
-        }
-      ],
-      "title": "What people are doing",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 25
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "The same operations split by outcome. The default outcome is `error` and it is set on every early return, so a failure here is every failure \u2014 not only the ones somebody wrote an explicit branch for.\n\nA rising `error` line on one operation while the others hold steady is that operation breaking, not the service.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "sum by (operation, outcome) (rate(memory_operation_calls_total[15m])) or vector(0)",
-              "legendFormat": "{{operation}} \u00b7 {{outcome}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Success and failure by operation",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Success and failure by operation",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 26
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Both sides of the loop on one scale, with nothing left to the reader but the comparison.\n\n**Two capture lines, because capture has two doors.** `capture (asked for)` is MCP `ingest` and `extract` calls; `capture (inbox)` is episodes the filesystem watcher carried in without anyone asking. A deployment that only uses the watcher reads a flat capture (asked for) at zero and a live capture (inbox) \u2014 which is a working deployment, not an idle one.\n\nAll three are rates over the same window, so this compares *shape*, not size: a deployment ten times busier than another is not better at recalling, it is just bigger. Lines that cross are normal \u2014 recall bursts when an agent asks, capture arrives in batches. Lines that never cross are not.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:lifecycle:recall:rate15m_total",
-              "legendFormat": "recall",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:lifecycle:capture:rate15m_total",
-              "legendFormat": "capture (asked for)",
-              "range": true,
-              "refId": "B"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:lifecycle:inbox_capture:rate15m_total",
-              "legendFormat": "capture (inbox)",
-              "range": true,
-              "refId": "C"
-            }
-          ],
-          "title": "Recall against capture",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Context delivered",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 27
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "How many times knowledge was read back for every time it was written, over fifteen minutes.\n\n**Below one means storing more than reading** \u2014 where a memory system sits while an agent is still learning a project, and well above once it has context worth reusing. A very large number means recall with almost no capture: what is stored is being used and nothing is coming in to replace it.\n\n**Capture here is what callers asked for** \u2014 MCP ingest and extract. Inbox capture is a separate line on the *Context delivered* row above, so a watcher-fed deployment reads *0* here \u2014 no recalls against no asked-for capture \u2014 rather than a ratio built on a denominator that does not exist. Zero with no recall is the write-only archive, shown rather than hidden behind a gap.\n\nRead it as a shape, never as a target. It is a rate over a recent window, so a quiet half hour and a busy one differ by an order of magnitude on the same day.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "red",
-                    "value": null
-                  },
-                  {
-                    "color": "yellow",
-                    "value": 1
-                  },
-                  {
-                    "color": "green",
-                    "value": 3
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "colorMode": "value",
-            "graphMode": "area",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:lifecycle:recalls_per_capture15m",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Recalls per capture",
-          "type": "stat"
-        }
-      ],
-      "title": "Recalls per capture",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 28
+        "y": 18
       },
       "id": 0,
       "panels": [
@@ -1154,7 +933,7 @@
           "type": "timeseries"
         }
       ],
-      "title": "What was learned",
+      "title": "Pipeline production",
       "type": "row"
     },
     {
@@ -1163,7 +942,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 29
+        "y": 19
       },
       "id": 0,
       "panels": [
@@ -1263,7 +1042,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 20
       },
       "id": 0,
       "panels": [
@@ -1403,108 +1182,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 31
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "The fraction of calls that failed, per operation. Read against the *What people are doing* row: a high ratio on a rarely-used operation matters far less than a low one on the operation everyone depends on.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "percentunit"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_calls:error_ratio15m",
-              "legendFormat": "{{operation}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Failure rate by operation",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Is the knowledge any good",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 32
+        "y": 21
       },
       "id": 0,
       "panels": [
@@ -1605,7 +1283,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 33
+        "y": 22
       },
       "id": 0,
       "panels": [
@@ -1706,7 +1384,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 23
       },
       "id": 0,
       "panels": [
@@ -1807,7 +1485,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 24
       },
       "id": 0,
       "panels": [
@@ -1900,46 +1578,6 @@
         }
       ],
       "title": "Sign-in refusals by reason",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 36
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "",
-          "gridPos": {
-            "h": 12,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "code": {
-              "language": "plaintext",
-              "showLineNumbers": false,
-              "showMiniMap": false
-            },
-            "content": "**There are no latency percentiles here, on purpose.** This dashboard answers product questions \u2014 is the memory growing, are people arriving, what are they doing, is the knowledge any good. A p99 answers none of them, and a dashboard that makes its reader wade past it to reach the useful number is one that gets skimmed. Latency lives on the technical dashboard, which links here.\n\n**Five figures that mislead if read naively:**\n\n1. *Overview* reads levels, not totals. These used to be added to a counter, so the metric was the sum of every inventory ever read \u2014 opening the dashboard grew it by the size of the store.\n2. *What was learned* reads an **increase over a window**, not a rate. The underlying family counts things produced; its rate is not a quantity anyone asks about.\n3. *Context delivered* splits operations by what they do to the store \u2014 capture (`ingest`, `extract`) against recall (`assemble_context`, `resolve`, `explain`) \u2014 and leaves maintenance passes in neither. Splitting by name alone would put a decay pass next to a capture and call the sum traffic.\n4. *What each episode yields* and *recalls per capture* are **rates over a recent window**, so a quiet half hour and a busy one differ by an order of magnitude on the same day. They are shapes to read, not numbers to hold.\n5. *Access and automation* counts **arrivals and refusals through the OIDC flow, never people**. A first sign-up and a returning user are the same number, there is no label that could tell them apart without turning a traffic measure into a disclosure, and the local-admin path is not counted at all.\n\n**Known gaps, deliberately:**\n\n- No per-tenant breakdown. A tenant label would be unbounded in cardinality; the tenant fingerprint is in the logs instead, where a high-cardinality field belongs.\n- No active-user, activation or retention metric. Every one of them needs a user identifier to count, and this product's position is that a metric carrying one is a disclosure. Operations are counted instead: *Context delivered* is the closest honest stand-in, and it is a stand-in.\n- No token or cost-per-query figure. The tokens this service hands *back* are the caller's to measure \u2014 it never sees the model's bill for them, and what extraction spends internally belongs to the evaluation harness rather than to a product dashboard. A number here would be invented.\n- No retrieval-quality figure. Whether recall found the *right* facts needs a judged query set, which is what `crates/eval-harness` is for. A counter cannot answer it and is not pretending to.\n- No ingestion figure for a filesystem inbox. Filesystem ingestion is the stdio-only path, and this dashboard describes the HTTP profile that cannot run it, so a panel here would be empty in every SaaS deployment. Knowledge that arrives through the `ingest` tool is already counted: it shows up in *What was learned*, and its freshness in *How fresh is the knowledge*.\n- *How fresh is the knowledge* reads no data until the first capture. That is not a zero age; it is a service that has never learned anything, which is the more urgent of the two states to be able to tell apart.",
-            "mode": "markdown"
-          },
-          "pluginVersion": "13.2.4",
-          "title": "How to read this dashboard",
-          "type": "text"
-        }
-      ],
-      "title": "Reference",
       "type": "row"
     }
   ],

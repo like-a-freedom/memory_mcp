@@ -1,17 +1,15 @@
 """Check the recording rules against the metrics this crate actually exports.
 
-`promtool` is not available here — installing it needs a `sudo chown` of the
-whole Homebrew prefix, which is not something a test should do — so this
-script does what `promtool check rules` would for the failures that matter in
-practice: a rule that reads a metric the crate does not export, and a rule
-whose `record` name is not the one the dashboards and alerts are written
-against.
+CI supplies PROMTOOL to exercise PromQL and alert transitions as well.
+Local static checks remain available without a Prometheus installation.
 
 The metric list is read out of the sources rather than kept here, so it cannot
 drift from the code the way a hand-maintained list would.
 """
 
+import os
 import pathlib
+import subprocess
 import re
 import sys
 
@@ -187,6 +185,11 @@ def main() -> int:
     if failures:
         return 1
     print("  all rules read metrics this crate exports")
+    if tool := os.environ.get("PROMTOOL"):
+        subprocess.run(
+            [tool, "test", "rules", "tests/agent.yml"],
+            cwd=ROOT / "observability", check=True, timeout=7,
+        )
     return 0
 
 

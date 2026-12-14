@@ -1747,6 +1747,11 @@ retrieval quality, gates, and case outcomes. Individual record identifiers are
 never metric labels; use structured logs for per-request diagnosis. See
 [ADR-0048](docs/adr/0048-bounded-runtime-observability.md).
 
+The [agent dashboards and runbook](observability/README.md#agent-dashboards)
+separate MCP dispatch, durable tasks, new writes, replayed receipts, evidence
+delivery and withdrawals. The MCP availability objective excludes probes,
+scrapes, console traffic and 4xx responses. No client configuration changes.
+
 #### Golden signals
 
 Four questions, four signals. The HTTP surface had none of them before
@@ -1755,9 +1760,9 @@ deployment and is it slow" was answerable only by parsing logs.
 
 | Signal | Metric | Labels | Meaning |
 | --- | --- | --- | --- |
-| Traffic | `memory_http_requests_total` | `method`, `outcome` | Every request the outermost layer served, including the ones it refused before any inner layer ran |
-| Latency | `memory_http_request_duration_seconds` | `method`, `outcome` | Request duration histogram; `outcome` separates success from failure latency |
-| Errors | `memory_http_requests_total{outcome="5xx"}` | — | The 5xx share of traffic, the only error rate that matters for availability |
+| Traffic | `memory_http_requests_total` | `method`, `outcome`, `route` | Every non-scrape request the outermost layer served, including the ones it refused before any inner layer ran |
+| Latency | `memory_http_request_duration_seconds` | `method`, `outcome`, `route` | Request duration histogram; `outcome` separates success from failure latency |
+| Errors | `memory_http_requests_total{outcome="5xx"}` | — | Server failures across routes. Use `memory:mcp:error_ratio5m` for MCP availability |
 | Saturation | `memory_http_requests_inflight` | — | Requests in flight. A count that only appears between scrapes is invisible, and "the queue is growing" is asked before anything else when latency climbs |
 
 Background work is the one failure class with no request attached: it cannot be

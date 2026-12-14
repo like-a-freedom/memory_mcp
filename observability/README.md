@@ -1,6 +1,6 @@
 # Observability
 
-Two Grafana dashboards, forty-two recording rules in ten groups and eighteen
+Two Grafana dashboards, 52 recording rules in ten groups and 17
 alerts over the metrics the `streamable-http` profile exports on `/metrics`, plus
 the scrape configuration that gets those metrics to a collector in the first
 place.
@@ -21,8 +21,8 @@ Run `cargo run -p xtask -- check-observability` to execute the full gate.
 
 ```
 observability/
-├── recording_rules.yml     42 rules in 10 groups
-├── alerts.yml              18 alerts in 8 groups
+├── recording_rules.yml     52 rules in 10 groups
+├── alerts.yml              17 alerts in 7 groups
 ├── prometheus.yml          scrape + rule_files, for Prometheus
 ├── vmagent/
 │   ├── vmagent.yml         what to scrape, for vmagent
@@ -64,11 +64,7 @@ the router nests the whole app under it, so `https://host/memory` answers at
 `/memory/metrics` and `/metrics` is a 404 there. Both shipped files state the base
 path they assume, on a `# assumed_base_path: ""` line above `metrics_path`, and a
 check in the crate (`scrape_path_matches_base_path`) fails when the two disagree —
-a prefixed deployment edits both lines together. Note that the production
-deployment this work came from runs under `/memory` and scrapes **no application
-metrics today**, so its dashboards are empty until its collector is pointed at
-`/memory/metrics`; the shipped files describe the collection shape, not that
-deployment's current state.
+a prefixed deployment edits both lines together.
 
 To run the collector stack on its own, against a service on the host, the
 compose project directory becomes the collector file's own directory and the
@@ -134,183 +130,89 @@ contract is supplied; synthetic unit fixtures validate that fail-closed
 behavior but are not evidence about a live deployment. A direct exporter
 access failure does not establish that a series is absent from VictoriaMetrics.
 
-## Which dashboard answers which question
+## Agent dashboards
 
-| Question | Panel |
+**Technical → Agent dispatch** shows calls by tool and outcome, the worst
+instance p95, worker progress, MCP HTTP responses, target health and the
+availability comparison. A protocol request can succeed at the HTTP layer
+while the tool returns a refusal or a server error. A request blocked before
+dispatch appears only in HTTP and access diagnostics. An interrupted future
+does not establish that a write rolled back.
+
+**Product → Agent outcomes** shows new observations, receipts, withdrawals
+and recall pages. Pipeline stock, extraction, claims and sign-ins are separate
+diagnostics. Use these signals to investigate delivery problems. Retrieval
+accuracy and citation fidelity require independently judged examples.
+
+| Exported family (prefix `memory_agent_`) | Interpretation |
 |---|---|
-| Is the service working right now? | technical → *Overview — the four golden signals* |
-| Is anything red? | technical → *Helicopter view — every stage at a glance* |
-| What is failing? | technical → *Helicopter view — what is failing* |
-| Is anything still running? | technical → *Helicopter view — is it still running* |
-| Is anything being collected at all? | technical → *Collection health* |
-| What does the HTTP process account for in its bounded owners and allocator? | technical → *HTTP memory diagnostics* rows |
-| What is slow? | technical → *HTTP latency* → *p95 by route* |
-| Is it getting slower, or was it always slow? | technical → *HTTP latency* → *Latency percentiles over time* |
-| Why is it slow? | technical → *Pipeline stages* |
-| Are we saturated? | technical → *Saturation* |
-| What is the service refusing, and why? | technical → *Runtime refusals*, *Authentication* |
-| Are background jobs keeping up? | technical → *Background jobs* |
-| Is knowledge accumulating? | product → *Overview*, *How it is growing*, *What was learned* |
-| How old is what it knows? | product → *How fresh is the knowledge* |
-| Where is the product dashboard from here? | the dashboard header links to `/d/memory_mcp-product` |
-| What are people asking it for? | product → *What people are doing* |
-| Is the memory being read, or only written? | product → *Context delivered* |
-| Is it learning anything per episode? | product → *What each episode yields* |
-| Is what it learned any good? | product → *Is the knowledge any good* |
-| Are people arriving, or being turned away? | product → *Access and automation* |
+| `calls_total`, `call_duration_seconds` | One dispatch and elapsed time per recognized tool. Accepted means a task handle was returned. Repeated submissions can return the same handle. |
+| `commits_total` | Successful new observation transactions, excluding ledger replay. Process counters can miss an event across a crash. |
+| `results_total` | Positions returned by tool and result, including replay. A warning can overlap stored. Retract keeps missing and hidden indistinguishable. |
+| `recall_pages_total` | Successful pages by query, IDs or cursor. Divide each signal by `all` for the same selector. Signals overlap. Addressed reads can have `unversioned_sources` and partial coverage even when every item is accessible. |
+| `task_enqueued_total` | New durable tasks only. A replay returning an existing handle does not increment this counter. |
+| `task_attempts_total`, `task_dispatch_age_seconds` | Initial or subsequent worker execution and seconds since creation at dispatch. A stalled queue with no dispatch gives no new samples. |
+| `tasks_total`, `task_duration_seconds` | Committed terminal transitions, including queued cancellation, and seconds since creation. Completed tasks may contain rejected positions. Repeated polling adds nothing. |
 
-The technical dashboard is ordered RED — rate, errors, duration above the
-fold, saturation below — because that is the order an on-call engineer reads
-in. Every row below the overview explains one of the four numbers above it.
-The six *HTTP memory diagnostics* rows follow collection health — one row
-per subsection, because rows cannot be nested: panels inside a row are
-dropped on import. They chart the
-preflight summary/refusal metrics, bounded owner gauges and allocator-attribution
-panels. Neither owner accounting nor allocator statistics are complete process
-RSS or container accounting. Host/container panels remain absent until the
-external metric inventory verifies safe selectors. Use the controlled process
-sampler for `VmRSS`/`VmSwap`.
+Hourly increases are extrapolated estimates. Counters appear lazily, so the
+first event before two samples can be missed. Never fill gaps for another
+binary version with zero. No per-tenant, source, argument, credential or
+request identifiers enter agent labels. No namespace scan runs on scrape.
 
-The product dashboard has **no latency percentiles at all**. Its reader's
-questions are whether the memory is growing, how old it is, whether people are
-arriving, what they ask it for, and whether the knowledge is any good. A p99
-answers none of them, and a dashboard that makes its reader wade past one to
-reach "how much did we learn this week" is a dashboard that gets skimmed.
+## Availability and response
 
-## Reading the product dashboard
+The 30-day transport objective is 99.9%. Eligible requests are matched MCP
+routes ending in `/mcp`, including `/memory/mcp`, with 2xx, 3xx or 5xx
+outcomes. Only 5xx consumes budget. Report 4xx separately. No eligible
+traffic means no ratio. This population includes protocol negotiation.
+The legacy all-route ratio remains a comparison series. Start a fresh SLO
+history when switching populations.
 
-Three figures on the product dashboard mislead without their context, so the
-context lives here rather than in on-dashboard text panels.
+The memory operations owner handles pages. Use the technical dashboard and
+request IDs in access logs. Keep raw prompts and credentials out of alerts.
 
-**Freshness is a stamp no counter can fake.** Nothing in the operation metrics
-can answer how old the knowledge is: a counter that stopped growing still
-reports its last scrape as recent, and `increase()` over a window reads
-*nothing new* whether the service learned yesterday or learned nothing at all —
-so a memory system that stopped learning a week ago has every symptom of one
-that stopped an hour ago. The age is therefore a stamp,
-`memory_knowledge_last_write_timestamp_seconds`, written by the two writes that
-add knowledge — the episode store and the extraction — which is what makes it
-trustworthy: a recall reads knowledge and changes nothing, so a busy service
-nobody writes to ages visibly instead of looking permanently fresh. Stamping it
-at the MCP tool instead would leave it absent on any deployment whose knowledge
-arrives unattended, which is the one deployment whose freshness matters most.
-The stamp is also the signal a *reader* of the dashboard wants before any of
-the others: everything below it describes a store whose freshness is the
-assumption they are all making.
+- For HighErrorRate, SustainedErrorRate or ErrorBudgetBurn, compare short
+  and long windows with actual request counts. Check upstream availability,
+  the latest rollout and storage errors. At low volume one failure can be
+  material. Both burn-rate pages require an estimated three or more
+  server failures in their long window. The ratio and budget ticket
+  include isolated errors. Configure ticket routing during calibration.
+- RememberNoProgress indicates new durable work without observed terminal
+  transitions. Verify scrape continuity, claims and lease renewals. A busy
+  tenant can mask another tenant that stopped making progress. No oldest
+  pending age is available from the scheduler's rotating tenant sample.
+- For HighLatency or LatencyDegraded, compare the slowest MCP outcome and
+  instance with dispatch and worker times. Check RuntimeRefusals against
+  saturation and limits before increasing capacity.
+- For ScrapeTargetDown check the configured prefix, network and readiness.
+  For ScrapeTargetMissing check discovery, job naming and remote write.
+  Monitor the evaluator and collector externally. Idle users need no alert.
+- AgentServerFailures and RememberWorkerFailures use provisional ticket
+  thresholds of three failures over 15 minutes. Check grants, worker logs,
+  scheduler progress and database health before replaying a keyed write.
+  Empty pages, conflicts and unchanged commit counts alone are insufficient
+  evidence of an incident.
 
-**Stock curves are levels stamped by the hygiene pass, not accumulated
-totals.** The stock family — active facts, communities, archival candidates —
-is a level, not a total, which is why the curves can be compared across
-deployments and cannot be summed over time. The levels are stamped by the
-periodic hygiene pass (on the decay cadence, hourly by default) and by
-lifecycle-dashboard reads, so the curves step once per stamp rather than
-flowing; do not read a flat stretch as "nothing changed" — a window without a
-stamp means no observation, not no change. **The archival backlog is the curve
-to watch for direction**: it is the retention policy's own scoreboard — a
-standing non-zero means archiving is not being run, a rising line means the
-policy is falling behind what is being written, and a falling line to zero
-means the policy is doing its job. Communities are counted, not sized: more
-communities with the same fact count is fragmentation, not enrichment.
+## Rollout and rollback
 
-**Yield is a shape, not a score.** Facts per episode and links per entity are
-two rates over a window, each the produced kind divided by the produced kind.
-There is no target: yield depends entirely on what is being ingested, and a
-codebase ingested once and a chat log ingested daily have nothing in common.
-What is worth watching is the *direction*, and it is worth watching against the
-input rather than on its own. Both denominators are floored rather than divided
-by zero, so a thin day reads as no yield, not as infinity — and re-extracting
-an episode inflates the ratio without a second episode ever arriving, because
-the denominator counts episodes as they were *ingested*. What yield deliberately
-does not measure is whether the facts are *true*, and whether recall found
-them: correctness is the evaluation suite's subject (`crates/eval-harness`),
-and retrieval quality needs a judged query set rather than a counter, so
-neither is pretended at here.
+1. Deploy instrumentation and load recording rules first. Compare the old
+   and new ratios in shadow, including idle windows and a known sequence
+   of approved calls. Check scrape cost, labels and evaluator errors.
+2. Import both dashboards with the Prometheus-compatible data source.
+   Keep the previous dashboards and rules for independent rollback.
+3. Switch notification routing only after calibration and an approved
+   delivery test. Remove obsolete lifecycle alerts from the evaluator.
+   For rollback restore previous rules and dashboards as a pair.
 
-## The SLO
-
-**99.9% availability over 30 days**, stated here because the burn-rate alerts
-below are meaningless without it: a burn rate is a fraction of an error budget,
-and the budget comes from the SLO. Changing this number means changing the
-thresholds in `alerts.yml` to match — they are written as `burn × 0.001`, where
-`0.001` is the one-in-a-thousand budget.
-
-Whether 99.9% is the right number is a product decision, not an engineering
-one, and it is recorded here so the argument has somewhere to happen.
-
-## The alerts, and why they are shaped this way
-
-They use the multiwindow multi-burn-rate method from the SRE Workbook's
-*Alerting on SLOs* chapter, which is the one that chapter settles on.
-
-The obvious alternative does not work. Alerting when the recent error rate
-exceeds the SLO fires **up to 144 times a day** at 99.9%, almost all of it
-noise: 0.1% errors sustained for ten minutes consumes 0.000023% of a
-thirty-day budget — about one forty-thousandth of what there is to spend. An on-call engineer who learns that page is noise stops reading pages,
-including the one that mattered.
-
-So each SLO alert pairs a long window, which decides whether to fire, with a
-short one, which decides whether to stay fired. The short window is what stops
-an alert outliving its incident by the length of the long window.
-
-| Alert | Severity | Windows | Budget |
-|---|---|---|---|
-| `HighErrorRate` | page | 1h and 5m at 14.4× | 2% |
-| `SustainedErrorRate` | page | 6h and 30m at 6× | 5% |
-| `ErrorBudgetBurn` | ticket | 3d and 6h at 1× | 10% |
-| `ScrapeTargetDown` | page | 2m of `up == 0` | — |
-| `NoTraffic` | ticket | 15m of zero | — |
-| `HighLatency` | page | p95 over 5m above 2s | — |
-| `LatencyDegraded` | ticket | p95 over 5m above 1s | — |
-| `IngestFailureRate` | page | >10% of ingest failing | — |
-| `NoIngestActivity` | ticket | no ingest for 2h | — |
-| `KnowledgeStale` | ticket | capture traffic for 2h, nothing landed for 6h | — |
-| `SchedulerStalled` | ticket | frequent pass quiet for 2h | — |
-| `MaintenanceNotRunning` | ticket | lifecycle pass quiet for 25h | — |
-| `WriteOnlyArchive` | ticket | capture for 7d, no recall for 24h | — |
-| `BackgroundJobsFailing` | ticket | lease passes unhealthy 15m | — |
-| `RuntimeRefusals` | page | >0.1/s for 10m | — |
-| `RegistryInconsistent` | ticket | 30m of drift | — |
-| `ClaimProjectionFailing` | ticket | 15m of errors | — |
-| `SignupsRefused` | ticket | 1h of refusals | — |
-
-Five decisions worth stating, because each could reasonably have gone the
-other way:
-
-- **Liveness is two alerts, not one.** `ScrapeTargetDown` reads `up`, which
-  the *collector* generates and which therefore exists only where a scrape
-  configuration is installed; `NoTraffic` reads the application's own counter,
-  which exists everywhere. A dead service reads zero on both, and only `up`
-  says which zero it is — while a deployment with no collector at all has no
-  `up` series to read, which is why `NoTraffic` stays. Neither replaces the
-  other, and the pair is what separates "down" from "idle".
-- **`SignupsRefused` is a ticket, not a page.** A deployment closed to
-  self-service sign-up refuses every attempt correctly and indefinitely. Paging
-  about a configured setting is how a page channel stops being read. It is
-  included because it is also what a *user* sees.
-- **Background staleness is two alerts, because these passes do not share a
-  cadence.** Lease renewal runs every second and archival every day; one "no pass
-  in two hours" budget would fire on the daily pass for all but two hours of
-  every day, and an alert that cries wolf on a healthy deployment is an alert
-  nobody reads. `SchedulerStalled` watches the frequent passes, and
-  `MaintenanceNotRunning` watches the lifecycle ones against a day and a
-  quarter-hour — the same reason the dashboard shows those three tiles twice,
-  once on each budget.
-- **`WatcherDegraded` reads `max_over_time`, not `avg`.** The gauge is a
-  one-way latch, and averaging a step function reports a fraction of a broken
-  deployment.
-- **Freshness is stamped by the capture path, not derived from a counter.**
-  `memory_knowledge_last_write_timestamp_seconds` exists because no derived
-  query can answer it: `timestamp()` of a counter that stopped growing reports
-  the last *scrape*, and `increase()` reads "nothing new" whether the service
-  learned yesterday or has learned nothing for a week. The alternative —
-  deriving it in PromQL — was not available, so the stamp is. It is written by
-  capture operations only, which is what stops a busy read path from making an
-  unwritten store look fresh.
-- **`WriteOnlyArchive` uses `unless`, not `== 0` with a guard.** The case that
-  matters most is a deployment that has *never* been asked for context, where
-  the recall series does not exist at all. `or vector(0)` would turn that
-  absence into a zero and then compare it to zero — which fires on every
-  deployment where the feature is off, the one shape an alert must never have.
+On 2026-12-14 a read-only four-hour sample in VictoriaMetrics showed 963
+scrapes under `/memory/metrics`, 46 successful MCP HTTP requests and
+average target availability of 1. The old recall rule returned zero and
+NoIngestActivity was firing. The HTTP counts cannot establish how many
+agent writes or reads occurred. Both deployed Grafana dashboards pointed
+at the same data source. A separate 24-hour query
+reported 435 MCP 2xx, 11 4xx and 10 5xx. Those responses imply a 2.25%
+eligible error fraction over that window only. This baseline predates the
+new instrumentation.
 
 ## Ten figures that mislead if read naively
 
@@ -361,15 +263,9 @@ correctly: an unauthenticated request, a client sending a bad id. Folding it
 into one "error" number makes a healthy service look broken, which is why the
 traffic panel splits the two and the error ratio counts `5xx` alone.
 
-**6. A scrape is not traffic.** `/metrics` is on the same router and the access
-log wraps the whole router, so a scrape arrives there like any other request. It
-is logged and *not counted*: at a 15-second interval that is four requests a
-minute, forever, in the counter every traffic figure and error ratio is
-computed from — which would mean an idle deployment never reads zero and
-`NoTraffic` could never fire. The in-flight gauge is excluded for the same
-reason and by the same route check: a scrape is fast enough to be over before
-a scrape interval, so a gauge it held at one would be the scrape rate wearing a
-load signal's name.
+**6. Scrapes are logged and excluded from traffic and saturation.**
+The router supplies the mount prefix in the matched route. Older binaries
+can include prefixed scrapes, so the MCP SLO also filters routes explicitly.
 
 **7. `memory_http_requests_inflight` is mostly zero, correctly.** It is raised
 when a request enters a handler and lowered when it leaves, so a scrape only
@@ -481,12 +377,8 @@ gets: it counts sign-ins that completed, with no label, which answers "are
 people arriving" and nothing about who they are, how often they come back, or
 whether their first hour was worth anything.
 
-**`up` is absent without a collector.** Prometheus or vmagent generates it,
-never the application, so a deployment that has installed neither of the
-scrape configurations above has no `up` series at all: the *Collection health*
-row reads *No data*, `ScrapeTargetDown` never evaluates, and `NoTraffic` —
-which reads the application's own counter — is the liveness signal that still
-works.
+**`up` is absent without a collector.** An independent evaluator can
+detect absent targets. A failed collector cannot report its own outage.
 
 **Filesystem ingestion is not on these dashboards at all.** It is the
 stdio-only path: the HTTP profile refuses `MEMORY_INGESTION_INBOX` at startup,
@@ -530,49 +422,15 @@ In order of likelihood:
    and the dashboards are the least of it — the *Collection health* row is the
    same check as a panel, and `ScrapeTargetDown` is it as an alert.
 
-## Verified against a running server
-
-The v1.39.0 verification checked every claim above against `memory_mcp_http`
-on an embedded RocksDB store serving real requests. v1.40.0 uses SurrealKV for
-new embedded stores; the observations below describe the earlier verification:
-
-- `route="/health/live"`, `route="/health/ready"`, `route="/mcp"` and
-  `route="unmatched"` all appear — the last from a request to a path that does
-  not exist, which is the case that has to stay visible.
-- **A scrape is not counted.** After a full scrape of the exposition,
-  `route="/metrics"` is absent from `memory_http_requests_total`, and
-  `memory_http_requests_inflight` reads `0`.
-- **Histograms really are summaries**: the duration family carries
-  `quantile="0"` … `"1"` lines including the `0.95` the latency panels select,
-  plus `_sum` and `_count` — and no `le` label anywhere.
-- **`memory_operation_results_total` has no `result="active_facts"`**: the
-  lifecycle inventory is a gauge (`memory_operation_stock`), so opening a
-  dashboard cannot inflate a counter.
-- Every family that appeared carried its `# HELP` line.
-- After the upkeep tick, all eight HTTP owner gauges appear with `# HELP` and
-  `# TYPE` metadata, including zero-valued owners; the gauges are refreshed
-  without a scrape and the preflight reservation gauge returns to zero after its
-  reservation is released.
-- The Linux/glibc regression test asserts that all six allocator gauges are
-  emitted and that process RSS/CPU/uptime metric families remain absent.
-
-The claim families need traffic that exercises claim reconciliation before
-they appear, which is why a fresh server's exposition carries the HTTP and
-background-job families only.
-
 ## Checking the configuration
 
-```
-python3 observability/check_rules.py       # rules read real metrics
-python3 observability/check_dashboards.py  # panels read real series
-python3 observability/check_alerts.py      # alerts are routable and real
-```
+Run the static checks and [Prometheus rule tests](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)
+from the repository root. CI supplies the pinned promtool executable. Omitting
+PROMTOOL runs only the static checks and dashboard regressions.
 
-Each exits non-zero and names the offending line. They are not a substitute for
-`promtool check rules` — that also validates PromQL syntax, which these do not —
-but they catch the failures that matter more in practice: a rule or panel
-naming a series that does not exist renders empty, and an empty panel is
-indistinguishable from a subsystem that is switched off.
+```sh
+PROMTOOL="$(command -v promtool)" cargo gc run --locked -p xtask -- check-observability
+```
 
 They also catch a metric nobody reads. `check_dashboards.py` fails when the
 crate exports a family that no recording rule and no panel mentions — a metric
