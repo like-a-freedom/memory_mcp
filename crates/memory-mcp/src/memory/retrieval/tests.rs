@@ -341,103 +341,23 @@ async fn assemble_context_falls_back_to_episode_content_when_no_facts_match() {
 
 #[tokio::test]
 async fn assemble_context_uses_db_side_community_lookup_for_summary_matches() {
-    /// Stays a hand-written `DbClient`, deliberately.
-    ///
-    /// This is the one retrieval fake the consolidation does not absorb,
-    /// and the reason is the assertion rather than the responses: the test
-    /// counts how many times each query shape is issued and asserts both
-    /// counts, which is how it proves the summary path goes through the
-    /// indexed community lookup and not through a per-fact fallback.
-    /// `MockDbClient`'s responders are stateless — they see a SQL and
-    /// answer — and a stateless responder has nowhere to record that it was
-    /// called.
-    ///
-    /// Making it expressible would mean giving a responder a shared
-    /// counter, which is a capability with no second user today. When one
-    /// arrives, migrate this fake then; do not build the counter earlier.
-    struct CommunityLookupDbClient {
-        community_lookup_calls: AtomicUsize,
-        entity_link_fact_calls: AtomicUsize,
-    }
-
-    #[async_trait::async_trait]
-    impl DbClient for CommunityLookupDbClient {
-        async fn select_one(
-            &self,
-            _record_id: &str,
-            _namespace: &str,
-        ) -> Result<Option<Value>, MemoryError> {
-            Ok(None)
-        }
-
-        async fn select_table(
-            &self,
-            table: crate::storage::table_scope::OwnedTable,
-            _namespace: &str,
-        ) -> Result<Vec<Value>, MemoryError> {
-            assert_eq!(table.as_str(), "fact");
-            Ok(vec![])
-        }
-
-        #[allow(clippy::too_many_arguments)]
-        async fn create(
-            &self,
-            _record_id: &str,
-            _content: Value,
-            _namespace: &str,
-            _temporal_fields: &[&str],
-        ) -> Result<Value, MemoryError> {
-            Ok(Value::Null)
-        }
-
-        async fn update(
-            &self,
-            _record_id: &str,
-            _content: Value,
-            _namespace: &str,
-            _temporal_fields: &[&str],
-        ) -> Result<Value, MemoryError> {
-            Ok(Value::Null)
-        }
-
-        async fn query(
-            &self,
-            sql: &str,
-            vars: Option<Value>,
-            _namespace: &str,
-        ) -> Result<Value, MemoryError> {
-            if sql.starts_with("RETURN [") || sql.contains("array::min([term_rank") {
-                return Ok(grouped_rows(sql, |_| Vec::new()));
-            }
-            if reads_revision_clock(sql) {
-                return Ok(initialized_revision());
-            }
-            if reads_fact_access(sql) || reads_blocked_sources(sql) {
-                return Ok(json!([]));
-            }
-            // The context store now runs the indexed community lookup and the
-            // entity-link fact expansion through the core `query` op; serve
-            // both here so the test can assert the DB-side paths are used.
-            if sql.contains("FROM community") {
-                self.community_lookup_calls.fetch_add(1, Ordering::SeqCst);
-                if let Some(vars) = vars {
-                    assert_eq!(vars["query"], json!("alice atlas"));
-                }
-                return Ok(json!([{
-                    "community_id": "community:atlas",
-                    "summary": "Alice and the Atlas project team",
-                    "member_entities": ["entity:alice"]
-                }]));
-            }
-            if sql.contains("search::score") {
-                return Ok(json!([]));
-            }
-            if reads_linked_facts(sql) {
-                self.entity_link_fact_calls.fetch_add(1, Ordering::SeqCst);
-                if let Some(vars) = vars {
-                    assert_eq!(vars["entity_links"], json!(["entity:alice"]));
-                }
-                return Ok(json!([
+    let community_calls = Arc::new(AtomicUsize::new(0));
+    let fact_calls = Arc::new(AtomicUsize::new(0));
+    let communities = Arc::clone(&community_calls);
+    let facts = Arc::clone(&fact_calls);
+    let db = retrieval_db()
+        .expect_select_table_with(|table| {assert_eq!(table,"fact");Ok(vec![])})
+        .expect_query_with(|sql| sql.starts_with("RETURN [") || sql.contains("array::min([term_rank"), |sql,_| Ok(grouped_rows(sql, |_| Vec::new())))
+        .expect_query_with(|sql| sql.contains("FROM community"), move |_,vars| {
+            communities.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(vars.expect("community lookup parameters")["query"],json!("alice atlas"));
+            Ok(json!([{"community_id":"community:atlas","summary":"Alice and the Atlas project team","member_entities":["entity:alice"]}]))
+        })
+        .expect_query_with(|sql| sql.contains("search::score"), |_,_| Ok(json!([])))
+        .expect_query_with(reads_linked_facts, move |_,vars| {
+            facts.fetch_add(1,Ordering::SeqCst);
+            assert_eq!(vars.expect("member fact parameters")["entity_links"],json!(["entity:alice"]));
+                Ok(json!([
                     {
                         "fact_id": "fact:community",
                         "fact_type": "note",
@@ -464,27 +384,11 @@ async fn assemble_context_uses_db_side_community_lookup_for_summary_matches() {
                         "policy_tags": [],
                         "provenance": {"source_episode": "episode:2"}
                     }
-                ]));
-            }
-            if sql.contains("FROM fact") && sql.contains("scope = $scope") {
-                panic!(
-                    "community fact expansion should not use unfiltered select_facts_filtered fallback"
-                );
-            }
-            Ok(Value::Null)
-        }
-
-        async fn apply_migrations(&self, _namespace: &str) -> Result<(), MemoryError> {
-            Ok(())
-        }
-    }
-
-    let db_client = Arc::new(CommunityLookupDbClient {
-        community_lookup_calls: AtomicUsize::new(0),
-        entity_link_fact_calls: AtomicUsize::new(0),
-    });
+                ]))
+        })
+        .expect_query_with(|sql| sql.contains("FROM fact") && sql.contains("scope = $scope"), |_,_| panic!("community expansion must not scan unfiltered facts"));
     let service = crate::service::MemoryService::new(
-        db_client.clone(),
+        Arc::new(db),
         "org".to_string(),
         "warn".to_string(),
         50,
@@ -509,8 +413,8 @@ async fn assemble_context_uses_db_side_community_lookup_for_summary_matches() {
     .await
     .expect("assemble context");
 
-    assert_eq!(db_client.community_lookup_calls.load(Ordering::SeqCst), 1);
-    assert_eq!(db_client.entity_link_fact_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(community_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(fact_calls.load(Ordering::SeqCst), 1);
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].fact_id, "fact:community");
     assert!(results[0].rationale.contains("community:atlas"));
