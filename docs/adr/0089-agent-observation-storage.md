@@ -137,28 +137,13 @@ changing the job state after a replacement takes ownership. SurrealDB documents 
 [conflicts](https://surrealdb.com/docs/learn/querying/concepts-and-guides/transactions); real-store
 tests are required because documentation does not prove this runtime's concurrency behavior.
 The event lease alone cannot fence individual writes made by legacy fact extraction.
-Source jobs use the conditional publication described below.
-
-Migration 065 extends that queue to represent source-specific enrichment without inventing a
-lifecycle event. The existing episode transaction writes the source, public identity, revision,
-item receipt and a versioned job together; HTTP also commits its outbox event in the same
-transaction. The unique `(episode_id, processing_version)` index prevents duplicate work for
-the same source and version. Legacy lifecycle jobs have no processing version; the pinned engine
-upgrade fixture verifies that multiple old jobs for the same episode survive index creation.
-HTTP jobs enter `awaiting_policy`. In the candidate, the existing task dispatch
-tick also leases at most one v1 source job per ready tenant using that tenant's
-maintenance binding. It checks lifecycle status, version, database and namespace
-before reading and again before publication. A suspended or rebound tenant
-cannot pass a stale registry check. The registry check and the tenant write
-are separate operations. The tenant transaction fences source visibility and
-lease ownership. The HTTP pass never claims lifecycle events.
-Local submissions enter `pending`. Pre-existing held jobs must be classified by binding
-during rehearsal before activation. Never infer local authority from an absent event ID.
-The index build on existing
-data and its recovery still require the offline production-scale migration rehearsal. SurrealDB
-documents [optional fields and unique indexes](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
-and [transaction rollback and concurrent conflicts](https://surrealdb.com/docs/reference/query-language/statements/begin);
-the fixtures validate behavior on the project's pinned engine, not on production data.
+[ADR-0091](0091-observation-mentions.md) retires the source jobs introduced
+by migration 065. Existing rows and the unique source/version index remain
+for rollback. Only lifecycle events can enter the worker. Filter at
+[selection](https://surrealdb.com/docs/reference/query-language/statements/select)
+and [claim](https://surrealdb.com/docs/reference/query-language/statements/update)
+using the absence of a processing version and presence of an event ID.
+See [SurrealDB v4 absence semantics](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null).
 
 The batch includes supplied source references in the ordered request digest.
 With a read grant, one [SurrealQL selection](https://surrealdb.com/docs/reference/query-language/statements/select)
@@ -172,7 +157,7 @@ Migration 066 adds source-to-source dependencies with unique forward and reverse
 The internal item transaction resolves each reference inside the bound namespace and applies an
 explicitly supplied trusted tag set before creating any source. Missing and tag-restricted
 references receive the same refusal; repeated references produce one edge. The dependency,
-source, revision, receipt, enrichment job and HTTP event commit or roll back together. The
+source, revision, receipt and applicable HTTP event commit or roll back together. The
 checks do not establish claim-reference identities, operation grants, withdrawal, reauthorization
 or isolation from concurrent policy changes. In particular, SurrealDB transactions use
 [snapshot isolation](https://surrealdb.com/docs/reference/query-language/statements/begin): a
@@ -200,30 +185,6 @@ not the final enrichment design. Authorized lexical retrieval, historical covera
 and the new recall path still require end-to-end verification before the new writer
 is reachable from an agent or this change is released. Transaction time must not be
 substituted for observation time, and unknown historical values must not be invented.
-
-## Source processing v1
-
-The Memory projection worker runs the configured NER adapter over the unmodified observation.
-Retain the first exact occurrence of each detected name as a deduplicated half-open UTF-8
-byte range. An empty set is a valid result. This narrow result can be checked against the
-source without inventing a date, merging identities or creating a claim. It cannot establish
-independent support under [ADR-0088](0088-agent-reasoning-and-evidence-boundaries.md).
-Completion means this processing version finished. It says nothing about claim coverage.
-
-Before extraction and again during publication, require the mapped active, unarchived,
-untagged source within the bound database. A single conditional
-[UPDATE](https://surrealdb.com/docs/reference/query-language/statements/update)
-checks unchanged content, identity, version and unexpired ownership, and commits the spans
-and terminal status together in the existing schemaless job record. Event completion cannot
-bypass this check. Expired leases consume the same attempt budget as explicit failures.
-Readers obtain the output only for the current version after source selection. A missing
-job is unknown. A failed job leaves the original source searchable. Job retention must
-preserve the current output or rebuild it before claiming completion again.
-
-The isolated test kills a worker after source selection, reopens SurrealKV and advances
-lease expiry explicitly. Another test restricts the source between selection and publication.
-This establishes a recheck at publication. An overlapping withdrawal transaction must
-also fence the job. The local predicate alone cannot authorize an HTTP tenant.
 
 ## Source annotations
 
@@ -490,8 +451,7 @@ For a new recall without an explicit valid or knowledge instant, include
 the existing unversioned sources alongside revision-bounded evidence.
 Apply the same rule to the underlying fact, assertion and relation reads.
 Retain validity, withdrawal, current permissions and provenance checks.
-A pinned handle carries the selection rule. Only the initial current read
-samples mutable processing status. Explicit time travel and recording-time
+A pinned handle carries the selection rule. Explicit time travel and recording-time
 windows still require evidence for the requested boundary. Never backfill
 a creation revision from an ingestion date. Report partial coverage.
 See the [SurrealDB absence semantics](https://surrealdb.com/docs/reference/query-language/language-primitives/data-types/none-and-null)

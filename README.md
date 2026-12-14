@@ -2375,7 +2375,7 @@ The default stdio and HTTP catalogs expose at most three operations. Inspect
 
 | Tool | Grant | Request and result |
 |---|---|---|
-| `remember` | `memory:write` | Send `{"items":[{"content":"Atlas uses PostgreSQL."}]}`. Check every receipt. A stored source can still await enrichment. Use a batch `idempotency_key` for retries. |
+| `remember` | `memory:write` | Send `{"items":[{"content":"Atlas uses PostgreSQL."}]}`. Check every receipt. A receipt confirms storage. Read the source by ID without polling. Use a batch `idempotency_key` for retries. |
 | `recall` | `memory:read` | Send `{"query":"Atlas"}`, `ids` or a continuation `cursor` alone. Check coverage, limitations and attributed evidence. |
 | `retract` | `memory:retract` | Supply verified public `ids` and a nonblank `reason`. Check each outcome. Withdrawal preserves history. |
 
@@ -2617,6 +2617,8 @@ In particular:
 - run formatting, clippy, and tests before considering work done
 
 ## CLI mode
+
+Clients upgrading from 3.0.1 should stop reading `items[].processing` and its mention ranges. Use receipts for storage and `coverage` and `limitations` for evidence gaps. See [ADR-0091](docs/adr/0091-observation-mentions.md).
 
 The three agent operations share use cases with the CLI. Operator commands also expose lower-level processing stages.
 

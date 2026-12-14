@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- Breaking change to `recall` in every detail mode. Remove client reads of
+  `items[].processing` and `complete.mentions`. Retire `processing_pending`,
+  `processing_failed` and `unversioned_processing`. Check per-item storage
+  receipts and evidence limitations separately. MCP task completion still matters.
+- Stop scheduling name-offset extraction for new observations. Preserve
+  existing records for rollback. See [ADR-0091](docs/adr/0091-observation-mentions.md).
+
 ## [3.0.1] - 2026-12-14
 
 - Choose and inspect Recall, Remember and Retract permissions in the OIDC account console.

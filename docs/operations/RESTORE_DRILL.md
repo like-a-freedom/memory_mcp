@@ -271,7 +271,7 @@ Before finalization the primary and every HTTP tenant use the same
 [SurrealQL selection checks](https://surrealdb.com/docs/reference/query-language/statements/select).
 Each claim must match one fact on the same episode. Both ends of each claim
 relation and source dependency must resolve. Each item must have a request
-and exactly one outcome. A stored receipt and a versioned enrichment job
+and exactly one outcome. Every stored receipt and any retained pre-cutover enrichment job
 must resolve to an existing source. A broken link stops conversion even
 when all original row hashes match. Keep the original offline and investigate
 the discrepancy before another attempt. Never delete the affected records
