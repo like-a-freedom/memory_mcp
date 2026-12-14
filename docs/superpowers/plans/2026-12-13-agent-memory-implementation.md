@@ -642,14 +642,14 @@ verified in isolated tests. The 12.1 credential matrix passed. Action-path check
   phase, last committed range and digest. Refuse source/destination aliasing or resume on changed
   input. Commit checkpoint with each idempotent range. Refuse unsupported formats. Keep user
   contents and credentials out of reports.
-- [ ] Apply the [offline procedure](2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance) and [binding inventory](2026-12-13-agent-memory-interface.md#storage-inventory-and-release-decision). Compare
+- [x] Apply the [offline procedure](2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance) and [binding inventory](2026-12-13-agent-memory-interface.md#storage-inventory-and-release-decision). Compare
   canonical per-object hashes, link endpoints, history and original access through explicit mapping.
   Reject orphaned projections, missing audit entries, resurrected claims or authorization changes.
   Rebuild derived indexes separately. Exercise both rollback before reopening and forward recovery
   after a new write. Update docs/operations/{RESTORE_DRILL,FACT_ACCESS_UPGRADE}.md. No release
   without demonstrated restore.
 
-- [ ] Include registry grants, actor-bound idempotency records, unfinished tasks, ledger and clock,
+- [x] Include registry grants, actor-bound idempotency records, unfinished tasks, ledger and clock,
   outbox position and pending enrichment in the reconciliation manifest. Invalidate ephemeral
   handles on switch. Prove a client retry across the maintenance window cannot create another
   source. Keep a versioned allowlist for intentional grant changes, including withdrawal now
