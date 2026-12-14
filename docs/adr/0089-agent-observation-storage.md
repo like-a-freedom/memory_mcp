@@ -146,7 +146,13 @@ item receipt and a versioned job together; HTTP also commits its outbox event in
 transaction. The unique `(episode_id, processing_version)` index prevents duplicate work for
 the same source and version. Legacy lifecycle jobs have no processing version; the pinned engine
 upgrade fixture verifies that multiple old jobs for the same episode survive index creation.
-HTTP jobs stay in `awaiting_policy` until a tenant-authorized worker is wired in stage 12.
+HTTP jobs enter `awaiting_policy`. In the candidate, the existing task dispatch
+tick also leases at most one v1 source job per ready tenant using that tenant's
+maintenance binding. It checks lifecycle status, version, database and namespace
+before reading and again before publication. A suspended or rebound tenant
+cannot pass a stale registry check. The registry check and the tenant write
+are separate operations. The tenant transaction fences source visibility and
+lease ownership. The HTTP pass never claims lifecycle events.
 Local submissions enter `pending`. Pre-existing held jobs must be classified by binding
 during rehearsal before activation. Never infer local authority from an absent event ID.
 The index build on existing
@@ -196,9 +202,9 @@ and the new recall path still require end-to-end verification before the new wri
 is reachable from an agent or this change is released. Transaction time must not be
 substituted for observation time, and unknown historical values must not be invented.
 
-## Local source processing v1
+## Source processing v1
 
-The local lifecycle worker runs the configured NER adapter over the unmodified observation.
+The Memory projection worker runs the configured NER adapter over the unmodified observation.
 Retain the first exact occurrence of each detected name as a deduplicated half-open UTF-8
 byte range. An empty set is a valid result. This narrow result can be checked against the
 source without inventing a date, merging identities or creating a claim. It cannot establish

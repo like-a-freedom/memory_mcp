@@ -188,7 +188,7 @@ async fn retry_reconcile_and_retain_with_policy(
             &task_store,
             TaskExecutionContext {
                 registry: Some(registry),
-                db,
+                db: db.clone(),
                 namespace: &tenant.namespace_binding.namespace,
                 fault_injector: fault_injector.as_ref(),
                 embedding: embedding.as_ref(),
@@ -211,6 +211,32 @@ async fn retry_reconcile_and_retain_with_policy(
                     "http.task.execution_failed",
                     &format!("tenant {}: {error}", tenant.id),
                 );
+            }
+        }
+        if crate::MemoryMcp::candidate() {
+            let current = || async {
+                let bound = tenant_store.find_tenant_by_id(&tenant.id).await?;
+                if bound.is_some_and(|t| {
+                    t.status == crate::http::registry::models::TenantStatus::Ready
+                        && t.version == tenant.version
+                        && t.namespace_binding.namespace == tenant.namespace_binding.namespace
+                        && t.namespace_binding.database == tenant.namespace_binding.database
+                }) {
+                    Ok(())
+                } else {
+                    Err(MemoryError::Auth("Tenant binding changed".into()))
+                }
+            };
+            if let Err(error) = crate::memory::api::project_tenant_source(
+                db,
+                &tenant.namespace_binding.namespace,
+                options.entity_extractor.clone(),
+                current,
+            )
+            .await
+            {
+                degraded = true;
+                log_retention_error("http.task.projection_failed", &tenant.id, &error);
             }
         }
     }

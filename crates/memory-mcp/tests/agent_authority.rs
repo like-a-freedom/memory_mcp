@@ -786,3 +786,31 @@ async fn candidate_write_only_discovery_omits_read_capabilities() {
         "{caps}"
     );
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn candidate_http_remember_reaches_tenant_enrichment_without_manual_leasing() {
+    use memory_mcp::http::tasks::scheduler::scheduler_job_with_options;
+    use serde_json::json;
+    let (state, router) = tenants().await;
+    let receipt = invoke(
+        &router,
+        ALPHA,
+        "remember",
+        json!({"items":[{"content":"Mara Hale lives in Paris."}]}),
+    )
+    .await;
+    let id = receipt["results"][0]["id"].as_str().expect("stored");
+    scheduler_job_with_options(Default::default())
+        .invoke(state.registry.clone(), Default::default())
+        .await
+        .expect("maintenance");
+    let page = invoke(&router, ALPHA, "recall", json!({"ids":[id]})).await;
+    let processing = &page["items"][0]["processing"];
+    assert!(
+        processing["complete"]["mentions"].is_array(),
+        "{processing}"
+    );
+    let other = invoke(&router, BETA, "recall", json!({"ids":[id]})).await;
+    assert_eq!(other["items"], json!([{"status":"unavailable"}]));
+}

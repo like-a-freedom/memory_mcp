@@ -68,7 +68,7 @@ fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, Memor
         .map_err(|_| MemoryError::Storage("invalid observation recording time".into()))
 }
 
-const AGENT_ENRICHMENT_VERSION: i64 = 1;
+pub(super) const AGENT_ENRICHMENT_VERSION: i64 = 1;
 
 // Use the same selection for batch admission and the transaction's final check.
 // Only IDs leave the database. Neither pass loads the referenced source text.
@@ -143,9 +143,9 @@ pub struct AgentItemInput<'a> {
     pub references: SourceReferences<'a>,
 }
 
-// The local worker has no access to tagged, inactive or archived sources.
+// The source worker has no access to tagged, inactive or archived sources.
 // Use the same predicate before NER and inside the conditional publication.
-static LOCAL_SOURCE: LazyLock<String> = LazyLock::new(|| {
+static ENRICHABLE_SOURCE: LazyLock<String> = LazyLock::new(|| {
     let basis = BASIS_VISIBLE.as_str();
     format!(
         "FROM type::record('episode', $key) WHERE episode_id = $episode \
@@ -196,7 +196,7 @@ impl EpisodeStoreClient {
         let rows = self
             .db
             .query(
-                &format!("SELECT VALUE content {}", LOCAL_SOURCE.as_str()),
+                &format!("SELECT VALUE content {}", ENRICHABLE_SOURCE.as_str()),
                 Some(bindings.clone()),
             )
             .await?;
@@ -224,7 +224,7 @@ impl EpisodeStoreClient {
              AND array::len((SELECT VALUE episode_id {} AND content = $content FOR UPDATE)) = 1
              AND (array::len((SELECT VALUE target_source_id FROM agent_source_dependency WHERE source_id = $public LIMIT 1)) = 0
                   OR array::len((SELECT VALUE latest_revision FROM knowledge_revision_clock:active FOR UPDATE)) = 1)
-             RETURN job_id", LOCAL_SOURCE.as_str()
+             RETURN job_id", ENRICHABLE_SOURCE.as_str()
         ), Some(vars)).await?;
         if rows.as_array().is_some_and(|r| r.len() == 1) {
             Ok(())

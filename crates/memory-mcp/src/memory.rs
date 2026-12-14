@@ -26,6 +26,7 @@ pub mod ingestion_review;
 pub mod lifecycle;
 pub mod lifecycle_types;
 pub mod lifecycle_workers;
+mod projection;
 pub mod queries;
 pub mod record_parsing;
 pub mod request_store;
