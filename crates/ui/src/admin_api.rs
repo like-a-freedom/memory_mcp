@@ -520,13 +520,16 @@ impl ApiKeyMeta {
     /// read, the server-reported status is used unchanged. Expiry is inclusive:
     /// a key is already invalid at its exact expiry instant.
     pub fn display_status(&self, now_millis: Option<i64>) -> KeyDisplayStatus {
-        if self.status == "revoked" {
+        KeyDisplayStatus::from_key(&self.status, self.expires_at.as_deref(), now_millis)
+    }
+}
+
+impl KeyDisplayStatus {
+    pub fn from_key(status: &str, expires_at: Option<&str>, now_millis: Option<i64>) -> Self {
+        if status == "revoked" {
             return KeyDisplayStatus::Revoked;
         }
-        match (
-            self.expires_at.as_deref().and_then(parse_rfc3339_millis),
-            now_millis,
-        ) {
+        match (expires_at.and_then(parse_rfc3339_millis), now_millis) {
             (Some(expires_at), Some(now)) if now >= expires_at => KeyDisplayStatus::Expired,
             _ => KeyDisplayStatus::Active,
         }

@@ -754,7 +754,7 @@ request validation, and release gates live in the
 
 The Streamable HTTP profile mounts the data plane, control plane, and compiled web UI together. The `POST /mcp` route, browser sign-in, sessions, account management, API-key management, and operator routes are all part of the supported profile. The old `MEMORY_MCP_HTTP_ENABLE_CONTROL_PLANE` and `MEMORY_MCP_HTTP_ENABLE_CONTROL_PLANE_UI` variables are removed; remove them from deployment manifests.
 
-The web UI is the browser client for the control-plane API. It lets users sign in through the enabled browser authentication methods and create, list, and revoke API keys. The binary must be built with the `streamable-http` profile, which embeds the UI assets; the UI is served from `/`.
+The web UI is the browser client for the control-plane API. It lets users sign in through the enabled browser authentication methods and manage API keys. On the OIDC account page, choose permissions at creation or use **Edit permissions** to update an active key without rotating it. The default grants are Recall and Remember. Retract requires account permission and recent authentication. See [account key permissions](docs/operations/CREDENTIAL_ROTATION.md#change-permissions-without-rotating-an-account-key). The binary must be built with the `streamable-http` profile, which embeds the UI assets; the UI is served from `/`.
 
 The browser session and the MCP API key are separate credentials. A user signs
 in through the UI, creates an API key, and configures that key in the MCP

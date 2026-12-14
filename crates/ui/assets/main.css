@@ -1413,6 +1413,24 @@ dialog.modal-layer {
     gap: var(--space-2);
 }
 
+.key-grants {
+    flex-basis: 100%;
+    min-inline-size: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    padding: var(--space-3);
+}
+.key-grants label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-end: var(--space-4);
+}
+.key-grants input[type="checkbox"] {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+}
+
 .create-key > .field {
     flex: 999 1 18rem;
     min-inline-size: min(100%, 18rem);

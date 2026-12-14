@@ -56,6 +56,24 @@ must be active and its tenant ready. A successful response returns 201 and
 shows the credential once.
 Check the returned key ID in the account inventory before deployment.
 
+### Change permissions without rotating an account key
+
+In the OIDC console, open **API keys**. Select permissions when creating a key,
+or choose **Edit permissions** on an active key and save. Every client sharing
+the secret receives the new permissions. Reconnect clients that cache discovery.
+An exposed secret must still be revoked and replaced.
+
+For API automation, read the key's `version` and `grants` with
+`GET /api/v1/account/api_keys`. Send the complete replacement set to
+`PATCH /api/v1/account/api_keys/{id}` with the account session, CSRF header
+and JSON body such as `{"version":0,"grants":["memory:read","memory:write","memory:retract"]}`.
+Use the actual version from the list. Success returns 204 and increments the
+version. The ID, verifier and expiry stay unchanged. All edits require a
+sign-in within ten minutes. For 401 sign in again, for 403 check the CSRF
+token and account policy, and for 409 reload the list and review the current
+state before retrying. Expired and revoked keys cannot be edited.
+Local administrator issuance continues to use the ordinary read/write policy.
+
 ## Withdrawal key policy
 
 Use the trusted control registry during maintenance. Verify the selected account

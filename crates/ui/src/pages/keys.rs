@@ -14,6 +14,7 @@ use dioxus::prelude::*;
 use dioxus_router::Link;
 use dioxus_router::hooks::use_navigator;
 
+use crate::admin_api::{KeyDisplayStatus, browser_now_millis};
 use crate::api::{ApiClient, ApiKeyMeta, CreateApiKeyResponse};
 use crate::components::alert::{Alert, AlertTone};
 use crate::components::modal::claim_initial_focus;
@@ -25,13 +26,62 @@ use crate::inert;
 use crate::routes::Route;
 use crate::state::account_session::end_account_session;
 
-/// `/keys` — issue and revoke this account's API keys.
+const PERMISSIONS: [(&str, &str); 3] = [
+    ("memory:read", "Recall"),
+    ("memory:write", "Remember"),
+    ("memory:retract", "Retract"),
+];
+
+fn default_grants() -> Vec<String> {
+    vec!["memory:read".into(), "memory:write".into()]
+}
+
+#[component]
+fn GrantPicker(mut grants: Signal<Vec<String>>, disabled: bool) -> Element {
+    rsx! {
+        fieldset { class:"key-grants", disabled,
+            legend {"Permissions"}
+            for (scope,label) in PERMISSIONS {
+                label {
+                    input {
+                        r#type:"checkbox",
+                        checked: grants.read().iter().any(|g|g==scope),
+                        onchange:move |event| {
+                            let mut selected=grants.write();
+                            selected.retain(|g|g!=scope);
+                            if event.checked(){selected.push(scope.into());}
+                        }
+                    }
+                    "{label}"
+                }
+            }
+            p {class:"hint","Retract withdraws saved information from future recall. History is preserved. Account approval is required."}
+        }
+    }
+}
+
+fn grant_error(value: crate::api::ApiError) -> String {
+    match value.status {
+        401 => "Sign in again to confirm your identity, then retry the change.".into(),
+        403 => {
+            "Permission denied. Check the account’s Retract policy and refresh your session.".into()
+        }
+        409 => "This key changed or is no longer active. Reload before editing.".into(),
+        _ => value.message,
+    }
+}
+
+/// `/keys` — issue, scope and revoke this account's API keys.
 #[component]
 pub fn KeysPage() -> Element {
     let navigator = use_navigator();
     let mut keys = use_resource(|| async { ApiClient::same_origin().list_keys().await });
     let mut new_key = use_signal(|| None::<CreateApiKeyResponse>);
     let mut new_key_name = use_signal(String::new);
+    let mut create_grants = use_signal(default_grants);
+    let mut edit_grants = use_signal(Vec::<String>::new);
+    let mut editing = use_signal(|| None::<ApiKeyMeta>);
+    let mut reauth = use_signal(|| false);
     let mut created_notice = use_signal(|| None::<String>);
     let mut error = use_signal(|| None::<String>);
     let mut pending = use_signal(|| false);
@@ -46,6 +96,11 @@ pub fn KeysPage() -> Element {
         if *pending.peek() {
             return;
         }
+        let grants = create_grants.read().clone();
+        if grants.is_empty() {
+            return;
+        }
+        reauth.set(false);
         let api = ApiClient::same_origin();
         let name = new_key_name.read().trim().to_owned();
         if name.is_empty() {
@@ -55,13 +110,47 @@ pub fn KeysPage() -> Element {
         error.set(None);
         pending.set(true);
         spawn(async move {
-            match api.create_key(name).await {
+            match api.create_key(name, grants).await {
                 Ok(response) => {
                     new_key_name.set(String::new());
+                    create_grants.set(default_grants());
                     new_key.set(Some(response));
                     keys.restart();
                 }
-                Err(value) => error.set(Some(value.message)),
+                Err(value) => {
+                    reauth.set(value.status == 401);
+                    error.set(Some(grant_error(value)));
+                }
+            }
+            pending.set(false);
+        });
+    };
+
+    let save = move |event: FormEvent| {
+        event.prevent_default();
+        let Some(key) = editing.peek().clone() else {
+            return;
+        };
+        let grants = edit_grants.read().clone();
+        if *pending.peek() || grants.is_empty() {
+            return;
+        }
+        pending.set(true);
+        error.set(None);
+        reauth.set(false);
+        spawn(async move {
+            match ApiClient::same_origin().update_grants(&key, grants).await {
+                Ok(()) => {
+                    editing.set(None);
+                    created_notice.set(Some(
+                        "Permissions saved. Reconnect the client to refresh its tool list.".into(),
+                    ));
+                    keys.restart();
+                }
+                Err(value) => {
+                    reauth.set(value.status == 401);
+                    error.set(Some(grant_error(value)));
+                }
             }
             pending.set(false);
         });
@@ -92,6 +181,7 @@ pub fn KeysPage() -> Element {
     let cancel_sign_out = move |_| sign_out_confirm.set(false);
     let modal_open = new_key.read().is_some() || *sign_out_confirm.read();
     let signing_out_now = *signing_out.read();
+    let now = browser_now_millis();
     let pending_now = *pending.read();
     let confirming = revoke_target.read().as_ref().map(|key| key.id.clone());
 
@@ -103,6 +193,9 @@ pub fn KeysPage() -> Element {
                     Alert { tone: AlertTone::Status, message: Some("Signing out…".to_owned()) }
                 }
                 Alert { tone: AlertTone::Error, message: error.read().clone() }
+                if *reauth.read(){
+                    a {class:"button",href:crate::base::url(crate::admin_api::PATH_OIDC_AUTHORIZE),"Sign in again"}
+                }
                 Alert { tone: AlertTone::Warning, message: logout_error.read().clone() }
                 Alert { tone: AlertTone::Success, message: created_notice.read().clone() }
                 // The cached list is hidden rather than left on screen behind the
@@ -140,7 +233,8 @@ pub fn KeysPage() -> Element {
                                 oninput: move |event| new_key_name.set(event.value()),
                             }
                         }
-                        button { r#type: "submit", disabled: pending_now,
+                        GrantPicker {grants:create_grants,disabled:pending_now}
+                        button { r#type: "submit", disabled: pending_now || create_grants.read().is_empty(),
                             if pending_now { "Creating…" } else { "Create key" }
                         }
                         // Beside the row, not inside the field: a hint inside the
@@ -176,6 +270,7 @@ pub fn KeysPage() -> Element {
                                         tr {
                                             th { scope: "col", "Name" }
                                             th { scope: "col", "Status" }
+                                            th { scope: "col", "Permissions" }
                                             th { scope: "col", "Created" }
                                             th { scope: "col", "Expires" }
                                             th { scope: "col", "Actions" }
@@ -185,7 +280,8 @@ pub fn KeysPage() -> Element {
                                         for key in values.iter() {
                                             tr { key: "{key.id}",
                                                 td { title: "{key.name}", "{key.name}" }
-                                                td { StatusBadge { value: key.status.clone() } }
+                                                td { StatusBadge { value: KeyDisplayStatus::from_key(&key.status,key.expires_at.as_deref(),now).label().to_owned() } }
+                                                td { {key.grants.iter().map(|g|g.trim_start_matches("memory:")).collect::<Vec<_>>().join(", ")} }
                                                 td { Timestamp { value: key.created_at.clone() } }
                                                 td {
                                                     if let Some(value) = key.expires_at.clone() {
@@ -196,6 +292,20 @@ pub fn KeysPage() -> Element {
                                                 }
                                                 td {
                                                     button {
+                                                        r#type:"button", disabled: pending_now || KeyDisplayStatus::from_key(&key.status,key.expires_at.as_deref(),now)!=KeyDisplayStatus::Active,
+                                                        onclick:{
+                                                            let target=key.clone();
+                                                            move |_|{
+                                                                revoke_target.set(None);
+                                                                error.set(None);
+                                                                created_notice.set(None);
+                                                                edit_grants.set(target.grants.clone());
+                                                                editing.set(Some(target.clone()));
+                                                            }
+                                                        },
+                                                        "Edit permissions"
+                                                    }
+                                                    button {
                                                         r#type: "button",
                                                         class: "button--danger",
                                                         disabled: pending_now || key.status == "revoked",
@@ -203,6 +313,7 @@ pub fn KeysPage() -> Element {
                                                             let target = key.clone();
                                                             move |_| {
                                                                 if target.status != "revoked" && !*pending.peek() {
+                                                                    editing.set(None);
                                                                     revoke_target.set(Some(target.clone()));
                                                                 }
                                                             }
@@ -211,12 +322,27 @@ pub fn KeysPage() -> Element {
                                                     }
                                                 }
                                             }
+                                            if editing.read().as_ref().is_some_and(|k|k.id==key.id) {
+                                                tr {class:"confirm-row",
+                                                    td {colspan:"6",
+                                                        form {onsubmit:save,
+                                                            strong {"Change permissions for {key.name}"}
+                                                            GrantPicker {grants:edit_grants,disabled:pending_now}
+                                                            p {class:"hint","This affects every client using this key. Recent sign-in required."}
+                                                            div {class:"actions",
+                                                                button {r#type:"submit",disabled:pending_now || edit_grants.read().is_empty(),"Save permissions"}
+                                                                button {r#type:"button",disabled:pending_now,onclick:move |_| editing.set(None),"Cancel"}
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             // The confirmation sits under the row it asks
                                             // about: this list can be long, and a panel
                                             // after it appears off screen for most rows.
                                             if key.status != "revoked" && confirming.as_deref() == Some(key.id.as_str()) {
                                                 tr { class: "confirm-row",
-                                                    td { colspan: "5",
+                                                    td { colspan: "6",
                                                         div {
                                                             class: "confirm",
                                                             role: "group",

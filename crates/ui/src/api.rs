@@ -113,6 +113,8 @@ pub struct AccountMeta {
 /// API key metadata (without secret).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApiKeyMeta {
+    pub version: u64,
+    pub grants: Vec<String>,
     pub id: String,
     pub name: String,
     pub status: String,
@@ -224,11 +226,15 @@ impl ApiClient {
     }
 
     /// POST /api/v1/account/api_keys — create a new API key.
-    pub async fn create_key(&self, name: String) -> Result<CreateApiKeyResponse, ApiError> {
+    pub async fn create_key(
+        &self,
+        name: String,
+        grants: Vec<String>,
+    ) -> Result<CreateApiKeyResponse, ApiError> {
         let csrf = self.csrf().await?;
         let resp = gloo_net::http::Request::post(&self.endpoint("/api/v1/account/api_keys"))
             .header("X-CSRF-Token", &csrf)
-            .json(&serde_json::json!({ "name": name }))
+            .json(&serde_json::json!({ "name": name, "grants": grants }))
             .map_err(|_| ApiError::transport())?
             .send()
             .await
@@ -239,6 +245,28 @@ impl ApiClient {
         resp.json()
             .await
             .map_err(|_| ApiError::unreadable(resp.status()))
+    }
+
+    pub async fn update_grants(
+        &self,
+        key: &ApiKeyMeta,
+        grants: Vec<String>,
+    ) -> Result<(), ApiError> {
+        let csrf = self.csrf().await?;
+        let resp = gloo_net::http::Request::patch(
+            &self.endpoint(&format!("/api/v1/account/api_keys/{}", key.id)),
+        )
+        .header("X-CSRF-Token", &csrf)
+        .json(&serde_json::json!({"version":key.version,"grants":grants}))
+        .map_err(|_| ApiError::transport())?
+        .send()
+        .await
+        .map_err(|_| ApiError::transport())?;
+        if resp.ok() {
+            Ok(())
+        } else {
+            Err(read_failure(resp).await)
+        }
     }
 
     /// DELETE /api/v1/account/api_keys/:id — revoke an API key.
@@ -482,5 +510,16 @@ mod tests {
                 "status {status} leaks an implementation detail: {message}"
             );
         }
+    }
+    #[test]
+    fn account_inventory_preserves_grants_and_edit_version() {
+        let key: super::ApiKeyMeta = serde_json::from_value(serde_json::json!({
+            "id":"a","name":"reader","status":"active","created_at":"2026-01-01T00:00:00Z",
+            "grants":["memory:read"],"version":7
+        }))
+        .unwrap();
+        let body = serde_json::to_value(key).unwrap();
+        assert_eq!(body["grants"], serde_json::json!(["memory:read"]));
+        assert_eq!(body["version"], 7);
     }
 }

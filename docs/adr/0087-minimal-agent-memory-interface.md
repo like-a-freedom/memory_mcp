@@ -238,6 +238,13 @@ session, checks recent authentication on an explicit withdrawal request and
 delegates the policy check to the fenced registry transaction. Local administrator
 issuance cannot grant withdrawal. Deployment remains subject to qualification.
 
+In v3.0.1 an authenticated account owner can replace the grants of an active
+key after recent authentication. Sharing the issuance transaction's policy
+fence prevents a concurrent opt-out from leaving withdrawal enabled.
+A key version precondition prevents an outdated form from restoring removed
+permissions. The unchanged verifier lets clients keep their existing secret.
+See [account key operations](../operations/CREDENTIAL_ROTATION.md#change-permissions-without-rotating-an-account-key).
+
 Before executing 060, the registry runner checks [the API key field metadata](https://surrealdb.com/docs/reference/query-language/statements/info)
 under the migration lease. An existing grants field requires the committed marker,
 even when the migration ledger still says applying or failed. Once the marker exists,
