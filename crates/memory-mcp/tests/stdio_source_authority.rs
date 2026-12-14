@@ -10,8 +10,19 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-struct StdioServer {
+struct ServerProcess {
     child: Child,
+}
+
+impl Drop for ServerProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+struct StdioServer {
+    process: ServerProcess,
     stdin: ChildStdin,
     responses: mpsc::Receiver<String>,
     temp: TempDir,
@@ -48,7 +59,7 @@ impl StdioServer {
         if let Some(grants) = grants {
             command.env("MEMORY_MCP_STDIO_GRANTS", grants);
         }
-        let mut child = command
+        let child = command
             .arg("serve")
             .env("SURREALDB_EMBEDDED", "true")
             .env(
@@ -68,8 +79,9 @@ impl StdioServer {
             .stderr(Stdio::null())
             .spawn()
             .expect("start stdio MCP server");
-        let stdin = child.stdin.take().expect("child stdin");
-        let stdout = child.stdout.take().expect("child stdout");
+        let mut process = ServerProcess { child };
+        let stdin = process.child.stdin.take().expect("child stdin");
+        let stdout = process.child.stdout.take().expect("child stdout");
         let (sender, responses) = mpsc::channel();
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -78,7 +90,7 @@ impl StdioServer {
         });
 
         Self {
-            child,
+            process,
             stdin,
             responses,
             temp,
@@ -101,7 +113,7 @@ impl StdioServer {
                 .responses
                 .recv_timeout(Duration::from_secs(30))
                 .unwrap_or_else(|error| {
-                    let status = self.child.try_wait().ok().flatten();
+                    let status = self.process.child.try_wait().ok().flatten();
                     panic!("waiting for MCP response {id}: {error}; child={status:?}");
                 });
             let response: Value = serde_json::from_str(&line).expect("valid JSON-RPC response");
@@ -136,7 +148,7 @@ impl StdioServer {
         drop(self.stdin);
         let deadline = std::time::Instant::now() + Duration::from_secs(35);
         loop {
-            match self.child.try_wait() {
+            match self.process.child.try_wait() {
                 Ok(Some(status)) => {
                     assert!(status.success(), "stdio server exited with {status}");
                     break;
@@ -145,8 +157,6 @@ impl StdioServer {
                     std::thread::sleep(Duration::from_millis(100));
                 }
                 Ok(None) => {
-                    let _ = self.child.kill();
-                    let _ = self.child.wait();
                     panic!("stdio server did not exit in the bounded shutdown window");
                 }
                 Err(error) => panic!("poll stdio server exit: {error}"),
@@ -887,8 +897,7 @@ fn legacy_stdio_2025_03_batch_requests_are_served() {
     writeln!(server.stdin, "{batch}").unwrap();
     server.stdin.flush().unwrap();
     let response = server.responses.recv_timeout(Duration::from_secs(5));
-    let _ = server.child.kill();
-    let _ = server.child.wait();
+    drop(server);
     let line = response.expect("batch response");
     let value: Value = serde_json::from_str(&line).expect("JSON-RPC response");
     let results = value
