@@ -1,8 +1,7 @@
 name: Extended evaluations
 
 on:
-  schedule:
-    - cron: "3 9 * * 1"
+  # v2 harness retained for manual historical runs only (ADR-0090).
   workflow_dispatch:
 
 permissions:

@@ -1,9 +1,17 @@
 # CI and releases
 
+## v3 evaluation scope
+
+The v2 `eval-harness` package, model comparisons, deterministic decision
+job and its performance smoke are suspended pending a separate redesign.
+Product tests using `eval-support` remain enabled. A green build establishes
+no comparative memory score. Restore workspace inclusion, the evaluation job
+and its required status together after the evaluator migration. See [ADR-0090](../adr/0090-v3-release-boundary.md).
+
 ## Everyday flow
 
 1. Open a pull request. **CI** runs Linux lint, workspace tests, optional-feature
-   tests and the PR evaluation gate. Native and Docker build/smoke jobs run
+   tests and storage gates. Native and Docker build/smoke jobs run
    alongside quality checks. Their prospective release artifacts use
    `candidate-*` names; these jobs have no release or registry publication
    permission.
@@ -164,7 +172,7 @@ smoke checks as well and skip compiling a second test profile.
   explicitly disables that override; Clippy supplies `-D warnings` itself.
   Windows and its native dependencies use the toolchain's dynamic MSVC CRT.
 - Cache policy is explicit: the Linux x64 `dev` cache is shared by quality,
-  evaluations, remote compatibility and native dev builds. Quality is its sole
+  remote compatibility and native dev builds. Quality is its sole
   writer; concurrent readers restore an existing cache, not the current run's
   unfinished build. Other targets and release profiles own separate keys. The
   `native-v3` namespace is retained to reuse existing compatible caches. A
@@ -190,7 +198,7 @@ smoke checks as well and skip compiling a second test profile.
 
 ## Extended evaluations
 
-**Extended evaluations** runs weekly or manually. It retains the nightly
+**Extended evaluations** is manual only while the v2 evaluator is suspended. It retains the nightly
 evaluation profile, response-size checks, benchmark compilation, benchmark
 linting and CPU Criterion runs without blocking ordinary builds. The Criterion
 targets live behind the `bench` feature of `eval-harness` (`required-features`
@@ -198,14 +206,14 @@ on each `[[bench]]`), so the ordinary quality gate never compiles them; this
 workflow enables the feature for both the clippy pass over the bench targets
 and `make bench-check`. NER model quality checks
 still require provisioned fixtures; missing fixtures are reported explicitly.
-The lightweight PR/release evaluation baselines remain mandatory in CI.
+Historical reports do not qualify the v3 interface.
 
 ## Local checks
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
-cargo test --workspace --lib --bins --tests --locked
+cargo fmt -p memory_mcp -p ui -p xtask --check
+cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
+cargo test --workspace --exclude eval-harness --lib --bins --tests --locked
 cargo test -p xtask --locked
 actionlint -ignore '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'
 ```

@@ -2,15 +2,6 @@ name: CI
 
 on:
   pull_request:
-  # Disabled for now: a push to master no longer starts CI, so a rapid
-  # sequence of commits costs one run instead of one per commit. Validation
-  # still happens on a release, where it matters — `release.yml` calls this
-  # workflow through `workflow_call` with `release: true` — and it can still
-  # be started by hand.
-  #
-  # To restore, re-add:
-  #   push:
-  #     branches: [master]
   workflow_dispatch:
     inputs:
       release:
@@ -73,7 +64,7 @@ jobs:
 
   quality:
     needs: release-ref
-    name: Lint, tests and evaluation
+    name: Lint and product tests
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -81,11 +72,11 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           target: x86_64-unknown-linux-gnu
-          # Sole Linux dev-cache writer. Evaluation/remote/native-dev readers
+          # Sole Linux dev-cache writer. Remote/native-dev readers
           # keep the same key but cannot save a partial dependency tree first.
           cache-key: quality
           cache-shared-key: dev
-      - run: cargo fmt --all --check
+      - run: cargo fmt -p memory_mcp -p ui -p xtask --check
       - name: Check the HTTP profile and its internal back-compat name
         run: |
           set -euo pipefail
@@ -109,7 +100,7 @@ jobs:
       - name: Workspace and HTTP fixture lint
         # Match the optional test profile: otherwise test-fixtures-gated
         # protocol tests execute below but never receive lint coverage.
-        run: cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
+        run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
       - name: Require the image and CI to build on the pinned toolchain
         # A `FROM` tag or a setup action left behind by a `rust-toolchain.toml`
         # bump does not fail the build: rustup resolves the pinned channel over
@@ -118,6 +109,8 @@ jobs:
         # everything built on 1.99. Checked here because this job needs no
         # console build to run it.
         run: cargo run --locked -p xtask -- check-toolchain-pin
+      - name: Check the console pin once for all release targets
+        run: cargo run --locked -p xtask -- check-dioxus-pin
       - name: Control-plane UI WASM lint
         run: |
           rustup target add wasm32-unknown-unknown
@@ -133,9 +126,7 @@ jobs:
           python3 -m pip install --quiet pyyaml
           cargo run --locked -p xtask -- check-observability
       - name: Default workspace tests
-        # Includes eval-harness/tests/storage_release_gates.rs; do not run that
-        # target a second time in a dedicated step below.
-        run: cargo test --workspace --lib --bins --tests --locked
+        run: cargo test --workspace --exclude eval-harness --lib --bins --tests --locked
       - name: Filesystem-disabled process tests
         # `tests/fs_watch_process_disabled.rs` is gated by
         # `cfg(not(feature = "fs-watch"))`, so no other row in this workflow
@@ -167,67 +158,9 @@ jobs:
         # even when the long native resource matrix is unavailable.
         run: cargo test -p memory_mcp --test http_storage_memory --features streamable-http,mcp-apps,eval-support,test-fixtures --locked -- --test-threads=1
 
-  evaluation:
-    needs: release-ref
-    name: Evaluation and perf smoke
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: ./.github/actions/setup
-        with:
-          target: x86_64-unknown-linux-gnu
-          cache-key: quality
-          cache-shared-key: dev
-          cache-save: 'false'
-      - name: Cache immutable evaluation models
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/eval-models
-          key: eval-models-${{ runner.os }}-${{ hashFiles('evals/models/multilingual-e5-small.json', 'evals/models/mmarco-minilm.json') }}
-      - name: Prepare and verify native evaluation models
-        # Every cache hit is hashed again. A missing/partial/corrupt model fails
-        # this step rather than turning native quality into a lexical proxy.
-        run: |
-          cargo run -p eval-harness --bin memory-eval --locked -- prepare-model --manifest evals/models/multilingual-e5-small.json --output-root target/eval-models
-          cargo run -p eval-harness --bin memory-eval --locked -- prepare-model --manifest evals/models/mmarco-minilm.json --output-root target/eval-models
-      - name: Evaluation gate
-        env:
-          EVAL_PROFILE: ${{ inputs.release && 'release' || 'pr' }}
-          EMBEDDINGS_ENABLED: 'true'
-          EMBEDDINGS_PROVIDER: local-candle
-          EMBEDDINGS_MODEL: intfloat/multilingual-e5-small
-          EMBEDDINGS_MODEL_DIR: target/eval-models/intfloat--multilingual-e5-small/614241f622f53c4eeff9890bdc4f31cfecc418b3
-          RETRIEVAL_RERANKER_MODEL_DIR: target/eval-models/cross-encoder--mmarco-mMiniLMv2-L12-H384-v1/1427fd652930e4ba29e8149678df786c240d8825
-          RETRIEVAL_RERANKER_ADMISSION_FLOOR: '0'
-        run: |
-          mkdir -p target/evals
-          cargo run -p eval-harness --bin memory-eval --locked -- run --profile "evals/profiles/$EVAL_PROFILE.json" --artifact "target/evals/$EVAL_PROFILE.json" --baseline "evals/baselines/one-active-namespace-$EVAL_PROFILE.json"
-          make eval-response-size
-      - name: Build public memory executable for deterministic decisions
-        run: cargo build -p memory_mcp --bin memory_mcp --features streamable-http --locked
-      - name: Current deterministic memory regression
-        env:
-          MEMORY_DECISIONS_SERVER_BIN: ${{ github.workspace }}/target/${{ env.CARGO_BUILD_TARGET }}/debug/memory_mcp
-          MEMORY_QUALITY_GATE_OUTPUT: ${{ github.workspace }}/target/evals/deterministic-memory
-        run: cargo test -p eval-harness --test deterministic_quality_gate --locked -- --ignored
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: deterministic-memory-decisions
-          path: target/evals/deterministic-memory
-      - name: Perf smoke
-        run: make perf-smoke
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: evaluation
-          path: target/evals/*.json
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: perf-smoke
-          path: target/perf/*.json
+  # v3: the v2 evaluator, deterministic decisions and perf-smoke share
+  # eval-harness. Restore this job and its required status after redesign
+  # (ADR-0090). Product tests with the eval-support feature stay enabled.
 
   surrealdb-remote-compat:
     needs: release-ref
@@ -284,11 +217,6 @@ jobs:
     # Independent build/smoke work overlaps quality; publication still waits
     # for every gate below, including all four native targets.
     needs: release-ref
-    # The platform matrix starts for pull requests, manual runs and releases.
-    # A push to master runs the quality gate only: the pull request already
-    # exercised every platform, and the release rebuilds everything with the
-    # release profile anyway.
-    if: github.event_name != 'push'
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     # Optimized macOS builds can exceed 150 minutes on hosted runners. Keep
@@ -334,43 +262,22 @@ jobs:
           cache-save: ${{ inputs.release || matrix.target != 'x86_64-unknown-linux-gnu' }}
       - name: macOS feature lint
         if: matrix.target == 'aarch64-apple-darwin'
-        run: cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http,metal --locked -- -D warnings
+        run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,metal --locked -- -D warnings
       - name: Apple accelerator and allocator lint
         if: matrix.target == 'aarch64-apple-darwin'
         # ADR-0034 requires both to stay out of `default`. Nothing else
         # builds them, so without this row a change to either would not be
         # noticed until somebody opted in locally.
-        run: cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http,accelerate,mimalloc --locked -- -D warnings
-      - name: Native unit and filesystem tests (Unix)
+        run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,accelerate,mimalloc --locked -- -D warnings
+      - name: macOS unit and filesystem tests
+        # Linux already runs both targets in the default workspace job.
         # Hosted Windows runners consistently terminate the Rust test harness
         # with exit 101 after a long native dependency setup. Windows still
         # gets an end-to-end check below: build the real binaries, bundle
         # their DLLs, and run the packaged smoke test on both targets.
-        if: ${{ !inputs.release && runner.os != 'Windows' }}
+        if: ${{ !inputs.release && runner.os == 'macOS' }}
         run: |
-          cargo test -p memory_mcp --lib --features fs-watch --locked
-          cargo test -p memory_mcp --test fs_watch_process_enabled --features fs-watch --locked
-      - name: Require the console pin to agree
-        # The console is built by the Dockerfile's `ui-builder` stage and
-        # embedded in the image, and the `docker` job below proves the whole
-        # path: it builds the image, starts it, and walks the document, the
-        # loader and the WebAssembly module over HTTP. So this matrix entry
-        # has nothing to add — and adding it cost a killed job.
-        #
-        # It used to build the bundle here, which meant `cargo install
-        # dioxus-cli --locked`: a second dependency graph to compile, ~600
-        # crates on top of the RocksDB/ONNX build already in flight, and on
-        # the 7 GB runner that was enough to be OOM-killed — exit 143, with no
-        # compiler diagnostic to read. It failed on this target alone because
-        # this was the only entry that ran it.
-        #
-        # What it uniquely checked was the pin, and that check does not need
-        # the bundler: `check-dioxus-pin` reads the Dockerfile and the UI
-        # manifest, and the same rule is asserted as a unit test in xtask
-        # (`the_images_dioxus_cli_matches_the_ui_crates_pin`) in the `quality`
-        # job. So the guarantee survives at a fraction of the cost, and the
-        # expensive proof of it runs where the artefact is actually built.
-        run: cargo run --locked -p xtask -- check-dioxus-pin
+          cargo test -p memory_mcp --lib --test fs_watch_process_enabled --features fs-watch --locked
       - name: Build CLI and HTTP server
         # No `MEMORY_MCP_UI_DIST` here: this matrix entry builds no console
         # bundle, so the `ui` feature compiles an empty catalog and these
@@ -403,9 +310,6 @@ jobs:
 
   docker:
     needs: release-ref
-    # Same policy as `native`: no image build on push — releases publish,
-    # pull requests build and smoke-test without publishing.
-    if: github.event_name != 'push'
     name: Docker linux/amd64
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -725,30 +629,13 @@ jobs:
   passed:
     name: CI passed
     if: always()
-    needs: [release-ref, quality, evaluation, surrealdb-remote-compat, native, docker]
+    needs: [release-ref, quality, surrealdb-remote-compat, native, docker]
     runs-on: ubuntu-24.04
     steps:
-      - name: Require every check this event is supposed to run
+      - name: Require every dependency to succeed
         env:
-          EVENT: ${{ github.event_name }}
-          RELEASE_REF: ${{ needs.release-ref.result }}
-          QUALITY: ${{ needs.quality.result }}
-          EVALUATION: ${{ needs.evaluation.result }}
-          REMOTE_COMPAT: ${{ needs.surrealdb-remote-compat.result }}
-          NATIVE: ${{ needs.native.result }}
-          DOCKER: ${{ needs.docker.result }}
-        run: |
-          test "$RELEASE_REF" = success || exit 1
-          test "$QUALITY" = success || exit 1
-          test "$EVALUATION" = success || exit 1
-          test "$REMOTE_COMPAT" = success || exit 1
-          if test "$EVENT" = push; then
-            # Build jobs deliberately do not start on push: a skip is the
-            # designed outcome there, a failure or cancellation is not.
-            test "$NATIVE" = skipped && test "$DOCKER" = skipped
-          else
-            test "$NATIVE" = success && test "$DOCKER" = success
-          fi
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: jq -e 'length > 0 and all(. == "success")' <<<"$RESULTS"
 
   qualify-release:
     name: Seal the release-mode artifacts
