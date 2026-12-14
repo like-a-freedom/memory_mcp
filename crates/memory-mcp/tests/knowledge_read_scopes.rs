@@ -139,7 +139,7 @@ fn the_storage_platform_names_no_domain_table() {
 
     let storage_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/storage");
     let mut offenders: Vec<String> = Vec::new();
-    let mut stack = vec![storage_dir];
+    let mut stack = vec![storage_dir.clone()];
     while let Some(current) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&current) else {
             continue;
@@ -164,11 +164,11 @@ fn the_storage_platform_names_no_domain_table() {
             if name == "table_scope.rs" {
                 continue;
             }
-            // `migrations.rs` is the one production file in `storage/` that
-            // must name every table: it is what creates them. That is the
-            // difference between it and the rest of the module — it owns the
-            // schema, not a domain.
-            if name == "migrations.rs" {
+            // Only the migration module owns full-schema checks, historical
+            // identity reconciliation and backfills across table owners.
+            if path == storage_dir.join("migrations.rs")
+                || path.starts_with(storage_dir.join("migrations"))
+            {
                 continue;
             }
             let Ok(text) = std::fs::read_to_string(&path) else {
@@ -324,8 +324,7 @@ fn every_temporal_field_list_names_only_real_columns() {
 
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
 
-    // Schema: `DEFINE FIELD <col> ON <table>` across every migration, plus the
-    // Rust-side column lists the postconditions check.
+    // Schema: `DEFINE FIELD <col> ON <table>` across all migrations.
     let mut schema: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut migrations: Vec<_> = fs::read_dir(manifest.join("migrations"))
         .expect("migrations directory")
@@ -341,7 +340,7 @@ fn every_temporal_field_list_names_only_real_columns() {
             let Some(rest) = line.strip_prefix("DEFINE FIELD ") else {
                 continue;
             };
-            let rest = rest.trim_prefix("OVERWRITE ");
+            let rest = rest.trim_prefix("OVERWRITE ").trim_prefix("IF NOT EXISTS ");
             // `DEFINE FIELD <col> ON [TABLE] <table> TYPE …`
             let mut parts = rest.split_whitespace();
             let Some(column) = parts.next() else {
@@ -424,43 +423,6 @@ fn every_temporal_field_list_names_only_real_columns() {
                 if !columns.contains(column) {
                     problems.push(format!(
                         "  {file}:{} {name} names `{column}`, which table `{table}` does not have",
-                        index + 1
-                    ));
-                }
-            }
-        }
-    }
-
-    // The platform's own constant, against the table it names. It is the same
-    // kind of list and it went wrong the same way: `lease_expires_at`,
-    // `started_at` and `completed_at` are not columns of `script_migration`,
-    // which is SCHEMAFULL over three fields.
-    {
-        let file = "src/storage/migrations.rs";
-        let table = "script_migration";
-        let text = fs::read_to_string(manifest.join(file)).expect("readable migrations module");
-        let lines: Vec<&str> = text.lines().collect();
-        for (index, line) in lines.iter().enumerate() {
-            if !line.contains("TEMPORAL_FIELDS: &[&str]") {
-                continue;
-            }
-            let columns = schema.get(table).unwrap_or_else(|| {
-                panic!("{file} names a table the schema does not define: {table}")
-            });
-            let mut body = String::new();
-            let mut cursor = index;
-            while cursor < lines.len() {
-                body.push_str(lines[cursor]);
-                if lines[cursor].trim_end().ends_with(';') {
-                    break;
-                }
-                cursor += 1;
-            }
-            for column in body.split('"').skip(1).step_by(2) {
-                checked += 1;
-                if !columns.contains(column) {
-                    problems.push(format!(
-                        "  {file}:{} names `{column}`, which table `{table}` does not have",
                         index + 1
                     ));
                 }

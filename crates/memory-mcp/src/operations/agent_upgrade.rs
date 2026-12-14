@@ -1,6 +1,6 @@
 //! Offline primary store inspection. Only the private copy is opened by SurrealDB.
 use crate::logging::upgrade as progress;
-use crate::storage::{BoundDbClient, client::Inventory, map_identity_pages};
+use crate::storage::{BoundDbClient, map_identity_pages, migrations::Inventory};
 use crate::{
     MemoryError,
     config::SurrealConfig,

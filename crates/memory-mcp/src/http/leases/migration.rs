@@ -252,7 +252,7 @@ impl SurrealTenantMigrations {
                 .select_one("agent_upgrade_journal:primary")
                 .await?
                 .ok_or_else(invalid)?;
-            let original: crate::storage::client::Inventory =
+            let original: crate::storage::migrations::Inventory =
                 serde_json::from_str(row["original"].as_str().ok_or_else(invalid)?)
                     .map_err(|_| invalid())?;
             if row["binding"] != *baseline || original.digest() != baseline["inventory_sha256"] {
