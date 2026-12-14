@@ -847,6 +847,15 @@ async fn rehearse_rejects_orphaned_enrichment() {
 async fn rehearse_rejects_retargeted_claim_withdrawal() {
     use memory_mcp::storage::DbClient;
     let (store, ids) = projected_store().await;
+    let related = invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"Atlas estimate","based_on":[ids[0]]},{"content":" "}]}),
+        false,
+        false,
+    );
+    assert_eq!(related["results"][0]["status"], "stored");
+    assert_eq!(related["results"][1]["status"], "rejected");
     let result = invoke(
         &store,
         "retract",

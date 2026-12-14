@@ -777,3 +777,52 @@ async fn attribution_that_cannot_fit_recall_is_rejected_per_item() {
     assert_eq!(positions[1]["error"]["field"], "interpretation");
     assert_eq!(positions[2]["status"], "stored");
 }
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn claim_reference_follows_the_current_claim_policy_and_withdrawal() {
+    use memory_mcp::storage::DbClient;
+    let (memory, _, claim) = with_projected_claim(CLAIM_TEXT).await;
+    let mut client = Client::with_service(memory.service);
+    let args = json!({"items":[{"content":"Atlas estimate","based_on":[claim]}],"idempotency_key":"estimate"});
+    let saved = client.call("remember", args.clone()).await;
+    let id = saved["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("visible claim accepted");
+    let selection = json!({"ids":[id]});
+    let read = client.call("recall", selection.clone()).await;
+    assert_eq!(
+        read["structuredContent"]["items"][0]["attribution"]["based_on"],
+        json!([claim])
+    );
+    memory
+        .db_client
+        .query("UPDATE fact SET policy_tags=['private']", None, "org")
+        .await
+        .unwrap();
+    let hidden = client.call("recall", selection.clone()).await;
+    assert_eq!(
+        hidden["structuredContent"]["items"][0],
+        json!({"status":"unavailable"})
+    );
+    let denied = client.call("remember", args.clone()).await;
+    assert_eq!(
+        denied["structuredContent"]["results"][0]["error"]["code"],
+        "reference_unavailable"
+    );
+    memory
+        .db_client
+        .query("UPDATE fact SET policy_tags=[]", None, "org")
+        .await
+        .unwrap();
+    let retry = client.call("remember", args).await;
+    assert_eq!(retry["structuredContent"]["results"][0]["id"], id);
+    client
+        .call("retract", json!({"ids":[claim],"reason":"incorrect"}))
+        .await;
+    let withdrawn = client.call("recall", selection).await;
+    assert_eq!(
+        withdrawn["structuredContent"]["items"][0],
+        json!({"status":"unavailable"})
+    );
+}

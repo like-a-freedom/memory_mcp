@@ -45,7 +45,10 @@ fn observation_candidate(
         .ok_or_else(|| MemoryError::Storage("source episode has invalid fields".into()))?;
     let based_on: Vec<String> = serde_json::from_value(row["source_info"]["based_on"].clone())
         .map_err(|_| MemoryError::Storage("invalid observation references".into()))?;
-    if based_on.iter().any(|id| !valid_source_id(id)) {
+    if based_on
+        .iter()
+        .any(|id| !valid_source_id(id) && !valid_public_id(id, "claim_"))
+    {
         return Err(MemoryError::Storage("invalid observation reference".into()));
     }
     let text = |key: &str| row[key].as_str().map(str::to_owned);
@@ -99,7 +102,11 @@ pub(super) fn new_source_id() -> String {
 }
 
 pub(super) fn valid_source_id(id: &str) -> bool {
-    id.strip_prefix("src_").is_some_and(|suffix| {
+    valid_public_id(id, "src_")
+}
+
+fn valid_public_id(id: &str, prefix: &str) -> bool {
+    id.strip_prefix(prefix).is_some_and(|suffix| {
         !suffix.is_empty()
             && suffix
                 .bytes()
@@ -1112,9 +1119,20 @@ impl EpisodeStoreClient {
                 })),
             )
             .await?;
-        serde_json::from_value(rows).map_err(|_| {
-            MemoryError::Storage("source reference lookup returned invalid rows".into())
-        })
+        let invalid =
+            || MemoryError::Storage("source reference lookup returned invalid rows".into());
+        let mut visible: std::collections::HashSet<String> =
+            serde_json::from_value(rows).map_err(|_| invalid())?;
+        let claims = ids
+            .iter()
+            .filter(|id| valid_public_id(id, "claim_"))
+            .collect::<Vec<_>>();
+        if !claims.is_empty() {
+            let check = basis_check("[public_id]");
+            let rows=self.db.query(&format!("SELECT VALUE public_id FROM agent_assertion_identity WHERE public_id IN $ids AND {check}"),Some(json!({"ids":claims,"allowed_tags":allowed_tags}))).await?;
+            visible.extend(serde_json::from_value::<Vec<String>>(rows).map_err(|_| invalid())?);
+        }
+        Ok(visible)
     }
 
     pub(super) async fn admissible_basis(

@@ -28,7 +28,27 @@ pub(crate) const READABLE_TAGS: &str = "($allowed_tags IS NULL OR policy_tags IS
 const CHECK_BASIS_LEVEL: &str = "|$edges, $step| {
     IF $edges = NONE OR $edges = [] { RETURN $edges; };
     IF array::len($edges) > 64 { RETURN NONE; };
-    LET $parents = array::distinct($edges);
+    LET $tags = $allowed_tags ?? [];
+    LET $origins = array::map($edges, |$ref| {
+        IF !string::starts_with($ref,'claim_') { RETURN $ref; };
+        LET $ids = SELECT VALUE type::record('claim',string::slice(claim_id,6))
+            FROM agent_assertion_projection WHERE public_id=$ref LIMIT 65;
+        IF array::len($ids)=0 OR array::len($ids)>64 { RETURN NONE; };
+        LET $claims = SELECT source_episode_id,source_fact_id FROM $ids
+            WHERE known_revision IS NOT NONE AND corrected_by IS NONE AND closed_revision IS NONE
+                AND validity_source != 'unknown'
+                AND (valid_from IS NONE OR valid_from IS NULL OR valid_from <= time::now())
+                AND (valid_to IS NONE OR valid_to IS NULL OR valid_to > time::now())
+                AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $tags);
+        IF array::len($claims)=0 { RETURN NONE; };
+        LET $facts = SELECT VALUE source_episode FROM fact WHERE fact_id IN $claims.source_fact_id
+            AND known_revision IS NOT NONE AND closed_revision IS NONE AND t_valid <= time::now()
+            AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $tags) LIMIT 1;
+        IF array::len($facts)=0 OR $facts[0] != $claims[0].source_episode_id { RETURN NONE; };
+        RETURN (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id=$facts[0] LIMIT 1)[0];
+    });
+    LET $parents = array::distinct($origins);
+    IF $parents CONTAINS NONE { RETURN NONE; };
     LET $active = SELECT VALUE public_id FROM agent_source_identity
         WHERE public_id IN $parents AND withdrawal_revision IS NONE
         AND array::len((SELECT VALUE episode_id FROM episode WHERE episode_id = $parent.episode_id

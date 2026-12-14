@@ -4,14 +4,12 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 43 of 61 plan checkboxes complete, 18 of 61 remain open
-(29.5%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 44 of 61 plan checkboxes complete, 17 of 61 remain open
+(27.9%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Open dependencies at 43/61:
-
-- 05.3 reopened for missing claim references in based_on.
+Open dependencies at 44/61:
 
 - 01–02 (9 items) and 14 (3 items) await separate evaluation work. The
   historical Task 01a commit `dd223a95` predates the scope exclusion and
@@ -28,7 +26,7 @@ Open dependencies at 43/61:
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 has provisional admission and TTL boundary coverage. Nested alias shape verified. Trial receipt bounds checked. Workload measurements remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | 05.3 reopened | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
+| 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
@@ -59,8 +57,14 @@ Release qualification and production operations remain separate.
 | 04.2 | Inspected map_existing_sources, stable_assertion_key and map_existing_assertions. Legacy mapping and interrupted page recovery passed in 15. |
 | 04.3 | Traced owner-key reservation, per-position outcomes and versioned jobs. Failure inserting a job rolled back the source, revision and receipt. |
 | 04.4 | Checked revision and HTTP outbox transaction composition. Rejected event rollback, legacy grant preservation and expired upgrade lease recovery passed. |
+| 05.1 | Process kill after position zero, concurrent attempts and reopening with delayed processing passed. The submission charge, including a retry, is at the writer. |
+| 05.2 | Checked request_store.rs owner, versioned canonical digest, fresh IDs and replay. The real batch writes outcome, job, revision and outbox atomically. |
+| 05.3 | Reproduced rejection of a public claim ID. Knowledge now checks current claim, fact, episode and ancestors on admission and reads. MCP claim reference, lost access, retry, withdrawal, intact migration with a rejection receipt and broken dependency checks passed. |
+| 05.4 | Checked lexical selection and projection publication plus the HTTP scheduler change in 442e032e. Reopen, withdrawn ancestor and restricted ancestor checks passed. |
 
 ## Evidence log
+
+- 2026-12-14, 05.3 rechecked. Kept public claim IDs through admission, bounded ancestor traversal, attributed reads and offline conversion. A nested query exceeded the SurrealDB 4.1.0 parser depth. Split the lookup into indexed steps and reran projected ID, query, sibling and dependent visibility checks.
 
 - 2026-12-14, sequential review 00–04. Reopened 05.3 after the public MCP claim-reference scenario rejected an accessible claim. Crash after position zero, concurrent replay and reopened processing tests passed.
 

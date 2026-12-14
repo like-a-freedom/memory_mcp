@@ -371,6 +371,17 @@ release. Apply the same check starting at proposed edges inside admission,
 so the write cannot acknowledge an immediately unreadable chain. After a
 failed write, only a fresh negative check permits a terminal basis rejection.
 
+For the candidate, the dependency target column carries the public evidence
+ID supplied by the caller. Its prefix selects the source or assertion index.
+Keep a claim ID intact in the receipt digest and attribution. A conversion
+must verify both endpoint kinds. Resolving it permanently to an episode would
+lose the claim and fact policy on later reads. During each dependency check,
+resolve current claims to their original source within the same namespace,
+reject ambiguous or missing support, then continue the bounded traversal.
+A raw derived summary cannot safely survive partial withdrawal of its basis
+even when an individually quoted sibling still qualifies for addressed reads.
+The 64-projection cap is provisional.
+
 The raw-source check does not establish support or independence. Evidence
 assessment still belongs to stage 08. Stored projections, cached responses
 and alternate presentation paths each need their own verification.

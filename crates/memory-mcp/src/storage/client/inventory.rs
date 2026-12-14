@@ -193,7 +193,8 @@ impl super::BoundDbClient {
                 (SELECT VALUE true FROM agent_source_dependency WHERE
                     source_id = target_source_id
                     OR (SELECT VALUE public_id FROM agent_source_identity WHERE public_id=$parent.source_id LIMIT 1) != [source_id]
-                    OR (SELECT VALUE public_id FROM agent_source_identity WHERE public_id=$parent.target_source_id LIMIT 1) != [target_source_id]
+                    OR ((SELECT VALUE public_id FROM agent_source_identity WHERE public_id=$parent.target_source_id LIMIT 1) != [target_source_id]
+                        AND (SELECT VALUE public_id FROM agent_assertion_identity WHERE public_id=$parent.target_source_id LIMIT 1) != [target_source_id])
                     LIMIT 1),
                 (SELECT VALUE true FROM agent_request_item WHERE
                     (SELECT VALUE request_id FROM agent_request WHERE request_id=$parent.request_id LIMIT 1) != [request_id]
