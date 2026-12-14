@@ -300,7 +300,7 @@ impl AgentMemoryStore {
         Ok(!rows.is_empty())
     }
 
-    /// Complete a lifecycle event. Source jobs must publish under their own visibility guard.
+    /// Complete a lifecycle event only. Retained observation jobs stay inert.
     pub async fn complete_projection_job(
         &self,
         job_id: &str,

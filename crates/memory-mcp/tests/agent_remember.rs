@@ -2031,11 +2031,42 @@ async fn retired_mentions_legacy_state_does_not_affect_visibility() {
     db.shutdown().await.expect("close");
 }
 
-#[tokio::test]
-async fn source_worker_cannot_skip_publication_by_completing_a_lifecycle_event() {
+async fn retained_lease() -> memory_mcp::storage::AgentMemoryStore {
     let db = request_database().await;
     db.query("CREATE event_projection_job:first SET job_id = 'first', episode_id = 'episode:first', processing_version = 1, status = 'leased', lease_owner = 'owner', lease_expires_at = '2026-01-01T00:01:00Z', origin_kind = 'unknown', created_at = '2026-01-01T00:00:00Z'", None, "tenant").await.expect("leased source job");
-    let queue = memory_mcp::storage::AgentMemoryStore::new(db, "tenant");
+    memory_mcp::storage::AgentMemoryStore::new(db, "tenant")
+}
+
+#[tokio::test]
+async fn retired_mentions_cannot_be_renewed_by_previous_owner() {
+    let queue = retained_lease().await;
+    assert!(
+        !queue
+            .renew_projection_job(
+                "first",
+                "owner",
+                "2026-01-01T00:00:01Z",
+                "2026-01-01T00:02:00Z"
+            )
+            .await
+            .expect("renew")
+    );
+}
+
+#[tokio::test]
+async fn retired_mentions_cannot_be_requeued_by_previous_owner() {
+    let queue = retained_lease().await;
+    assert!(
+        !queue
+            .fail_projection_job("first", "owner", "2026-01-01T00:00:01Z", "stale")
+            .await
+            .expect("fail")
+    );
+}
+
+#[tokio::test]
+async fn retired_mentions_cannot_be_completed_as_events() {
+    let queue = retained_lease().await;
     assert!(
         !queue
             .complete_projection_job("first", "owner", "2026-01-01T00:00:01Z")
@@ -2045,7 +2076,7 @@ async fn source_worker_cannot_skip_publication_by_completing_a_lifecycle_event()
 }
 
 #[tokio::test]
-async fn retired_mentions_cannot_starve_event_queue_or_be_released() {
+async fn retired_mentions_cannot_starve_event_queue_or_be_claimed() {
     let db = request_database().await;
     db.query("CREATE event_projection_job:old SET job_id='old', episode_id='episode:old', processing_version=1, status='leased',lease_owner='old',lease_expires_at='2026-01-01T00:00:01Z',origin_kind='unknown',created_at='2026-01-01T00:00:00Z';
     CREATE event_projection_job:pending SET job_id='pending', episode_id='episode:pending', processing_version=1, status='pending',origin_kind='unknown',created_at='2026-01-01T00:00:00Z';
@@ -2055,6 +2086,14 @@ async fn retired_mentions_cannot_starve_event_queue_or_be_released() {
     let jobs = queue.load_pending_jobs(now, 1).await.expect("queue");
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].job_id, "live");
+    assert_eq!(
+        queue
+            .load_pending_jobs(now, 50)
+            .await
+            .expect("unfiltered batch")
+            .len(),
+        1
+    );
     assert!(
         !queue
             .claim_projection_job("old", "worker", now, "2026-01-01T00:01:00Z")

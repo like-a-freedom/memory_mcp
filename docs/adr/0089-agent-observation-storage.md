@@ -262,9 +262,9 @@ optional type accepts its prior values. The upgrade fixture verifies this on the
 Migration 071 adds optional withdrawal metadata to the unique source mapping.
 Keep the original episode and mapping for audit. In a single transaction check
 the authorized mapping, assign the first reason and server revision, and fence
-the versioned job with a [conditional update](https://surrealdb.com/docs/reference/query-language/statements/update).
-The job write conflicts with overlapping publication. Both selection and
-publication must also require an active mapping. A private attempt ID lets the
+any retained v1 job with a [conditional update](https://surrealdb.com/docs/reference/query-language/statements/update).
+This prevents a rolled-back worker from publishing withdrawn material.
+New observations have no such job. A private attempt ID lets the
 adapter distinguish the winning commit from an authorized retry after commit.
 Claim withdrawal needs a separate scope because unrelated spans can survive.
 
@@ -398,18 +398,6 @@ prove independence. Keep later projections and projections of unknown
 age in the audit store, outside active answers. This can defer legitimate
 newly discovered siblings until explicit remapping. The original eligible
 siblings and independent episodes remain available.
-
-### Publication while a dependency is withdrawn
-
-A derived job and its upstream job have different record IDs. A visibility
-check in a snapshot alone allows both transactions to commit. Use
-[SELECT FOR UPDATE](https://surrealdb.com/docs/reference/query-language/statements/select#the-for-update-clause)
-on the source episode and, for derived sources, on the concrete namespace
-revision clock during the conditional publication. Withdrawal already
-advances that clock. A concurrent revision can cause a retry even for an
-unrelated change in the same namespace. Keep extraction outside the
-transaction and keep the bounded upstream check inside it. The embedded
-race fixture commits withdrawal after the worker update but before its commit.
 
 ## Assertion-specific validity
 

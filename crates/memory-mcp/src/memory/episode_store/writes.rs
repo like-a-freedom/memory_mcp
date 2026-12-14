@@ -129,7 +129,7 @@ impl EpisodeStoreClient {
     }
 
     /// Imports and watched files already have a stable episode identity.
-    /// Publish an opaque source in the same revision without queuing a second job.
+    /// Publish an opaque source in the same revision.
     pub(crate) async fn create_imported_source(
         &self,
         record_id: &str,

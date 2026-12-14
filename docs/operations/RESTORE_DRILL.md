@@ -520,3 +520,24 @@ After verification, exercise representative source lookups, history, tag
 restrictions and withdrawn IDs before opening traffic. Run any required
 provider-specific reembedding separately under its own recovery procedure.
 Neither re-extraction nor regenerated vectors are evidence of original facts.
+
+### Observation metadata cutover
+
+For [ADR-0091](../adr/0091-observation-mentions.md), use a disposable
+embedded store and two CLI binaries with the same namespace and database.
+Keep the cursor key and store identity intact. Stop each process before
+opening the store with the next binary.
+
+1. With the old binary, store a long Unicode observation with an idempotency
+   key. Read by ID and save the first cursor, snapshot and receipt privately.
+   Copy the closed store. Resume once to obtain a reference page.
+2. With the new binary, resume the original cursor. Compare items and source
+   offset with the reference. Reopen the original snapshot and compare text.
+   Replay the original write and compare the public ID. Store a second source.
+3. Reopen with the old binary. Confirm the second source is readable with
+   `unversioned_processing`. Separately open the closed backup with the old
+   binary and compare the first source. This only tests embedded storage.
+   Keep the tenant restore and write reconciliation checks above.
+
+This drill passed locally on 2026-12-14 with builds from `2bb8a012`
+and `e66e86e8` using SurrealKV, regex NER and embeddings disabled.

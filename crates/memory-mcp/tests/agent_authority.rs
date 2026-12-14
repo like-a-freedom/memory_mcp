@@ -730,3 +730,44 @@ async fn retired_mentions_http_maintenance_keeps_source_tenant_local() {
     let other = invoke(&router, BETA, "recall", json!({"ids":[id]})).await;
     assert_eq!(other["items"], json!([{"status":"unavailable"}]));
 }
+
+#[tokio::test]
+async fn retired_mentions_http_tick_preserves_legacy_jobs_in_both_namespaces() {
+    use memory_mcp::http::tasks::scheduler::scheduler_job_with_options;
+    use memory_mcp::storage::DbClient;
+    use serde_json::json;
+    let (state, router) = tenants().await;
+    let alpha = seed_collision(&state, ALPHA, "alpha only").await;
+    let beta = seed_collision(&state, BETA, "beta only").await;
+    let engine = state.registry.tenant_engine().unwrap();
+    let a = engine.bind(&alpha).await.unwrap();
+    let b = engine.bind(&beta).await.unwrap();
+    let ns_a = &alpha.namespace_binding.namespace;
+    let ns_b = &beta.namespace_binding.namespace;
+    assert_ne!(ns_a, ns_b);
+    let seed = "FOR $state IN ['awaiting_policy','pending','leased','dead_letter','withdrawn','completed'] {
+        CREATE type::record('event_projection_job',$state) SET
+            job_id=$state, episode_id=string::concat('episode:', $state), processing_version=1,
+            status=$state, attempts=0,max_attempts=5,origin_kind='unknown',created_at='2026-01-01T00:00:00Z';
+    };
+    UPDATE event_projection_job:leased SET lease_owner='prior',lease_expires_at='2026-01-01T00:01:00Z';
+    UPDATE event_projection_job:completed SET mentions=[[0,5]],episode_id='episode:collision';
+    CREATE event_projection_job:live SET job_id='live',event_id='live',status='pending',attempts=0,
+        max_attempts=5,origin_kind='lifecycle_adapter',created_at='2026-01-01T00:00:00Z'";
+    a.query(seed, None, ns_a).await.unwrap();
+    b.query(seed, None, ns_b).await.unwrap();
+    let rows = "SELECT * FROM event_projection_job ORDER BY job_id";
+    let before_a = a.query(rows, None, ns_a).await.unwrap();
+    let before_b = b.query(rows, None, ns_b).await.unwrap();
+    assert_eq!(before_a.as_array().unwrap().len(), 7);
+    assert_eq!(before_b.as_array().unwrap().len(), 7);
+    scheduler_job_with_options(Default::default())
+        .invoke(state.registry.clone(), Default::default())
+        .await
+        .expect("maintenance");
+    assert_eq!(a.query(rows, None, ns_a).await.unwrap(), before_a);
+    assert_eq!(b.query(rows, None, ns_b).await.unwrap(), before_b);
+    let read = async |key: &str| invoke(&router, key, "recall", json!({"ids":["src_same"]})).await;
+    assert_eq!(read(ALPHA).await["items"][0]["content"], "alpha only");
+    assert_eq!(read(BETA).await["items"][0]["content"], "beta only");
+}
