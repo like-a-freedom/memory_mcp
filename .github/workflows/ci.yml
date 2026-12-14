@@ -148,9 +148,26 @@ jobs:
         # even when the long native resource matrix is unavailable.
         run: cargo test -p memory_mcp --test http_storage_memory --features streamable-http,mcp-apps,eval-support,test-fixtures --locked -- --test-threads=1
 
-  # v3: the v2 evaluator, deterministic decisions and perf-smoke share
-  # eval-harness. Restore this job and its required status after redesign
-  # (ADR-0090). Product tests with the eval-support feature stay enabled.
+  agent-evaluation:
+    name: Agent memory smoke (stdio)
+    needs: release-ref
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          target: x86_64-unknown-linux-gnu
+          cache-key: agent-evaluation
+      - name: Check isolated evaluator
+        run: |
+          rustfmt --edition 2024 --check crates/eval-harness/src/agent_main.rs crates/eval-harness/tests/agent_eval_*.rs
+          cargo clippy -p eval-harness --no-default-features --all-targets --locked -- -D warnings
+      - name: Build ordinary server and run offline synthetic checks
+        run: |
+          cargo build -p memory_mcp --bin memory_mcp --locked
+          export MEMORY_MCP_BINARY="$PWD/target/$CARGO_BUILD_TARGET/debug/memory_mcp"
+          cargo test -p eval-harness --no-default-features --locked
 
   surrealdb-remote-compat:
     needs: release-ref

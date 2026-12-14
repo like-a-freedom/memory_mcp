@@ -37,6 +37,7 @@ pub struct SuiteDecl {
     pub diagnostics: Option<bool>,
 }
 
+#[cfg(any(feature = "legacy", test))]
 impl SuiteDecl {
     /// Returns the selected claim rollout stage, using the product's default
     /// when a memory-decision suite does not declare an override.

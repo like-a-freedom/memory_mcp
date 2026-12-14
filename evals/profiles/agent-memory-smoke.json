@@ -1,0 +1,7 @@
+{
+  "schema_version": "memory-mcp-eval-profile/v2",
+  "profile": "agent-memory",
+  "time_budget_seconds": 120,
+  "suites": [{"id":"agent-memory-smoke","config":{"trials":2}}],
+  "gates": [{"suite_id":"agent-memory-smoke","metric":"success_rate","hard_floor":1.0}]
+}

@@ -1,0 +1,27 @@
+{
+  "repository": "https://github.com/mem0ai/dolphinbench",
+  "commit": "81cb6f8405b40a9e76089cef650806a80af06ea2",
+  "format": "single_message_release",
+  "manifest_sha256": "40107f293243a6cb3941c16e75ce2e3495ed31c68a1015b8537efeb8dfec2ae9",
+  "manifest_file_count": 637,
+  "personas": {
+    "morgan": {
+      "messages": 3400,
+      "tests": 200,
+      "user_tokens": 500100,
+      "history_sha256": "4ece5cdf45d89e0d12ac9c76871f6362e32cc185eca68e2c1016244006873356"
+    },
+    "alex": {
+      "messages": 5011,
+      "tests": 200,
+      "user_tokens": 500109,
+      "history_sha256": "e3426b5094e9f2f1adc2c60883ec0eca33c7120a4fa7b8d8f11cad90ce862c18"
+    },
+    "riley": {
+      "messages": 5128,
+      "tests": 200,
+      "user_tokens": 500056,
+      "history_sha256": "3d7928715e1229fee16b653ec114c2eb0903831ecdc90513614ced91cf21a9b6"
+    }
+  }
+}

@@ -11,15 +11,21 @@ name = "eval_harness"
 path = "src/lib.rs"
 
 [[bin]]
+name = "memory-agent-eval"
+path = "src/agent_main.rs"
+
+[[bin]]
+required-features = ["legacy"]
 name = "memory-eval"
 path = "src/main.rs"
 
 [[bin]]
+required-features = ["legacy"]
 name = "memory-perf"
 path = "src/perf_main.rs"
 
 [dependencies]
-memory_mcp = { path = "../memory-mcp", features = ["eval-support"] }
+memory_mcp = { optional = true, path = "../memory-mcp", features = ["eval-support"] }
 async-trait.workspace = true
 chrono.workspace = true
 clap.workspace = true
@@ -31,14 +37,14 @@ clap.workspace = true
 # Weekly Extended evaluations compile, lint and run the benches with the
 # feature enabled (see .github/workflows/evaluations.yml).
 criterion = { workspace = true, optional = true }
-csv.workspace = true
+csv = { workspace = true, optional = true }
 hex.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, optional = true }
 serde.workspace = true
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process", "io-util"] }
 
 [dev-dependencies]
 tempfile.workspace = true
@@ -50,6 +56,8 @@ tempfile.workspace = true
 libc = "0.2"
 
 [features]
+default = ["legacy"]
+legacy = ["dep:memory_mcp", "dep:csv", "dep:reqwest"]
 # Compile the Criterion benchmark targets of this package.
 bench = ["dep:criterion"]
 
@@ -59,19 +67,217 @@ workspace = true
 [[bench]]
 name = "pipeline"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "legacy"]
 
 [[bench]]
 name = "ner_cpu"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "legacy"]
 
 [[bench]]
 name = "ner_metal"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "legacy"]
 
 [[bench]]
 name = "contention"
 harness = false
-required-features = ["bench"]
+required-features = ["bench", "legacy"]
+
+# Keep historical integration targets discoverable under the default build only.
+
+[[test]]
+name = "agent_managed_trial"
+required-features = ["legacy"]
+
+[[test]]
+name = "agent_workflow_qualification_cli"
+required-features = ["legacy"]
+
+[[test]]
+name = "anno_declared_identity_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "anno_observation_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "anno_quantity_identity_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "anno_source_role_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "artifact_publication"
+required-features = ["legacy"]
+
+[[test]]
+name = "bounded_recall"
+required-features = ["legacy"]
+
+[[test]]
+name = "chat_completions_cli"
+required-features = ["legacy"]
+
+[[test]]
+name = "chat_completions_runner"
+required-features = ["legacy"]
+
+[[test]]
+name = "codex_agent_runner"
+required-features = ["legacy"]
+
+[[test]]
+name = "contextual_ner_observation"
+required-features = ["legacy"]
+
+[[test]]
+name = "corpus_preparation"
+required-features = ["legacy"]
+
+[[test]]
+name = "current_memory_regression"
+required-features = ["legacy"]
+
+[[test]]
+name = "decision_replay_cli"
+required-features = ["legacy"]
+
+[[test]]
+name = "deterministic_acceptance_cli"
+required-features = ["legacy"]
+
+[[test]]
+name = "deterministic_quality_gate"
+required-features = ["legacy"]
+
+[[test]]
+name = "entity_lfm2_observation"
+required-features = ["legacy"]
+
+[[test]]
+name = "entity_provider_observation"
+required-features = ["legacy"]
+
+[[test]]
+name = "entity_stage_observation"
+required-features = ["legacy"]
+
+[[test]]
+name = "eval_claim_reconciliation"
+required-features = ["legacy"]
+
+[[test]]
+name = "eval_extraction"
+required-features = ["legacy"]
+
+[[test]]
+name = "eval_retrieval"
+required-features = ["legacy"]
+
+[[test]]
+name = "extract_fact_evidence_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "extraction_suite_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "independent_probe"
+required-features = ["legacy"]
+
+[[test]]
+name = "memory_decisions_stdio"
+required-features = ["legacy"]
+
+[[test]]
+name = "memory_identity_outcome_observation"
+required-features = ["legacy"]
+
+[[test]]
+name = "memory_source_recall"
+required-features = ["legacy"]
+
+[[test]]
+name = "model_preparation"
+required-features = ["legacy"]
+
+[[test]]
+name = "native_preparation"
+required-features = ["legacy"]
+
+[[test]]
+name = "ner_corrupt_model"
+required-features = ["legacy"]
+
+[[test]]
+name = "ner_fixture_gating"
+required-features = ["legacy"]
+
+[[test]]
+name = "ner_quality_corpus"
+required-features = ["legacy"]
+
+[[test]]
+name = "ner_quality_real_models"
+required-features = ["legacy"]
+
+[[test]]
+name = "paired_comparison_cli"
+required-features = ["legacy"]
+
+[[test]]
+name = "paired_prompt_contract"
+required-features = ["legacy"]
+
+[[test]]
+name = "perf_cli"
+required-features = ["legacy"]
+
+[[test]]
+name = "perf_runner"
+required-features = ["legacy"]
+
+[[test]]
+name = "perf_scenarios"
+required-features = ["legacy"]
+
+[[test]]
+name = "public_synthetic_trace"
+required-features = ["legacy"]
+
+[[test]]
+name = "recall_session_reuse"
+required-features = ["legacy"]
+
+[[test]]
+name = "reranker_calibration"
+required-features = ["legacy"]
+
+[[test]]
+name = "response_size_public_tool"
+required-features = ["legacy"]
+
+[[test]]
+name = "source_authority_codex_runner"
+required-features = ["legacy"]
+
+[[test]]
+name = "storage_release_gates"
+required-features = ["legacy"]
+
+[[test]]
+name = "suite_deadline"
+required-features = ["legacy"]
+
+[[test]]
+name = "surreal_query_efficiency"
+required-features = ["legacy"]
+
+[[test]]
+name = "verified_decision_replay"
+required-features = ["legacy"]

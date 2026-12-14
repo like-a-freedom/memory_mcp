@@ -14,6 +14,86 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
 const SOURCE_LINKS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
     WHERE source_id = $parent.public_id ORDER BY target_source_id)";
 
+/// The class tokenizer indexes an ASCII hyphen as a required punctuation
+/// term. Split word compounds for FTS only, after literal identity resolution.
+/// Preserve signs, numeric ranges and punctuation outside word boundaries.
+fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
+    let mut normalized = std::borrow::Cow::Borrowed(query);
+    for (offset, _) in query.match_indices('-') {
+        if query[..offset].ends_with(char::is_alphabetic)
+            && query[offset + 1..].starts_with(char::is_alphabetic)
+        {
+            normalized.to_mut().replace_range(offset..=offset, " ");
+        }
+    }
+    normalized
+}
+
+struct DescriptiveQuery {
+    topic: String,
+    alias: Option<String>,
+    terms: String,
+}
+
+/// Keep the resolved leading name (including a multi-word alias) intact.
+/// For unbound searches the first word is the required topic. Never relax
+/// reference-like inputs, explicit numbers, quoted text or negation.
+fn descriptive_query(
+    query: &str,
+    binding: Option<&IdentityEvidence>,
+    literal: Option<&str>,
+) -> Option<DescriptiveQuery> {
+    use crate::knowledge::entity_resolution::normalize_entity_name;
+    use crate::shared::search::{search_surface_terms, unique_query_terms};
+
+    let query = query.trim();
+    let topic = match binding {
+        Some(identity) => normalize_entity_name(&identity.name),
+        None => query.split_whitespace().next()?.to_owned(),
+    };
+    let suffix = query.strip_prefix(&topic)?;
+    let alias = match literal {
+        Some(text) => Some(text.strip_suffix(suffix)?.trim()),
+        None => None,
+    };
+    let mut required = search_surface_terms(&topic);
+    if required.is_empty() || alias == Some("") {
+        return None;
+    }
+    if let Some(name) = alias {
+        required.extend(search_surface_terms(name));
+    }
+    let text = observation_fts_query(suffix.trim_end_matches(['?', '!', '.'])).to_lowercase();
+    if !text.chars().all(|c| c.is_alphabetic() || c.is_whitespace())
+        || text.split_whitespace().any(|word| {
+            matches!(
+                word,
+                "no" | "not"
+                    | "never"
+                    | "without"
+                    | "except"
+                    | "не"
+                    | "нет"
+                    | "без"
+                    | "кроме"
+                    | "никогда"
+            )
+        })
+    {
+        return None;
+    }
+    let mut terms = unique_query_terms(&search_surface_terms(&text));
+    terms.retain(|term| !required.contains(term));
+    if terms.len() < 3 {
+        return None;
+    }
+    Some(DescriptiveQuery {
+        topic: observation_fts_query(&topic).into_owned(),
+        alias: alias.map(|s| observation_fts_query(s).into_owned()),
+        terms: terms.join(" "),
+    })
+}
+
 fn observation_candidate(
     row: &Value,
     public_id: &str,
@@ -431,7 +511,8 @@ impl EpisodeStoreClient {
             ("content @1@ $query", "search::score(1)")
         };
         let mut vars = json!({
-            "query": query, "literal":literal, "allowed_tags": allowed_tags,
+            "query": observation_fts_query(query), "literal": literal.map(observation_fts_query),
+            "allowed_tags": allowed_tags,
             "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref()), "limit": limit
         });
         let filter = temporal_filter(snapshot, &mut vars);
@@ -445,7 +526,8 @@ impl EpisodeStoreClient {
         let basis = BASIS_VISIBLE.as_str();
         // Rank small references first. Only the bounded page needs full
         // episode content and creation timestamps. A dependency is not a vote.
-        let sql = format!(
+        let select = |score: &str, threshold: &str| {
+            format!(
             "SELECT VALUE (SELECT *, $parent.source_info AS source_info,
                 record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
              FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
@@ -455,10 +537,35 @@ impl EpisodeStoreClient {
                 FROM episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
                 AND ($unbound OR (name_origin ?? NULL) = $origin)
                 AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             ) WHERE source_info IS NOT NONE
+             ) WHERE source_info IS NOT NONE {threshold}
              ORDER BY derived ASC, score DESC, episode_id ASC LIMIT $limit)"
-        );
-        let rows = self.db.query(&sql, Some(vars)).await?;
+        )
+        };
+        let mut rows = self
+            .db
+            .query(&select(score, ""), Some(vars.clone()))
+            .await?;
+        // Never mix weaker hits into a nonempty exact result. Score the
+        // indexed topic's visible records by distinct term coverage before
+        // LIMIT. Unlike BM25 this does not depend on later corpus changes.
+        if rows.as_array().is_some_and(Vec::is_empty)
+            && let Some(description) = descriptive_query(query, binding, literal)
+        {
+            vars["query"] = json!(description.topic);
+            vars["literal"] = json!(description.alias);
+            vars["terms"] = json!(description.terms);
+            // Count distinct analyzer stems, so repetitions cannot improve
+            // coverage. Require at least half the descriptors and at least two.
+            let coverage = "array::len(array::intersect(
+                array::distinct(search::analyze('memory_fts', content)),
+                array::distinct(search::analyze('memory_fts', $terms))))";
+            let threshold = "AND score >= 2 AND score * 2 >=
+                array::len(array::distinct(search::analyze('memory_fts', $terms)))";
+            rows = self
+                .db
+                .query(&select(coverage, threshold), Some(vars))
+                .await?;
+        }
         let rows = rows
             .as_array()
             .ok_or_else(|| MemoryError::Storage("source search returned invalid rows".into()))?;

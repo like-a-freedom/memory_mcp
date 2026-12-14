@@ -1,0 +1,7 @@
+{
+  "schema_version": "memory-mcp-eval-profile/v2",
+  "profile": "agent-memory",
+  "time_budget_seconds": 60,
+  "suites": [{"id":"mcp-lifecycle-smoke","config":{}}],
+  "gates": []
+}

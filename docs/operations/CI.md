@@ -2,10 +2,12 @@
 
 ## v3 evaluation scope
 
-The v2 `eval-harness` package, model comparisons, deterministic decision
+The [isolated evaluator](../evals/ADDING_A_SUITE.md) builds with `--no-default-features`. Its dedicated job checks synthetic stdio behavior against an ordinary server binary and fast Rust import fixtures for routing, valid scores and rejected measurements. The [full DolphinBench round trip](../evals/DOLPHINBENCH_IMPORT.md) runs separately with the pinned Python environment and upstream checkout. It provides no evidence of model quality or comparative performance.
+
+The legacy portion of `eval-harness`, model comparisons, deterministic decision
 job and its performance smoke are suspended pending a separate redesign.
 Product tests using `eval-support` remain enabled. A green build establishes
-no comparative memory score. Restore workspace inclusion, the evaluation job
+no comparative memory score. Restore workspace inclusion, the legacy evaluation job
 and its required status together after the evaluator migration. See [ADR-0090](../adr/0090-v3-release-boundary.md).
 
 ## Everyday flow
