@@ -159,8 +159,7 @@ its expected error code and structured `http.serve_failed` event with
 `error=[redacted]`. Error prose and variable names are private under the logging
 contract; HTTP configuration tests separately verify invalid bind handling.
 This is a loader check, not a live HTTP deployment test. HTTP integration tests
-run separately on Linux. Native unit and watcher
-process tests run on Linux and macOS during ordinary CI. Windows x64 and ARM64
+run separately on Linux. Native unit tests run on Linux and macOS during ordinary CI. Windows x64 and ARM64
 run the same packaged executable smoke checks after building, which exercises
 the actual shipped binaries and bundled runtime libraries without the
 unreliable hosted Windows Rust test harness. Release platform jobs use those
@@ -208,12 +207,31 @@ and `make bench-check`. NER model quality checks
 still require provisioned fixtures; missing fixtures are reported explicitly.
 Historical reports do not qualify the v3 interface.
 
+## Filesystem and extended stdio tests
+
+Run [the manual workflow](../../.github/workflows/local-process.yml) from Actions
+or with `gh workflow run local-process.yml --ref master` after changes to inbox
+ingestion, watcher metrics, stdio negotiation or subscriptions. It has no
+automatic trigger and is independent of release publication. It runs the
+watcher and full stdio integration suites with default and optional features,
+tests rejection of a configured inbox without default features, and exercises
+a freshly built release CLI with an inbox.
+
+[The test selector](../../.github/scripts/product-tests.sh) includes new Cargo
+integration targets by default. Ordinary CI and release validation keep unit
+tests, Clippy, HTTP, recovery, CLI and packaged binary checks. The optional
+profile also exercises stdio skill manifests, read-only grants, operator
+separation and literal path/URL handling. Run embedded process tests serially
+to avoid competing database startups exhausting their deadlines.
+The shipped CLI still includes `fs-watch`.
+
 ## Local checks
 
 ```sh
 cargo fmt -p memory_mcp -p ui -p xtask --check
 cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
-cargo test --workspace --exclude eval-harness --lib --bins --tests --locked
+.github/scripts/product-tests.sh default
+.github/scripts/product-tests.sh optional
 cargo test -p xtask --locked
 actionlint -ignore '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'
 ```

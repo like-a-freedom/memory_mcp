@@ -126,22 +126,9 @@ jobs:
           python3 -m pip install --quiet pyyaml
           cargo run --locked -p xtask -- check-observability
       - name: Default workspace tests
-        run: cargo test --workspace --exclude eval-harness --lib --bins --tests --locked
-      - name: Filesystem-disabled process tests
-        # `tests/fs_watch_process_disabled.rs` is gated by
-        # `cfg(not(feature = "fs-watch"))`, so no other row in this workflow
-        # executes it: both quality rows enable fs-watch, and the no-default
-        # rows below only compile. This row is the only place the
-        # reject-a-configured-inbox behavior is actually observed.
-        run: cargo test -p memory_mcp --no-default-features --test fs_watch_process_disabled --locked
-      - name: Optional feature tests
-        # The embedded SurrealDB HTTP integration targets (crash recovery,
-        # durable tasks, isolation, subscriptions) document `--test-threads=1`:
-        # they each drive a full provisioning/migration path, and concurrent
-        # in-process engines starve each other until the convergence and
-        # subprocess-startup deadlines expire. Run the row serially so the
-        # documented contract holds in CI as well.
-        run: cargo test -p memory_mcp --lib --bins --tests --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- --test-threads=1
+        run: .github/scripts/product-tests.sh default
+      - name: Optional feature tests and stdio smoke
+        run: .github/scripts/product-tests.sh optional
       - name: Embedding mode and dimension transition tests
         # The retrieval/mode contract target is gated by eval-support and is
         # excluded from the ordinary optional-feature invocation above.
@@ -269,15 +256,9 @@ jobs:
         # builds them, so without this row a change to either would not be
         # noticed until somebody opted in locally.
         run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,accelerate,mimalloc --locked -- -D warnings
-      - name: macOS unit and filesystem tests
-        # Linux already runs both targets in the default workspace job.
-        # Hosted Windows runners consistently terminate the Rust test harness
-        # with exit 101 after a long native dependency setup. Windows still
-        # gets an end-to-end check below: build the real binaries, bundle
-        # their DLLs, and run the packaged smoke test on both targets.
+      - name: macOS unit tests
         if: ${{ !inputs.release && runner.os == 'macOS' }}
-        run: |
-          cargo test -p memory_mcp --lib --test fs_watch_process_enabled --features fs-watch --locked
+        run: cargo test -p memory_mcp --lib --locked
       - name: Build CLI and HTTP server
         # No `MEMORY_MCP_UI_DIST` here: this matrix entry builds no console
         # bundle, so the `ui` feature compiles an empty catalog and these

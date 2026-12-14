@@ -1,0 +1,32 @@
+name: Filesystem and extended stdio tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+
+jobs:
+  local-process:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          target: x86_64-unknown-linux-gnu
+          cache-key: local-process
+          cache-shared-key: dev
+          cache-save: "false"
+      - name: Watcher and full stdio suites
+        run: .github/scripts/product-tests.sh manual
+      - name: Verify the release CLI with a configured inbox
+        run: |
+          cargo build --release --locked -p memory_mcp --bin memory_mcp --features fs-watch,mcp-apps,streamable-http
+          MEMORY_RELEASE_BINARY="$PWD/target/$CARGO_BUILD_TARGET/release/memory_mcp" \
+            cargo test -p memory_mcp --locked --test release_binary_fs_watch
