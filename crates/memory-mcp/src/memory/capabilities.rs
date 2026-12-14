@@ -11,6 +11,7 @@ pub mod explain;
 pub mod extract;
 pub mod ingest;
 pub mod invalidate;
+pub(super) mod recall;
 pub mod remember;
 pub mod resolve;
 pub mod retract;
