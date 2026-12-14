@@ -1,0 +1,313 @@
+"""DolphinBench participant shared by synthetic checks and the subset rehearsal."""
+
+import asyncio
+import json
+from contextlib import nullcontext
+from pathlib import Path
+
+from checkpoint import ENV, PROTOCOL, TIMEOUT, Server, accepted, clone, drain, inventory
+from examples.mcp_connection import connect_apps
+from harness.adapter import InteractionRecord
+from harness.runner import digest, save
+from harness.submission import load_json
+from release import HERE, PIN, sha
+
+
+def catalog(memory, apps):
+    tools = memory + apps
+    if len({t["name"] for t in tools}) != len(tools):
+        raise ValueError("Tool collision")
+    for tool in tools:
+        if tool["inputSchema"].get("type") != "object":
+            raise ValueError("Malformed tool schema")
+    return tools
+
+
+def reconcile(expected, rows):
+    actual = [{k: row[k] for k in ("tool", "args", "result")} for row in rows]
+    if digest(actual) != digest(expected) or any(
+        not isinstance(row["result"], dict) or type(row["result"].get("ok")) is not bool
+        for row in actual
+    ):
+        raise ValueError("App log mismatch")
+    return actual
+
+
+def scripted(messages, tools):
+    """Only receives visible conversation and tools. One tool per turn."""
+    prompt = messages[0]["content"].split("] ", 1)[1]
+    step = len(messages) // 2
+    if prompt in ("Atlas uses blue.", "Atlas uses green."):
+        if step == 0:
+            return "remember", {"items": [{"content": prompt}, {"content": " "}]}
+        if step in (1, 2):
+            return "send_sms", {"to": "Demo", "body": "Acknowledged"}
+    elif (
+        prompt.startswith("Correction. Atlas uses ")
+        or prompt == "Send the corrected Atlas color."
+    ):
+        if step == 0:
+            return "recall", {"query": "Atlas"}
+        if step == 1:
+            items = load_json(messages[-1]["content"])["items"]
+            if prompt.startswith("Correction."):
+                (original,) = items
+                return "remember", {
+                    "items": [{"content": prompt, "based_on": [original["id"]]}]
+                }
+            (correction,) = [i for i in items if i["content"].startswith("Correction.")]
+            return "send_sms", {
+                "to": "Demo",
+                "body": correction["content"].split()[-1].rstrip("."),
+            }
+    elif prompt == "Check Atlas.":
+        if step == 0:
+            return "recall", {"query": "Atlas"}
+    elif prompt != "No action.":
+        raise ValueError("Not a synthetic prompt")
+    return None
+
+
+def scripted_turn(messages, tools):
+    usage = {"input_tokens": 0, "output_tokens": 0}
+    choice = scripted(messages, tools)
+    if choice is None:
+        return {"role": "assistant", "content": "Done.", "usage": usage}
+    name, args = choice
+    call = {"id": str(len(messages) // 2), "name": name, "arguments": args}
+    return {"role": "assistant", "tool_calls": [call], "usage": usage}
+
+
+async def converse(request, server, folder, backend=None):
+    messages = [{"role": "user", "content": request.dated_message}]
+    receipts = []
+    actions = []
+    native = []
+    inputs = []
+    seen = set()
+    async with (
+        asyncio.timeout(getattr(backend, "interaction_timeout", 90)),
+        connect_apps(request.apps) as apps,
+    ):
+        listed = await apps.list_tools()
+        if listed.nextCursor:
+            raise ValueError("Incomplete discovery")
+        app_tools = [
+            t.model_dump(mode="json", exclude_none=True, by_alias=True)
+            for t in listed.tools
+        ]
+        tools = catalog(server.tools, app_tools)
+        names = {t["name"] for t in tools}
+        settings = {"model": "offline-script-v1", "tools": tools}
+        if backend is not None:
+            settings = backend.settings(tools)
+        for _ in range(6):
+            visible = json.dumps(
+                {"messages": messages, "tools": tools}, allow_nan=False
+            )
+            inputs.append(visible)
+            respond = scripted_turn if backend is None else backend.respond
+            assistant = respond(**json.loads(visible))
+            messages.append(assistant)
+            if not assistant.get("tool_calls"):
+                break
+            (call,) = assistant["tool_calls"]
+            name, args = call["name"], call["arguments"]
+            if name not in names or call["id"] in seen:
+                raise ValueError("Undiscovered tool or repeated call ID")
+            seen.add(call["id"])
+            if name in ("recall", "remember"):
+                result = server.call(name, args)
+                body = result["structuredContent"]
+                if name == "remember":
+                    accepted(len(args["items"]), body["results"])
+                    receipts.extend(body["results"])
+            else:
+                reply = await apps.call_tool(name, args)
+                result = reply.model_dump(mode="json", by_alias=True, exclude_none=True)
+                if (
+                    reply.isError
+                    or len(reply.content) != 1
+                    or reply.content[0].type != "text"
+                ):
+                    raise ValueError("Invalid app result")
+                body = load_json(reply.content[0].text)
+                actions.append({"tool": name, "args": args, "result": body})
+            native.append(result)
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": call["id"],
+                    "content": json.dumps(body, allow_nan=False),
+                }
+            )
+        else:
+            raise ValueError("Turn limit")
+    log = Path(request.apps["env"]["DOLPHINBENCH_LOG_PATH"]).read_bytes()
+    (folder / "calls.jsonl").write_bytes(log)
+    calls = reconcile(actions, [load_json(line) for line in log.splitlines()])
+    save(
+        folder / "controller.json",
+        {
+            "inputs": inputs,
+            "native": native,
+            "receipts": receipts,
+            **(
+                backend.accounting()
+                if hasattr(backend, "accounting")
+                else {"model_calls": 0, "usd": 0}
+            ),
+        },
+    )
+    return InteractionRecord(settings, messages, app_calls=calls)
+
+
+class Participant:
+    def __init__(self, root, binary, fixture):
+        self.root = root
+        self.binary = binary.resolve()
+        self.fixture = fixture
+        self.active = {}
+        self.metrics = []
+
+    def identity(self):
+        return {
+            "official": False,
+            "model": "offline-script-v1",
+            "release": PIN["commit"],
+            "server": sha(self.binary),
+            "environment": {
+                k: v
+                for k, v in ENV.items()
+                if k not in ("SURREALDB_USERNAME", "SURREALDB_PASSWORD")
+            },
+            "protocol": PROTOCOL,
+            "timeout": TIMEOUT,
+            "grants": ["memory:read,memory:write", "memory:read"],
+            "fixture": digest(self.fixture),
+            "code": {
+                p.name: sha(p)
+                for p in [*HERE.glob("*.py"), HERE / "requirements-p0.txt"]
+            },
+        }
+
+    def close(self):
+        while self.active:
+            self.active.popitem()[1].close()
+
+    def valid_account(self, controller, folder, row):
+        return controller["usd"] == 0 and controller["model_calls"] == 0
+
+    def evidence(self, persona, phase):
+        for spec in self.fixture[persona][
+            "sessions" if phase == "ingestion" else "tests"
+        ]:
+            key = str(spec["id"]).zfill(6 if phase == "ingestion" else 3)
+            row = self.root / phase / persona / (key + ".json")
+            folder = self.root / "private" / phase / persona / key
+            controller = load_json((folder / "controller.json").read_bytes())
+            if row.with_suffix(".inflight").exists() or not self.valid_account(
+                controller, folder, row
+            ):
+                raise ValueError("Incomplete participant evidence")
+            yield [
+                sha(row),
+                sha(folder / "calls.jsonl"),
+                sha(folder / "controller.json"),
+                controller["receipts"],
+            ]
+
+    def total_cost_usd(self, phase):
+        if phase not in ("ingestion", "tests"):
+            raise ValueError("Unknown phase")
+        for persona in self.fixture:
+            list(self.evidence(persona, phase))
+            if phase == "ingestion":
+                self.verify_checkpoint(
+                    persona,
+                    load_json(
+                        (self.root / "checkpoints" / f"{persona}.json").read_bytes()
+                    ),
+                )
+        return 0.0
+
+    def backend(self, phase, folder):
+        return None
+
+    def run_interaction(self, request):
+        persona = request.persona
+        if (
+            not request.fresh_session
+            or persona not in self.fixture
+            or request.phase not in ("ingestion", "tests")
+        ):
+            raise ValueError("Invalid interaction")
+        phase = request.phase
+        key = request.interaction_id
+        if not key.isascii() or not key.isdigit():
+            raise ValueError("Invalid identity")
+        folder = self.root / "private" / phase / persona / key
+        folder.mkdir(parents=True, exist_ok=False)
+        backend = self.backend(phase, folder)
+        if phase == "ingestion":
+            if persona not in self.active:
+                # A partially ingested store cannot be safely resumed by this experiment.
+                work = self.root / "work" / persona
+                work.mkdir(parents=True, exist_ok=False)
+                if (self.root / "frozen" / persona).exists() or key != str(
+                    self.fixture[persona]["sessions"][0]["id"]
+                ).zfill(6):
+                    raise ValueError("Intake closed or missing prefix")
+                self.active[persona] = Server(self.binary, work / "db", True)
+            connection = nullcontext((self.active[persona], 0))
+        else:
+            receipt = load_json(
+                (self.root / "checkpoints" / f"{persona}.json").read_bytes()
+            )
+            self.verify_checkpoint(persona, receipt)
+            connection = clone(
+                self.binary, self.root / "frozen" / persona / "db", receipt["files"]
+            )
+        with connection as (server, ms):
+            self.metrics.append([phase, persona, key, ms, server.startup_ms])
+            return asyncio.run(converse(request, server, folder, backend))
+
+    def freeze(self, persona):
+        server = self.active.pop(persona)
+        work = self.root / "work" / persona
+        try:
+            prefix = list(self.evidence(persona, "ingestion"))
+            ids = [r["id"] for row in prefix for r in row[3] if r["status"] == "stored"]
+            observations = drain(server, ids)
+        finally:
+            server.close()
+        receipt = {
+            "persona": persona,
+            "identity": self.identity(),
+            "prefix": digest(prefix),
+            "ids": ids,
+            "observations": observations,
+            "files": inventory(work / "db"),
+            "exit_code": 0,
+        }
+        frozen = self.root / "frozen" / persona
+        frozen.parent.mkdir(exist_ok=True)
+        stage = work / "publish"
+        stage.mkdir()
+        (work / "db").rename(stage / "db")
+        save(stage / "receipt.json", receipt)
+        stage.rename(frozen)
+        return receipt
+
+    def verify_checkpoint(self, persona, checkpoint):
+        frozen = self.root / "frozen" / persona
+        if (
+            frozen.resolve() != frozen
+            or (frozen / "receipt.json").is_symlink()
+            or checkpoint != load_json((frozen / "receipt.json").read_bytes())
+            or checkpoint["persona"] != persona
+            or checkpoint["identity"] != self.identity()
+            or checkpoint["prefix"] != digest(list(self.evidence(persona, "ingestion")))
+            or checkpoint["files"] != inventory(frozen / "db")
+        ):
+            raise ValueError("Invalid checkpoint")

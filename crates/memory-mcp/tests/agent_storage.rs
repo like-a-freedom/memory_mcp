@@ -1163,3 +1163,169 @@ async fn embedded_assertion_catalog_drift_blocks_admission() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn source_search_matches_hyphenated_words_against_separate_terms() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
+    use memory_mcp::service::MemoryService;
+    let db = database().await;
+    let writer = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
+        .expect("memory service");
+    let receipt = store_observation(&writer, "Summer walking instructions for hot days")
+        .await
+        .expect("admit observation");
+    let reader = EpisodeStoreClient::new(db, "tenant");
+    let found = search_observations(
+        &reader,
+        &PolicyTagVisibility::new(vec![]),
+        "Summer hot-day walking instructions",
+        10,
+    )
+    .await
+    .expect("search sources")
+    .items;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].source_id, receipt.source_id);
+}
+
+async fn search_notes(notes: &[&str], query: &str, limit: usize) -> Vec<String> {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
+    use memory_mcp::models::TemporalContextQuery;
+    let store = EpisodeStoreClient::new(database().await, "tenant");
+    for (index, content) in notes.iter().enumerate() {
+        let id = format!("episode:note{index}");
+        store
+            .create_agent_observation(
+                &id,
+                &format!("src_note{index}"),
+                json!({
+                    "episode_id": id, "source_type":"observation","source_id":id,
+                    "content":content,"t_ingested":"2026-01-01T00:00:00Z","policy_tags":[]
+                }),
+            )
+            .await
+            .expect("store source");
+    }
+    let snapshot = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot");
+    search_observations(&snapshot, &PolicyTagVisibility::new(vec![]), query, limit)
+        .await
+        .expect("search")
+        .items
+        .into_iter()
+        .map(|item| item.content)
+        .collect()
+}
+
+const WALK_RULE: &str = "Hazel should walk on hot days before sunrise";
+const WALK_QUERY: &str = "Hazel current hot-day walking instructions tomorrow";
+
+#[tokio::test]
+async fn descriptive_search_recovers_a_rule_without_query_boilerplate() {
+    let hits = search_notes(
+        &[
+            WALK_RULE,
+            "Hazel current walking schedule",
+            "Oscar current hot day walking instructions tomorrow",
+        ],
+        WALK_QUERY,
+        10,
+    )
+    .await;
+    assert_eq!(hits, [WALK_RULE]);
+}
+
+#[tokio::test]
+async fn strict_source_hits_exclude_partial_hits() {
+    let hits = search_notes(
+        &[
+            "Atlas deployment checklist guidance",
+            "Atlas deployment checklist",
+        ],
+        "Atlas deployment checklist guidance",
+        10,
+    )
+    .await;
+    assert_eq!(hits, ["Atlas deployment checklist guidance"]);
+}
+
+#[tokio::test]
+async fn partial_search_orders_by_term_coverage_before_limiting() {
+    let hits = search_notes(
+        &[
+            "Atlas deployment checklist rollback recovery",
+            "Atlas deployment checklist rollback",
+        ],
+        "Atlas deployment checklist rollback recovery notes",
+        1,
+    )
+    .await;
+    assert_eq!(hits, ["Atlas deployment checklist rollback recovery"]);
+}
+
+#[tokio::test]
+async fn partial_search_preserves_explicit_numbers() {
+    let hits = search_notes(
+        &["Atlas deployment checklist for 2024"],
+        "Atlas deployment checklist for 2025",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn partial_search_never_relaxes_negation() {
+    let hits = search_notes(
+        &["Atlas deployment allowed today"],
+        "Atlas deployment not allowed today",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn descriptive_search_does_not_count_the_topic_twice() {
+    let hits = search_notes(&["Atlas deployment"], "Atlas Atlas deployment missing", 10).await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn descriptive_search_filters_restricted_matches_before_ranking() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
+    let store = EpisodeStoreClient::new(database().await, "tenant");
+    for (name, content, tags) in [
+        (
+            "hidden",
+            "Atlas deployment checklist rollback recovery",
+            json!(["private"]),
+        ),
+        ("visible", "Atlas deployment checklist rollback", json!([])),
+    ] {
+        let id = format!("episode:{name}");
+        store
+            .create_agent_observation(
+                &id,
+                &format!("src_{name}"),
+                json!({
+                    "episode_id":id,"source_id":id,"source_type":"observation","content":content,
+                    "t_ingested":"2026-01-01T00:00:00Z","policy_tags":tags
+                }),
+            )
+            .await
+            .expect("store source");
+    }
+    let hits = search_observations(
+        &store,
+        &PolicyTagVisibility::new(vec![]),
+        "Atlas deployment checklist rollback recovery notes",
+        1,
+    )
+    .await
+    .expect("search");
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(hits.items[0].source_id, "src_visible");
+}

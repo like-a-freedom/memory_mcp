@@ -4,6 +4,8 @@
 **Date:** 2026-11-26. **Required runtime target:** local native Apple Silicon.
 Portable deterministic tasks must not require a model host, vendor account, or platform-specific filesystem primitive.
 
+> **2026-12-14 scope update.** For new v3 suites see [Extensible agent memory evaluation](2026-12-14-extensible-agent-evaluation-design.md). The historical execution paths and results below remain specific to their original builds. [ADR-0090](../../adr/0090-v3-release-boundary.md) governs v3 qualification.
+
 ## Decision and scope
 
 Make routine memory development answer one question cheaply: did this implementation fix the named behavior without introducing regressions? Keep agent usefulness, external benchmark performance, operational latency, and deployment evidence as separate claims with the evidence each needs.

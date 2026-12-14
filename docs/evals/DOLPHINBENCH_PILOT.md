@@ -1,0 +1,50 @@
+# DolphinBench development pilots
+
+The selected agent is `gpt-6-luna` through Codex CLI with low reasoning effort. Only the explicit Codex diagnostic spends model usage. Neither path produces an official score or a cost forecast.
+
+## Offline rehearsal
+
+Use the trusted checkout, virtual environment and ordinary server from the [local setup](DOLPHINBENCH_P0.md). From the repository root, choose a new private output directory on local storage.
+
+```sh
+P="$PWD/crates/eval-harness/participants/dolphinbench"
+D="$PWD/target/dolphin-p0"
+PY="$D/venv/bin/python"
+export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
+"$PY" -I -B "$P/pilot.py" plan
+"$PY" -I -B "$P/pilot.py" rehearse --binary "$MEMORY_MCP_BINARY" --output "$D/rehearsal"
+(cd "$P" && PYTHONPATH="$D/upstream" "$PY" -B -m unittest -v test_codex test_pilot test_pilot_live)
+```
+
+[The controller](../../crates/eval-harness/participants/dolphinbench/pilot.py) clears the inherited environment before loading the upstream code, excludes the personal judge configuration and blocks Python network connections. It verifies the pinned release and dependency versions. The runner always uses offline grading. A synthetic judge prompt must replay with the fixed Azure deployment and reasoning settings before ingestion. This tests matching and configuration only. No Azure access is established.
+
+The rehearsal selects session 000001 and task 002 for each persona, preserving upstream application state and task configuration. A deterministic responder writes the dated message during ingestion and requests a recall during tests. No application effect is requested. This is a wiring check. The selected session need not contain the facts for the selected task. The synthetic judge probe is independent of task outcomes.
+
+Each conversation starts fresh. The normal server uses local storage, regex extraction and disabled embeddings. Ingestion grants read and write. The participant observes accepted IDs, closes the server and opens independent read-only copies for tests. The runner records all six interactions. The output includes private histories, tool responses and frozen stores. Keep it outside source control. On interruption retain the evidence for inspection and start a fresh run in another directory. The controller refuses reuse and never retries an uncertain call.
+
+## Read the numbers
+
+The [Chat Completions binding](../../crates/eval-harness/participants/dolphinbench/provider.py) sends serialized requests to an in-process HTTP mock. The historical accounting fixture uses `gpt-5.4-mini-2026-03-17`. The fixture uses the function-calling and pricing entries in the upstream [June 10 snapshot](https://github.com/mem0ai/dolphinbench/blob/81cb6f8405b40a9e76089cef650806a80af06ea2/pricing/latest.json). The checkout and SHA-256 pin the snapshot. No current service availability or negotiated rate is assumed.
+
+* `plan` reports the full workload in CLI turns at five turns per interaction. Prices and dollar ceilings are unknown. The offline Chat fixture separately allows six steps, 131,072 input tokens and 2,048 output tokens per request.
+* The simulated budget checks room for the entire interaction before it starts. Each call reserves the maximum input and output charge before dispatch. Invalid usage, an uncertain response or an exceeded limit stops further dispatch. The mock reports fixed counters. Fresh, cached and output token rates are 750, 75 and 4,500 nanodollars per token. Reasoning is included in output. Divide nanodollars by one billion for USD. These are scenario calculations only.
+* `rehearsal.json` separates phase wall time, runner interaction time, memory calls, simulated response counts, token buckets and modeled charges. The scaled fields multiply fixture means by 13,539 or 600. They exclude real provider latency and billing. The real forecast stays null. Actual provider spend is zero.
+* Per-interaction `simulation.json` records request digests, reservations, returned fixture messages and settled charges. The controller reconstructs requests from the private model inputs and reconciles each response and phase total before writing the final report.
+
+## Paid Codex diagnostic
+
+Run only with approval for CLI usage. Use the same environment variables as above and a fresh output directory. The CLI must be on PATH with ChatGPT file authentication in `~/.codex/auth.json`.
+
+```sh
+"$PY" -I -B "$P/codex_pilot.py" --confirm-paid-codex --binary "$MEMORY_MCP_BINARY" --output "$D/luna-pair"
+```
+
+The [controller](../../crates/eval-harness/participants/dolphinbench/codex_pilot.py) defaults to Morgan session 000001 and task 002. Add `--history` to select sessions 003288 and 003391 in chronological order before the same task. The first contains the standing instruction and the second describes a day-specific choice. This targeted sample tests recall and action execution, with no claim about general accuracy. It invokes only the pinned runner's interaction primitive, freezes ingestion and opens a read-only clone for the task. The default session lacks the relevant instructions. There is no grader, archive, submission or resume.
+
+The [adapter](../../crates/eval-harness/participants/dolphinbench/codex_backend.py) sends the dated conversation and discovered tool catalog through stdin. Each ephemeral process gets an empty workspace, a temporary Codex home linked to the login file, disabled native integrations and a strict decision schema. Only the participant dispatches actions to local MCP servers. Only a final decision can dispatch a tool. An identical commentary preview or an empty built-in resource listing is tolerated. Other native actions are rejected. The fifth turn must finish. Each prompt is limited to 240,000 UTF-8 bytes and each process to 45 seconds. The default allows ten CLI launches in total. The history diagnostic allows fifteen. Internal provider requests, retries, output tokens and dollar charges are not capped by this limit.
+
+Inspect `diagnostic.json` for CLI version, requested model, tool names, elapsed time and CLI-reported usage. Cached input is included in input and reasoning in output. Private `cli.json` ledgers record intent before dispatch and bind returned messages by digest. An incomplete entry means uncertain spend. Do not retry automatically. Keep the entire output private.
+
+## Remaining full-run prerequisites
+
+The pinned judge is Azure `gpt-5.6-sol` with medium reasoning. Its live allowance is zero. A cost pilot and full evaluation require verified access, actual rates, independent spending limits, provider-level accounting and longer checkpoint tests. A full run must start clean and supply the complete [import evidence](DOLPHINBENCH_IMPORT.md).

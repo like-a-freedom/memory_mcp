@@ -515,3 +515,18 @@ async fn alias_expansion_keeps_literal_sources_and_deduplicates_shared_matches()
     assert_eq!(ids, [literal, named, shared].into());
     assert_eq!(selection.items.len(), 3);
 }
+
+#[tokio::test]
+async fn descriptive_search_keeps_the_bound_subject_for_a_multiword_alias() {
+    let (db, _, solar) = roster().await;
+    let hits = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "Observer 47 solar power guidelines",
+        10,
+    )
+    .await
+    .expect("search");
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(hits.items[0].source_id, solar);
+}
