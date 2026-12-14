@@ -342,6 +342,10 @@ async fn example_window_refinement_and_continuation() {
 const CLAIM_TEXT: &str = "subject: Atlas; dimension: budget; value: 30";
 
 async fn with_projected_claim(quote: &str) -> (common::TestMemory, String, String) {
+    with_projected_fact(quote, quote).await
+}
+
+async fn with_projected_fact(content: &str, quote: &str) -> (common::TestMemory, String, String) {
     use memory_mcp::memory::api::remember_observation;
     use memory_mcp::storage::DbClient;
     let mut memory = common::TestMemory::new(false).await;
@@ -349,7 +353,7 @@ async fn with_projected_claim(quote: &str) -> (common::TestMemory, String, Strin
     let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
         .await
         .unwrap();
-    let source = remember_observation(&memory.service, quote, None)
+    let source = remember_observation(&memory.service, content, None)
         .await
         .unwrap()
         .source_id;
@@ -682,4 +686,71 @@ async fn nested_identity_ends_at_alias_strings_without_losing_sibling_positions(
     assert_eq!(positions[1]["status"], "stored");
     assert_eq!(positions[2]["error"]["field"], "identity");
     assert_eq!(positions[2]["error"]["code"], "invalid_item");
+}
+
+#[tokio::test]
+#[ignore = "candidate build"]
+async fn selective_withdrawal_keeps_only_the_independently_quoted_sibling() {
+    use memory_mcp::storage::DbClient;
+    const LOCATION: &str = "subject: Atlas; dimension: location; value: Paris";
+    let (memory, source, budget) =
+        with_projected_fact(&format!("{CLAIM_TEXT}\n{LOCATION}"), CLAIM_TEXT).await;
+    let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
+        .await
+        .unwrap();
+    let rows = memory
+        .db_client
+        .query(
+            "SELECT VALUE episode_id FROM agent_source_identity WHERE public_id=$id",
+            Some(json!({"id":source})),
+            "org",
+        )
+        .await
+        .unwrap();
+    let episode = rows[0].as_str().unwrap();
+    memory
+        .service
+        .add_fact(
+            "attribute",
+            LOCATION,
+            LOCATION,
+            episode,
+            "2026-03-01T00:00:00Z".parse().unwrap(),
+            1.,
+            vec![atlas],
+            vec![],
+            memory_mcp::models::Provenance::agent_observation(episode),
+        )
+        .await
+        .unwrap();
+    let claims = memory
+        .db_client
+        .query(
+            "SELECT VALUE public_id FROM agent_assertion_identity WHERE public_id != $budget",
+            Some(json!({"budget":budget})),
+            "org",
+        )
+        .await
+        .unwrap();
+    let location = claims[0].as_str().unwrap();
+    let mut client = Client::with_service(memory.service);
+    let response = client
+        .call("retract", json!({"ids":[budget],"reason":"incorrect"}))
+        .await;
+    assert_eq!(
+        response["structuredContent"]["results"][0]["status"],
+        "retracted"
+    );
+    let response = client
+        .call("recall", json!({"ids":[budget,source,location]}))
+        .await;
+    let items = &response["structuredContent"]["items"];
+    assert_eq!(items[0], json!({"status":"unavailable"}));
+    assert_eq!(items[1], json!({"status":"unavailable"}));
+    assert_eq!(items[2]["content"], LOCATION, "{response}");
+    assert_eq!(
+        items[2]["evidence"],
+        json!([{"source_id":source,"quote":LOCATION}])
+    );
+    assert!(!response.to_string().contains("budget"));
 }

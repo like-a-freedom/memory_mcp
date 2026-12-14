@@ -324,6 +324,18 @@ impl ObservationSnapshot<'_> {
             .await
     }
 
+    pub(super) async fn assertion_basis(
+        &self,
+        assertion: &super::episode_context_store::Assertion,
+        tags: &[String],
+    ) -> Result<Option<ObservationCandidate>, MemoryError> {
+        self.store
+            .select_visible_observation(&assertion.source, tags, Some(self), Some(assertion))
+            .await?
+            .map(|record| observation_candidate(&record, &assertion.source))
+            .transpose()
+    }
+
     pub(super) async fn visible_assertions(
         &self,
         lookup: super::episode_context_store::AssertionLookup,
@@ -493,7 +505,7 @@ impl<T: ObservationScope> crate::memory::api::ObservationReader for T {
     ) -> Result<Option<ObservationCandidate>, MemoryError> {
         let Some(record) = self
             .store()
-            .select_visible_observation(public_id, allowed_tags, self.pinned())
+            .select_visible_observation(public_id, allowed_tags, self.pinned(), None)
             .await?
         else {
             return Ok(None);
@@ -643,7 +655,8 @@ impl EpisodeStoreClient {
         &self,
         public_id: &str,
     ) -> Result<Option<Value>, MemoryError> {
-        self.select_visible_observation(public_id, &[], None).await
+        self.select_visible_observation(public_id, &[], None, None)
+            .await
     }
 
     async fn select_visible_observation(
@@ -651,6 +664,7 @@ impl EpisodeStoreClient {
         public_id: &str,
         allowed_tags: &[String],
         snapshot: Option<&ObservationSnapshot<'_>>,
+        assertion: Option<&super::episode_context_store::Assertion>,
     ) -> Result<Option<Value>, MemoryError> {
         if !valid_source_id(public_id) {
             return Ok(None);
@@ -659,7 +673,7 @@ impl EpisodeStoreClient {
         let rows = self
             .db
             .query(
-                &format!("SELECT episode_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {RAW_VISIBLE} AND {basis} LIMIT 1"),
+                &format!("SELECT episode_id, {SOURCE_LINKS} AS based_on, ({RAW_VISIBLE}) AS raw_visible FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {basis} LIMIT 1"),
                 Some(json!({"public_id": public_id,"allowed_tags":allowed_tags})),
             )
             .await?;
@@ -668,6 +682,18 @@ impl EpisodeStoreClient {
         })?;
         let Some(row) = rows.first() else {
             return Ok(None);
+        };
+        let sibling = if row["raw_visible"] == true {
+            None
+        } else {
+            // Only a Knowledge-authorized, independent verbatim claim may
+            // survive partial withdrawal. Never expose the mixed source.
+            let Some(a) = assertion.filter(|a| {
+                a.source == public_id && a.quote == a.content && !a.quote.trim().is_empty()
+            }) else {
+                return Ok(None);
+            };
+            Some(a)
         };
         let record_id = row
             .get("episode_id")
@@ -701,7 +727,25 @@ impl EpisodeStoreClient {
         if source["episode_id"] != record_id {
             return Err(MemoryError::Storage("episode identity mismatch".into()));
         }
-        source["source_info"] = row.clone();
+        if let Some(a) = sibling {
+            if !source["content"]
+                .as_str()
+                .is_some_and(|body| body.lines().any(|line| line == a.quote))
+            {
+                return Ok(None);
+            }
+            source["content"] = json!(a.quote);
+            source["source_info"] = json!({"based_on":[]});
+            for key in [
+                "agent_interpretation",
+                "declared_origin",
+                "external_source_ref",
+            ] {
+                source[key] = Value::Null;
+            }
+        } else {
+            source["source_info"] = row.clone();
+        }
         Ok(Some(source))
     }
 

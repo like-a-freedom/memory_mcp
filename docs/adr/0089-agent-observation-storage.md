@@ -454,3 +454,10 @@ The [source and snapshot rationale](0086-agent-memory-write-and-read-semantics.m
 supports preserving evidence. The exact matching rule is a local engineering
 choice. The integration cases in `agent_recall` exercise separate March and
 July assertions, ambiguous replay, and the transition at the effective instant.
+
+For addressed recall after selective withdrawal, Knowledge first validates
+the requested sibling against the current slot, revision, validity, ancestry
+and tag policy. Memory then requires its entire text to equal a verbatim
+standalone line in the original. A mixed quote or an inferred paraphrase
+cannot establish an independent span. Suppress source-wide attribution along
+with the raw body in this case.

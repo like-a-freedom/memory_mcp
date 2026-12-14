@@ -375,11 +375,19 @@ impl super::episode_store::ObservationSnapshot<'_> {
         let mut sources = Vec::with_capacity(ids.len());
         for (index, id) in ids.iter().enumerate() {
             let source = if *first.entry(id).or_insert(index) == index {
-                let claim = assertions.iter().find(|a| a.id == *id);
-                let basis = claim.map_or(id.as_str(), |a| a.source.as_str());
-                visible_observation(self, visibility, basis)
-                    .await?
-                    .filter(|candidate| claim.is_none_or(|a| a.cites(&candidate.episode.content)))
+                if let Some(a) = assertions.iter().find(|a| a.id == *id) {
+                    match self.assertion_basis(a, visibility.allowed_tags()).await? {
+                        Some(candidate)
+                            if a.cites(&candidate.episode.content)
+                                && visibility.may_read(&candidate.episode).await? =>
+                        {
+                            Some(candidate)
+                        }
+                        _ => None,
+                    }
+                } else {
+                    visible_observation(self, visibility, id).await?
+                }
             } else {
                 None
             };

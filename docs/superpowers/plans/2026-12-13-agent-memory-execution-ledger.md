@@ -41,6 +41,8 @@ Open dependencies at 44/61:
 
 ## Evidence log
 
+- 2026-12-14, review 07.1 / 08. Addressing an independent location claim failed after a sibling budget withdrawal. Fixed the claim-only path with an exact standalone quote and no mixed source attribution. Four candidate contract cases and the raw fallback withdrawal regression passed. No change to qualification status.
+
 - 2026-12-14, review 05.4 / 12.5. The previous namespace fixture manually leased a local job. Real HTTP remember left processing pending after scheduled maintenance. `candidate_http_remember_reaches_tenant_enrichment_without_manual_leasing` now observes completed spans and a foreign namespace refusal. Moved the shared lease loop into Memory. Three targeted outbox, tag and ancestor withdrawal regressions and scoped Clippy passed. ADR-0089 records the registry and database boundaries.
 
 - 2026-12-14, 13.2 complete. With default features plus test-fixtures, both
