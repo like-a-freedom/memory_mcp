@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.1] - 2026-12-14
+
+- Choose and inspect Recall, Remember and Retract permissions in the OIDC account console.
+- Edit active keys without replacing the secret. Recent authentication, account policy and version checks protect changes.
+- Existing credentials and default read/write grants stay unchanged. Reconnect MCP clients after a change to refresh discovery.
+
 ## [3.0.0] - 2026-12-14
 
 - **Breaking MCP change.** Ordinary connections expose `remember`, `recall` and `retract` subject to grants. Refresh approval rules and replace installed v2 skills.
