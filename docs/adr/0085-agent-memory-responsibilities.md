@@ -36,7 +36,7 @@ Neither establishes the right division of responsibilities for this product.
 The current `eval-harness` is coupled to legacy contracts. Its redesign is a separate,
 deferred work package; current product implementation must not adapt that harness or
 claim comparative qualification from its legacy results. Product-owned tests remain
-required, and the release gate remains in force. See the [scope update](../superpowers/plans/2026-12-13-agent-memory-implementation.md#evaluation-scope-change-2026-12-13).
+required, and the release gate remains in force. See the [qualification criteria](../superpowers/specs/2026-12-13-agent-memory-interface-design.md#qualification).
 
 Use the [paired evaluation design](../superpowers/specs/2026-11-09-agent-memory-outcome-evaluation-design.md#paired-experiment).
 Assess memory quality, end-task success, evidence integrity, and safety and

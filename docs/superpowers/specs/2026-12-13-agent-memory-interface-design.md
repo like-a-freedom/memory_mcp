@@ -1,7 +1,7 @@
 # Agent memory interface and evidence support
 
-Target design, 2026-12-13. The three capabilities, support policy and
-Q51–Q64 contract decisions are accepted. Examples illustrate those decisions.
+The three capabilities, support policy and Q51–Q64 contract decisions were
+accepted on 2026-12-13. Candidate implementation completed on 2026-12-14.
 The deployed eight tools remain in service. No comparative qualification is claimed.
 
 ## Contract ownership
@@ -249,7 +249,7 @@ the same batch and retry key again. Local task handles are process-local. HTTP t
 bound tenant namespace. Workers validate current account, key binding and
 grants or original OIDC expiry before processing. A revoked credential must
 not publish a reusable success.
-Qualification must still measure these values under 03.4.
+The workload qualification in item 03.4 must confirm these bounds.
 
 Only runtime checks can establish current grants, reference visibility,
 identity uniqueness after normalization, safety of submitted text, valid
@@ -436,9 +436,54 @@ and [ADR-0089](../../adr/0089-agent-observation-storage.md#offline-readiness-bel
 ## Qualification
 
 Follow the [paired comparisons](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation)
-and [transition plan](../plans/2026-12-13-agent-memory-interface.md).
+and [qualification and cutover plan](../plans/2026-12-14-agent-memory-qualification-and-cutover.md).
 Measure evidence delivery and correct final actions separately, as motivated
 by [UTILMEM (EMNLP)](https://aclanthology.org/2026.emnlp-main.1639.pdf).
 Ship a public support label only after its incremental benefit is shown
 against the same grouped evidence without labels. No comparison may disable
 access control, integrity, historical isolation or withdrawal enforcement.
+
+### Decision rule before the sealed run
+
+[AMemGym (ICLR, Table 2)](https://proceedings.iclr.cc/paper_files/paper/2026/file/0856bc553d3e3b9827e5140d0ad3bf8d-Paper-Conference.pdf)
+reports ranking changes under replay. Report replay and agent-managed trials separately.
+The [lifecycle ablation (EMNLP, Table 4)](https://aclanthology.org/2026.emnlp-main.260.pdf)
+and [consensus ablation (AACL-IJCNLP, Table 8)](https://aclanthology.org/2026.aacl-long.85.pdf)
+motivate independent tests of optional components. Pre-register each benefit
+and cost ceiling. Keep optional components disabled on inconclusive results.
+
+Follow the [outcome evaluation design](../specs/2026-11-09-agent-memory-outcome-evaluation-design.md)
+and [source-grounded gate](../specs/2026-11-29-source-grounded-memory-outcomes-design.md).
+Freeze fixtures, acceptable alternative evidence sets, withheld cases,
+agent and provider versions, timeouts, resource ceilings and scoring after
+a disjoint pilot. Keep the existing inline extract path available to the
+baseline. Count actual calls. Do not force a redundant ingest. Compare the
+candidate to both deployed and optimized controls. Report capabilities missing
+from a control separately from shared tasks. Preserve remote operator and UI
+workflows outside the ordinary agent catalog before retiring old endpoints.
+
+1. Require all deterministic protected scenarios to pass on both transports.
+   Any isolation, authorization, temporal, provenance, retry, withdrawal or
+   data-loss failure blocks release. Include fresh sessions and interrupted
+   requests with and without optional services.
+2. On shared tasks grade sufficient evidence, correct final action, appropriate
+   abstention and reliability separately. Pair by independent history and
+   cluster repeated trials within history. Freeze power, strata and simultaneous
+   one-sided 95% confidence bounds before holdout. Use a zero loss margin
+   for quality against both controls. Require each critical lower bound
+   (candidate minus control, higher is better) to reach zero. Report all
+   discordant pairs. Use a method valid for sparse or all-tied outcomes.
+   A finite sample of ties alone cannot prove population equivalence.
+   Pilot the sample size under a plausible gain. If the required precision
+   is infeasible, retain the deployed profile and report uncertainty.
+3. Require a positive lower bound on the prespecified interaction gain
+   (default reduction in repair turns, failed tasks charged the turn limit)
+   and compliance with resource ceilings. Report schema and response tokens,
+   calls, time to searchable evidence, end-to-end latency and cost separately.
+   No improvement claim follows from three advertised names alone.
+
+If inspection via recall fails, first isolate response truncation, missing
+evidence and argument errors. Trial a fourth read-only inspection tool only
+if the interface itself remains the cause. Repeat the same comparisons.
+Keep withdrawal separately approvable in every arm. No automatic relaxation
+of quality margins or promotion on inconclusive results.

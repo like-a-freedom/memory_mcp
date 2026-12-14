@@ -78,7 +78,7 @@ with the stored domain ID. Unsupported keys or mismatches stop conversion. Each
 inside one transaction per page of up to 128 records. Repeating the pass scans from
 the beginning and preserves committed mappings. The pass neither re-extracts facts
 nor assigns historical revisions. Only the identity tables receive writes.
-The stage 15 operator workflow must supply the store fingerprint, writer fence,
+The [offline upgrade](../operations/RESTORE_DRILL.md#automatic-offline-preparation) must supply the store fingerprint, writer fence,
 journal, complete relationship reconciliation and readiness decision. A successful
 mapping pass alone cannot authorize cutover.
 
@@ -87,8 +87,8 @@ and extractor before constructing an identity. A rebuilt projection with the sam
 keeps the existing link. A split into different source facts preserves the original
 projection and its link and assigns distinct identities to the new facts. This records
 the common episode without inferring which child inherits a correction or withdrawal.
-Task 07 must withhold ambiguous rematches and serialize publication with withdrawal.
-Task 15 must verify historical coverage. Do not expose claim-targeted reads or mutations until those
+Knowledge must withhold ambiguous rematches and serialize publication with withdrawal.
+Offline reconciliation must verify historical coverage. Do not expose claim-targeted reads or mutations until those
 paths are implemented and checked. Namespace isolation, unique indexes and rollback require
 real-store tests, not merely an inference from SurrealDB's documentation on
 [transactions](https://surrealdb.com/docs/reference/query-language/statements/begin) and
@@ -97,9 +97,8 @@ real-store tests, not merely an inference from SurrealDB's documentation on
 The initial single-observation admission now uses the existing ingestion service and episode
 transaction. It assigns independent random internal and public identities, retains the original
 text and does not invent an observation time. Isolated stdio-style and HTTP tenant-runtime tests
-verify the source mapping and, for HTTP, the outbox event. This internal slice is not yet a
-transport contract: grants, request-key replay, batch outcomes and historical-source conversion
-remain open. The existing UUID dependency is enabled for local builds as well as HTTP.
+verify the source mapping and, for HTTP, the outbox event. Grants, request-key replay, batch outcomes and historical-source conversion
+require separate transport and upgrade checks. The existing UUID dependency is enabled for local builds as well as HTTP.
 
 Migration 061 adds an internal reservation for a request key scoped by the bound namespace,
 authenticated owner and operation. It stores a versioned digest of the parsed payload and a
@@ -127,7 +126,7 @@ transport-level replay to their own scenarios. The Knowledge transaction checks 
 advancing the clock or publishing an event. The item writer resolves an ambiguous result
 by reading the committed receipt for that request and position. A missing receipt cannot
 produce a success. The post-commit fault fixture verifies this on the HTTP item path.
-Full item semantics and reauthorization remain open.
+Verify item semantics and reauthorization separately on both transports.
 
 Migration 064 adds an optional lease-owner token to the existing lifecycle projection job. A
 conditional update claims a pending or expired job; completion and failure transitions require
@@ -224,7 +223,7 @@ preserve the current output or rebuild it before claiming completion again.
 The isolated test kills a worker after source selection, reopens SurrealKV and advances
 lease expiry explicitly. Another test restricts the source between selection and publication.
 This establishes a recheck at publication. An overlapping withdrawal transaction must
-also fence the job in stage 07. The local predicate alone cannot authorize an HTTP tenant.
+also fence the job. The local predicate alone cannot authorize an HTTP tenant.
 
 ## Source annotations
 
@@ -256,11 +255,11 @@ attribute. The attribute still requires a matching observation.
 The Memory episode store owns the lookup because it selects source rows under
 their tag policy. Knowledge's global entity store remains separate from these
 attributed observations. A fuzzy merge would lose the basis needed for
-selective withdrawal. This refines the file allocation in plan 06.2.
+selective withdrawal.
 The [SurrealDB 4.x array index](https://surrealdb.com/docs/reference/query-language/statements/define/indexes)
 on `identity_keys.*` supports a single `CONTAINSANY` lookup. The integration
 fixture checks its plan. Rehearse index creation and rollback against the
-offline copy in 15 before any cutover.
+offline copy before any cutover.
 
 ### Attribution across projects
 
@@ -373,7 +372,7 @@ over indexed dependency frontiers. Inspect at most seven hops, fetching at
 most 65 edges per level to detect overflow above 64. Deduplicate parent IDs
 after counting edges. Reject cycles and overflow by requiring an empty final
 frontier. These provisional engineering limits bound database work on the
-isolated implementation. Stage 14 must measure and qualify the limits before
+isolated implementation. Workload qualification must confirm the limits before
 release. Apply the same check starting at proposed edges inside admission,
 so the write cannot acknowledge an immediately unreadable chain. After a
 failed write, only a fresh negative check permits a terminal basis rejection.
@@ -390,7 +389,7 @@ even when an individually quoted sibling still qualifies for addressed reads.
 The 64-projection cap is provisional.
 
 The raw-source check does not establish support or independence. Evidence
-assessment still belongs to stage 08. Stored projections, cached responses
+assessment follows [ADR-0088](0088-agent-reasoning-and-evidence-boundaries.md). Stored projections, cached responses
 and alternate presentation paths each need their own verification.
 
 ### Raw retrieval and cached responses

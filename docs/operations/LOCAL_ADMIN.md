@@ -1611,7 +1611,7 @@ force a downgrade.
 ## 11. Rollback
 
 The following table concerns the original local-admin change. For an agent
-memory upgrade, follow the [offline recovery procedure](../superpowers/plans/2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance).
+memory upgrade, follow the [offline recovery procedure](RESTORE_DRILL.md#offline-conversion-and-acceptance).
 Stop all replicas. Before reopening, restore the compatible original store and
 binary together. After a new acknowledged write, preserve the current store
 and recover forward. An older binary may reject a newer ledger.

@@ -173,7 +173,7 @@ This supports testing compact output contracts and separate app discovery.
 Hosts may filter tools or omit output schemas. No model token savings,
 selection improvement, task success or HTTP result follows from these bytes.
 Repeat with each pinned binary, host and actual provider trace under
-[implementation tasks 01–02](../superpowers/plans/2026-12-13-agent-memory-implementation.md).
+[qualification tasks 01–02](../superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md).
 
 ## Local validation
 

@@ -63,6 +63,69 @@ For the one-time embedded v3-to-v4 conversion and rollback procedure, follow
 conformance and isolation commands in the Verification section and record the
 deployment, commit, and key-rotation result manually.
 
+## Offline conversion and acceptance
+
+The owner permits downtime in a scheduled maintenance window. No live dual
+write or replication bridge is required. Quiesce every writer and prevent
+automatic restart before taking the final backup. Verify locks and store
+identity. Restore a separate copy and migrate it while keeping the original
+and verified backup intact. Keep ingress closed through verification.
+
+Preserve original sources, facts, claims, procedures, known dependencies,
+aliases, edges, citations, revision history and withdrawals. Carry legacy
+unknowns explicitly. Never infer old authority, independence or dates from
+migration time. Keep legacy evidence searchable under existing access
+rules. Rebuild derived indexes and caches separately. Re-extraction is a
+separate comparative operation and cannot replace the original record.
+
+Automate reconciliation of every original durable object and relationship
+through its identity mapping. Require complete mapping, matching source
+content hashes, zero unexplained changes, zero missing records or links,
+zero reactivated withdrawals and zero access regressions against the
+[approved credential mapping](../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
+Explicitly report keys that need reissuance for withdrawal. Never silently
+restore legacy invalidation authority.
+Verify history, representative answers, interrupted recovery and a second no-op run.
+Retain a verification report without raw memory content.
+
+On failure before reopening, keep the converted copy for diagnosis and
+return to the untouched original with its compatible binary. After reopening,
+a stale backup alone cannot preserve newly acknowledged writes. Fence
+writers again and require recovery of those writes before any rollback.
+
+### Storage inventory and release decision
+
+For stdio record the configured store, Active Namespace and database for
+each installation. For HTTP reconcile the control registry with the storage
+inventory in both directions. Preserve every tenant's SurrealDB namespace
+and database binding, lifecycle state and access policy. Include cold and
+suspended tenants. Resolve any in-flight provisioning or deletion under
+its existing lifecycle rules before conversion. Never reactivate a deleted
+tenant. Block on unknown, duplicate, missing or mismatched bindings. Check
+the control catalog separately from each tenant catalog under
+[ADR-0053](../adr/0053-explicit-http-storage-and-migration-composition.md).
+Run maintenance outside request processing.
+
+Reconcile each binding independently, including legitimately empty stores.
+An aggregate count cannot detect swapped tenants. Verify secret-free
+per-binding manifests against the restored copy before conversion and the
+mapped copy after conversion. Exercise identical identifiers in different
+namespaces, binding changes and interrupted conversion on fixtures. Drain
+or durably account for queued jobs before switching binaries. Reopen only
+after registry and data stores agree, old writers are fenced and the
+post-reopen recovery path has passed rehearsal. If lossless downgrade is
+unavailable, preserve the new store and recover forward after the first
+new write. Never silently fall back to the old store.
+
+### Historical rehearsal
+
+On 2026-12-14 the candidate at `f66a85ce` passed an isolated rehearsal on a
+2026-11-29 backup using SurrealDB 4.1.0. All 45 files matched the cold copy
+by SHA-256. A separate verification returned `full_restore` and a repeat
+conversion produced the same manifest. Automatic recall sampled 16 sources
+in one binding. Three legacy keys needed explicit issuance for withdrawal.
+Repeat the drill on the final release artifact and a fresh consistent backup.
+
 ## Automatic offline preparation
 
 Use `agent-upgrade prepare` for the candidate application format. This is a
@@ -163,7 +226,7 @@ The JSON report identifies the binding and source fingerprint and counts
 applied, unfinished and missing migration scripts. A zero missing count
 alone cannot certify a compatible schema, successful data reconciliation
 or a safe cutover. This command does not run migrations, reconcile a remote
-deployment or open ingress. Follow the [offline acceptance criteria](../superpowers/plans/2026-12-13-agent-memory-interface.md#offline-conversion-and-acceptance)
+deployment or open ingress. Follow the [offline acceptance criteria](#offline-conversion-and-acceptance)
 before considering release.
 
 ### Verify the inspected copy before conversion

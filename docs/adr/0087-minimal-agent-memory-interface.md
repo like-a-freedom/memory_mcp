@@ -225,7 +225,7 @@ The control API rechecks the account and tenant by record ID with
 before using the current immutable plan version. A stale preflight cap may restrict
 issuance further but cannot increase the current allowance. The migration enables no account by default. See the [runbook](../operations/CREDENTIAL_ROTATION.md#withdrawal-key-policy).
 
-Verify with [tasks 04 and 12](../superpowers/plans/2026-12-13-agent-memory-implementation.md)
+Verify with [the offline acceptance criteria](../operations/RESTORE_DRILL.md#offline-conversion-and-acceptance)
 before enabling the candidate. A control upgrade can be required even when
 the tenant data format is unchanged.
 
