@@ -40,6 +40,8 @@ pub const METRIC_AGENT_COMMITS: &str = "memory_agent_commits_total";
 pub const METRIC_AGENT_RESULTS: &str = "memory_agent_results_total";
 /// Authorized recall pages by selector and signal. Each signal counts at most once per page.
 pub const METRIC_AGENT_PAGES: &str = "memory_agent_recall_pages_total";
+/// New durable remember tasks, excluding reuse of a retained task handle.
+pub const METRIC_AGENT_ENQUEUED: &str = "memory_agent_task_enqueued_total";
 /// Durable remember committed terminal transitions, by outcome.
 pub const METRIC_AGENT_TASKS: &str = "memory_agent_tasks_total";
 /// Seconds from durable remember creation to committed terminal transition.
@@ -378,6 +380,12 @@ pub const DESCRIPTIONS: &[MetricDescription] = &[
         kind: MetricKind::Counter,
         unit: None,
         help: "Authorized recall pages by selector and signal. Each signal counts at most once per page.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_ENQUEUED,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "New durable remember tasks, excluding reuse of a retained task handle.",
     },
     MetricDescription {
         name: METRIC_AGENT_TASKS,

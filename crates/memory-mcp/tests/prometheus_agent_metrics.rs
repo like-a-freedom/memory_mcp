@@ -16,6 +16,25 @@ fn value(rendered: &str, name: &str, labels: &[&str]) -> u64 {
         .sum()
 }
 
+async fn scrape(router: &axum::Router) -> String {
+    use tower_service::Service;
+    let request = axum::http::Request::builder()
+        .uri("/metrics")
+        .header("host", "localhost")
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let response = router.clone().call(request).await.unwrap();
+    assert!(response.status().is_success());
+    String::from_utf8(
+        axum::body::to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap()
+}
+
+// A single isolated process owns the global recorder throughout this sequence.
 #[tokio::test]
 async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     let handle = memory_mcp::observability::shared_test_handle().expect("recorder");
@@ -25,6 +44,10 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     )
     .await;
     let router = build_router(state.clone(), None).unwrap();
+    assert_eq!(
+        value(&scrape(&router).await, "memory_agent_calls_total", &[]),
+        0
+    );
     let call = async |tool: &str, args: serde_json::Value| {
         agent_http::request(
             &router,
@@ -114,11 +137,9 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
         1
     );
     assert!(!metrics.contains("secret-marker") && !metrics.contains(id));
-    let created = call(
-        "remember",
-        json!({"items":[{"content":"long ".repeat(120)}]}),
-    )
-    .await;
+    let payload =
+        json!({"items":[{"content":"long ".repeat(120)}],"idempotency_key":"secret-task-key"});
+    let created = call("remember", payload.clone()).await;
     let task = created["result"]["taskId"].as_str().expect("accepted");
     assert_eq!(
         value(&handle.render(), "memory_agent_commits_total", &[]),
@@ -220,6 +241,13 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     assert_eq!(value(&metrics, "memory_agent_calls_total", &[]), 9);
     assert!(!metrics.contains("secret-marker"));
 
+    let reused = call("remember", payload).await;
+    assert_eq!(reused["result"]["taskId"], task);
+    assert_eq!(
+        value(&handle.render(), "memory_agent_task_enqueued_total", &[]),
+        1
+    );
+    assert!(!handle.render().contains("secret-task-key"));
     let queued = call(
         "remember",
         json!({"items":[{"content":"retry ".repeat(120)}]}),
@@ -281,4 +309,34 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
         1
     );
     assert_eq!(value(&metrics, "memory_agent_commits_total", &[]), 3);
+
+    let (readonly, _, reader) = agent_http::key_pair(&["memory:read"], None).await;
+    let denied = agent_http::response(
+        &build_router(readonly, None).unwrap(),
+        &reader,
+        "tools/call",
+        "remember",
+        json!({"name":"remember","arguments":{"items":[{"content":"not-authorized"}]}}),
+    )
+    .await;
+    assert_eq!(denied.0, 403);
+    let after = scrape(&router).await;
+    assert_eq!(
+        value(&after, "memory_agent_calls_total", &[]),
+        value(&metrics, "memory_agent_calls_total", &[])
+    );
+    assert_eq!(value(&after, "memory_agent_commits_total", &[]), 3);
+    assert_eq!(
+        value(
+            &after,
+            "memory_agent_recall_pages_total",
+            &["selector=\"ids\"", "signal=\"evidence\""]
+        ),
+        1
+    );
+    assert!(
+        !after.contains(&reader)
+            && !after.contains("not-authorized")
+            && !after.contains("secret-marker")
+    );
 }

@@ -692,13 +692,14 @@ async fn every_declared_family_reaches_the_exposition() {
     // These families are written by HTTP middleware or periodic owner
     // upkeep. Dedicated integration tests exercise those production writers
     // rather than recording synthetic samples here.
-    const HTTP_MIDDLEWARE: [&str; 14] = [
+    const HTTP_MIDDLEWARE: [&str; 15] = [
         // Exercised through real dispatch and worker in prometheus_agent_metrics.
         crate::shared::observability::METRIC_AGENT_CALLS,
         crate::shared::observability::METRIC_AGENT_DURATION,
         crate::shared::observability::METRIC_AGENT_COMMITS,
         crate::shared::observability::METRIC_AGENT_RESULTS,
         crate::shared::observability::METRIC_AGENT_PAGES,
+        crate::shared::observability::METRIC_AGENT_ENQUEUED,
         crate::shared::observability::METRIC_AGENT_TASKS,
         crate::shared::observability::METRIC_AGENT_TASK_TIME,
         crate::shared::observability::METRIC_AGENT_ATTEMPTS,

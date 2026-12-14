@@ -137,6 +137,9 @@ fn record_page(body: &Value, selector: &'static str) {
             "incomplete_citation",
             "unversioned_sources",
             "ambiguous_subject",
+            "ambiguous_axis",
+            "explicit_occurrence_days_only",
+            "dated_observations_only",
             "unverified_basis",
         ] {
             if reasons.iter().any(|v| v == name) {

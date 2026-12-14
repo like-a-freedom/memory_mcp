@@ -262,7 +262,13 @@ impl TaskStore for DurableTaskStore {
             )
             .await;
         match create_result {
-            Ok(_) => Ok(id),
+            Ok(_) => {
+                if kind == super::state::TASK_KIND_REMEMBER {
+                    metrics::counter!(crate::shared::observability::METRIC_AGENT_ENQUEUED)
+                        .increment(1);
+                }
+                Ok(id)
+            }
             Err(MemoryError::Storage(message))
                 if message.contains("task queue capacity reached") =>
             {
