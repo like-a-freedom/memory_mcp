@@ -114,18 +114,18 @@ impl MemoryMcp {
     }
 
     pub(super) fn permitted(&self, tool: &str) -> bool {
-        if !self.tool_router.has_route(tool) {
-            return false;
-        }
+        let routed = self.tool_router.has_route(tool);
         #[cfg(feature = "streamable-http")]
         if self.tenant_id.is_some() || self.subscription_principal.is_some() {
-            return self.subscription_principal.as_ref().is_some_and(|p| {
-                Some(&p.account().tenant_id) == self.tenant_id.as_ref()
-                    && self.memory_actor.is_some()
-                    && crate::mcp::access::tool_scope(tool).is_some_and(|scope| p.permits(scope))
-            });
+            return routed
+                && self.subscription_principal.as_ref().is_some_and(|p| {
+                    Some(&p.account().tenant_id) == self.tenant_id.as_ref()
+                        && self.memory_actor.is_some()
+                        && crate::mcp::access::tool_scope(tool)
+                            .is_some_and(|scope| p.permits(scope))
+                });
         }
-        true
+        routed
     }
 
     pub(super) async fn require(&self, tool: &str) -> Result<(), MemoryError> {
