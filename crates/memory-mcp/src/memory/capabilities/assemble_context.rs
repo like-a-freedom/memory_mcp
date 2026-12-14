@@ -20,7 +20,11 @@ mod tests {
 
     #[tokio::test]
     async fn assemble_context_returns_empty_for_empty_db() {
-        let db = MockDbClient::new();
+        // Migration 056 initializes revision zero even before the first write.
+        let db = MockDbClient::new().expect_query_with(
+            |sql| sql.contains("FROM knowledge_revision_clock:active"),
+            |_, _| Ok(serde_json::json!([{"latest_revision": 0}])),
+        );
         let svc = make_service_base(db);
         let request = AssembleContextRequest {
             query: "nonexistent query".to_string(),
@@ -34,8 +38,7 @@ mod tests {
             compact: crate::tools::parsers::default_compact(),
         };
         let result = crate::service::memory_container_shims::memory_capabilities_assemble_context::AssembleContextCapability::assemble_context_from_service(&svc, request).await;
-        assert!(result.is_ok(), "assemble_context must succeed on empty db");
-        let items = result.unwrap();
+        let items = result.expect("assemble_context must succeed on empty db");
         assert!(items.is_empty(), "empty db must return empty context");
     }
 }
