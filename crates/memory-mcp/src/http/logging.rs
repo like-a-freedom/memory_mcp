@@ -134,7 +134,7 @@ pub(crate) async fn request_log(mut req: Request, next: Next) -> Response {
     // which is the one signal the dashboard explains is *mostly zero,
     // correctly*. The line is still logged, so a scrape is visible as a request
     // and only absent as a metric.
-    if route != METRICS_ROUTE {
+    if !is_scrape(route) {
         record_request_metric(method_category, outcome, route, elapsed.as_secs_f64());
     }
     let event = RequestLog {
@@ -204,7 +204,10 @@ const UNMATCHED_ROUTE: &str = "unmatched";
 /// The scrape route, which is recorded in the access log but not counted as
 /// traffic. See the call site for why: counting it makes the service observe
 /// its own observation of itself.
-const METRICS_ROUTE: &str = "/metrics";
+fn is_scrape(route: &str) -> bool {
+    // MatchedPath includes the public mount prefix. Unmatched URLs use UNMATCHED_ROUTE.
+    route.ends_with("/metrics")
+}
 
 /// Where `capture_route` leaves the route for `request_log` to read.
 ///
@@ -243,10 +246,10 @@ pub(crate) async fn capture_route(req: Request, next: Next) -> Response {
     // plain decrement leaves the gauge up for the rest of the process, and a
     // saturation signal reading "one request permanently in flight" on an idle
     // service is worse than one reading zero — it looks like load.
-    if route != METRICS_ROUTE {
+    let _guard = (!is_scrape(route)).then(|| {
         inflight_requests(1);
-        let _guard = InflightGuard;
-    }
+        InflightGuard
+    });
     next.run(req).await
 }
 
@@ -817,6 +820,59 @@ mod tests {
             "a scrape must not occupy the in-flight gauge, or the saturation \
              signal is a constant: {exposition}"
         );
+    }
+
+    #[tokio::test]
+    async fn prefixed_scrape_is_not_service_traffic() {
+        use crate::observability::tests::{exposed, render, sample_series};
+        let metrics = exposed(|| async {
+            let router = Router::new()
+                .route("/metrics", get(echo))
+                .route_layer(axum::middleware::from_fn(capture_route));
+            let mut svc = Router::new()
+                .nest("/memory", router)
+                .layer(axum::middleware::from_fn(request_log));
+            let req = Request::builder()
+                .uri("/memory/metrics")
+                .body(Body::empty())
+                .unwrap();
+            assert!(svc.call(req).await.unwrap().status().is_success());
+            render()
+        })
+        .await;
+        assert!(
+            sample_series(
+                &metrics,
+                crate::observability::METRIC_HTTP_REQUESTS_TOTAL,
+                r#"method="read",outcome="2xx",route="/memory/metrics""#
+            )
+            .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn in_flight_guard_lives_until_handler_returns() {
+        use crate::observability::tests::{exposed, render, sample_bare};
+        let gauge = || {
+            sample_bare(
+                &render(),
+                crate::observability::METRIC_HTTP_REQUESTS_INFLIGHT,
+            )
+        };
+        exposed(|| async {
+            let mut svc = Router::new()
+                .route(
+                    "/mcp",
+                    get(move || async move {
+                        assert_eq!(gauge(), Some(1.0));
+                    }),
+                )
+                .route_layer(axum::middleware::from_fn(capture_route));
+            let req = Request::builder().uri("/mcp").body(Body::empty()).unwrap();
+            svc.call(req).await.unwrap();
+            assert_eq!(gauge(), Some(0.0));
+        })
+        .await;
     }
 
     /// The gauge is lowered on the panic path too.
