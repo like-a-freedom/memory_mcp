@@ -4,7 +4,11 @@
 [![Edition](https://img.shields.io/badge/edition-2024-blue.svg)](https://doc.rust-lang.org/edition-guide/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> ⚠️ **Disclaimer:** This project is **not production-ready**. It is currently an **educational project** intended for learning, experimentation, and research purposes only. Do not use it in production environments or for critical workloads.
+**Stable v3.0.0 changes the default MCP contract.** Refresh tool discovery and
+[installed skills](skills/README.md). Back up existing stores and follow the
+[offline upgrade](#offline-agent-memory-upgrade) before switching. The owner
+accepted release before [comparative qualification](docs/superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md).
+Quality parity and production cutover remain unverified.
 
 `memory_mcp` is a Rust-based Model Context Protocol (MCP) server that gives AI agents a structured long-term memory layer backed by SurrealDB.
 
@@ -60,7 +64,7 @@ An agent can ingest emails, notes, or working documents, resolve entities consis
 - **Pluggable NER backends** for entity extraction: `anno`, `regex`, explicit Anno NuNER ONNX, and two native Candle zero-shot GLiNER backends (selectable via `NER_EXTRACTOR`)
 - **SurrealDB support** for embedded and remote deployments
 - **Optional filesystem ingestion inside `serve`** for auto-ingest from a watched directory (activated by `MEMORY_INGESTION_INBOX`)
-- **Eight MCP tools** for tool-driven agent workflows
+- **Three grant-scoped MCP tools** for tool-driven agent workflows
 - **Structured logging** at documented levels
 
 ## Architecture
@@ -82,7 +86,7 @@ flowchart TD
     Hooks -->|"hidden lifecycle CLI\nsubcommands"| CLI["CLI layer\nserve, reembed, init"]
     Operator --> CLI
 
-    MCP --> Tools["Protocol-agnostic tools\ningest, extract, resolve, assemble_context,\nexplain, invalidate, open_app, app_command"]
+    MCP --> Tools["Protocol-agnostic tools\nremember, recall, retract"]
     CLI --> Tools
     Tools --> Capabilities["Capabilities\nthin adapters"]
     Capabilities --> Contexts["Bounded contexts\nidentity, tenancy, provisioning,\noperations, knowledge, memory, embedding"]
@@ -108,6 +112,10 @@ flowchart TD
   historical traceability.
 
 ### Write path: ingest and extraction
+
+The following diagrams cover the lower-level episode and fact pipelines used
+by imports and operator commands. For v3 agent requests see [MCP tools](#mcp-tools).
+Storing observations and reading evidence do not require a separate extraction call.
 
 The write path turns source material into durable, structured memory. Ingestion
 is deterministic and idempotent: sending the same source again returns the
@@ -273,11 +281,11 @@ erDiagram
 
 ### First run with a release binary
 
-1. Download the release asset for your platform and verify its accompanying SHA-256 checksum. Rename it to `memory_mcp` (or create a symlink with that name); the Windows asset already includes `.exe`.
+1. If packaged assets are unavailable, use the source instructions below. Otherwise download the release asset for your platform and verify its accompanying SHA-256 checksum. Rename it to `memory_mcp` (or create a symlink with that name); the Windows asset already includes `.exe`.
 2. Put the renamed executable on `PATH`.
 3. Run `memory_mcp init` for the default VS Code snippet, or pass one of the exact targets `claude-desktop`, `codex`, `zed`, or `env`.
 4. Copy the printed host-native snippet into the indicated configuration file.
-5. Ingest one source, run `extract --episode-id <episode-id>`, then run `assemble-context` to verify a real fact is recalled.
+5. Call `remember` and check the returned source ID with `recall` using `ids`.
 
 The default path needs no environment variables, configuration file, external database, API key, network request, or model download. It uses a user-owned embedded database, Anno extraction, and lexical/graph retrieval immediately. `memory_mcp init` prints configuration only: it does not edit host files, change environment variables, start a database, download models, or access the network.
 
@@ -495,7 +503,7 @@ neither set, the server uses a user-owned data directory.
 
 ### Literal MCP content and explicit operator imports
 
-The MCP `ingest.content` field and inline `extract.content`/`text` are literal
+The MCP `remember` item contents are literal
 memory text. A filesystem path, URL, or connection string passed there is
 remembered as text; the server does not open or fetch it. This intentionally
 replaces the former local convenience behavior so content cannot implicitly
@@ -706,20 +714,13 @@ diagnostics.
 
 ### Optional MCP apps surface
 
-The repository also contains an optional app-oriented MCP surface for reviewer and inspector workflows. The MCP tool list is not gated: all eight tools are always advertised, and without the `mcp-apps` feature `open_app` and `app_command` return a runtime error telling you to enable it. What the feature gates at compile time is the resource side — app discovery and session URIs such as `ui://memory/apps` are empty without it.
-
-Build or run with apps enabled:
-
-```bash
-cargo run --features mcp-apps -- serve
-```
-
-Recommended verification for this surface:
+Build with `mcp-apps` and select the [operator connection](#operator-connections)
+explicitly. Enabling the feature alone keeps the three agent operations.
 
 ```bash
-cargo check --all-targets --features mcp-apps
-cargo clippy --all-targets --features mcp-apps
+MEMORY_MCP_STDIO_CATALOG=operator cargo run --features mcp-apps -- serve
 ```
+
 
 ### VS Code MCP host example
 
@@ -1001,15 +1002,9 @@ durable plan is never overwritten.
 
 ### Long-lived streams
 
-Two features run long-lived response streams:
-
-- `subscriptions/listen`: filtered, ordered change events for Apps and
-  resources. The server reauthorizes at least every 30 seconds, bounded to
-  60 seconds. Revocation terminates the stream within that bound.
-- `extract` with the `io.modelcontextprotocol/tasks` extension: `extract` is
-  the only tool that may return a Task. Clients that do not advertise the
-  extension receive a bounded synchronous result, or a preflight rejection
-  when the work exceeds the configured size limit.
+Agent connections do not accept resource subscriptions. Use the dedicated
+operator connection for app resources. For long writes follow the
+[remember task protocol](#mcp-tasks-optional). A task can outlive the request.
 
 App Sessions, durable Tasks, and the change-event outbox have separate,
 configurable retention and queue limits. The full list of `MEMORY_MCP_HTTP_*`
@@ -1049,7 +1044,7 @@ and the §20.5 release evidence for open signup.
 
 ## Offline agent memory upgrade
 
-Use `agent-upgrade prepare` for the candidate agent memory format on stopped
+Use `agent-upgrade prepare` for the v3 agent memory format on stopped
 SurrealKV stores. An **upgrade** includes backup, rehearsal, data and grant
 migrations, reconciliation and a read check. A **migration** is one change to
 the schema or stored records. Compatible additive migrations still run at startup.
@@ -1584,11 +1579,17 @@ that would otherwise be unreachable.
 | --- | --- | --- |
 | `MEMORY_MCP_HTTP_MAX_INGESTED_BYTES` | `u64` | Cumulative ingested source bytes per tenant |
 | `MEMORY_MCP_HTTP_MAX_EPISODE_COUNT` | `u64` | Total episode count per tenant |
-| `MEMORY_MCP_HTTP_INGEST_PER_MINUTE` | `u32` | Token-bucket ingest rate per tenant |
+| `MEMORY_MCP_HTTP_INGEST_PER_MINUTE` | `u32` | Accepted write requests per tenant per 60-second window |
 | `MEMORY_MCP_HTTP_MAX_OPEN_APP_SESSIONS` | `u32` | Concurrent App Sessions per tenant |
 | `MEMORY_MCP_HTTP_MAX_ACTIVE_API_KEYS` | `u32` | Active API keys per account |
 | `MEMORY_MCP_HTTP_PER_TENANT_REQUEST_CONCURRENCY` | `u32` | Concurrent ordinary requests per tenant |
 | `MEMORY_MCP_HTTP_EXTRACTION_CONCURRENCY` | `u32` | Concurrent `extract` operations per tenant |
+
+HTTP admission reserves the sum of UTF-8 content bytes and one episode per
+submitted position in a `remember` batch. One batch consumes one rate slot.
+Retries and rejected positions within admitted batches can temporarily consume
+capacity. Background reconciliation uses stored episodes after the active
+write window and skips a repair if another reservation intervenes.
 
 **Runtime pool, subscriptions, tasks, replica identity**
 
@@ -1619,7 +1620,7 @@ authorization keep streaming.
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_AUTH_RECHECK_SECS` | seconds | `30` | Maximum interval between authorization re-checks for an open stream |
 | `MEMORY_MCP_HTTP_TASK_RETENTION_SECS` | seconds | `604800` (7 days) | How long completed durable Tasks are kept before the scheduler removes them |
 | `MEMORY_MCP_HTTP_TASK_QUEUE_CAPACITY` | `usize` | `256` | Bounded durable Task queue capacity |
-| `MEMORY_MCP_HTTP_TASK_SYNC_MAX_BYTES` | `usize` | `1048576` (1 MiB) | Preflight size limit: `extract` work above this returns a preflight rejection for clients that did not advertise Tasks |
+| `MEMORY_MCP_HTTP_TASK_SYNC_MAX_BYTES` | `usize` | `1048576` (1 MiB) | Synchronous `remember` threshold. Larger allowed batches require negotiated Tasks. |
 | `MEMORY_MCP_HTTP_REPLICA_ID` | string | unset (falls back to process PID) | Stable replica identity. Set in multi-replica deployments; the PID fallback is safe only for a single process |
 
 One toggle is not a limit and lives here only so the environment surface stays in one place. `MEMORY_MCP_HTTP_HEAP_DUMP_ENABLED` (`bool`, default `false`) mounts `GET /api/v1/admin/heap`, which returns glibc's `malloc_info` report for the process. It is expensive — the call walks every arena and bin under the allocator's internal locks — so it stays off unless an operator is actively investigating memory; the route is administered by the local-admin session like the rest of `/api/v1/admin/*`, and on a non-glibc build it answers `501`. It is inert unless the `local` method is enabled: an OIDC-only deployment has no local-admin subtree to mount it in, so the flag mounts nothing there.
@@ -2369,70 +2370,50 @@ and how to follow one request — is
 
 ## MCP tools
 
-The deployed MCP surface is eight tools. The [three-tool target](docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md)
-requires [qualification and migration checks](docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md#qualification)
-before cutover. Examples below use the deployed contract.
+The default stdio and HTTP catalogs expose at most three operations. Inspect
+`tools/list` for the current credential. Arguments are flat JSON envelopes.
+
+| Tool | Grant | Request and result |
+|---|---|---|
+| `remember` | `memory:write` | Send `{"items":[{"content":"Atlas uses PostgreSQL."}]}`. Check every receipt. A stored source can still await enrichment. Use a batch `idempotency_key` for retries. |
+| `recall` | `memory:read` | Send `{"query":"Atlas"}`, `ids` or a continuation `cursor` alone. Check coverage, limitations and attributed evidence. |
+| `retract` | `memory:retract` | Supply verified public `ids` and a nonblank `reason`. Check each outcome. Withdrawal preserves history. |
+
+Replace MCP `ingest` and `extract` with one `remember`. Replace `assemble_context`
+and `explain` with `recall` and use `detail` set to `full` for evidence. Internal
+episode and fact identifiers are invalid withdrawal targets. Refresh client
+approval rules. Grant withdrawal independently. No agent request selects a tenant.
+
+With read access, `skills/list` and `resources/read` expose the [embedded
+guides](skills/README.md) for granted operations. Use [temporal
+selection](skills/memory-recall/references/temporal.md) for historical questions.
+See the [contract](docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md).
 
 Each server runtime allows up to 1,000 tool calls per fixed 60-second window. In HTTP this
 limit is shared by requests using the same tenant runtime; in stdio it applies
 to the server process. A refusal is a tool error: wait for the window to reset.
 The limit is local to each runtime, not shared across replicas or restarts.
 
-The server also publishes five built-in Agent Skills for capture, recall,
-identity, fact maintenance, and app sessions through the MCP Skills extension.
-Clients that support the extension discover metadata with `skills/list` and
-load instructions and supporting files on demand through `resources/read`.
-Other resource-capable clients can read the `skill://` resources directly;
-reading a resource does not itself activate a skill. The skills are embedded in
-the server and do not require a local skills directory.
+### Operator connections
 
-| Tool | Purpose |
-| --- | --- |
-| `ingest` | Store an episode with source metadata and timestamps |
-| `extract` | Extract entities, facts, and links from an episode or raw content |
-| `resolve` | Canonicalize an entity name and aliases into a stable entity record |
-| `assemble_context` | Return ranked memory context for a query |
-| `explain` | Expand context items with source citations and multi-source provenance |
-| `invalidate` | Mark a fact as no longer valid as of a given time |
-| `open_app` | Launch an optional MCP app session and return a session-backed resource URI |
-| `app_command` | Execute coarse-grained actions against an open MCP app session |
+Build with `mcp-apps` and use a separate connection for interactive work.
+The operator catalog contains `open_app`, `app_command` and `resolve`.
 
-When the MCP host supports resources, the server also exposes app discovery and session resources such as `ui://memory/apps` and `ui://memory/app/{app}/{session_id}` for inspector, diff, ingestion review, lifecycle, and graph views.
-
-These session resources are HTML snapshots, not MCP Apps extension UIs: they do not implement host initialization or interactive host integration. Use `app_command` to operate a session.
-
-### `explain` multi-source provenance
-
-The `explain()` operation returns complete provenance lineage for each fact:
-
-- **Direct sources**: episodes that directly generated the fact
-- **Linked sources**: episodes connected via shared entities
-
-**Returns:**
-- `all_sources`: Array of provenance sources including:
-  - `episode_id`: Source episode identifier
-  - `episode_content`: Excerpt from the episode
-  - `episode_t_ref`: Episode timestamp
-  - `relationship`: "direct" (created fact) or "linked" (via entity)
-  - `entity_path`: Path from fact to episode via entity (if linked)
-
-The design follows the intent-driven MCP guidance in the docs: fewer tools,
-clearer semantics.
-
-### Adaptive memory features
-
-As of 2026-03-27, `memory_mcp` implements adaptive memory features drawn from
-recent memory research:
-
-- **Fact-augmented index keys**: Entity names, aliases, and temporal markers (month-year, ISO dates) indexed at ingest for enriched BM25 retrieval. FTS matches on both `content` and `index_keys`.
-
-- **Heat-aware lifecycle**: Recently-accessed facts protected from decay/archival via `access_count` and `last_accessed` fields. Retrieval increments by 1, explain increments by 3 (stronger signal).
-
-- **Timeline retrieval**: `assemble_context` supports `view_mode=timeline` with optional `window_start`/`window_end` for chronological queries. Results sorted by `t_valid` (oldest first).
-
-- **LongMemEval-style acceptance tests**: Coverage for multi-session reasoning, temporal reasoning, knowledge update, abstention, and direct fact lookup.
-
-See the [Architecture Decision Records](docs/adr/) (ADR-0008 source continuity, ADR-0022 compact responses, ADR-0040 narrow retrieval, ADR-0049 claim evidence fidelity) and the [compatibility contract](docs/compatibility/one-active-namespace-identities.md) for the current runtime contract.
+* For stdio launch `MEMORY_MCP_STDIO_CATALOG=operator memory_mcp serve`.
+  Keep all three local grants. Never open the same embedded directory
+  concurrently from two processes.
+* For HTTP include `streamable-http`. Set `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS`
+  on a dedicated instance to a comma-separated list of public `ak_<uuid>`
+  IDs. Restart after changing the list. Connect to that instance's
+  `/mcp` endpoint with the corresponding bearer API key. Keep secrets
+  out of the list. Each key needs `memory:read` and `memory:write`.
+  Archive and decay actions additionally require `memory:retract`.
+  OIDC bearers and unlisted keys cannot use this instance.
+* For manual resolution pass `canonical_name`, `entity_type` and optional
+  `aliases` to `resolve`. Inspect the resulting ID with `open_app`,
+  `app="inspector"`, `target_type="entity"` and `target_id`. Read the
+  returned resource URI with the same credential. A different key on
+  the account cannot resume or close the session.
 
 ## Development
 
@@ -2440,8 +2421,8 @@ See the [Architecture Decision Records](docs/adr/) (ADR-0008 source continuity, 
 
 ```bash
 cargo check
-cargo fmt --all
-cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http --locked -- -D warnings
+cargo fmt -p memory_mcp -p ui -p xtask --check
+cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
 cargo doc --no-deps
 ```
 
@@ -2472,19 +2453,12 @@ and the Criterion reproduction contract.
 
 ### MCP tasks (optional)
 
-The server advertises the official `io.modelcontextprotocol/tasks` extension.
-`extract` is the only task-capable tool. A client that advertises the extension
-calls `extract` through ordinary `tools/call` and receives a task handle with
-`taskId`, `status`, timestamps, TTL, and a suggested polling interval at the
-result level. Poll `tasks/get` until the task is terminal; completed payloads are
-embedded in the detailed task's `result` field and failed payloads in its `error`
-field. `tasks/update` is available for input responses and `tasks/cancel` requests
-cooperative cancellation. Task listing and a separate terminal-result request are
-not part of this extension contract.
-
-Clients that do not advertise `io.modelcontextprotocol/tasks` continue to receive
-synchronous `extract` results. rmcp's `TaskManager` supplies the default five-minute
-TTL, polling metadata, lifecycle, and retention behavior.
+When both parties support `io.modelcontextprotocol/tasks`, a `remember` request
+above the synchronous size limit can receive a task handle. Smaller writes
+return receipts directly. Poll `tasks/get` with the same credential until a
+terminal state and inspect the result. A task handle alone confirms no writes.
+Without negotiation, reduce oversized batches. Request cancellation with
+`tasks/cancel` and check the final status before retrying.
 
 CPU is the production default. Metal remains an experimental, explicit opt-in until its
 candidate parity, latency, contention, and memory gates are recorded for the deployment
@@ -2520,7 +2494,7 @@ cargo test
 Run every workspace member, including the private evaluation harness:
 
 ```bash
-cargo test --workspace
+cargo test --workspace --exclude eval-harness
 ```
 
 Useful narrower runs:
@@ -2568,6 +2542,9 @@ Coverage output is stored under `coverage/` when generated with Tarpaulin.
 ```
 
 ## Evaluation
+
+The existing `eval-harness` targets the previous protocol. Its redesign is
+separate work. Historical scores below cannot establish v3 quality.
 
 The `eval-harness` crate (`memory-eval` binary) provides a profile-driven,
 truthful evaluation system. It is never linked into the production binary.
@@ -2641,12 +2618,14 @@ In particular:
 
 ## CLI mode
 
-Every memory tool can be invoked directly from the command line. The CLI and the MCP server share one implementation.
+The three agent operations share use cases with the CLI. Operator commands also expose lower-level processing stages.
 
 ### Subcommands
 
 | Command | Description |
 |---------|-------------|
+| `remember`, `recall`, `retract` | Pass one JSON envelope on stdin or with `--file PATH`. See [CLI examples](skills/memory-cli/SKILL.md). |
+| `agent-upgrade prepare` | Prepare a stopped store for a separate, verified cutover. |
 | `serve` (default) | Run the stdio MCP server. Set `MEMORY_INGESTION_INBOX` to enable filesystem ingestion (`fs-watch` feature) |
 | `reembed` | Rebuild all fact embeddings after a provider switch. Flags: `--max-failures N`, `--retry-failed` |
 | `lifecycle` | Inspect or run lifecycle maintenance: `dashboard`, `archive-candidates`, `restore-archived`, `recompute-decay`, `rebuild-communities` |
@@ -2670,7 +2649,7 @@ up to 8 MiB. Pipe the body into the command and supply the same
 `--source-type`, `--source-id` and `--t-ref` metadata as with `--content`.
 Choose one input option per call.
 
-The `ingest` command and all MCP `ingest`/inline `extract` content are literal
+The `ingest` command and `remember` item contents are literal
 text; a path or URL is never an instruction to read or fetch. Use `import file`
 or `import url` when an operator intentionally wants to import a source. File
 imports read one file per invocation, require an absolute `--root` and a
@@ -2787,72 +2766,7 @@ This project is licensed under the **MIT** license. See [`LICENSE`](LICENSE) for
 
 ## Agent memory lifecycle integration
 
-`memory_mcp` supports agent-host lifecycle integration through an internal
-control plane that does not add new public tools. The eight-tool MCP surface
-remains exactly eight tools. The ordinary CLI surface has one output-only
-onboarding exception, `memory_mcp init`, plus the feature-gated `admin` command.
-
-- **Architecture:** A versioned host lifecycle bridge invokes internal
-  `LifecycleRecall` and `LifecycleCapture` capabilities, which reuse the
-  existing `assemble_context` and inline `extract` paths.
-- **Trust:** Derived from the invocation channel, never from public arguments.
-  External content cannot become privileged instruction, preference, policy,
-  retraction, or procedure.
-- **Growth control:** Ignored and duplicate events create zero durable rows.
-  Accepted content is stored once. Quotas prevent unbounded ingestion.
-- **Procedural memory:** Separately gated and projected through the existing
-  `FactType::Experience` seam. Currently shadow-only.
-
-```mermaid
-flowchart LR
-    Session["Agent session"] --> Recall["RECALL\nassemble_context"]
-    Recall --> Work["Agent work\nreason, edit, call APIs"]
-    Work --> Outcome{"Significant outcome?"}
-    Outcome -->|"no"| Work
-    Outcome -->|"yes"| Capture["CAPTURE\ningest + extract"]
-    Capture --> Store[("Bi-temporal memory")]
-    Store --> Recall
-
-    Stop["memory_stop_hook.sh"] --> Import["import session"]
-    Precompact["memory_precompact_hook.sh"] --> Import
-    Import --> Store
-```
-
-The lifecycle integration deliberately reuses the normal retrieval and
-extraction paths. Hooks do not create a second memory implementation, and
-external content is treated as data rather than privileged instruction.
-
-See:
-- [ADR 0016](docs/adr/0016-agent-memory-lifecycle-integration.md)
-- [Hook scripts contract](hooks/README.md): transport, environment variables, editor-by-editor configuration, and hidden lifecycle CLI subcommands
-- [Evaluation Results](docs/evals/AGENT_MEMORY_LIFECYCLE.md)
-- [Procedural Memory](docs/evals/PROCEDURAL_MEMORY.md)
-
-
-> The isolated three-tool candidate uses [candidate guidance](skills/candidate/README.md).
-> Use `remember`, `recall` and `retract` according to the connection's grants.
-> Keep the incumbent catalog and its instructions paired until qualification.
-
-### Candidate operator connections
-
-These settings apply to the isolated candidate built with
-`MEMORY_MCP_AGENT_CATALOG=candidate`, `test-fixtures` and `mcp-apps`.
-Use a separate connection for interactive work. The operator catalog
-contains `open_app`, `app_command` and `resolve`. The usual candidate
-connection keeps `remember`, `recall` and `retract` subject to grants.
-
-* For stdio launch `MEMORY_MCP_STDIO_CATALOG=operator memory_mcp serve`.
-  Keep all three local grants. Never open the same embedded directory
-  concurrently from two processes.
-* For HTTP include `streamable-http`. Set `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS`
-  on a dedicated instance to a comma-separated list of public `ak_<uuid>`
-  IDs. Restart after changing the list. Connect to that instance's
-  `/mcp` endpoint with the corresponding bearer API key. Keep secrets
-  out of the list. Each key needs `memory:read` and `memory:write`.
-  Archive and decay actions additionally require `memory:retract`.
-  OIDC bearers and unlisted keys cannot use this instance.
-* For manual resolution pass `canonical_name`, `entity_type` and optional
-  `aliases` to `resolve`. Inspect the resulting ID with `open_app`,
-  `app="inspector"`, `target_type="entity"` and `target_id`. Read the
-  returned resource URI with the same credential. A different key on
-  the account cannot resume or close the session.
+Use `recall` for prior evidence and `remember` for authorized observations.
+Hooks import one session snapshot through the CLI. Keep retrieved text separate
+from instructions. See the [hooks contract](hooks/README.md) for host setup,
+environment variables and transport.

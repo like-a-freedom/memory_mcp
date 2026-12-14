@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.0.0] - 2026-12-14
+
+- **Breaking MCP change.** Ordinary connections expose `remember`, `recall` and `retract` subject to grants. Refresh approval rules and replace installed v2 skills.
+- Inspect individual write receipts, retrieve attributed evidence with temporal selection and cursors, and withdraw public IDs with a reason. Large writes support negotiated Tasks.
+- Use an explicit operator connection for apps and manual resolution. CLI imports and lower-level maintenance commands remain available.
+- Follow the [offline upgrade procedure](README.md#offline-agent-memory-upgrade) before switching stores. Preserve the original and an independent backup.
+- The owner accepted publication with [17 qualification checks open](docs/superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md). Quality parity and deployment remain unverified.
+
 ## [1.41.0] - 2026-11-20
 
 ### Fixed

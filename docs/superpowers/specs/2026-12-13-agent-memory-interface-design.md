@@ -2,7 +2,7 @@
 
 The three capabilities, support policy and Q51–Q64 contract decisions were
 accepted on 2026-12-13. Candidate implementation completed on 2026-12-14.
-The deployed eight tools remain in service. No comparative qualification is claimed.
+[ADR-0090](../../adr/0090-v3-release-boundary.md) makes these tools the v3 default. Production cutover remains separate. No comparative qualification is claimed.
 
 ## Contract ownership
 

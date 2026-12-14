@@ -2,8 +2,7 @@
 
 Accepted on 2026-12-13 for the target design. This settles the agent tool
 boundary left open by [ADR-0085](0085-agent-memory-responsibilities.md) and
-[ADR-0086](0086-agent-memory-write-and-read-semantics.md). The existing
-eight-tool deployment remains unchanged pending migration and evaluation.
+[ADR-0086](0086-agent-memory-write-and-read-semantics.md). See [ADR-0090](0090-v3-release-boundary.md) for the v3 default and separate production decision.
 
 ## Three tools
 

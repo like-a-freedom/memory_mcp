@@ -1,31 +1,26 @@
 # Context — Memory MCP
 
-> The isolated three-tool candidate uses [candidate guidance](skills/candidate/README.md).
-> Use `remember`, `recall` and `retract` according to the connection's grants.
-> Keep the incumbent catalog and its instructions paired until qualification.
+> v3 uses [grant-scoped guidance](skills/README.md) for `remember`, `recall`
+> and `retract`. Operator connections use a separate catalog. Keep any v2
+> deployment paired with its own guides until the offline cutover.
 
 
 > Shared context document for the memory_mcp codebase. This file records the
 > canonical vocabulary, architectural seams, and non-negotiable constraints
 > that every contributor and agent must follow.
 
-## Public surface (frozen)
+## Public surface
 
-[ADR-0087](docs/adr/0087-minimal-agent-memory-interface.md) defines the
-three-tool candidate. The current freeze remains until the
-[transition gates](docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md#qualification) pass.
-
-Exactly eight MCP tools. The `public_surface_snapshot` test in
-`crates/memory-mcp/tests/agent_memory_lifecycle_release_gate.rs` freezes this
-surface.
-
-```text
-ingest, extract, resolve, assemble_context, explain, invalidate, open_app, app_command
-```
+[ADR-0090](docs/adr/0090-v3-release-boundary.md) puts the
+[three operations](docs/adr/0087-minimal-agent-memory-interface.md) on ordinary
+connections. The live registry test in
+`crates/memory-mcp/tests/agent_memory_lifecycle_release_gate.rs` checks
+`remember`, `recall` and `retract`. Grants can reduce this set. Only an explicit
+operator connection with `mcp-apps` offers `open_app`, `app_command` and `resolve`.
 
 Lifecycle integration adds no public MCP tool. The one output-only onboarding
 exception, `memory_mcp init`, is authorized by ADR-0030; it prints host
-configuration, does not build a service, and does not change the eight-tool MCP
+configuration, does not build a service, and does not change the agent MCP
 surface. Operator-only lifecycle maintenance is exposed through the ordinary
 CLI under ADR-0047 and is not part of the MCP tool surface. Any future
 public-surface proposal requires a separate ADR and the evidence gate described

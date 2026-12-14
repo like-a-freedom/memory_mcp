@@ -1,5 +1,12 @@
 # Agent memory qualification and cutover
 
+## Release decision on 2026-12-14
+
+[ADR-0090](../../adr/0090-v3-release-boundary.md) moves the catalog switch
+and stable version designation ahead of qualification. The 17 checks below
+remain open for evidence and production deployment. Use a pinned v2 control,
+since the v3 build no longer selects a catalog through a test flag.
+
 ## Scope
 
 Candidate implementation closed on 2026-12-14 at `f66a85ce`. All 44 implementation
@@ -11,7 +18,7 @@ Use the [contract](../specs/2026-12-13-agent-memory-interface-design.md),
 [incumbent record](../../evals/AGENT_MEMORY_INCUMBENT_2026-12-13.md) and
 [local validation cases](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation).
 The deployed eight-tool build and guidance stay paired until qualification.
-Keep the three-tool candidate isolated. Never mix catalogs within a request.
+Keep each deployment paired with its own skill bundle. Never mix catalogs within a request.
 
 The legacy `eval-harness` assumes the old contracts. Its redesign is a separate
 work package outside the completed product implementation. Existing probes and
@@ -102,7 +109,7 @@ the smallest affected regression set. Requalify any changed release artifact.
 ## 13. Verify client guidance and packaging
 
 - [ ] **13.4** Validate candidate guidance against passing examples. Reconcile
-  [candidate skills](../../../skills/candidate/README.md), `crates/memory-mcp/src/mcp/skills.rs`,
+  [v3 skills](../../../skills/README.md), `crates/memory-mcp/src/mcp/skills.rs`,
   hooks/README.md, README, AGENTS, CONTEXT and packaging. Verify installed prompts, resources and
   actual CLI help. Pin identical legacy guidance for A and B. Use common task instructions and
   equivalent context budgets for the catalog comparison. Run shipped skill bundles separately as an
@@ -124,10 +131,7 @@ the smallest affected regression set. Requalify any changed release artifact.
 
 - [ ] **14.2** After optional gates and before sealed qualification freeze C and build the final candidate
   without legacy agent dispatch or B-only code. Repeat the [offline upgrade and recovery drill](../../operations/RESTORE_DRILL.md#automatic-offline-preparation)
-  against the exact release binaries and production feature set before opening the holdout. Update
-  crates/memory-mcp/tests/agent_memory_lifecycle_release_gate.rs to freeze the new list only in the candidate
-  revision. Reconcile CLI, HTTP and observability names, test fixtures, compatibility policy and
-  release notes. Keep the old binary for rollback.
+  against the exact release binaries and production feature set before opening the holdout. Verify the live registry and packaged skill resources against the release notes. Keep the old binary for rollback.
 
 - [ ] **14.3** Run the 02 design, including both real transports, forced provider failures and normal
   profiles. Record independent state before and after each history and transient denied effects.

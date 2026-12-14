@@ -128,7 +128,7 @@ Repeat the drill on the final release artifact and a fresh consistent backup.
 
 ## Automatic offline preparation
 
-Use `agent-upgrade prepare` for the candidate application format. This is a
+Use `agent-upgrade prepare` for the v3 application format. This is a
 planned maintenance operation. The disaster recovery and credential rotation
 policy above applies to a separate incident recovery. The [manual commands](#offline-primary-inspection-for-the-agent-memory-candidate)
 below remain useful for diagnosis, independent verification and recovery.

@@ -1,8 +1,8 @@
 # AGENTS.md — Memory MCP
 
-> The isolated three-tool candidate uses [candidate guidance](skills/candidate/README.md).
-> Use `remember`, `recall` and `retract` according to the connection's grants.
-> Keep the incumbent catalog and its instructions paired until qualification.
+> v3 uses [grant-scoped guidance](skills/README.md) for `remember`, `recall`
+> and `retract`. Operator connections use a separate catalog. Keep any v2
+> deployment paired with its own guides until the offline cutover.
 
 
 Rust-based MCP server for agent long-term memory. Two composition roots share the same protocol-agnostic capabilities: `memory_mcp` (CLI and stdio MCP) and `memory_mcp_http` (multi-user Streamable HTTP SaaS). The server ingests episodes, extracts entities and facts, resolves aliases, and assembles context with bi-temporal validity. The workspace MSRV (`rust-version`) is `1.100.0`; `rust-toolchain.toml` selects rolling `stable`. Docker uses the official rolling `rust:slim-trixie` tags, and the CI setup action also selects `stable`. `cargo run -p xtask -- check-toolchain-pin` verifies those channel selectors agree. The stable compiler may advance without a repository change. See [README.md](README.md) for setup.
@@ -41,8 +41,8 @@ cargo test -p memory_mcp                 # Test production crate (prefer narrowi
                                          #   -p <crate>, --test <target>, or a name filter)
 cargo check                              # Fast compile check
 # Lint (zero warnings required) — same feature set as CI:
-cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
-cargo fmt --all --check                  # Format check (zero diff)
+cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
+cargo fmt -p memory_mcp -p ui -p xtask --check                  # Format check (zero diff)
 cargo fmt --all                          # Auto-format
 cargo run -- serve                       # Start MCP server (stdio)
 MEMORY_INGESTION_INBOX=/absolute/path cargo run -- serve  # Serve with filesystem ingestion (fs-watch is default)
@@ -62,17 +62,17 @@ Paths like `src/…` below are relative to `crates/memory-mcp/src/`.
 - Expose raw SurrealDB queries as MCP tools — wrap in owner use cases
 - Expose a caller-supplied table name to an application-facing read — use
   owner-named scopes
-- Delete facts — use `invalidate` to preserve audit trail
+- Delete facts — use `retract` on the agent connection to preserve history
 - Use `unwrap()` in production code — return `Result` or `?`
 - Add large dependencies without feature-gating them
 
 **Ask before:**
-- Adding a new MCP tool (requires ADR — deployed `v2.1.5` 8-tool surface frozen until `v3.0.0` qualification and cutover per [ADR-0087](docs/adr/0087-minimal-agent-memory-interface.md))
+- Adding a new MCP tool (requires ADR under [ADR-0087](docs/adr/0087-minimal-agent-memory-interface.md))
 - Modifying generated code or migration files
 - Changing dependencies in `Cargo.toml`
 
 **Always:**
-- Run `cargo clippy --workspace --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings` before shipping
+- Run `cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings` before shipping
 - Add tests for new functionality
 - Follow the design principles below
 
@@ -144,12 +144,12 @@ See [`docs/operations/LOGGING.md`](docs/operations/LOGGING.md) for the runbook.
 
 Recall-then-capture loop. Memory supports decisions but does not replace live verification.
 
-**Recall** (`assemble_context`):
+**Recall** (`recall`):
 - At session start
 - Before file writes, deployments, API calls
 - After compaction or context window eviction
 
-**Capture** (`ingest` + `extract`):
+**Capture** (`remember`):
 - After verified success, failure with root cause, or decisions future work should respect
 - Before compaction
 - At task/turn stop for significant outcomes

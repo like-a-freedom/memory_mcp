@@ -48,7 +48,7 @@ For the OIDC account endpoint `POST /api/v1/account/api_keys`, send
 `{"name":"reader","grants":["memory:read"]}` for a read-only credential.
 Use `["memory:write"]` for capture only. Omitting `grants` retains both
 permissions. Empty, duplicate, null and unknown grants or misspelled
-fields return HTTP 400. Only the candidate accepts an explicit
+fields return HTTP 400. Use v3 for an explicit
 `memory:retract` selection. Use the account endpoint with the owner's
 authenticated session and CSRF token. A stale authentication requires a new
 provider login (401). Missing account permission returns 403. The account
@@ -95,7 +95,7 @@ using disposable root/root credentials. Run only this case and destroy both
 instances and credentials after the drill.
 
 ```sh
-MEMORY_MCP_AGENT_CATALOG=candidate cargo gc test -p memory_mcp --locked \
+cargo gc test -p memory_mcp --locked \
   --features fs-watch,mcp-apps,streamable-http,test-fixtures \
   --test http_control_plane -- --ignored --exact keycloak_recent_auth
 ```
