@@ -22,17 +22,21 @@ pub(crate) struct Inspection {
     missing: usize,
 }
 
+pub(crate) fn create_upgrade_directory(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(not(unix))]
+    fs::create_dir(path)
+}
+
 // A physical fingerprint for a stopped store. Frame each name and hash
 // each subtree separately so changes in file boundaries cannot collide.
 fn tree_digest(source: &Path, copy: Option<&Path>) -> std::io::Result<[u8; 32]> {
     if let Some(destination) = copy {
-        let mut builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
-        builder.create(destination)?;
+        create_upgrade_directory(destination)?;
     }
     let mut entries = fs::read_dir(source)?.collect::<std::io::Result<Vec<_>>>()?;
     entries.sort_by_key(fs::DirEntry::file_name);
@@ -497,13 +501,7 @@ pub(crate) fn workspace(
             return Err(invalid());
         }
     }
-    let mut builder = fs::DirBuilder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(&root).map_err(|_| invalid())?;
+    create_upgrade_directory(&root).map_err(|_| invalid())?;
     Ok(root)
 }
 

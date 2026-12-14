@@ -10,6 +10,6 @@ pub(crate) use super::agent_upgrade::{
 
 #[cfg(feature = "streamable-http")]
 pub(crate) use super::agent_upgrade::{
-    copy_offline_store, existing_store, open_offline_copy, open_report, ready, save_report,
-    track_extensions, verify_preserved, workspace,
+    copy_offline_store, create_upgrade_directory, existing_store, open_offline_copy, open_report,
+    ready, save_report, track_extensions, verify_preserved, workspace,
 };

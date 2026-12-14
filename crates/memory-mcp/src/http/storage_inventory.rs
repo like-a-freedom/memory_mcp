@@ -272,13 +272,7 @@ pub(crate) fn copy_http_store(
         return Err(invalid());
     }
     if !resume {
-        let mut builder = std::fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
-        builder.create(&root).map_err(|_| invalid())?;
+        crate::operations::api::create_upgrade_directory(&root).map_err(|_| invalid())?;
     }
     let registry_copy = root.join("control");
     let tenant_copy = root.join("tenants");
