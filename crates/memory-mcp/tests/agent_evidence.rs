@@ -1,3 +1,6 @@
+#[path = "common/observation.rs"]
+mod observation;
+use observation::store_observation;
 mod common;
 
 use memory_mcp::models::{
@@ -137,7 +140,7 @@ async fn hidden_candidates_are_indistinguishable_from_absence_at_scan_limit() {
 #[tokio::test]
 async fn hidden_episodes_do_not_displace_raw_evidence_or_signal_truncation() {
     let memory = common::TestMemory::new(false).await;
-    memory_mcp::memory::api::remember_observation(&memory.service, "Atlas budget 30", None)
+    store_observation(&memory.service, "Atlas budget 30")
         .await
         .expect("remember");
     let absent = audit(&memory, Some(vec![])).await;
@@ -557,12 +560,12 @@ async fn procedure_recall_preserves_failure_beside_success_and_separates_interpr
 #[tokio::test]
 async fn newer_derivation_cannot_displace_primary_observation_and_keeps_its_reference() {
     use memory_mcp::memory::api::{
-        PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, remember_observation,
+        PolicyTagVisibility, RememberBatch, RememberItem, remember_batch,
     };
     use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
-    let primary = remember_observation(&memory.service, "Atlas deployment probe returned v2", None)
+    let primary = store_observation(&memory.service, "Atlas deployment probe returned v2")
         .await
         .expect("primary")
         .source_id;
@@ -606,7 +609,6 @@ async fn newer_derivation_cannot_displace_primary_observation_and_keeps_its_refe
 }
 
 async fn projected_observations(derived: bool) -> common::TestMemory {
-    use memory_mcp::memory::api::remember_observation;
     let mut memory = common::TestMemory::new(false).await;
     memory.service = common::exposing_claims(memory.service).expect("enable evidence");
     let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
@@ -636,7 +638,7 @@ async fn projected_observations(derived: bool) -> common::TestMemory {
             };
             id.clone()
         } else {
-            remember_observation(&memory.service, &content, None)
+            store_observation(&memory.service, &content)
                 .await
                 .expect("store")
                 .source_id
@@ -817,13 +819,11 @@ async fn derived_claim_cannot_manufacture_a_conflict_with_its_own_basis() {
 
 #[tokio::test]
 async fn source_detail_bounds_verbatim_text_and_reports_scalar_continuation() {
-    use memory_mcp::memory::api::{
-        PolicyTagVisibility, RecallDetail::*, SourceLimitation, remember_observation,
-    };
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail::*, SourceLimitation};
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
     let text = "🔍ёж".repeat(500);
-    let source = remember_observation(&memory.service, &text, None)
+    let source = store_observation(&memory.service, &text)
         .await
         .expect("store");
     let store = EpisodeStoreClient::from(&memory.service);
@@ -856,11 +856,11 @@ async fn source_detail_bounds_verbatim_text_and_reports_scalar_continuation() {
 
 #[tokio::test]
 async fn full_detail_accounts_for_json_escape_expansion_before_cutting_a_source() {
-    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, remember_observation};
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail};
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
     let text = "a\u{1f}".repeat(4000);
-    let source = remember_observation(&memory.service, &text, None)
+    let source = store_observation(&memory.service, &text)
         .await
         .expect("store");
     let store = EpisodeStoreClient::from(&memory.service);

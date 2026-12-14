@@ -1,15 +1,16 @@
+#[path = "common/observation.rs"]
+mod observation;
+use observation::store_observation;
 mod common;
 
-use memory_mcp::memory::api::{
-    PolicyTagVisibility, RecallDetail, RecallPages, remember_observation,
-};
+use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, RecallPages};
 use memory_mcp::storage::{DbClient, EpisodeStoreClient};
 
 #[tokio::test]
 async fn unicode_cursor_ignores_later_inserts_and_reconstructs_each_scalar_once() {
     let memory = common::TestMemory::new(false).await;
     let original = "🔍е\u{301}🦀".repeat(140);
-    let source = remember_observation(&memory.service, &original, None)
+    let source = store_observation(&memory.service, &original)
         .await
         .expect("store");
     let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
@@ -20,7 +21,7 @@ async fn unicode_cursor_ignores_later_inserts_and_reconstructs_each_scalar_once(
         .expect("first");
     let cursor = first.cursor.expect("more");
     assert!(!cursor.contains("🔍"));
-    remember_observation(&memory.service, "late arrival", None)
+    store_observation(&memory.service, "late arrival")
         .await
         .expect("insert");
     let second = pages.resume("local", &tags, &cursor).await.expect("resume");
@@ -36,7 +37,7 @@ async fn unicode_cursor_ignores_later_inserts_and_reconstructs_each_scalar_once(
 async fn withdrawn_target_and_foreign_cursor_fail_like_an_unknown_cursor() {
     use memory_mcp::memory::api::WithdrawalStore;
     let memory = common::TestMemory::new(false).await;
-    let source = remember_observation(&memory.service, &"a".repeat(400), None)
+    let source = store_observation(&memory.service, &"a".repeat(400))
         .await
         .expect("store");
     let store = EpisodeStoreClient::from(&memory.service);
@@ -79,7 +80,7 @@ async fn withdrawn_target_and_foreign_cursor_fail_like_an_unknown_cursor() {
 #[tokio::test]
 async fn snapshot_refinement_does_not_advance_the_knowledge_boundary() {
     let memory = common::TestMemory::new(false).await;
-    let original = remember_observation(&memory.service, "first", None)
+    let original = store_observation(&memory.service, "first")
         .await
         .expect("store");
     let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
@@ -88,7 +89,7 @@ async fn snapshot_refinement_does_not_advance_the_knowledge_boundary() {
         .addressed("local", &tags, &[original.source_id], RecallDetail::Brief)
         .await
         .expect("first");
-    let late = remember_observation(&memory.service, "later", None)
+    let late = store_observation(&memory.service, "later")
         .await
         .expect("insert");
     let refined = pages
@@ -127,7 +128,7 @@ async fn addressed_page_rejects_an_unbounded_reference_list_before_lookup() {
 #[tokio::test]
 async fn cursor_rechecks_grants_for_already_consumed_positions() {
     let memory = common::TestMemory::new(false).await;
-    let private = remember_observation(&memory.service, "earlier", None)
+    let private = store_observation(&memory.service, "earlier")
         .await
         .expect("store");
     memory
@@ -139,7 +140,7 @@ async fn cursor_rechecks_grants_for_already_consumed_positions() {
         )
         .await
         .expect("restrict source");
-    let public = remember_observation(&memory.service, &"z".repeat(400), None)
+    let public = store_observation(&memory.service, &"z".repeat(400))
         .await
         .expect("store");
     let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
@@ -175,7 +176,7 @@ async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespa
         time::{Duration, Instant},
     };
     let memory = common::TestMemory::new(false).await;
-    let source = remember_observation(&memory.service, &"a".repeat(400), None)
+    let source = store_observation(&memory.service, &"a".repeat(400))
         .await
         .expect("store");
     let store = EpisodeStoreClient::from(&memory.service);
@@ -285,7 +286,7 @@ async fn query_cursor_keeps_order_across_projection_and_insert_and_replays_ident
             .expect("enrich"),
         2
     );
-    remember_observation(&memory.service, "Atlas new", None)
+    store_observation(&memory.service, "Atlas new")
         .await
         .expect("insert");
     let next = pages.resume("local", &tags, &token).await.expect("next");
@@ -314,10 +315,10 @@ async fn query_cursor_keeps_order_across_projection_and_insert_and_replays_ident
 #[tokio::test]
 async fn changed_attribution_invalidates_a_cursor_even_when_the_text_is_identical() {
     let memory = common::TestMemory::new(false).await;
-    let parent = remember_observation(&memory.service, "earlier", None)
+    let parent = store_observation(&memory.service, "earlier")
         .await
         .expect("basis");
-    let source = remember_observation(&memory.service, &"a".repeat(400), None)
+    let source = store_observation(&memory.service, &"a".repeat(400))
         .await
         .expect("report");
     let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
@@ -410,7 +411,7 @@ async fn replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction() 
         .expect("other");
     let tags = PolicyTagVisibility::new(vec![]);
     let mcp = &first.runtime().mcp_service;
-    let source = remember_observation(mcp.service().as_ref(), &"я".repeat(410), None)
+    let source = store_observation(mcp.service().as_ref(), &"я".repeat(410))
         .await
         .expect("write");
     let page = mcp
@@ -466,7 +467,7 @@ async fn replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction() 
 async fn escaped_items_share_the_serialized_page_budget_without_skipping_positions() {
     let memory = common::TestMemory::new(false).await;
     let text = "a\u{1f}".repeat(2900);
-    let source = remember_observation(&memory.service, &text, None)
+    let source = store_observation(&memory.service, &text)
         .await
         .expect("store");
     let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
@@ -501,7 +502,7 @@ async fn escaped_items_share_the_serialized_page_budget_without_skipping_positio
 #[tokio::test]
 async fn oversized_attribution_cannot_issue_an_empty_continuation() {
     let memory = common::TestMemory::new(false).await;
-    let source = remember_observation(&memory.service, "evidence", None)
+    let source = store_observation(&memory.service, "evidence")
         .await
         .expect("store");
     memory
@@ -549,7 +550,7 @@ async fn recall_cursor_preserves_window_while_refinement_changes_it() {
     use memory_mcp::mcp::{RecallParams, recall_payload};
     use serde_json::json;
     let memory = common::TestMemory::new(false).await;
-    let source = remember_observation(&memory.service, &"z".repeat(420), None)
+    let source = store_observation(&memory.service, &"z".repeat(420))
         .await
         .expect("store");
     let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
@@ -576,7 +577,7 @@ async fn recall_cursor_preserves_window_while_refinement_changes_it() {
 async fn current_snapshot_refinement_cannot_restore_a_withdrawn_cached_hit() {
     use memory_mcp::memory::api::WithdrawalStore;
     let memory = common::TestMemory::new(false).await;
-    let source = remember_observation(&memory.service, "walrus reference", None)
+    let source = store_observation(&memory.service, "walrus reference")
         .await
         .expect("store");
     let store = EpisodeStoreClient::from(&memory.service);

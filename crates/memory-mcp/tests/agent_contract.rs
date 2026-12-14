@@ -1,4 +1,7 @@
 #![cfg(feature = "test-fixtures")]
+#[path = "common/observation.rs"]
+mod observation;
+use observation::store_observation;
 #[path = "common/agent_stdio.rs"]
 mod agent_stdio;
 mod common;
@@ -346,14 +349,13 @@ async fn with_projected_claim(quote: &str) -> (common::TestMemory, String, Strin
 }
 
 async fn with_projected_fact(content: &str, quote: &str) -> (common::TestMemory, String, String) {
-    use memory_mcp::memory::api::remember_observation;
     use memory_mcp::storage::DbClient;
     let mut memory = common::TestMemory::new(false).await;
     memory.service = common::exposing_claims(memory.service).unwrap();
     let atlas = common::resolve_entity(&memory.service, "project", "Atlas")
         .await
         .unwrap();
-    let source = remember_observation(&memory.service, content, None)
+    let source = store_observation(&memory.service, content)
         .await
         .unwrap()
         .source_id;

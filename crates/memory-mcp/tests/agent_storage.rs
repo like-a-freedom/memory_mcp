@@ -1,3 +1,6 @@
+#[path = "common/observation.rs"]
+mod observation;
+use observation::store_observation;
 use std::sync::Arc;
 
 use memory_mcp::memory::request_store::RequestStoreClient;
@@ -865,15 +868,28 @@ async fn http_observation_and_its_identity_survive_surreal_kv_restart_and_replay
 
 #[tokio::test]
 async fn admission_returns_an_addressable_durable_source() {
-    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation, remember_observation};
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation};
     use memory_mcp::service::MemoryService;
 
     let db = database().await;
     let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
         .expect("memory service");
-    let receipt = remember_observation(&service, "  preserved café\n", None)
+    let receipt = store_observation(&service, "  preserved café\n")
         .await
         .expect("admit observation");
+    let jobs = db
+        .query(
+            "SELECT VALUE episode_id FROM event_projection_job",
+            None,
+            "tenant",
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        jobs.as_array().unwrap().len(),
+        1,
+        "a single observation must also schedule enrichment"
+    );
     let reader = EpisodeStoreClient::new(db, "tenant");
     let source = recall_observation(
         &reader,
@@ -890,13 +906,13 @@ async fn admission_returns_an_addressable_durable_source() {
 
 #[tokio::test]
 async fn undated_observation_is_searchable_without_extraction() {
-    use memory_mcp::memory::api::{PolicyTagVisibility, remember_observation, search_observations};
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
     use memory_mcp::service::MemoryService;
 
     let db = database().await;
     let writer = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
         .expect("memory service");
-    let receipt = remember_observation(&writer, "Солнечная батарея запланирована", None)
+    let receipt = store_observation(&writer, "Солнечная батарея запланирована")
         .await
         .expect("admit observation");
     let reader = EpisodeStoreClient::new(db, "tenant");
@@ -966,16 +982,15 @@ async fn source_search_includes_a_source_with_an_allowed_tag() {
 
 #[tokio::test]
 async fn equal_observations_without_a_retry_key_remain_distinct() {
-    use memory_mcp::memory::api::remember_observation;
     use memory_mcp::service::MemoryService;
 
     let db = database().await;
     let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
         .expect("memory service");
-    let first = remember_observation(&service, "the same observation", None)
+    let first = store_observation(&service, "the same observation")
         .await
         .expect("first");
-    let second = remember_observation(&service, "the same observation", None)
+    let second = store_observation(&service, "the same observation")
         .await
         .expect("second");
     assert_ne!(first.source_id, second.source_id);
@@ -992,14 +1007,12 @@ async fn equal_observations_without_a_retry_key_remain_distinct() {
 
 #[tokio::test]
 async fn admission_refuses_credential_material_before_persisting() {
-    use memory_mcp::memory::api::remember_observation;
     use memory_mcp::service::MemoryService;
 
     let db = database().await;
     let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
         .expect("memory service");
-    let result =
-        remember_observation(&service, "source.API_KEY=sensitive-lineage-canary", None).await;
+    let result = store_observation(&service, "source.API_KEY=sensitive-lineage-canary").await;
     assert!(matches!(
         result,
         Err(memory_mcp::MemoryError::Validation(_))
@@ -1020,7 +1033,6 @@ async fn admission_refuses_credential_material_before_persisting() {
 async fn http_runtime_admission_commits_source_and_change_event_together() {
     use memory_mcp::http::registry::models::{NamespaceBinding, Tenant, TenantStatus};
     use memory_mcp::http::runtime::storage::TenantRuntime;
-    use memory_mcp::memory::api::remember_observation;
 
     let db = database().await;
     db.query(
@@ -1048,7 +1060,7 @@ async fn http_runtime_admission_commits_source_and_change_event_together() {
         .await
         .expect("HTTP tenant runtime");
     let service = runtime.mcp_service.service();
-    let receipt = remember_observation(service.as_ref(), "http original", None)
+    let receipt = store_observation(service.as_ref(), "http original")
         .await
         .expect("admit observation");
     let source = EpisodeStoreClient::new(db.clone(), "tenant")

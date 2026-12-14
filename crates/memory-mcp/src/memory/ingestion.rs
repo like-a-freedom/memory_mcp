@@ -518,107 +518,18 @@ impl super::api::BatchWriter for IngestionService {
     }
 }
 
-#[async_trait::async_trait]
-impl crate::memory::api::ObservationWriter for IngestionService {
-    async fn write_observation(
-        &self,
-        content: &str,
-        access: Option<AccessPayload>,
-    ) -> Result<String, MemoryError> {
-        self.rate_limiter.check_access(access.as_ref())?;
-        if crate::models::contains_credential_material(content) {
-            return Err(MemoryError::Validation(
-                "ingest refused because the content or metadata resembles credential material"
-                    .into(),
-            ));
-        }
-        let (episode_id, source_id, record) = observation_record(content);
-        #[cfg(feature = "streamable-http")]
-        if self.outbox_enabled {
-            self.episode_store
-                .create_agent_observation_with_event(
-                    &episode_id,
-                    &source_id,
-                    record,
-                    "ui://memory/apps/ingestion_review",
-                )
-                .await?;
-        } else {
-            self.episode_store
-                .create_agent_observation(&episode_id, &source_id, record)
-                .await?;
-        }
-        #[cfg(not(feature = "streamable-http"))]
-        self.episode_store
-            .create_agent_observation(&episode_id, &source_id, record)
-            .await?;
-        crate::observability::record_knowledge_write();
-        Ok(source_id)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Utc;
 
     #[tokio::test]
-    async fn admitted_observation_returns_the_identity_of_the_committed_source() {
-        use crate::memory::api::remember_observation;
-        use crate::service::mock_db::MockDbClient;
-        use std::sync::Mutex;
-
-        let committed = Arc::new(Mutex::new(None::<serde_json::Value>));
-        let write_state = committed.clone();
-        let query_state = committed.clone();
-        let read_state = committed.clone();
-        let db = MockDbClient::new()
-            .expect_transaction_with(|_| true, move |_, vars| {
-                *write_state.lock().expect("write lock") = vars.cloned();
-                Ok(())
-            })
-            .expect_query_with(|sql| sql.contains("agent_source_identity"), move |_, _| {
-                let state = query_state.lock().expect("query lock");
-                let row = state.as_ref().expect("committed");
-                Ok(json!([{"public_id": row["__agent_public_id"], "episode_id": row["__agent_episode_id"]}]))
-            })
-            .expect_select_one_with(move |_| {
-                let state = read_state.lock().expect("read lock");
-                Ok(state.clone())
-            });
-        let limiter = Arc::new(RateLimiter::with_clock(1, 1, || std::time::Duration::ZERO));
-        let service = IngestionService::new(
-            Arc::new(db),
-            "tenant".into(),
-            StdoutLogger::new("warn"),
-            limiter.clone(),
-        );
-        let access = AccessPayload {
-            caller_id: Some("caller".into()),
-            ..Default::default()
-        };
-        let result = remember_observation(&service, "  café\n", Some(access))
-            .await
-            .expect("one token must suffice to store the observation");
-        assert!(
-            !limiter.allow("caller"),
-            "the admission must spend that token"
-        );
-        let state = committed.lock().expect("result lock");
-        let row = state.as_ref().expect("source committed");
-        assert_eq!(row["content"], "  café\n");
-        assert_eq!(row["__agent_public_id"], result.source_id);
-        assert!(result.source_id.starts_with("src_v1_"));
-        assert!(row.get("t_ref").is_none());
-    }
-
-    #[tokio::test]
     async fn exhausted_caller_is_refused_before_any_observation_write() {
-        use crate::memory::api::remember_observation;
+        use crate::memory::api::{RememberBatch, remember_batch};
         use crate::service::mock_db::MockDbClient;
 
         let limiter = Arc::new(RateLimiter::with_clock(1, 1, || std::time::Duration::ZERO));
-        assert!(limiter.allow("caller"));
+        assert!(limiter.allow("owner"));
         let db = MockDbClient::new()
             .expect_transaction_with(|_| true, |_, _| panic!("a refused caller must not write"));
         let service = IngestionService::new(
@@ -627,11 +538,15 @@ mod tests {
             StdoutLogger::new("warn"),
             limiter,
         );
-        let access = AccessPayload {
-            caller_id: Some("caller".into()),
-            ..Default::default()
-        };
-        let result = remember_observation(&service, "observation", Some(access)).await;
+        let result = remember_batch(
+            &service,
+            &LocalAuthority,
+            &RememberBatch {
+                items: vec!["observation".into()],
+                idempotency_key: None,
+            },
+        )
+        .await;
         assert!(matches!(result, Err(MemoryError::Validation(_))));
     }
 
@@ -648,6 +563,40 @@ mod tests {
         async fn authorize(&self) -> Result<(), MemoryError> {
             Ok(())
         }
+    }
+
+    #[tokio::test]
+    async fn failed_observation_transaction_cannot_return_a_receipt() {
+        use crate::memory::api::{
+            BatchPosition, BatchWriter, RememberAuthority, RememberBatch, SubmittedBatch,
+            remember_batch,
+        };
+        use crate::memory::episode_store::AgentItemOutcome;
+        struct FailingWriter;
+        #[async_trait::async_trait]
+        impl BatchWriter for FailingWriter {
+            async fn write_batch<T: BatchPosition>(
+                &self,
+                _: &dyn RememberAuthority,
+                command: &SubmittedBatch<T>,
+            ) -> Result<Vec<AgentItemOutcome>, MemoryError> {
+                let [item] = command.items.as_slice() else {
+                    panic!("expected a single position")
+                };
+                assert_eq!(item.observation().unwrap().content, "  café\n");
+                Err(MemoryError::Storage("commit failed".into()))
+            }
+        }
+        let result = remember_batch(
+            &FailingWriter,
+            &LocalAuthority,
+            &RememberBatch {
+                items: vec!["  café\n".into()],
+                idempotency_key: None,
+            },
+        )
+        .await;
+        assert!(matches!(result, Err(MemoryError::Storage(_))));
     }
 
     #[tokio::test]

@@ -1309,6 +1309,9 @@ impl EpisodeStoreClient {
             );
             self.db.transaction_query(&script, Some(variables)).await
         };
+        if write.is_ok() {
+            crate::observability::record_knowledge_write();
+        }
         match self
             .read_agent_item_outcome_index(request_id, index)
             .await?

@@ -50,16 +50,6 @@ pub trait IngestionPort: Send + Sync {
     ) -> Result<String, MemoryError>;
 }
 
-/// Durable admission of an original observation.
-#[async_trait::async_trait]
-pub trait ObservationWriter: Send + Sync {
-    async fn write_observation(
-        &self,
-        content: &str,
-        access: Option<crate::models::AccessPayload>,
-    ) -> Result<String, MemoryError>;
-}
-
 /// Resolve visibility once before computing either side, including counts.
 pub async fn visible_diff(
     db: crate::storage::BoundDbClient,
@@ -104,13 +94,6 @@ pub(crate) async fn inspect_source_record(
     Ok(withheld
         .is_empty()
         .then_some(serde_json::Value::Object(record)))
-}
-
-/// The first accepted observation and its assigned durable source identity.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ObservationReceipt {
-    pub index: usize,
-    pub source_id: String,
 }
 
 /// Internal source lookup; selection is always bound to the active namespace.
@@ -729,24 +712,6 @@ async fn visible_observation(
     Ok(Some(source))
 }
 
-/// Admit one source observation.
-pub async fn remember_observation(
-    writer: &(impl ObservationWriter + ?Sized),
-    content: &str,
-    access: Option<crate::models::AccessPayload>,
-) -> Result<ObservationReceipt, MemoryError> {
-    if content.trim().is_empty() {
-        return Err(MemoryError::Validation(
-            "observation content must not be blank".into(),
-        ));
-    }
-    let source_id = writer.write_observation(content, access).await?;
-    Ok(ObservationReceipt {
-        index: 0,
-        source_id,
-    })
-}
-
 /// Token-bucket access policy.
 pub trait RateLimitPort: Send + Sync {
     /// Charge one access to `caller`, or refuse it.
@@ -1190,79 +1155,6 @@ mod inbox_reconciliation_tests {
         reconcile_inbox(&source, &mut observed).await;
         assert_eq!(source.calls.load(Ordering::Relaxed), 1);
         assert!(observed.contains_key(std::path::Path::new("note.txt")));
-    }
-}
-
-#[cfg(test)]
-mod observation_admission_tests {
-    use super::*;
-    use std::sync::Mutex;
-
-    #[derive(Default)]
-    struct Writer {
-        contents: Mutex<Vec<String>>,
-    }
-
-    #[async_trait::async_trait]
-    impl ObservationWriter for Writer {
-        async fn write_observation(
-            &self,
-            content: &str,
-            _access: Option<crate::models::AccessPayload>,
-        ) -> Result<String, MemoryError> {
-            self.contents
-                .lock()
-                .expect("writer lock")
-                .push(content.to_owned());
-            Ok("source:test".into())
-        }
-    }
-
-    struct FailingWriter;
-
-    #[async_trait::async_trait]
-    impl ObservationWriter for FailingWriter {
-        async fn write_observation(
-            &self,
-            _content: &str,
-            _access: Option<crate::models::AccessPayload>,
-        ) -> Result<String, MemoryError> {
-            Err(MemoryError::Storage("write failed".into()))
-        }
-    }
-
-    #[tokio::test]
-    async fn failed_write_is_not_acknowledged() {
-        let result = remember_observation(&FailingWriter, "source", None).await;
-        assert!(matches!(result, Err(MemoryError::Storage(_))));
-    }
-
-    #[tokio::test]
-    async fn blank_observation_is_rejected_before_any_write() {
-        let writer = Writer::default();
-        let result = remember_observation(&writer, "  \n\t", None).await;
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
-        assert!(writer.contents.lock().expect("writer lock").is_empty());
-    }
-
-    #[tokio::test]
-    async fn valid_observation_preserves_text_and_returns_assigned_identity() {
-        let writer = Writer::default();
-        let original = "  café\n";
-        let result = remember_observation(&writer, original, None)
-            .await
-            .expect("accepted");
-        assert_eq!(
-            result,
-            ObservationReceipt {
-                index: 0,
-                source_id: "source:test".into()
-            }
-        );
-        assert_eq!(
-            *writer.contents.lock().expect("writer lock"),
-            vec![original]
-        );
     }
 }
 

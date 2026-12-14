@@ -23,22 +23,6 @@ impl IngestCapability {
 }
 
 #[async_trait::async_trait]
-impl crate::memory::api::ObservationWriter for crate::service::MemoryService {
-    async fn write_observation(
-        &self,
-        content: &str,
-        access: Option<AccessPayload>,
-    ) -> Result<String, MemoryError> {
-        crate::memory::api::ObservationWriter::write_observation(
-            &self.ingestion_service,
-            content,
-            access,
-        )
-        .await
-    }
-}
-
-#[async_trait::async_trait]
 impl crate::memory::api::BatchWriter for crate::service::MemoryService {
     async fn write_batch<T: crate::memory::api::BatchPosition>(
         &self,

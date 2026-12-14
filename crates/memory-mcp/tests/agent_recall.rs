@@ -1,3 +1,6 @@
+#[path = "common/observation.rs"]
+mod observation;
+use observation::store_observation;
 mod common;
 
 use memory_mcp::models::{AssembleContextRequest, TemporalContextQuery};
@@ -101,12 +104,10 @@ async fn known_at_before_first_commit_returns_empty_snapshot() {
 
 #[tokio::test]
 async fn source_recording_is_the_committed_time_on_both_paths() {
-    use memory_mcp::memory::api::{
-        PolicyTagVisibility, recall_observation, remember_observation, search_observations,
-    };
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation, search_observations};
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = tied_clock().await;
-    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+    let receipt = store_observation(&memory.service, "Cobalt acquisition")
         .await
         .expect("remember");
     let store = EpisodeStoreClient::new(memory.db_client, "org");
@@ -132,10 +133,10 @@ async fn source_recording_is_the_committed_time_on_both_paths() {
 
 #[tokio::test]
 async fn missing_creation_revision_does_not_invent_a_recording_time() {
-    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation, remember_observation};
+    use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation};
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
-    let receipt = remember_observation(&memory.service, "Legacy inventory", None)
+    let receipt = store_observation(&memory.service, "Legacy inventory")
         .await
         .expect("remember");
     memory
@@ -176,12 +177,11 @@ async fn missing_creation_revision_does_not_invent_a_recording_time() {
 #[tokio::test]
 async fn pinned_sources_ignore_future_alias_and_distractors_on_both_paths() {
     use memory_mcp::memory::api::{
-        PolicyTagVisibility, SubjectMatch, recall_observation, remember_observation,
-        search_observations,
+        PolicyTagVisibility, SubjectMatch, recall_observation, search_observations,
     };
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
-    let first = remember_observation(&memory.service, "Cobalt acquisition", None)
+    let first = store_observation(&memory.service, "Cobalt acquisition")
         .await
         .expect("remember");
     let store = EpisodeStoreClient::new(memory.db_client.clone(), "org");
@@ -228,11 +228,11 @@ async fn pinned_sources_ignore_future_alias_and_distractors_on_both_paths() {
 async fn pinned_sources_apply_current_withdrawal_on_both_paths() {
     use memory_mcp::memory::api::{
         PolicyTagVisibility, RetractOutcome, WithdrawalStore, recall_observation,
-        remember_observation, search_observations,
+        search_observations,
     };
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
-    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+    let receipt = store_observation(&memory.service, "Cobalt acquisition")
         .await
         .expect("remember");
     let store = EpisodeStoreClient::new(memory.db_client, "org");
@@ -312,12 +312,11 @@ async fn observation_window_excludes_exact_end_before_search_limit_and_id_lookup
 #[tokio::test]
 async fn recording_window_uses_ledger_even_for_undated_observations() {
     use memory_mcp::memory::api::{
-        PolicyTagVisibility, WindowAxis, recall_observation, remember_observation,
-        search_observations,
+        PolicyTagVisibility, WindowAxis, recall_observation, search_observations,
     };
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = tied_clock().await;
-    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+    let receipt = store_observation(&memory.service, "Cobalt acquisition")
         .await
         .expect("remember");
     let store = EpisodeStoreClient::new(memory.db_client, "org");
@@ -721,10 +720,10 @@ async fn historical_audit_replays_identical_evidence_after_later_conflict_and_di
 
 #[tokio::test]
 async fn ambiguous_range_preserves_candidates_and_discloses_partial_coverage() {
-    use memory_mcp::memory::api::{PolicyTagVisibility, SourceLimitation, remember_observation};
+    use memory_mcp::memory::api::{PolicyTagVisibility, SourceLimitation};
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = common::TestMemory::new(false).await;
-    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+    let receipt = store_observation(&memory.service, "Cobalt acquisition")
         .await
         .expect("remember");
     let store = EpisodeStoreClient::new(memory.db_client, "org");
@@ -750,12 +749,10 @@ async fn ambiguous_range_preserves_candidates_and_discloses_partial_coverage() {
 
 #[tokio::test]
 async fn addressed_sources_report_effective_window_and_unavailable_positions() {
-    use memory_mcp::memory::api::{
-        PolicyTagVisibility, SourceLimitation, WindowAxis, remember_observation,
-    };
+    use memory_mcp::memory::api::{PolicyTagVisibility, SourceLimitation, WindowAxis};
     use memory_mcp::storage::EpisodeStoreClient;
     let memory = tied_clock().await;
-    let receipt = remember_observation(&memory.service, "Cobalt acquisition", None)
+    let receipt = store_observation(&memory.service, "Cobalt acquisition")
         .await
         .expect("remember");
     let store = EpisodeStoreClient::new(memory.db_client, "org");
