@@ -6,7 +6,9 @@ use super::{
 };
 use crate::{
     MemoryError,
-    http::storage_inventory::{copy_http_store, inspect_bindings},
+    http::storage_inventory::{
+        OfflineCopies, copy_http_store, inspect_bindings, verify_grant_transition,
+    },
     storage::{BoundDbClient, migrations, v4_maintenance::RecoveryAuthorization},
 };
 use serde_json::{Value, json};
@@ -17,7 +19,39 @@ fn mismatch() -> MemoryError {
     MemoryError::Unavailable("HTTP conversion source, inventory or checkpoint mismatch".into())
 }
 
+fn isolated_copy(
+    config: &HttpConfig,
+    destination: &Path,
+    resume: bool,
+) -> Result<(HttpConfig, OfflineCopies), MemoryError> {
+    let copies = copy_http_store(&config.control_db, &config.tenant_db, destination, resume)?;
+    let mut copy = config.clone();
+    copy.control_db.url.clone_from(&copies.control_url);
+    copy.tenant_db.url.clone_from(&copies.tenant_url);
+    Ok((copy, copies))
+}
+
 impl HttpProductionComposition {
+    /// Apply only the approved registry transition on a new isolated restore.
+    pub async fn upgrade_agent_grants(
+        config: &HttpConfig,
+        manifest: &Path,
+        destination: &Path,
+    ) -> Result<Value, MemoryError> {
+        let expected = read_inspection(manifest)?;
+        let (copy, _source_locks) = isolated_copy(config, destination, false)?;
+        if Self::inspect_agent_storage(&copy).await? != expected {
+            return Err(mismatch());
+        }
+        let store = SurrealRegistryStore::connect_existing_registry(&copy.control_db).await?;
+        store.upgrade_offline_grants().await?;
+        super::shutdown_local(&store.privileged_engine()).await?;
+        drop(store);
+        let after = Self::inspect_agent_storage(&copy).await?;
+        verify_grant_transition(&expected, &after)?;
+        Ok(after)
+    }
+
     /// Rehearsal and conversion use the same path. Neither switches the live store.
     pub async fn convert_agent_storage(
         config: &HttpConfig,
@@ -26,10 +60,7 @@ impl HttpProductionComposition {
         resume: bool,
     ) -> Result<Value, MemoryError> {
         let expected = read_inspection(manifest)?;
-        let copies = copy_http_store(&config.control_db, &config.tenant_db, destination, resume)?;
-        let mut copy = config.clone();
-        copy.control_db.url.clone_from(&copies.control_url);
-        copy.tenant_db.url.clone_from(&copies.tenant_url);
+        let (copy, copies) = isolated_copy(config, destination, resume)?;
         let store = SurrealRegistryStore::connect_existing_registry(&copy.control_db).await?;
         let engine = if copies.shared {
             store.privileged_engine()
@@ -155,13 +186,8 @@ impl HttpProductionComposition {
         control
             .transaction_query("REMOVE TABLE agent_upgrade_journal", None)
             .await?;
-        if !copies.shared
-            && let crate::http::registry::PrivilegedEngine::Local(session) = &engine
-        {
-            session
-                .shutdown()
-                .await
-                .map_err(|_| MemoryError::Storage("tenant copy shutdown failed".into()))?;
+        if !copies.shared {
+            super::shutdown_local(&engine).await?;
         }
         db.shutdown().await?;
         drop(control);

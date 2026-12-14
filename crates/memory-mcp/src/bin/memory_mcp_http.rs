@@ -96,7 +96,9 @@ enum AgentUpgrade {
     Resume(CopyArgs),
     /// Compare all registry and tenant inventories against the protected inspection.
     Verify(ManifestArgs),
-    /// Check only the authorized API-key transition after migration 060.
+    /// Apply control migrations 060–063 to a new embedded copy and verify the grant transition.
+    UpgradeGrants(CopyArgs),
+    /// Check the authorized credential transition after migrations 060–063.
     VerifyGrants(ManifestArgs),
 }
 
@@ -146,6 +148,7 @@ async fn run_maintenance(command: Command) -> ExitCode {
             AgentUpgrade::Resume(args)=>HttpProductionComposition::convert_agent_storage(&cfg,&args.manifest,&args.destination,true).await,
             AgentUpgrade::Inspect=>HttpProductionComposition::inspect_agent_storage(&cfg).await,
             AgentUpgrade::Verify(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,false).await,
+            AgentUpgrade::UpgradeGrants(args)=>HttpProductionComposition::upgrade_agent_grants(&cfg,&args.manifest,&args.destination).await,
             AgentUpgrade::VerifyGrants(args)=>HttpProductionComposition::verify_agent_storage(&cfg,&args.manifest,true).await,
         },
         Command::SurrealdbV4Maintenance(args)=>HttpProductionComposition::run_surrealdb_v4_maintenance(

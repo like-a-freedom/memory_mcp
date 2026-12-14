@@ -63,6 +63,16 @@ pub struct HttpProductionComposition {
     pub fault_injector: Arc<dyn FaultInjector>,
 }
 
+async fn shutdown_local(engine: &super::registry::PrivilegedEngine) -> Result<(), MemoryError> {
+    if let super::registry::PrivilegedEngine::Local(session) = engine {
+        session
+            .shutdown()
+            .await
+            .map_err(|_| MemoryError::Storage("HTTP offline store shutdown failed".into()))?;
+    }
+    Ok(())
+}
+
 fn read_inspection(manifest: &std::path::Path) -> Result<serde_json::Value, MemoryError> {
     let invalid = || MemoryError::ConfigInvalid("invalid HTTP inspection manifest".into());
     let file = std::fs::File::open(manifest).map_err(|_| invalid())?;
@@ -84,15 +94,21 @@ impl HttpProductionComposition {
         } else {
             SurrealRegistryStore::inspect_engine(&config.tenant_db).await?
         };
-        super::storage_inventory::inspect_bindings(
+        let checked = super::storage_inventory::inspect_bindings(
             &store,
             &engine,
             &config.tenant_db,
             inventory.share_control_engine_with_tenants,
             false,
         )
-        .await
-        .map(|checked| checked.report)
+        .await;
+        // Embedded handles can retain the file lock after their last clone
+        // drops. Release both stores before the next offline phase opens them.
+        if !inventory.share_control_engine_with_tenants {
+            shutdown_local(&engine).await?;
+        }
+        shutdown_local(&store.privileged_engine()).await?;
+        checked.map(|checked| checked.report)
     }
 
     /// Verify an unchanged restore or just the allowed 060 credential transition.

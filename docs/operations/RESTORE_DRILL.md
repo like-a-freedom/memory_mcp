@@ -220,13 +220,35 @@ Use the protected baseline from the stopped source on the isolated HTTP restore.
 
 ```sh
 memory_mcp_http agent-upgrade verify --manifest /drill/http-before.json
-# After authorized control migrations 060–063 on the restore
-memory_mcp_http agent-upgrade verify-grants --manifest /drill/http-before.json
 ```
 
-The first command requires an exact match and returns `verified=full_restore`.
-The second returns `verified=api_key_grants` only for the same control binding
-and the [ADR-0087 credential policy](../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
+Require `verified=full_restore`. If `grant_upgrade.current_catalog` is false
+and only control migrations 060–063 are outstanding, prepare a new embedded
+copy with the original restore still selected. Keep the two JSON files
+outside every store.
+
+```sh
+memory_mcp_http agent-upgrade upgrade-grants --manifest /drill/http-before.json \
+  --destination /drill/prepared > /drill/prepared.json
+# Select /drill/prepared in the HTTP storage configuration before verifying.
+# For split stores select its control and tenants subdirectories respectively.
+memory_mcp_http agent-upgrade verify-grants --manifest /drill/http-before.json
+memory_mcp_http agent-upgrade verify --manifest /drill/prepared.json
+```
+
+The command checks the copied baseline before applying registry migrations.
+It reopens the copy and verifies the authorized transition before emitting
+the next manifest. No HTTP listeners, issuers or tenant workers start.
+After a failure retain the failed copy for investigation and repeat from
+the verified original into a fresh destination. If the registry is already
+current, skip preparation and keep the original restore and manifest.
+
+Require `verified=api_key_grants` and `verified=full_restore` on the prepared
+copy. Use this copy and **prepared.json** in place of **http-before.json**
+for all tenant rehearsal, conversion and resume commands below. Retain the
+original backup and both manifests for pre-write rollback. The credential
+check follows [ADR-0087](../adr/0087-minimal-agent-memory-interface.md#credential-upgrade).
+
 Policy `060-063-credentials-v2` permits adding read and write to active, unexpired
 pre-060 keys only. It pins the other credential fields, including owner,
 verifier, version, status and expiry. A registry already past 060 permits

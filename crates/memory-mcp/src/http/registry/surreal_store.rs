@@ -1438,6 +1438,29 @@ impl SurrealRegistryStore {
         Ok(legacy)
     }
 
+    pub(crate) async fn upgrade_offline_grants(&self) -> Result<(), MemoryError> {
+        let ledger = self.inspect_registry_catalog(false).await?;
+        for script in super::migrations::REGISTRY_MIGRATIONS {
+            if !ledger
+                .iter()
+                .any(|row| row["file_name"] == script.file_name)
+                && !matches!(
+                    script.file_name,
+                    "060_api_key_grants.surql"
+                        | "061_oidc_auth_time_upgrade.surql"
+                        | "062_api_key_authority.surql"
+                        | "063_api_key_withdrawal_policy.surql"
+                )
+            {
+                return Err(MemoryError::Unavailable(
+                    "registry upgrade outside the credential policy".into(),
+                ));
+            }
+        }
+        self.apply_migrations().await?;
+        self.verify_registry_schema().await
+    }
+
     /// Compute the only permitted credential delta for 060. No raw key,
     /// verifier or account identifier is included in the exported manifest.
     pub(crate) async fn offline_grant_manifest(

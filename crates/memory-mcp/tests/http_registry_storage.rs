@@ -455,6 +455,71 @@ async fn offline_http_tenant(url: String, extra: bool, status: TenantStatus) -> 
     config
 }
 
+const LEGACY_GRANT_FIXTURE: &str = "REMOVE FIELD grants ON api_key; REMOVE TABLE api_key_grant_upgrade;
+        REMOVE TABLE oidc_auth_time_upgrade;
+        REMOVE TABLE api_key_authority;
+        DELETE migration_ledger WHERE file_name IN ['060_api_key_grants.surql','061_oidc_auth_time_upgrade.surql','062_api_key_authority.surql','063_api_key_withdrawal_policy.surql'];
+        CREATE control_plane_session:old SET id='old', cookie_hash='private-marker',account_id='account', browser_policy_epoch=1,auth_time=time::now(),idle_expiry=time::now()+30m, absolute_expiry=time::now()+1d;
+        CREATE api_key:legacy SET id='legacy',account_id='account',name='private-marker',verifier='abcd',status='active',created_at=time::now(),version=7;
+        CREATE api_key:expired SET id='expired',account_id='account',name='expired',verifier='abcd',status='active',created_at=d'2020-01-01T00:00:00Z',expires_at=d'2021-01-01T00:00:00Z',version=3;";
+
+#[tokio::test]
+async fn offline_registry_upgrade_preserves_tenant_and_original() {
+    use memory_mcp::{http::registry::SurrealRegistryStore, storage::DbClient};
+    let dir = tempfile::tempdir().unwrap();
+    let config = offline_http_fixture(&dir, false).await;
+    let engine = SurrealRegistryStore::connect_engine(&config.control_db)
+        .await
+        .unwrap();
+    let db = engine.bind_namespace("control", "control").await.unwrap();
+    db.query(LEGACY_GRANT_FIXTURE, None, "control")
+        .await
+        .unwrap();
+    db.shutdown().await.unwrap();
+    drop(db);
+    drop(engine);
+    let source = &config.control_db.url;
+    let manifest = dir.path().join("before.json");
+    let dest = dir.path().join("prepared");
+    let run = |url: &str, action: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_memory_mcp_http"));
+        cmd.env_clear()
+            .envs(binary_env(url))
+            .args(["agent-upgrade", action]);
+        if action != "inspect" {
+            cmd.arg("--manifest").arg(&manifest);
+        }
+        if action == "upgrade-grants" {
+            cmd.arg("--destination").arg(&dest);
+        }
+        collect_binary(
+            cmd.stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        )
+    };
+    let before = run(source, "inspect");
+    assert!(before.status.success());
+    std::fs::write(&manifest, &before.stdout).unwrap();
+    let result = run(source, "upgrade-grants");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let after: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(after["grant_upgrade"]["current_catalog"], true);
+    assert_eq!(after["grant_upgrade"]["legacy"], false);
+    assert!(!after.to_string().contains("private-marker"));
+    assert!(run(source, "verify").status.success());
+    assert!(
+        run(&format!("surrealkv://{}", dest.display()), "verify-grants")
+            .status
+            .success()
+    );
+}
+
 #[tokio::test]
 async fn offline_http_inventory_includes_suspended_tenant_without_disclosing_keys() {
     let dir = tempfile::tempdir().unwrap();
@@ -546,14 +611,10 @@ async fn dedicated_remote_inventory_checks_legacy_grants_and_refuses_extra_withd
     let (url, engine) = fresh_remote_target().await;
     let config = offline_http_target(url, false).await;
     let control = engine.bind_namespace("control", "control").await.unwrap();
-    let sql="REMOVE FIELD grants ON api_key; REMOVE TABLE api_key_grant_upgrade;
-        REMOVE TABLE oidc_auth_time_upgrade;
-        REMOVE TABLE api_key_authority;
-        DELETE migration_ledger WHERE file_name IN ['060_api_key_grants.surql','061_oidc_auth_time_upgrade.surql','062_api_key_authority.surql','063_api_key_withdrawal_policy.surql'];
-        CREATE control_plane_session:old SET id='old', cookie_hash='private-marker',account_id='account', browser_policy_epoch=1,auth_time=time::now(),idle_expiry=time::now()+30m, absolute_expiry=time::now()+1d;
-        CREATE api_key:legacy SET id='legacy',account_id='account',name='private-marker',verifier='abcd',status='active',created_at=time::now(),version=7;
-        CREATE api_key:expired SET id='expired',account_id='account',name='expired',verifier='abcd',status='active',created_at=d'2020-01-01T00:00:00Z',expires_at=d'2021-01-01T00:00:00Z',version=3;";
-    control.query(sql, None, "control").await.unwrap();
+    control
+        .query(LEGACY_GRANT_FIXTURE, None, "control")
+        .await
+        .unwrap();
     let before = HttpProductionComposition::inspect_agent_storage(&config)
         .await
         .unwrap();
