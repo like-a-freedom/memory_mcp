@@ -2,7 +2,9 @@ use super::{DurableTaskStore, MemoryError, TaskExecutionContext, TaskStore};
 use crate::http::principal::auth::GrantBinding;
 use crate::http::registry::storage::{AccountStore, ApiKeyStore};
 use crate::http::tasks::state::{TaskHandle, TenantTaskRecord};
+use crate::http::tasks::{remember_age, remember_terminal};
 use crate::memory::api::{RememberAuthority, RememberLease};
+use crate::shared::observability::{METRIC_AGENT_ATTEMPTS, METRIC_AGENT_WAIT};
 use std::sync::Arc;
 
 struct Authority<'a> {
@@ -59,6 +61,13 @@ pub(super) async fn execute(
     record: &TenantTaskRecord,
     execution: TaskExecutionContext<'_>,
 ) -> Result<(), MemoryError> {
+    let attempt = if handle.lease_generation > 1 {
+        "retry"
+    } else {
+        "initial"
+    };
+    metrics::counter!(METRIC_AGENT_ATTEMPTS,"attempt"=>attempt).increment(1);
+    metrics::histogram!(METRIC_AGENT_WAIT).record(remember_age(record));
     let Some(registry) = execution.registry else {
         return Err(MemoryError::Auth("Grant stores unavailable".into()));
     };
@@ -71,12 +80,14 @@ pub(super) async fn execute(
         serde_json::from_value(params["grant"].clone()),
         args.and_then(|args| crate::tools::params::parse_remember(args, usize::MAX).ok()),
     ) else {
-        return store
+        store
             .fail_fenced(
                 handle,
                 serde_json::json!({"message":"invalid remember task"}),
             )
-            .await;
+            .await?;
+        remember_terminal(record, "failed");
+        return Ok(());
     };
     let accounts = registry.accounts();
     let keys = registry.api_keys();
@@ -122,14 +133,33 @@ pub(super) async fn execute(
     if let Err(error) = &result
         && !crate::memory::api::is_retry_conflict(error)
     {
-        return store
+        store
             .fail_fenced(
                 handle,
                 serde_json::json!({"message":"remember unavailable"}),
             )
-            .await;
+            .await?;
+        remember_terminal(record, "failed");
+        return Ok(());
     }
-    let value = serde_json::to_value(crate::mcp::handlers::remember_response(result))
-        .map_err(|error| MemoryError::Storage(error.to_string()))?;
-    store.complete_fenced(handle, value, actor.cancelled).await
+    let response = crate::mcp::handlers::remember_response(result);
+    let value =
+        serde_json::to_value(&response).map_err(|error| MemoryError::Storage(error.to_string()))?;
+    store
+        .complete_fenced(handle, value, actor.cancelled)
+        .await?;
+    remember_terminal(
+        record,
+        if actor.cancelled {
+            "completed_before_cancel"
+        } else if response.is_error == Some(true) {
+            "rejected"
+        } else {
+            "completed"
+        },
+    );
+    if let Some(body) = response.structured_content.as_ref() {
+        crate::mcp::handlers::telemetry::record_receipts(body, "remember");
+    }
+    Ok(())
 }

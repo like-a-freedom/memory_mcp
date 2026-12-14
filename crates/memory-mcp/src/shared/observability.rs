@@ -30,6 +30,25 @@
 
 use std::time::Instant;
 
+/// Agent tool dispatches by tool and response outcome. Task acceptance is not completion.
+pub const METRIC_AGENT_CALLS: &str = "memory_agent_calls_total";
+/// Agent dispatch latency by tool including rejected calls, excluding asynchronous task time.
+pub const METRIC_AGENT_DURATION: &str = "memory_agent_call_duration_seconds";
+/// New observation transactions committed. Receipt replays do not increment this counter.
+pub const METRIC_AGENT_COMMITS: &str = "memory_agent_commits_total";
+/// Returned item outcomes including replays, counted once on durable task completion.
+pub const METRIC_AGENT_RESULTS: &str = "memory_agent_results_total";
+/// Authorized recall pages by selector and signal. Each signal counts at most once per page.
+pub const METRIC_AGENT_PAGES: &str = "memory_agent_recall_pages_total";
+/// Durable remember committed terminal transitions, by outcome.
+pub const METRIC_AGENT_TASKS: &str = "memory_agent_tasks_total";
+/// Seconds from durable remember creation to committed terminal transition.
+pub const METRIC_AGENT_TASK_TIME: &str = "memory_agent_task_duration_seconds";
+/// Claimed remember executions by initial or subsequent lease.
+pub const METRIC_AGENT_ATTEMPTS: &str = "memory_agent_task_attempts_total";
+/// Age of durable remember work at worker dispatch, including retries.
+pub const METRIC_AGENT_WAIT: &str = "memory_agent_task_dispatch_age_seconds";
+
 /// OIDC component readiness, independent of overall HTTP readiness.
 pub const METRIC_OIDC_PROVIDER_READY: &str = "memory_oidc_provider_ready";
 /// Actual OIDC upstream attempts by stage and bounded outcome.
@@ -330,6 +349,60 @@ pub struct MetricDescription {
 
 /// Every family this crate exports, in the order a reader meets them.
 pub const DESCRIPTIONS: &[MetricDescription] = &[
+    MetricDescription {
+        name: METRIC_AGENT_CALLS,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "Agent tool dispatches by tool and response outcome. Task acceptance is not completion.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_DURATION,
+        kind: MetricKind::Histogram,
+        unit: Some(metrics::Unit::Seconds),
+        help: "Agent dispatch latency by tool including rejected calls, excluding asynchronous task time.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_COMMITS,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "New observation transactions committed. Receipt replays do not increment this counter.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_RESULTS,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "Returned item outcomes including replays, counted once on durable task completion.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_PAGES,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "Authorized recall pages by selector and signal. Each signal counts at most once per page.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_TASKS,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "Durable remember committed terminal transitions, by outcome.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_TASK_TIME,
+        kind: MetricKind::Histogram,
+        unit: Some(metrics::Unit::Seconds),
+        help: "Seconds from durable remember creation to committed terminal transition.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_ATTEMPTS,
+        kind: MetricKind::Counter,
+        unit: None,
+        help: "Claimed remember executions by initial or subsequent lease.",
+    },
+    MetricDescription {
+        name: METRIC_AGENT_WAIT,
+        kind: MetricKind::Histogram,
+        unit: Some(metrics::Unit::Seconds),
+        help: "Age of durable remember work at worker dispatch, including retries.",
+    },
     MetricDescription {
         name: METRIC_OIDC_PROVIDER_READY,
         kind: MetricKind::Gauge,

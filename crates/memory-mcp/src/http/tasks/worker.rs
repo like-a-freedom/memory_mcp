@@ -325,6 +325,12 @@ impl TaskStore for DurableTaskStore {
             .await?;
         let rows: Vec<Value> = serde_json::from_value(result)
             .map_err(|e| MemoryError::Storage(format!("cancel intent result: {e}")))?;
+        // Observe only the winning UPDATE. Running tasks finish under the worker fence.
+        if existing.kind == super::state::TASK_KIND_REMEMBER
+            && rows.first().is_some_and(|row| row["state"] == "cancelled")
+        {
+            super::remember_terminal(&existing, "cancelled");
+        }
         if rows.is_empty() {
             // A concurrent worker may have reached a terminal
             // state between the load and the CAS-like update.

@@ -41,6 +41,7 @@ use crate::service::apps::session::SessionManager;
 mod agent;
 #[cfg(feature = "streamable-http")]
 mod http_context;
+pub(crate) mod telemetry;
 #[cfg(feature = "streamable-http")]
 pub(crate) use agent::remember_response;
 mod apps;
@@ -412,7 +413,8 @@ impl ServerHandler for MemoryMcp {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        request_execution::RequestExecution::from_context(&context)
+        let mut call = telemetry::AgentCall::start(&request);
+        let response = request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Task admission must observe the same router as tools/list.
                 if !self.tool_router.has_route(&request.name) {
@@ -477,7 +479,11 @@ impl ServerHandler for MemoryMcp {
                     None => self.tool_router.call(tcc).await,
                 }
             })
-            .await
+            .await;
+        if let Some(call) = &mut call {
+            call.finish(&response);
+        }
+        response
     }
 
     async fn get_task(

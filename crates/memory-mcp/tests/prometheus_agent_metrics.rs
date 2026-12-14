@@ -1,0 +1,284 @@
+#![cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[path = "common/agent_http.rs"]
+#[allow(dead_code)]
+mod agent_http;
+
+use memory_mcp::http::{router::build_router, tasks::scheduler::scheduler_job_with_options};
+use serde_json::json;
+
+fn value(rendered: &str, name: &str, labels: &[&str]) -> u64 {
+    rendered
+        .lines()
+        .filter(|l| {
+            l.split(['{', ' ']).next() == Some(name) && labels.iter().all(|label| l.contains(label))
+        })
+        .map(|l| l.split_whitespace().nth(1).unwrap().parse::<u64>().unwrap())
+        .sum()
+}
+
+#[tokio::test]
+async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
+    let handle = memory_mcp::observability::shared_test_handle().expect("recorder");
+    let (state, _, key) = agent_http::key_pair(
+        &["memory:read", "memory:write", "memory:retract"],
+        Some(350),
+    )
+    .await;
+    let router = build_router(state.clone(), None).unwrap();
+    let call = async |tool: &str, args: serde_json::Value| {
+        agent_http::request(
+            &router,
+            &key,
+            "tools/call",
+            tool,
+            json!({"name":tool,"arguments":args}),
+        )
+        .await
+    };
+    let args = json!({"items":[{"content":"Atlas secret-marker"},{"content":""}],"idempotency_key":"secret-marker"});
+    let first = call("remember", args.clone()).await;
+    let id = first["result"]["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("stored");
+    let replay = call("remember", args).await;
+    assert_eq!(first["result"], replay["result"]);
+    call("recall", json!({"query":"missing-marker"})).await;
+    call("recall", json!({"ids":[id,"src_missing"]})).await;
+    call("recall", json!({"cursor":"cursor_B"})).await;
+    call("retract", json!({"ids":[id],"reason":"secret-marker"})).await;
+    call("retract", json!({"ids":[id],"reason":"secret-marker"})).await;
+    let metrics = handle.render();
+    assert_eq!(value(&metrics, "memory_agent_commits_total", &[]), 1);
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_calls_total",
+            &["tool=\"remember\"", "outcome=\"mixed\""]
+        ),
+        2
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_results_total",
+            &["result=\"stored\""]
+        ),
+        2
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_results_total",
+            &["result=\"rejected\""]
+        ),
+        2
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_results_total",
+            &["result=\"retracted\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_results_total",
+            &["result=\"already_retracted\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_calls_total",
+            &["outcome=\"cursor_invalidated\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_recall_pages_total",
+            &["selector=\"query\"", "signal=\"empty\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_recall_pages_total",
+            &["selector=\"ids\"", "signal=\"unavailable\""]
+        ),
+        1
+    );
+    assert!(!metrics.contains("secret-marker") && !metrics.contains(id));
+    let created = call(
+        "remember",
+        json!({"items":[{"content":"long ".repeat(120)}]}),
+    )
+    .await;
+    let task = created["result"]["taskId"].as_str().expect("accepted");
+    assert_eq!(
+        value(&handle.render(), "memory_agent_commits_total", &[]),
+        1
+    );
+    scheduler_job_with_options(Default::default())
+        .invoke(state.registry.clone(), Default::default())
+        .await
+        .expect("tick");
+    let poll = async || {
+        agent_http::request(&router, &key, "tasks/get", task, json!({"taskId":task})).await
+    };
+    assert_eq!(
+        poll().await["result"]["result"]["structuredContent"]["results"][0]["status"],
+        "stored"
+    );
+    assert_eq!(
+        poll().await["result"]["result"]["structuredContent"]["results"][0]["status"],
+        "stored"
+    );
+    let metrics = handle.render();
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_tasks_total",
+            &["outcome=\"completed\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_calls_total",
+            &["outcome=\"accepted\""]
+        ),
+        1
+    );
+    assert_eq!(value(&metrics, "memory_agent_commits_total", &[]), 2);
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_results_total",
+            &["result=\"stored\""]
+        ),
+        3
+    );
+    assert_eq!(
+        value(&metrics, "memory_agent_task_duration_seconds_count", &[]),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_task_dispatch_age_seconds_count",
+            &[]
+        ),
+        1
+    );
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_task_attempts_total",
+            &["attempt=\"initial\""]
+        ),
+        1
+    );
+    assert_eq!(
+        value(&metrics, "memory_agent_call_duration_seconds_count", &[]),
+        8
+    );
+    assert!(!metrics.contains(task));
+
+    let malformed = call("remember", json!({})).await;
+    assert_eq!(
+        malformed["result"]["structuredContent"]["code"],
+        "invalid_arguments"
+    );
+    assert_eq!(
+        agent_http::response(
+            &router,
+            &key,
+            "tools/call",
+            "secret-marker",
+            json!({"name":"secret-marker","arguments":{}})
+        )
+        .await
+        .0,
+        403
+    );
+    let metrics = handle.render();
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_calls_total",
+            &["outcome=\"invalid\""]
+        ),
+        1
+    );
+    assert_eq!(value(&metrics, "memory_agent_calls_total", &[]), 9);
+    assert!(!metrics.contains("secret-marker"));
+
+    let queued = call(
+        "remember",
+        json!({"items":[{"content":"retry ".repeat(120)}]}),
+    )
+    .await;
+    let retry = queued["result"]["taskId"].as_str().unwrap();
+    use memory_mcp::http::tasks::{state::TaskStore, worker::DurableTaskStore};
+    let account = state
+        .registry
+        .api_keys()
+        .find_api_key(agent_http::SCOPED_ID)
+        .await
+        .unwrap()
+        .unwrap()
+        .account_id;
+    let (db, tenant) = agent_http::task_tenant(&state.registry, &account).await;
+    let bound = memory_mcp::storage::BoundDbClient::new(db, tenant.namespace_binding.namespace);
+    let queue = DurableTaskStore::new(std::sync::Arc::new(bound), tenant.id);
+    assert_eq!(
+        queue
+            .claim_next_due("lost-worker")
+            .await
+            .unwrap()
+            .unwrap()
+            .task_id,
+        retry
+    );
+    queue.force_requeue_all_for_test().await.unwrap();
+    scheduler_job_with_options(Default::default())
+        .invoke(state.registry.clone(), Default::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        value(
+            &handle.render(),
+            "memory_agent_task_attempts_total",
+            &["attempt=\"retry\""]
+        ),
+        1
+    );
+
+    let queued = call(
+        "remember",
+        json!({"items":[{"content":"cancel ".repeat(120)}]}),
+    )
+    .await;
+    let id = queued["result"]["taskId"].as_str().unwrap();
+    let cancel =
+        async || agent_http::request(&router, &key, "tasks/cancel", id, json!({"taskId":id})).await;
+    cancel().await;
+    cancel().await;
+    let metrics = handle.render();
+    assert_eq!(
+        value(
+            &metrics,
+            "memory_agent_tasks_total",
+            &["outcome=\"cancelled\""]
+        ),
+        1
+    );
+    assert_eq!(value(&metrics, "memory_agent_commits_total", &[]), 3);
+}

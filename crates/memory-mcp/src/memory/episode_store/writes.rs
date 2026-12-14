@@ -427,6 +427,7 @@ impl EpisodeStoreClient {
             self.db.transaction_query(&script, Some(variables)).await
         };
         if write.is_ok() {
+            metrics::counter!(crate::shared::observability::METRIC_AGENT_COMMITS).increment(1);
             crate::observability::record_knowledge_write();
         }
         match self

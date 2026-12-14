@@ -11,6 +11,19 @@
 pub mod scheduler;
 pub mod state;
 pub mod worker;
+use crate::shared::observability::{METRIC_AGENT_TASK_TIME, METRIC_AGENT_TASKS};
+
+fn remember_age(record: &state::TenantTaskRecord) -> f64 {
+    (chrono::Utc::now() - record.created_at)
+        .to_std()
+        .unwrap_or_default()
+        .as_secs_f64()
+}
+
+fn remember_terminal(record: &state::TenantTaskRecord, outcome: &'static str) {
+    metrics::counter!(METRIC_AGENT_TASKS,"outcome"=>outcome).increment(1);
+    metrics::histogram!(METRIC_AGENT_TASK_TIME).record(remember_age(record));
+}
 
 /// Black-box test driver for one tenant's durable task store.
 ///
