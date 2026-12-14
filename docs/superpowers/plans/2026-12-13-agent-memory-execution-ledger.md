@@ -41,6 +41,8 @@ Open dependencies at 44/61:
 
 ## Evidence log
 
+- 2026-12-14, review 11 / 12. The durable worker now branches on the typed operation outcome for cancellation and retry conflicts. MCP rendering happens once at the transport boundary. Two task authorization cases, receipt output and the selective withdrawal regression passed.
+
 - 2026-12-14, review 03.1 / 05. Removed the test-only production ObservationWriter. The old single-write path omitted the enrichment job. All five fixture users now submit through BatchWriter. Restored write freshness at successful item commit. Six focused integration cases and three controlled admission and charging cases passed.
 
 - 2026-12-14, review 03.3 / 08 / 10. Reproduced acceptance of metadata too large for any page and missing interpretation checks. Bound escaped attribution at admission. Derive verbatim, unverified or conflicting status from permitted quotes only. Mixed MCP admission, storage attribution and two conflict policy cases passed.

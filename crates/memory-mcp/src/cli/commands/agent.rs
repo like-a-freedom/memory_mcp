@@ -81,7 +81,9 @@ pub async fn run_remember(service: &MemoryService, args: AgentArgs) -> Result<()
     let result = async {
         let (batch, _) = parse_remember(input(args).await?, MAX_ARGUMENT_BYTES)
             .map_err(|(field, msg)| AgentError::invalid(field, msg))?;
-        agent::remember(service, &Local, &batch).await
+        agent::remember(service, &Local, &batch)
+            .await
+            .map_err(AgentError::from)
     }
     .await;
     output(result, |batch| {

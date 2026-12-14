@@ -104,15 +104,11 @@ pub(crate) struct WithdrawalReceipt {
 impl From<MemoryError> for AgentError {
     fn from(error: MemoryError) -> Self {
         let (code, message, field) = match &error {
-            MemoryError::Conflict(reason)
-                if reason == crate::memory::request_store::RETRY_CONFLICT =>
-            {
-                (
-                    "idempotency_conflict",
-                    "Use the original request or a fresh key.",
-                    Some("idempotency_key"),
-                )
-            }
+            error if crate::memory::api::is_retry_conflict(error) => (
+                "idempotency_conflict",
+                "Use the original request or a fresh key.",
+                Some("idempotency_key"),
+            ),
             MemoryError::Validation(reason) if reason == "cursor_invalidated" => (
                 "cursor_invalidated",
                 "Repeat the original selection without the cursor.",
@@ -138,7 +134,7 @@ pub(crate) async fn remember(
     writer: &impl crate::memory::api::BatchWriter,
     actor: &dyn RememberAuthority,
     batch: &SubmittedBatch<Position>,
-) -> Result<Receipts<WriteReceipt>, AgentError> {
+) -> Result<Receipts<WriteReceipt>, MemoryError> {
     let outcomes = remember_batch(writer, actor, batch).await?;
     let results = outcomes
         .into_iter()

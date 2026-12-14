@@ -104,26 +104,23 @@ pub(super) async fn execute(
         handle.clone(),
         crate::http::tasks::worker::TASK_LEASE_TTL_SECS,
         tokio_util::sync::CancellationToken::new(),
-        async { Ok(crate::mcp::handlers::execute_remember(&writer, &actor, &batch).await) },
+        async { Ok(crate::tools::agent::remember(&writer, &actor, &batch).await) },
     )
     .await?;
     // Cancellation can race with the item transaction. Replay only the ledger
     // under current authority when the transaction was fenced by that intent.
     if !actor.cancelled
-        && result.is_error == Some(true)
+        && result.is_err()
         && store
             .load(&handle.task_id)
             .await?
             .is_some_and(|row| row.cancellation_intent)
     {
         actor.cancelled = true;
-        result = crate::mcp::handlers::execute_remember(&writer, &actor, &batch).await;
+        result = crate::tools::agent::remember(&writer, &actor, &batch).await;
     }
-    if result.is_error == Some(true)
-        && result
-            .structured_content
-            .as_ref()
-            .is_none_or(|error| error["code"] != "idempotency_conflict")
+    if let Err(error) = &result
+        && !crate::memory::api::is_retry_conflict(error)
     {
         return store
             .fail_fenced(
@@ -132,7 +129,7 @@ pub(super) async fn execute(
             )
             .await;
     }
-    let value =
-        serde_json::to_value(result).map_err(|error| MemoryError::Storage(error.to_string()))?;
+    let value = serde_json::to_value(crate::mcp::handlers::remember_response(result))
+        .map_err(|error| MemoryError::Storage(error.to_string()))?;
     store.complete_fenced(handle, value, actor.cancelled).await
 }

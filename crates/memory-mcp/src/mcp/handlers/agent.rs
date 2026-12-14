@@ -145,12 +145,18 @@ impl MemoryMcp {
     }
 }
 
-pub(crate) async fn execute_remember(
+async fn execute_remember(
     writer: &impl crate::memory::api::BatchWriter,
     actor: &dyn RememberAuthority,
     batch: &SubmittedBatch<Position>,
 ) -> CallToolResult {
-    response(agent::remember(writer, actor, batch).await)
+    remember_response(agent::remember(writer, actor, batch).await)
+}
+
+pub(crate) fn remember_response(
+    outcome: Result<Receipts<WriteReceipt>, MemoryError>,
+) -> CallToolResult {
+    response(outcome.map_err(AgentError::from))
 }
 
 struct LocalTask<'a> {

@@ -42,7 +42,7 @@ use crate::service::apps::session::SessionManager;
 
 mod agent;
 #[cfg(feature = "streamable-http")]
-pub(crate) use agent::execute_remember;
+pub(crate) use agent::remember_response;
 mod apps;
 #[cfg(all(test, feature = "streamable-http", feature = "test-fixtures"))]
 mod http_shutdown_tests;

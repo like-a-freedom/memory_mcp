@@ -712,6 +712,11 @@ async fn visible_observation(
     Ok(Some(source))
 }
 
+/// A reused key with changed arguments is a terminal result the caller can act on.
+pub(crate) fn is_retry_conflict(error: &MemoryError) -> bool {
+    matches!(error,MemoryError::Conflict(reason) if reason == super::request_store::RETRY_CONFLICT)
+}
+
 /// Token-bucket access policy.
 pub trait RateLimitPort: Send + Sync {
     /// Charge one access to `caller`, or refuse it.
