@@ -1,0 +1,279 @@
+//! Render evidence and enforce the serialized response budget.
+use super::{Addressed, Cursor, Handle, RecallPages, invalid_cursor};
+use crate::MemoryError;
+use crate::memory::api::{
+    EvidenceWindow, RecallDetail, RecalledObservation, SourceLimitation, SubjectMatch,
+};
+
+pub struct SourcePage {
+    pub subject: Option<SubjectMatch>,
+    pub read: Addressed,
+    pub snapshot: String,
+    pub cursor: Option<String>,
+    pub start_index: usize,
+    pub source_offset: usize,
+}
+
+const MAX_PAYLOAD: usize = 32 * 1024;
+
+// Conflicts repeat on each page. Keep pairs intact and leave space for
+// the selected source, its attribution, citation and a continuation.
+fn bound_conflicts(read: &mut Addressed, detail: RecallDetail) {
+    let mut remaining = MAX_PAYLOAD / 4;
+    let mut clipped = false;
+    let mut kept = 0;
+    for pair in &mut read.conflicts {
+        for side in pair.iter_mut() {
+            if let Some(quote) = &mut side.quote {
+                let (prefix, _) = crate::memory::retrieval::bounded_prefix(
+                    quote,
+                    detail.scalar_limit(),
+                    MAX_PAYLOAD / 10,
+                );
+                clipped |= prefix.len() < quote.len();
+                quote.truncate(prefix.len());
+            }
+        }
+        let bytes = serde_json::json!(pair).to_string().len() + 1;
+        let Some(left) = remaining.checked_sub(bytes) else {
+            break;
+        };
+        remaining = left;
+        kept += 1;
+    }
+    if kept < read.conflicts.len() {
+        read.conflicts.truncate(kept);
+        if !read.limitations.contains(&SourceLimitation::Truncated) {
+            read.limitations.push(SourceLimitation::Truncated);
+        }
+    }
+    if clipped
+        && !read
+            .limitations
+            .contains(&SourceLimitation::IncompleteCitation)
+    {
+        read.limitations.push(SourceLimitation::IncompleteCitation);
+    }
+}
+
+fn too_large() -> MemoryError {
+    MemoryError::Validation("Recall metadata exceeds the page budget. Narrow the selection.".into())
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+enum PublicItem<'a> {
+    Observation(&'a RecalledObservation),
+    Missing(Missing),
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(tag = "status", rename_all = "snake_case")]
+enum Missing {
+    Unavailable,
+}
+
+fn public_item(item: Option<&RecalledObservation>) -> PublicItem<'_> {
+    item.map_or(
+        PublicItem::Missing(Missing::Unavailable),
+        PublicItem::Observation,
+    )
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum Coverage {
+    Complete,
+    Partial,
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct RecallPayload<'a> {
+    items: Vec<PublicItem<'a>>,
+    coverage: Coverage,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    limitations: &'a [SourceLimitation],
+    snapshot: &'a str,
+    valid_at: chrono::DateTime<chrono::Utc>,
+    known_at: chrono::DateTime<chrono::Utc>,
+    start_index: usize,
+    source_offset: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window: Option<EvidenceWindow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    subject: Option<&'a SubjectMatch>,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    conflicts: &'a [[crate::memory::api::ConflictQuote; 2]],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cursor: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    guidance: Option<&'static str>,
+}
+
+impl SourcePage {
+    fn envelope(&self) -> RecallPayload<'_> {
+        let read = &self.read;
+        RecallPayload {
+            items: vec![],
+            coverage: if read.limitations.is_empty() {
+                Coverage::Complete
+            } else {
+                Coverage::Partial
+            },
+            limitations: &read.limitations,
+            snapshot: &self.snapshot,
+            valid_at: read.snapshot.valid_at,
+            known_at: read.snapshot.known_at,
+            start_index: self.start_index,
+            source_offset: self.source_offset,
+            window: read.effective_window,
+            subject: self
+                .subject
+                .as_ref()
+                .filter(|s| !matches!(s, SubjectMatch::Unbound)),
+            conflicts: &read.conflicts,
+            cursor: self.cursor.as_deref(),
+            guidance: self
+                .cursor
+                .as_ref()
+                .map(|_| "Call recall with cursor alone to continue."),
+        }
+    }
+
+    pub(crate) fn payload(&self) -> Result<serde_json::Value, MemoryError> {
+        let mut result = self.envelope();
+        result.items = self
+            .read
+            .selection
+            .iter()
+            .map(|item| public_item(item.as_ref()))
+            .collect();
+        let result = serde_json::json!(result);
+        if result.to_string().len() > MAX_PAYLOAD {
+            return Err(too_large());
+        }
+        Ok(result)
+    }
+}
+
+impl RecallPages {
+    pub(super) async fn page(
+        &self,
+        owner: &str,
+        mut read: Addressed,
+        mut cursor: Cursor,
+        subject: Option<SubjectMatch>,
+    ) -> Result<SourcePage, MemoryError> {
+        let snapshot = cursor.snapshot.clone();
+        read.selection.drain(..cursor.index);
+        if cursor.offset > 0 {
+            let item = read
+                .selection
+                .first_mut()
+                .and_then(Option::as_mut)
+                .ok_or_else(invalid_cursor)?;
+            let byte = item
+                .content
+                .char_indices()
+                .nth(cursor.offset)
+                .ok_or_else(invalid_cursor)?
+                .0;
+            item.content.drain(..byte);
+        }
+        // Hash full evidence before rendering so a changed citation invalidates
+        // continuation even when only its prefix fits the requested detail.
+        bound_conflicts(&mut read, cursor.detail);
+        for evidence in read
+            .selection
+            .iter_mut()
+            .flatten()
+            .flat_map(|item| &mut item.evidence)
+        {
+            let (prefix, _) = crate::memory::retrieval::citation_prefix(
+                &evidence.quote,
+                cursor.detail.scalar_limit(),
+            );
+            if prefix.len() < evidence.quote.len() {
+                evidence.quote.truncate(prefix.len());
+                if !read
+                    .limitations
+                    .contains(&SourceLimitation::IncompleteCitation)
+                {
+                    read.limitations.push(SourceLimitation::IncompleteCitation);
+                }
+            }
+        }
+        let mut page = SourcePage {
+            subject,
+            read,
+            snapshot,
+            start_index: cursor.index,
+            source_offset: cursor.offset,
+            // Reserve the longest issued handle before selecting any text.
+            cursor: Some("0".repeat(64)),
+        };
+        let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
+        if added {
+            page.read.limitations.push(SourceLimitation::Truncated);
+        }
+        let mut remaining = MAX_PAYLOAD
+            .checked_sub(serde_json::json!(page.envelope()).to_string().len())
+            .ok_or_else(too_large)?;
+        let mut next = None;
+        for (index, item) in page.read.selection.iter_mut().enumerate() {
+            let body = item
+                .as_mut()
+                .map(|source| std::mem::take(&mut source.content));
+            let overhead = serde_json::json!(public_item(item.as_ref()))
+                .to_string()
+                .len()
+                + usize::from(index > 0);
+            let room = remaining.saturating_sub(overhead);
+            if overhead > remaining {
+                if index == 0 {
+                    return Err(too_large());
+                }
+                next = Some((index, 0));
+                break;
+            }
+            if let (Some(source), Some(body)) = (item, body) {
+                let (prefix, len) = crate::memory::retrieval::bounded_prefix(
+                    &body,
+                    cursor.detail.scalar_limit(),
+                    room,
+                );
+                if prefix.len() < body.len() {
+                    if index > 0 {
+                        next = Some((index, 0));
+                        break;
+                    }
+                    if len == 0 {
+                        return Err(too_large());
+                    }
+                    source.content = prefix.to_owned();
+                    next = Some((0, cursor.offset + len));
+                    break;
+                }
+                remaining = room - (serde_json::json!(prefix).to_string().len() - 2);
+                source.content = body;
+            } else {
+                remaining = room;
+            }
+        }
+        page.cursor = if let Some((index, offset)) = next {
+            page.read
+                .selection
+                .truncate(index + usize::from(offset > 0));
+            cursor.index += index;
+            cursor.offset = offset;
+            Some(self.handles.save(owner, Handle::Cursor(cursor)).await?)
+        } else {
+            if added {
+                page.read.limitations.pop();
+            }
+            None
+        };
+        Ok(page)
+    }
+}
