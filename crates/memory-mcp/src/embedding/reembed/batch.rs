@@ -1,24 +1,19 @@
 use super::{
-    BatchOutcome, CancellationToken, LogLevel, MemoryError, MemoryService, NamespaceBatchState,
-    REEMBED_JOB_ID, ReembedOptions, ReembedOutcome, ReembedPass, ReembedProgressReporter,
-    facts_per_second, json_string, update_pass_namespace_progress,
+    BatchOutcome, CancellationToken, EmbeddingStateStatus, LogLevel, MemoryError,
+    NamespaceBatchState, ReembedJob, ReembedOptions, ReembedOutcome, ReembedPass,
+    ReembedProgressReporter, facts_per_second, json_string, update_pass_namespace_progress,
 };
 use serde_json::{Value, json};
 
-impl MemoryService {
+impl ReembedJob<'_> {
     /// Processes a single fetched batch: applies the `--retry-failed` filter,
     /// rewrites each fact's embedding, advances the resume cursor, and persists
     /// progress after every fact.
     ///
     /// Returns [`BatchOutcome::Continue`] to keep processing, or a short-circuit
     /// outcome when the pass must stop (cancellation or failure quota).
-    // Clippy: 7 args are cohesive parts of one batch-processing step (work,
-    // options, reporters, and the shared pass/namespace state). Splitting into
-    // a struct would add noise without clarity.
-    #[allow(clippy::too_many_arguments)]
     pub(super) async fn process_reembed_batch(
         &self,
-        namespace: &str,
         batch: Vec<Value>,
         options: &ReembedOptions,
         progress: &dyn ReembedProgressReporter,
@@ -26,7 +21,8 @@ impl MemoryService {
         pass: &mut ReembedPass,
         ns_state: &mut NamespaceBatchState,
     ) -> Result<BatchOutcome, MemoryError> {
-        let embedding_state = self.embedding_runtime_snapshot();
+        let embedding_state = &self.target;
+        let namespace = self.store.namespace();
         // In --retry-failed mode, filter batch to only failed fact IDs.
         let batch = filter_retry_batch(batch, options, pass);
 
@@ -73,7 +69,7 @@ impl MemoryService {
                     // Check quota: if failures exceed the limit, abort.
                     let max_failures = options.effective_max_failures(pass.summary.total_facts);
                     if max_failures == 0 || pass.summary.failed_facts > max_failures {
-                        self.write_embedding_state(namespace, "failed", None, Some(REEMBED_JOB_ID))
+                        self.write_embedding_state(EmbeddingStateStatus::Failed, None)
                             .await?;
                         let error_message = format!(
                             "reembed exceeded max_failures ({max_failures}) after fact {fact_id}: {err}"
@@ -210,7 +206,7 @@ impl MemoryService {
         target_signature: &str,
         target_dimension: usize,
     ) -> Result<String, MemoryError> {
-        let embedding_state = self.embedding_runtime_snapshot();
+        let embedding_state = &self.target;
         let fact_id = fact
             .get("fact_id")
             .and_then(json_string)
@@ -230,23 +226,10 @@ impl MemoryService {
             .ok_or_else(|| MemoryError::Validation("missing quote".to_string()))?;
 
         let embedding_input =
-            crate::knowledge::fact_service::FactService::build_fact_embedding_input(
-                fact_type, content, quote,
-            );
-        let port = crate::embedding::infra::FactVectorAdapter::new(
-            self.db_client.clone(),
-            self.active_namespace.clone(),
-        );
-        // Generate and write as one call. Before this, the two were separate
-        // and the caller had to hold the vector in between — which is what let
-        // a future edit generate a vector and then write it under a different
-        // policy, or skip the write. A disabled provider is still refused here,
-        // because re-embedding with nothing to re-embed from is a caller
-        // error rather than a state to tolerate: the operator asked for a
-        // re-embed and there is no provider to do it with.
+            crate::knowledge::api::build_fact_embedding_input(fact_type, content, quote);
         let applied = crate::embedding::api::generate_and_update(
-            &self.embedding_service(),
-            &port,
+            self.generator,
+            self.vectors,
             &fact_id,
             &embedding_input,
             &crate::embedding::api::VectorIdentity {

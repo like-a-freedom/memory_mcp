@@ -17,6 +17,11 @@ use serde_json::Value;
 use crate::error::MemoryError;
 use crate::knowledge::entity_extraction::EntityExtractor;
 
+/// Builds the input string passed to the embedding provider for a fact.
+pub(crate) fn build_fact_embedding_input(fact_type: &str, content: &str, quote: &str) -> String {
+    format!("{fact_type}\n{content}\n{quote}")
+}
+
 /// A submitted start is scoped to an assertion, never to its entire episode.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) enum ValidityHint {

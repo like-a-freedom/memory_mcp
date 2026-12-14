@@ -1,10 +1,4 @@
-//! Narrow reembed store: owns the fact-scan queries behind the batch reembed
-//! worker.
-//!
-//! The SQL for a capability lives next to the store that owns
-//! it, not on the universal `DbClient`. This store is the single home for
-//! "which facts have a stale embedding signature" — `MemoryService::reembed_all_facts`
-//! depends on it instead of reaching through `db_client` directly.
+//! Tenant-bound storage for fact scans, index maintenance and job coordination.
 
 use std::sync::Arc;
 
@@ -36,6 +30,18 @@ impl ReembedStoreClient {
         Self {
             db: BoundDbClient::new(db, namespace),
         }
+    }
+
+    pub(super) fn namespace(&self) -> &str {
+        self.db.namespace()
+    }
+
+    pub(super) async fn acquire(&self) -> Result<String, MemoryError> {
+        crate::storage::coordination::acquire(self.db.db.as_ref(), self.namespace()).await
+    }
+
+    pub(super) async fn release(&self, owner: &str) -> Result<(), MemoryError> {
+        crate::storage::coordination::release(self.db.db.as_ref(), self.namespace(), owner).await
     }
 
     /// Drops the fact embedding HNSW index in the process-bound namespace.

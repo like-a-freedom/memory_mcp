@@ -2,7 +2,7 @@
 
 /// Options controlling reembed behavior.
 ///
-/// Passed from CLI flags into `MemoryService::reembed_all_facts`.
+/// Passed from CLI flags to the re-embedding job.
 #[derive(Debug, Clone, Default)]
 pub struct ReembedOptions {
     /// Maximum number of failed facts before aborting the run.
@@ -21,7 +21,7 @@ impl ReembedOptions {
     /// # Examples
     ///
     /// ```
-    /// use memory_mcp::service::reembed_options::ReembedOptions;
+    /// use memory_mcp::embedding::api::ReembedOptions;
     ///
     /// let opts = ReembedOptions::default();
     /// assert_eq!(opts.effective_max_failures(100), 10);

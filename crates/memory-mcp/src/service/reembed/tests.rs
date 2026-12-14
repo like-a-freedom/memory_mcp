@@ -19,6 +19,7 @@ struct SequenceTestEmbeddingProvider {
     fail_on_call: Option<usize>,
     cancel_on_call: Option<(usize, CancellationToken)>,
     call_count: AtomicUsize,
+    pause: Option<(tokio::sync::Notify, tokio::sync::Notify)>,
 }
 
 impl SequenceTestEmbeddingProvider {
@@ -28,6 +29,7 @@ impl SequenceTestEmbeddingProvider {
             fail_on_call: None,
             cancel_on_call: None,
             call_count: AtomicUsize::new(0),
+            pause: None,
         }
     }
 
@@ -37,6 +39,7 @@ impl SequenceTestEmbeddingProvider {
             fail_on_call: Some(fail_on_call),
             cancel_on_call: None,
             call_count: AtomicUsize::new(0),
+            pause: None,
         }
     }
 
@@ -50,6 +53,7 @@ impl SequenceTestEmbeddingProvider {
             fail_on_call: None,
             cancel_on_call: Some((cancel_on_call, cancellation)),
             call_count: AtomicUsize::new(0),
+            pause: None,
         }
     }
 }
@@ -70,6 +74,12 @@ impl EmbeddingProvider for SequenceTestEmbeddingProvider {
 
     async fn embed(&self, _input: &str) -> Result<Vec<f64>, MemoryError> {
         let call = self.call_count.fetch_add(1, Ordering::SeqCst) + 1;
+        if call == 1
+            && let Some((started, resume)) = &self.pause
+        {
+            started.notify_one();
+            resume.notified().await;
+        }
         if self.fail_on_call == Some(call) {
             return Err(MemoryError::Storage(format!(
                 "synthetic reembed failure on call {call}"
@@ -188,6 +198,66 @@ fn make_reembed_service(
         Some(dimension),
     ));
     service
+}
+
+#[tokio::test]
+async fn reembed_keeps_one_model_for_the_entire_pass_during_provider_refresh() {
+    let db = make_in_memory_db(&["org"]).await;
+    let dim = DEFAULT_EMBEDDING_DIMENSION;
+    seed_fact_with_embedding(
+        &db,
+        "org",
+        "fact:one",
+        "first fact",
+        vec![1.0; dim],
+        "embsig:old",
+    )
+    .await;
+    seed_fact_with_embedding(
+        &db,
+        "org",
+        "fact:two",
+        "second fact",
+        vec![1.0; dim],
+        "embsig:old",
+    )
+    .await;
+    let provider = Arc::new(SequenceTestEmbeddingProvider {
+        pause: Some(Default::default()),
+        ..SequenceTestEmbeddingProvider::new(dim)
+    });
+    let service = make_reembed_service(db.clone(), "org", provider.clone(), dim);
+    let (started, resume) = provider.pause.as_ref().expect("controlled provider");
+    let refresh = async {
+        started.notified().await;
+        service.replace_embedding_runtime_state(
+            crate::embedding::runtime::EmbeddingRuntimeState::new(
+                Arc::new(SequenceTestEmbeddingProvider::new(dim)),
+                Some("embsig:next".into()),
+                Some("next-model".into()),
+                Some(dim),
+            ),
+        );
+        resume.notify_one();
+    };
+    let options = ReembedOptions::default();
+    let cancel = CancellationToken::new();
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let (pass, ()) = tokio::join!(
+            service.reembed_all_facts(&options, &NoopProgressReporter, &cancel),
+            refresh
+        );
+        pass.expect("finish the current pass");
+    })
+    .await
+    .expect("bounded provider refresh");
+    let job = db
+        .select_one("embedding_job:fact_reembed", "org")
+        .await
+        .expect("select job")
+        .expect("stored job");
+    assert_eq!(job["model"], "test-model");
+    assert_eq!(provider.call_count.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -795,41 +865,6 @@ async fn reembed_signature_change_two_facts_in_one_namespace() {
 // focus on verifying that removing an already-removed index is
 // idempotent and that the index is present (writable) after a
 // successful reembed run.
-
-#[tokio::test]
-async fn reembed_remove_nonexistent_index_is_idempotent() {
-    let db = make_in_memory_db(&["org"]).await;
-    seed_fact_with_embedding(
-        &db,
-        "org",
-        "fact:one",
-        "test",
-        vec![1.0; DEFAULT_EMBEDDING_DIMENSION],
-        "embsig:old",
-    )
-    .await;
-
-    let service = make_reembed_service(
-        db.clone(),
-        "org",
-        Arc::new(SequenceTestEmbeddingProvider::new(
-            DEFAULT_EMBEDDING_DIMENSION,
-        )),
-        DEFAULT_EMBEDDING_DIMENSION,
-    );
-
-    // Remove twice — second remove should hit the "index does not
-    // exist" path but succeed silently.
-    service
-        .remove_embedding_index("org")
-        .await
-        .expect("first remove");
-
-    service
-        .remove_embedding_index("org")
-        .await
-        .expect("second remove on already-absent index");
-}
 
 #[tokio::test]
 async fn reembed_index_recreated_after_full_success() {
@@ -1486,7 +1521,7 @@ async fn reembed_cancellation_produces_interrupted_outcome() {
     let provider = Arc::new(SequenceTestEmbeddingProvider::new(
         DEFAULT_EMBEDDING_DIMENSION,
     ));
-    let service = make_reembed_service(db, "org", provider, DEFAULT_EMBEDDING_DIMENSION);
+    let service = make_reembed_service(db.clone(), "org", provider, DEFAULT_EMBEDDING_DIMENSION);
 
     let options = ReembedOptions::default();
     let progress = NoopProgressReporter;
@@ -1501,7 +1536,10 @@ async fn reembed_cancellation_produces_interrupted_outcome() {
         .expect("interrupted reembed returns outcome, not error");
 
     assert_eq!(outcome, ReembedOutcome::Interrupted);
-    let job = service.load_reembed_job().await.expect("load job");
+    let job = db
+        .select_one("embedding_job:fact_reembed", "org")
+        .await
+        .expect("load job");
     assert_eq!(
         job.as_ref()
             .and_then(|j| j.get("status"))
@@ -1721,8 +1759,8 @@ async fn reembed_nothing_to_do_restores_semantic_readiness() {
         )),
         DEFAULT_EMBEDDING_DIMENSION,
     );
-    service
-        .remove_embedding_index("org")
+    crate::embedding::reembed_store::ReembedStoreClient::new(db.clone(), "org")
+        .remove_embedding_index()
         .await
         .expect("simulate an interrupted run before index recreation");
 

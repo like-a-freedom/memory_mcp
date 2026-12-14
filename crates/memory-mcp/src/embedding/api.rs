@@ -14,6 +14,11 @@
 
 use chrono::{DateTime, Utc};
 
+pub(crate) use super::reembed::ReembedJob;
+pub use super::{
+    reembed::ReembedSummary,
+    reembed_options::{ReembedOptions, ReembedOutcome},
+};
 use crate::error::MemoryError;
 
 /// Resolved identity of the embedding target that produced a
@@ -340,4 +345,54 @@ mod tests {
             BatchAdvance::Halt(SkipReason::ProviderDisabled)
         );
     }
+}
+
+/// Progress events emitted by the reembed loop.
+///
+/// The reporter implementation decides how to surface them (bar update,
+/// log line, or silent capture).
+pub trait ReembedProgressReporter: Send + Sync {
+    /// Called once at the start, before any fact processing.
+    ///
+    /// `total_facts` is the count of facts needing reembed in the active namespace.
+    /// `resumed` indicates whether this is a resume of a prior interrupted/failed run.
+    /// `resumed_count` is the number of facts already processed in the prior run.
+    fn on_job_started(&self, total_facts: usize, resumed: bool, resumed_count: usize);
+
+    /// Called when entering a new namespace.
+    fn on_namespace_started(&self, namespace: &str, namespace_total: usize);
+
+    /// Called after each fact is processed (success or failure).
+    fn on_fact_processed(
+        &self,
+        namespace: &str,
+        summary: &ReembedSummary,
+        elapsed: std::time::Duration,
+    );
+
+    /// Called when a namespace completes.
+    fn on_namespace_completed(
+        &self,
+        namespace: &str,
+        succeeded: usize,
+        failed: usize,
+        elapsed: std::time::Duration,
+    );
+
+    /// Called when the HNSW index recreation phase starts.
+    fn on_index_recreating(&self, namespace: &str);
+
+    /// Called when the HNSW index recreation completes.
+    fn on_index_recreated(&self, namespace: &str);
+
+    /// Called when the job is interrupted (Ctrl+C).
+    fn on_interrupted(&self, summary: &ReembedSummary, elapsed: std::time::Duration);
+
+    /// Called when the job completes with the given outcome.
+    fn on_job_completed(
+        &self,
+        outcome: &ReembedOutcome,
+        summary: &ReembedSummary,
+        elapsed: std::time::Duration,
+    );
 }

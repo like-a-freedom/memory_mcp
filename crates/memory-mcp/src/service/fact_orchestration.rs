@@ -232,7 +232,8 @@ impl FactService {
         content: &str,
         quote: &str,
     ) -> Result<(Option<EmbeddingPayload>, Option<String>), MemoryError> {
-        let embedding_input = Self::build_fact_embedding_input(fact_type, content, quote);
+        let embedding_input =
+            crate::knowledge::api::build_fact_embedding_input(fact_type, content, quote);
         let mut deferred_embedding_input = None;
         // Through the port, so the input limit and the disabled check apply
         // here as they do everywhere else. `generate_embedding` was called
@@ -483,15 +484,6 @@ impl FactService {
                 .map(str::to_string),
             updated_at: normalize_dt(now()),
         })
-    }
-
-    /// Builds the input string passed to the embedding provider for a fact.
-    pub(crate) fn build_fact_embedding_input(
-        fact_type: &str,
-        content: &str,
-        quote: &str,
-    ) -> String {
-        format!("{fact_type}\n{content}\n{quote}")
     }
 }
 

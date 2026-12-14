@@ -67,7 +67,7 @@ pub(crate) mod model_artifact_refresh;
 #[doc(hidden)]
 mod query;
 mod reembed;
-pub mod reembed_options;
+pub use crate::embedding::reembed_options;
 pub mod reembed_progress;
 pub mod retrieval_deps_from_container;
 pub(crate) mod startup;
@@ -109,8 +109,8 @@ pub use crate::shared::ids::{
 // `decay_pass` and `archival_pass` wrappers are the service-shaped
 // entry points; `spawn_workers_from_config` starts the background
 // workers.
+pub use crate::embedding::api::ReembedSummary;
 pub use query::{normalize_dt, normalize_text, now};
-pub use reembed::ReembedSummary;
 
 pub(crate) use crate::embedding::runtime::{
     DEFAULT_QUERY_EMBEDDING_CACHE_SIZE, is_remote_embedding_provider,

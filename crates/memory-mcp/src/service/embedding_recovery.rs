@@ -17,7 +17,6 @@ use crate::embedding::providers::{
     probe_remote_embedding_dimension, resolve_embedding_target_identity,
 };
 use crate::error::MemoryError;
-use crate::knowledge::fact_service::FactService;
 use crate::logging::{LogLevel, StdoutLogger};
 use crate::memory::context_cache::{ContextCache, invalidate_cache};
 use crate::service::MemoryService;
@@ -320,7 +319,8 @@ pub(crate) async fn run_backfill(
             let fact_type = required_fact_string(&fact, "fact_type")?;
             let content = required_fact_string(&fact, "content")?;
             let quote = required_fact_string(&fact, "quote")?;
-            let input = FactService::build_fact_embedding_input(&fact_type, &content, &quote);
+            let input =
+                crate::knowledge::api::build_fact_embedding_input(&fact_type, &content, &quote);
             // Generation goes through the capability's own port rather than
             // `provider.embed()`. The provider is still the argument — it is
             // the one recovery was handed, and it may differ from the service's

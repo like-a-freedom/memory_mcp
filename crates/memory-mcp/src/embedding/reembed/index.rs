@@ -1,7 +1,7 @@
-use super::{LogLevel, MemoryError, MemoryService, REEMBED_JOB_ID};
+use super::{EmbeddingStateStatus, LogLevel, MemoryError, ReembedJob};
 use serde_json::json;
 
-impl MemoryService {
+impl ReembedJob<'_> {
     /// Drops the embedding HNSW index in the active namespace.
     ///
     /// The DDL and its idempotency rule live in [`ReembedStoreClient`](crate::embedding::reembed_store::ReembedStoreClient);
@@ -17,7 +17,7 @@ impl MemoryService {
             LogLevel::Info,
         );
 
-        match self.reembed_store_ctor().remove_embedding_index().await {
+        match self.store.remove_embedding_index().await {
             Ok(IndexRemoval::Removed) => {
                 self.logger.log(
                     std::collections::HashMap::from([
@@ -73,9 +73,7 @@ impl MemoryService {
             LogLevel::Info,
         );
 
-        self.reembed_store_ctor()
-            .define_embedding_index(dimension)
-            .await
+        self.store.define_embedding_index(dimension).await
     }
 
     pub(super) async fn restore_semantic_readiness(
@@ -83,8 +81,8 @@ impl MemoryService {
         target_signature: &str,
         target_dimension: usize,
     ) -> Result<(), MemoryError> {
-        let namespace = &self.active_namespace;
-        self.write_embedding_state(namespace, "rebuilding", None, Some(REEMBED_JOB_ID))
+        let namespace = self.store.namespace();
+        self.write_embedding_state(EmbeddingStateStatus::Rebuilding, None)
             .await?;
         self.remove_embedding_index(namespace).await?;
         self.define_embedding_index(namespace, target_dimension)
@@ -94,13 +92,8 @@ impl MemoryService {
                     "failed to restore embedding index in namespace {namespace}: {err}"
                 ))
             })?;
-        self.write_embedding_state(
-            namespace,
-            "ready",
-            Some(target_signature),
-            Some(REEMBED_JOB_ID),
-        )
-        .await?;
+        self.write_embedding_state(EmbeddingStateStatus::Ready, Some(target_signature))
+            .await?;
         Ok(())
     }
 }

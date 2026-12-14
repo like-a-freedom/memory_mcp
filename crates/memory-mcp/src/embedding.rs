@@ -16,6 +16,8 @@ pub(crate) mod model_loader;
 pub mod providers;
 pub mod queries;
 pub(crate) mod query_cache;
+mod reembed;
+pub mod reembed_options;
 pub(crate) mod reembed_store;
 pub mod runtime;
 pub mod service;
