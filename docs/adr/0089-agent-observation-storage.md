@@ -319,6 +319,13 @@ starts and unrelated sources without admitting the item. These conservative
 limits keep the operation from broadening the original audience or guessing a
 winning interpretation. Omission of the start inherits the target interval.
 
+The built-in CLI, stdio and HTTP principals have no verified connector
+lineage. They reject addressed corrections, including queued attempts.
+An actor ID proves who submitted a request. It cannot establish that the
+actor controls the upstream source. Ordinary clients can submit the new
+observation with its basis and leave contradictory evidence visible.
+The successful targeted correction tests inject a verified authority.
+
 Migration 072 adds the optional public replacement source ID to the claim.
 Use a [conditional update](https://surrealdb.com/docs/reference/query-language/statements/update)
 inside the source [transaction](https://surrealdb.com/docs/reference/query-language/statements/begin).

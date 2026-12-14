@@ -61,8 +61,23 @@ Release qualification and production operations remain separate.
 | 05.2 | Checked request_store.rs owner, versioned canonical digest, fresh IDs and replay. The real batch writes outcome, job, revision and outbox atomically. |
 | 05.3 | Reproduced rejection of a public claim ID. Knowledge now checks current claim, fact, episode and ancestors on admission and reads. MCP claim reference, lost access, retry, withdrawal, intact migration with a rejection receipt and broken dependency checks passed. |
 | 05.4 | Checked lexical selection and projection publication plus the HTTP scheduler change in 442e032e. Reopen, withdrawn ancestor and restricted ancestor checks passed. |
+| 06.1 | Four agent_identity cases passed, including lower-case lookup, competing candidates and restricted bindings. |
+| 06.2 | Checked episode binding writes, alias_expansion and lexical selection. The indexed lookup test verified the array index and original spelling. |
+| 07.1 | Competing targeted replacements, current/prior knowledge boundaries, withdrawal during a lease and withdrawn graph edges passed. |
+| 07.2 | Checked CorrectionTarget under the write lock and RememberAuthority on CLI, MCP and workers. Untrusted metadata refusal passed. Success requires an injected verified lineage. See ADR-0089. |
+| 07.3 | Checked revision and job fencing plus selective disclosure after db61f17f. Competing retries fenced the leased job once. |
+| 08.1 | Checked eight agent_evidence cases across copied, circular and independent evidence, units, intention, conflicting citations and procedures. |
+| 08.2 | Followed Knowledge assessment after access filtering. Twenty copies did not promote a probe, independent measurements corroborated. Label exposure remains gated on 14. |
+| 08.3 | Checked explanation, conflict budget and procedure rendering. Both material quotes remained with a one-source budget and lost permission suppressed pinned disclosure. |
+| 09.1 | Six agent_recall cases passed, including distinct event, observation, transaction and effective dates plus tied commits. |
+| 09.2 | Checked temporal selection and pinning. Replayed audit and pinned source paths ignored later aliases, conflicts and distractors. Ambiguous range returned partial coverage. |
+| 10.1 | Six agent_pages cases passed, including Unicode traversal during inserts and cross-replica eviction. |
+| 10.2 | Traced continuation and shared cache validation. Changed attribution invalidated the cursor. An oversized citation could not issue a non-advancing page. |
+| 10.3 | Escaped values shared the serialized budget without skipped positions. Snapshot refinement could not restore a withdrawn cache hit. |
 
 ## Evidence log
+
+- 2026-12-14, sequential review 06–10. All 30 focused scenarios passed. Documented that a successful targeted replacement requires a verified connector. No built-in client may borrow authority from agent metadata.
 
 - 2026-12-14, 05.3 rechecked. Kept public claim IDs through admission, bounded ancestor traversal, attributed reads and offline conversion. A nested query exceeded the SurrealDB 4.1.0 parser depth. Split the lookup into indexed steps and reran projected ID, query, sibling and dependent visibility checks.
 
