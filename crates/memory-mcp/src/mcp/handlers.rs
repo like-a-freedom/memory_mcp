@@ -40,6 +40,8 @@ use crate::service::apps::session::SessionManager;
 
 mod agent;
 #[cfg(feature = "streamable-http")]
+mod http_context;
+#[cfg(feature = "streamable-http")]
 pub(crate) use agent::remember_response;
 mod apps;
 #[cfg(all(test, feature = "streamable-http", feature = "test-fixtures"))]
@@ -127,32 +129,12 @@ pub struct MemoryMcp {
     /// outbox-backed store.
     #[cfg(feature = "streamable-http")]
     subscription_store: Option<std::sync::Arc<dyn crate::http::subscriptions::SubscriptionStore>>,
-    /// Request-scoped subscription principal. Set per
-    /// request via `with_subscription_authorization`.
     #[cfg(feature = "streamable-http")]
-    subscription_principal: Option<crate::http::principal::AuthenticatedPrincipal>,
-    /// Request-scoped authenticator for subscription
-    /// authorization rechecks.
+    tenant: Option<Arc<http_context::TenantContext>>,
     #[cfg(feature = "streamable-http")]
-    subscription_authenticator: Option<std::sync::Arc<crate::http::principal::auth::Authenticator>>,
-    /// Immutable tenant identity attached by the HTTP runtime. It is never
-    /// accepted from MCP arguments and is absent for stdio.
+    request: Option<Arc<http_context::RequestAccess>>,
     #[cfg(feature = "streamable-http")]
-    tenant_id: Option<String>,
-    #[cfg(feature = "streamable-http")]
-    memory_actor: Option<String>,
-    /// Durable plan loaded from the control Registry for this tenant. It is
-    /// attached by the runtime builder and never comes from MCP arguments.
-    #[cfg(feature = "streamable-http")]
-    tenant_plan: Option<crate::operations::quota::QuotaPlan>,
-    /// Tenant-scoped extraction concurrency for synchronous tool calls.
-    #[cfg(feature = "streamable-http")]
-    extraction_semaphore: Option<Arc<tokio::sync::Semaphore>>,
-    /// Validated HTTP subscription delivery limits.
-    #[cfg(feature = "streamable-http")]
-    subscription_queue_capacity: usize,
-    #[cfg(feature = "streamable-http")]
-    subscription_auth_recheck: Duration,
+    delivery: http_context::SubscriptionLimits,
     /// Maximum inline extraction size when the client did not advertise Tasks.
     #[cfg(feature = "streamable-http")]
     task_sync_max_bytes: usize,
@@ -190,21 +172,14 @@ impl MemoryMcp {
             #[cfg(feature = "streamable-http")]
             subscription_store: None,
             #[cfg(feature = "streamable-http")]
-            subscription_principal: None,
+            tenant: None,
             #[cfg(feature = "streamable-http")]
-            subscription_authenticator: None,
+            request: None,
             #[cfg(feature = "streamable-http")]
-            tenant_id: None,
-            #[cfg(feature = "streamable-http")]
-            memory_actor: None,
-            #[cfg(feature = "streamable-http")]
-            tenant_plan: None,
-            #[cfg(feature = "streamable-http")]
-            extraction_semaphore: None,
-            #[cfg(feature = "streamable-http")]
-            subscription_queue_capacity: crate::http::config::DEFAULT_SUBSCRIPTION_QUEUE_CAPACITY,
-            #[cfg(feature = "streamable-http")]
-            subscription_auth_recheck: crate::http::config::DEFAULT_SUBSCRIPTION_AUTH_RECHECK,
+            delivery: http_context::SubscriptionLimits {
+                queue_capacity: crate::http::config::DEFAULT_SUBSCRIPTION_QUEUE_CAPACITY,
+                auth_recheck: crate::http::config::DEFAULT_SUBSCRIPTION_AUTH_RECHECK,
+            },
             #[cfg(feature = "streamable-http")]
             task_sync_max_bytes: crate::http::config::DEFAULT_TASK_SYNC_MAX_BYTES,
             tasks: TaskManager::new(),
@@ -247,21 +222,11 @@ impl MemoryMcp {
         &self.recall
     }
 
-    /// HTTP SaaS profile constructor: the HTTP capability set and
-    /// negotiation fallback. The profile is dual-era, so this does not
-    /// restrict which revisions are advertised. See ADR-0071.
-    pub fn new_modern(service: MemoryService) -> Self {
-        Self {
-            modern_protocol_only: true,
-            ..Self::new(service)
-        }
-    }
-
     /// Wire the durable `AppSessionStore` so `open_app`
     /// and `app_command` route through the tenant's
     /// SurrealDB namespace rather than the in-process
     /// store. The HTTP SaaS path calls this on
-    /// `MemoryMcp::new_modern` before installing the
+    /// `MemoryMcp::new_http` before installing the
     /// handler into the request pipeline.
     #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
     pub fn with_durable_app_sessions(
@@ -272,14 +237,9 @@ impl MemoryMcp {
         self
     }
 
-    /// Wire the durable `TaskStore` so `get_task` and
-    /// `cancel_task` dispatch through the tenant's
-    /// `tenant_task` table rather than the in-memory
-    /// `TaskManager`. The HTTP SaaS path calls this on
-    /// `MemoryMcp::new_modern` before the handler is
-    /// installed into the request pipeline.
+    /// Bind credential-scoped task operations to a request.
     #[cfg(feature = "streamable-http")]
-    pub fn with_durable_tasks(
+    fn with_durable_tasks(
         mut self,
         tasks: std::sync::Arc<dyn crate::provisioning::api::DurableTaskPort>,
     ) -> Self {
@@ -299,50 +259,6 @@ impl MemoryMcp {
         self
     }
 
-    /// Attach request-scoped subscription authorization.
-    /// Called per request in the transport handler before
-    /// building the per-request `StreamableHttpService`.
-    #[cfg(feature = "streamable-http")]
-    pub fn with_subscription_authorization(
-        mut self,
-        principal: crate::http::principal::AuthenticatedPrincipal,
-        authenticator: std::sync::Arc<crate::http::principal::auth::Authenticator>,
-    ) -> Self {
-        if Self::candidate() && !self.operator_catalog() {
-            self.retain_tools(|name| {
-                super::access::tool_scope(name).is_some_and(|scope| principal.permits(scope))
-            });
-        }
-        self.subscription_principal = Some(principal);
-        self.subscription_authenticator = Some(authenticator);
-        self
-    }
-
-    /// Attach the immutable tenant id to an HTTP runtime handler.
-    #[cfg(feature = "streamable-http")]
-    pub fn with_tenant_id(mut self, tenant_id: impl Into<String>) -> Self {
-        let tenant_id = tenant_id.into();
-        self.recall = Arc::new(crate::memory::api::RecallPages::for_tenant(
-            self.service.as_ref().into(),
-            &tenant_id,
-        ));
-        self.tenant_id = Some(tenant_id);
-        self
-    }
-
-    /// Attach the durable plan selected by the control Registry. The setter is
-    /// HTTP-only; stdio never carries a tenant plan.
-    #[cfg(feature = "streamable-http")]
-    pub fn with_tenant_plan(mut self, plan: crate::operations::quota::QuotaPlan) -> Self {
-        let permits = match usize::try_from(plan.extraction_concurrency) {
-            Ok(value) => value.max(1),
-            Err(_) => usize::MAX,
-        };
-        self.extraction_semaphore = Some(Arc::new(tokio::sync::Semaphore::new(permits)));
-        self.tenant_plan = Some(plan);
-        self
-    }
-
     /// Attach validated subscription delivery limits from HTTP config.
     #[cfg(feature = "streamable-http")]
     pub fn with_subscription_limits(
@@ -350,11 +266,10 @@ impl MemoryMcp {
         queue_capacity: usize,
         auth_recheck: Duration,
     ) -> Self {
-        self.subscription_queue_capacity = queue_capacity.max(1);
-        // Preserve the caller-provided `Duration` so sub-second values
-        // configured by tests or future callers aren't silently truncated
-        // to whole seconds at the comparison sites in `listen`.
-        self.subscription_auth_recheck = auth_recheck.max(Duration::from_secs(1));
+        self.delivery = http_context::SubscriptionLimits {
+            queue_capacity: queue_capacity.max(1),
+            auth_recheck: auth_recheck.max(Duration::from_secs(1)),
+        };
         self
     }
 
@@ -669,10 +584,7 @@ impl ServerHandler for MemoryMcp {
         request: GetTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetTaskResult, ErrorData> {
-        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
-        {
-            return Err(ErrorData::invalid_request("Operation unavailable", None));
-        }
+        self.authorize_task().await?;
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Durable overlay: try TaskStore first, fall back to in-memory.
@@ -758,10 +670,7 @@ impl ServerHandler for MemoryMcp {
         request: UpdateTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
-        {
-            return Err(ErrorData::invalid_request("Operation unavailable", None));
-        }
+        self.authorize_task().await?;
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Durable extract tasks do not issue input requests. Ignore
@@ -793,10 +702,7 @@ impl ServerHandler for MemoryMcp {
         request: CancelTaskParams,
         context: RequestContext<RoleServer>,
     ) -> Result<(), ErrorData> {
-        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
-        {
-            return Err(ErrorData::invalid_request("Operation unavailable", None));
-        }
+        self.authorize_task().await?;
         request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Durable overlay: delegate to TaskStore::set_cancellation_intent.
@@ -948,11 +854,7 @@ impl ServerHandler for MemoryMcp {
         }
         #[cfg(feature = "streamable-http")]
         if self.subscription_store.is_some() {
-            return subscriptions::accepted_subscription_filter(
-                true,
-                self.tenant_id.as_deref(),
-                requested,
-            );
+            return subscriptions::accepted_subscription_filter(true, self.tenant_id(), requested);
         }
         let _ = requested;
         Some(rmcp::model::SubscriptionFilter::default())
@@ -1029,7 +931,7 @@ impl MemoryMcp {
     ) -> Result<Json<ToolResponse<ExtractResult>>, ToolFailure> {
         #[cfg(feature = "streamable-http")]
         let _permit =
-            match self.extraction_semaphore.as_ref() {
+            match self.tenant.as_ref().map(|t| &t.extraction_semaphore) {
                 Some(semaphore) => Some(semaphore.clone().acquire_owned().await.map_err(|_| {
                     Self::internal_error("extraction concurrency is shutting down")
                 })?),

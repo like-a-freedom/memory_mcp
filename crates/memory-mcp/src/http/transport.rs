@@ -147,31 +147,19 @@ pub async fn mcp_handler(
     if principal.account().tenant_id != runtime.tenant_id {
         return axum::response::IntoResponse::into_response(axum::http::StatusCode::FORBIDDEN);
     }
-    let Ok(owner) = principal.memory_actor(&state.config.keys.identity_index) else {
+    let Ok(request_handler) = runtime.mcp_service.for_http_request(
+        principal,
+        state.authenticator.clone(),
+        &state.config.keys.identity_index,
+    ) else {
         return axum::response::IntoResponse::into_response(
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
         );
     };
-    // Only the tenant store is shared. Each dispatch binds a fresh credential.
-    let tasks = crate::bootstrap::integration::durable_tasks::DurableTaskAdapter::new(
-        runtime.task_store.clone(),
-        owner.clone(),
+    let request_handler = request_handler.with_subscription_limits(
+        state.config.subscription_queue_capacity,
+        state.config.subscription_auth_recheck,
     );
-    let tasks = if crate::mcp::MemoryMcp::candidate() {
-        tasks.for_remember(&principal)
-    } else {
-        tasks
-    };
-    let request_handler = runtime
-        .mcp_service
-        .clone()
-        .with_durable_tasks(Arc::new(tasks))
-        .with_memory_actor(owner)
-        .with_subscription_authorization(principal, state.authenticator.clone())
-        .with_subscription_limits(
-            state.config.subscription_queue_capacity,
-            state.config.subscription_auth_recheck,
-        );
     let shutdown = state.shutdown.token();
     let server_config = build_server_config(&state.config);
     let response = dispatch_mcp_request(

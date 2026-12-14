@@ -105,8 +105,7 @@ impl MemoryMcp {
         #[cfg(feature = "streamable-http")]
         if let Some(store) = self.durable_app_sessions.as_ref() {
             let tenant_id = self
-                .tenant_id
-                .as_deref()
+                .tenant_id()
                 .ok_or_else(|| Self::internal_error("durable app session has no tenant binding"))?;
             let view =
                 crate::bootstrap::integration::provisioning_app_sessions::read_tenant_app_session(
@@ -140,14 +139,12 @@ impl MemoryMcp {
     ) -> Result<OpenAppResult, ToolFailure> {
         #[cfg(feature = "streamable-http")]
         if let Some(store) = self.durable_app_sessions.as_ref() {
-            let tenant_id = self
-                .tenant_id
-                .as_deref()
+            let tenant = self
+                .tenant
+                .as_ref()
                 .ok_or_else(|| Self::internal_error("durable app session has no tenant binding"))?;
-            let max_open_per_tenant = self.tenant_plan.as_ref().map_or(
-                crate::http::app_sessions::store::MAX_OPEN_PER_TENANT as u32,
-                |plan| plan.max_open_app_sessions,
-            );
+            let tenant_id = tenant.id.as_str();
+            let max_open_per_tenant = tenant.plan.max_open_app_sessions;
             let record =
                 crate::bootstrap::integration::provisioning_app_sessions::open_tenant_app_session(
                     store,
@@ -181,8 +178,7 @@ impl MemoryMcp {
             .as_ref()
             .ok_or_else(|| Self::internal_error("durable app session store is missing"))?;
         let tenant_id = self
-            .tenant_id
-            .as_deref()
+            .tenant_id()
             .ok_or_else(|| Self::internal_error("durable app session has no tenant binding"))?;
         let record =
             crate::bootstrap::integration::provisioning_app_sessions::read_tenant_app_session(

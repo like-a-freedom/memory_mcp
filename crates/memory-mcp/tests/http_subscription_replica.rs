@@ -448,9 +448,9 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
         .runtime()
         .mcp_service
         .clone()
-        .with_tenant_id("tenant_subscription")
         .with_durable_subscriptions(subscription_store.clone())
-        .with_subscription_authorization(principal, authenticator.clone())
+        .for_http_request(principal, authenticator.clone(), &[0; 32])
+        .unwrap()
         .with_subscription_limits(4, Duration::from_mins(1));
     drop(operation);
     let filter = rmcp::model::SubscriptionFilter::builder()
@@ -718,8 +718,19 @@ mod stream_lifecycle {
         fail: Arc<Notify>,
         dropped: Arc<Notify>,
     }
+    #[tokio::test]
+    async fn foreign_tenant_cannot_bind_request_access() {
+        let (mcp, principal, auth) = Fixture::authenticated("other").await;
+        assert!(matches!(
+            mcp.for_http_request(principal, auth, &[0; 32]),
+            Err(memory_mcp::MemoryError::Auth(_))
+        ));
+    }
+
     impl Fixture {
-        async fn start() -> Self {
+        async fn authenticated(
+            tenant: &str,
+        ) -> (MemoryMcp, AuthenticatedPrincipal, Arc<Authenticator>) {
             let db = Arc::new(
                 SurrealDbClient::connect_in_memory_with_namespaces(
                     "subscription_lifecycle",
@@ -730,12 +741,16 @@ mod stream_lifecycle {
                 .unwrap(),
             );
             db.apply_migrations("org").await.unwrap();
+            let tasks = Arc::new(memory_mcp::http::tasks::worker::DurableTaskStore::new(
+                Arc::new(BoundDbClient::new(db.clone(), "org")),
+                "tenant".into(),
+            ));
             let service = MemoryService::new(db, "org".into(), "warn".into(), 50, 100).unwrap();
             let registry = Arc::new(InMemoryStore::default());
             let account = Account {
                 id: "account".into(),
                 status: AccountStatus::Active,
-                tenant_id: "tenant".into(),
+                tenant_id: tenant.into(),
                 created_at: chrono::Utc::now(),
                 display_name: None,
             };
@@ -764,6 +779,19 @@ mod stream_lifecycle {
                 Vec::new(),
                 Arc::new(RateLimiter::new(8, Duration::from_secs(1), 32)),
             ));
+            (
+                MemoryMcp::new_http(service, "tenant", Default::default(), tasks),
+                AuthenticatedPrincipal::ApiKey {
+                    account: Arc::new(account),
+                    key_id: key.id,
+                    verifier_binding: (&key.verifier).into(),
+                    grants: key.grants,
+                },
+                authenticator,
+            )
+        }
+        async fn start() -> Self {
+            let (mcp, principal, authenticator) = Self::authenticated("tenant").await;
             let started = Arc::new(Notify::new());
             let fail = Arc::new(Notify::new());
             let dropped = Arc::new(Notify::new());
@@ -772,18 +800,10 @@ mod stream_lifecycle {
                 fail: fail.clone(),
                 dropped: dropped.clone(),
             };
-            let handler = MemoryMcp::new_modern(service)
-                .with_tenant_id("tenant")
+            let handler = mcp
                 .with_durable_subscriptions(Arc::new(store))
-                .with_subscription_authorization(
-                    AuthenticatedPrincipal::ApiKey {
-                        account: Arc::new(account),
-                        key_id: key.id,
-                        verifier_binding: (&key.verifier).into(),
-                        grants: key.grants,
-                    },
-                    authenticator,
-                );
+                .for_http_request(principal, authenticator, &[0; 32])
+                .unwrap();
             let request = axum::http::Request::builder().method("POST").uri("/mcp")
                 .header("host", "localhost").header("content-type", "application/json")
                 .header("accept", "application/json, text/event-stream")

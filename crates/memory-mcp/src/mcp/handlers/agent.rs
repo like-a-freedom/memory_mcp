@@ -25,8 +25,8 @@ impl MemoryMcp {
             return false;
         }
         #[cfg(feature = "streamable-http")]
-        if self.tenant_id.is_some() || self.durable_tasks.is_some() {
-            return self.tenant_id.is_some() && self.durable_tasks.is_some();
+        if self.tenant.is_some() || self.durable_tasks.is_some() {
+            return self.tenant.is_some() && self.durable_tasks.is_some();
         }
         !self.modern_protocol_only
     }
@@ -88,16 +88,15 @@ impl MemoryMcp {
             && option_env!("MEMORY_MCP_AGENT_CATALOG") == Some("candidate")
     }
 
-    #[cfg(feature = "streamable-http")]
-    pub(crate) fn with_memory_actor(mut self, actor: String) -> Self {
-        #[cfg(feature = "mcp-apps")]
-        if self.operator_catalog()
-            && let Some(store) = &self.durable_app_sessions
+    pub(super) async fn authorize_task(&self) -> Result<(), rmcp::ErrorData> {
+        if Self::candidate() && (!self.remember_tasks() || self.require("remember").await.is_err())
         {
-            self.durable_app_sessions = Some(std::sync::Arc::new(store.for_operator(&actor)));
+            return Err(rmcp::ErrorData::invalid_request(
+                "Operation unavailable",
+                None,
+            ));
         }
-        self.memory_actor = Some(actor);
-        self
+        Ok(())
     }
 
     pub(super) async fn skill_catalog(
@@ -116,14 +115,12 @@ impl MemoryMcp {
     pub(super) fn permitted(&self, tool: &str) -> bool {
         let routed = self.tool_router.has_route(tool);
         #[cfg(feature = "streamable-http")]
-        if self.tenant_id.is_some() || self.subscription_principal.is_some() {
+        if self.tenant.is_some() {
             return routed
-                && self.subscription_principal.as_ref().is_some_and(|p| {
-                    Some(&p.account().tenant_id) == self.tenant_id.as_ref()
-                        && self.memory_actor.is_some()
-                        && crate::mcp::access::tool_scope(tool)
-                            .is_some_and(|scope| p.permits(scope))
-                });
+                && self
+                    .request
+                    .as_ref()
+                    .is_some_and(|access| access.permits(tool));
         }
         routed
     }
@@ -131,12 +128,9 @@ impl MemoryMcp {
     pub(super) async fn require(&self, tool: &str) -> Result<(), MemoryError> {
         if self.permitted(tool) {
             #[cfg(feature = "streamable-http")]
-            if let Some(p) = &self.subscription_principal {
-                if let Some(auth) = &self.subscription_authenticator
-                    && auth.is_current(p).await
-                {
-                    return Ok(());
-                }
+            if let Some(access) = &self.request
+                && !access.is_current().await
+            {
                 return Err(MemoryError::Auth("Credential unavailable".into()));
             }
             return Ok(());
@@ -187,8 +181,8 @@ impl RememberAuthority for LocalTask<'_> {
 impl RememberAuthority for MemoryMcp {
     fn owner(&self) -> &str {
         #[cfg(feature = "streamable-http")]
-        if let Some(owner) = &self.memory_actor {
-            return owner;
+        if let Some(access) = &self.request {
+            return &access.owner;
         }
         "local"
     }

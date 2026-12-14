@@ -274,7 +274,6 @@ pub struct TenantRuntime {
     /// never rebound.
     pub tenant_db: Arc<SurrealDbClient>,
     pub mcp_service: MemoryMcp,
-    pub(crate) task_store: Arc<crate::http::tasks::worker::DurableTaskStore>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -506,9 +505,15 @@ impl TenantRuntime {
                 embedding.dimension,
             ),
         );
-        let mut mcp_service = MemoryMcp::new_modern(service)
-            .with_tenant_id(tenant.id.clone())
-            .with_tenant_plan(plan)
+        let task_store = Arc::new(
+            crate::http::tasks::worker::DurableTaskStore::new_with_options(
+                bound_db.clone(),
+                tenant.id.clone(),
+                options.task_retention_secs,
+                options.task_queue_capacity,
+            ),
+        );
+        let mut mcp_service = MemoryMcp::new_http(service, tenant.id.clone(), plan, task_store)
             .with_task_sync_max_bytes(options.task_sync_max_bytes);
 
         if options.operator_catalog {
@@ -532,16 +537,7 @@ impl TenantRuntime {
                 ),
             ));
         }
-        let task_store = Arc::new(
-            crate::http::tasks::worker::DurableTaskStore::new_with_options(
-                bound_db,
-                tenant.id.clone(),
-                options.task_retention_secs,
-                options.task_queue_capacity,
-            ),
-        );
         Ok(Self {
-            task_store,
             tenant_id: tenant.id.clone(),
             namespace,
             tenant_db,

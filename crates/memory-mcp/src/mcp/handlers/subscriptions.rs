@@ -43,20 +43,16 @@ impl MemoryMcp {
         ) && let Ok(filter) =
             crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(tenant, requested)
         {
-            let principal = deps.principal.as_ref().ok_or_else(|| {
-                crate::error::MemoryError::Auth("subscription principal missing".into())
+            let access = deps.access.as_ref().ok_or_else(|| {
+                crate::error::MemoryError::Auth("subscription authorization missing".into())
             })?;
-            let authenticator = deps.authenticator.as_ref().ok_or_else(|| {
-                crate::error::MemoryError::Auth("subscription authenticator missing".into())
-            })?;
-            let current =
-                tokio::time::timeout(Duration::from_secs(5), authenticator.is_current(principal))
-                    .await
-                    .map_err(|_| {
-                        crate::error::MemoryError::Unavailable(
-                            "subscription authorization timed out".into(),
-                        )
-                    })?;
+            let current = tokio::time::timeout(Duration::from_secs(5), access.is_current())
+                .await
+                .map_err(|_| {
+                    crate::error::MemoryError::Unavailable(
+                        "subscription authorization timed out".into(),
+                    )
+                })?;
             if !current {
                 return Err(crate::error::MemoryError::Auth(
                     "subscription authorization expired".into(),
@@ -87,10 +83,9 @@ impl MemoryMcp {
 }
 
 async fn ensure_subscription_authorization(
-    authenticator: &crate::http::principal::auth::Authenticator,
-    principal: &crate::http::principal::AuthenticatedPrincipal,
+    access: &super::http_context::RequestAccess,
 ) -> Result<(), ErrorData> {
-    match tokio::time::timeout(Duration::from_secs(5), authenticator.is_current(principal)).await {
+    match tokio::time::timeout(Duration::from_secs(5), access.is_current()).await {
         Ok(true) => Ok(()),
         Ok(false) => Err(ErrorData::internal_error(
             "subscription authorization expired",
@@ -120,8 +115,7 @@ pub(super) fn accepted_subscription_filter(
 #[derive(Clone)]
 struct SubscriptionStreamDeps {
     store: Option<Arc<dyn crate::http::subscriptions::SubscriptionStore>>,
-    principal: Option<crate::http::principal::AuthenticatedPrincipal>,
-    authenticator: Option<Arc<crate::http::principal::auth::Authenticator>>,
+    access: Option<Arc<super::http_context::RequestAccess>>,
     tenant_id: Option<String>,
     shutdown: tokio_util::sync::CancellationToken,
     queue_capacity: usize,
@@ -134,12 +128,11 @@ impl SubscriptionStreamDeps {
     fn from_memory_mcp(handler: &MemoryMcp, shutdown: tokio_util::sync::CancellationToken) -> Self {
         Self {
             store: handler.subscription_store.clone(),
-            principal: handler.subscription_principal.clone(),
-            authenticator: handler.subscription_authenticator.clone(),
-            tenant_id: handler.tenant_id.clone(),
+            access: handler.request.clone(),
+            tenant_id: handler.tenant_id().map(str::to_owned),
             shutdown,
-            queue_capacity: handler.subscription_queue_capacity,
-            auth_recheck: handler.subscription_auth_recheck,
+            queue_capacity: handler.delivery.queue_capacity,
+            auth_recheck: handler.delivery.auth_recheck,
             start_sequence: None,
             validated_filter: None,
         }
@@ -178,15 +171,9 @@ async fn run_subscription(
             rmcp::model::SubscriptionsListenRequestMethod,
         >());
     };
-    let Some(principal) = &deps.principal else {
+    let Some(access) = &deps.access else {
         return Err(ErrorData::internal_error(
-            "subscription principal missing",
-            None,
-        ));
-    };
-    let Some(authenticator) = &deps.authenticator else {
-        return Err(ErrorData::internal_error(
-            "subscription authenticator missing",
+            "subscription authorization missing",
             None,
         ));
     };
@@ -202,7 +189,7 @@ async fn run_subscription(
     )
     .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
 
-    ensure_subscription_authorization(authenticator, principal).await?;
+    ensure_subscription_authorization(access).await?;
     if let Some(validated) = &deps.validated_filter {
         if validated != &filter {
             return Err(ErrorData::invalid_params(
@@ -234,7 +221,7 @@ async fn run_subscription(
             _ = deps.shutdown.cancelled() => return Ok(()),
             _ = poll_tick.tick() => {
                 if last_auth_check.elapsed() >= deps.auth_recheck {
-                    ensure_subscription_authorization(authenticator, principal).await?;
+                    ensure_subscription_authorization(access).await?;
                     last_auth_check = Instant::now();
                 }
                 if filter.resource_subscriptions().is_empty() {
@@ -261,7 +248,7 @@ async fn run_subscription(
                 }
                 while let Some(event) = queue.pop_front() {
                     if last_auth_check.elapsed() >= deps.auth_recheck {
-                        ensure_subscription_authorization(authenticator, principal).await?;
+                        ensure_subscription_authorization(access).await?;
                         last_auth_check = Instant::now();
                     }
                     tokio::select! {

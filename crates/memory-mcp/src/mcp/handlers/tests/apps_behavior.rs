@@ -733,7 +733,9 @@ async fn app_command_mutates_ingestion_review_items_and_closes_session() {
 /// session whose single draft item is approved and ready for a closing
 /// command. Returns the mcp and the session id.
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
-async fn durable_ingestion_review_ready_to_close() -> (MemoryMcp, String) {
+async fn durable_ingestion_review_ready_to_close(
+    plan: crate::operations::quota::QuotaPlan,
+) -> (MemoryMcp, String) {
     use crate::http::app_sessions::store::AppSessionStore;
     use crate::storage::client::BoundDbClient;
 
@@ -765,10 +767,14 @@ async fn durable_ingestion_review_ready_to_close() -> (MemoryMcp, String) {
         100,
     )
     .expect("create test service");
-    let store = AppSessionStore::new(Arc::new(BoundDbClient::new(db_client.clone(), "org")));
-    let mcp = MemoryMcp::new(service)
-        .with_tenant_id("org")
-        .with_durable_app_sessions(Arc::new(store));
+    let bound = Arc::new(BoundDbClient::new(db_client.clone(), "org"));
+    let store = AppSessionStore::new(bound.clone());
+    let tasks = Arc::new(crate::http::tasks::worker::DurableTaskStore::new(
+        bound,
+        "org".into(),
+    ));
+    let mcp =
+        MemoryMcp::new_http(service, "org", plan, tasks).with_durable_app_sessions(Arc::new(store));
 
     let opened = mcp
         .open_app(Parameters(OpenAppParams {
@@ -833,11 +839,11 @@ async fn durable_app_session_limit_is_a_tool_error() {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-    let (mcp, _) = durable_ingestion_review_ready_to_close().await;
-    let mcp = mcp.with_tenant_plan(crate::operations::quota::QuotaPlan {
+    let (mcp, _) = durable_ingestion_review_ready_to_close(crate::operations::quota::QuotaPlan {
         max_open_app_sessions: 1,
         ..Default::default()
-    });
+    })
+    .await;
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { mcp.serve(server_io).await });
     let (reader, mut writer) = tokio::io::split(client_io);
@@ -897,7 +903,7 @@ fn closing_command_input(session_id: &str, action: &str) -> AppCommandParams {
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 async fn withdrawn_review() -> (MemoryMcp, String, String) {
     use crate::memory::api::{RetractOutcome, WithdrawalStore};
-    let (mcp, session) = durable_ingestion_review_ready_to_close().await;
+    let (mcp, session) = durable_ingestion_review_ready_to_close(Default::default()).await;
     let payload = mcp
         .read_app_resource_payload("ingestion_review", &session)
         .await
@@ -985,7 +991,7 @@ async fn withdrawn_review_allows_cancel() {
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 #[tokio::test]
 async fn durable_commit_review_reports_success_and_closes_session() {
-    let (mcp, session_id) = durable_ingestion_review_ready_to_close().await;
+    let (mcp, session_id) = durable_ingestion_review_ready_to_close(Default::default()).await;
 
     let commit = mcp
         .app_command(Parameters(closing_command_input(
@@ -1016,7 +1022,7 @@ async fn durable_commit_review_reports_success_and_closes_session() {
 #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
 #[tokio::test]
 async fn durable_cancel_review_reports_success_and_closes_session() {
-    let (mcp, session_id) = durable_ingestion_review_ready_to_close().await;
+    let (mcp, session_id) = durable_ingestion_review_ready_to_close(Default::default()).await;
 
     let cancel = mcp
         .app_command(Parameters(closing_command_input(
