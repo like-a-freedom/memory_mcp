@@ -371,7 +371,7 @@ authorization must be implemented before it is exposed.
   recoverable work and receipt. Persist terminal item rejections. Fence concurrent owners and resume
   unfinished positions. Transient failures leave resumable work. Return stored only after commit.
   Never deduplicate independent equal text by content hash.
-- [x] Exercise the [item rules](../specs/2026-12-13-agent-memory-interface-design.md#remember) with
+- [ ] Exercise the [item rules](../specs/2026-12-13-agent-memory-interface-design.md#remember) with
   a source saying “planned”, an interpretation claiming “deployed”, a contradicted value, an
   invented dependency and one unavailable reference. Repeat with all providers off. Verify source
   preservation, no inferred authority and no partial writes on reference failure.

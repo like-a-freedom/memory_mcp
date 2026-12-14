@@ -4,12 +4,14 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 44 of 61 plan checkboxes complete, 17 of 61 remain open
-(27.9%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 43 of 61 plan checkboxes complete, 18 of 61 remain open
+(29.5%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Open dependencies at 44/61:
+Open dependencies at 43/61:
+
+- 05.3 reopened for missing claim references in based_on.
 
 - 01–02 (9 items) and 14 (3 items) await separate evaluation work. The
   historical Task 01a commit `dd223a95` predates the scope exclusion and
@@ -26,7 +28,7 @@ Open dependencies at 44/61:
 | 01–02 | Deferred | Evaluation redesign is a separate work package; release qualification remains required. |
 | 03 | 03.1–3 complete | Typed admission, selection and withdrawal wired in candidate. Wire examples and schema probes passed. 03.4 has provisional admission and TTL boundary coverage. Nested alias shape verified. Trial receipt bounds checked. Workload measurements remain open. |
 | 04 | Storage criteria complete | Isolated identity, revision, receipt, outbox, migration and grant fixtures. Production reconciliation belongs to 15. |
-| 05 | Complete on isolated stores | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
+| 05 | 05.3 reopened | Internal batch recovery, annotations and source dependencies, indexed source search, atomic receipt, job and outbox. Local source processing v1 recovers after process death. Keyed cross-replica replay and unkeyed independence verified. Full authorization matrix remains in 12. |
 | 06 | Local cases complete | Episode-owned bindings per ADR-0089. Withdrawal in 07 and live HTTP tenant checks in 12 remain required. |
 | 07 | 07.1–3 local criteria complete | Internal source and selective claim withdrawal, addressed correction and scheduled succession. Publication and rendering evidence below. Transport grants belong to 12. |
 | 09 | Local temporal criteria complete | Pinned search and addressed reads disclose effective filters and omissions. Strict history replay verified. Access-filtered grounds belong to 08 and opaque handles to 10. |
@@ -39,7 +41,28 @@ Open dependencies at 44/61:
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
 
+## Sequential review on 2026-12-14
+
+Rows follow implementation checkboxes. File names refer to the owning crate.
+A named test is a focused run in this review unless marked as prior evidence.
+Release qualification and production operations remain separate.
+
+| Item | Path and evidence |
+| --- | --- |
+| 00.1 | Counted all 515 tracked Markdown files. The original disposition groups also cover the 12 additions since 503 (ADR +1, superpowers +1, eval documentation +1, evals +1, skills +8, hooks and observability included in the latter group). No new path group. |
+| 00.2 | Checked deployed freeze and activation notes against ADRs 0016, 0038, 0053, 0075, 0083, 0084, 0087. handlers/agent.rs requires both test fixtures and the build selector. The released client guidance remains paired. |
+| 00.3 | Recomputed the c67953d5 lock hash against AGENT_MEMORY_INCUMBENT_2026-12-13.md. Checked stdio/HTTP recipes and archived lifecycle and stdio authority results. Those are historical runs, not new release measurements. |
+| 03.1 | Checked the live batch writer after 5df1e044. Controlled transaction failure, rate refusal and single-source persistence with enrichment passed. A blank position has a rejection receipt and no source. |
+| 03.2 | Followed typed admission through BatchWriter, scoped ObservationSnapshot reads and WithdrawalStore. observation_contract, selector_contract and withdrawal_contract passed. |
+| 03.3 | Public MCP examples for aliases, procedures, refinement and continuation passed. Escaped attribution regression added in d0386862. |
+| 04.1 | Checked migrations 055–057 and the revision writer. Concurrent source creation and unknown legacy revision passed. |
+| 04.2 | Inspected map_existing_sources, stable_assertion_key and map_existing_assertions. Legacy mapping and interrupted page recovery passed in 15. |
+| 04.3 | Traced owner-key reservation, per-position outcomes and versioned jobs. Failure inserting a job rolled back the source, revision and receipt. |
+| 04.4 | Checked revision and HTTP outbox transaction composition. Rejected event rollback, legacy grant preservation and expired upgrade lease recovery passed. |
+
 ## Evidence log
+
+- 2026-12-14, sequential review 00–04. Reopened 05.3 after the public MCP claim-reference scenario rejected an accessible claim. Crash after position zero, concurrent replay and reopened processing tests passed.
 
 - 2026-12-14, 15.4 and 15.5 rechecked after a38b82ad. Both remote_drill tests passed on disposable standalone SurrealDB 4.1.0 via Docker and WebSocket. The original and converted stores reopened and the recovery copy retained both keyed receipts after a new write. Total this pass 6 rehearsal, 4 embedded recovery, 3 HTTP and 2 standalone cases. No production backup was accessed.
 
