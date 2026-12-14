@@ -267,7 +267,8 @@ fn the_sql_predicate_covers_every_reason_the_policy_can_produce() {
     use memory_mcp::operations::quota::{QuotaDecision, QuotaPlan, enforce_ingest};
 
     let store_source = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/http/registry/surreal_store.rs"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/http/registry/surreal_store/usage.rs"),
     )
     .expect("the durable store source is readable");
 
