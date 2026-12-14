@@ -1,5 +1,4 @@
 //! Pinned selection and continuation. Never cache source bodies.
-#[cfg(feature = "streamable-http")]
 mod shared;
 use super::api::{
     EvidenceWindow, PolicyTagVisibility, RecallBoundary, RecallDetail, RecallRequest,
@@ -152,12 +151,11 @@ struct Entry {
     value: Handle,
 }
 
-/// One instance per local runtime and binding generation. Dropping the
-/// runtime also drops every handle, even if the namespace name is reused.
+/// Stdio keeps handles in its runtime. CLI invocations and HTTP replicas
+/// share encrypted handles through the already-bound database.
 pub struct RecallPages {
     store: EpisodeStoreClient,
     entries: Mutex<VecDeque<Entry>>,
-    #[cfg(feature = "streamable-http")]
     shared: Option<shared::TenantHandles>,
     now: Box<dyn Fn() -> Instant + Send + Sync>,
 }
@@ -190,12 +188,10 @@ impl RecallPages {
             now: Box::new(now),
             store,
             entries: Mutex::new(VecDeque::new()),
-            #[cfg(feature = "streamable-http")]
             shared: None,
         }
     }
 
-    #[cfg(feature = "streamable-http")]
     pub(crate) fn for_tenant(store: EpisodeStoreClient, tenant: &str) -> Self {
         Self {
             shared: Some(shared::TenantHandles::new(store.bound_for_recall(), tenant)),
@@ -212,7 +208,6 @@ impl RecallPages {
     }
 
     async fn save(&self, owner: &str, value: Handle) -> Result<String, MemoryError> {
-        #[cfg(feature = "streamable-http")]
         if let Some(shared) = &self.shared {
             return shared.save(owner, &value).await;
         }
@@ -238,7 +233,6 @@ impl RecallPages {
     }
 
     async fn lookup(&self, owner: &str, key: &str) -> Result<Option<Handle>, MemoryError> {
-        #[cfg(feature = "streamable-http")]
         if let Some(shared) = &self.shared {
             return shared.lookup(owner, key).await;
         }

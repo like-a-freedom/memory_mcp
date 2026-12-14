@@ -1,13 +1,17 @@
-//! Cross-replica continuation in the already-bound tenant database.
+//! Continuation across CLI invocations or HTTP replicas in the bound database.
 //! Only the client has the random key for a handle. Never persist plaintext
 //! query text, content, cursor credentials, or raw caller identifiers.
 use super::{CAP, Handle, PER_OWNER, TTL};
 use crate::{MemoryError, storage::BoundDbClient};
-use chacha20poly1305::{ChaCha20Poly1305, KeyInit, aead::Aead};
+use chacha20poly1305::{
+    ChaCha20Poly1305, Key, KeyInit, Nonce,
+    aead::{Aead, Generate},
+};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+#[cfg(feature = "streamable-http")]
 enum Issuance {
     Idle,
     Active,
@@ -15,6 +19,7 @@ enum Issuance {
 }
 
 pub(super) struct TenantHandles {
+    #[cfg(feature = "streamable-http")]
     state: tokio::sync::RwLock<Issuance>,
     db: BoundDbClient,
     tenant: String,
@@ -24,6 +29,7 @@ pub(super) struct TenantHandles {
 impl TenantHandles {
     pub(super) fn new(db: BoundDbClient, tenant: &str) -> Self {
         Self {
+            #[cfg(feature = "streamable-http")]
             state: tokio::sync::RwLock::new(Issuance::Idle),
             db,
             tenant: tenant.to_owned(),
@@ -39,19 +45,24 @@ impl TenantHandles {
     }
 
     pub(super) async fn save(&self, owner: &str, handle: &Handle) -> Result<String, MemoryError> {
-        let mut state = self.state.write().await;
-        if matches!(*state, Issuance::Retired) {
-            return Err(MemoryError::Unavailable("recall runtime retired".into()));
-        }
-        *state = Issuance::Active;
-        let mut key = [0u8; 32];
-        rand::fill(&mut key);
-        let mut nonce = [0u8; 12];
-        rand::fill(&mut nonce);
+        // Keep the HTTP eviction fence until the handle transaction commits.
+        #[cfg(feature = "streamable-http")]
+        let _issuance = {
+            let mut state = self.state.write().await;
+            if matches!(*state, Issuance::Retired) {
+                return Err(MemoryError::Unavailable("recall runtime retired".into()));
+            }
+            *state = Issuance::Active;
+            state
+        };
+        let entropy_error =
+            |_| MemoryError::Unavailable("cannot generate recall credentials".into());
+        let key = Key::try_generate().map_err(entropy_error)?;
+        let nonce = Nonce::try_generate().map_err(entropy_error)?;
         let serialized = serde_json::to_vec(handle)
             .map_err(|_| MemoryError::Storage("invalid recall state".into()))?;
-        let encrypted = ChaCha20Poly1305::new((&key).into())
-            .encrypt((&nonce).into(), serialized.as_ref())
+        let encrypted = ChaCha20Poly1305::new(&key)
+            .encrypt(&nonce, serialized.as_ref())
             .map_err(|_| MemoryError::Storage("cannot seal recall state".into()))?;
         let sealed = hex::encode([nonce.as_slice(), &encrypted].concat());
         let vars = json!({"key":hex::encode(Sha256::digest(key)),"actor":self.actor(owner),"issuer":self.issuer,
@@ -77,10 +88,14 @@ impl TenantHandles {
         token: &str,
     ) -> Result<Option<Handle>, MemoryError> {
         let mut key = [0u8; 32];
-        let state = self.state.read().await;
-        if matches!(*state, Issuance::Retired) {
-            return Ok(None);
-        }
+        #[cfg(feature = "streamable-http")]
+        let _issuance = {
+            let state = self.state.read().await;
+            if matches!(*state, Issuance::Retired) {
+                return Ok(None);
+            }
+            state
+        };
         if token.len() != 64 || hex::decode_to_slice(token, &mut key).is_err() {
             return Ok(None);
         }
@@ -108,6 +123,7 @@ impl TenantHandles {
             .and_then(|bytes| serde_json::from_slice(&bytes).ok()))
     }
 
+    #[cfg(feature = "streamable-http")]
     pub(super) async fn retire(&self) -> Result<(), MemoryError> {
         let mut state = self.state.write().await;
         let previous = std::mem::replace(&mut *state, Issuance::Retired);

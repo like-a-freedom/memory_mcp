@@ -153,6 +153,8 @@ Reject a snapshot combined with explicit `valid_at` or `known_at`. Allow a
 new query, window or addressed read against its pinned temporal boundaries.
 A cursor accepts no siblings. Bind handles to caller and storage binding,
 and cursors also to the original selection, detail and stable order.
+CLI cursors and snapshots survive command exit in the same persistent
+store and namespace. Stdio handles last at most for the bound runtime.
 Ordinary inserts and enrichment cannot reorder or extend a page sequence.
 Recheck access on every page. When withdrawal or access changes make
 continuation unsafe, return no page and `cursor_invalidated` with

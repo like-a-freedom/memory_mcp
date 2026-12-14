@@ -129,6 +129,38 @@ fn recall_continues_across_processes_only_in_the_original_store() {
 
 #[test]
 #[ignore = "candidate build"]
+fn recall_continues_across_processes_with_pinned_snapshot() {
+    let store = tempfile::tempdir().unwrap();
+    let save = |text: &str| {
+        let reply = invoke(
+            &store,
+            "remember",
+            json!({"items":[{"content":text}]}),
+            false,
+            true,
+        );
+        reply["results"][0]["id"]
+            .as_str()
+            .expect("public id")
+            .to_owned()
+    };
+    let original = save("original");
+    let page = invoke(&store, "recall", json!({"ids":[original]}), false, true);
+    let later = save("later");
+    let pinned = invoke(
+        &store,
+        "recall",
+        json!({"ids":[original, later],"snapshot":page["snapshot"]}),
+        true,
+        true,
+    );
+    assert_eq!(pinned["known_at"], page["known_at"]);
+    assert_eq!(pinned["items"][0]["id"], original);
+    assert_eq!(pinned["items"][1], json!({"status":"unavailable"}));
+}
+
+#[test]
+#[ignore = "candidate build"]
 fn imported_file_is_recallable_once_after_retry() {
     let store = tempfile::tempdir().unwrap();
     let content = "Zephyr calibration private-marker";

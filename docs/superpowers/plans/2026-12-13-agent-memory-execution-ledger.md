@@ -4,20 +4,19 @@ The [implementation plan](2026-12-13-agent-memory-implementation.md) governs sco
 A partial slice is not a completed task. Tests use isolated databases; no production migration or
 cutover has been performed. The legacy `eval-harness` and its redesign are out of scope.
 
-Checklist progress on 2026-12-14: 43 of 61 plan checkboxes complete, 18 of 61 remain open
-(29.5%). This counts checklist items, not effort or elapsed time. The denominator includes
+Checklist progress on 2026-12-14: 44 of 61 plan checkboxes complete, 17 of 61 remain open
+(27.9%). This counts checklist items, not effort or elapsed time. The denominator includes
 deferred evaluation work; partially completed items remain open. Update this count whenever a
 plan checkbox changes, and record the evidence before checking one off.
 
-Open dependencies at 43/61:
+Open dependencies at 44/61:
 
 - 01–02 (9 items) and 14 (3 items) await separate evaluation work. The
   historical Task 01a commit `dd223a95` predates the scope exclusion and
   includes changes under `crates/eval-harness`. Those files are left untouched
   and do not count as acceptance evidence.
 - 03.4 has provisional receipt bounds and needs workload qualification. 13.4 needs the
-  comparative guidance run. 13.2 needs approval for local access to the
-  existing optional encryption dependency. HTTP-enabled CLI continuation works.
+  comparative guidance run.
 - 16 (3 items) requires qualification, the final artifact and the owner's
   maintenance window. No production switch or deployment is authorized here.
 
@@ -34,13 +33,27 @@ Open dependencies at 43/61:
 | 08 | Local evidence criteria complete | Explicit tag restrictions reach relation traversal. Temporal relation endpoints checked before LIMIT. Knowledge assessment rechecks disputes. Procedure outcomes retain separate interpretation. Per-source windows preserve conflicts. Page continuation and final payload limits belong to 10. |
 | 10 | 10.1–3 complete | Local and HTTP runtime tests cover pinned references, delayed enrichment, replica continuation, expiry, isolation and eviction. Serialized limits, selector conflicts and pinned window replay verified locally. |
 | 11 | Complete on isolated fixtures | Composition, discovery, synchronous adapters, schemas and read-only routing verified. Local and HTTP admission, dispatch and lease fencing verified. Framing, cancellation recovery, retention, unsupported oversize refusal and pre-045 drain verified. |
-| 13 | 13.1 and 13.3 complete, 13.2 and 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. Local-only continuation and comparative guidance qualification remain open. |
+| 13 | 13.1–3 complete, 13.4 partial | Dedicated operator instances and credential-isolated sessions verified. CLI continuation works in both profiles. Comparative guidance qualification remains open. |
 | 15 | Complete on isolated fixtures | Embedded inspection, pre-conversion record verification and read-only memory ledger checks in primary and tenant admission. Registry ledger checks verified. Embedded rehearsal verified on one legacy fixture. Embedded conversion journal and interrupted mapping recovery verified. Embedded keyed replay, cursor retirement and forward recovery verified. Offline HTTP binding inspection verified on embedded and WebSocket targets. Grant delta for migration 060 checked against a versioned allowlist. Shared embedded HTTP conversion, rehearsal and mapping resume verified for ready and suspended tenants. Split embedded conversion verified. Standalone SurrealKV WebSocket reopening and pre-write rollback verified. Combined 060–063 credential checks verified. Post-write recovery verified on isolated standalone SurrealKV. Mixed mapping extensions, withdrawal integrity, ledger continuity and separate managed index verification covered. Production backup rehearsal remains in 16. |
 | 12 | Complete on isolated fixtures | Commits `90116fb9`, `846a18f1`, `d3130daf` add verified OIDC authentication time, long-lived verifier revalidation and shared issuance fencing. Account policy and issuance serialization verified. 12.4 verified on Keycloak and upgraded standalone registry. Owner issuance verified end to end on that registry. |
 | 14 | Deferred in part | Comparative qualification depends on the separately redesigned evaluator. |
 | 16 | Blocked | Comparative qualification and a separate restore of the final production backup must pass before cutover. |
 
 ## Evidence log
+
+- 2026-12-14, 13.2 complete. With default features plus test-fixtures, both
+  `recall_continues_across_processes_only_in_the_original_store` and
+  `recall_continues_across_processes_with_pinned_snapshot` failed when a new
+  CLI process tried to reuse an in-process handle. Both passed with the shared
+  encrypted store (23 filtered). The original store resumed at the next
+  character, a foreign store rejected the cursor, and a later write stayed
+  outside the pinned snapshot. The existing chacha20poly1305 dependency now
+  applies to both profiles. No lockfile or schema change. HTTP replica
+  continuation and eviction, served skill manifests, and scoped Clippy in
+  both profiles passed. Local Clippy identified a redundant route guard.
+  After simplification, modern_catalog_matches_the_built_artifact and
+  candidate_grants_read passed. See ADR-0087 and the earlier 13.1–2 entries for
+  imports, hooks, inbox, lifecycle and operator evidence.
 
 - 2026-12-14, 03.4 partial. Three `serialized_recall_page_` cases passed in agent_pages (14 filtered). The public response serializer accepted 32,767 and 32,768 bytes and refused 32,769 bytes, counting JSON escapes and UTF-8 before MCP framing. Focused Clippy passed. This checks the final page guard independently of cursor reservation. Trial limits still need workload measurements.
 

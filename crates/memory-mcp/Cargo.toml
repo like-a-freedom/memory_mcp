@@ -16,7 +16,7 @@ candle-nn.workspace = true
 candle-transformers.workspace = true
 cap-std.workspace = true
 chrono.workspace = true
-chacha20poly1305 = { workspace = true, optional = true }
+chacha20poly1305.workspace = true
 clap.workspace = true
 hex.workspace = true
 hf-hub.workspace = true
@@ -105,7 +105,6 @@ control-plane = [
     "streamable-http",
     "dep:oauth2",
     "dep:jsonwebtoken",
-    "dep:chacha20poly1305",
     "dep:hmac",
     "dep:rand",
     "dep:base64",

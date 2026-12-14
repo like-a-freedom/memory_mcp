@@ -265,6 +265,15 @@ an exact snapshot. Rehydrate ordered references against the pinned revision
 and current rights. Reject a changed membership digest before returning any
 portion of the next page. Keep stdio state local to the bound runtime.
 
+Each CLI invocation exits after one command. A process-local cursor would
+therefore be unusable on the next call. Use the same encrypted handle store
+in both CLI builds with the local principal in the selected database and
+namespace. CLI exit leaves handles available until expiry or eviction.
+An in-memory database cannot survive process exit. Make the existing
+`chacha20poly1305` dependency unconditional so local builds can seal state
+without enabling the HTTP stack. If random key or nonce generation fails,
+return an error before writing the handle.
+
 HTTP tenant schema 47 adds `074_recall_handles.surql` in the tenant namespace
 on both provisioning and ready-tenant upgrade. It stores transient encrypted
 selection state, an issuer ID and a tenant-scoped actor digest. A fresh random

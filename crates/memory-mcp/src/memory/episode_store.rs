@@ -573,7 +573,6 @@ impl EpisodeStoreClient {
         }
     }
 
-    #[cfg(feature = "streamable-http")]
     pub(super) fn bound_for_recall(&self) -> BoundDbClient {
         self.db.clone()
     }
