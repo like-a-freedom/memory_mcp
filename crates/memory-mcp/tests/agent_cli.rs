@@ -830,7 +830,14 @@ async fn rehearse_rejects_orphaned_receipt() {
 
 #[tokio::test]
 async fn rehearse_rejects_orphaned_enrichment() {
-    reject_broken_link("UPDATE event_projection_job SET episode_id='episode:missing'").await;
+    // Current writes no longer enqueue observation jobs. Model a retained
+    // pre-3.1 record whose source was lost before the offline upgrade.
+    reject_broken_link(
+        "CREATE event_projection_job:orphan SET job_id='orphan',
+         episode_id='episode:missing', processing_version=1, status='pending',
+         attempts=0, max_attempts=5, origin_kind='unknown', created_at='2026-01-01T00:00:00Z'",
+    )
+    .await;
 }
 
 #[tokio::test]
