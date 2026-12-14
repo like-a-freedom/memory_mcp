@@ -24,7 +24,7 @@ mod rust_source;
 /// name belongs on the cut list, not in this table.
 const REEXPORTS_WITH_CONSUMERS: &[(&str, &str)] = &[
     ("build_extract_log_result", "src/tools/extract.rs"),
-    ("edge_neighbor", "src/mcp/handlers.rs"),
+    ("edge_neighbor", "src/mcp/handlers/tests.rs"),
     ("fact_from_record", "tests/apps_ingestion_review.rs"),
     ("graph_neighbor_expansion", "src/service/apps/dispatch.rs"),
     ("graph_payload", "src/mcp/handlers/apps.rs"),

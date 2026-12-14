@@ -1,0 +1,1429 @@
+use super::*;
+#[cfg(feature = "mcp-apps")]
+async fn create_test_entity(mcp: &MemoryMcp, canonical_name: &str) -> String {
+    crate::service::memory_container_shims::memory_capabilities_resolve::ResolveCapability::resolve_from_service(
+            mcp.service().as_ref(),
+            EntityCandidate {
+                entity_type: "person".to_string(),
+                canonical_name: canonical_name.to_string(),
+                aliases: Vec::new(),
+            },
+            None,
+        )
+        .await
+        .expect("create test entity")
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn public_tools_expose_open_app_and_app_command() {
+    let mcp = create_test_mcp().await;
+
+    assert!(mcp.get_tool("open_app").is_some());
+    assert!(mcp.get_tool("app_command").is_some());
+}
+
+#[cfg(feature = "mcp-apps")]
+#[test]
+fn list_resource_templates_exposes_public_app_session_templates() {
+    let result = MemoryMcp::list_resource_templates_result();
+    let uri_templates: Vec<_> = result
+        .resource_templates
+        .iter()
+        .map(|template| template.uri_template.as_str())
+        .collect();
+
+    assert!(uri_templates.contains(&"ui://memory/app/inspector/{session_id}"));
+    assert!(uri_templates.contains(&"ui://memory/app/diff/{session_id}"));
+    assert!(uri_templates.contains(&"ui://memory/app/ingestion_review/{session_id}"));
+    assert!(uri_templates.contains(&"ui://memory/app/lifecycle/{session_id}"));
+    assert!(uri_templates.contains(&"ui://memory/app/graph/{session_id}"));
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn app_command_preserves_internal_session_errors() {
+    use rmcp::ServiceExt;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let mcp = create_test_mcp().await;
+    mcp.session_manager
+        .insert(
+            "ses:broken".to_string(),
+            crate::service::apps::session::AppSessionState {
+                app: "graph".to_string(),
+                expires_at: None,
+                payload: json!({}),
+            },
+        )
+        .await;
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+        "name":"app_command", "arguments":{
+            "session_id":"ses:broken", "action":"expand_neighbors", "target_id":"entity:one", "direction":"outgoing"
+        }, "_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},
+            "io.modelcontextprotocol/clientCapabilities":{}
+        }
+    }});
+    writer
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut line = String::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["error"]["code"], -32603, "{response}");
+    drop(writer);
+    task.abort();
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn tool_calls_resume_after_rate_limit_window_expires() {
+    use rmcp::ServiceExt;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let mcp = create_test_mcp().await;
+    {
+        let mut window = mcp.tool_call_window.lock().unwrap();
+        window.calls = TOOL_CALLS_PER_MINUTE;
+        window.started = std::time::Instant::now() - std::time::Duration::from_secs(60);
+    }
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+        "name":"open_app", "arguments":{"app":"not_an_app"},
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+    }});
+    writer
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut line = String::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert!(
+        response["result"]["content"]
+            .to_string()
+            .contains("Unknown app"),
+        "{response}"
+    );
+    drop(writer);
+    task.abort();
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn tool_call_limit_is_shared_across_server_clones() {
+    use rmcp::ServiceExt;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let mcp = create_test_mcp().await;
+    let next_mcp = mcp.clone();
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+        "name":"open_app", "arguments":{"app":"not_an_app"},
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+    }});
+    let request = format!("{request}\n");
+    let mut line = String::new();
+    for _ in 0..1000 {
+        writer.write_all(request.as_bytes()).await.unwrap();
+        line.clear();
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            reader.read_line(&mut line),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    }
+    let last_allowed: Value = serde_json::from_str(&line).unwrap();
+    assert!(
+        last_allowed["result"]["content"]
+            .to_string()
+            .contains("Unknown app"),
+        "{last_allowed}"
+    );
+    drop(writer);
+    task.abort();
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { next_mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    writer.write_all(request.as_bytes()).await.unwrap();
+    line.clear();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(
+        response["result"]["content"]
+            .to_string()
+            .contains("rate limit"),
+        "{response}"
+    );
+    let unknown = request.replace("open_app", "unknown_tool");
+    writer.write_all(unknown.as_bytes()).await.unwrap();
+    line.clear();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["error"]["code"], -32602, "{response}");
+    drop(writer);
+    task.abort();
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn app_command_reports_transient_graph_failure_as_tool_error() {
+    use rmcp::ServiceExt;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let db = crate::service::mock_db::MockDbClient::new().expect_select_one_with(|_| {
+        Err(crate::error::MemoryError::Transient(
+            "graph temporarily unavailable".into(),
+        ))
+    });
+    let service = MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100).unwrap();
+    let mcp = MemoryMcp::new(service);
+    mcp.session_manager
+        .insert(
+            "ses:graph".into(),
+            crate::service::apps::session::AppSessionState {
+                app: "graph".into(),
+                expires_at: None,
+                payload: json!({}),
+            },
+        )
+        .await;
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+        "name":"app_command", "arguments":{"session_id":"ses:graph", "action":"open_edge_details", "target_id":"edge:one"},
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+    }});
+    writer
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut line = String::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(
+        response["result"]["content"]
+            .to_string()
+            .contains("graph temporarily unavailable"),
+        "{response}"
+    );
+    drop(writer);
+    task.abort();
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn open_inspector_reports_transient_failure_as_tool_error() {
+    use rmcp::ServiceExt;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let db = crate::service::mock_db::MockDbClient::new().expect_select_one_with(|_| {
+        Err(crate::error::MemoryError::Transient(
+            "graph temporarily unavailable".into(),
+        ))
+    });
+    let service = MemoryService::new(Arc::new(db), "org".into(), "warn".into(), 50, 100).unwrap();
+    let mcp = MemoryMcp::new(service);
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+        "name":"open_app", "arguments":{"app":"inspector", "target_type":"entity", "target_id":"entity:one"},
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+    }});
+    writer
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut line = String::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(
+        response["result"]["content"]
+            .to_string()
+            .contains("graph temporarily unavailable"),
+        "{response}"
+    );
+    drop(writer);
+    task.abort();
+}
+
+#[cfg(feature = "mcp-apps")]
+async fn reviewable_report() -> (MemoryMcp, crate::storage::EpisodeStoreClient) {
+    let db = test_db_client().await;
+    db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='confidential report', t_ref=d'2025-01-10T09:00:00Z', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
+    let service =
+        MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
+    service
+        .add_fact(
+            "note",
+            "confidential report",
+            "confidential report",
+            "episode:report",
+            "2026-03-01T00:00:00Z".parse().expect("valid"),
+            0.9,
+            vec![],
+            vec![],
+            crate::models::Provenance::agent_observation("episode:report"),
+        )
+        .await
+        .expect("fact");
+    (
+        MemoryMcp::new(service),
+        crate::storage::EpisodeStoreClient::new(db, "org"),
+    )
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawal_refreshes_lifecycle_counts_and_candidate_ids() {
+    use crate::memory::api::{RetractOutcome, WithdrawalStore};
+    let (mcp, store) = reviewable_report().await;
+    let params = serde_json::from_value(serde_json::json!({"app":"lifecycle"})).expect("params");
+    let opened = mcp.open_lifecycle_app(&params).await.expect("open");
+    let read = || mcp.read_app_resource_payload("lifecycle", &opened.session_id);
+    let before = read().await.expect("before");
+    assert_eq!(before["dashboard"]["active_facts"], 1);
+    assert_eq!(
+        before["dashboard"]["archival_candidate_ids"],
+        serde_json::json!(["episode:report"])
+    );
+    assert_eq!(
+        store
+            .withdraw("src_report", "retired", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    let after = read().await.expect("after");
+    assert_eq!(after["dashboard"]["active_facts"], 0);
+    assert_eq!(
+        after["dashboard"]["archival_candidate_ids"],
+        serde_json::json!([])
+    );
+    assert_eq!(after["dashboard"]["archival_candidates"], 0);
+    assert_eq!(after["session_id"], opened.session_id);
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawal_removes_diff_text_and_counts_from_live_and_reopened_sessions() {
+    use crate::memory::api::{RetractOutcome, WithdrawalStore};
+    let (mcp, store) = reviewable_report().await;
+    let params: OpenAppParams = serde_json::from_value(serde_json::json!({"app":"diff","as_of_left":"2026-02-01T00:00:00Z","as_of_right":"2027-01-01T00:00:00Z"})).expect("params");
+    let opened = mcp.open_diff_app(&params).await.expect("open");
+    assert_eq!(
+        opened.fallback["changes"][0]["content"],
+        "confidential report"
+    );
+    assert_eq!(
+        store
+            .withdraw("src_report", "retired", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    let refreshed = mcp
+        .read_app_resource_payload("diff", &opened.session_id)
+        .await
+        .expect("read");
+    assert_eq!(refreshed["summary"]["right_count"], 0);
+    assert_eq!(refreshed["changes"], serde_json::json!([]));
+    assert_eq!(refreshed["session_id"], opened.session_id);
+    assert_eq!(opened.fallback["meta"], refreshed["meta"]);
+    let reopened = mcp.open_diff_app(&params).await.expect("reopen");
+    assert_eq!(reopened.fallback["summary"], refreshed["summary"]);
+    assert_eq!(reopened.fallback["changes"], refreshed["changes"]);
+}
+
+#[cfg(feature = "mcp-apps")]
+async fn withdrawn_graph() -> (MemoryMcp, OpenAppParams, String, String) {
+    use crate::memory::api::{RetractOutcome, WithdrawalStore};
+    let db = test_db_client().await;
+    db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='report', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
+    let service =
+        MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
+    let mcp = MemoryMcp::new(service);
+    let from = create_test_entity(&mcp, "Graph Source").await;
+    let to = create_test_entity(&mcp, "Graph Target").await;
+    let mut attributes = crate::models::EdgeAttributes::inferred();
+    attributes.provenance = crate::models::Provenance::agent_observation("episode:report");
+    mcp.service
+        .relate(&from, "knows", &to, attributes)
+        .await
+        .expect("relate");
+    let params = serde_json::from_value(
+        serde_json::json!({"app":"graph","from_entity_id":from,"to_entity_id":to}),
+    )
+    .expect("params");
+    let opened = mcp.open_graph_app(&params).await.expect("open");
+    let payload = mcp
+        .read_app_resource_payload("graph", &opened.session_id)
+        .await
+        .expect("visible");
+    let edge = payload["graph"]["edges"][0]["edge_id"]
+        .as_str()
+        .expect("edge")
+        .to_owned();
+    let store = crate::storage::EpisodeStoreClient::new(db, "org");
+    assert_eq!(
+        store
+            .withdraw("src_report", "retired", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    (mcp, params, opened.session_id, edge)
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawn_graph_hides_session() {
+    let (mcp, _, session, _) = withdrawn_graph().await;
+    assert!(
+        mcp.read_app_resource_payload("graph", &session)
+            .await
+            .is_err()
+    );
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawn_graph_filters_new_path() {
+    let (mcp, params, _, _) = withdrawn_graph().await;
+    let opened = mcp.open_graph_app(&params).await.expect("open");
+    let payload = mcp
+        .read_app_resource_payload("graph", &opened.session_id)
+        .await
+        .expect("visible");
+    assert_eq!(payload["graph"]["path_found"], false);
+    assert_eq!(payload["neighbors"]["from"]["edges"], serde_json::json!([]));
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawn_graph_blocks_details() {
+    let (mcp, _, session, edge) = withdrawn_graph().await;
+    let params = serde_json::from_value(
+        serde_json::json!({"session_id":session,"action":"open_edge_details","target_id":edge}),
+    )
+    .expect("params");
+    assert!(mcp.app_command(Parameters(params)).await.is_err());
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawn_graph_blocks_context() {
+    let (mcp, _, session, _) = withdrawn_graph().await;
+    let params = serde_json::from_value(
+        serde_json::json!({"session_id":session,"action":"use_path_as_context"}),
+    )
+    .expect("params");
+    assert!(mcp.app_command(Parameters(params)).await.is_err());
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn inspector_rejects_episode_as_entity_after_withdrawal() {
+    let (mcp, _, _, _) = withdrawn_graph().await;
+    let params = serde_json::from_value(
+        serde_json::json!({"app":"inspector","target_type":"entity","target_id":"episode:report"}),
+    )
+    .expect("params");
+    assert!(mcp.open_inspector_app(&params).await.is_err());
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn withdrawal_blocks_inspector_open_and_previously_issued_resource() {
+    use crate::memory::api::{RetractOutcome, WithdrawalStore};
+    let db = test_db_client().await;
+    db.query("CREATE episode:report SET episode_id='episode:report', source_type='document', source_id='report', content='confidential report', t_ingested=time::now(), policy_tags=[];
+            CREATE agent_source_identity SET public_id='src_report',episode_id='episode:report'", None,"org").await.expect("seed");
+    let service =
+        MemoryService::new(db.clone(), "org".into(), "warn".into(), 50, 100).expect("service");
+    let mcp = MemoryMcp::new(service);
+    let params: OpenAppParams = serde_json::from_value(
+        serde_json::json!({"app":"inspector","target_type":"episode","target_id":"episode:report"}),
+    )
+    .expect("params");
+    let opened = mcp.open_inspector_app(&params).await.expect("open");
+    let read = || mcp.read_app_resource_payload("inspector", &opened.session_id);
+    assert_eq!(
+        read().await.expect("before")["record"]["content"],
+        "confidential report"
+    );
+    let store = crate::storage::EpisodeStoreClient::new(db, "org");
+    assert_eq!(
+        store
+            .withdraw("src_report", "retired", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    assert!(read().await.is_err(), "cached payload leaked");
+    assert!(
+        mcp.open_inspector_app(&params).await.is_err(),
+        "new inspector leaked"
+    );
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn open_app_inspector_returns_session_backed_envelope() {
+    let mcp = create_test_mcp().await;
+    let entity_id = create_test_entity(&mcp, "Inspector Alice").await;
+
+    let response = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "inspector".to_string(),
+            target_type: Some("entity".to_string()),
+            target_id: Some(entity_id.clone()),
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: None,
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: None,
+        }))
+        .await
+        .expect("open inspector app")
+        .0;
+
+    assert_eq!(response.status, "success");
+    assert_eq!(response.result.app, "inspector");
+    assert!(response.result.session_id.starts_with("ses:"));
+    assert_eq!(
+        response.result.resource_uri,
+        format!("ui://memory/app/inspector/{}", response.result.session_id)
+    );
+    assert_eq!(
+        response.result.fallback["target"]["target_id"],
+        entity_id.as_str()
+    );
+    assert_eq!(
+        response.result.fallback["record"]["entity_id"],
+        entity_id.as_str()
+    );
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn read_resource_returns_public_ingestion_review_session_html_document() {
+    let mcp = create_test_mcp().await;
+
+    let open_result = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "ingestion_review".to_string(),
+            target_type: None,
+            target_id: None,
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: Some(
+                "Review this ingestion draft </script><script>alert(1)</script>".to_string(),
+            ),
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: Some(600),
+        }))
+        .await
+        .expect("open ingestion review app")
+        .0
+        .result;
+
+    let result = mcp
+        .read_resource_result(ReadResourceRequestParams::new(
+            open_result.resource_uri.clone(),
+        ))
+        .await
+        .expect("read ingestion review resource");
+
+    assert_eq!(result.contents.len(), 1);
+    match &result.contents[0] {
+        ResourceContents::TextResourceContents {
+            mime_type, text, ..
+        } => {
+            assert_eq!(mime_type.as_deref(), Some("text/html"));
+            assert!(text.contains("<script type=\"application/json\" id=\"app-data\">"));
+            assert!(text.contains("Review this ingestion draft"));
+            assert!(!text.contains("</script><script>alert(1)</script>"));
+            assert!(text.contains("\\u003c/script>\\u003cscript>alert(1)"));
+        }
+        other => panic!("expected text resource, got {other:?}"),
+    }
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn app_command_mutates_ingestion_review_items_and_closes_session() {
+    let mcp = create_test_mcp().await;
+
+    let open_result = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "ingestion_review".to_string(),
+            target_type: None,
+            target_id: None,
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: Some("Approve this review item".to_string()),
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: None,
+        }))
+        .await
+        .expect("open ingestion review app")
+        .0
+        .result;
+
+    let initial_payload = mcp
+        .read_app_resource_payload("ingestion_review", &open_result.session_id)
+        .await
+        .expect("read initial ingestion review payload");
+    let item_id = initial_payload["items"][0]["item_id"]
+        .as_str()
+        .expect("draft item id")
+        .to_string();
+
+    let approve = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: open_result.session_id.clone(),
+            action: "approve_items".to_string(),
+            item_ids: vec![item_id.clone()],
+            target_ids: Vec::new(),
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: None,
+            confirmed: None,
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("approve ingestion review item")
+        .0;
+
+    assert_eq!(approve.status, "success");
+    assert!(approve.result.refresh_required);
+    assert_eq!(
+        approve.result.resource_uri.as_deref(),
+        Some(open_result.resource_uri.as_str())
+    );
+
+    let approved_payload = mcp
+        .read_app_resource_payload("ingestion_review", &open_result.session_id)
+        .await
+        .expect("read approved ingestion review payload");
+    assert_eq!(approved_payload["items"][0]["status"], "approved");
+
+    let close = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: open_result.session_id.clone(),
+            action: "close_session".to_string(),
+            item_ids: Vec::new(),
+            target_ids: Vec::new(),
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: None,
+            confirmed: None,
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("close ingestion review session")
+        .0;
+
+    assert_eq!(close.status, "success");
+    assert_eq!(close.result.action, "close_session");
+    assert!(!close.result.refresh_required);
+    assert_eq!(close.result.resource_uri, None);
+    assert!(
+        mcp.read_app_resource_payload("ingestion_review", &open_result.session_id)
+            .await
+            .is_err(),
+        "closed sessions should no longer resolve as readable resources"
+    );
+}
+
+/// Builds a durable (HTTP SaaS) `MemoryMcp` with an `ingestion_review`
+/// session whose single draft item is approved and ready for a closing
+/// command. Returns the mcp and the session id.
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+async fn durable_ingestion_review_ready_to_close() -> (MemoryMcp, String) {
+    use crate::http::app_sessions::store::AppSessionStore;
+    use crate::storage::client::BoundDbClient;
+
+    let db_client = test_db_client().await;
+    // The `app_session` table ships in the SaaS lease migration set, which
+    // the embedded test DB does not apply; define it here.
+    db_client
+            .query(
+                "DEFINE TABLE IF NOT EXISTS app_session SCHEMAFULL; \
+                 DEFINE FIELD IF NOT EXISTS handle ON app_session TYPE string; \
+                 DEFINE FIELD IF NOT EXISTS tenant_id ON app_session TYPE string; \
+                 DEFINE FIELD IF NOT EXISTS app ON app_session TYPE string; \
+                 DEFINE FIELD IF NOT EXISTS version ON app_session TYPE int; \
+                 DEFINE FIELD IF NOT EXISTS payload ON app_session TYPE object FLEXIBLE; \
+                 DEFINE FIELD IF NOT EXISTS idle_expiry ON app_session TYPE datetime; \
+                 DEFINE FIELD IF NOT EXISTS absolute_expiry ON app_session TYPE datetime; \
+                 DEFINE INDEX IF NOT EXISTS idx_app_session_handle ON app_session FIELDS handle UNIQUE;",
+                None,
+                "org",
+            )
+            .await
+            .expect("define app_session schema");
+
+    let service = MemoryService::new(
+        db_client.clone(),
+        "org".to_string(),
+        "warn".to_string(),
+        50,
+        100,
+    )
+    .expect("create test service");
+    let store = AppSessionStore::new(Arc::new(BoundDbClient::new(db_client.clone(), "org")));
+    let mcp = MemoryMcp::new(service)
+        .with_tenant_id("org")
+        .with_durable_app_sessions(Arc::new(store));
+
+    let opened = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "ingestion_review".to_string(),
+            target_type: None,
+            target_id: None,
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: Some("Alpha release is scheduled for Friday.".to_string()),
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: None,
+        }))
+        .await
+        .expect("open durable ingestion review app")
+        .0
+        .result;
+
+    let payload = mcp
+        .read_app_resource_payload("ingestion_review", &opened.session_id)
+        .await
+        .expect("read durable ingestion review payload");
+    let item_id = payload["items"][0]["item_id"]
+        .as_str()
+        .expect("draft item id")
+        .to_string();
+
+    let approve = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: opened.session_id.clone(),
+            action: "approve_items".to_string(),
+            item_ids: vec![item_id],
+            target_ids: Vec::new(),
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: None,
+            confirmed: None,
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("approve durable ingestion review item")
+        .0;
+    assert_eq!(approve.status, "success");
+
+    (mcp, opened.session_id)
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn durable_app_session_limit_is_a_tool_error() {
+    use rmcp::ServiceExt;
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let (mcp, _) = durable_ingestion_review_ready_to_close().await;
+    let mcp = mcp.with_tenant_plan(crate::operations::quota::QuotaPlan {
+        max_open_app_sessions: 1,
+        ..Default::default()
+    });
+    let (server_io, client_io) = tokio::io::duplex(8192);
+    let task = tokio::spawn(async move { mcp.serve(server_io).await });
+    let (reader, mut writer) = tokio::io::split(client_io);
+    let mut reader = BufReader::new(reader);
+    let request = json!({"jsonrpc":"2.0", "id":1, "method":"tools/call", "params":{
+        "name":"open_app", "arguments":{"app":"ingestion_review", "source_text":"Another draft."},
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+    }});
+    writer
+        .write_all(format!("{request}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut line = String::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        reader.read_line(&mut line),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert!(
+        response["result"]["content"]
+            .to_string()
+            .contains("app_session_cap_reached"),
+        "{response}"
+    );
+    assert!(
+        !response["result"]["content"]
+            .to_string()
+            .contains("capture identity")
+    );
+    drop(writer);
+    task.abort();
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+fn closing_command_input(session_id: &str, action: &str) -> AppCommandParams {
+    AppCommandParams {
+        session_id: session_id.to_string(),
+        action: action.to_string(),
+        item_ids: Vec::new(),
+        target_ids: Vec::new(),
+        target_id: None,
+        item_id: None,
+        patch_json: None,
+        reason: None,
+        dry_run: None,
+        confirmed: None,
+        format: None,
+        direction: None,
+        depth: None,
+    }
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+async fn withdrawn_review() -> (MemoryMcp, String, String) {
+    use crate::memory::api::{RetractOutcome, WithdrawalStore};
+    let (mcp, session) = durable_ingestion_review_ready_to_close().await;
+    let payload = mcp
+        .read_app_resource_payload("ingestion_review", &session)
+        .await
+        .expect("visible");
+    let draft = payload["source"]["draft_episode_id"]
+        .as_str()
+        .expect("draft")
+        .to_owned();
+    let db = mcp.service.db_client_for_port();
+    db.query(
+        "CREATE agent_source_identity SET public_id='src_report',episode_id=$episode",
+        Some(serde_json::json!({"episode":draft})),
+        "org",
+    )
+    .await
+    .expect("map");
+    let store = crate::storage::EpisodeStoreClient::new(db, "org");
+    assert_eq!(
+        store
+            .withdraw("src_report", "retired", &[])
+            .await
+            .expect("withdraw"),
+        RetractOutcome::Retracted
+    );
+    (mcp, session, draft)
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn withdrawn_review_hides_resource() {
+    let (mcp, session, _) = withdrawn_review().await;
+    assert!(
+        mcp.read_app_resource_payload("ingestion_review", &session)
+            .await
+            .is_err()
+    );
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn withdrawn_review_rejects_reopen() {
+    let (mcp, _, draft) = withdrawn_review().await;
+    let params = serde_json::from_value(
+        serde_json::json!({"app":"ingestion_review","draft_episode_id":draft}),
+    )
+    .expect("params");
+    assert!(mcp.open_ingestion_review_app(&params).await.is_err());
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn withdrawn_review_rejects_commit() {
+    let (mcp, session, _) = withdrawn_review().await;
+    assert!(
+        mcp.app_command(Parameters(closing_command_input(&session, "commit_review")))
+            .await
+            .is_err()
+    );
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn withdrawn_review_rejects_status_change() {
+    let (mcp, session, draft) = withdrawn_review().await;
+    let mut input = closing_command_input(&session, "approve_items");
+    input.item_ids = vec![format!("draft:{draft}")];
+    assert!(mcp.app_command(Parameters(input)).await.is_err());
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn withdrawn_review_allows_cancel() {
+    let (mcp, session, _) = withdrawn_review().await;
+    mcp.app_command(Parameters(closing_command_input(&session, "cancel_review")))
+        .await
+        .expect("cancel");
+}
+
+/// Regression: over the durable (HTTP SaaS) app-session path a closing
+/// command such as `commit_review` must report success, commit exactly one
+/// fact, and delete the session row. Previously the durable write-back
+/// branched on `action == "close_session"`, then read the session that
+/// `execute_app_command` had just removed and turned a successful commit
+/// into a spurious `Unknown or closed app session` error.
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn durable_commit_review_reports_success_and_closes_session() {
+    let (mcp, session_id) = durable_ingestion_review_ready_to_close().await;
+
+    let commit = mcp
+        .app_command(Parameters(closing_command_input(
+            &session_id,
+            "commit_review",
+        )))
+        .await
+        .expect("commit_review must succeed over the durable path")
+        .0;
+
+    assert_eq!(commit.status, "success");
+    assert_eq!(
+        commit.result.details.as_ref().expect("details")["committed_count"],
+        1,
+        "exactly one approved fact must be committed"
+    );
+    assert!(
+        mcp.read_app_resource_payload("ingestion_review", &session_id)
+            .await
+            .is_err(),
+        "the durable session row must be deleted after a closing command"
+    );
+}
+
+/// `cancel_review` closes the session without writing a fact. It must also
+/// report success and delete the durable row — the same closure family the
+/// action-name branch used to mishandle.
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn durable_cancel_review_reports_success_and_closes_session() {
+    let (mcp, session_id) = durable_ingestion_review_ready_to_close().await;
+
+    let cancel = mcp
+        .app_command(Parameters(closing_command_input(
+            &session_id,
+            "cancel_review",
+        )))
+        .await
+        .expect("cancel_review must succeed over the durable path")
+        .0;
+
+    assert_eq!(cancel.status, "success");
+    assert!(
+        mcp.read_app_resource_payload("ingestion_review", &session_id)
+            .await
+            .is_err(),
+        "the durable session row must be deleted after a closing command"
+    );
+}
+
+/// The app-session guidance must steer callers to continue the *same*
+/// session. Re-calling `open_app` to "refresh" opens a new session and
+/// (for ingestion review) re-ingests, which is exactly what produced
+/// duplicated episodes and lost sessions.
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn app_session_guidance_forbids_reopening_to_refresh() {
+    let mcp = create_test_mcp().await;
+
+    let opened = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "ingestion_review".to_string(),
+            target_type: None,
+            target_id: None,
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: Some("Review this ingestion draft".to_string()),
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: None,
+        }))
+        .await
+        .expect("open ingestion review app")
+        .0;
+
+    let open_guidance = opened.guidance.expect("open_app guidance");
+    assert!(
+        open_guidance.contains("do not call `open_app` again"),
+        "open_app must warn against reopening: {open_guidance}"
+    );
+
+    let session_id = opened.result.session_id;
+    let payload = mcp
+        .read_app_resource_payload("ingestion_review", &session_id)
+        .await
+        .expect("read payload");
+    let item_id = payload["items"][0]["item_id"]
+        .as_str()
+        .expect("draft item id")
+        .to_string();
+
+    let approve = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id,
+            action: "approve_items".to_string(),
+            item_ids: vec![item_id],
+            target_ids: Vec::new(),
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: None,
+            confirmed: None,
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("approve item")
+        .0;
+
+    let command_guidance = approve.guidance.expect("app_command guidance");
+    assert!(
+        command_guidance.contains("Do not call `open_app` again"),
+        "app_command must warn against reopening: {command_guidance}"
+    );
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn lifecycle_app_commands_archive_and_restore_candidates() {
+    let mcp = create_test_mcp().await;
+    let stale_episode_id = crate::service::memory_container_shims::memory_capabilities_ingest::IngestCapability::ingest_from_service(
+            mcp.service().as_ref(),
+            IngestRequest {
+                source_context: None,
+                source_type: "meeting".to_string(),
+                source_id: "stale-lifecycle-episode".to_string(),
+                content: "Legacy launch plan that should be archived.".to_string(),
+                t_ref: Utc.with_ymd_and_hms(2025, 1, 10, 9, 0, 0).unwrap(),
+                t_ingested: None,
+                policy_tags: vec![],
+            },
+            None,
+        )
+        .await
+        .expect("ingest stale episode");
+
+    let open_result = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "lifecycle".to_string(),
+            target_type: None,
+            target_id: None,
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: None,
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: None,
+        }))
+        .await
+        .expect("open lifecycle app")
+        .0
+        .result;
+
+    let initial_payload = mcp
+        .read_app_resource_payload("lifecycle", &open_result.session_id)
+        .await
+        .expect("read lifecycle payload");
+    assert!(
+        initial_payload["dashboard"]["archival_candidate_ids"]
+            .as_array()
+            .expect("candidate ids array")
+            .iter()
+            .any(|value| value.as_str() == Some(stale_episode_id.as_str()))
+    );
+
+    let archive = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: open_result.session_id.clone(),
+            action: "archive_candidates".to_string(),
+            item_ids: Vec::new(),
+            target_ids: vec![stale_episode_id.clone()],
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: Some(false),
+            confirmed: Some(true),
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("archive lifecycle candidate")
+        .0;
+
+    assert_eq!(archive.status, "success");
+    assert!(archive.result.refresh_required);
+    let archived_episode = mcp
+        .service()
+        .find_episode_record(&stale_episode_id)
+        .await
+        .expect("load archived episode")
+        .expect("archived episode exists");
+    assert_eq!(archived_episode["status"], "archived");
+
+    let archived_payload = mcp
+        .read_app_resource_payload("lifecycle", &open_result.session_id)
+        .await
+        .expect("read archived lifecycle payload");
+    assert!(
+        !archived_payload["dashboard"]["archival_candidate_ids"]
+            .as_array()
+            .expect("candidate ids array")
+            .iter()
+            .any(|value| value.as_str() == Some(stale_episode_id.as_str()))
+    );
+
+    let restore = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: open_result.session_id.clone(),
+            action: "restore_archived".to_string(),
+            item_ids: Vec::new(),
+            target_ids: vec![stale_episode_id.clone()],
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: None,
+            confirmed: Some(true),
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("restore archived lifecycle candidate")
+        .0;
+
+    assert_eq!(restore.status, "success");
+    let restored_episode = mcp
+        .service()
+        .find_episode_record(&stale_episode_id)
+        .await
+        .expect("load restored episode")
+        .expect("restored episode exists");
+    assert_eq!(restored_episode["status"], "active");
+    assert!(
+        restored_episode
+            .get("archived_at")
+            .is_none_or(serde_json::Value::is_null)
+    );
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn lifecycle_app_dry_run_actions_report_without_mutating_state() {
+    let mcp = create_test_mcp().await;
+    let open_result = mcp
+        .open_app(Parameters(OpenAppParams {
+            app: "lifecycle".to_string(),
+            target_type: None,
+            target_id: None,
+            from_entity_id: None,
+            to_entity_id: None,
+            source_text: None,
+            draft_episode_id: None,
+            as_of: None,
+            as_of_left: None,
+            as_of_right: None,
+            time_axis: None,
+            view: None,
+            cursor: None,
+            page_size: None,
+            max_depth: None,
+            ttl_seconds: None,
+        }))
+        .await
+        .expect("open lifecycle app")
+        .0
+        .result;
+
+    let recompute = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: open_result.session_id.clone(),
+            action: "recompute_decay".to_string(),
+            item_ids: Vec::new(),
+            target_ids: Vec::new(),
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: Some(true),
+            confirmed: None,
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("run lifecycle recompute dry-run")
+        .0;
+
+    assert_eq!(recompute.status, "success");
+    let recompute_details = recompute.result.details.expect("recompute details");
+    assert_eq!(recompute_details["dry_run"], true);
+    assert_eq!(recompute_details["invalidated"], 0);
+
+    let rebuild = mcp
+        .app_command(Parameters(AppCommandParams {
+            session_id: open_result.session_id,
+            action: "rebuild_communities".to_string(),
+            item_ids: Vec::new(),
+            target_ids: Vec::new(),
+            target_id: None,
+            item_id: None,
+            patch_json: None,
+            reason: None,
+            dry_run: Some(true),
+            confirmed: None,
+            format: None,
+            direction: None,
+            depth: None,
+        }))
+        .await
+        .expect("run lifecycle rebuild dry-run")
+        .0;
+
+    assert_eq!(rebuild.status, "success");
+    let rebuild_details = rebuild.result.details.expect("rebuild details");
+    assert_eq!(rebuild_details["dry_run"], true);
+    assert_eq!(rebuild_details["rebuilt"], 0);
+}
+
+#[test]
+fn normalize_public_app_name_maps_all_known_apps() {
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("inspector"),
+        Some("inspector")
+    );
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("memory_inspector"),
+        Some("inspector")
+    );
+    assert_eq!(MemoryMcp::normalize_public_app_name("diff"), Some("diff"));
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("temporal_diff"),
+        Some("diff")
+    );
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("ingestion_review"),
+        Some("ingestion_review")
+    );
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("ingestion"),
+        Some("ingestion_review")
+    );
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("lifecycle"),
+        Some("lifecycle")
+    );
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("lifecycle_console"),
+        Some("lifecycle")
+    );
+    assert_eq!(MemoryMcp::normalize_public_app_name("graph"), Some("graph"));
+    assert_eq!(
+        MemoryMcp::normalize_public_app_name("graph_path"),
+        Some("graph")
+    );
+    assert_eq!(MemoryMcp::normalize_public_app_name("unknown_app"), None);
+}
+
+#[cfg(feature = "mcp-apps")]
+#[test]
+fn enrich_session_payload_adds_meta_with_expiry() {
+    let payload = json!({"data": "value"});
+    let enriched = enrich_session_payload("inspector", "ses:1", Some(3600), payload);
+    assert_eq!(enriched["app"], "inspector");
+    assert_eq!(enriched["session_id"], "ses:1");
+
+    assert!(enriched["meta"]["expires_at"].is_string());
+    assert_eq!(enriched["meta"]["ttl_seconds"], 3600);
+    assert_eq!(enriched["data"], "value");
+}
+
+#[cfg(feature = "mcp-apps")]
+#[test]
+fn enrich_session_payload_handles_no_ttl() {
+    let payload = json!({});
+    let enriched = enrich_session_payload("diff", "ses:2", None, payload);
+    assert_eq!(enriched["app"], "diff");
+    assert_eq!(enriched["meta"]["ttl_seconds"], serde_json::Value::Null);
+    assert!(enriched["meta"]["expires_at"].is_null());
+}
+
+#[test]
+fn shallow_merge_object_combines_keys() {
+    use std::collections::HashMap;
+    let mut target: HashMap<String, Value> = HashMap::new();
+    target.insert("a".to_string(), json!(1));
+    let mut patch: HashMap<String, Value> = HashMap::new();
+    patch.insert("b".to_string(), json!(2));
+    patch.insert("a".to_string(), json!(99));
+
+    // Note: shallow_merge_object works on serde_json::Map, not HashMap
+    let mut target_map = serde_json::Map::new();
+    target_map.insert("a".to_string(), json!(1));
+    let mut patch_map = serde_json::Map::new();
+    patch_map.insert("b".to_string(), json!(2));
+    patch_map.insert("a".to_string(), json!(99));
+    shallow_merge_object(&mut target_map, &patch_map);
+    assert_eq!(target_map["a"], 99); // overwritten
+    assert_eq!(target_map["b"], 2); // added
+}
+
+#[test]
+fn summarize_ingestion_review_items_counts_by_status() {
+    let items = vec![
+        json!({"status": "approved"}),
+        json!({"status": "approved"}),
+        json!({"status": "rejected"}),
+        json!({"status": "pending"}),
+    ];
+    let summary = summarize_ingestion_review_items(&items);
+    assert_eq!(summary["total"], 4);
+    assert_eq!(summary["approved"], 2);
+    assert_eq!(summary["rejected"], 1);
+    assert_eq!(summary["pending"], 1);
+    assert_eq!(summary["committable"], 2);
+}
+
+#[test]
+fn summarize_ingestion_review_items_handles_empty() {
+    let summary = summarize_ingestion_review_items(&[]);
+    assert_eq!(summary["total"], 0);
+    assert_eq!(summary["committable"], 0);
+}
