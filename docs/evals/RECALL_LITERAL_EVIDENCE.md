@@ -114,3 +114,40 @@ lists changed on 18 short and 27 verbatim searches. The old column uses
 This is a loss in source reachability on known data. Cleaner identifier
 matching does not establish a general gain in recall. Neither these
 replays nor the transfer experiment estimates new agent grades.
+
+## Independent results
+
+The primary result was **357/648 before and 357/648 after** the literal
+change. One question gained a hit and another lost it. The much larger
+difference was between ordinary and topical lookup, with 259 gains
+and nine losses for either topical build relative to ordinary search.
+This compares identical submitted questions in different search modes.
+An agent might choose shorter queries or issue more calls.
+
+| Build and selector | First | First five | MRR@5 | Empty | Median / p95 ms | Median bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `65cde6e6` query | 68 | 107 | 0.1290 | 353 | 57.0 / 377.4 | 519 |
+| `65cde6e6` hints | 243 | 357 | 0.4428 | 56 | 524.6 / 1,225.3 | 5,012 |
+| `c93e906a` hints | 244 | 357 | 0.4434 | 56 | 539.8 / 1,235.8 | 5,012.5 |
+
+| Tokens with a digit | Questions | Query top five | Earlier hints | Later hints | Gains / losses between hints |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Zero | 575 | 100 | 318 | 318 | 0 / 0 |
+| One | 56 | 3 | 31 | 32 | 1 / 0 |
+| Two or more | 17 | 4 | 8 | 7 | 0 / 1 |
+
+Only 17 questions contained multiple values. This provides little evidence
+about the proposed benefit on that subset. No question lost all its listed
+documents to ingestion, although one listed link pointed to a rejected
+document. Both servers reproduced all accepted texts. All 1,944 calls
+completed without errors. Latency includes local stdio and concurrent test
+load. The high median for topical discovery warrants separate profiling.
+
+The [per-call measurements](recall-literal-fiqa-2026-12-15.csv) use
+one-based question order. `query`, `hints` and `candidate` follow the
+row order in the first table. Zero rank means no listed document
+on the first page. MRR@5 gives reciprocal credit for the first listed
+hit through position five. `listed5` counts all listed documents in
+those positions. `unstored` counts rejected links per question.
+The SHA-256 of private raw results was
+`f936c70fa28a8434d89d59a08de2d081b8c5af91f82740cab4706b6515cb3812`.
