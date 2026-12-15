@@ -176,3 +176,74 @@ Byte sizes and non-target identities were outside the comparison. None of
 these 108 queries contains a digit. The control checks unaffected searches.
 The [storage tests](../../crates/memory-mcp/tests/agent_storage.rs) exercise
 numeric signs, ranges, fractions, identifiers and limits on synthetic notes.
+
+## Query passages and local rank fusion · 15 December 2026
+
+The [earlier overview analysis](DOLPHINBENCH_DIAGNOSIS.md) used prefixes.
+Here the server at `16445d83` selected passages near matching terms.
+Its local debug SHA-256 was
+`38d87d5d8bdaee84611feb9d12549644f67b4f4f5d364c749b3c78c9399a4b4c`.
+This experiment did not invoke an actor or a judge.
+
+Use the 57 successful recorded openings on the three frozen histories,
+preserving both cutoffs and all search options except detail. Separately
+use the 108 nonnumeric control queries at their persona anchors. Request
+`overview` once per query. Check every ID against the accepted mapping and
+each excerpt against its original message at the returned Unicode scalar
+offset. The 369 and 953 returned positions all passed. Four control pages
+moved nine positions to a second page under the byte limit. Following the
+cursor recovered each of those positions. First-page coverage remained
+41 of 61 task-fact references and 77 of 108 control queries.
+
+### Reading a source
+
+For each returned position, count distinct case-folded Unicode word tokens
+(Python `re.findall(r"\w+", text.casefold())`) shared with the query.
+Compare the same message's first 300 scalars with the returned passage.
+The counts include repeated sources across queries. The listed-source
+subset uses annotations only after the responses are fixed.
+
+| Panel | Positions | Nonzero offsets | Shared tokens, prefix → excerpt | Shared tokens on listed sources |
+| --- | ---: | ---: | ---: | ---: |
+| Historical openings | 369 | 236 | 702 → 1,060 | 104 → 120 of 190 |
+| Control probes | 953 | 483 | 2,250 → 2,849 | 278 → 321 of 420 |
+
+This is a lexical alignment check. It cannot establish that the answer,
+an exception or a correction fits the excerpt. Full verification remains
+necessary. The compound literal change reduced empty historical openings
+from 18 to 17 without increasing the count of represented facts.
+
+### Reordering the same sources
+
+Use the pinned local [E5 model](../../evals/models/multilingual-e5-small.json)
+with the prefix, pooling and normalization procedure above. Encode the
+returned excerpt instead of the full session. Within each query rank
+passages by descending cosine similarity. Preserve server order for ties.
+Compute reciprocal rank fusion with constant 60 over every returned
+candidate, separately within strict and partial groups. Keep strict
+matches first. No additional source enters the candidate pool.
+
+| Panel | First place, server → fusion | Top three | Top five | Top-five gains / losses |
+| --- | ---: | ---: | ---: | ---: |
+| 57 historical openings | 10 → 12 | 15 → 15 | 19 → 16 | 0 / 3 |
+| 108 controls | 33 → 35 | 56 → 57 | 64 → 63 | 2 / 3 |
+
+Each count is the number of openings with at least one annotated source
+in range. Multiple queries can concern the same task. The first-place
+gains came with top-five losses on both panels. Keep server ranking
+unchanged. This comparison only tests reranking already visible excerpts.
+
+The [ordinal data](dolphinbench-passage-orders-2026-12-15.jsonl) omit
+text, IDs and raw vectors. Each row gives the strict group length,
+descending preference scores (higher is better) in original order and
+one-based target positions joined after ranking. Two local embedding
+runs produced identical measured ranks. Reproduce the rank comparison
+using only the Python standard library from the repository root.
+
+```sh
+python3 -I -B crates/eval-harness/participants/dolphinbench/passage_ranking.py \
+  < docs/evals/dolphinbench-passage-orders-2026-12-15.jsonl
+```
+
+Blank ranks mean there was no listed target in the returned pool.
+The original private histories are required to regenerate the embeddings.

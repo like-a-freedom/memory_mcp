@@ -160,3 +160,7 @@ The frozen overview server at recorded detail exposed 37 on first pages,
 numeric tokens exposed one more reference. First word alone added none
 beyond those 49. The remaining 12 include tasks with no queries. This
 result does not justify silently discarding constraints.
+
+The [passage and fusion follow-up](DOLPHINBENCH_RETRIEVAL.md#query-passages-and-local-rank-fusion--15-december-2026)
+measures the subsequent query-aware overview separately. The historical
+numbers above continue to describe the prefix implementation.
