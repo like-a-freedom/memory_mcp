@@ -236,10 +236,13 @@ point when choosing the initial pool. Neither can admit an observation
 by itself. An observation date does not establish an event date. Use
 `window` for a hard time restriction.
 
-When only partial matches satisfy an ordinary search, guide the caller
-to verify missing conditions. For a separate discovery read keep hard
-constraints in `query`, optional terms in `hints`, and the same snapshot
-and window. Never relax a required term automatically.
+For an empty unbound query or an ordinary selection with only partial
+matches, explain how to make a separate discovery read. Keep required
+terms in `query`, optional clues in `hints`, and the same snapshot and
+window. For an unbound subject also suggest `hints` alone if the caller
+considers every term optional. Do not suggest dropping a resolved
+subject, relaxing a mixed selection or repeating an existing discovery
+request unchanged. Never relax a required term automatically.
 
 Keep the ordinary pinned selection and cap discovery pages at eight
 positions. Return partial coverage and `search_hints` on every page, even

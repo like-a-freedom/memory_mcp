@@ -47,13 +47,13 @@ For multi-word searches, a note covering the terms in its opening can rank above
 
 An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. Search separately for missing details with the same snapshot and window. An ID read verifies the source and does not repeat the search classification.
 
-With `partial_matches_only`, no strict match was selected. A lead may match just the topic and two descriptive words. Verify missing conditions separately. If you need earlier context, keep the same snapshot and window, retain mandatory terms in `query` and move optional details into `hints`. Check the returned text before acting.
+With `partial_matches_only`, no strict match was selected. A lead may match just the topic and two descriptive words. Verify missing conditions separately before acting.
 
 When the search terms are scattered, a few related sources may follow strict matches. Set `include_partial: false` to skip additions. If no strict match exists, all settings allow sources matching the subject and some descriptive words.
 
 Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.
 
-If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Reuse the snapshot and window to keep the same view.
+An empty `query` result or `partial_matches_only` can mean some terms are too specific. If every term is optional, try `hints` alone with distinct words about one subject. Keep a required subject, code or condition in `query` and put only optional details in `hints`. Reuse the snapshot and window. Changing only `include_partial` or `detail` cannot expand an empty search.
 
 If full matches leave a detail unanswered, repeat the descriptive query once with `include_partial: true`, the returned `snapshot` and the same window, if any. Omit `valid_at` and `known_at` when reusing the snapshot. Full matches stay first. Related sources can follow within the same selection limit and may only support some details. Compare IDs with the first response. Use this flag only with `query`, never with `ids` or `cursor`.
 

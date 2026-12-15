@@ -959,7 +959,10 @@ async fn recall_hints_after_partial_results_keep_the_original_constraints_explic
     assert_eq!(body["items"][0]["partial_match"], true, "{response}");
     let advice = body["guidance"].as_str().expect("partial-match guidance");
     assert!(
-        advice.contains("hints") && advice.contains("query"),
+        advice.contains("hints alone")
+            && advice.contains("optional")
+            && advice.contains("required")
+            && advice.contains("query"),
         "{advice}"
     );
     assert!(
@@ -1387,4 +1390,76 @@ async fn recall_hints_repeated_adjacent_codes_cannot_supply_a_separate_word() {
         json!([]),
         "{response}"
     );
+}
+
+#[tokio::test]
+async fn recall_hints_can_reuse_optional_clues_after_an_empty_unbound_query() {
+    let mut client = Client::new().await;
+    let clue = "Kiln cooling follows a slow schedule.";
+    let text = "Workshop cooling kiln maintenance glaze";
+    let window = json!({"axis":"observation","from":"2024-05-01","before":"2024-06-01"});
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":clue,"observed_at":"2024-05-12T10:00:00Z"},
+                {"content":"Kiln cooling is automatic.","observed_at":"2024-08-03T10:00:00Z"}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"query":text,"window":window}))
+        .await;
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"], json!([]));
+    let guidance = page["guidance"].as_str().expect("next search");
+    assert!(
+        guidance.contains("hints alone") && guidance.contains("optional"),
+        "{guidance}"
+    );
+
+    let next = client
+        .call(
+            "recall",
+            json!({"hints":text,"snapshot":page["snapshot"],"window":window}),
+        )
+        .await;
+    let items = next["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{next}");
+    assert_eq!(items[0]["content"], clue);
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_do_not_suggest_dropping_a_resolved_subject_on_a_partial_match() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Roster.","identity":{"name":"Mara Hale","aliases":["Keeper"]}},
+                {"content":"Mara Hale reviewed wetlands permits."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Keeper wetlands permits conservation followup"}),
+        )
+        .await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(
+        page["subject"]["Resolved"]["bindings"][0]["name"],
+        "Mara Hale"
+    );
+    assert_eq!(page["items"][0]["partial_match"], true, "{response}");
+    let guidance = page["guidance"].as_str().expect("retain subject");
+    assert!(guidance.contains("required") && guidance.contains("query"));
+    assert!(!guidance.contains("hints alone"), "{guidance}");
 }

@@ -160,6 +160,12 @@ impl SourcePage {
         if read.limitations.contains(&SourceLimitation::AmbiguousAxis) {
             return Some("Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.".into());
         }
+        let unbound = matches!(self.subject, Some(SubjectMatch::Unbound));
+        let discovery = read.limitations.contains(&SourceLimitation::SearchHints);
+        let partial_only = read
+            .limitations
+            .contains(&SourceLimitation::PartialMatchesOnly);
+        let empty_query = unbound && !discovery && read.selection.is_empty();
         let hint = match self.next_source_offset {
             Some(_) if !self.other_matches.is_empty() => Some(
                 "Send cursor alone to continue the first source. Verify other_matches previews by selected ids with this snapshot, the same window and detail=full.",
@@ -173,31 +179,20 @@ impl SourcePage {
             }
             Some(0) => Some("Call recall with cursor alone for the next position."),
             Some(_) => Some("Call recall with cursor alone for more text from this source."),
-            None if read.selection.is_empty()
-                && read.limitations.contains(&SourceLimitation::SearchHints) =>
-            {
+            None if discovery && read.selection.is_empty() => {
                 Some("Try different hints on the same snapshot and window.")
             }
-            None if read.selection.is_empty()
-                && matches!(self.subject, Some(SubjectMatch::Unbound)) =>
-            {
-                Some(
-                    "Try hints with distinctive words about one subject on the same snapshot and window. Keep required codes and values in query. For a prior rule, check a proposed value separately. Numbers and dates in query are literal. Use window for time filters. Omit include_partial with hints.",
-                )
-            }
+            None if empty_query => Some(
+                "Numbers and dates in query are literal. Use window for time filters. Check a proposed value separately from a prior rule.",
+            ),
             None => None,
         };
-        let verify = if read.limitations.contains(&SourceLimitation::SearchHints) {
+        let verify = if discovery {
             Some(
                 "Search hints are clues only. Dates may favor nearby observations. Verify subject, values, event dates and any exceptions in the source. Use query for required terms.",
             )
-        } else if read
-            .limitations
-            .contains(&SourceLimitation::PartialMatchesOnly)
-        {
-            Some(
-                "Only partial_match leads. Verify missing conditions separately. For related evidence, keep required terms in query and put optional clues in hints. Reuse this snapshot and window. Omit include_partial with hints.",
-            )
+        } else if partial_only {
+            Some("Only partial_match leads. Verify missing conditions separately.")
         } else if !self.other_matches.is_empty() {
             Some("Verify any missing details on partial_match items.")
         } else {
@@ -206,7 +201,17 @@ impl SourcePage {
         };
         let refine = read.limitations.contains(&SourceLimitation::SelectionLimit)
             .then_some("More matches exist outside this selection. Narrow the query or window with this snapshot.");
-        let hints = [hint, verify, refine]
+        // A caller can relax optional clues in a separate read. Never suggest
+        // dropping a resolved subject or reclassify the last page of a mixed
+        // selection just because the strict hits were on earlier pages.
+        let no_strict = empty_query || (partial_only && !discovery);
+        let topic = (no_strict && unbound).then_some(
+            "If all terms are optional, try hints alone with distinct words about one subject.",
+        );
+        let constraints = no_strict.then_some(
+            "Keep required terms in query and optional clues in hints. Reuse this snapshot and window. Omit include_partial with hints.",
+        );
+        let hints = [hint, verify, topic, constraints, refine]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>();

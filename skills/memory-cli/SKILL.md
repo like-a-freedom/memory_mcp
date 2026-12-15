@@ -22,7 +22,9 @@ Short English or Russian questions ending in `?` can match answers without the o
 
 For prior rules, keep the subject and stable identifiers. Check a proposed change separately. Preserve exact values when they are required evidence. The index matches common English and Russian inflections. Keep the original spelling, including Cyrillic, and verify names in the returned text.
 
-With `query`, scattered matches may be followed by a few related sources. Set `include_partial` to `true` for more or `false` to skip additions. When there is no strict match, all settings allow descriptive fallback. With `partial_matches_only`, treat the whole selection as leads and verify each condition.
+With `query`, scattered matches may be followed by a few related sources. Set `include_partial` to `true` for more or `false` to skip additions. When there is no strict match, all settings allow descriptive fallback. With `partial_matches_only`, verify each condition.
+
+After an empty or partial-only `query`, reuse the snapshot and window. If every term is optional, try `hints` alone with distinct words about one subject. Otherwise keep required terms in `query` and put optional clues in `hints`.
 
 In recall queries preserve numbers, signs, attached units and codes as written. The same rule applies to aliases. Preserve `45%` as a single value. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period. Check missing details in items marked `partial_match: true`. Search for missing details separately on the same snapshot and window.
 
