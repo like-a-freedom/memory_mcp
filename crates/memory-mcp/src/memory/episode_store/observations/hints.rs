@@ -160,8 +160,11 @@ pub(super) fn statement(
             LET $tokens = tokens;
             RETURN array::map(hits, |$term| count(array::matches($tokens, $term)));
         } AS frequencies";
-    let basis = crate::knowledge::queries::basis_check("based_on");
-    let links = super::SOURCE_LINKS;
+    let pool = super::authorized_pool(
+        fields,
+        &matched,
+        "derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512",
+    );
     // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once,
     // at the mean weight of its terms. Compute frequencies only in the
     // authorized pool. Global FTS statistics include inaccessible sources.
@@ -183,15 +186,7 @@ pub(super) fn statement(
     Some(format!(
         "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
             LET $pairs = array::windows($words, 2);
-            LET $candidates = SELECT {fields} FROM {matched};
-            IF array::len($candidates) = 0 {{ RETURN []; }};
-            LET $sources = SELECT episode_id, public_id, {links} AS based_on FROM agent_source_identity
-                WHERE episode_id IN $candidates.episode_id AND withdrawal_revision IS NONE;
-            LET $authorized = object::from_entries(SELECT VALUE [episode_id, {{public_id:public_id,based_on:based_on}}]
-                FROM $sources WHERE based_on = [] OR {basis});
-            LET $pool = SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
-                SELECT *, $authorized[episode_id] AS source_info FROM $candidates
-            ) WHERE source_info IS NOT NONE ORDER BY derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512;
+            {pool}
             IF array::len($pool) = 0 {{ RETURN []; }};
             LET $average = math::mean($pool.size);
             LET $context_weight = math::ln((array::len($pool) + 1.0) / (count($pool.aligned) + 0.5));

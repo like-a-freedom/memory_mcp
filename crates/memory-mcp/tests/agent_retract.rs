@@ -757,6 +757,37 @@ async fn derived_source(service: &MemoryService, basis: &str, text: &str) -> Str
 }
 
 #[tokio::test]
+async fn pinned_search_fills_the_limit_after_rechecking_ancestry() {
+    let (db, service) = setup().await;
+    let (independent, obsolete) = roster(&service).await;
+    let expected = derived_source(&service, &independent, "Kiln inspection from register").await;
+    let intermediate = derived_source(&service, &obsolete, "Revised schedule").await;
+    // Both the requested slot and the extra continuation probe must be
+    // available to readable sources.
+    derived_source(&service, &intermediate, "Kiln inspection today").await;
+    derived_source(&service, &intermediate, "Kiln inspection").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot before withdrawal");
+    retract(&store, &Local, &[obsolete], "retired")
+        .await
+        .expect("withdraw");
+
+    let result = view
+        .search_sources(&PolicyTagVisibility::new(vec![]), "Kiln inspection", 1)
+        .await
+        .expect("search");
+
+    let [only] = result.selection.items.as_slice() else {
+        panic!("one readable source expected")
+    };
+    assert_eq!(only.source_id, expected);
+    assert_eq!(only.attribution.based_on, [independent]);
+}
+
+#[tokio::test]
 async fn withdrawn_ancestor_hides_a_summary_of_a_copy_and_blocks_reuse() {
     let (db, service) = setup().await;
     let (_, basis) = roster(&service).await;

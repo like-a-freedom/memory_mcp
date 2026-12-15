@@ -535,10 +535,13 @@ impl EpisodeStoreClient {
         )
         };
         let select = |fields: &str, from: &str, ties: &str| {
-            hydrate(&format!(
-                "{} ORDER BY lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit",
-                authorized(fields, from)
-            ))
+            let pool = authorized_pool(
+                fields,
+                from,
+                &format!("lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit"),
+            );
+            let rows = hydrate("$pool");
+            format!("RETURN {{ {pool} RETURN ({rows}); }}")
         };
         let policy = snapshot.map_or(&ObservationMatch::OnMiss, |view| &view.observation_match);
         if let ObservationMatch::Hints(extra) = policy {
@@ -631,15 +634,20 @@ impl EpisodeStoreClient {
     }
 }
 
-fn authorized(fields: &str, from: &str) -> String {
-    let basis = BASIS_VISIBLE.as_str();
+// Resolve the unique episode-to-source mapping in one read. Keep membership,
+// current dependency checks and the ranked limit in the same statement.
+fn authorized_pool(fields: &str, from: &str, order: &str) -> String {
+    let basis = crate::knowledge::queries::basis_check("based_on");
     format!(
-        "SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
-            SELECT {fields},
-                (SELECT public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
-                    WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
-            FROM {from}
-        ) WHERE source_info IS NOT NONE"
+        "LET $candidates = SELECT {fields} FROM {from};
+         IF array::len($candidates) = 0 {{ RETURN []; }};
+         LET $sources = SELECT episode_id, public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
+            WHERE episode_id IN $candidates.episode_id AND withdrawal_revision IS NONE;
+         LET $authorized = object::from_entries(SELECT VALUE [episode_id, {{public_id:public_id,based_on:based_on}}]
+            FROM $sources WHERE based_on = [] OR {basis});
+         LET $pool = SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
+            SELECT *, $authorized[episode_id] AS source_info FROM $candidates
+         ) WHERE source_info IS NOT NONE ORDER BY {order};"
     )
 }
 
