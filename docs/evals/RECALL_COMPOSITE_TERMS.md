@@ -66,3 +66,52 @@ dependencies, SHA-256
 `07611009f8413f8a7ac824d028b0e5beb4e6cfbfa4306c3fb7daa0f2fe2b7203`.
 The original corpus and relevance file checksums passed before freezing.
 Use the same debug profile for all measurements.
+
+## Engineering controls
+
+The local controls use five unrelated English and Russian topics, each
+with a complete code, a longer spelling, the components separated, the
+code alone in unrelated prose and a plain amount or date. Each topic
+has twelve searches including exact lookups, repeated codes, negation,
+quotes, a required binding and a new value. Compare exact sets of
+returned source IDs across 60 searches.
+
+| Version | Wrong sets | Extra sources | Missing sources |
+| --- | ---: | ---: | ---: |
+| First discovery build `ecaf6bc0` | 22 | 32 | 8 |
+| Whole literal scoring `c93e906a` | 20 | 0 | 20 |
+| Whole code with a topic word `b005fb4d` | 0 | 0 | 0 |
+
+Each of the 192 ordinary lookup controls passed on the candidate and on
+`092aa025`. The candidate also passed 106 discovery controls. These are
+targeted correctness checks, unsuitable for estimating general quality.
+
+## Replay of previously opened searches
+
+The [paired ranks](dolphinbench-composite-replay-2026-12-15.csv) isolate
+the change from `c93e906a` to `b005fb4d` in the
+[previous retrieval sample](DOLPHINBENCH_DISCOVERY.md#fresh-retrieval-results).
+Keep both forms, dates, source mappings, snapshots within each traversal
+and overview settings. Ranks are one-based, one per required fact in
+order, separated by `|`. Zero means no listed source reached the selection.
+
+| Input | Changed lists / 60 | First / 138 | First five / 138 | Gains / losses at five | First eight / 138 | First twenty / 138 | Through exhaustion / 138 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Short | 9 | 23 → 25 | 66 → 67 | 2 / 1 | 70 → 74 | 89 → 93 | 110 → 114 |
+| Verbatim | 0 | 42 → 42 | 64 → 64 | 0 / 0 | 75 → 75 | 84 → 84 | 90 → 90 |
+
+For short searches, the first five contained sources for every fact in
+26 of 60 tasks on both builds. At eight the count went from 28 to 30,
+and through exhaustion from 45 to 47. Relative to the first discovery
+build this restores the original short-search coverage at five and at
+full depth. Verbatim queries still lose one hit at five and five at full
+depth relative to that build. Hash of the candidate's private ordered
+trace, SHA-256 `a5d3edda1ca7ba251ad732919ee2033195de0b7c5e2a99aa1a161cf1872aa436`.
+
+The closed agent comparison used its own searches. Replaying all
+120 successful text openings at their recorded settings gave the same
+change flags, byte counts and fact coverage as the
+[literal build](RECALL_LITERAL_EVIDENCE.md#earlier-searches-replayed).
+All 104 ordinary openings and 11 of 16 discovery openings reproduced the
+earlier issued result comparison. Five discovery openings differed from
+the issued result. These replays cannot change a task grade.
