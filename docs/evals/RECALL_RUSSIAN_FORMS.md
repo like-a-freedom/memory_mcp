@@ -95,3 +95,40 @@ The source was in the first five on 27.4% of questions. These data show
 no gain in passage coverage from the reverse spelling rule. They do not
 identify which unrelated passages were returned or establish that a
 question would be answered correctly.
+
+## PUD results
+
+Store one observation per retained spelling on the earlier build, ordered
+by SHA-256 of lowercase UTF-8 bytes. The last digest byte assigns the
+date, even for 1 January 2020 (4,781 observations) and odd for 2 January
+(4,771), at midnight UTC. Both copies returned all 9,552 observations by
+ID. Query each spelling in the same order with default detail and
+`valid_at` set to midnight UTC on 3 January. Alternate the first server.
+Check every returned ID and word, and follow any continuations.
+
+All 19,104 lookups finished on one page, with at most 16 items and no
+partial matches, previews or selection limits. Both servers found every
+query's own spelling. Exclude these self matches. Of 91,231,152 ordered
+pairs, 16,710 share a lemma. Precision divides same-lemma hits by all
+returned pairs. Recall divides them by 16,710.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Same-lemma hits | 14,243 | 14,289 |
+| Different-lemma hits | 3,744 | 3,770 |
+| Precision | 79.185% | 79.124% |
+| Recall | 85.236% | 85.512% |
+| F1 | 82.099% | 82.194% |
+
+No existing match disappeared. Each of 72 queries gained one spelling
+that already matched in the opposite direction. Of these, 46 shared the
+lemma and 26 were collisions. The gain in F1 is small, at 0.095 percentage
+points. Of the 2,421 same-lemma pairs still missed, 2,406 lack a match in
+either direction. Reversing an existing match cannot recover those.
+
+In the [per-query counts](recall-pud-2026-12-15.csv), `number` is the
+one-based hash position and `expected` counts other spellings sharing
+the lemma. The `pre` and `post` fields count same-lemma hits (`tp`),
+collisions (`fp`), self hits and pages. `lost` and `gained` include both
+classes. An independent recount reconstructed the lemma groups from the
+annotations and checked each exported field against the returned IDs.

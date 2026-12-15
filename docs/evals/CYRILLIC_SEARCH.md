@@ -170,7 +170,13 @@ reproduced a delayed contender reclaiming a script after completion. The
 conditional write now leaves the completed record intact. With this fix the
 4,000-episode timeout and operator recovery check passed again.
 
-* Repeat the disk rehearsal on disposable copies of all three histories.
+* On both remote versions, the old stdio server wrote the same 12 control
+  observations and missed `датчиков` for `датчик`. The new server read all
+  observations by ID and passed 12 searches after upgrade and again after
+  restart on each version. The 48 checks cover exact code boundaries,
+  inflection in both directions, near spellings, case questions, negation
+  and English folding.
+* The disk rehearsal used disposable copies of all three histories.
   The new binary returned 5,010 Alex, 5,128 Riley and 3,399 Morgan
   observations with exact IDs, timestamps and full text both after
   migration and after restart. All three original inventories matched.
