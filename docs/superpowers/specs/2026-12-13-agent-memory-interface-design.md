@@ -117,6 +117,13 @@ digit-bearing tokens literal, including signs, units and internal separators.
 The index can locate alphanumeric parts, but a complete spelling must match
 before the selection limit applies. A sentence terminator may follow a value.
 Use the same boundaries when resolving an alias or choosing a preview.
+For pinned multi-word searches, favor full matches that bring all query terms
+together in the first 16 words. Apply literal checks within that opening too.
+Keep the source dependency tier first and use revision recency within each
+focus tier, then stable source order. A single keyword keeps revision order.
+The order expresses search relevance. Verify observation and recording times
+before drawing conclusions about changes.
+
 By default only an empty strict observation result
 can trigger descriptive fallback. With `include_partial: true`, keep strict
 matches first, exclude their IDs and fill only the remaining selection

@@ -1232,6 +1232,41 @@ async fn descriptive_search_recovers_a_rule_without_query_boilerplate() {
 }
 
 #[tokio::test]
+async fn strict_search_keeps_a_focused_record_ahead_of_newer_incidental_mentions() {
+    let rule = "Marina access requires a badge.";
+    let aside = "We discussed Marina during the planning meeting and agreed that this week the team should also review access to the parking lot.";
+    let hits = search_notes(&[rule, aside], "Marina access", 1).await;
+    assert_eq!(hits, [rule]);
+}
+
+#[tokio::test]
+async fn numeric_near_match_in_an_opening_does_not_promote_a_late_mention() {
+    let rule = "Orchid humidity is 45%.";
+    let aside = "Orchid humidity sensor 45 is scheduled for replacement along with other equipment listed in the maintenance log. The current reading is 45%.";
+    let hits = search_notes(&[rule, aside], "Orchid humidity 45%", 1).await;
+    assert_eq!(hits, [rule]);
+}
+
+#[tokio::test]
+async fn strict_search_keeps_the_latest_update_for_equally_focused_sources() {
+    let update = "The new rule for Marina access requires a photo ID.";
+    let hits = search_notes(
+        &["Marina access requires a badge.", update],
+        "Marina access",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [update]);
+}
+
+#[tokio::test]
+async fn single_word_search_keeps_the_latest_mention() {
+    let latest = "We recorded a final correction after the safety team returned from the docks and shared its recommendation for Marina.";
+    let hits = search_notes(&["Marina is open.", latest], "Marina", 1).await;
+    assert_eq!(hits, [latest]);
+}
+
+#[tokio::test]
 async fn strict_source_hits_exclude_partial_hits() {
     let hits = search_notes(
         &[

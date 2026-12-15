@@ -58,6 +58,26 @@ pub(super) struct DescriptiveQuery {
     pub(super) terms: Vec<String>,
 }
 
+pub(super) const OPENING: &str = "array::join(string::words(content)[0..16], ' ')";
+
+/// Reuse each strict predicate's complete spelling, including numeric guards.
+/// A broad mention in a long source still qualifies, but cannot crowd out a
+/// note that brings the whole subject and its qualifiers together up front.
+pub(super) fn focused_candidates(eligible: &str) -> String {
+    format!(
+        "({{ LET $primary = search::analyze('memory_fts', $match1);
+            LET $alternate = IF $match2 != NONE {{ search::analyze('memory_fts', $match2) }};
+            (SELECT id, episode_id, known_revision, {{
+                LET $lead = {OPENING};
+                LET $opening = search::analyze('memory_fts', $lead);
+                RETURN ($opening CONTAINSALL $primary
+                    AND array::all($numbers1 ?? [], |$pattern| string::matches($lead, $pattern)))
+                    OR ($alternate != NONE AND $opening CONTAINSALL $alternate
+                    AND array::all($numbers2 ?? [], |$pattern| string::matches($lead, $pattern)));
+            }} AS focused FROM {eligible}); }})"
+    )
+}
+
 /// Bind the two possible spellings independently. A numeric alias must not
 /// restrict canonical-name matches, or occupy their slots before LIMIT.
 pub(super) fn predicate(

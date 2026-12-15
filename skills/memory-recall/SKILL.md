@@ -19,6 +19,8 @@ Search one topic per call. For independent details, reuse the returned snapshot 
 
 Short questions such as `When does Aster open?` can match an answer without the opening words. A declared name can itself begin with a question word. Check the returned subject. For a complex question, retry with the exact subject and a few distinctive terms.
 
+For multi-word searches, a note covering the terms in its opening can rank above a newer passing mention. Check dates, conflicts and later corrections before using the first result as the current rule.
+
 An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. Search separately for missing details with the same snapshot and window. An ID read verifies the source and does not repeat the search classification.
 
 If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.

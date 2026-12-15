@@ -438,14 +438,20 @@ impl EpisodeStoreClient {
         });
         let filter = temporal_filter(snapshot, &mut vars);
         let predicate = query::predicate(&mut vars, query, literal, None);
-        // FTS statistics include later inserts. Only use term membership in
-        // a pinned view, with a stable revision and identity ordering.
-        let score = if snapshot.is_some() {
-            "known_revision"
+        // Corpus-wide FTS scores change with later or inaccessible inserts.
+        // A pinned search uses only the source itself and its revision.
+        let focused = snapshot.is_some() && query.split_whitespace().nth(1).is_some();
+        let (score, ties) = if focused {
+            ("focused", "known_revision DESC,")
+        } else if snapshot.is_some() {
+            ("known_revision", "")
         } else if literal.is_some() {
-            "math::max([search::score(1) ?? 0, search::score(2) ?? 0])"
+            (
+                "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
+                "",
+            )
         } else {
-            "search::score(1)"
+            ("search::score(1)", "")
         };
         let basis = BASIS_VISIBLE.as_str();
         // Rank small references first. Only the bounded page needs full
@@ -470,10 +476,14 @@ impl EpisodeStoreClient {
                  ORDER BY derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit)"
             )
         };
+        let mut from = eligible(&predicate);
+        if focused {
+            from = query::focused_candidates(&from);
+        }
         let strict = select(
-            &format!("id, episode_id, {score} AS score"),
-            &eligible(&predicate),
-            "",
+            &format!("id, episode_id, known_revision, {score} AS score"),
+            &from,
+            ties,
         );
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
         let invalid_rows = || MemoryError::Storage("source search returned invalid rows".into());
@@ -505,9 +515,10 @@ impl EpisodeStoreClient {
                     (opening CONTAINSALL search::analyze('memory_fts', $topic)
                         OR ($alias != NULL AND opening CONTAINSALL search::analyze('memory_fts', $alias))) AS focused
                   FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
-                        search::analyze('memory_fts', array::join(string::words(content)[0..16], ' ')) AS opening,
+                        search::analyze('memory_fts', {}) AS opening,
                         array::distinct(search::analyze('memory_fts', $terms)) AS terms
                     FROM {})) WHERE score >= 2 AND score * 2 >= total",
+                query::OPENING,
                 eligible(&predicate)
             );
             let partial = select(
