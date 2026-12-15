@@ -116,6 +116,9 @@ of the stem set. Reject relaxation for numeric descriptors, quoted phrases
 and the supported English and Russian negation markers. Report `partial_match: true` on each source admitted by
 descriptive fallback, including continuations. Omit it on strict matches
 and independent ID reads. A match does not prove every descriptor. Check the returned text and attribution.
+When a page contains a descriptive match, advise checking missing details
+separately on the same snapshot and window. Preserve continuation, preview
+and selection guidance when applicable.
 
 For an empty query result with no identity binding, suggest refining the
 subject and preserving required constraints. Changing only `include_partial`

@@ -1108,6 +1108,47 @@ async fn partial_match_is_explicit_across_a_page_boundary() {
 }
 
 #[tokio::test]
+async fn partial_source_guidance_preserves_the_next_read() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":format!("Atlas backup restore {}", "x".repeat(600))}]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Atlas backup restore policy","detail":"brief"}),
+        )
+        .await;
+    let body = &response["structuredContent"];
+    assert_eq!(body["items"][0]["partial_match"], true);
+    let hint = body["guidance"].as_str().expect("next read");
+    assert!(hint.contains("cursor alone"));
+    assert!(hint.contains("partial_match") && hint.contains("snapshot"));
+}
+
+#[tokio::test]
+async fn a_short_descriptive_match_still_needs_verification() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Atlas backup restore"}]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"query":"Atlas backup restore policy"}))
+        .await;
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["partial_match"], true);
+    let hint = page["guidance"].as_str().expect("verify missing details");
+    assert!(hint.contains("partial_match") && hint.contains("snapshot"));
+    assert!(!hint.contains("cursor"));
+}
+
+#[tokio::test]
 async fn overview_is_discoverable_with_its_source_limitation() {
     let tool = Client::new().await.tool("recall").await;
     assert!(tool["inputSchema"].to_string().contains(r#""overview""#));
@@ -1641,5 +1682,10 @@ async fn overview_finds_the_same_word_compound_that_qualified_the_source() {
         )
         .await;
     let item = &reply["structuredContent"]["items"][0];
-    assert!(item["content"].as_str().expect("excerpt").contains("high voltage inspection"));
+    assert!(
+        item["content"]
+            .as_str()
+            .expect("excerpt")
+            .contains("high voltage inspection")
+    );
 }

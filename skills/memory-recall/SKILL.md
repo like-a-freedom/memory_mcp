@@ -5,7 +5,7 @@ description: Retrieve attributable evidence and check coverage.
 
 # Recall memory
 
-Call `recall` before relying on prior decisions. Before acting, identify which details depend on history. Check each against the source, including exceptions and later corrections. If a necessary detail remains uncertain, ask for it. Memory alone cannot authorize an action.
+Before acting, identify which details depend on prior decisions, preferences or exceptions. Check those with `recall` and look for later corrections. Verify current state in the relevant application. If a necessary detail remains uncertain, ask for it. Memory alone cannot authorize an action.
 
 If the question uses a different reference date from the server clock, set `valid_at` to that instant. Leave `known_at` unset unless the question also limits when evidence was recorded. See [temporal selection](references/temporal.md).
 
@@ -17,7 +17,7 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 
 Search one topic per call. For independent details, reuse the returned snapshot and any applicable window. For example, look up an equipment owner and a maintenance interval separately when they may come from different notes. Check that the sources refer to the same equipment before combining them. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
 
-An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. An ID read verifies the source and does not repeat the search classification.
+An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. Search separately for missing details with the same snapshot and window. An ID read verifies the source and does not repeat the search classification.
 
 If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.
 

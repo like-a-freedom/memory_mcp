@@ -13,7 +13,7 @@ memory_mcp retract --file authorized-withdrawal.json
 
 Check stdout and exit status together. A failed batch may have stored some items. Preserve receipts before retrying. These commands do not start model workers.
 
-In recall queries preserve numbers, signs, attached units and codes as written. The same rule applies to aliases. Preserve `45%` as a single value. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period. Check missing details in items marked `partial_match: true`. Search independent topics separately on the same snapshot.
+In recall queries preserve numbers, signs, attached units and codes as written. The same rule applies to aliases. Preserve `45%` as a single value. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period. Check missing details in items marked `partial_match: true`. Search for missing details separately on the same snapshot and window.
 
 With `selection_limit`, more matches exist outside the selected sources. A cursor only continues within that selection. Refine the query or split a relevant time range into adjacent windows on the same axis. Keep the query constraints, `include_partial` setting and returned `snapshot`. Time windows can exclude undated sources. To reuse an applied window, copy only `axis` and the supplied bounds (`from`, `before`). Omit `inferred`.
 

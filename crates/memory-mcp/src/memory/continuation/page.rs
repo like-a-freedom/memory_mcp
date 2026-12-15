@@ -168,14 +168,19 @@ impl SourcePage {
             }
             None => None,
         };
-        if read.limitations.contains(&SourceLimitation::SelectionLimit) {
-            let refine = "More matches exist outside this selection. Narrow the query or window with this snapshot.";
-            return Some(match hint {
-                Some(text) => format!("{text} {refine}"),
-                None => refine.to_owned(),
-            });
-        }
-        hint.map(str::to_owned)
+        let verify = read
+            .selection
+            .iter()
+            .flatten()
+            .any(|item| item.partial_match)
+            .then_some("Verify missing details on partial_match items. Search separately with this snapshot and the same window.");
+        let refine = read.limitations.contains(&SourceLimitation::SelectionLimit)
+            .then_some("More matches exist outside this selection. Narrow the query or window with this snapshot.");
+        let hints = [hint, verify, refine]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+        (!hints.is_empty()).then(|| hints.join(" "))
     }
 
     pub(crate) fn payload(&self) -> Result<serde_json::Value, MemoryError> {
