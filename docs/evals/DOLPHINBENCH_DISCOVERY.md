@@ -131,3 +131,88 @@ LF per line, have SHA-256
 `604aac4ab6ce7d6b5da7674d4a12a891538e737a20691f10f629ce566750f94c`.
 Both were locked before running either search on those requests. All
 90 assignments are distinct and excluded from subsequent fresh sets.
+
+## What changed in recall
+
+The [implementation](../../crates/memory-mcp/src/memory/episode_store/observations/hints.rs)
+keeps explicit requirements in `query` and accepts optional `hints` for
+discovery. A leading resolved name stays binding. Topical search needs
+two distinct overlapping analyzed words, or one additional word with a
+required search or resolved subject. Quoted and negated clues can keep
+the stricter match. See the [caller guide](../../skills/memory-recall/SKILL.md).
+
+The design draws on [lexical evidence retrieval](https://arxiv.org/abs/2611.33124)
+and [time-aware search](https://arxiv.org/abs/2410.10813). The scorer
+uses the positive IDF formula from
+[Lucene BM25](https://lucene.apache.org/core/9_12_1/core/org/apache/lucene/search/similarities/BM25Similarity.html)
+within at most 512 visible candidates. It rewards adjacent words and
+can credit a matching observation period or whole numeric tokens. A
+time cue does not date the underlying event. Direct evidence precedes
+derived records. No model or corpus-specific dictionary participates.
+All discovery results are explicitly partial, even an exact overlap.
+
+## Recorded requests and controls
+
+Both programs returned the same primary and supplementary items, ordering,
+offsets, limitations and cursor presence on 114 original openings (110 full,
+two standard and two overview). Opaque token values and guidance were
+excluded. All 192 strict control probes passed on each executable. All 106
+additional probes of the candidate passed. They covered exact constraints,
+nearby codes, unit boundaries, absence, scope and invalid combinations.
+The embedded recall guide and temporal reference matched the files on disk.
+
+The [development table](dolphinbench-discovery-development-2026-12-15.csv)
+keeps the two historical query sets separate. Each uses the same 29 tasks
+and 61 task–fact pairs, with one best rank per fact over a task's openings.
+The mode is applied to the original text at overview detail in both arms.
+
+| Queries issued by | Mode | First | Top 5 | Top 20 | All facts top 5 | All facts top 20 | Listed positions in top 5 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier baseline, 53 calls | query | 6 | 19 | 31 | 6 | 9 | 13/163 |
+| Earlier baseline, 53 calls | hints | 16 | 38 | 47 | 14 | 18 | 31/262 |
+| Earlier candidate, 61 calls | query | 8 | 22 | 32 | 9 | 11 | 15/152 |
+| Earlier candidate, 61 calls | hints | 20 | 39 | 49 | 16 | 22 | 38/300 |
+
+Top five gained 20 and lost one with the first set, gained 17 and lost
+none with the second. Among the second set's previously failed tasks the
+count rose from 1 to 10 of 22 facts. These queries guided development.
+No new completion credit follows from these changes.
+
+The rows also retain exploratory builds in order. Broad matching alone
+(`plain`) reached 24 and 30 facts in the top five. Alternative weighting
+(`idf`, `weighted`) changed the tradeoff between first rank and top five.
+Adding time and then whole-value evidence (`dated`, `value`) brought the
+counts to 32 and 34. Batched identity resolution (`bulk`) preserved all
+114 ordered top-20 lists and reduced median time from 676 to 348 ms.
+Adjacency (`adjacent`) gained depth but lost one first position on the
+second set. Its top-20 lists match the frozen candidate (`trial`).
+These successive versions do not isolate independent causal effects.
+
+Across all 114 calls, empty first pages fell from 37 to zero. Median
+first-page time grew from 86 to 382 ms (p95 383 to 777), and median
+compact UTF-8 JSON size grew from 2,246 to 4,972 bytes. Local timings
+include concurrent tests. They describe costs on this machine.
+
+## Transfer results
+
+Both programs read back all 1,207 documents exactly. On 1,252 English and
+Russian questions the source reached the top five 499 additional times
+with zero losses. The paired [rows](recall-discovery-tydi-2026-12-15.csv)
+use the existing question hash order. A blank rank means absent from the
+page. All 5,008 ordinary and windowed calls completed without errors.
+
+| Language | Mode | First | Top 5 | Empty | Nonempty when source excluded |
+| --- | --- | ---: | ---: | ---: | ---: |
+| English, 440 | query | 165 | 177 | 238 | 46 |
+| English, 440 | hints | 326 | 364 | 48 | 247 |
+| Russian, 812 | query | 180 | 184 | 570 | 72 |
+| Russian, 812 | hints | 426 | 496 | 181 | 482 |
+| Both, 1,252 | query | 345 | 361 | 808 | 118 |
+| Both, 1,252 | hints | 752 | 860 | 229 | 729 |
+
+No window returned an excluded document. With the source excluded, 58.2%
+of discovery calls offered alternatives compared with 9.4% of reference
+calls. This is a material increase in verification work. Their relevance
+is unknown. Neither an empty response nor a partial hit resolves the
+original question. Median first-page times were 53 and 69 ms (p95 97 and
+147). Median payload was 519 and 2,539 bytes, respectively.
