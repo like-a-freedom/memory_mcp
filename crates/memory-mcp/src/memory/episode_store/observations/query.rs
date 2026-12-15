@@ -105,22 +105,27 @@ pub(super) fn bound_supplement(rows: &mut Vec<Value>) -> Result<(), crate::Memor
     Ok(())
 }
 
+// Keep the analyzer bindings in the outer statement. A nested block in
+// FROM turns the indexed episode search into an opaque values expression
+// when the parent query also resolves the source identity.
+
 /// Reuse each strict predicate's complete spelling, including numeric guards.
 /// A broad mention in a long source still qualifies, but cannot crowd out a
 /// note that brings the whole subject and its qualifiers together up front.
-pub(super) fn focused_candidates(eligible: &str) -> String {
-    format!(
-        "({{ LET $primary = search::analyze('memory_fts', $match1);
-            LET $alternate = IF $match2 != NONE {{ search::analyze('memory_fts', $match2) }};
-            (SELECT id, episode_id, known_revision, {{
+pub(super) fn focused_candidates(eligible: &str) -> (&'static str, String) {
+    let terms = "LET $primary = search::analyze('memory_fts', $match1);
+        LET $alternate = IF $match2 != NONE { search::analyze('memory_fts', $match2) };";
+    let from = format!(
+        "(SELECT id, episode_id, known_revision, {{
                 LET $lead = {OPENING};
                 LET $opening = search::analyze('memory_fts', $lead);
                 RETURN ($opening CONTAINSALL $primary
                     AND array::all($guards1 ?? [], |$pattern| string::matches($lead, $pattern)))
                     OR ($alternate != NONE AND $opening CONTAINSALL $alternate
                     AND array::all($guards2 ?? [], |$pattern| string::matches($lead, $pattern)));
-            }} AS focused FROM {eligible}); }})"
-    )
+            }} AS focused FROM {eligible})"
+    );
+    (terms, from)
 }
 
 /// The index can collapse distinct words to a single stem. Remove both
@@ -129,21 +134,22 @@ pub(super) fn focused_candidates(eligible: &str) -> String {
 /// descriptor once before hydrating dependencies or ranking the result.
 /// A lead must also open on the topic and meet the 25% term support floor
 /// used for context admission. Keep leads separate from ordinary matches.
-pub(super) fn descriptive_candidates(eligible: &str) -> String {
-    format!(
-        "({{ LET $required = search::analyze('memory_fts', $topic);
-            LET $other = IF $alias != NULL {{ search::analyze('memory_fts', $alias) }};
+pub(super) fn descriptive_candidates(eligible: &str) -> (&'static str, String) {
+    let terms = "LET $required = search::analyze('memory_fts', $topic);
+            LET $other = IF $alias != NULL { search::analyze('memory_fts', $alias) };
             LET $words = array::complement(array::distinct(search::analyze('memory_fts', $terms)),
-                array::concat($required, $other ?? []));
-            (SELECT id, episode_id, score, size, focused, (score * 2 < array::len($words)) AS lead_only
+                array::concat($required, $other ?? []));";
+    let from = format!(
+        "(SELECT id, episode_id, score, size, focused, (score * 2 < array::len($words)) AS lead_only
              FROM (SELECT id, episode_id, array::len(array::intersect($words, tokens)) AS score,
                     array::len(tokens) AS size,
                     (opening CONTAINSALL $required OR ($other != NONE AND opening CONTAINSALL $other)) AS focused
                 FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
                     search::analyze('memory_fts', {OPENING}) AS opening FROM {eligible}))
              WHERE score >= 2 AND (score * 2 >= array::len($words)
-                OR ($allow_leads AND focused AND score * 4 >= array::len($words)))); }})"
-    )
+                OR ($allow_leads AND focused AND score * 4 >= array::len($words))))"
+    );
+    (terms, from)
 }
 
 /// Bind the two possible spellings independently. A numeric alias must not

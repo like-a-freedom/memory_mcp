@@ -536,16 +536,16 @@ impl EpisodeStoreClient {
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)"
         )
         };
-        let select = |fields: &str, from: &str, ties: &str| {
+        let select = |fields: &str, (terms, from): (&str, String), ties: &str| {
             let pool = authorized_pool(
                 fields,
-                from,
+                &from,
                 &format!(
                     "lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit"
                 ),
             );
             let rows = hydrate("$pool");
-            format!("RETURN {{ {pool} {rows} }}")
+            format!("RETURN {{ {terms} {pool} {rows} }}")
         };
         let policy = snapshot.map_or(&ObservationMatch::OnMiss, |view| &view.observation_match);
         if let ObservationMatch::Hints(extra) = policy {
@@ -577,13 +577,15 @@ impl EpisodeStoreClient {
                 predicate.push_str(&query::strict_hints(&mut vars, terms));
             }
         }
-        let mut from = eligible(&predicate);
-        if focused {
-            from = query::focused_candidates(&from);
-        }
+        let from = eligible(&predicate);
+        let candidates_from = if focused {
+            query::focused_candidates(&from)
+        } else {
+            ("", from)
+        };
         let strict = select(
             &format!("id, episode_id, known_revision, {score} AS score, false AS lead_only"),
-            &from,
+            candidates_from,
             ties,
         );
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
@@ -622,7 +624,7 @@ impl EpisodeStoreClient {
             let candidates = query::descriptive_candidates(&eligible(&predicate));
             let partial = select(
                 "id, episode_id, score, focused, size, lead_only",
-                &candidates,
+                candidates,
                 "focused DESC, size ASC,",
             );
             let mut more = self.db.query(&partial, Some(vars)).await?;

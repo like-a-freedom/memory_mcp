@@ -9,6 +9,7 @@ use std::sync::Arc;
 use chrono::{Duration, Utc};
 use memory_mcp::eval_support::{QueryObserver, SqlObservation};
 use memory_mcp::knowledge::graph_store::KnowledgeGraphStore;
+use memory_mcp::memory::api::RecallSelector;
 use memory_mcp::memory::episode_context_store::EpisodeContextStore;
 use memory_mcp::models::{IngestRequest, Provenance, SourceContext};
 use memory_mcp::service::memory_container_shims::memory_capabilities_ingest::IngestCapability;
@@ -227,10 +228,47 @@ async fn topic_search_checks_the_revision_set_without_reprojecting_the_page_per_
     );
 }
 
+#[tokio::test]
+async fn focused_search_keeps_the_text_index_in_the_source_lookup_plan() {
+    let plan = observation_query_plan(
+        RecallSelector::Query("lantern workshop".into()),
+        "$primary",
+        json!({"match1":"lantern workshop"}),
+    )
+    .await;
+    assert!(plan.contains("episode_content_search"), "{plan}");
+}
+
+#[tokio::test]
+async fn partial_search_keeps_the_text_index_in_the_source_lookup_plan() {
+    let plan = observation_query_plan(
+        RecallSelector::Query("lantern autumn workshop safety".into()),
+        "$allow_leads",
+        json!({
+            "topic":"lantern", "terms":"autumn workshop safety", "alias":null,
+            "match1":"lantern workshop autumn", "match2":"lantern safety autumn",
+            "match3":"lantern safety workshop", "allow_leads":true
+        }),
+    )
+    .await;
+    assert!(plan.contains("episode_content_search"), "{plan}");
+}
+
 async fn topical_query_plan() -> String {
-    use memory_mcp::memory::api::{
-        PolicyTagVisibility, RecallDetail, RecallPages, RecallRequest, RecallSelector,
-    };
+    let hints = "lantern workshop";
+    observation_query_plan(
+        RecallSelector::Hints {
+            query: None,
+            hints: hints.into(),
+        },
+        "$hints",
+        json!({"hints":hints,"hint_values":[]}),
+    )
+    .await
+}
+
+async fn observation_query_plan(selector: RecallSelector, marker: &str, bindings: Value) -> String {
+    use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, RecallPages, RecallRequest};
     use memory_mcp::storage::EpisodeStoreClient;
 
     let (service, db) = common::make_service_with_client().await;
@@ -239,23 +277,19 @@ async fn topical_query_plan() -> String {
         .expect("store");
     let recorder = Arc::new(SqlRecorder::default());
     db.set_eval_query_observer(recorder.clone());
-    let hints = "lantern workshop";
     let page = RecallPages::new(EpisodeStoreClient::from(&service))
         .recall(
             "local",
             &PolicyTagVisibility::new(vec![]),
             RecallRequest::Select {
-                selector: RecallSelector::Hints {
-                    query: None,
-                    hints: hints.into(),
-                },
+                selector,
                 detail: RecallDetail::Overview,
                 boundary: None.into(),
                 window: None,
             },
         )
         .await
-        .expect("topic discovery");
+        .expect("source search");
     let [Some(item)] = page.read.selection.as_slice() else {
         panic!("one eligible observation");
     };
@@ -265,14 +299,17 @@ async fn topical_query_plan() -> String {
         .lock()
         .expect("query log")
         .iter()
-        .find(|sql| sql.contains("$hints"))
-        .expect("discovery query")
+        .find(|sql| sql.contains(marker))
+        .expect("observation query")
         .clone();
-    let vars = json!({
-        "hints": hints, "hint_values": [], "limit": 65, "allowed_tags": [],
+    let mut vars = json!({
+        "limit": 65, "allowed_tags": [],
         "unbound": true, "origin": null, "include_unversioned": true,
         "valid_at": page.read.snapshot.valid_at, "known_revision": page.read.snapshot.known_revision,
     });
+    vars.as_object_mut()
+        .expect("common bindings")
+        .extend(bindings.as_object().expect("search bindings").clone());
     let plan = db
         .query(&format!("EXPLAIN {sql}"), Some(vars), "org")
         .await
