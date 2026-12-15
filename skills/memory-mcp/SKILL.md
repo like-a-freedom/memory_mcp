@@ -5,7 +5,7 @@ description: Choose an authorized operation on the memory connection.
 
 Start with the actual tool list. The connection fixes the storage binding. Never supply a namespace or probe another tenant.
 
-When current data leaves a prior agreement, preference or exception unclear, check it with `recall` before acting. Verify live state in the relevant application.
+Before choosing an action, check relevant prior decisions, preferences, exceptions and corrections with `recall`. Live state may omit them. Verify current state in the relevant application.
 
 Start searches with a name and a few distinctive words. For short questions, verify the resolved subject before relying on a match.
 

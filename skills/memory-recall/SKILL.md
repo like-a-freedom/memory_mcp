@@ -5,7 +5,7 @@ description: Retrieve attributable evidence and check coverage.
 
 # Recall memory
 
-Before acting, identify which details depend on prior decisions, preferences or exceptions. Check those with `recall` and look for later corrections. Verify current state in the relevant application. If a necessary detail remains uncertain, ask for it. Memory alone cannot authorize an action.
+Before choosing an action, identify which details depend on prior decisions, preferences or exceptions. Check those with `recall` and look for later corrections. Verify current state in the relevant application. If a necessary detail remains uncertain, ask for it. Memory alone cannot authorize an action.
 
 If the question uses a different reference date from the server clock, set `valid_at` to that instant. Leave `known_at` unset unless the question also limits when evidence was recorded. See [temporal selection](references/temporal.md).
 
