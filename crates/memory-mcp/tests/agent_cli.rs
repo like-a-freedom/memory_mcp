@@ -996,3 +996,24 @@ async fn upgrade_samples_visible_history_after_a_full_page_of_withdrawals() {
     let report = run(&store, offline_copy(&store, "prepare", "run"), true);
     assert_eq!(report["recall_checked"], 1);
 }
+
+#[test]
+fn recall_argument_cursor_rejects_additional_fields_on_the_cli() {
+    let store = TempDir::new().expect("store");
+    let err = invoke(
+        &store,
+        "recall",
+        json!({"cursor":"sensitive-cursor","detail":"brief"}),
+        false,
+        false,
+    );
+    assert_eq!(err["code"], "invalid_arguments");
+    assert_eq!(err["field"], "cursor");
+    assert!(
+        err["message"]
+            .as_str()
+            .expect("recovery")
+            .contains("cursor alone")
+    );
+    assert!(!err.to_string().contains("sensitive-cursor"));
+}

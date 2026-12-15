@@ -231,8 +231,11 @@ impl MemoryMcp {
         &self,
         Parameters(raw): Parameters<Value>,
     ) -> Result<CallToolResult, ErrorData> {
+        let request = match RecallParams::parse_input(raw) {
+            Ok(request) => request,
+            Err((field, message)) => return Ok(invalid(field, message)),
+        };
         let result = async {
-            let request = RecallParams::parse(raw)?;
             self.require("recall").await?;
             let page = self
                 .recall

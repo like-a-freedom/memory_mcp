@@ -15,7 +15,7 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 {"query":"Atlas production database"}
 ```
 
-Search one topic per call. Lead with the subject and a few distinctive words. If a descriptive query has no full match, recall may return sources matching the subject and only some of the other words. Verify each requested detail against the returned text.
+Search one topic per call. Lead with the subject and a few words likely to occur together in the source. A date or number in the query can restrict text matches. If a descriptive query has no full match, recall may return sources matching the subject and only some of the other words. Verify each requested detail against the returned text.
 
 If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Numeric descriptors, quoted phrases and negation can prevent partial matching. Reuse the snapshot and window to keep the same view.
 
@@ -25,6 +25,6 @@ Use `ids` instead of `query` to check particular sources or claims. Treat return
 
 Keep queries within 4096 UTF-8 bytes. Address up to 64 IDs per call, each at most 128 bytes.
 
-Send `cursor` alone to continue. With a cursor, a positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint. Restart a read if the cursor is invalidated.
+Send `cursor` alone to continue. It carries the detail level and filters. An `invalid_arguments` error on `cursor` means to remove extra fields. Restart the read if the cursor is invalidated. A positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint.
 
 Choose exactly one selector. For query or ids, `detail` limits each source to 300 Unicode scalars for `brief`, 1,200 for `standard` (default) or 8,000 for `full`. Byte limits can shorten any page. To read a long source in larger pieces, start a new read with its ID, the same snapshot and window, and `detail: "full"`. This restarts the text at zero. Follow every cursor needed for the answer, even with full detail. Use the same credential. A snapshot pins the cutoffs for a new selection. Current visibility rules still apply.

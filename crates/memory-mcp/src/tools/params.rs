@@ -26,7 +26,8 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
-    /// Lead with the subject and a few distinctive words. Check each detail against the evidence.
+    /// Lead with the subject. Use a few words likely to appear together in the source.
+    /// Numbers and dates here can restrict text matches. Use window for date ranges.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
     /// With query only, append related observations after full matches. Eligible fallback is automatic when there are no full matches.
@@ -38,6 +39,7 @@ pub struct RecallParams {
         skip_serializing_if = "Option::is_none"
     )]
     ids: Option<Vec<String>>,
+    /// Send the returned cursor alone. It already carries the detail level and filters.
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     cursor: Option<String>,
     /// Per-source text limit in Unicode scalars: brief 300, standard 1200 (default), full 8000.
@@ -81,13 +83,29 @@ struct RecallWindow {
 }
 impl RecallParams {
     pub fn parse(value: serde_json::Value) -> Result<RecallRequest, crate::MemoryError> {
+        Self::parse_input(value)
+            .map_err(|(_, message)| crate::MemoryError::Validation(message.into()))
+    }
+
+    /// Only static, caller-safe advice crosses the CLI and MCP boundaries.
+    pub(crate) fn parse_input(value: Value) -> Result<RecallRequest, (&'static str, &'static str)> {
         let invalid = || {
-            crate::MemoryError::Validation("Use query or ids with optional filters, or cursor alone. A snapshot replaces both cutoffs.".into())
+            (
+                "input",
+                "Use query or ids with optional filters, or cursor alone. Omit unused fields.",
+            )
         };
         let fields = value.as_object().ok_or_else(invalid)?;
-        if fields.contains_key("include_partial") && !fields.contains_key("query")
-            || fields.contains_key("cursor") && fields.len() != 1
-            || fields.values().any(Value::is_null)
+        if fields.contains_key("cursor") && fields.len() != 1 {
+            return Err((
+                "cursor",
+                "Send the cursor alone. It already carries the detail level and filters.",
+            ));
+        }
+        if fields.contains_key("include_partial") && !fields.contains_key("query") {
+            return Err(("include_partial", "Use include_partial only with query."));
+        }
+        if fields.values().any(Value::is_null)
             || fields
                 .get("window")
                 .and_then(Value::as_object)
@@ -112,7 +130,12 @@ impl RecallParams {
             Some(key) if p.valid_at.is_none() && p.known_at.is_none() => {
                 RecallBoundary::Snapshot(key)
             }
-            Some(_) => return Err(invalid()),
+            Some(_) => {
+                return Err((
+                    "snapshot",
+                    "A snapshot replaces both valid_at and known_at. Omit both cutoffs or start a new selection.",
+                ));
+            }
             None => RecallBoundary::Times {
                 valid_at: p.valid_at,
                 known_at: p.known_at,
@@ -125,7 +148,8 @@ impl RecallParams {
         let window = p
             .window
             .map(|w| EvidenceWindow::resolve(w.axis, w.from.as_deref(), w.before.as_deref(), query))
-            .transpose()?;
+            .transpose()
+            .map_err(|_| ("window", "Supply from or before as a UTC date or RFC 3339 instant. If both are present, from must precede before."))?;
         Ok(RecallRequest::Select {
             selector,
             boundary,

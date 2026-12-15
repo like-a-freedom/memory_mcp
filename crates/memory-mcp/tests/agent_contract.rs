@@ -1170,3 +1170,61 @@ async fn recall_window_uses_observation_dates_even_when_content_has_no_dates() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["content"], "Maple has a new caretaker.");
 }
+
+#[tokio::test]
+async fn recall_argument_cursor_rejects_detail_without_echoing_the_handle() {
+    let mut client = Client::new().await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"cursor":"sensitive-cursor","detail":"full"}),
+        )
+        .await;
+    let err = &reply["structuredContent"];
+    assert_eq!(err["code"], "invalid_arguments");
+    assert_eq!(err["field"], "cursor");
+    assert_eq!(err["retryable"], false);
+    assert!(
+        err["message"]
+            .as_str()
+            .expect("recovery")
+            .contains("cursor alone")
+    );
+    assert!(!reply.to_string().contains("sensitive-cursor"));
+}
+
+#[tokio::test]
+async fn recall_argument_snapshot_identifies_the_incompatible_cutoffs() {
+    let mut client = Client::new().await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"Maple", "snapshot":"private-pin","valid_at":"2020-05-01T00:00:00Z"}),
+        )
+        .await;
+    let err = &reply["structuredContent"];
+    assert_eq!(err["field"], "snapshot");
+    let hint = err["message"].as_str().expect("recovery");
+    assert!(hint.contains("valid_at") && hint.contains("known_at"));
+    assert!(!reply.to_string().contains("private-pin"));
+}
+
+#[tokio::test]
+async fn recall_argument_window_error_does_not_repeat_user_input() {
+    let mut client = Client::new().await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"Maple","window":{"axis":"event","from":"not-a-public-date"}}),
+        )
+        .await;
+    let err = &reply["structuredContent"];
+    assert_eq!(err["field"], "window");
+    assert!(
+        err["message"]
+            .as_str()
+            .expect("recovery")
+            .contains("RFC 3339")
+    );
+    assert!(!reply.to_string().contains("not-a-public-date"));
+}

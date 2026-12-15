@@ -114,7 +114,8 @@ pub async fn run_retract(service: &MemoryService, args: AgentArgs) -> Result<(),
 
 pub async fn run_recall(service: &MemoryService, args: AgentArgs) -> Result<(), MemoryError> {
     let result = async {
-        let request = RecallParams::parse(input(args).await?)?;
+        let request = RecallParams::parse_input(input(args).await?)
+            .map_err(|(field, message)| AgentError::invalid(field, message))?;
         let pages = RecallPages::for_tenant(service.into(), "local-cli");
         let page = pages
             .recall(Local.owner(), &PolicyTagVisibility::new(vec![]), request)
