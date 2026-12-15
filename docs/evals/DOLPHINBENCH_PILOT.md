@@ -68,3 +68,21 @@ With the environment variables from the offline rehearsal, preview selection wit
 "$PY" -I -B "$P/agent_panel.py" --confirm-paid-codex \
   --binary "$MEMORY_MCP_BINARY" --store "morgan=$D/large" --output "$D/agent-panel"
 ```
+
+### First execution on 2026-12-15
+
+Protocol committed at `932ae531` before dispatch. The ordinary MCP binary was built at `064b35e0` (SHA-256 `e590bd2cc19c274bc5b5806156d5c480261bf1b2212340540b9c112b07d537ae`). The history covered 3,400 Morgan sessions, with 3,399 accepted and one explicit rejection. The agent received the narrative date in the user message. The controller did not set a server clock. A search without a cutoff therefore used the host clock.
+
+**No confirmed successes in three scheduled tasks.** Two failed the upstream grader. One remained incomplete. This is a diagnostic with an interrupted controller and a recovery, unsuitable for a benchmark score or an estimate of memory utility.
+
+| Task | Observed behavior | Outcome |
+| --- | --- | --- |
+| 018 | Looked up channels and posted to the simulated application without consulting memory. | Failed both field comparisons. Passed the action count check. |
+| 151 | Repeated the initial query with partial results enabled, omitting the snapshot. Issued another search. The fourth CLI turn proposed different queries in commentary and the final action. | Incomplete. The controller rejected that turn before dispatch. No application action or grade. |
+| 022 | One query and three cursor calls returned four chunks of one source. The last turn required a final answer. | No application action. Both field comparisons failed. |
+
+**Recovery disclosure.** The controller initially rejected a directory read in 018 because it required a boolean acknowledgement on all results. The pinned server returns lookup data without that field. Commit `967664b6` preserved exact ordered log comparison and validated status when present. The original CLI events and both copies of the application log were retained. An offline reconstruction using the discovered catalog and logged results matched all three recorded prompt and response hashes. The upstream grader evaluated those original actions. No action was reissued. The original run directory still records an interruption. The reconstructed grade is reported separately here.
+
+After each interruption a separate local invocation continued only untouched tasks with the original selection, model, prompts, binary, history and limits. These recovery invocations are a deviation from a single uninterrupted run. No case was replaced or repeated. Each completed verdict was checked again with the pinned mechanical grader under an offline judge guard. The rejected decision in 151 remains unscored. Subsequent versions retain exact inputs as private `prompt-N.json` strings before CLI dispatch.
+
+CLI events across all three tasks, including the rejected turn, recorded 12 launches, 235,034 input tokens (96,035 cached) and 1,037 output tokens (174 reasoning). No judge calls. Dollar cost is unknown. The observed partial request demonstrates that the agent can discover the flag. Its effect on task completion remains unknown. Treat these tasks as exposed in subsequent experiments.
