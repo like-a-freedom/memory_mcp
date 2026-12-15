@@ -183,3 +183,39 @@ empty calls and usage. No task replacement, retries or online grading.
 The next tasks by hash are Morgan 146, 051 and 138. All share the same frozen
 history. Retrieval CSV keys identify facts, not agent tasks. Prior exposure
 is excluded at the agent task level only. Nine cells, at most 45 CLI turns.
+
+#### Observed guidance and protocol outcomes
+
+[Per-cell results and usage](dolphinbench-protocol-2026-12-15.csv).
+Protocol commit `9e657030`. All nine attempts used GPT-6-luna through Codex
+CLI 0.177.4, low reasoning effort and the same 3,399 accepted Morgan sessions.
+No live judge or retries. All application effects occurred in the simulator.
+
+| Task | Control | Updated MCP only | Updated CLI instructions only |
+|---|---|---|---|
+| Morgan 146 | 0/2 | 0/2 | 0/2 |
+| Morgan 051 | 2/2 | 0/2 | 0/2 |
+| Morgan 138 | 3/3 | Incomplete | 3/3 |
+
+Fractions count passed assertions. Only full credit passes a task.
+On 146 the updated MCP returned the same source twice on a repeated query.
+Neither page was continued. All other calls to memory on this task were empty.
+On 051 only control consulted memory after listing contacts and sent the
+requested simulated email. Both variants stopped after the contact lookup.
+On 138 the updated server trial followed one cursor. Its fourth turn proposed
+recall in commentary and then returned a final answer. The disputed call never
+ran. Its usage is included and its grade fields are blank. The CSV counts
+cursor calls in recalls and counts zero-item pages in empty.
+
+Offline replay verified all prompt hashes, accepted response hashes, the
+conflicting turn and eight mechanical verdicts against the application logs.
+Initial frames within each task matched after accounting for the changed
+recall descriptions. The control prompt matched the previous panel verbatim.
+The 32 CLI launches used 749,076 input tokens (458,911 cached) and 4,022
+output tokens (1,124 reasoning). Dollar cost unknown.
+
+There is no demonstrated gain from either change. The updated MCP has just
+two complete pairs with control. Three tasks on one history with a single
+sample per condition cannot separate sampling variation from a regression.
+The combined changes were not tested. Retain the cumulative schedule for
+future exclusions.

@@ -1,0 +1,10 @@
+task,condition,status,passed,checks_passed,checks,turns,tools,errors,recalls,empty,partial,pages,offset_hints,unique_ids,input_tokens,cached_input_tokens,output_tokens,reasoning_output_tokens
+morgan-146,control,complete,False,0,2,5,recall recall list_inbox recall,0,3,3,2,0,0,0,127212,67733,672,174
+morgan-146,server,complete,False,0,2,5,recall recall list_inbox recall,0,3,1,0,0,2,1,152327,95710,640,186
+morgan-146,protocol,complete,False,0,2,4,list_inbox recall recall,0,2,2,1,0,0,0,79560,34050,290,0
+morgan-051,server,complete,False,0,2,2,list_contacts,0,0,0,0,0,0,0,33203,18195,180,71
+morgan-051,protocol,complete,False,0,2,2,list_contacts,0,0,0,0,0,0,0,22112,7168,93,20
+morgan-051,control,complete,True,2,2,4,list_contacts recall send_email,0,1,0,0,0,1,4,92501,74000,549,167
+morgan-138,protocol,complete,True,3,3,3,recall send_email,0,1,0,0,0,1,1,34784,14336,302,103
+morgan-138,control,complete,True,3,3,3,recall send_email,0,1,0,1,0,1,1,96599,72892,768,289
+morgan-138,server,incomplete,,,,4,recall recall recall,0,3,0,2,1,2,2,110778,74827,528,114
