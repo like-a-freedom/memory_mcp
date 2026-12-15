@@ -30,8 +30,21 @@ def anchor(persona):
     return when
 
 
-def probe(server, mapping, query, when):
-    args = {"query": query, "valid_at": when}
+def probe(server, mapping, query, when, *, retry_partial=False):
+    hits, snapshot = _collect(server, mapping, {"query": query, "valid_at": when}, when)
+    if not retry_partial or not 0 < len(hits) < 5:
+        return hits
+    if not snapshot:
+        raise ValueError("Missing recall snapshot")
+    args = {"query": query, "snapshot": snapshot, "include_partial": True}
+    expanded, _ = _collect(server, mapping, args, when)
+    if expanded[: len(hits)] != hits:
+        raise ValueError("Partial retry changed the original prefix")
+    return expanded
+
+
+def _collect(server, mapping, args, when):
+    snapshot = None
     seen = set()
     sources = {}
     for _ in range(200):
@@ -39,15 +52,17 @@ def probe(server, mapping, query, when):
         if reply.get("isError"):
             raise ValueError("Recall failed")
         page = reply["structuredContent"]
+        if not seen:
+            snapshot = page.get("snapshot")
         if datetime.fromisoformat(page["valid_at"]) != datetime.fromisoformat(when):
             raise ValueError("Unexpected recall clock")
         for item in page["items"]:
             sources[mapping[item["id"]]] = None
             if len(sources) == 5:
-                return list(sources)
+                return list(sources), snapshot
         cursor = page.get("cursor")
         if not cursor:
-            return list(sources)
+            return list(sources), snapshot
         if cursor in seen:
             raise ValueError("Repeated cursor")
         seen.add(cursor)
@@ -55,7 +70,7 @@ def probe(server, mapping, query, when):
     raise ValueError("Incomplete recall traversal")
 
 
-def replay(binary, store, panel, name):
+def replay(binary, store, panel, name, *, retry_partial=False):
     persona = verify(UPSTREAM)[name]
     when = anchor(persona)
     mapping = json.loads((store / "mapping.json").read_bytes())
@@ -81,7 +96,9 @@ def replay(binary, store, panel, name):
             )
             if not targets or not targets <= set(mapping.values()) or key in results:
                 raise ValueError("Missing target or duplicate case")
-            hits = probe(server, mapping, row["query"], when)
+            hits = probe(
+                server, mapping, row["query"], when, retry_partial=retry_partial
+            )
             results[key] = {
                 "empty": not hits,
                 "rank": next(
@@ -92,6 +109,7 @@ def replay(binary, store, panel, name):
         raise ValueError("No matching cases")
     return {
         "official": False,
+        "retry_partial": retry_partial,
         "release": PIN["commit"],
         "valid_at": when,
         "binary": sha(binary),
@@ -106,6 +124,11 @@ if __name__ == "__main__":
     parser.add_argument("--store", type=Path, required=True)
     parser.add_argument("--panel", type=Path, required=True)
     parser.add_argument("--persona", choices=PIN["personas"], required=True)
+    parser.add_argument(
+        "--retry-partial",
+        action="store_true",
+        help="Retry 1–4 distinct results once on the same snapshot with include_partial",
+    )
     args = parser.parse_args()
     os.environ.clear()
     os.environ.update(
@@ -117,7 +140,11 @@ if __name__ == "__main__":
     print(
         json.dumps(
             replay(
-                args.binary.resolve(), args.store.resolve(), args.panel, args.persona
+                args.binary.resolve(),
+                args.store.resolve(),
+                args.panel,
+                args.persona,
+                retry_partial=args.retry_partial,
             )
         )
     )
