@@ -4,11 +4,17 @@
 [![Edition](https://img.shields.io/badge/edition-2024-blue.svg)](https://doc.rust-lang.org/edition-guide/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Stable v3.0.0 changes the default MCP contract.** Refresh tool discovery and
-[installed skills](skills/README.md). Back up existing stores and follow the
-[offline upgrade](#offline-agent-memory-upgrade) before switching. The owner
-accepted release before [comparative qualification](docs/superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md).
-Quality parity and production cutover remain unverified.
+**Upgrading to v3.2.0** requires a maintenance window for existing stores.
+Migration 075 rebuilds four full-text indexes per memory database. Follow the
+[upgrade and rollback guide](docs/operations/CYRILLIC_FTS_UPGRADE.md)
+before starting the new binary. Refresh tool discovery and
+[installed skills](skills/README.md) to use the new
+[recall options](skills/memory-recall/SKILL.md).
+
+For v2 deployments, follow the [offline upgrade](#offline-agent-memory-upgrade)
+before switching to the [v3 contract](docs/adr/0087-minimal-agent-memory-interface.md).
+The [release decision](docs/adr/0090-v3-release-boundary.md) leaves comparative
+quality and deployment qualification open.
 
 `memory_mcp` is a Rust-based Model Context Protocol (MCP) server that gives AI agents a structured long-term memory layer backed by SurrealDB.
 

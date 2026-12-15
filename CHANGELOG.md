@@ -4,12 +4,37 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-- Breaking change to `recall` in every detail mode. Remove client reads of
-  `items[].processing` and `complete.mentions`. Retire `processing_pending`,
-  `processing_failed` and `unversioned_processing`. Check per-item storage
-  receipts and evidence limitations separately. MCP task completion still matters.
-- Stop scheduling name-offset extraction for new observations. Preserve
-  existing records for rollback. See [ADR-0091](docs/adr/0091-observation-mentions.md).
+## [3.2.0] - 2026-12-15
+
+### Added
+
+- Discover earlier decisions with optional `recall.hints`. Combine them with
+  `query` to keep required terms, codes and values binding. Check partial
+  matches against their sources before acting.
+- Use `detail: "overview"` to scan excerpts near the search terms. Open
+  selected IDs with the same snapshot and window for the complete text.
+- Request related evidence with `include_partial` on a query. Responses
+  distinguish a partial match from a full one and flag selection limits.
+
+### Changed
+
+- **Plan a maintenance window before upgrading.** Migration 075 rebuilds
+  four full-text indexes in each memory database. Stop readers and writers,
+  back up the stores and rehearse a restore. Follow the
+  [upgrade and rollback guide](docs/operations/CYRILLIC_FTS_UPGRADE.md).
+  Existing embeddings can be reused.
+- Refresh MCP discovery and [installed guides](skills/README.md).
+  Temporary admission refusals now carry the retryable `rate_limited` code.
+- Batch source and revision lookups for wide searches, ID reads and
+  continuations. Recheck access and withdrawn dependencies before ranking.
+
+### Fixed
+
+- Match inflected Russian words in existing and new sources. Preserve
+  names during full-text analysis and keep literal numbers, attached
+  units and codes distinct across aliases and previews.
+- Recover relevant passages in long sources, keep direct evidence ahead
+  of summaries and preserve time boundaries across pages.
 
 ## [3.1.0] - 2026-12-14
 
@@ -135,6 +160,8 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - Preserved bi-temporal validity in lexical fallback and sequence continuity during outbox repair and schema upgrades.
 
+[3.2.0]: https://github.com/like-a-freedom/memory_mcp/compare/v3.1.0...v3.2.0
+[3.1.0]: https://github.com/like-a-freedom/memory_mcp/compare/v3.0.0...v3.1.0
 [1.41.0]: https://github.com/like-a-freedom/memory_mcp/compare/v1.40.0...v1.41.0
 [1.40.0]: https://github.com/like-a-freedom/memory_mcp/compare/v1.39.0...v1.40.0
 [1.39.0]: https://github.com/like-a-freedom/memory_mcp/compare/v1.38.0...v1.39.0
