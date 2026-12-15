@@ -230,3 +230,50 @@ Apply the same procedure to the [36 wrong-literal controls](RECALL_SEARCH_TRANSF
 The original number or code is mandatory in these cases. Report how
 often a nonempty result would be misleading if used for the original
 request. Neither probe changes a product default or reaches an agent.
+
+### Results of separate queries
+
+The [task rows](recall-query-followups-2026-12-15.csv) include both query
+sets on the same server. Original first pages reproduced the candidate
+replay counts from the [closed trial](DOLPHINBENCH_RECALL_TRIAL.md#identical-queries).
+The baseline had 15 empty calls out of 53, the candidate 22 out of 61.
+An extra query must remove at least one word. The same change can occur
+in both experiments. Do not combine their gains.
+
+| Origin of queries | Follow-up after a miss | Extra calls | Nonempty | Containing a linked source | Facts in first five | Facts on page | Tasks with all facts on page |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Baseline | None | 0 | — | — | 19/61 | 34/61 | 13/29 |
+| Baseline | Omit numbers | 11 | 9 | 4 | 21/61 | 38/61 | 14/29 |
+| Baseline | Omit all digit-bearing words | 12 | 12 | 6 | 23/61 | 40/61 | 15/29 |
+| Candidate | None | 0 | — | — | 22/61 | 34/61 | 13/29 |
+| Candidate | Omit numbers | 15 | 13 | 7 | 27/61 | 39/61 | 15/29 |
+| Candidate | Omit all digit-bearing words | 16 | 16 | 8 | 27/61 | 39/61 | 15/29 |
+
+The three call columns describe extra calls alone. The three coverage
+columns include every original query. Each covered fact had at least one
+complete linked source on a primary page. Both variants reached the same
+set of facts for the candidate.
+
+For the eleven matched candidate failures, omitting numbers produced
+ten nonempty pages. Six contained no linked source. First-five coverage
+rose from 1 to 4 of 22 facts and page coverage from 3 to 6. Only one
+task gained complete coverage. Even with the additional searches,
+16 of 22 facts remained out of view. There is no evidence here of a
+change in decisions or task grades.
+
+All 36 wrong-literal controls originally returned nothing. Omitting
+standalone numbers changed 30 queries. All 30 returned the source with
+the wrong value, ten with a partial-match warning. Omitting digit-bearing
+words changed all 36. All returned the wrong source, twelve with a warning.
+The flag describes the submitted query. It cannot warn about an
+instruction removed by the caller. Keep the requested value when checking
+that value. When a new proposal needs to be compared with an earlier rule,
+search for that rule separately and verify the comparison before acting.
+
+The `original`, `number` and `digit` columns count unique facts per task
+in the first five, on primary pages and in complete text. `extra` counts
+follow-ups, `removed` counts omitted word occurrences, `returned` counts
+nonempty follow-ups and `linked` counts those with a listed source.
+An independent pass checked 58 rows and all 24 fields against 168
+original and follow-up responses. The 102 control responses were counted
+separately. No task text or source content is in the export.
