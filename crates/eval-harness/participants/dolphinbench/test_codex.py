@@ -3,8 +3,9 @@
 import json
 import unittest
 
-from codex_backend import MODEL, decode
 from harness.submission import token_counts
+
+from codex_backend import MODEL, decode
 
 
 def events(**usage):
@@ -196,3 +197,28 @@ def discovery(resources):
         },
     ]
     return sequence
+
+
+class InterruptedTurn(unittest.TestCase):
+    def test_exact_input_survives_cli_failure(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from harness.runner import digest
+
+        from agent_panel import PanelCodex
+
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            agent = PanelCodex(None, None, folder)
+            with (
+                patch("codex_backend.invoke", side_effect=TimeoutError) as invoke,
+                self.assertRaises(TimeoutError),
+            ):
+                agent.respond([{"role": "user", "content": "Check my calendar."}], [])
+            prompt = json.loads((folder / "prompt-1.json").read_bytes()).encode()
+            self.assertEqual(prompt, invoke.call_args.args[2])
+            (entry,) = json.loads((folder / "cli.json").read_bytes())
+            self.assertEqual(entry["prompt_sha256"], digest(prompt.decode()))
+            self.assertNotIn("response_sha256", entry)

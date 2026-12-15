@@ -242,6 +242,7 @@ class Codex:
         self.turns.append(entry)
         path = self.folder / "cli.json"
         save(path, self.turns)
+        save(self.folder / f"prompt-{index}.json", prompt.decode())
         events = invoke(self.binary, self.auth, prompt, allowed)
         save(self.folder / f"turn-{index}.json", events)
         message = decode(events, allowed, index)

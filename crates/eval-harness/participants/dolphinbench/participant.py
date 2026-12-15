@@ -5,6 +5,11 @@ import json
 from contextlib import nullcontext
 from pathlib import Path
 
+from examples.mcp_connection import connect_apps
+from harness.adapter import InteractionRecord
+from harness.runner import digest, save
+from harness.submission import load_json
+
 from checkpoint import (
     ENV,
     PROTOCOL,
@@ -12,13 +17,9 @@ from checkpoint import (
     Server,
     accepted,
     clone,
-    verify_sources,
     inventory,
+    verify_sources,
 )
-from examples.mcp_connection import connect_apps
-from harness.adapter import InteractionRecord
-from harness.runner import digest, save
-from harness.submission import load_json
 from release import HERE, PIN, sha
 
 

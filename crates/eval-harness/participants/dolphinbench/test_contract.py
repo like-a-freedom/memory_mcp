@@ -18,6 +18,7 @@ class Contract(unittest.TestCase):
 
     def test_rejection_then_recovery(self):
         from unittest.mock import Mock
+
         from checkpoint import Server
 
         peer = Mock()
