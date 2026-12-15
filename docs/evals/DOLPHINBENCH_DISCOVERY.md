@@ -68,3 +68,33 @@ runs with a common judge and matched resource limits. A twofold change
 in a retrieval measure cannot establish a twofold change in completed
 actions. The previous candidate completed 18 of 30 assignments. On that
 sample even perfect completion would be 1.67 times the observed rate.
+
+## Independent agent comparison
+
+The new authorization covers 600 GPT-6 Luna responses in total. Apply the
+[local server comparison protocol](DOLPHINBENCH_LOCAL.md) with
+`--contrast server --per-persona 10 --turn-limit 8 --max-responses 600`.
+Use the **first** ten remaining keys per history after the 115 exclusions
+above. Verify that none of the 30 pairs overlaps the 60 fresh retrieval
+tasks. Use the same frozen reference and candidate for both comparisons.
+The actor chooses how to search. There are no extra instructions, forced
+calls or private inputs to either server. Keep identical application state,
+tools, checks, dates, native participant and isolated Codex CLI
+0.179.0-alpha.3 (SHA-256
+`c8eba1e4adf1d85cbce1284669bc4b21f06391d6a0ae9d041c6e3d8c0391d310`).
+Alternate the starting arm within each history. Give each attempt an
+independent workspace, read-only history copy and conversation.
+
+Charge up to 480 responses for the 60 actor attempts, reserving the full
+allowance on interruption. Only the remaining balance can go to the
+tool-free Luna judge. Reuse an identical judge request by digest. No Azure
+or external submission. Keep all assigned tasks, including ungraded ones.
+Do not replace, retry or extend attempts.
+
+The primary agent outcome is confirmed all-check passes out of 30 per
+arm. Report missing grades separately, the three history totals, paired
+gains and losses, and a two-sided exact binomial test on discordant graded
+pairs. Compare source exposure before checked actions, retrieval costs and
+use of the new option as secondary diagnostics. A preview is not a full
+read. Never attribute a task outcome to one retrieval choice from these
+observational diagnostics alone.
