@@ -49,3 +49,67 @@ does not compute a TyDi QA score.
 
 The original validation file, source text and prompts remain outside this
 repository. No output of this study can change an earlier trial grade.
+
+## Results
+
+The [paired table](recall-tydi-transfer-2026-12-15.csv) contains all 1,252
+questions. Both stores returned all 1,207 distinct passages by ID with
+matching timestamps and text. The two date groups held 613 and 594
+passages. All 5,008 first-page requests completed. No excluded passage,
+including any preview, escaped the observation window.
+
+| Russian, 812 questions | Through 074 | With 075 | Gained | Lost |
+|---|---:|---:|---:|---:|
+| First | 81 | 158 | 78 | 1 |
+| **First five** | **83** | **162** | **80** | **1** |
+| Primary page | 83 | 162 | 80 | 1 |
+| Including previews | 83 | 162 | 80 | 1 |
+| Full listed passage | 76 | 149 | 74 | 1 |
+| Empty | 703 | 600 | 1 | 104 |
+| Nonempty primary page without the target | 26 | 50 | 28 | 4 |
+| Any result with the target excluded | 17 | 59 | 42 | 0 |
+
+First-five coverage increased from 10.2% to 20.0%, or 1.95 times the
+original rate. Both builds found the target in 82 cases and both missed
+it in 649. Of nonempty primary pages, 83/109 (76.1%) and 162/212 (76.4%)
+respectively contained the target. On exclusion controls, 16 of 17 and
+53 of 59 nonempty responses contained only partial matches. The rate of
+returning an alternative rose from 2.1% to 7.3%. Evaluate this cost when
+using partial leads. None of these figures measures correctness of an
+answer generated from a page.
+
+| English, 440 questions | Through 074 | With 075 |
+|---|---:|---:|
+| First | 165 | 165 |
+| First five and primary page | 175 | 175 |
+| Including previews | 177 | 177 |
+| Full listed passage | 163 | 163 |
+| Empty | 238 | 238 |
+| Nonempty primary page without the target | 27 | 27 |
+| Any result with the target excluded | 46 | 46 |
+
+All English questions retained their recorded ranks and control counts.
+Empty responses grew with the change in guidance. Neither language uses
+a second attempt, a generated summary or a model decision.
+
+### Reading the table
+
+`number` is one-based in the merged question order. `pre` and `post`
+identify builds. `n` counts primary items, blank `rank` indicates an absent
+target, and `full`, `preview` and `partial` describe the listed passage.
+`only` marks a selection containing only partial matches. `cursor` records
+presence. `size` counts compact UTF-8 bytes of the structured response.
+`control` records any returned item or preview on the restricted query.
+`control_items` counts primary items, and `control_partial` indicates a
+selection of only partial matches on that query. The two error flags count
+failed calls. A separate recount checked every exported field against
+the local measurements and reproduced the paired totals.
+
+### Post-run diagnosis
+
+The sole lost hit was a strict first result. In one noun pair the old
+transliteration and English stemmer happened to produce equal tokens. The
+new analyzer preserved the noun in an oblique form but shortened its
+dictionary form. The query alternative in this build works in the other
+direction. Preserve these results as recorded. Investigate morphology on
+independent text and use fresh data for any later comparison.

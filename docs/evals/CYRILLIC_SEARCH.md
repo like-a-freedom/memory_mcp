@@ -144,5 +144,10 @@ controls measure stability outside the Russian vocabulary test.
 | Pre-upgrade | `c2bb85b98985f25aa71885af2d58eb2af763e0b6975edb558f1c8b85695deae9` |
 | With 075 | `eb4d9fd4f20dc3adb166256ed9898938591a1830e9e135448541c1d5393683a2` |
 
+On [independent questions](RECALL_TYDI_TRANSFER.md#results) the listed
+passage reached the first five on 83 → 162 of 812 Russian questions.
+Alternatives when the target was excluded rose from 17 to 59. English
+first-five presence stayed at 175 of 440.
+
 The [paired agent trial](DOLPHINBENCH_RECALL_TRIAL.md) used the earlier
 frozen build. No new task grade is attributable to this migration.
