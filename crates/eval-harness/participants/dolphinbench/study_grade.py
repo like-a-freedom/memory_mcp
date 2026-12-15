@@ -17,7 +17,7 @@ from local_judge import LocalJudge, local_backend
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import PIN, sha, verify
-from study import cells, code_identity, isolated_env, schedule, select_tasks
+from study import cells, charge, code_identity, isolated_env, schedule, select_tasks
 
 
 def read(path):
@@ -108,20 +108,6 @@ def close_partial(out, plan, attempts):
         ):
             raise ValueError("Study already closed")
         save(path, {**attempts, **{k: {"status": "unstarted"} for k in pending}})
-
-
-def charge(attempt, limit=LIMIT):
-    if attempt == {"status": "unstarted"}:
-        return 0
-    if attempt["status"] == "incomplete":
-        return limit
-    if (
-        attempt["status"] != "executed"
-        or type(attempt.get("turns")) is not int
-        or not 1 <= attempt["turns"] <= limit
-    ):
-        raise ValueError("Invalid or pending attempt")
-    return attempt["turns"]
 
 
 def evaluate_trace(spec, calls):
@@ -285,7 +271,7 @@ def execution(path, plan, name, key, condition, attempt, spec):
     }
 
 
-def grade(out, plan, attempts, releases, judge):
+def grade(out, plan, attempts, releases, judge, *, progress=None):
     from harness.runner import digest, save
 
     check_plan(plan, releases)
@@ -325,6 +311,17 @@ def grade(out, plan, attempts, releases, judge):
             raise ValueError("Different tool catalogs for paired observations")
         results[label] = details
 
+    def show_progress(done):
+        if progress is not None:
+            print(
+                f"Grading {done}/{len(app_logs)} executed | {len(app_logs) - done} pending | "
+                f"{len(labels) - len(app_logs)} ungraded | {len(set(judge.requests))} distinct judge requests",
+                file=progress,
+                flush=True,
+            )
+
+    done = 0
+    show_progress(done)
     for label, name, key, _ in cells(plan):
         if label not in app_logs:
             continue
@@ -333,6 +330,8 @@ def grade(out, plan, attempts, releases, judge):
         results[label].update(
             status="complete", **verdict, judge_requests=judge.requests[start:]
         )
+        done += 1
+        show_progress(done)
     recorded = set(judge.requests)
     if {p.name for p in judge.root.iterdir()} != recorded or len(
         recorded
@@ -436,7 +435,7 @@ def main():
                 check_plan(plan, releases)
                 asyncio.run(preflight(cli, auth))
                 bind_judge(out, cli)
-            report = grade(out, plan, attempts, releases, judge)
+            report = grade(out, plan, attempts, releases, judge, progress=sys.stderr)
     print(
         json.dumps(
             {k: v for k, v in report.items() if k not in ("cases", "judge_receipts")}

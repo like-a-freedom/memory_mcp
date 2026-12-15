@@ -1,7 +1,9 @@
 """Balanced preselection, bounded resume and actor/judge separation."""
 
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
@@ -85,6 +87,36 @@ class Schedule(unittest.TestCase):
             execute(out, plan, None, None, None, None, None, resume=True)
             run.assert_called_once()
             self.assertTrue(run.call_args.kwargs["empty"])
+
+    def test_progress_includes_prior_reservations_without_counting_them_as_executed(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmp, patch("study.run") as run:
+            out = Path(tmp)
+            plan = {
+                "limit": 8,
+                "max_responses": 20,
+                "schedule": schedule([("a", "001")], "memory"),
+            }
+            save(out / "schedule.json", plan)
+            save(
+                out / "attempts.json",
+                {
+                    "a-001/history": {"status": "incomplete", "reason": "tool_limit"},
+                    "a-001/empty": {"status": "pending"},
+                },
+            )
+            run.return_value = {"cases": {"a-001": {"status": "executed", "turns": 2}}}
+            log = io.StringIO()
+            with redirect_stderr(log):
+                execute(out, plan, None, None, None, None, None, resume=True)
+            self.assertEqual(
+                log.getvalue().splitlines(),
+                [
+                    "Agent 1/2 attempted | 0 executed | 1 incomplete | 1 pending | responses + reserves 8/20",
+                    "Agent 2/2 attempted | 1 executed | 1 incomplete | 0 pending | responses + reserves 10/20",
+                ],
+            )
 
     def test_longer_interactions_reserve_their_full_budget_up_front(self):
         with tempfile.TemporaryDirectory() as tmp, patch("study.run") as run:

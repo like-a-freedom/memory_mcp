@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -173,6 +174,34 @@ def prepare(
     }
 
 
+def charge(attempt, limit=LIMIT):
+    if attempt == {"status": "unstarted"}:
+        return 0
+    if attempt["status"] == "incomplete":
+        return limit
+    if (
+        attempt["status"] != "executed"
+        or type(attempt.get("turns")) is not int
+        or not 1 <= attempt["turns"] <= limit
+    ):
+        raise ValueError("Invalid or pending attempt")
+    return attempt["turns"]
+
+
+def show_progress(attempts, limit, cap):
+    counts = Counter(a["status"] for a in attempts.values())
+    accounted = sum(
+        charge(a, limit) for a in attempts.values() if a["status"] != "pending"
+    )
+    print(
+        f"Agent {len(attempts) - counts['pending']}/{len(attempts)} attempted | "
+        f"{counts['executed']} executed | {counts['incomplete']} incomplete | "
+        f"{counts['pending']} pending | responses + reserves {accounted}/{cap}",
+        file=sys.stderr,
+        flush=True,
+    )
+
+
 def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
     from harness.runner import run_lock, save
     from harness.submission import load_json
@@ -204,6 +233,7 @@ def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
             save(out / "schedule.json", plan)
             attempts = {label: {"status": "pending"} for label in labels}
             save(path, attempts)
+        show_progress(attempts, limit, plan["max_responses"])
         for label, name, key, condition in cells(plan):
             if attempts[label]["status"] != "pending":
                 continue
@@ -239,6 +269,7 @@ def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
                 attempts[label].get("turns", attempts[label].get("reason")),
                 flush=True,
             )
+            show_progress(attempts, limit, plan["max_responses"])
 
 
 def isolated_env():

@@ -1,8 +1,10 @@
 """Reconcile evidence before running any grading code."""
 
+import io
 import unittest
 
-from study_grade import charge, local_grade, reconcile_transcript
+from study import charge
+from study_grade import local_grade, reconcile_transcript
 
 
 class Evidence(unittest.TestCase):
@@ -122,6 +124,42 @@ class EarlyClosure(unittest.TestCase):
         (self.out / self.second).mkdir(parents=True)
         with self.assertRaisesRegex(ValueError, "pending"):
             close_partial(self.out, self.plan, self.attempts)
+
+    def test_grading_progress_separates_incomplete_from_eligible_attempts(self):
+        from unittest.mock import patch
+
+        from local_judge import LocalJudge
+        from study_grade import grade
+        from test_grading import CONFIG, REQUEST
+
+        spec = {
+            "id": 1,
+            "test": REQUEST,
+            "grade": {"type": "tool_trace", "config": CONFIG},
+        }
+        judge = LocalJudge(self.out / "judge", 3, None, None, paid=False)
+        judge.root.mkdir()
+        self.attempts[self.second] = {"status": "executed", "turns": 2}
+        log = io.StringIO()
+        with (
+            patch("study_grade.check_plan"),
+            patch("study_grade.execution", return_value=([], {"catalog": []})),
+        ):
+            grade(
+                self.out,
+                {**self.plan, "limit": 5},
+                self.attempts,
+                {"a": {"tests": [spec]}},
+                judge,
+                progress=log,
+            )
+        self.assertEqual(
+            log.getvalue().splitlines(),
+            [
+                "Grading 0/1 executed | 1 pending | 1 ungraded | 0 distinct judge requests",
+                "Grading 1/1 executed | 0 pending | 1 ungraded | 0 distinct judge requests",
+            ],
+        )
 
     def test_unsettled_budget_cannot_be_disguised_as_unstarted(self):
         with self.assertRaises(ValueError):
