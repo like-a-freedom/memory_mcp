@@ -8,7 +8,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness.runner import save
-
 from study import cells, execute, schedule, select_tasks
 from test_agent_panel import task
 
@@ -149,7 +148,6 @@ class Schedule(unittest.TestCase):
 
     def test_native_agent_exports_only_settings_supported_by_the_pinned_runner(self):
         from harness.submission import check_settings
-
         from study import agents
 
         backend = agents(8)["history"](None, None, None)

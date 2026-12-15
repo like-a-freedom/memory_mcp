@@ -1,6 +1,7 @@
 """Offline fusion must not change who is eligible to appear in the pool."""
 
 import unittest
+
 from passage_ranking import compare_ranks
 
 

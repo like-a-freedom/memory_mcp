@@ -29,7 +29,6 @@ def read(path):
 def reconcile_transcript(tools, trace, receipts, log, *, empty):
     from harness.runner import digest
     from harness.submission import load_json
-
     from participant import reconcile
 
     schemas = {t["name"]: t["inputSchema"] for t in tools}

@@ -89,7 +89,6 @@ class EarlyClosure(unittest.TestCase):
         from pathlib import Path
 
         from harness.runner import save
-
         from study import cells, schedule
 
         folder = tempfile.TemporaryDirectory()
@@ -186,7 +185,6 @@ class EarlyClosure(unittest.TestCase):
 class ComparedServers(unittest.TestCase):
     def setUp(self):
         from harness.runner import digest
-
         from release import PIN
         from study import MODEL, agents, schedule, select_tasks
         from test_agent_panel import task
@@ -234,7 +232,6 @@ class ComparedServers(unittest.TestCase):
 
     def test_only_the_registered_recall_schema_can_differ(self):
         from harness.runner import digest
-
         from study_grade import comparison_catalog
 
         book = {

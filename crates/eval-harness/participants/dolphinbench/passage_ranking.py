@@ -11,12 +11,15 @@ def compare_ranks(items, scores):
         raise ValueError("Duplicate candidate")
     result = []
     for partial in (False, True):
-        pool = [i for i, item in enumerate(items) if item.get("partial_match", False) == partial]
+        pool = [
+            i
+            for i, item in enumerate(items)
+            if item.get("partial_match", False) == partial
+        ]
         semantic = sorted(pool, key=lambda i: -scores[i])
         dense = {i: rank for rank, i in enumerate(semantic, 1)}
         fused = {
-            i: 1 / (60 + rank) + 1 / (60 + dense[i])
-            for rank, i in enumerate(pool, 1)
+            i: 1 / (60 + rank) + 1 / (60 + dense[i]) for rank, i in enumerate(pool, 1)
         }
         result.extend(items[i]["id"] for i in sorted(pool, key=lambda i: -fused[i]))
     return result
