@@ -170,6 +170,7 @@ fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, Memor
 /// and search. Current policy and withdrawal checks still apply on every call.
 pub struct ObservationSnapshot<'a> {
     include_unversioned: bool,
+    include_partial: bool,
     store: &'a EpisodeStoreClient,
     snapshot: crate::models::ContextSnapshot,
     window: Option<EvidenceWindow>,
@@ -248,6 +249,11 @@ impl ObservationSnapshot<'_> {
         Ok(self)
     }
 
+    pub(in crate::memory) fn including_partial_matches(mut self, enabled: bool) -> Self {
+        self.include_partial = enabled;
+        self
+    }
+
     pub(in crate::memory) fn using_window(mut self, window: Option<EvidenceWindow>) -> Self {
         self.window = window;
         self
@@ -279,6 +285,7 @@ impl EpisodeStoreClient {
         ObservationSnapshot {
             store: self,
             include_unversioned: false,
+            include_partial: false,
             window: None,
             snapshot,
         }
@@ -594,11 +601,21 @@ impl EpisodeStoreClient {
             ties,
         );
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
-        // Never mix weaker hits into a nonempty exact result.
-        if rows.as_array().is_some_and(Vec::is_empty)
+        let invalid_rows = || MemoryError::Storage("source search returned invalid rows".into());
+        let rows = rows.as_array_mut().ok_or_else(invalid_rows)?;
+        // An explicit refinement may fill the remaining page after strict
+        // matches. Exclude those IDs before LIMIT, under the same policy.
+        if rows.len() < limit
             && let Some(description) = description
+            && (rows.is_empty() || snapshot.is_some_and(|view| view.include_partial))
         {
-            let predicate = description.predicate(&mut vars, predicate);
+            let mut predicate = description.predicate(&mut vars, predicate);
+            if !rows.is_empty() {
+                vars["excluded"] =
+                    Value::Array(rows.iter().map(|row| row["episode_id"].clone()).collect());
+                vars["limit"] = json!(limit - rows.len());
+                predicate.push_str(" AND episode_id NOT IN $excluded");
+            }
             vars["terms"] = json!(description.terms.join(" "));
             vars["topic"] = json!(description.topic);
             vars["alias"] = json!(description.alias);
@@ -622,11 +639,9 @@ impl EpisodeStoreClient {
                 &candidates,
                 "focused DESC, size ASC,",
             );
-            rows = self.db.query(&partial, Some(vars)).await?;
+            let mut more = self.db.query(&partial, Some(vars)).await?;
+            rows.append(more.as_array_mut().ok_or_else(invalid_rows)?);
         }
-        let rows = rows
-            .as_array()
-            .ok_or_else(|| MemoryError::Storage("source search returned invalid rows".into()))?;
         let mut results = Vec::with_capacity(rows.len());
         for row in rows {
             let key = row["record_key"]

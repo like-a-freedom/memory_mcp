@@ -96,6 +96,7 @@ pub enum RecallRequest {
 
 pub enum RecallSelector {
     Query(String),
+    ExpandedQuery(String),
     Ids(Vec<String>),
 }
 pub enum RecallBoundary {

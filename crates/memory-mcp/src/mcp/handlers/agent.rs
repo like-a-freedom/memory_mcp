@@ -226,7 +226,7 @@ impl MemoryMcp {
         Ok(execute_remember(self.service.as_ref(), self, &batch).await)
     }
 
-    #[tool(description="Read evidence using query, ids, or cursor alone. Reuse snapshot to pin a refined selection.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]
+    #[tool(description="Read evidence using query, ids, or cursor alone. Reuse snapshot to pin a refined selection. For missing details, retry the query with include_partial=true to append related matches.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]
     async fn recall(
         &self,
         Parameters(raw): Parameters<Value>,

@@ -907,3 +907,87 @@ async fn served_examples_complete_memory_lifecycle() {
         "{result}"
     );
 }
+
+#[tokio::test]
+async fn expanded_recall_keeps_exact_hits_first_and_adds_distinct_related_sources() {
+    let mut client = Client::new().await;
+    let query = "Atlas backup restore policy";
+    let related = "Atlas backup restore";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":query}, {"content":related}, {"content":"Zephyr backup restore policy"}
+            ]}),
+        )
+        .await;
+    let first = client.call("recall", json!({"query":query})).await;
+    let body = &first["structuredContent"];
+    assert_eq!(body["items"].as_array().expect("strict").len(), 1);
+    let response = client
+        .call(
+            "recall",
+            json!({"query":query, "snapshot":body["snapshot"], "include_partial":true}),
+        )
+        .await;
+    let hits = response["structuredContent"]["items"]
+        .as_array()
+        .expect("expanded");
+    assert_eq!(
+        hits.iter().map(|x| &x["content"]).collect::<Vec<_>>(),
+        [&json!(query), &json!(related)]
+    );
+}
+
+#[tokio::test]
+async fn expanded_recall_rejects_addressed_selection() {
+    let mut client = Client::new().await;
+    let response = client
+        .call(
+            "recall",
+            json!({"ids":["src_absent"],"include_partial":true}),
+        )
+        .await;
+    assert_eq!(response["structuredContent"]["code"], "invalid_arguments");
+}
+
+#[tokio::test]
+async fn expanded_recall_does_not_admit_later_partial_evidence_on_a_snapshot() {
+    let mut client = Client::new().await;
+    let query = "Atlas backup restore policy";
+    client
+        .call("remember", json!({"items":[{"content":query}]}))
+        .await;
+    let first = client.call("recall", json!({"query":query})).await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Atlas backup restore"}]}),
+        )
+        .await;
+    let response = client.call("recall", json!({"query":query,"snapshot":first["structuredContent"]["snapshot"],"include_partial":true})).await;
+    assert_eq!(
+        response["structuredContent"]["items"],
+        first["structuredContent"]["items"]
+    );
+}
+
+#[tokio::test]
+async fn expanded_recall_preserves_numeric_constraints() {
+    let mut client = Client::new().await;
+    let query = "Atlas backup restore policy 2026";
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":query},{"content":"Atlas backup restore policy 2025"}]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"query":query,"include_partial":true}))
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], query);
+}

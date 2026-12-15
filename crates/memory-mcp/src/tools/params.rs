@@ -22,12 +22,15 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
 #[serde(deny_unknown_fields)]
 #[schemars(extend(
     "oneOf"=[{"required":["query"]},{"required":["ids"]},{"required":["cursor"]}],
-    "dependentSchemas"={"cursor":{"maxProperties":1}},
+    "dependentSchemas"={"cursor":{"maxProperties":1},"include_partial":{"required":["query"]}},
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
+    /// With query only, append related observations after full matches.
+    #[schemars(default, with = "bool", skip_serializing_if = "Option::is_none")]
+    include_partial: Option<bool>,
     #[schemars(
         default,
         schema_with = "addressed_ids",
@@ -72,7 +75,8 @@ impl RecallParams {
             crate::MemoryError::Validation("Use query or ids with optional filters, or cursor alone. A snapshot replaces both cutoffs.".into())
         };
         let fields = value.as_object().ok_or_else(invalid)?;
-        if fields.contains_key("cursor") && fields.len() != 1
+        if fields.contains_key("include_partial") && !fields.contains_key("query")
+            || fields.contains_key("cursor") && fields.len() != 1
             || fields.values().any(Value::is_null)
             || fields
                 .get("window")
@@ -84,7 +88,13 @@ impl RecallParams {
         let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
         let selector = match (p.query, p.ids, p.cursor) {
             (None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
-            (Some(q), None, None) if !q.trim().is_empty() => RecallSelector::Query(q),
+            (Some(q), None, None) if !q.trim().is_empty() => {
+                if p.include_partial.unwrap_or_default() {
+                    RecallSelector::ExpandedQuery(q)
+                } else {
+                    RecallSelector::Query(q)
+                }
+            }
             (None, Some(ids), None) if !ids.is_empty() => RecallSelector::Ids(ids),
             _ => return Err(invalid()),
         };
@@ -99,7 +109,7 @@ impl RecallParams {
             },
         };
         let query = match &selector {
-            RecallSelector::Query(q) => q.as_str(),
+            RecallSelector::Query(q) | RecallSelector::ExpandedQuery(q) => q.as_str(),
             RecallSelector::Ids(_) => "",
         };
         let window = p
