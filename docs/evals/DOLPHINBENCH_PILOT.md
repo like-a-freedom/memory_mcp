@@ -2,6 +2,8 @@
 
 The selected agent is `gpt-6-luna` through Codex CLI with low reasoning effort. Only the explicit Codex diagnostic spends model usage. Neither path produces an official score or a cost forecast.
 
+For an offline comparison of search versions on full histories, see the [long-history retrieval check](DOLPHINBENCH_RETRIEVAL.md).
+
 ## Offline rehearsal
 
 Use the trusted checkout, virtual environment and ordinary server from the [local setup](DOLPHINBENCH_P0.md). From the repository root, choose a new private output directory on local storage.
