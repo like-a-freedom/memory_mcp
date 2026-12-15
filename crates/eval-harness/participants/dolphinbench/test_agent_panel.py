@@ -1,6 +1,7 @@
 import unittest
 
-from agent_panel import outcome, select, validate_history
+from agent_panel import outcome, select
+from raw_history import validate_history
 
 
 def task(key, *types):

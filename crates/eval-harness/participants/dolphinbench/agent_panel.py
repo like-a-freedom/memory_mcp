@@ -13,9 +13,9 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from checkpoint import accepted, clone, inventory
 from codex_backend import DECISION_PROTOCOL, LIMIT, MAX_BYTES, MODEL, Codex
 from pilot import UPSTREAM
+from raw_history import inspect_history, open_read_only
 from release import PIN, sha, verify
 
 SIZE = 3
@@ -88,23 +88,6 @@ def diagnostic_grade(spec, calls):
     return checks
 
 
-def validate_history(sessions, mapping, batches):
-    observed = {}
-    offset = 0
-    for start, rows in batches:
-        if start != offset or not rows or start + len(rows) > len(sessions):
-            raise ValueError("Incomplete history")
-        accepted(len(rows), rows)
-        for row in rows:
-            if row["status"] == "stored":
-                if row["id"] in observed:
-                    raise ValueError("Repeated source")
-                observed[row["id"]] = sessions[start + row["index"]]["id"]
-        offset += len(rows)
-    if offset != len(sessions) or observed != mapping:
-        raise ValueError("Incomplete history")
-
-
 def run(
     root,
     binary,
@@ -116,6 +99,8 @@ def run(
     keys=None,
     show_budget=True,
     agent=PanelCodex,
+    empty=False,
+    defer_grading=False,
 ):
     from harness.runner import Runner, digest, save
     from harness.submission import load_json
@@ -130,31 +115,7 @@ def run(
     selected = {k: tasks[k] for k in keys}
     frozen = {}
     for name in sorted({p for p, _ in keys}):
-        store = stores[name]
-        receipt = load_json((store / "freeze.json").read_bytes())
-        mapping = load_json((store / "mapping.json").read_bytes())
-        sessions = releases[name]["sessions"]
-        if load_json((store / "sessions.json").read_bytes()) != sessions:
-            raise ValueError("History differs from release")
-        paths = sorted((store / "receipts").glob("*.json"), key=lambda p: int(p.stem))
-        validate_history(
-            sessions, mapping, ((int(p.stem), load_json(p.read_bytes())) for p in paths)
-        )
-        ids = {s["id"] for s in sessions}
-        if (
-            not mapping
-            or len(mapping) != receipt["stored"]
-            or len(set(mapping.values())) != len(mapping)
-            or not set(mapping.values()) <= ids
-            or inventory(store / "store/db") != receipt["files"]
-        ):
-            raise ValueError("Invalid frozen history")
-        frozen[name] = {
-            "inventory": receipt["files"],
-            "stored": len(mapping),
-            "sessions": len(ids),
-            "mapping": digest(mapping),
-        }
+        frozen[name] = inspect_history(stores[name], releases[name]["sessions"])
 
     class Agent:
         def total_cost_usd(self, phase):
@@ -170,9 +131,12 @@ def run(
                 raise ValueError("Unexpected interaction")
             folder = root / "private" / key[0] / key[1]
             folder.mkdir(parents=True, exist_ok=False)
-            with clone(
-                binary, stores[key[0]] / "store/db", frozen[key[0]]["inventory"]
-            ) as (server, _):
+            with open_read_only(
+                binary,
+                stores[key[0]] / "store/db",
+                frozen[key[0]]["inventory"],
+                empty=empty,
+            ) as server:
                 return asyncio.run(
                     converse(
                         request,
@@ -189,6 +153,8 @@ def run(
         "release": PIN["commit"],
         "tasks": keys,
         "histories": frozen,
+        "empty": empty,
+        "defer_grading": defer_grading,
         "server": sha(binary),
         "cli": sha(cli),
         "version": subprocess.check_output(
@@ -228,13 +194,15 @@ def run(
             or replies != [t["response_sha256"] for t in ledger]
         ):
             raise ValueError("CLI evidence mismatch")
-        checks = diagnostic_grade(spec, evidence["row"]["app_calls"])
-        passed = outcome(checks, len(spec["grade"]["config"]["assertions"]))
+        if not defer_grading:
+            checks = diagnostic_grade(spec, evidence["row"]["app_calls"])
+            case.update(
+                checks=checks,
+                passed=outcome(checks, len(spec["grade"]["config"]["assertions"])),
+            )
         calls = [c for m in messages for c in m.get("tool_calls", [])]
         case.update(
-            status="complete",
-            passed=passed,
-            checks=checks,
+            status="executed" if defer_grading else "complete",
             tools=[c["name"] for c in calls],
             partial_requests=sum(
                 c["name"] == "recall" and c["arguments"].get("include_partial") is True
