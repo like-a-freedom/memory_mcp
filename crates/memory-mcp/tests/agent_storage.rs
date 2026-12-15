@@ -1448,6 +1448,40 @@ async fn long_descriptions_keep_a_terminal_pair_of_inflected_words_and_the_code(
 }
 
 #[tokio::test]
+async fn russian_descriptions_match_inflections_without_relaxing_the_code() {
+    let note = "Лотос проверка датчиков K-6.";
+    let hits = search_notes(
+        &[note, "Лотос проверка датчиков K-60.", "Лотос датчики K-6."],
+        "Лотос журнал проект запас маршрут проверки датчик K-6",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
+async fn russian_noun_root_keeps_its_soft_sign_and_all_other_constraints() {
+    let note = "Заметки об альбоме отмечены R-8";
+    let hits = search_notes(
+        &[
+            note,
+            "Заметки об альбоме отмечены R-80",
+            "Запись об альбоме R-8",
+        ],
+        "заметка альбом R-8",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
+async fn russian_adjective_cannot_win_by_stemming_a_noun_twice() {
+    let hits = search_notes(&["Широкий стол", "Столовый сервиз"], "стол", 10).await;
+    assert_eq!(hits, ["Широкий стол"]);
+}
+
+#[tokio::test]
 async fn partial_search_preserves_explicit_numbers() {
     let hits = search_notes(
         &["Atlas deployment checklist for 2024"],

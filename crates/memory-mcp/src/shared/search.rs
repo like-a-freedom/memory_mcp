@@ -190,9 +190,45 @@ impl OrderedSearchTokens {
     }
 }
 
+static RUSSIAN_STEMMER: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::Russian));
+
+/// A consonant-final noun can itself look inflected to Snowball. For example
+/// the stems of "альбом" and "альбоме" are "альб" and "альбом". Probe the
+/// complete noun as a second index key. MATCHES stems its input, so use the
+/// regular genitive only if it yields exactly the original word. Never stem
+/// the whole corpus twice or combine guesses for several words.
+pub(crate) fn russian_noun_surface(query: &str) -> Option<String> {
+    if query.is_ascii() {
+        return None;
+    }
+    let mut surface = None;
+    for word in query.split_whitespace() {
+        let lower = word.to_lowercase();
+        if !is_cyrillic(&lower)
+            || !lower.ends_with(|c: char| "бвгджзклмнпрстфхцчшщ".contains(c))
+            || RUSSIAN_STEMMER.stem(&lower) == lower
+        {
+            continue;
+        }
+        let genitive = format!("{lower}а");
+        if RUSSIAN_STEMMER.stem(&genitive) == lower {
+            if surface.is_some() {
+                return None;
+            }
+            surface = Some((word, genitive));
+        }
+    }
+    let (noun, genitive) = surface?;
+    Some(
+        query
+            .split_whitespace()
+            .map(|w| if w == noun { genitive.as_str() } else { w })
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
 fn stem_search_term(term: String) -> String {
-    static RUSSIAN_STEMMER: LazyLock<Stemmer> =
-        LazyLock::new(|| Stemmer::create(Algorithm::Russian));
     if is_cyrillic(&term) {
         RUSSIAN_STEMMER.stem(&term).into_owned()
     } else {

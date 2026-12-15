@@ -334,10 +334,17 @@ pub(crate) async fn expand_query_with_aliases(
     }
 
     let expanded = expanded.into_iter().collect::<Vec<_>>();
+    // Analyzer equality proves equivalence for one native spelling only.
+    if crate::shared::search::russian_noun_surface(query).is_some() {
+        return expanded;
+    }
     let query_terms = crate::shared::search::search_query_terms(query);
     let equivalent = expanded
         .iter()
-        .filter(|expanded| crate::shared::search::search_query_terms(expanded) == query_terms)
+        .filter(|expanded| {
+            crate::shared::search::search_query_terms(expanded) == query_terms
+                && crate::shared::search::russian_noun_surface(expanded).is_none()
+        })
         .collect::<Vec<_>>();
     if equivalent.is_empty() {
         return expanded;

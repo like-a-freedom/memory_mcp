@@ -111,6 +111,10 @@ const INITIAL_SCHEMA_FIELDS: &[&str] = &[
     "checksum",
 ];
 
+/// Native INFO representation. Readiness and optional alias deduplication
+/// must agree on the stage-independent token stream used by MATCHES.
+pub(crate) const MEMORY_FTS_ANALYZER: &str = "DEFINE ANALYZER memory_fts TOKENIZERS CLASS FILTERS LOWERCASE, SNOWBALL(RUSSIAN), ASCII, SNOWBALL(ENGLISH)";
+
 const INITIAL_SCHEMA_ANALYZERS: &[&str] = &["memory_fts"];
 
 const INITIAL_SCHEMA_INDEXES: &[&str] = &[
@@ -409,9 +413,7 @@ async fn apply_versioned_migration(
         if replaying
             && migration.file_name == "055_episode_source_context.surql"
             && is_schema_definition_already_present(&error)
-            && verify_schema_postconditions(client, namespace)
-                .await
-                .is_ok()
+            && schema::verify_replayed_ddl(client, namespace).await.is_ok()
         {
             // Migration 055 is immutable and predates `IF NOT EXISTS` on its
             // definitions. If a process crashed after SurrealDB committed the

@@ -225,9 +225,8 @@ fn versioned_migrations_includes_embedding_rebuild_maintenance() {
 
 #[test]
 fn versioned_migrations_includes_026_cyrillic_fts_active() {
-    // 025 defines `memory_fts_ru` but binds no index to it; 026 is what
-    // actually activates Russian stemming on the FTS indexes. Both must
-    // be registered so the schema is query-correct for Cyrillic content.
+    // 026 is a checksummed part of the upgrade path. 075 subsequently
+    // moves Russian stemming ahead of transliteration and rebuilds postings.
     assert!(
         versioned_migrations()
             .iter()

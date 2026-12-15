@@ -413,7 +413,7 @@ fn latest_registered_migration_is_expected() {
     // catalog entry is chosen by position, not by count.
     let migrations = crate::storage::migrations::versioned_migrations();
     let last = migrations.last().unwrap();
-    assert_eq!(last.file_name, "074_recall_handles.surql");
+    assert_eq!(last.file_name, "075_cyrillic_stemming.surql");
 }
 
 #[test]

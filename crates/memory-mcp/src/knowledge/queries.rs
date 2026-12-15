@@ -149,8 +149,7 @@ pub(crate) fn build_select_facts_at_revision_query(
     if let Some(query) = query_contains.filter(|query| !query.trim().is_empty()) {
         // Current global FTS statistics cannot rank a historical snapshot.
         // Membership uses immutable content; order uses revision-visible fields.
-        let query_literal = surreal_string_literal(query);
-        clauses.push(format!("content @1@ {query_literal}"));
+        clauses.push(TextIndex::HistoricalFact.matches(query).0);
         vars.insert("query".to_string(), json!(query));
     }
     (
@@ -243,6 +242,35 @@ fn hydrated_fact_projection() -> String {
         .join(", ")
 }
 
+/// Keep the same native predicate and scoring rule for bulk and single reads.
+/// Historical reads retain their revision order and ignore the corpus score.
+pub(crate) enum TextIndex {
+    Fact,
+    HistoricalFact,
+    Community,
+}
+
+impl TextIndex {
+    pub(crate) fn matches(&self, query: &str) -> (String, &'static str) {
+        let clause = |text, slot| {
+            let value = surreal_string_literal(text);
+            match self {
+                Self::Fact => format!("(content @{slot}@ {value} OR index_keys @{slot}@ {value})"),
+                Self::HistoricalFact => format!("content @{slot}@ {value}"),
+                Self::Community => format!("summary @{slot}@ {value}"),
+            }
+        };
+        let primary = clause(query, 1);
+        match crate::shared::search::russian_noun_surface(query) {
+            Some(surface) => (
+                format!("({primary} OR {})", clause(&surface, 2)),
+                "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
+            ),
+            None => (primary, "search::score(1)"),
+        }
+    }
+}
+
 pub fn build_select_facts_filtered_query(
     cutoff: &str,
     query_contains: Option<&str>,
@@ -252,7 +280,7 @@ pub fn build_select_facts_filtered_query(
     let (base_where, mut vars) = fact_query_filters(cutoff, limit, fact_types);
 
     let sql = if let Some(query) = query_contains.filter(|query| !query.trim().is_empty()) {
-        let query_literal = surreal_string_literal(query);
+        let (matches, score) = TextIndex::Fact.matches(query);
         // Keep the query in the vars object for instrumentation and test
         // doubles; SurrealDB 3.0 uses the escaped literal in MATCHES above.
         vars.insert("query".to_string(), json!(query));
@@ -261,7 +289,7 @@ pub fn build_select_facts_filtered_query(
         // only the limited winners are hydrated in this statement's read view.
         let projection = hydrated_fact_projection();
         format!(
-            "SELECT {projection}, ft_score FROM (SELECT id AS record, fact_id, t_valid, search::score(1) AS ft_score FROM fact WHERE {base_where} AND (content @1@ {query_literal} OR index_keys @1@ {query_literal})) ORDER BY ft_score DESC, t_valid DESC, fact_id ASC LIMIT $limit"
+            "SELECT {projection}, ft_score FROM (SELECT id AS record, fact_id, t_valid, {score} AS ft_score FROM fact WHERE {base_where} AND {matches}) ORDER BY ft_score DESC, t_valid DESC, fact_id ASC LIMIT $limit"
         )
     } else {
         format!(
@@ -287,8 +315,8 @@ pub(crate) fn build_select_lexical_candidate_batch_query(
     // Every term needs its own narrow sort input. Deduplicating afterwards
     // cannot undo a wide pre-projection sort inside an individual term read.
     let groups = terms.iter().enumerate().map(|(term_rank, term)| {
-        let query = surreal_string_literal(term);
-        format!("(SELECT record, fact_id, t_valid, ft_score, term_rank FROM (SELECT id AS record, fact_id, t_valid, search::score(1) AS ft_score, {term_rank} AS term_rank FROM fact WHERE {base_where} AND (content @1@ {query} OR index_keys @1@ {query})) ORDER BY ft_score DESC, t_valid DESC, fact_id ASC LIMIT $limit)")
+        let (matches, score) = TextIndex::Fact.matches(term);
+        format!("(SELECT record, fact_id, t_valid, ft_score, term_rank FROM (SELECT id AS record, fact_id, t_valid, {score} AS ft_score, {term_rank} AS term_rank FROM fact WHERE {base_where} AND {matches}) ORDER BY ft_score DESC, t_valid DESC, fact_id ASC LIMIT $limit)")
     }).collect::<Vec<_>>().join(", ");
     let projection = hydrated_fact_projection();
     (

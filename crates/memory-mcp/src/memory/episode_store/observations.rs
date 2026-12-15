@@ -438,7 +438,15 @@ impl EpisodeStoreClient {
             "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref()), "limit": limit
         });
         let filter = temporal_filter(snapshot, &mut vars);
-        let predicate = query::predicate(&mut vars, query, literal, None);
+        // An explicit identity keeps both of its spellings and takes priority
+        // over a morphological alternative. Each leg retains its own codes.
+        let surface = if binding.is_none() && literal.is_none() {
+            crate::shared::search::russian_noun_surface(query)
+        } else {
+            None
+        };
+        let alternate = literal.or(surface.as_deref());
+        let predicate = query::predicate(&mut vars, query, alternate, None);
         // Corpus-wide FTS scores change with later or inaccessible inserts.
         // A pinned search uses only the source itself and its revision.
         let focused = snapshot.is_some() && query.split_whitespace().nth(1).is_some();
@@ -446,7 +454,7 @@ impl EpisodeStoreClient {
             ("focused", "known_revision DESC,")
         } else if snapshot.is_some() {
             ("known_revision", "")
-        } else if literal.is_some() {
+        } else if alternate.is_some() {
             (
                 "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
                 "",
@@ -498,7 +506,7 @@ impl EpisodeStoreClient {
         if rows.len() < limit
             && (rows.is_empty() || policy != PartialMatches::OnMiss)
             && let Some(description) = query::descriptive_query(query, binding, literal)
-            && (!supplement || query::scattered(rows, query, literal))
+            && (!supplement || query::scattered(rows, query, alternate))
         {
             let mut predicate = query::predicate(&mut vars, query, literal, Some(&description));
             if !rows.is_empty() {

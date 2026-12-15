@@ -10,7 +10,7 @@ pub(crate) async fn verify_schema_postconditions(
     client: &SurrealDbClient,
     namespace: &str,
 ) -> Result<(), MemoryError> {
-    verify_schema_postconditions_inner(client, namespace, false).await
+    verify_schema_postconditions_inner(client, namespace, Check::Ready).await
 }
 
 pub(crate) async fn verify_reembed_recovery_schema(
@@ -54,14 +54,29 @@ pub(crate) async fn verify_reembed_recovery_schema(
             )));
         }
     }
-    verify_schema_postconditions_inner(client, namespace, true).await?;
+    verify_schema_postconditions_inner(client, namespace, Check::Reembed).await?;
     Ok(true)
+}
+
+enum Check {
+    Ready,
+    Reembed,
+    Replay055,
+}
+
+/// Recovery of 055 runs before the analyzer upgrade. Check the existing
+/// structure here and the final analyzer once all scripts have run.
+pub(super) async fn verify_replayed_ddl(
+    client: &SurrealDbClient,
+    namespace: &str,
+) -> Result<(), MemoryError> {
+    verify_schema_postconditions_inner(client, namespace, Check::Replay055).await
 }
 
 async fn verify_schema_postconditions_inner(
     client: &SurrealDbClient,
     namespace: &str,
-    allow_missing_embedding_index: bool,
+    check: Check,
 ) -> Result<(), MemoryError> {
     let db_info = client.query("INFO FOR DB", None, namespace).await?;
     let db_info = first_info_object(&db_info, "database")?;
@@ -81,6 +96,14 @@ async fn verify_schema_postconditions_inner(
                 "schema readiness failed in namespace `{namespace}`: missing analyzer `{analyzer}`"
             )));
         }
+    }
+
+    if !matches!(check, Check::Replay055)
+        && db_info["analyzers"]["memory_fts"].as_str() != Some(super::MEMORY_FTS_ANALYZER)
+    {
+        return Err(MemoryError::Storage(format!(
+            "schema readiness failed in namespace `{namespace}`: incompatible memory_fts analyzer"
+        )));
     }
 
     for table in EXPECTED_SCHEMA_TABLES {
@@ -119,7 +142,9 @@ async fn verify_schema_postconditions_inner(
         }
         let indexes = info_names(table_info.get("indexes"), "indexes")?;
         for index in required_schema_indexes(table) {
-            if allow_missing_embedding_index && *table == "fact" && *index == "fact_embedding_hnsw"
+            if matches!(check, Check::Reembed)
+                && *table == "fact"
+                && *index == "fact_embedding_hnsw"
             {
                 continue;
             }
@@ -251,12 +276,26 @@ fn required_context_index_definitions(table: &str) -> &'static [(&'static str, &
             ),
         ],
         "fact" => &[
+            (
+                "fact_content_search",
+                "fields content fulltext analyzer memory_fts",
+            ),
+            (
+                "fact_index_keys_search",
+                "fields index_keys fulltext analyzer memory_fts",
+            ),
             ("fact_source_episode", "fields source_episode"),
             ("fact_t_valid", "fields t_valid"),
         ],
         "edge" => &[("edge_t_valid", "fields t_valid")],
         "entity" => &[("entity_aliases", "fields aliases.*")],
-        "community" => &[("community_members", "fields member_entities.*")],
+        "community" => &[
+            ("community_members", "fields member_entities.*"),
+            (
+                "community_summary_search",
+                "fields summary fulltext analyzer memory_fts",
+            ),
+        ],
         _ => &[],
     }
 }
@@ -342,6 +381,14 @@ fn schema_definition_matches(
     index: &str,
     expected_selector: &str,
 ) -> bool {
+    if expected_selector.contains(" fulltext analyzer ") {
+        // Match whole tokens. Another analyzer can share the memory_fts prefix.
+        let expected = format!("define index {index} on {table} {expected_selector}");
+        let actual = schema_text(definition);
+        return actual
+            .strip_prefix(&expected)
+            .is_some_and(|tail| tail.is_empty() || tail.starts_with(' '));
+    }
     if table == "fact_access"
         || table == "knowledge_revision"
         || table == "agent_source_identity"

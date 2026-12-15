@@ -116,6 +116,15 @@ negation and literal restrictions and require two distinct search terms.
 Accept only full matches of this retry and label them partial for the
 original question. Never apply this step to a declared subject.
 
+Use the same full-text analysis for stored observations and query terms.
+Stem Russian before ASCII folding and English stemming. For a single
+ambiguous consonant-final Russian noun in an unbound search, the index
+may also match the complete word as a stem. Retain every other term
+and numeric condition. A declared identity takes precedence. Inflection
+matching supplies lexical evidence and cannot establish identity.
+A changed selection invalidates continuation through the existing
+membership check.
+
 Split ASCII, Unicode and nonbreaking hyphens
 between letters for full-text matching after identity resolution. Keep
 digit-bearing tokens literal, including signs, units and internal separators.

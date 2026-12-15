@@ -1049,6 +1049,11 @@ SurrealKV stores. An **upgrade** includes backup, rehearsal, data and grant
 migrations, reconciliation and a read check. A **migration** is one change to
 the schema or stored records. Compatible additive migrations still run at startup.
 
+On v3 stores through migration 074, the next catalog upgrade changes Russian
+full-text analysis and synchronously rebuilds four indexes. Allow a maintenance
+window and follow the [migration 075 runbook](docs/operations/CYRILLIC_FTS_UPGRADE.md)
+before starting the new binary.
+
 Stop every writer and prevent automatic restarts. Keep an independent backup.
 Choose **one** command for the storage profile and a fresh destination outside
 the input. See the [operator procedure](docs/operations/RESTORE_DRILL.md#automatic-offline-preparation)

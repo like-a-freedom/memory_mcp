@@ -706,8 +706,8 @@ fn edge_origin_is_introduced_by_followup_migration() {
 //      was returned as `[]`. Fixed to use `CONTAINS`.
 //
 //   2. Migration 025 defined a `memory_fts_ru` analyzer but no index referenced
-//      it, so Russian-language stemming never ran. Migration 026 fixes this by
-//      folding `snowball(russian)` into the shared `memory_fts` analyzer.
+//      it. Migration 026 included it in memory_fts after transliteration.
+//      Migration 075 runs the Russian filter before that irreversible step.
 // ---------------------------------------------------------------------------
 
 /// Regression for the alias-lookup bug: resolving a *different* canonical name
@@ -750,10 +750,8 @@ async fn embedded_resolve_finds_entity_by_alias() -> Result<(), Box<dyn std::err
     Ok(())
 }
 
-/// Regression for the Cyrillic FTS gap: a Russian-language fact must be
-/// retrievable by a Russian query term that shares a stem with the stored
-/// content. Before migration 026, the FTS analyzer only ran the English
-/// snowball stemmer, so Russian queries matched on raw substring only.
+/// The full nominative can itself look like an inflection to Snowball.
+/// Keep the existing native lookup of a proper name in the prepositional case.
 #[tokio::test]
 async fn embedded_fts_finds_russian_content() -> Result<(), Box<dyn std::error::Error>> {
     let (service, db_client) = common::make_service_with_client().await;
@@ -762,8 +760,7 @@ async fn embedded_fts_finds_russian_content() -> Result<(), Box<dyn std::error::
     let fact_id = service
         .add_fact(
             "note",
-            // Use an inflected object form so a stemmer has work to do;
-            // without Russian stemming the query below would not match.
+            // The stored form has a prepositional case ending.
             "Иван Петров работает в Газпроме, курирует архитектуру",
             "Иван работает в Газпроме",
             "episode:fts_cyrillic_ru",
@@ -794,7 +791,7 @@ async fn embedded_fts_finds_russian_content() -> Result<(), Box<dyn std::error::
         &service,
         AssembleContextRequest {
             // Query the nominative form; the stored fact has the prepositional
-            // case "Газпроме". A Russian stemmer collapses both to the same stem.
+            // case "Газпроме". The noun surface must remain searchable.
             query: "Газпром".to_string(),
             as_of: None,
             budget: 10,
@@ -810,8 +807,7 @@ async fn embedded_fts_finds_russian_content() -> Result<(), Box<dyn std::error::
 
     assert!(
         !ctx.is_empty(),
-        "Russian query 'Газпром' should match fact containing 'Газпроме' via snowball(russian) \
-         (migration 026 regression)"
+        "Russian query 'Газпром' should match fact containing 'Газпроме'"
     );
     Ok(())
 }

@@ -44,8 +44,9 @@ impl KnowledgeStoreClient {
         let row = value
             .get(0)
             .ok_or_else(|| MemoryError::Storage("missing fact analyzer description".into()))?;
-        const STAGE_INDEPENDENT_ANALYZER: &str = "DEFINE ANALYZER memory_fts TOKENIZERS CLASS FILTERS LOWERCASE, ASCII, SNOWBALL(ENGLISH), SNOWBALL(RUSSIAN)";
-        if row.get("analyzer").and_then(Value::as_str) != Some(STAGE_INDEPENDENT_ANALYZER) {
+        if row.get("analyzer").and_then(Value::as_str)
+            != Some(crate::storage::migrations::MEMORY_FTS_ANALYZER)
+        {
             return Err(MemoryError::Storage(
                 "unsupported fact analyzer equivalence".into(),
             ));
@@ -364,9 +365,9 @@ impl KnowledgeStoreClient {
         &self,
         query: &str,
     ) -> Result<Vec<Value>, MemoryError> {
-        let query_literal = crate::knowledge::queries::surreal_string_literal(query);
+        let (matches, score) = crate::knowledge::queries::TextIndex::Community.matches(query);
         let sql = format!(
-            "SELECT community_id, summary, member_entities, updated_at, search::score(1) AS ft_score FROM community WHERE summary @1@ {query_literal} \
+            "SELECT community_id, summary, member_entities, updated_at, {score} AS ft_score FROM community WHERE {matches} \
              ORDER BY ft_score DESC, summary ASC LIMIT 25"
         );
         let vars = json!({ "query": query });

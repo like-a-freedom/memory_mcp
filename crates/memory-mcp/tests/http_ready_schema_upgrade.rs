@@ -147,6 +147,45 @@ async fn ready_legacy_fixture() -> (
 }
 
 #[tokio::test]
+async fn ready_tenant_reindexes_existing_observations_before_admission() {
+    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query(
+        include_str!("../migrations/026_cyrillic_fts_active.surql"),
+        None,
+        namespace,
+    )
+    .await
+    .expect("restore the former analyzer");
+    db.query(
+        "DELETE script_migration:⟨075_cyrillic_stemming_surql⟩;
+         CREATE episode:log SET episode_id='log', source_type='document', source_id='log',
+             content='Список приборов', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[]",
+        None,
+        namespace,
+    )
+    .await
+    .expect("seed existing data");
+    let search = "SELECT VALUE content FROM episode WHERE content @1@ 'прибор'";
+    assert_eq!(
+        db.query(search, None, namespace)
+            .await
+            .expect("old postings"),
+        serde_json::json!([])
+    );
+
+    let _runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("admit upgraded tenant");
+    assert_eq!(
+        db.query(search, None, namespace)
+            .await
+            .expect("new postings"),
+        serde_json::json!(["Список приборов"])
+    );
+}
+
+#[tokio::test]
 async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission() {
     let (registry, db, _migrations, tenant) = ready_legacy_fixture().await;
 
