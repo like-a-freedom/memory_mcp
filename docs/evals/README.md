@@ -24,7 +24,12 @@ references before acting in the mutually graded pairs.
 The [query analysis](RECALL_QUERY_EVIDENCE.md) traces losses to the terms
 and exact values that must appear together in a source. The later
 [Russian full-text checks](CYRILLIC_SEARCH.md) cover independent vocabulary,
-index upgrades and restart integrity. These changes have no new agent grade.
+index upgrades and restart integrity. [Word-form tests](RECALL_RUSSIAN_FORMS.md#pud-results)
+count both new hits and collisions. On [5,036 Russian questions](RECALL_RUSSIAN_QUESTIONS.md#results)
+first-five source coverage rose from 26.6% to 48.6%. Returning alternatives
+when the source was excluded also became more frequent. The [separate
+query experiment](RECALL_QUERY_EVIDENCE.md#results-of-separate-queries)
+measures the cost of dropping numbers. These changes have no new agent grade.
 
 ## LongMemEval-V2
 
