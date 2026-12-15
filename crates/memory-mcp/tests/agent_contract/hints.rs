@@ -1123,3 +1123,31 @@ async fn recall_hints_find_independent_words_across_uneven_groups_and_reject_one
         ])
     );
 }
+
+#[tokio::test]
+async fn recall_hints_read_a_code_in_unicode_brackets_from_the_search_text() {
+    let mut client = Client::new().await;
+    let source = "Compressor HX-51 serviced.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Compressor HX-510 serviced."},
+                {"content":"Compressor HX-51/A serviced."},
+                {"content":"Compressor HX 51 serviced."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"Compressor 「HX-51」 adjustment"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+    assert_eq!(items[0]["partial_match"], true);
+}

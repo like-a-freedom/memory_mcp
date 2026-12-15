@@ -19,7 +19,7 @@ Choose distinct clues. Keep words in their original order when you remember a ph
 
 With `hints`, omit `include_partial`. Every page carries `search_hints`. Up to eight sources per page are leads, even if a source appears to match every word. Check the subject and each condition in the text. A recognized date may favor observations from that period. Check when the event actually happened. Use `window` for hard date limits.
 
-Use descriptive words alongside optional codes. For example, `{"hints":"mixer HX-4 inspection"}` can find a record with just “mixer” and “HX-4”, or one with both “mixer” and “inspection”. A whole code with letters and digits supplies at most one clue. For a required code, put its exact spelling in `query`. Search for `HX-4` even if the source displays `type:(HX-4),ready`. Quotes or brackets around a value can separate it from nearby text. Keep signs, internal punctuation and units.
+Use descriptive words alongside optional codes. For example, `{"hints":"mixer HX-4 inspection"}` can find a record with just “mixer” and “HX-4”, or one with both “mixer” and “inspection”. A whole code with letters and digits supplies at most one clue. For a required code, put its exact spelling in `query`. Search for `HX-4` even if the source displays `type:(HX-4),ready`. A search for `（HX-4）` matches `HX-4`. Keep signs, internal punctuation and units.
 
 ## Set the time
 

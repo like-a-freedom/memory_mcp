@@ -29,15 +29,30 @@ use std::collections::{HashMap, HashSet};
 
 pub(in crate::memory) const WORD_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
 
+// The stored literal predicate and the caller's spelling use the same
+// Unicode opening/closing punctuation, even across scripts.
+const OPENING: &str = r#"\p{Ps}\p{Pi}"'\x60"#;
+const CLOSING: &str = r#"\p{Pe}\p{Pf}"'\x60"#;
+const TRAILING: &str = ".,:;!?";
+
 /// Remove surrounding prose punctuation while retaining signs, units and
 /// internal separators in identifiers. Use the same spelling for search
 /// predicates, resolved names and excerpt selection.
 pub(in crate::memory) fn trim_observation_term(text: &str) -> &str {
+    use std::sync::LazyLock;
+    type Delimiter = LazyLock<Result<regex::Regex, regex::Error>>;
+    static PREFIX: Delimiter = LazyLock::new(|| regex::Regex::new(&format!("[{OPENING}]")));
+    static SUFFIX: Delimiter = LazyLock::new(|| regex::Regex::new(&format!("[{CLOSING}]")));
+
+    let wrapper = |c: char, pattern: &Delimiter| {
+        !c.is_alphanumeric()
+            && pattern
+                .as_ref()
+                .is_ok_and(|re| re.is_match(c.encode_utf8(&mut [0; 4])))
+    };
     text.trim()
-        .trim_start_matches(['(', '[', '{', '"', '\'', '`', '«', '“', '‘'])
-        .trim_end_matches([
-            ')', ']', '}', '"', '\'', '`', '»', '”', '’', '.', ',', ':', ';', '?', '!',
-        ])
+        .trim_start_matches(|c| wrapper(c, &PREFIX))
+        .trim_end_matches(|c| TRAILING.contains(c) || wrapper(c, &SUFFIX))
 }
 
 pub(in crate::memory) fn has_ascii_digit(word: &str) -> bool {
@@ -54,9 +69,7 @@ pub(in crate::memory) fn observation_literal_pattern<'a>(
         .map(regex::escape)
         .collect::<Vec<_>>()
         .join("|");
-    const LEFT: &str = r#"(?i)(?:^|[\s\p{Ps}\p{Pi}"'\x60])"#;
-    const RIGHT: &str = r#"[.,:;!?]*(?:$|[\s\p{Pe}\p{Pf}"'\x60])"#;
-    format!("{LEFT}({choices}){RIGHT}")
+    format!(r"(?i)(?:^|[\s{OPENING}])({choices})[{TRAILING}]*(?:$|[\s{CLOSING}])")
 }
 
 /// Push trusted tags into storage before LIMIT, then independently check

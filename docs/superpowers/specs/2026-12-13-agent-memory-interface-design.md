@@ -140,7 +140,8 @@ The index can locate alphanumeric parts, but a complete spelling must match
 before the selection limit applies. A sentence terminator may follow a value.
 An opening bracket or quote can precede a spelling and a closing one
 can follow it even beside other text. For example, `type:(HX-4),ready`
-contains the complete identifier `HX-4`. Keep the same boundaries for
+contains the complete identifier `HX-4`. Also strip outer Unicode brackets
+from input values such as `（HX-4）`. Keep the same boundaries for
 required terms, optional clues, alias resolution and preview selection.
 For pinned multi-word searches, favor full matches that bring all query terms
 together in the first 16 words. Apply literal checks within that opening too.

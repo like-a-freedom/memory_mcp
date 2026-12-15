@@ -2300,3 +2300,30 @@ async fn overview_locates_a_code_in_attached_brackets_at_its_scalar_offset() {
     let tail: String = source.chars().skip(start).collect();
     assert!(tail.starts_with(piece));
 }
+
+#[tokio::test]
+async fn required_measurement_inside_unicode_brackets_preserves_the_sign_and_unit() {
+    let mut client = Client::new().await;
+    let source = "Хранилище поддерживает -8°C.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Хранилище поддерживает 8°C."},
+                {"content":"Хранилище поддерживает -8°C/ч."},
+                {"content":"Хранилище поддерживает -8."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"query":"Хранилище （-8°C）?"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+}
