@@ -15,7 +15,7 @@ Before choosing an action, identify which details depend on prior decisions, pre
 
 With `hints`, omit `include_partial`. Every page carries `search_hints`. Up to eight sources per page are leads, even if a source appears to match every word. Check the subject and each condition in the text. A recognized date may favor observations from that period. Check when the event actually happened. Use `window` for hard date limits.
 
-Use descriptive words alongside optional codes. A complete code can raise a source's rank even when a proposed amount is absent. Parts of one code do not count as separate clues. A code on its own uses the exact spelling. Keep mandatory identifiers in `query`.
+Use descriptive words alongside optional codes. For example, `{"hints":"mixer HX-4 inspection"}` can find a record with just “mixer” and “HX-4”, or one with both “mixer” and “inspection”. A whole code with letters and digits supplies at most one clue. A code alone uses its exact spelling. If the code must match, put it in `query`.
 
 ## Set the time
 

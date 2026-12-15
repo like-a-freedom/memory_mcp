@@ -277,6 +277,110 @@ async fn recall_hints_literal_does_not_count_parts_of_one_identifier_as_two_word
 }
 
 #[tokio::test]
+async fn recall_hints_composite_code_and_one_word_find_a_note_before_an_amount_changed() {
+    let mut client = Client::new().await;
+    let source = "Rental (EU-7A) cost £42.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Rental EU-7A0 cost £42."},
+                {"content":"Rental EU 7A cost £42."},
+                {"content":"Rental cost £68."},
+                {"content":"EU-7A cleared the queue."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"rental eu-7a £68"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_composite_code_supports_one_of_several_words_but_not_its_own_parts() {
+    let mut client = Client::new().await;
+    let source = "Двигатель СК-7/4 передан в цех.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Двигатель СК-7/40 отправлен."},
+                {"content":"Двигатель СК 7/4 установлен."},
+                {"content":"СК-7/4 в резерве."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"двигатель ск-7/4 замена"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+}
+
+#[tokio::test]
+async fn recall_hints_composite_code_cannot_supply_a_word_by_repeating_it() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Part K7 retained."}]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"K7 K7 invoice"}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"],
+        json!([]),
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_composite_rule_does_not_elevate_plain_values_or_dates_to_words() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Turbine inspection 2024-07-26."},
+                {"content":"Turbine output +15%."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"turbine +15% 2024-07-26 warranty"}),
+        )
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"],
+        json!([]),
+        "{response}"
+    );
+}
+
+#[tokio::test]
 async fn recall_hints_literal_keeps_a_known_code_when_a_proposed_amount_is_new() {
     let mut client = Client::new().await;
     let source = "West workshop K-12 reimbursement €70.";

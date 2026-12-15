@@ -30,7 +30,7 @@ pub struct RecallParams {
     /// With hints, all query terms constrain the search. Keep required numbers, signs, units and codes as written. A standalone 7 excludes A7, -7 and 7%. Dates are literal. Use window for time filters.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
-    /// Discover earlier rules or related sources with distinctive words about one subject. A matching code can help even when a proposed amount is absent. Verify names, numbers and dates in the source. Put mandatory terms in query alongside hints. Omit include_partial.
+    /// Discover related sources with distinctive words about one subject. A word and a whole alphanumeric code can match even when a proposed amount is absent. Verify names, numbers and dates in the source. Put mandatory terms in query alongside hints. Omit include_partial.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     hints: Option<String>,
     /// With query only. True adds related sources after strict matches. False skips additions. Omit for a few additions when terms are scattered. All settings allow fallback on a miss. Treat partial_matches_only as leads and verify missing details.

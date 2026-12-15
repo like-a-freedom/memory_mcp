@@ -21,15 +21,15 @@ pub(super) enum Search<'a> {
 
 fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a str, usize)> {
     let mut predicate = String::from("content @0,OR@ $hints");
-    let (text, minimum) = match search {
-        Search::Topic(text) => (text, 2),
+    let text = match search {
+        Search::Topic(text) => text,
         Search::Required {
             predicate: required,
             terms,
         } => {
             predicate.push_str(" AND ");
             predicate.push_str(required);
-            (terms, 1)
+            terms
         }
         Search::Named {
             text,
@@ -42,7 +42,7 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
             let alias = literal.and_then(|s| s.strip_suffix(suffix)).map(str::trim);
             predicate.push_str(" AND ");
             predicate.push_str(&query::predicate(vars, &name, alias, None, None));
-            (suffix, 1)
+            suffix
         }
     };
     // Dropping a negation or part of a quoted condition can reverse
@@ -67,11 +67,32 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
         .into_iter()
         .filter(|term| term.chars().all(char::is_alphabetic))
         .collect::<Vec<_>>();
-    if terms.len() < minimum {
+    if terms.is_empty() {
         return None;
     }
     vars["hints"] = json!(terms.join(" "));
-    Some((predicate, text, minimum))
+    Some((predicate, text, terms.len()))
+}
+
+// An unbound topic always needs a word. A complete alphanumeric
+// spelling can corroborate that word once, even if the request also
+// mentions an unseen amount. A date or a plain number cannot.
+fn topic_support(
+    vars: &mut Value,
+    word_count: usize,
+    values: &BTreeSet<String>,
+) -> Option<&'static str> {
+    let codes = values
+        .iter()
+        .filter(|value| value.chars().any(char::is_alphabetic))
+        .collect::<Vec<_>>();
+    if codes.is_empty() {
+        return (word_count >= 2).then_some("array::len(hits) >= 2");
+    }
+    vars["hint_codes"] = json!(codes);
+    Some(
+        "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
+    )
 }
 
 // A period applies to observation time. Independent written values
@@ -94,10 +115,11 @@ pub(super) fn statement(
     search: Search<'_>,
     eligible: impl FnOnce(&str) -> String,
 ) -> Option<String> {
-    let (predicate, text, minimum) = match_terms(vars, search)?;
+    let bound = !matches!(search, Search::Topic(_));
+    let (predicate, text, word_count) = match_terms(vars, search)?;
     // Neither spelling of a required name nor an inflection of a
     // mandatory term supplies independent topical support.
-    let required = if minimum == 1 {
+    let required = if bound {
         "array::concat(search::analyze('memory_fts', $match1),
             IF $match2 != NONE { search::analyze('memory_fts', $match2) } ELSE { [] })"
     } else {
@@ -107,6 +129,11 @@ pub(super) fn statement(
     let values = query::numeric_tokens(text)
         .map(str::to_lowercase)
         .collect::<BTreeSet<_>>();
+    let support = if bound {
+        "array::len(hits) >= 1"
+    } else {
+        topic_support(vars, word_count, &values)?
+    };
     // Normalize each source once, independently of the number of values.
     // Strip surrounding prose at whitespace boundaries, never an internal
     // separator or a sign. Keep all required literals on the strict path.
@@ -126,7 +153,7 @@ pub(super) fn statement(
             FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals,
                 search::analyze('memory_fts', content) AS tokens
                 FROM {from})
-        ) WHERE array::len(hits) >= {minimum})"
+        ) WHERE {support})"
     );
     let fields = "id, episode_id, known_revision, aligned, literals, size, hits, support,
         array::intersect($pairs, array::windows(tokens, 2)) AS phrases, {

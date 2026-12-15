@@ -198,11 +198,14 @@ when comparing results across versions.
 With `hints`, discover a related topic even when a new value or detail
 was absent from the source. Keep a separate `query` binding, including
 literal checks and declared aliases. Without `query`, resolve the leading
-subject in `hints` and preserve ambiguity. Require two distinct analyzed
-words, or one independent word in addition to the binding. Exclude both
-spellings of the required subject from that count. Exclude whole
-digit-bearing tokens before splitting words so fragments of a single
-identifier cannot supply independent evidence. For insufficient clues,
+subject in `hints` and preserve ambiguity. An unbound topic requires two
+distinct analyzed words or one such word alongside an exact alphanumeric
+spelling. This spelling must contain a letter and an ASCII digit. A plain
+number or date alone cannot supply the second clue. Exclude digit-bearing
+tokens before splitting words so fragments of one identifier cannot
+qualify a record. With a required search or declared name, require at
+least one independent word beyond the binding, excluding both spellings
+of the required subject from that count. For insufficient clues,
 recognized negations or double quotes use ordinary all-term matching.
 Word matching alone cannot establish the scope of a negation.
 
