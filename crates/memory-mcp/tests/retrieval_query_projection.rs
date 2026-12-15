@@ -268,6 +268,32 @@ async fn two_word_discovery_intersects_postings_before_reading_sources() {
     );
 }
 
+#[tokio::test]
+async fn one_topic_and_model_code_use_both_postings_before_loading_sources() {
+    let plan = observation_query_plan(
+        RecallSelector::Hints {
+            query: None,
+            hints: "lantern LT-62".into(),
+        },
+        "$hint_literals",
+        json!({
+            "hints":"lantern", "hint_values":["lt-62"], "hint_codes":["lt-62"],
+            "hint_numbers":["62"],"hint_literals":{"62":[{"spelling":"lt-62","pattern":"lt-62"}]},
+            "group0":"lantern","group1":"lt 62"
+        }),
+    )
+    .await;
+    assert!(
+        plan.contains("BitmapAnd"),
+        "a common topic alone must not load every source: {plan}"
+    );
+    assert_eq!(
+        plan.matches("index: episode_content_search").count(),
+        2,
+        "{plan}"
+    );
+}
+
 async fn topical_query_plan() -> String {
     let hints = "lantern workshop";
     observation_query_plan(
@@ -286,7 +312,7 @@ async fn observation_query_plan(selector: RecallSelector, marker: &str, bindings
     use memory_mcp::storage::EpisodeStoreClient;
 
     let (service, db) = common::make_service_with_client().await;
-    let stored = observation::store_observation(&service, "Autumn lantern workshop")
+    let stored = observation::store_observation(&service, "Autumn lantern workshop LT-62")
         .await
         .expect("store");
     let recorder = Arc::new(SqlRecorder::default());

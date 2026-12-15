@@ -1151,3 +1151,38 @@ async fn recall_hints_read_a_code_in_unicode_brackets_from_the_search_text() {
     assert_eq!(items[0]["content"], source);
     assert_eq!(items[0]["partial_match"], true);
 }
+
+#[tokio::test]
+async fn recall_hints_keep_alternative_code_spellings_or_two_independent_words() {
+    let mut client = Client::new().await;
+    let first = "Cable model:(K7٢),ready.";
+    let second = "Cable model:(Q-446/2),ready.";
+    let words = "Cable assembly confirmed.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":first},
+                {"content":second},
+                {"content":words},
+                {"content":"Cable model:(K72),ready."},
+                {"content":"Cable model:(Q-446/20),ready."},
+                {"content":"K7٢ Q-446/2 shipment."}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"hints":"cable assembly K7٢ Q-446/2"}))
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    let mut texts: Vec<_> = items
+        .iter()
+        .map(|item| item["content"].as_str().expect("text"))
+        .collect();
+    texts.sort_unstable();
+    let mut expected = [first, second, words];
+    expected.sort_unstable();
+    assert_eq!(texts, expected);
+}

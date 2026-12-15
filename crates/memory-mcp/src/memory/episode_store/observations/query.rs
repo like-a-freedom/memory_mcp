@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 /// the percent sign in "45%."). Use alphanumeric terms to find candidates
 /// for numeric tokens. The separate literal predicate enforces the entire
 /// spelling before LIMIT, including signs, units and internal punctuation.
-fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
+pub(super) fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
     let query = query.trim_end().trim_end_matches(['?', '!', '.']);
     if !query.contains(WORD_HYPHENS) && !has_ascii_digit(query) {
         return std::borrow::Cow::Borrowed(query);

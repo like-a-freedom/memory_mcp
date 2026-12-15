@@ -142,7 +142,7 @@ pub(super) fn statement(
     eligible: impl FnOnce(&str) -> String,
 ) -> Option<String> {
     let (binding, text) = split_binding(vars, search)?;
-    let terms = topic_terms(text)?;
+    let mut terms = topic_terms(text)?;
     vars["hints"] = json!(terms.join(" "));
     // Neither spelling of a required name nor an inflection of a
     // mandatory term supplies independent topical support.
@@ -160,6 +160,7 @@ pub(super) fn statement(
     // A plain number or date cannot.
     let codes = values
         .iter()
+        .map(String::as_str)
         .filter(|value| value.chars().any(char::is_alphabetic))
         .collect::<Vec<_>>();
     let (predicate, support, check_stems) = if let Some(binding) = binding {
@@ -180,9 +181,13 @@ pub(super) fn statement(
             "IF array::len($words) < 2 { RETURN [NULL]; };",
         )
     } else {
+        // Every complete code contributes at least one indexed part.
+        // Keep all alternatives in one position so two codes alone
+        // cannot supply two clues. Verify the whole spelling below.
+        terms.push(query::observation_fts_query(&codes.join(" ")).into_owned());
         vars["hint_codes"] = json!(codes);
         (
-            String::from("content @0,OR@ $hints"),
+            two_term_candidates(vars, &terms),
             "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
             "",
         )
