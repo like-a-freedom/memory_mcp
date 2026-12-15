@@ -29,6 +29,7 @@ def read(path):
 def reconcile_transcript(tools, trace, receipts, log, *, empty):
     from harness.runner import digest
     from harness.submission import load_json
+
     from participant import reconcile
 
     schemas = {t["name"]: t["inputSchema"] for t in tools}
@@ -135,11 +136,22 @@ def local_grade(spec, calls):
 def check_plan(plan, releases):
     from harness.runner import digest
 
+    if plan["contrast"] == "server":
+        arms = {"baseline", "candidate"}
+        if (
+            set(plan["prompts"]) != arms
+            or len(set(plan["prompts"].values())) != 1
+            or plan["reasoning_effort"] != "low"
+            or set(plan["servers"]) != arms
+            or len(set(plan["servers"].values())) != 2
+            or set(plan["recall"]) != arms
+        ):
+            raise ValueError("Invalid server comparison")
     tasks = select_tasks(
         releases,
         plan["contrast"],
         {tuple(x) for x in plan["excluded"]},
-        len(plan["tasks"]) // len(releases) if plan["contrast"] == "memory" else None,
+        len(plan["tasks"]) // len(releases) if plan["contrast"] != "binding" else None,
     )
     if (
         plan["official"] is not False
@@ -162,6 +174,15 @@ def check_plan(plan, releases):
         raise ValueError("Unexpected study configuration")
 
 
+def comparison_catalog(tools, recall_digest):
+    """Match the entire agent-visible app catalog, preserving recall's position."""
+    from harness.runner import digest
+
+    if [digest(t) for t in tools if t["name"] == "recall"] != [recall_digest]:
+        raise ValueError("Unexpected recall interface for server arm")
+    return digest([None if t["name"] == "recall" else t for t in tools])
+
+
 def execution(path, plan, name, key, condition, attempt, spec):
     from harness.runner import digest
     from harness.submission import check_messages, load_json
@@ -169,11 +190,14 @@ def execution(path, plan, name, key, condition, attempt, spec):
     run = read(path / "run.json")
     config = run["configuration"]
     empty = condition == "empty"
+    paired_servers = plan["contrast"] == "server"
+    server = plan["servers"][condition] if paired_servers else plan["server"]
     if (
         run["release"] != plan["release_digest"]
         or config["official"] is not False
         or config["tasks"] != [[name, key]]
         or config["empty"] is not empty
+        or config["server"] != server
         or config["show_budget"] is not False
         or config["defer_grading"] is not True
         or config["model_requested"] != plan["model"]
@@ -183,7 +207,6 @@ def execution(path, plan, name, key, condition, attempt, spec):
             config[k] != plan[k]
             for k in (
                 "release",
-                "server",
                 "code",
                 "cli",
                 "version",
@@ -258,9 +281,12 @@ def execution(path, plan, name, key, condition, attempt, spec):
     )
     if digest(apps) != digest(row["app_calls"]):
         raise ValueError("Changed application actions")
-    catalog = digest(
-        [[t["name"], t.get("description", ""), t["inputSchema"]] for t in tools]
-    )
+    if paired_servers:
+        catalog = comparison_catalog(tools, plan["recall"][condition])
+    else:
+        catalog = digest(
+            [[t["name"], t.get("description", ""), t["inputSchema"]] for t in tools]
+        )
     return apps, {
         "trace": summarize(folder),
         "catalog": catalog,

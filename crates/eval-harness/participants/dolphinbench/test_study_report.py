@@ -77,3 +77,20 @@ class Exposure(unittest.TestCase):
     def test_rejects_unknown_source(self):
         with self.assertRaisesRegex(ValueError, "source"):
             self.measure([read(("other", "α"))])
+
+
+class ReplaySelection(unittest.TestCase):
+    def test_paired_replay_only_uses_openings_from_the_given_binary(self):
+        from study_report import replay_arms
+
+        plan = {
+            "contrast": "server",
+            "servers": {"baseline": "abc", "candidate": "def"},
+        }
+        self.assertEqual(replay_arms(plan, "def"), {"candidate"})
+
+    def test_legacy_replay_still_requires_the_scheduled_executable(self):
+        from study_report import replay_arms
+
+        with self.assertRaisesRegex(ValueError, "original server"):
+            replay_arms({"contrast": "memory", "server": "abc"}, "other")

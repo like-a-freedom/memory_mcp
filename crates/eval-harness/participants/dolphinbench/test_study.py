@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness.runner import save
+
 from study import cells, execute, schedule, select_tasks
 from test_agent_panel import task
 
@@ -148,7 +149,47 @@ class Schedule(unittest.TestCase):
 
     def test_native_agent_exports_only_settings_supported_by_the_pinned_runner(self):
         from harness.submission import check_settings
+
         from study import agents
 
         backend = agents(8)["history"](None, None, None)
         check_settings(backend.settings([]), "registered native agent")
+
+    def test_server_comparison_changes_only_the_assigned_version(self):
+        from study import agents
+
+        keys = select_tasks(self.data, "server", {("b", "003")}, 3)
+        self.assertEqual(keys, select_tasks(self.data, "memory", {("b", "003")}, 3))
+        rows = schedule(keys, "server")
+        self.assertEqual(
+            [r["order"][0] for r in rows], ["baseline", "candidate"] * 4 + ["baseline"]
+        )
+        roles = agents(8)
+        self.assertIs(roles["baseline"], roles["history"])
+        self.assertIs(roles["candidate"], roles["history"])
+
+    def test_server_arms_dispatch_their_own_pinned_binary_on_real_history(self):
+        from release import sha
+
+        with tempfile.TemporaryDirectory() as tmp, patch("study.run") as run:
+            root = Path(tmp)
+            old, new = root / "old", root / "new"
+            old.write_bytes(b"first server")
+            new.write_bytes(b"second server")
+            plan = {
+                "max_responses": 16,
+                "limit": 8,
+                "contrast": "server",
+                "servers": {"baseline": sha(old), "candidate": sha(new)},
+                "schedule": schedule([("a", "001")], "server"),
+            }
+            run.return_value = {"cases": {"a-001": {"status": "executed", "turns": 2}}}
+            execute(root / "trial", plan, new, None, None, None, None, baseline=old)
+            self.assertEqual([x.args[1] for x in run.call_args_list], [old, new])
+            self.assertEqual(
+                [x.kwargs["empty"] for x in run.call_args_list], [False, False]
+            )
+            self.assertIs(
+                run.call_args_list[0].kwargs["agent"],
+                run.call_args_list[1].kwargs["agent"],
+            )

@@ -20,6 +20,19 @@ from study_diagnostics import action_counts, replay_queries
 from study_grade import evaluate_trace, grade, read
 
 
+def replay_arms(plan, binary_hash):
+    """Only reopen queries that came from the supplied original executable."""
+    if plan["contrast"] == "server":
+        matched = {
+            arm for arm, value in plan["servers"].items() if value == binary_hash
+        }
+        if len(matched) == 1:
+            return matched
+    elif plan["server"] == binary_hash:
+        return set(plan["prompts"]) - {"empty"}
+    raise ValueError("Replay requires the original server binary")
+
+
 def exposure(calls, mapping, texts, origins, anchor):
     """Count evidence returned, without assuming that a fragment entails a fact."""
     spans = defaultdict(list)
@@ -81,7 +94,18 @@ def exposure(calls, mapping, texts, origins, anchor):
     }
 
 
-def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=None, candidate_stages=False):
+def rows(
+    out,
+    stores,
+    plan,
+    report,
+    releases,
+    *,
+    servers=None,
+    arms=None,
+    candidate_detail=None,
+    candidate_stages=False,
+):
     from harness.runner import digest
     from harness.submission import check_messages
 
@@ -91,7 +115,10 @@ def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=
         source = stores / name
         sessions = releases[name]["sessions"]
         if candidate_stages:
-            days = [datetime.fromisoformat(x["narrative_date"]).astimezone(UTC).date() for x in sessions]
+            days = [
+                datetime.fromisoformat(x["narrative_date"]).astimezone(UTC).date()
+                for x in sessions
+            ]
             bounds[name] = (min(days), max(days) + timedelta(days=1))
         mapping = read(source / "mapping.json")
         info = inspect_history(source, sessions)
@@ -144,12 +171,17 @@ def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=
                     calls, mapping, texts, origins, task["narrative_anchor_date"]
                 ),
             )
-            if servers is not None and arm != "empty":
+            if servers is not None and arm in arms:
                 original, candidate = servers(name, inventory)
                 result.update(
                     replay_queries(
-                        original, candidate, calls, mapping, origins,
-                        candidate_detail=candidate_detail, candidate_stages=candidate_stages,
+                        original,
+                        candidate,
+                        calls,
+                        mapping,
+                        origins,
+                        candidate_detail=candidate_detail,
+                        candidate_stages=candidate_stages,
                         observation_days=bounds.get(name),
                     )
                 )
@@ -176,7 +208,8 @@ def main():
         help="Override only the candidate's first-page detail during offline replay",
     )
     parser.add_argument(
-        "--candidate-stages", action="store_true",
+        "--candidate-stages",
+        action="store_true",
         help="Diagnose selection, expansion and isolated first-word probes offline",
     )
     args = parser.parse_args()
@@ -192,8 +225,7 @@ def main():
     if not (out / "grades.json").is_file():
         raise ValueError("Grade and close the study first")
     plan = read(out / "schedule.json")
-    if args.replay_binary and sha(args.replay_binary) != plan["server"]:
-        parser.error("Replay requires the original server binary")
+    arms = replay_arms(plan, sha(args.replay_binary)) if args.replay_binary else set()
     judge = LocalJudge(out / "judge", plan["max_responses"], None, None, paid=False)
     with local_backend(judge):
         from harness.runner import run_lock
@@ -229,6 +261,7 @@ def main():
                     report,
                     releases,
                     servers=servers if args.replay_binary else None,
+                    arms=arms,
                     candidate_detail=args.candidate_detail,
                     candidate_stages=args.candidate_stages,
                 )

@@ -89,6 +89,7 @@ class EarlyClosure(unittest.TestCase):
         from pathlib import Path
 
         from harness.runner import save
+
         from study import cells, schedule
 
         folder = tempfile.TemporaryDirectory()
@@ -180,3 +181,84 @@ class EarlyClosure(unittest.TestCase):
 
     def test_uncertain_longer_interaction_is_fully_reserved(self):
         self.assertEqual(charge({"status": "incomplete"}, 8), 8)
+
+
+class ComparedServers(unittest.TestCase):
+    def setUp(self):
+        from harness.runner import digest
+
+        from release import PIN
+        from study import MODEL, agents, schedule, select_tasks
+        from test_agent_panel import task
+
+        self.data = {"a": {"tests": [task(1, "field_equals")]}}
+        tasks = select_tasks(self.data, "server", set(), 1)
+        self.plan = {
+            "official": False,
+            "model": MODEL,
+            "judge": MODEL,
+            "release": PIN["commit"],
+            "release_digest": digest(self.data),
+            "excluded": [],
+            "contrast": "server",
+            "tasks": [list(x) for x in tasks],
+            "schedule": schedule(tasks, "server"),
+            "max_responses": 20,
+            "limit": 8,
+            "reasoning_effort": "low",
+            "prompts": {
+                k: agents(8)[k].system_prompt for k in ("baseline", "candidate")
+            },
+            "servers": {"baseline": "a" * 64, "candidate": "b" * 64},
+            "recall": {"baseline": "c" * 64, "candidate": "d" * 64},
+        }
+
+    def test_comparison_accepts_two_distinct_servers_on_the_same_task(self):
+        from study_grade import check_plan
+
+        check_plan(self.plan, self.data)
+
+    def test_comparison_refuses_a_condition_specific_instruction(self):
+        from study_grade import check_plan
+
+        self.plan["prompts"]["candidate"] += " Read additional material."
+        with self.assertRaisesRegex(ValueError, "comparison"):
+            check_plan(self.plan, self.data)
+
+    def test_comparison_rejects_substituting_a_server_digest(self):
+        from study_grade import check_plan
+
+        self.plan["servers"]["baseline"] = self.plan["servers"]["candidate"]
+        with self.assertRaisesRegex(ValueError, "comparison"):
+            check_plan(self.plan, self.data)
+
+    def test_only_the_registered_recall_schema_can_differ(self):
+        from harness.runner import digest
+
+        from study_grade import comparison_catalog
+
+        book = {
+            "name": "book",
+            "description": "Reserve space",
+            "inputSchema": {"type": "object"},
+        }
+        old = {
+            "name": "recall",
+            "description": "Read",
+            "inputSchema": {"type": "object"},
+        }
+        new = {**old, "description": "Read evidence"}
+        self.assertEqual(
+            comparison_catalog([old, book], digest(old)),
+            comparison_catalog([new, book], digest(new)),
+        )
+        self.assertNotEqual(
+            comparison_catalog([old, book], digest(old)),
+            comparison_catalog([new, {**book, "description": "Cancel"}], digest(new)),
+        )
+
+    def test_registered_recall_cannot_change_mid_study(self):
+        from study_grade import comparison_catalog
+
+        with self.assertRaisesRegex(ValueError, "recall interface"):
+            comparison_catalog([{"name": "recall"}], self.plan["recall"]["baseline"])

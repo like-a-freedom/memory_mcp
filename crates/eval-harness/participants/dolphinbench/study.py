@@ -17,10 +17,10 @@ if __name__ == "__main__":
 from agent_compare import prior_tasks
 from agent_panel import PanelCodex, run
 from codex_backend import LIMIT, MODEL, ConflictingPreview
-from native_codex import NativeCodex, ToolLimit, action_prompt
+from native_codex import NativeCodex, ToolLimit, action_prompt, dynamic_tools
 from native_transport import preflight
 from pilot import UPSTREAM
-from raw_history import inspect_history
+from raw_history import inspect_history, open_read_only
 from release import HERE, PIN, sha, verify
 
 
@@ -45,6 +45,8 @@ def agents(limit):
         "native": NativeCodex,
         "history": DatedAgent,
         "empty": DatedAgent,
+        "baseline": DatedAgent,
+        "candidate": DatedAgent,
     }
 
 
@@ -76,7 +78,7 @@ def select_tasks(releases, contrast, excluded, per_persona):
         if per_persona is not None:
             raise ValueError("Use the entire remaining deterministic set")
         tasks = sorted([p for group in groups for p in group], key=rank)
-    elif contrast == "memory":
+    elif contrast in ("memory", "server"):
         if (
             not per_persona
             or per_persona < 1
@@ -92,13 +94,15 @@ def select_tasks(releases, contrast, excluded, per_persona):
 
 
 def schedule(keys, contrast):
-    first, second = (
-        ("flat", "native") if contrast == "binding" else ("history", "empty")
-    )
+    first, second = {
+        "binding": ("flat", "native"),
+        "memory": ("history", "empty"),
+        "server": ("baseline", "candidate"),
+    }[contrast]
     counts = {}
     rows = []
     for i, (name, key) in enumerate(keys):
-        position = counts.setdefault(name, len(counts)) if contrast == "memory" else i
+        position = counts.setdefault(name, len(counts)) if contrast != "binding" else i
         counts[name] = position + 1
         rows.append(
             {
@@ -131,6 +135,7 @@ def prepare(
     stores,
     *,
     limit=LIMIT,
+    baseline=None,
 ):
     from harness.runner import digest
     from harness.submission import load_json
@@ -150,6 +155,21 @@ def prepare(
         }
     roles = agents(limit)
     rows = schedule(keys, contrast)
+    if contrast == "server":
+        if baseline is None:
+            raise ValueError("Missing server comparison baseline")
+        paths = {"baseline": baseline, "candidate": binary}
+        hashes = {arm: sha(path) for arm, path in paths.items()}
+        if len(set(hashes.values())) != 2:
+            raise ValueError("Server comparison needs different executables")
+        recall = {}
+        for arm, path in paths.items():
+            with open_read_only(path, None, None, empty=True) as server:
+                (tool,) = dynamic_tools(server.tools)
+                recall[arm] = digest(tool)
+        identity = {"servers": hashes, "recall": recall}
+    else:
+        identity = {"server": sha(binary)}
     return {
         "official": False,
         "release": PIN["commit"],
@@ -161,7 +181,7 @@ def prepare(
         "max_responses": max_responses,
         "limit": limit,
         "prompts": {arm: roles[arm].system_prompt for arm in rows[0]["order"]},
-        "server": sha(binary),
+        **identity,
         "histories": histories,
         "code": code_identity(),
         "cli": sha(cli),
@@ -202,12 +222,19 @@ def show_progress(attempts, limit, cap):
     )
 
 
-def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
+def execute(
+    out, plan, binary, cli, auth, releases, stores, *, resume=False, baseline=None
+):
     from harness.runner import run_lock, save
     from harness.submission import load_json
 
     limit = plan.get("limit", LIMIT)
     roles = agents(limit)
+    binaries = {"baseline": baseline, "candidate": binary}
+    if plan.get("contrast") == "server" and (
+        baseline is None or plan["servers"] != {k: sha(v) for k, v in binaries.items()}
+    ):
+        raise ValueError("Server binary differs from registered comparison")
     labels = [label for label, *_ in cells(plan)]
     if (
         not labels
@@ -246,7 +273,7 @@ def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
             try:
                 trial = run(
                     folder,
-                    binary,
+                    binaries.get(condition, binary),
                     cli,
                     auth,
                     releases,
@@ -290,10 +317,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--previous", type=Path, action="append", default=[])
     parser.add_argument("--exclude", action="append", default=[], metavar="PERSONA-ID")
-    parser.add_argument("--contrast", choices=["memory", "binding"], required=True)
+    parser.add_argument(
+        "--contrast", choices=["memory", "binding", "server"], required=True
+    )
     parser.add_argument("--per-persona", type=int)
     parser.add_argument("--stores", type=Path, required=True)
     parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument(
+        "--baseline-binary",
+        type=Path,
+        help="Reference executable for --contrast server",
+    )
     parser.add_argument("--turn-limit", type=int, default=LIMIT)
     parser.add_argument("--max-responses", type=int, required=True)
     parser.add_argument("--output", type=Path)
@@ -302,6 +336,13 @@ def main():
     args = parser.parse_args()
     if args.contrast == "binding" and args.turn_limit != LIMIT:
         parser.error("Flat comparison uses the original fixed turn limit")
+    if (args.contrast == "server") != (args.baseline_binary is not None):
+        parser.error(
+            "--contrast server requires --baseline-binary and only this contrast accepts it"
+        )
+    baseline = (
+        args.baseline_binary.resolve(strict=True) if args.baseline_binary else None
+    )
     cli, auth = isolated_env()
     releases = verify(UPSTREAM)
     excluded = prior_tasks(args.previous)
@@ -323,6 +364,7 @@ def main():
         cli,
         stores,
         limit=args.turn_limit,
+        baseline=baseline,
     )
     worst_case = len(list(cells(plan))) * plan["limit"]
     if args.max_responses < worst_case:
@@ -350,6 +392,7 @@ def main():
             releases,
             stores,
             resume=args.resume,
+            baseline=baseline,
         )
 
 
