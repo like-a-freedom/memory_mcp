@@ -64,9 +64,22 @@ pub(in crate::memory) async fn select_visible_observations(
             });
         }
     };
-    let candidates = search
+    let mut candidates = search
         .search_observations(&effective, tags, binding, literal.as_deref(), limit)
         .await?;
+    if candidates.is_empty()
+        && binding.is_none()
+        && let Some(statement) = super::query_mode::statement_on_miss(query, &effective)
+    {
+        candidates = search
+            .search_observations(&statement, tags, None, None, limit)
+            .await?;
+        // Never stack another relaxation onto a grammatical rewrite.
+        candidates.retain(|candidate| !candidate.partial_match);
+        for candidate in &mut candidates {
+            candidate.partial_match = true;
+        }
+    }
     let mut items = Vec::with_capacity(candidates.len());
     for candidate in candidates {
         if !visibility.may_read(&candidate.episode).await? {

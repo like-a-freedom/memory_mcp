@@ -288,6 +288,7 @@ fn is_presentation_directive(clause: &str) -> bool {
 const INTERROGATIVES: &[&str] = &[
     "what", "which", "who", "whom", "whose", "where", "when", "why", "how",
 ];
+const QUESTION_AUXILIARIES: &[&str] = &["did", "does", "do", "is", "are", "was", "were"];
 
 /// A question introduces a topic. Its opening words need not occur in an answer.
 /// Leave the body intact for identity lookup, literal guards and lexical search.
@@ -298,10 +299,7 @@ pub(super) fn observation_question_body(query: &str) -> Option<&str> {
     let head = word.to_lowercase();
     if INTERROGATIVES.contains(&head.as_str()) {
         if let Some((auxiliary, body)) = rest.split_once(char::is_whitespace)
-            && matches!(
-                auxiliary.to_ascii_lowercase().as_str(),
-                "did" | "does" | "do" | "is" | "are" | "was" | "were"
-            )
+            && QUESTION_AUXILIARIES.contains(&auxiliary.to_ascii_lowercase().as_str())
         {
             return Some(body.trim_start());
         }
@@ -315,12 +313,40 @@ pub(super) fn observation_question_body(query: &str) -> Option<&str> {
             | "когда"
             | "почему"
             | "как"
+            | "сколько"
             | "какой"
             | "какая"
             | "какое"
             | "какие"
     )
     .then_some(rest)
+}
+
+/// An answer to "Which lake did Nia cross?" may omit "did". Only remove
+/// one interior auxiliary in a plain question. Keep the leading term,
+/// remaining words, negation and literal spellings intact.
+pub(super) fn statement_on_miss(query: &str, body: &str) -> Option<String> {
+    let question = query.trim().strip_suffix('?')?;
+    let mut opening = question.split_whitespace();
+    let head = opening.next()?;
+    if !INTERROGATIVES.contains(&head.to_ascii_lowercase().as_str())
+        || QUESTION_AUXILIARIES.contains(&opening.next()?.to_ascii_lowercase().as_str())
+        || question.contains(['"', '\'', '`', '“', '”', '‘', '’', '«', '»'])
+    {
+        return None;
+    }
+    let mut words = body.split_whitespace().collect::<Vec<_>>();
+    let index = words
+        .iter()
+        .enumerate()
+        .skip(1)
+        .find_map(|(i, word)| QUESTION_AUXILIARIES.contains(word).then_some(i))?;
+    if index + 1 >= words.len() {
+        return None;
+    }
+    words.remove(index);
+    let statement = words.join(" ");
+    (crate::shared::search::search_query_term_set(&statement).len() >= 2).then_some(statement)
 }
 
 /// Keeps interrogative/request clauses for lexical candidate search while the

@@ -103,13 +103,18 @@ with partial coverage. Never infer earlier knowledge from migration time.
 For observation search, check visible declared names before treating
 an initial interrogative as grammar. A simple English or Russian question
 ending in `?` can match an answer without the opening question word,
-an English auxiliary or a leading English article. Recognize profile
+an English auxiliary, a leading English article or a quantity frame
+such as `how many`, `how much` or `сколько`. Recognize profile
 requests such as `tell me about` with or without a declared identity.
 Prefer a more literal name form, then the longest visible name in that
 form. Preserve ambiguity. Use the same resolution for continuation.
 Without a binding, keep the original query if removing the frame would
-leave only function words. This operation does not remove arbitrary
-words from the middle of a name or infer an answer.
+leave only function words. On an empty selection for an unbound, unquoted
+English question, retry without one lower-case interior auxiliary only
+if the opening did not already consume one. Preserve the leading term,
+negation and literal restrictions and require two distinct search terms.
+Accept only full matches of this retry and label them partial for the
+original question. Never apply this step to a declared subject.
 
 Split ASCII, Unicode and nonbreaking hyphens
 between letters for full-text matching after identity resolution. Keep

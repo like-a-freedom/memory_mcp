@@ -17,7 +17,7 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 
 Search one topic per call. For independent details, reuse the returned snapshot and any applicable window. For example, look up an equipment owner and a maintenance interval separately when they may come from different notes. Check that the sources refer to the same equipment before combining them. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
 
-Short questions such as `When does Aster open?` can match an answer without the opening words. A declared name can itself begin with a question word. Check the returned subject. For a complex question, retry with the exact subject and a few distinctive terms.
+Short questions such as `When does Aster open?` can match an answer without the opening words. On a miss, an English question such as `Which lake did Nia cross?` may also find a statement without `did`. Check the source on these `partial_match` results. A declared name can itself begin with a question word. Check the returned subject. For a complex question, retry with the exact subject and a few distinctive terms.
 
 For multi-word searches, a note covering the terms in its opening can rank above a newer passing mention. Check dates, conflicts and later corrections before using the first result as the current rule.
 

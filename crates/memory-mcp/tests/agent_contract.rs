@@ -939,6 +939,32 @@ async fn question_cursor_replays_the_same_resolved_alias_and_evidence() {
 }
 
 #[tokio::test]
+async fn question_grammar_on_a_miss_keeps_all_content_words_and_labels_the_result() {
+    let mut client = Client::new().await;
+    let answer = "Aster crossed the lake at pier B-2.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":answer},
+                {"content":"Aster crossed the lake at pier B-20."},
+                {"content":"Aster visited the lake at pier B-2."},
+                {"content":"Maple crossed the lake at pier B-2."}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"query":"Which lake did Aster cross B-2?"}))
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], answer);
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
 async fn long_description_surfaces_a_limited_lead_only_after_an_ordinary_miss() {
     let mut client = Client::new().await;
     let lead = "Juniper K-17 greenhouse ventilation uses the west vents.";

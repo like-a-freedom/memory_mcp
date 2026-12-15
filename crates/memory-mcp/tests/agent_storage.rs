@@ -1174,6 +1174,82 @@ async fn question_search_matches_the_answer_instead_of_requiring_the_question_wo
 }
 
 #[tokio::test]
+async fn quantity_question_finds_a_statement_without_its_auxiliary() {
+    let note = "Birch packed four crates.";
+    let hits = search_notes(
+        &[note, "Birch unpacked crates.", "Aster packed four crates."],
+        "How many crates did Birch pack?",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
+async fn russian_quantity_question_preserves_the_named_code() {
+    let note = "Проект К-3 получил пять заявок.";
+    let hits = search_notes(
+        &[note, "Проект К-30 получил шесть заявок."],
+        "Сколько заявок получил проект К-3?",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
+async fn query_keywords_are_not_rewritten_as_question_grammar() {
+    let hits = search_notes(&["Aster crossed the lake"], "lake did Aster cross", 10).await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn question_search_keeps_the_auxiliary_inside_a_quote() {
+    let hits = search_notes(
+        &["Aster crossed the lake."],
+        "Which \"lake did Aster cross\"?",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn question_search_does_not_remove_a_second_auxiliary() {
+    let hits = search_notes(
+        &["Aster swam yesterday."],
+        "What did Aster do yesterday?",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn repeating_one_word_is_insufficient_for_a_grammar_retry() {
+    let hits = search_notes(&["Quartz"], "Which quartz is quartz?", 10).await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn question_search_cannot_discard_a_negative_condition_on_retry() {
+    let hits = search_notes(
+        &["Aster crossed the lake."],
+        "Which lake did Aster not cross?",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn an_existing_literal_question_match_keeps_priority() {
+    let literal = "Which lake did Aster cross?";
+    let hits = search_notes(&[literal, "Aster crossed the lake."], literal, 10).await;
+    assert_eq!(hits, [literal]);
+}
+
+#[tokio::test]
 async fn question_search_recovers_an_unbound_profile_without_the_request_preamble() {
     let answer = "Saffron moved to the third floor.";
     let hits = search_notes(&[answer], "What do you know about Saffron?", 1).await;

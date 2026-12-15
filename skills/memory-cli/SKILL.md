@@ -13,7 +13,7 @@ memory_mcp retract --file authorized-withdrawal.json
 
 Check stdout and exit status together. A failed batch may have stored some items. Preserve receipts before retrying. These commands do not start model workers.
 
-Use a subject and distinctive words for `recall`. A short English or Russian question ending in `?` can match the answer without the opening question word.
+Use a subject and distinctive words for `recall`. Short English or Russian questions ending in `?` can match answers without the opening words, including quantity questions. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
 
 With `query`, scattered matches may be followed by a few related sources. Set `include_partial` to `true` for more or `false` to skip additions. When there is no strict match, all settings allow descriptive fallback. With `partial_matches_only`, treat the whole selection as leads and verify each condition.
 

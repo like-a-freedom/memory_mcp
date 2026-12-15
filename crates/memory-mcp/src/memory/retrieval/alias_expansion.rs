@@ -25,9 +25,13 @@ pub(in crate::memory) async fn observation_subject(
     let question =
         profile_body(query.trim()).or_else(|| super::query_mode::observation_question_body(query));
     let topic = question.and_then(|body| {
-        let (article, rest) = body.split_once(char::is_whitespace)?;
-        matches!(article.to_ascii_lowercase().as_str(), "a" | "an" | "the")
-            .then(|| rest.trim_start())
+        let (word, rest) = body.split_once(char::is_whitespace)?;
+        let prefix = word.to_ascii_lowercase();
+        let mut opening = query.split_whitespace();
+        let quantity = matches!(prefix.as_str(), "many" | "much")
+            && opening.next()?.eq_ignore_ascii_case("how")
+            && opening.next()? == word;
+        (quantity || matches!(prefix.as_str(), "a" | "an" | "the")).then(|| rest.trim_start())
     });
     let mut forms = [Some(query), question, topic]
         .into_iter()
