@@ -635,9 +635,11 @@ async fn candidate_framed_recall_preserves_escaped_citations() {
     let cursor = page["cursor"].as_str().expect("next page");
     assert_eq!(
         page["guidance"],
-        "Call recall with cursor alone to continue."
+        "Call recall with cursor alone for more text from this source."
     );
     let next = call(&mut io, "recall", json!({"cursor":cursor})).await;
+    assert_eq!(page["next_source_offset"], next["source_offset"]);
+    assert!(next.get("next_source_offset").is_none());
     assert!(next.get("guidance").is_none());
     let text = |value: &Value| value["items"][0]["content"].as_str().unwrap().to_owned();
     assert_eq!(text(page) + &text(&next), content);

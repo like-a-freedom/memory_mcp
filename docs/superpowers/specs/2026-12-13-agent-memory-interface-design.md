@@ -74,6 +74,7 @@ source. Reject request-wide failures before accepting any item.
 | Input | Meaning |
 |---|---|
 | `query` | Search text. Lead with the subject and distinctive terms. |
+| `include_partial` | Optional boolean with `query` only. Append eligible partial observations after strict matches. |
 | `ids` | Addressed array of source or claim IDs |
 | `cursor` | Opaque continuation used alone |
 | `detail` | Optional `brief`, `standard` (default) or `full` |
@@ -100,8 +101,10 @@ revision-visible replacements pass replay tests. Omit unprovable channels
 with partial coverage. Never infer earlier knowledge from migration time.
 
 In v3.1, observation search splits hyphens between letters for full-text
-search after identity resolution. Only an empty strict observation result
-can trigger descriptive fallback. Preserve the leading topic or resolved
+search after identity resolution. By default only an empty strict observation result
+can trigger descriptive fallback. With `include_partial: true`, keep strict
+matches first, exclude their IDs and fill only the remaining selection
+capacity under the same visibility and time boundaries. Preserve the leading topic or resolved
 alias, temporal and visibility filters. Require at least three distinct
 descriptors before fallback and match at least two distinct stems and half
 of the stem set. Reject relaxation for numeric descriptors, quoted phrases
@@ -117,6 +120,12 @@ rules on every read. Do not silently advance a failed continuation.
 
 Return `items` and `coverage`, including an empty array for an empty search.
 Disclose meaningful limitations, truncation and continuation when available.
+The per-source limits for brief, standard and full are 300, 1,200 and
+8,000 Unicode scalars respectively, subject to byte budgets. `start_index`
+and `source_offset` describe the first position and offset on this page.
+Return `next_source_offset` only alongside a cursor. A positive offset
+continues the current source, and zero starts the next selection position.
+This is a hint, never a request parameter. A cursor can still be invalidated.
 Preserve attribution and unresolved conflicts at every detail level.
 Reserve at most 8 KiB per page for repeated conflict pairs. Bound each
 side by the requested detail and one tenth of the serialized page budget

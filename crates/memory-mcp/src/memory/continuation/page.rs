@@ -12,6 +12,8 @@ pub struct SourcePage {
     pub cursor: Option<String>,
     pub start_index: usize,
     pub source_offset: usize,
+    /// Unicode scalar offset at the cursor. Zero starts the next selection position.
+    pub next_source_offset: Option<usize>,
 }
 
 const MAX_PAYLOAD: usize = 32 * 1024;
@@ -99,6 +101,9 @@ pub(crate) struct RecallPayload<'a> {
     known_at: chrono::DateTime<chrono::Utc>,
     start_index: usize,
     source_offset: usize,
+    /// Positive continues this source, zero advances to the next position.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_source_offset: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<EvidenceWindow>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -127,6 +132,7 @@ impl SourcePage {
             known_at: read.snapshot.known_at,
             start_index: self.start_index,
             source_offset: self.source_offset,
+            next_source_offset: self.next_source_offset,
             window: read.effective_window,
             subject: self
                 .subject
@@ -134,10 +140,10 @@ impl SourcePage {
                 .filter(|s| !matches!(s, SubjectMatch::Unbound)),
             conflicts: &read.conflicts,
             cursor: self.cursor.as_deref(),
-            guidance: self
-                .cursor
-                .as_ref()
-                .map(|_| "Call recall with cursor alone to continue."),
+            guidance: self.next_source_offset.map(|offset| match offset {
+                0 => "Call recall with cursor alone for the next position.",
+                _ => "Call recall with cursor alone for more text from this source.",
+            }),
         }
     }
 
@@ -210,7 +216,8 @@ impl RecallPages {
             snapshot,
             start_index: cursor.index,
             source_offset: cursor.offset,
-            // Reserve the longest issued handle before selecting any text.
+            // Reserve the longest handle, offset and guidance before selecting text.
+            next_source_offset: Some(usize::MAX),
             cursor: Some("0".repeat(64)),
         };
         let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
@@ -261,6 +268,7 @@ impl RecallPages {
                 remaining = room;
             }
         }
+        page.next_source_offset = next.map(|(_, offset)| offset);
         page.cursor = if let Some((index, offset)) = next {
             page.read
                 .selection

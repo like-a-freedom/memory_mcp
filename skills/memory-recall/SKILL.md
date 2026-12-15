@@ -19,6 +19,6 @@ Use `ids` instead of `query` to check particular sources or claims. Treat return
 
 Keep queries within 4096 UTF-8 bytes. Address up to 64 IDs per call, each at most 128 bytes.
 
-Send `cursor` alone to continue. Restart a read if the cursor is invalidated. For historical questions see [temporal selection](references/temporal.md).
+Send `cursor` alone to continue. With a cursor, a positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint. Restart a read if the cursor is invalidated. For historical questions see [temporal selection](references/temporal.md).
 
-Choose exactly one selector. With query or ids, detail may be brief, standard (default) or full. Follow every cursor needed for the answer, even with full detail. Use the same credential. A snapshot pins the cutoffs for a new selection. Current visibility rules still apply.
+Choose exactly one selector. For query or ids, `detail` limits each source to 300 Unicode scalars for `brief`, 1,200 for `standard` (default) or 8,000 for `full`. Byte limits can shorten any page. To read a long source in larger pieces, start a new read with its ID, the same snapshot and window, and `detail: "full"`. This restarts the text at zero. Follow every cursor needed for the answer, even with full detail. Use the same credential. A snapshot pins the cutoffs for a new selection. Current visibility rules still apply.

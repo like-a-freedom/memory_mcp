@@ -991,3 +991,48 @@ async fn expanded_recall_preserves_numeric_constraints() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["content"], query);
 }
+
+#[tokio::test]
+async fn recall_cursor_distinguishes_a_new_position_from_more_text() {
+    let mut client = Client::new().await;
+    let saved = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Kiln log."},{"content":"陶".repeat(601)}
+            ]}),
+        )
+        .await;
+    let ids = &saved["structuredContent"]["results"];
+    let result = client
+        .call(
+            "recall",
+            json!({"ids":[ids[0]["id"],ids[1]["id"]],"detail":"brief"}),
+        )
+        .await;
+    let first = &result["structuredContent"];
+    assert_eq!(first["items"][0]["content"], "Kiln log.");
+    assert_eq!(first["next_source_offset"], 0);
+    let more = client
+        .call("recall", json!({"cursor":first["cursor"]}))
+        .await;
+    let second = &more["structuredContent"];
+    assert_eq!(second["start_index"], 1);
+    assert_eq!(second["source_offset"], first["next_source_offset"]);
+    assert_eq!(second["next_source_offset"], 300);
+    let continued = client
+        .call("recall", json!({"cursor":second["cursor"]}))
+        .await;
+    let third = &continued["structuredContent"];
+    assert_eq!(third["start_index"], 1);
+    assert_eq!(third["source_offset"], second["next_source_offset"]);
+    assert_eq!(third["next_source_offset"], 600);
+    let end = client
+        .call("recall", json!({"cursor":third["cursor"]}))
+        .await;
+    let last = &end["structuredContent"];
+    assert_eq!(last["source_offset"], third["next_source_offset"]);
+    assert_eq!(last["items"][0]["content"], "陶");
+    assert!(last.get("next_source_offset").is_none());
+    assert!(last.get("cursor").is_none());
+}

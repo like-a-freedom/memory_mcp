@@ -660,6 +660,7 @@ fn escaped_page(bytes: usize) -> memory_mcp::memory::api::SourcePage {
         cursor: None,
         start_index: 0,
         source_offset: 0,
+        next_source_offset: None,
     };
     let envelope = memory_mcp::mcp::recall_payload(&page).expect("base page");
     let padding = bytes - envelope.to_string().len();
