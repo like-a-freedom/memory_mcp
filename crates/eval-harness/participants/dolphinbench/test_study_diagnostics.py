@@ -88,6 +88,47 @@ class ReplayQueries(unittest.TestCase):
             original, candidate, calls, {"A": "1", "B": "2", "C": "3"}, [{"2"}, {"3"}]
         )
 
+    def test_candidate_stages_keep_filters_and_only_join_labels_after_search(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.side_effect = [
+            page("A", cursor="next"), page("B"), page("A", "B", "C"), page(), page("D"),
+        ]
+        window = {"axis": "observation", "from": "2025-01-01"}
+        query = "mill turbine service 22"
+        counts = replay_queries(
+            original, candidate, [lookup(query=query, window=window)],
+            dict(A="1", B="2", C="3", D="4"), [{"2"}, {"3"}, {"4"}, {"5"}],
+            candidate_stages=True,
+        )
+        self.assertEqual(candidate.call.call_args_list, [
+            call("recall", dict(WHEN, query=query, window=window)),
+            call("recall", {"cursor": "next"}),
+            call("recall", dict(query=query, window=window, snapshot="local",
+                                include_partial=True, detail="overview")),
+            call("recall", dict(query="mill 22", window=window, snapshot="local",
+                                detail="overview")),
+            call("recall", dict(query="mill", window=window, snapshot="local",
+                                detail="overview")),
+        ])
+        self.assertEqual(counts["candidate_facts_first_page"], 0)
+        self.assertEqual(counts["candidate_facts_after_pages"], 1)
+        self.assertEqual(counts["candidate_facts_after_expansion"], 2)
+        self.assertEqual(counts["candidate_facts_topic_only"], 1)
+        self.assertEqual(counts["candidate_facts_unstored"], 1)
+
+    def test_literal_probe_keeps_signed_values_and_codes_intact(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.side_effect = [page(), page("A"), page("B")]
+        counts = replay_queries(
+            original, candidate, [lookup(query="mill A-7 speed -2.5")],
+            {"A": "1", "B": "2"}, [{"1"}, {"2"}], candidate_stages=True,
+        )
+        self.assertIn(call("recall", dict(query="mill A-7 -2.5", snapshot="local",
+                                         detail="overview")), candidate.call.call_args_list)
+        self.assertEqual(counts["candidate_facts_topic_literals"], 1)
+
     def test_detail_override_only_changes_candidate_opening(self):
         original, candidate = Mock(), Mock()
         original.call.return_value = page("A")

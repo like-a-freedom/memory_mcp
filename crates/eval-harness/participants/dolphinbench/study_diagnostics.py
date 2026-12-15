@@ -88,7 +88,36 @@ def _all_ids(server, first, clocks):
     raise ValueError("Incomplete replay traversal")
 
 
-def replay_queries(original, candidate, calls, mapping, origins, *, candidate_detail=None):
+def selection_stages(server, request, first, clocks):
+    """Diagnostic counterfactuals only. Never return broadened evidence to an actor."""
+    selected, _ = _all_ids(server, first, clocks)
+    pinned = {"snapshot": first["snapshot"], "detail": "overview"}
+    if "window" in request:
+        pinned["window"] = first.get("window") or request["window"]
+    query = request["query"]
+    expanded = selected
+    if selected and not request.get("include_partial"):
+        page = _page(server, dict(pinned, query=query, include_partial=True), clocks)
+        expanded, _ = _all_ids(server, page, clocks)
+        if expanded[:len(selected)] != selected:
+            raise ValueError("Candidate expansion changed strict prefix")
+    topic, *words = query.split()
+    constrained, broad = [], []
+    if topic != query.strip() and topic.isalnum() and "ambiguous_axis" not in first.get("limitations", []):
+        literals = [word for word in words if any(c.isdigit() for c in word)]
+        if literals and len(literals) < len(words):
+            probe = " ".join([topic, *literals])
+            page = _page(server, dict(pinned, query=probe), clocks)
+            constrained, _ = _all_ids(server, page, clocks)
+        page = _page(server, dict(pinned, query=topic), clocks)
+        broad, _ = _all_ids(server, page, clocks)
+    return selected, expanded, constrained, broad
+
+
+def replay_queries(
+    original, candidate, calls, mapping, origins, *,
+    candidate_detail=None, candidate_stages=False,
+):
     """Measure fixed query openings, independent of subsequent model behavior.
 
     Pinned histories are immutable. Reopen each query at its two recorded
@@ -102,6 +131,7 @@ def replay_queries(original, candidate, calls, mapping, origins, *, candidate_de
             i for i, targets in enumerate(origins) if not targets.isdisjoint(sessions)
         }
 
+    selected, supplemented, literals, topic = set(), set(), set(), set()
     first, exhausted, expanded, alternate = set(), set(), set(), set()
     stats = dict.fromkeys(("replayed_queries", "original_pages", "expansion_pages"), 0)
     if candidate is not None:
@@ -160,11 +190,26 @@ def replay_queries(original, candidate, calls, mapping, origins, *, candidate_de
             stats["query_fact_gains"] += len(facts(found) - facts(ids))
             stats["query_fact_losses"] += len(facts(ids) - facts(found))
             alternate.update(facts(found))
+            if candidate_stages:
+                stages = selection_stages(candidate, request, other, clocks)
+                selected.update(facts(stages[0]))
+                supplemented.update(facts(stages[1]))
+                literals.update(facts(stages[2]))
+                topic.update(facts(stages[3]))
 
     if candidate is not None:
         if candidate_detail:
             stats["candidate_detail"] = candidate_detail
         stats["candidate_facts_first_page"] = len(alternate)
+        if candidate_stages:
+            accepted = set(mapping.values())
+            stats.update(
+                candidate_facts_after_pages=len(selected),
+                candidate_facts_after_expansion=len(supplemented),
+                candidate_facts_topic_literals=len(literals - supplemented),
+                candidate_facts_topic_only=len(topic - supplemented - literals),
+                candidate_facts_unstored=sum(target.isdisjoint(accepted) for target in origins),
+            )
     return {
         **stats,
         "facts_first_page": len(first),

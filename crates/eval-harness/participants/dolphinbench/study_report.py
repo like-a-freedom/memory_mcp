@@ -81,7 +81,7 @@ def exposure(calls, mapping, texts, origins, anchor):
     }
 
 
-def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=None):
+def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=None, candidate_stages=False):
     from harness.runner import digest
     from harness.submission import check_messages
 
@@ -145,7 +145,7 @@ def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=
                 result.update(
                     replay_queries(
                         original, candidate, calls, mapping, origins,
-                        candidate_detail=candidate_detail,
+                        candidate_detail=candidate_detail, candidate_stages=candidate_stages,
                     )
                 )
         yield result
@@ -170,7 +170,13 @@ def main():
         choices=("brief", "standard", "full", "overview"),
         help="Override only the candidate's first-page detail during offline replay",
     )
+    parser.add_argument(
+        "--candidate-stages", action="store_true",
+        help="Diagnose selection, expansion and isolated first-word probes offline",
+    )
     args = parser.parse_args()
+    if args.candidate_stages and not args.candidate_binary:
+        parser.error("--candidate-stages requires --candidate-binary")
     if args.candidate_detail and not args.candidate_binary:
         parser.error("--candidate-detail requires --candidate-binary")
     if args.candidate_binary and not args.replay_binary:
@@ -219,6 +225,7 @@ def main():
                     releases,
                     servers=servers if args.replay_binary else None,
                     candidate_detail=args.candidate_detail,
+                    candidate_stages=args.candidate_stages,
                 )
             )
     columns = dict.fromkeys(k for result in results for k in result)

@@ -133,3 +133,23 @@ The additional traversal and three-ID policies above are separate
 offline diagnostics. In the CSV, `full_original` refers to recorded
 detail on the updated search. Zero openings give zero delivered sources.
 The ungraded attempt is excluded. No private message text is exported.
+
+### Locating candidate losses
+
+Add `--candidate-stages` to the offline report command to exhaust the
+candidate's cursors and compare the selected IDs with a same-snapshot
+expansion. The reporter verifies that expansion preserves the original
+ordered prefix. It then runs separate first-word probes for multi-word
+queries with an alphanumeric first word and an unambiguous date axis.
+One probe retains every whitespace-delimited word containing a digit
+when that yields a distinct query. The other keeps only the first word.
+Both preserve the applied window. These probes can drop constraints and
+must never be used to answer a task.
+
+Counts are deduplicated per task and fact. `candidate_facts_topic_literals`
+counts new references beyond expansion. `candidate_facts_topic_only` excludes
+both earlier sets. `candidate_facts_unstored` counts references with no
+accepted source. A miss can still reflect visibility, the time boundary,
+tokenization, identity resolution or the selection cap. These external
+probes cannot attribute a miss to an internal predicate. No target IDs
+or answer labels enter a server request.
