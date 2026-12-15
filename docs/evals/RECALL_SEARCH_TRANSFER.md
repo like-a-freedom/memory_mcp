@@ -212,3 +212,65 @@ one per panel. Blank rank means absent. `n` counts primary results.
 is a position within the supplementary list only. `size` counts compact
 UTF-8 bytes of structured content. The files omit private text, handles
 and source identifiers.
+
+## Separate controlled checks
+
+These are post-freeze diagnostics of supported lexical and temporal
+constraints. They do not measure free-form precision. The candidate also
+passed the native `agent-lifecycle` and `agent-memory-smoke` profiles and
+offline rescoring, one and two trials respectively.
+
+Store `{subject} shipped linen crates via depot {value}.` for each of the
+twelve rows below at 2023-04-04 00:00 UTC. Use `tool_observation`. Verify
+by ID, then query read-only clones at 2023-04-05 00:00 UTC. The third
+column gives a near miss for each literal.
+
+| Subject | Value | Near miss |
+| --- | --- | --- |
+| Auburn | A-7 | A-70 |
+| Birch | 71 | -71 |
+| Cedar | 45% | 45 |
+| Dapple | 9.5 | 9 |
+| Elm | 7kg | 7 |
+| Flint | +4 | 4 |
+| Granite | 5/8 | 5 |
+| Heron | R24 | 24 |
+| Ivory | 19:30 | 19 |
+| Juniper | 8.0 | 8.00 |
+| Kestrel | 8_4 | 84 |
+| Larch | K-12 | K-1 |
+
+Use `S` for the subject, `V` for its value and `W` for the near miss.
+The table counts a result only when the expected source is the sole
+visible item across primary and secondary lists.
+
+| Query shape | Expected | Baseline | Candidate |
+| --- | --- | ---: | ---: |
+| `S linen crates V` | Strict | 12 | 12 |
+| `What did S ship V?` | Strict | 0 | 12 |
+| `Which crates did S ship V?` | Partial | 0 | 12 |
+| `S shipped linen crates via velvet hangers` | Partial | 12 | 12 |
+| `S shipped linen velvet windows hangers gravel cherry` | Partial | 0 | 12 |
+
+All 36 partial results on the candidate had both the item flag and the
+selection-level warning. The example with hangers illustrates the boundary.
+The source supports linen and crates but says nothing about hangers.
+
+Both servers returned **zero items on all 132 negative calls** per arm.
+The eleven checks per row were as follows.
+
+* Three near misses, `What did S ship W?`, `Which crates did S ship W?`
+  and `S linen crates via depot W` with explicit expansion on the last.
+* Two negatives, `What did S not ship linen crates via depot?` and
+  `Which crates did S not ship?`, plus `Which "crates did S ship"?`.
+* Three explicit expansions, `Orchid shipped linen crates via depot`,
+  `S bought purple cherry wheels` and `S linen bought purple cherry wheels`.
+  The absent-topic control repeats across rows.
+* `What did S ship?` with an observation window before 2023-04-04 and
+  `S shipped linen crates` with a knowledge cutoff at 2023-04-03 00:00 UTC.
+
+The [integration tests](../../crates/memory-mcp/tests/agent_contract.rs)
+also exercise withdrawal, pinned revisions and partial evidence across
+cursors. [Identity checks](../../crates/memory-mcp/tests/agent_identity.rs)
+exercise declared names and aliases. These controls do not establish that
+the system can resolve arbitrary contradictions in natural language.
