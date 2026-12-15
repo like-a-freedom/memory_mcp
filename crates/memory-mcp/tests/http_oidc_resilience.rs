@@ -135,6 +135,17 @@ async fn ready_identity() -> (OidcProviderFixture, HttpServerFixture, String) {
     (p, s, access)
 }
 
+fn assert_tool_refusal(response: &serde_json::Value, code: &str, retryable: bool) {
+    let result = &response["payload"]["result"];
+    assert_eq!(response["http_status"], 200, "{response}");
+    assert_eq!(result["isError"], true, "{response}");
+    assert_eq!(result["structuredContent"]["code"], code, "{response}");
+    assert_eq!(
+        result["structuredContent"]["retryable"], retryable,
+        "{response}"
+    );
+}
+
 #[tokio::test]
 async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
     let (_provider, s, access) = ready_identity().await;
@@ -150,19 +161,13 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
     let limited = tokio::time::timeout(Duration::from_secs(45), async {
         for _ in 0..1000 {
             let response = call().await;
-            assert_eq!(response["http_status"], 200, "{response}");
-            assert_eq!(response["payload"]["result"]["isError"], true, "{response}");
-            assert!(
-                response.to_string().contains("invalid_arguments"),
-                "{response}"
-            );
+            assert_tool_refusal(&response, "invalid_arguments", false);
         }
         call().await
     })
     .await
     .expect("calls complete within the rate limit window");
-    assert_eq!(limited["payload"]["result"]["isError"], true, "{limited}");
-    assert!(limited.to_string().contains("rate limit"), "{limited}");
+    assert_tool_refusal(&limited, "rate_limited", true);
     let other = mcp_call(
         s.client(),
         &s.base_url,
@@ -171,9 +176,7 @@ async fn oauth_tool_rate_limit_is_isolated_from_another_tenant() {
         serde_json::json!({"name":"remember","arguments":{}}),
     )
     .await;
-    assert_eq!(other["http_status"], 200, "{other}");
-    assert_eq!(other["payload"]["result"]["isError"], true, "{other}");
-    assert!(other.to_string().contains("invalid_arguments"), "{other}");
+    assert_tool_refusal(&other, "invalid_arguments", false);
 }
 #[tokio::test]
 async fn unknown_key_with_failed_refresh_returns_503() {
