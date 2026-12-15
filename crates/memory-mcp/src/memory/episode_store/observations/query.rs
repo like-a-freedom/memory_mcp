@@ -117,14 +117,16 @@ pub(super) fn focused_candidates(eligible: &str) -> String {
     )
 }
 
-/// Intersect the distinct query stems once each. Repeated occurrences in
-/// the source cannot consume a query stem twice. Apply the coverage test
-/// before hydrating dependencies or ranking the bounded result.
+/// The index can collapse distinct words to a single stem. Remove both
+/// subject spellings again after analysis so an inflection of the subject
+/// cannot count as a second independent constraint. Intersect each distinct
+/// descriptor once before hydrating dependencies or ranking the result.
 pub(super) fn descriptive_candidates(eligible: &str) -> String {
     format!(
-        "({{ LET $words = array::distinct(search::analyze('memory_fts', $terms));
-            LET $required = search::analyze('memory_fts', $topic);
+        "({{ LET $required = search::analyze('memory_fts', $topic);
             LET $other = IF $alias != NULL {{ search::analyze('memory_fts', $alias) }};
+            LET $words = array::complement(array::distinct(search::analyze('memory_fts', $terms)),
+                array::concat($required, $other ?? []));
             (SELECT id, episode_id, score, size,
                 (opening CONTAINSALL $required OR ($other != NONE AND opening CONTAINSALL $other)) AS focused
              FROM (SELECT id, episode_id, array::len(array::intersect($words, tokens)) AS score,

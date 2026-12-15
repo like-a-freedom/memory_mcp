@@ -1467,6 +1467,17 @@ async fn descriptive_search_does_not_count_the_topic_twice() {
 }
 
 #[tokio::test]
+async fn descriptive_search_does_not_count_an_inflection_of_the_topic_as_a_descriptor() {
+    let hits = search_notes(
+        &["Sailing course", "Sailing course fees"],
+        "Sailing sail course fees schedule",
+        10,
+    )
+    .await;
+    assert_eq!(hits, ["Sailing course fees"]);
+}
+
+#[tokio::test]
 async fn descriptive_search_filters_restricted_matches_before_ranking() {
     use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
     let store = EpisodeStoreClient::new(database().await, "tenant");

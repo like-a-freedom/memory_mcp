@@ -140,8 +140,9 @@ paging. This cap is independent of the requested detail level. Explicit
 expansion can find more even without a `selection_limit` warning.
 
 Apply the same visibility and time boundaries throughout. Preserve the leading topic or resolved
-alias, temporal and visibility filters. Require at least three distinct
-descriptors before fallback and match at least two distinct stems and half
+alias, temporal and visibility filters. Exclude stems of both the resolved
+name and its searched alias from descriptor counts, including inflections.
+Require at least three distinct descriptors before fallback and match at least two distinct stems and half
 of the stem set. Reject relaxation for numeric descriptors, quoted phrases
 and the supported English and Russian negation markers. Report `partial_match: true` on each source admitted by
 descriptive fallback, including continuations. Omit it on strict matches

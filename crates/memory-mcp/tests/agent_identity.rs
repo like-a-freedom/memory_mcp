@@ -582,6 +582,38 @@ async fn descriptive_search_keeps_the_bound_subject_for_a_multiword_alias() {
 }
 
 #[tokio::test]
+async fn inflected_alias_cannot_supply_a_missing_descriptor() {
+    let (db, service) = setup().await;
+    let results = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![
+                assertion("Iris Club", &["Sailing Group"]),
+                "Sailing Group course".into(),
+                "Iris Club course fees".into(),
+            ],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("admit");
+    let [Stored(_), Stored(_), Stored(canonical)] = results.as_slice() else {
+        panic!("all admitted")
+    };
+    let hits = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "Sailing Group sail course fees schedule",
+        10,
+    )
+    .await
+    .expect("search");
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(&hits.items[0].source_id, canonical);
+}
+
+#[tokio::test]
 async fn numeric_alias_near_miss_cannot_displace_the_canonical_name() {
     let (db, service) = setup().await;
     let results = remember_batch(
