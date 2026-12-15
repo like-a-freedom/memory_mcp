@@ -157,14 +157,28 @@ pub(super) fn predicate(
             format!("content @{index}@ $match{index}")
         };
         let matches = match (description, topic) {
-            // Every eligible record has the topic and at least one descriptor.
-            // Intersect postings, falling back to a topic scan for long inputs.
             (Some(d), Some(topic)) if d.terms.len() <= MAX_TERMS => {
-                let clauses = d
-                    .terms
-                    .iter()
-                    .map(|term| bind(&format!("{topic} {term}")))
-                    .collect::<Vec<_>>();
+                // Every admissible result has two distinct descriptor stems.
+                // Under the class tokenizer each alphabetic word contributes
+                // at most one. Intersect their postings before reading text.
+                // Stay within the existing budget for both spellings combined.
+                let count = d.terms.len();
+                let pairs = count * count.saturating_sub(1) / 2;
+                let spellings = if literal.is_some() { 2 } else { 1 };
+                let use_pairs = pairs * spellings <= 2 * MAX_TERMS
+                    && d.terms
+                        .iter()
+                        .all(|word| word.chars().all(char::is_alphabetic));
+                let mut clauses = Vec::new();
+                for (i, term) in d.terms.iter().enumerate() {
+                    if use_pairs {
+                        for other in &d.terms[..i] {
+                            clauses.push(bind(&format!("{topic} {term} {other}")));
+                        }
+                    } else {
+                        clauses.push(bind(&format!("{topic} {term}")));
+                    }
+                }
                 format!("({})", clauses.join(" OR "))
             }
             (_, Some(topic)) => bind(topic),

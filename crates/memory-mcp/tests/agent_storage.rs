@@ -1415,6 +1415,39 @@ async fn partial_search_orders_by_term_coverage_before_limiting() {
 }
 
 #[tokio::test]
+async fn every_pair_of_four_descriptors_can_recover_an_observation() {
+    let pairs = [
+        "Aster birch cedar",
+        "Aster birch pine",
+        "Aster birch willow",
+        "Aster cedar pine",
+        "Aster cedar willow",
+        "Aster pine willow",
+    ];
+    let mut notes = pairs.to_vec();
+    notes.extend(["Aster birch birch", "Maple cedar pine willow"]);
+    let mut hits = search_notes(&notes, "Aster birch cedar pine willow", 10).await;
+    hits.sort();
+    assert_eq!(hits, pairs);
+}
+
+#[tokio::test]
+async fn long_descriptions_keep_a_terminal_pair_of_inflected_words_and_the_code() {
+    let note = "Lotus inspected batteries K-6.";
+    let hits = search_notes(
+        &[
+            note,
+            "Lotus inspected batteries K-60.",
+            "Lotus batteries K-6.",
+        ],
+        "Lotus record report tools route inspect battery K-6",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
 async fn partial_search_preserves_explicit_numbers() {
     let hits = search_notes(
         &["Atlas deployment checklist for 2024"],
