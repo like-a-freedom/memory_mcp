@@ -9,6 +9,8 @@ Call `recall` before relying on prior decisions.
 
 If the question uses a different reference date from the server clock, set `valid_at` to that instant. Leave `known_at` unset unless the question also limits when evidence was recorded. See [temporal selection](references/temporal.md).
 
+For a date range, choose `window.axis` and supply `from` or `before`. If `ambiguous_axis` appears, the range was not applied. Repeat the selection with an explicit axis before relying on its dates.
+
 ```json
 {"query":"Atlas production database"}
 ```

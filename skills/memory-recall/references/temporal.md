@@ -8,10 +8,14 @@ For the state at a specified instant using everything recorded so far, set only 
 {"query":"Atlas service owner","valid_at":"2026-11-20T14:00:00+01:00"}
 ```
 
-To restrict observations to November use a half-open window.
+Choose `observation` for when the source was observed, `recording` for when it entered memory or `event` for explicit occurrence days. A date in the query can restrict the words matched. A window can select a dated source even when its text omits the date.
+
+Use at least one bound. `from` is inclusive and `before` is exclusive. A date means midnight UTC. For other boundaries use an RFC 3339 timestamp with an offset. This example restricts observations to November.
 
 ```json
-{"query":"Atlas deployment observations","window":{"from":"2026-11-01","before":"2026-12-01","axis":"observation"}}
+{"query":"Atlas deployment","window":{"from":"2026-11-01","before":"2026-12-01","axis":"observation"}}
 ```
 
-For a different question at the same cutoffs, send the returned `snapshot` with the new query or IDs. Omit both explicit clocks. Review inferred filters and any limitations before drawing conclusions.
+For a different question at the same cutoffs, send the returned `snapshot` with the new query or IDs. Omit both explicit clocks. Repeat any window you still need.
+
+Check the returned window. When the axis is omitted, recall can infer it from unambiguous wording. With `ambiguous_axis`, the range was not applied. Repeat the selection using the snapshot and the intended axis. Continuing a cursor preserves the original selection.

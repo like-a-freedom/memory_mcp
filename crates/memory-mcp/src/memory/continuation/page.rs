@@ -141,6 +141,9 @@ impl SourcePage {
             conflicts: &read.conflicts,
             cursor: self.cursor.as_deref(),
             guidance: match self.next_source_offset {
+                _ if read.limitations.contains(&SourceLimitation::AmbiguousAxis) => Some(
+                    "Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.",
+                ),
                 Some(0) => Some("Call recall with cursor alone for the next position."),
                 Some(_) => Some("Call recall with cursor alone for more text from this source."),
                 None if read.selection.is_empty()

@@ -1106,3 +1106,67 @@ async fn explicit_valid_time_can_read_a_later_observation_without_backdating_kno
     assert_eq!(page["items"][0]["id"], id, "{page}");
     assert_eq!(page["items"][0]["observed_at"], "2040-03-20T08:30:00Z");
 }
+
+#[tokio::test]
+async fn recall_window_discovery_explains_the_axis_and_both_bounds() {
+    let schema = Client::new().await.tool("recall").await;
+    let input = &schema["inputSchema"];
+    let window = &input["$defs"]["RecallWindow"]["properties"];
+    let axis = window["axis"]["description"]
+        .as_str()
+        .expect("axis guidance");
+    assert!(axis.contains("event") && axis.contains("observation") && axis.contains("recording"));
+    assert!(
+        window["from"]["description"]
+            .as_str()
+            .is_some_and(|s| s.contains("Inclusive"))
+    );
+    assert!(
+        window["before"]["description"]
+            .as_str()
+            .is_some_and(|s| s.contains("Exclusive"))
+    );
+}
+
+#[tokio::test]
+async fn recall_window_ambiguity_explains_that_the_range_was_not_applied() {
+    let mut client = Client::new().await;
+    client.call("remember", json!({"items":[{"content":"Maple has a new caretaker.","observed_at":"2020-05-01T10:00:00Z"}]})).await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"Maple", "window":{"from":"2021-01-01"}}),
+        )
+        .await;
+    let page = &reply["structuredContent"];
+    assert_eq!(page["items"][0]["content"], "Maple has a new caretaker.");
+    assert!(page.get("window").is_none());
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limitations")
+            .contains(&json!("ambiguous_axis"))
+    );
+    let guidance = page["guidance"].as_str().expect("unapplied range guidance");
+    assert!(guidance.contains("not applied") && guidance.contains("window.axis"));
+}
+
+#[tokio::test]
+async fn recall_window_uses_observation_dates_even_when_content_has_no_dates() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Maple has a new caretaker.","observed_at":"2020-05-01T00:00:00Z"},
+                {"content":"Maple needs watering.","observed_at":"2020-06-01T00:00:00Z"}
+            ]}),
+        )
+        .await;
+    let reply = client.call("recall", json!({"query":"Maple", "window":{"axis":"observation","from":"2020-05-01","before":"2020-06-01"}})).await;
+    let items = reply["structuredContent"]["items"]
+        .as_array()
+        .expect("observations");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], "Maple has a new caretaker.");
+}

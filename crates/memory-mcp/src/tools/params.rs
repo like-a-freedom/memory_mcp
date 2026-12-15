@@ -57,6 +57,7 @@ pub struct RecallParams {
     /// Only include evidence recorded by this time. Defaults to server time. Omit to use what is known now.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none", extend("format"="date-time"))]
     known_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Restrict dates independently of search words. Choose an axis and at least one bound.
     #[schemars(
         default,
         with = "RecallWindow",
@@ -68,10 +69,13 @@ pub struct RecallParams {
 #[serde(deny_unknown_fields)]
 #[schemars(extend("anyOf"=[{"required":["from"]},{"required":["before"]}]))]
 struct RecallWindow {
+    /// Use observation for when something was observed, recording for when it was stored, or event for explicit occurrence days. An ambiguous axis leaves the range unapplied.
     #[schemars(default, with = "WindowAxis", skip_serializing_if = "Option::is_none")]
     axis: Option<WindowAxis>,
+    /// Inclusive start. UTC date (YYYY-MM-DD) or RFC 3339 instant with offset.
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     from: Option<String>,
+    /// Exclusive end. UTC date (YYYY-MM-DD) or RFC 3339 instant with offset.
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     before: Option<String>,
 }
