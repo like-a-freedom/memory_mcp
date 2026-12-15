@@ -131,17 +131,8 @@ async def converse(request, server, folder, backend=None, *, diagnostic_defaults
         settings = {"model": "offline-script-v1", "tools": tools}
         if backend is not None:
             settings = backend.settings(tools)
-        for _ in range(6):
-            visible = json.dumps(
-                {"messages": messages, "tools": tools}, allow_nan=False
-            )
-            inputs.append(visible)
-            respond = scripted_turn if backend is None else backend.respond
-            assistant = respond(**json.loads(visible))
-            messages.append(assistant)
-            if not assistant.get("tool_calls"):
-                break
-            (call,) = assistant["tool_calls"]
+
+        async def dispatch(call):
             name, args = call["name"], call["arguments"]
             if name not in names or call["id"] in seen:
                 raise ValueError("Undiscovered tool or repeated call ID")
@@ -165,15 +156,28 @@ async def converse(request, server, folder, backend=None, *, diagnostic_defaults
                     body = load_json(reply.content[0].text)
                     actions.append({"tool": name, "args": args, "result": body})
             native.append(result)
-            messages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": call["id"],
-                    "content": json.dumps(body, allow_nan=False),
-                }
-            )
+            return json.dumps(body, allow_nan=False)
+
+        if hasattr(backend, "interact"):
+            messages = await backend.interact(request.dated_message, settings, dispatch)
         else:
-            raise ValueError("Turn limit")
+            for _ in range(6):
+                visible = json.dumps(
+                    {"messages": messages, "tools": tools}, allow_nan=False
+                )
+                inputs.append(visible)
+                respond = scripted_turn if backend is None else backend.respond
+                assistant = respond(**json.loads(visible))
+                messages.append(assistant)
+                if not assistant.get("tool_calls"):
+                    break
+                (call,) = assistant["tool_calls"]
+                reply = await dispatch(call)
+                messages.append(
+                    {"role": "tool", "tool_call_id": call["id"], "content": reply}
+                )
+            else:
+                raise ValueError("Turn limit")
     log = Path(request.apps["env"]["DOLPHINBENCH_LOG_PATH"]).read_bytes()
     (folder / "calls.jsonl").write_bytes(log)
     schemas = (

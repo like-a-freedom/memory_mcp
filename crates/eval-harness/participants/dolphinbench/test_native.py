@@ -1,0 +1,171 @@
+"""Codex app-server protocol checks with controlled CLI and tool events."""
+
+import unittest
+from unittest.mock import AsyncMock
+
+from harness.submission import check_messages, token_counts
+from native_codex import NativeTurn, dynamic_tools
+
+CATALOG = [
+    {"name": "lookup", "description": "Read a note.", "inputSchema": {"type": "object"}}
+]
+TEXT = "What changed?"
+USER = {"type": "userMessage", "content": [{"type": "text", "text": TEXT}]}
+ANSWER = {"type": "agentMessage", "phase": "final_answer", "text": "Done"}
+RESULT = '{"note":"green"}'
+
+
+def call(key):
+    return {"tool": "lookup", "arguments": {"q": "Atlas"}, "callId": key}
+
+
+def completed(key):
+    return {
+        "type": "dynamicToolCall",
+        "id": key,
+        "tool": "lookup",
+        "arguments": {"q": "Atlas"},
+        "status": "completed",
+        "success": True,
+        "contentItems": [{"type": "inputText", "text": RESULT}],
+    }
+
+
+def usage(n):
+    def counts(k):
+        return {
+            "inputTokens": 10 * k,
+            "outputTokens": 5 * k,
+            "cachedInputTokens": 3 * k,
+            "reasoningOutputTokens": k,
+            "totalTokens": 15 * k,
+        }
+
+    return {"last": counts(1), "total": counts(n)}
+
+
+class Conversation(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.dispatch = AsyncMock(return_value=RESULT)
+        self.turn = NativeTurn(TEXT, dynamic_tools(CATALOG))
+        self.turn.completed(USER)
+
+    async def test_parallel_calls_share_one_response_and_keep_dispatch_order(self):
+        await self.turn.call(call("a"), self.dispatch)
+        await self.turn.call(call("b"), self.dispatch)
+        self.turn.completed(completed("b"))
+        self.turn.completed(completed("a"))
+        self.turn.usage(usage(1))
+        self.turn.completed(ANSWER)
+        self.turn.usage(usage(2))
+        messages = self.turn.finish()
+        self.assertEqual(len(check_messages(messages, "test")), 2)
+        self.assertEqual(
+            [m["tool_call_id"] for m in messages if m["role"] == "tool"], ["a", "b"]
+        )
+        self.assertEqual(len(self.turn.ledger), 2)
+        self.assertEqual(token_counts(messages[1]["usage"])["input_tokens"], 7)
+
+    async def test_unknown_tool_cannot_run(self):
+        with self.assertRaises(ValueError):
+            await self.turn.call({**call("a"), "tool": "execute"}, self.dispatch)
+        self.dispatch.assert_not_awaited()
+
+    async def test_duplicate_call_id_never_repeats_a_side_effect(self):
+        await self.turn.call(call("a"), self.dispatch)
+        with self.assertRaises(ValueError):
+            await self.turn.call(call("a"), self.dispatch)
+        self.dispatch.assert_awaited_once()
+
+    async def test_altered_tool_output_is_rejected(self):
+        await self.turn.call(call("a"), self.dispatch)
+        with self.assertRaises(ValueError):
+            self.turn.completed({**completed("a"), "contentItems": []})
+
+    def test_usage_must_reconcile_to_thread_total(self):
+        self.turn.completed(ANSWER)
+        with self.assertRaises(ValueError):
+            self.turn.usage(usage(2))
+
+    def test_assistant_without_usage_cannot_finish(self):
+        self.turn.completed(ANSWER)
+        with self.assertRaises(ValueError):
+            self.turn.finish()
+
+    def test_commentary_is_not_a_terminal_answer(self):
+        self.turn.completed({**ANSWER, "phase": "commentary"})
+        with self.assertRaises(ValueError):
+            self.turn.usage(usage(1))
+
+    def test_rejects_unexpected_native_actions(self):
+        with self.assertRaises(ValueError):
+            self.turn.completed({"type": "commandExecution"})
+
+    async def test_parallel_overrun_never_dispatches_excess_work(self):
+        from native_codex import ToolLimit
+
+        await self.turn.call(call("a"), self.dispatch)
+        await self.turn.call(call("b"), self.dispatch)
+        await self.turn.call(call("c"), self.dispatch)
+        await self.turn.call(call("d"), self.dispatch)
+        with self.assertRaises(ToolLimit):
+            await self.turn.call(call("e"), self.dispatch)
+        self.assertEqual(self.dispatch.await_count, 4)
+
+
+class Journal(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import MagicMock, patch
+
+        from harness.runner import save
+        from native_codex import NativeCodex
+
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.backend = NativeCodex(None, None, self.folder)
+        client = AsyncMock()
+        client.start.return_value = ("T", "A")
+        client.read.side_effect = [
+            {"method": "item/completed", "params": {"item": USER}},
+            {
+                "method": "item/tool/call",
+                "params": {**call("x"), "threadId": "T", "turnId": "A"},
+                "id": 9,
+            },
+            {"method": "item/completed", "params": {"item": completed("x")}},
+            {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": usage(1)}},
+            {"method": "item/completed", "params": {"item": ANSWER}},
+            {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": usage(2)}},
+            {
+                "method": "turn/completed",
+                "params": {"turn": {"id": "A", "status": "completed"}},
+            },
+        ]
+        connection = MagicMock()
+        connection.__aenter__.return_value = client
+        with patch("native_transport.isolated", return_value=connection):
+            self.messages = await self.backend.interact(
+                TEXT, self.backend.settings(CATALOG), AsyncMock(return_value=RESULT)
+            )
+        save(self.folder / "controller.json", self.backend.accounting())
+
+    def test_journal_replays_the_same_messages_without_clients(self):
+        from agent_trace import replay
+
+        self.assertEqual(replay(self.folder), (self.messages, {"lookup"}, "final", 2))
+
+    def test_edited_journal_cannot_be_replayed(self):
+        from agent_trace import replay
+
+        path = self.folder / "native.json"
+        path.write_text(path.read_text().replace("green", "red"))
+        with self.assertRaisesRegex(ValueError, "journal"):
+            replay(self.folder)
+
+    def test_truncated_ledger_cannot_be_replayed(self):
+        from agent_trace import replay
+
+        (self.folder / "cli.json").write_text("[]")
+        with self.assertRaisesRegex(ValueError, "ledger"):
+            replay(self.folder)

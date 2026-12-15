@@ -15,6 +15,10 @@ def replay(folder):
     from harness.runner import digest
     from harness.submission import load_json
 
+    if (folder / "native.json").exists():
+        from native_codex import replay_native
+
+        return replay_native(folder)
     ledger = load_json((folder / "cli.json").read_bytes())
     if not 0 < len(ledger) <= LIMIT:
         raise ValueError("Invalid turn count")
@@ -68,14 +72,17 @@ def replay(folder):
 def summarize(folder):
     from harness.submission import load_json
 
-    messages, names, stop, turns = replay(folder)
+    messages, names, stop, _ = replay(folder)
     seen = set()
     pending = []
     calls = []
     new_ids = []
     empty = errors = 0
-    for proposal, reply in zip(messages[1::2], messages[2::2], strict=True):
-        (call,) = proposal["tool_calls"]
+    by_id = {c["id"]: c for m in messages for c in m.get("tool_calls", [])}
+    for reply in messages:
+        if reply["role"] != "tool":
+            continue
+        call = by_id[reply["tool_call_id"]]
         calls.append(call["name"])
         body = load_json(reply["content"])
         if isinstance(body, dict) and body.get("isError"):
@@ -95,7 +102,7 @@ def summarize(folder):
         seen.update(ids)
     return {
         "stop": stop,
-        "remaining_calls": LIMIT - turns if stop == "final" else None,
+        "remaining_calls": LIMIT - 1 - len(calls) if stop == "final" else None,
         "recall_available": "recall" in names,
         "calls": calls,
         "errors": errors,
