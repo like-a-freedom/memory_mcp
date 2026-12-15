@@ -56,6 +56,8 @@ pub enum SourceLimitation {
     AmbiguousSubject,
     Truncated,
     SourcePreview,
+    /// The entire pinned selection consists of descriptive leads.
+    PartialMatchesOnly,
     /// Additional eligible sources did not fit the pinned selection.
     SelectionLimit,
 }

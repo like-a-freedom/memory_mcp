@@ -9,7 +9,7 @@ When current data leaves a prior agreement, preference or exception unclear, che
 
 Start searches with a name and a few distinctive words. For short questions, verify the resolved subject before relying on a match.
 
-* Use `recall` for evidence. Distinguish a source from an assertion. Related sources may follow scattered matches. Check coverage and verify missing details on `partial_match` items. With `selection_limit`, narrow the query or window on the same snapshot. For long matches, scan with `detail: "overview"`, then verify selected IDs with the same snapshot, window and `detail: "full"`. To reuse an applied window, copy only `axis` and the supplied bounds (`from`, `before`). Omit `inferred`.
+* Use `recall` for evidence. Distinguish a source from an assertion. Related sources may follow scattered matches. Verify missing details on `partial_match` items. With `partial_matches_only`, every result needs that check. With `selection_limit`, narrow the query or window on the same snapshot. For long matches, scan with `detail: "overview"`, then verify selected IDs with the same snapshot, window and `detail: "full"`. To reuse an applied window, copy only `axis` and the supplied bounds (`from`, `before`). Omit `inferred`.
 * Use `remember` for authorized source text. Preserve source wording and inspect each receipt.
 * Use `retract` for an explicitly authorized withdrawal. Check the ID and reason first.
 

@@ -168,12 +168,17 @@ impl SourcePage {
             }
             None => None,
         };
-        let verify = read
-            .selection
-            .iter()
-            .flatten()
-            .any(|item| item.partial_match)
-            .then_some("Verify missing details on partial_match items. Search separately with this snapshot and the same window.");
+        let verify = if read
+            .limitations
+            .contains(&SourceLimitation::PartialMatchesOnly)
+        {
+            Some(
+                "Only partial_match leads. They may cover just the subject and two details. Verify each condition separately with this snapshot and the same window.",
+            )
+        } else {
+            read.selection.iter().flatten().any(|item| item.partial_match)
+                .then_some("Verify missing details on partial_match items. Search separately with this snapshot and the same window.")
+        };
         let refine = read.limitations.contains(&SourceLimitation::SelectionLimit)
             .then_some("More matches exist outside this selection. Narrow the query or window with this snapshot.");
         let hints = [hint, verify, refine]
@@ -208,6 +213,9 @@ impl RecallPages {
         subject: Option<SubjectMatch>,
     ) -> Result<SourcePage, MemoryError> {
         let snapshot = cursor.snapshot.clone();
+        if cursor.partial_from == Some(0) {
+            read.limitations.push(SourceLimitation::PartialMatchesOnly);
+        }
         read.selection.drain(..cursor.index);
         if cursor.offset > 0 {
             let item = read

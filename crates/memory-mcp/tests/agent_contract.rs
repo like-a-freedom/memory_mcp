@@ -939,6 +939,97 @@ async fn question_cursor_replays_the_same_resolved_alias_and_evidence() {
 }
 
 #[tokio::test]
+async fn long_description_surfaces_a_limited_lead_only_after_an_ordinary_miss() {
+    let mut client = Client::new().await;
+    let lead = "Juniper K-17 greenhouse ventilation uses the west vents.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":lead},
+                {"content":"Juniper K-170 greenhouse ventilation summer timing"},
+                {"content":"Juniper K-17 greenhouse"},
+                {"content":"Ash K-17 greenhouse ventilation summer timing"}
+            ]}),
+        )
+        .await;
+    let response = client.call("recall", json!({
+        "query":"Juniper K-17 greenhouse ventilation summer timing override exceptions weekend"
+    })).await;
+    let body = &response["structuredContent"];
+    let items = body["items"].as_array().expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], lead);
+    assert_eq!(items[0]["partial_match"], true);
+    assert_eq!(body["coverage"], "partial");
+    assert!(
+        body["limitations"]
+            .as_array()
+            .expect("limitations")
+            .contains(&json!("partial_matches_only"))
+    );
+    assert!(
+        body["guidance"]
+            .as_str()
+            .expect("guidance")
+            .contains("partial_match")
+    );
+}
+
+#[tokio::test]
+async fn explicit_expansion_does_not_mix_weak_leads_into_a_strict_selection() {
+    let mut client = Client::new().await;
+    let query = "Juniper greenhouse ventilation summer timing override exceptions weekend";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":query}, {"content":"Juniper greenhouse ventilation"}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"query":query,"include_partial":true}))
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], query);
+}
+
+#[tokio::test]
+async fn partial_only_coverage_follows_the_original_selection_across_cursors() {
+    let mut client = Client::new().await;
+    let lead = format!(
+        "Juniper greenhouse ventilation. {}",
+        "Calibration pending. ".repeat(20)
+    );
+    client
+        .call("remember", json!({"items":[{"content":lead}]}))
+        .await;
+    let page = client.call("recall", json!({
+        "query":"Juniper greenhouse ventilation summer timing override exceptions weekend","detail":"brief"
+    })).await;
+    let next = client
+        .call(
+            "recall",
+            json!({"cursor":page["structuredContent"]["cursor"]}),
+        )
+        .await;
+    let body = &next["structuredContent"];
+    assert_eq!(body["items"][0]["content"], &lead[300..]);
+    assert_eq!(body["items"][0]["partial_match"], true);
+    assert_eq!(body["coverage"], "partial");
+    assert!(
+        body["limitations"]
+            .as_array()
+            .expect("limitations")
+            .contains(&json!("partial_matches_only"))
+    );
+}
+
+#[tokio::test]
 async fn scattered_recall_keeps_strict_hits_and_surfaces_the_best_supported_alternative() {
     let mut client = Client::new().await;
     let minutes = format!(

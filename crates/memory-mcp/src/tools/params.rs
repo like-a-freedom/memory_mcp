@@ -31,7 +31,7 @@ pub struct RecallParams {
     /// Dates in query are literals. Use window for time filters. Search independent details separately on the same snapshot.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
-    /// With query only. True appends related sources after strict matches. False skips additions. If omitted, scattered matches may be supplemented with the strongest related sources. All settings allow fallback on a miss. Verify partial_match items.
+    /// With query only. True adds related sources after strict matches. False skips additions. Omit for a few additions when terms are scattered. All settings allow fallback on a miss. Treat partial_matches_only as leads and verify missing details.
     #[schemars(default, with = "bool", skip_serializing_if = "Option::is_none")]
     include_partial: Option<bool>,
     #[schemars(

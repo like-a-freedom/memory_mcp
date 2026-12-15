@@ -23,6 +23,8 @@ For multi-word searches, a note covering the terms in its opening can rank above
 
 An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. Search separately for missing details with the same snapshot and window. An ID read verifies the source and does not repeat the search classification.
 
+With `partial_matches_only`, no strict match was selected. A lead may match just the topic and two descriptive words. Confirm every condition in the source before acting. An omitted detail remains unknown.
+
 When the search terms are scattered, a few related sources may follow strict matches. Set `include_partial: false` to skip additions. If no strict match exists, all settings allow sources matching the subject and some descriptive words.
 
 Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.

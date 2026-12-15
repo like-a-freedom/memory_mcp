@@ -15,7 +15,7 @@ Check stdout and exit status together. A failed batch may have stored some items
 
 Use a subject and distinctive words for `recall`. A short English or Russian question ending in `?` can match the answer without the opening question word.
 
-With `query`, scattered matches may be followed by a few related sources. Set `include_partial` to `true` for more or `false` to skip additions. When there is no strict match, all settings allow descriptive fallback.
+With `query`, scattered matches may be followed by a few related sources. Set `include_partial` to `true` for more or `false` to skip additions. When there is no strict match, all settings allow descriptive fallback. With `partial_matches_only`, treat the whole selection as leads and verify each condition.
 
 In recall queries preserve numbers, signs, attached units and codes as written. The same rule applies to aliases. Preserve `45%` as a single value. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period. Check missing details in items marked `partial_match: true`. Search for missing details separately on the same snapshot and window.
 

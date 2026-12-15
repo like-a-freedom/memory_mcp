@@ -142,12 +142,22 @@ expansion can find more even without a `selection_limit` warning.
 Apply the same visibility and time boundaries throughout. Preserve the leading topic or resolved
 alias, temporal and visibility filters. Exclude stems of both the resolved
 name and its searched alias from descriptor counts, including inflections.
-Require at least three distinct descriptors before fallback and match at least two distinct stems and half
-of the stem set. Reject relaxation for numeric descriptors, quoted phrases
+Require at least three distinct descriptors before fallback. Ordinary
+descriptive matches cover at least two distinct descriptor stems and at
+least half the stem set. If neither strict nor ordinary matches are visible,
+allow a lead with the topic in the opening, at least two distinct descriptor
+stems and at least a quarter of the stem set. Apply the same coverage prefix
+and supplementary count and text bounds as above. Never mix these leads with
+stronger results, even in an explicit expansion.
+
+Reject relaxation for numeric descriptors, quoted phrases
 and the supported English and Russian negation markers. Report `partial_match: true` on each source admitted by
 descriptive fallback, including continuations. Omit it on strict matches
 and independent ID reads. A match does not prove every descriptor. Check the returned text and attribution.
-When a page contains a descriptive match, advise checking missing details
+When every selected observation is a descriptive match, report
+`partial_matches_only` and partial coverage across every page of the
+selection. A final page of partial matches from a mixed selection does not
+qualify. When a page contains a descriptive match, advise checking missing details
 separately on the same snapshot and window. Preserve continuation, preview
 and selection guidance when applicable.
 

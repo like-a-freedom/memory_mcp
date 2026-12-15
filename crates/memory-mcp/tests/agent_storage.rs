@@ -1232,6 +1232,50 @@ async fn descriptive_search_recovers_a_rule_without_query_boilerplate() {
 }
 
 #[tokio::test]
+async fn broad_description_preserves_an_ordinary_match_over_a_weaker_lead() {
+    let ordinary = "Juniper greenhouse ventilation summer timing changes in May.";
+    let hits = search_notes(
+        &["Juniper greenhouse ventilation", ordinary],
+        "Juniper greenhouse ventilation summer timing override exceptions weekend",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [ordinary]);
+}
+
+#[tokio::test]
+async fn a_passing_reference_cannot_justify_a_weak_lead() {
+    let hits = search_notes(
+        &["We checked the greenhouse ventilation before the team meeting and reviewed the minutes of the previous meeting with Juniper."],
+        "Juniper greenhouse ventilation summer timing override exceptions weekend",
+        10,
+    ).await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn broad_description_rejects_a_lead_with_less_than_a_quarter_of_the_descriptors() {
+    let hits = search_notes(
+        &["Juniper greenhouse ventilation"],
+        "Juniper greenhouse ventilation summer timing override exceptions weekend schedule policy",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn broad_description_does_not_relax_negation_on_an_empty_search() {
+    let hits = search_notes(
+        &["Juniper greenhouse ventilation"],
+        "Juniper greenhouse ventilation summer timing without override exceptions weekend",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
 async fn strict_search_keeps_a_focused_record_ahead_of_newer_incidental_mentions() {
     let rule = "Marina access requires a badge.";
     let aside = "We discussed Marina during the planning meeting and agreed that this week the team should also review access to the parking lot.";

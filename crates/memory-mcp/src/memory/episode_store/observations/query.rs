@@ -90,7 +90,7 @@ pub(super) fn bound_supplement(rows: &mut Vec<Value>) -> Result<(), crate::Memor
             ));
         };
         let size = text.chars().take(remaining + 1).count();
-        if score != *best.get_or_insert(score) || size > remaining {
+        if index == SUPPLEMENT_LIMIT || score != *best.get_or_insert(score) || size > remaining {
             rows.truncate(index);
             break;
         }
@@ -121,19 +121,22 @@ pub(super) fn focused_candidates(eligible: &str) -> String {
 /// subject spellings again after analysis so an inflection of the subject
 /// cannot count as a second independent constraint. Intersect each distinct
 /// descriptor once before hydrating dependencies or ranking the result.
+/// A lead must also open on the topic and meet the 25% term support floor
+/// used for context admission. Keep leads separate from ordinary matches.
 pub(super) fn descriptive_candidates(eligible: &str) -> String {
     format!(
         "({{ LET $required = search::analyze('memory_fts', $topic);
             LET $other = IF $alias != NULL {{ search::analyze('memory_fts', $alias) }};
             LET $words = array::complement(array::distinct(search::analyze('memory_fts', $terms)),
                 array::concat($required, $other ?? []));
-            (SELECT id, episode_id, score, size,
-                (opening CONTAINSALL $required OR ($other != NONE AND opening CONTAINSALL $other)) AS focused
+            (SELECT id, episode_id, score, size, focused, (score * 2 < array::len($words)) AS lead_only
              FROM (SELECT id, episode_id, array::len(array::intersect($words, tokens)) AS score,
-                    array::len(tokens) AS size, search::analyze('memory_fts', lead) AS opening
+                    array::len(tokens) AS size,
+                    (opening CONTAINSALL $required OR ($other != NONE AND opening CONTAINSALL $other)) AS focused
                 FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
-                    {OPENING} AS lead FROM {eligible}))
-             WHERE score >= 2 AND score * 2 >= array::len($words)); }})"
+                    search::analyze('memory_fts', {OPENING}) AS opening FROM {eligible}))
+             WHERE score >= 2 AND (score * 2 >= array::len($words)
+                OR ($allow_leads AND focused AND score * 4 >= array::len($words)))); }})"
     )
 }
 

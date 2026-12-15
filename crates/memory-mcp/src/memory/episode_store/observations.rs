@@ -467,6 +467,7 @@ impl EpisodeStoreClient {
         let select = |fields: &str, from: &str, ties: &str| {
             format!(
                 "SELECT VALUE (SELECT *, $parent.source_info AS source_info, $parent.score AS match_score,
+                    $parent.lead_only AS lead_only,
                     record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
                  FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
                     SELECT {fields},
@@ -474,7 +475,7 @@ impl EpisodeStoreClient {
                             WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
                     FROM {from}
                  ) WHERE source_info IS NOT NONE
-                 ORDER BY derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit)"
+                 ORDER BY lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit)"
             )
         };
         let mut from = eligible(&predicate);
@@ -482,7 +483,7 @@ impl EpisodeStoreClient {
             from = query::focused_candidates(&from);
         }
         let strict = select(
-            &format!("id, episode_id, known_revision, {score} AS score"),
+            &format!("id, episode_id, known_revision, {score} AS score, false AS lead_only"),
             &from,
             ties,
         );
@@ -514,16 +515,23 @@ impl EpisodeStoreClient {
             vars["terms"] = json!(description.terms.join(" "));
             vars["topic"] = json!(description.topic);
             vars["alias"] = json!(description.alias);
+            vars["allow_leads"] = json!(rows.is_empty());
             // Ties favor a topic in the opening, then a shorter note.
             let candidates = query::descriptive_candidates(&eligible(&predicate));
             let partial = select(
-                "id, episode_id, score, focused, size",
+                "id, episode_id, score, focused, size, lead_only",
                 &candidates,
                 "focused DESC, size ASC,",
             );
             let mut more = self.db.query(&partial, Some(vars)).await?;
             let more = more.as_array_mut().ok_or_else(invalid_rows)?;
-            if supplement {
+            // A weak lead never displaces a regular result, even a derived
+            // one. Decide only after source and dependency checks and LIMIT.
+            let leads_only = more.first().is_some_and(|row| row["lead_only"] == true);
+            if !leads_only {
+                more.retain(|row| row["lead_only"] != true);
+            }
+            if supplement || leads_only {
                 query::bound_supplement(more)?;
             }
             rows.append(more);
