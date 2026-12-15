@@ -1,5 +1,6 @@
 """Private, after-grade diagnostics. No actor, grader, submission or prompt construction."""
 
+import time
 from collections import defaultdict
 from datetime import datetime
 
@@ -57,6 +58,34 @@ def action_outcome(checks):
     if not eligible:
         return "semantic_failed"
     return "no_distinct_call"
+
+
+class _ReplayReader:
+    """Bound retries to one minute window per arm and task, across all pages."""
+
+    _delays = (1, 2, 4, 8, 16, 30)
+
+    def __init__(self, server):
+        self.server = server
+        self.throttles = 0
+
+    def call(self, name, args):
+        if name != "recall":
+            raise ValueError("Replay is read-only")
+        while True:
+            response = self.server.call(name, args)
+            error = response.get("structuredContent")
+            if not (
+                response.get("isError") is True
+                and isinstance(error, dict)
+                and error.get("code") == "rate_limited"
+                and error.get("retryable") is True
+            ):
+                return response
+            if self.throttles == len(self._delays):
+                raise ValueError("Replay rate limit persisted")
+            time.sleep(self._delays[self.throttles])
+            self.throttles += 1
 
 
 def _page(server, args, clocks):
@@ -206,6 +235,10 @@ def replay_queries(
     No fact annotations enter a request.
     """
 
+    original = _ReplayReader(original)
+    if candidate is not None:
+        candidate = _ReplayReader(candidate)
+
     def facts(ids):
         sessions = {mapping[key] for key in ids}
         return {
@@ -215,6 +248,7 @@ def replay_queries(
     selected, supplemented, literals, topic = set(), set(), set(), set()
     windowed = set()
     window_pages = 0
+    previews, candidate_previews = set(), set()
     first, exhausted, expanded, alternate = set(), set(), set(), set()
     stats = dict.fromkeys(("replayed_queries", "original_pages", "expansion_pages"), 0)
     if candidate is not None:
@@ -252,6 +286,7 @@ def replay_queries(
         stats["replayed_queries"] += 1
         stats["original_pages"] += pages
         first.update(facts(ids))
+        previews.update(facts(item["id"] for item in page.get("other_matches", [])))
         exhausted.update(facts(strict))
         if strict and can_expand(args):
             refine = {k: v for k, v in args.items() if k not in clocks}
@@ -276,6 +311,9 @@ def replay_queries(
             stats["query_fact_gains"] += len(facts(found) - facts(ids))
             stats["query_fact_losses"] += len(facts(ids) - facts(found))
             alternate.update(facts(found))
+            candidate_previews.update(
+                facts(item["id"] for item in other.get("other_matches", []))
+            )
             if candidate_stages:
                 strict_ids, expanded_ids, codes, broad, dated, count = selection_stages(
                     candidate, request, other, clocks, observation_days
@@ -288,9 +326,13 @@ def replay_queries(
                 window_pages += count
 
     if candidate is not None:
+        stats["candidate_throttles"] = candidate.throttles
         if candidate_detail:
             stats["candidate_detail"] = candidate_detail
         stats["candidate_facts_first_page"] = len(alternate)
+        stats["candidate_facts_first_page_with_previews"] = len(
+            alternate | candidate_previews
+        )
         if candidate_stages:
             accepted = set(mapping.values())
             stats.update(
@@ -309,7 +351,9 @@ def replay_queries(
             )
     return {
         **stats,
+        "original_throttles": original.throttles,
         "facts_first_page": len(first),
+        "facts_first_page_with_previews": len(first | previews),
         "facts_after_pages": len(exhausted),
         "facts_after_expansion": len(exhausted | expanded),
     }

@@ -178,6 +178,20 @@ the same searches after closing the run, use `study_report.py` with
 `--candidate-binary` set to the build under test. Replay columns apply
 only to the arm matching the original executable.
 
+Keep the two first-page measures separate. `facts_first_page` uses only
+IDs in `items`. `facts_first_page_with_previews` also accepts IDs in
+`other_matches`. The `candidate_` columns use the same definitions. Both
+deduplicate facts across openings. A listed ID need not contain the full
+source text or establish the answer.
+
+During this offline replay only, a typed `rate_limited` error with
+`retryable: true` triggers another read with the same arguments. Each
+arm can wait up to 61 seconds per task, shared across openings, expansions
+and cursors. The report counts refusals in `original_throttles` and
+`candidate_throttles`, separately from successful pages. Another error,
+a clock change or a refusal after the final wait stops replay. Failed
+agent calls stay failed. No agent or judge call is retried.
+
 ## Grading boundary
 
 The local judge uses the original explicit checks, same-call requirements,

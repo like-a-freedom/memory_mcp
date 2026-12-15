@@ -1,7 +1,7 @@
 """Behavioral coverage for after-grade control reads and action attribution."""
 
 import unittest
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 from study_diagnostics import action_counts, replay_queries
 
@@ -82,7 +82,127 @@ def lookup(*ids, more=False, **args):
     return {"tool": "recall", "args": {"query": "mill", **args}, "result": body}
 
 
+def refused(*, code="rate_limited", retryable=True):
+    return {
+        "isError": True,
+        "structuredContent": {"code": code, "retryable": retryable},
+    }
+
+
 class ReplayQueries(unittest.TestCase):
+    @patch("time.sleep")
+    def test_refused_cursor_retries_the_same_page_without_counting_a_read(self, wait):
+        original = Mock()
+        original.call.side_effect = [
+            page("A", cursor="new"),
+            refused(),
+            page("B"),
+        ]
+        counts = self.replay(original, [lookup("A", include_partial=True, more=True)])
+        self.assertEqual(
+            original.call.call_args_list[1:], [call("recall", {"cursor": "new"})] * 2
+        )
+        wait.assert_called_once_with(1)
+        self.assertEqual(counts["original_throttles"], 1)
+        self.assertEqual(counts["original_pages"], 2)
+        self.assertEqual(counts["facts_after_pages"], 1)
+
+    @patch("time.sleep")
+    def test_candidate_throttle_leaves_original_counts_and_selection_intact(self, wait):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page("A")
+        candidate.call.side_effect = [refused(), page("B")]
+        counts = self.replay(original, [lookup("A", include_partial=True)], candidate)
+        self.assertEqual(counts["original_throttles"], 0)
+        self.assertEqual(counts["candidate_throttles"], 1)
+        self.assertEqual(counts["candidate_facts_first_page"], 1)
+        self.assertEqual(
+            candidate.call.call_args_list[0], candidate.call.call_args_list[1]
+        )
+        wait.assert_called_once_with(1)
+
+    @patch("time.sleep")
+    def test_one_replay_never_waits_past_one_full_limit_window(self, wait):
+        original = Mock()
+        original.call.return_value = refused()
+        with self.assertRaisesRegex(ValueError, "rate limit"):
+            self.replay(original, [lookup("A")])
+        self.assertEqual(sum(c.args[0] for c in wait.call_args_list), 61)
+        self.assertEqual(original.call.call_count, 7)
+
+    @patch("time.sleep")
+    def test_a_nonretryable_refusal_stops_without_backoff(self, wait):
+        original = Mock()
+        original.call.return_value = refused(retryable=False)
+        with self.assertRaisesRegex(ValueError, "Replay recall failed"):
+            self.replay(original, [lookup("A")])
+        wait.assert_not_called()
+        original.call.assert_called_once()
+
+    @patch("time.sleep")
+    def test_other_retryable_failures_stop_without_backoff(self, wait):
+        original = Mock()
+        original.call.return_value = refused(code="another_error")
+        with self.assertRaisesRegex(ValueError, "Replay recall failed"):
+            self.replay(original, [lookup("A")])
+        wait.assert_not_called()
+        original.call.assert_called_once()
+
+    @patch("time.sleep")
+    def test_a_retry_must_still_match_the_recorded_clocks(self, wait):
+        original = Mock()
+        original.call.side_effect = [refused(), page("A", known_at=WHEN["valid_at"])]
+        with self.assertRaisesRegex(ValueError, "clock drift"):
+            self.replay(original, [lookup("A")])
+        wait.assert_called_once_with(1)
+
+    @patch("time.sleep")
+    def test_limit_budget_is_shared_by_the_opening_and_its_continuation(self, wait):
+        original = Mock()
+        original.call.side_effect = [
+            refused(),
+            refused(),
+            refused(),
+            page("A", cursor="p"),
+            refused(),
+            refused(),
+            refused(),
+            refused(),
+            page("B"),
+        ]
+        with self.assertRaisesRegex(ValueError, "rate limit"):
+            self.replay(original, [lookup("A", include_partial=True, more=True)])
+        self.assertEqual(wait.call_count, 6)
+
+    def test_counts_previews_separately_from_primary_hits_in_each_arm(self):
+        original, candidate = Mock(), Mock()
+        search = lookup("A", more=True, include_partial=True)
+        search["result"]["other_matches"] = [{"id": "B"}]
+        original.call.side_effect = [
+            page("A", cursor="p", other_matches=[{"id": "B"}]),
+            page("B"),
+        ]
+        candidate.call.return_value = page("B", cursor="c", other_matches=[{"id": "C"}])
+        counts = self.replay(original, [search], candidate)
+        self.assertEqual(counts["facts_first_page"], 0)
+        self.assertEqual(counts["facts_first_page_with_previews"], 1)
+        self.assertEqual(counts["facts_after_pages"], 1)
+        self.assertEqual(counts["candidate_facts_first_page"], 1)
+        self.assertEqual(counts["candidate_facts_first_page_with_previews"], 2)
+
+    def test_preview_and_primary_source_for_the_same_fact_count_once(self):
+        original = Mock()
+        search = lookup("A", more=True, include_partial=True)
+        search["result"]["other_matches"] = [{"id": "B"}]
+        original.call.side_effect = [
+            page("A", cursor="p", other_matches=[{"id": "B"}]),
+            page("B"),
+        ]
+        counts = replay_queries(
+            original, None, [search], {"A": "1", "B": "2"}, [{"1", "2"}]
+        )
+        self.assertEqual(counts["facts_first_page_with_previews"], 1)
+
     def test_replays_hints_with_original_clocks_and_no_strict_expansion(self):
         original = Mock()
         original.call.side_effect = [page("A", cursor="new"), page("B")]
