@@ -16,7 +16,12 @@ from pilot import UPSTREAM
 from raw_history import inspect_history, open_read_only
 from release import sha, verify
 from study import cells, isolated_env
-from study_diagnostics import action_counts, replay_queries, search_selector
+from study_diagnostics import (
+    action_counts,
+    replay_queries,
+    search_selector,
+    verified_fragments,
+)
 from study_grade import evaluate_trace, grade, read
 
 
@@ -81,28 +86,13 @@ def exposure(calls, mapping, texts, origins, anchor):
             if any(c.isdigit() for value in selector.values() for c in value):
                 digit_queries += 1
                 empty_digit_queries += not body["items"]
-        primary = body["items"]
-        for pos, item in enumerate(primary + body.get("other_matches", [])):
-            if item.get("status") == "unavailable":
-                continue
-            key = mapping.get(item["id"])
-            extra = pos >= len(primary)
-            default = body["source_offset"] if pos == 0 and not extra else 0
-            start = item.get("preview_offset", default)
-            text = item["content"]
-            if (
-                key not in texts
-                or not isinstance(text, str)
-                or not text
-                or type(start) is not int
-                or start < 0
-                or not texts[key].startswith(text, start)
-            ):
-                raise ValueError("Unverified source or fragment")
+        for key, start, end, extra in verified_fragments(
+            body, mapping, texts, allow_unavailable="ids" in args or "cursor" in args
+        ):
             if extra:
                 previews.add(key)
             else:
-                spans[key].append((start, start + len(text)))
+                spans[key].append((start, end))
     complete = set()
     for key, parts in spans.items():
         until = 0
@@ -247,6 +237,7 @@ def rows(
                         calls,
                         mapping,
                         origins,
+                        texts=texts,
                         candidate_detail=candidate_detail,
                         candidate_stages=candidate_stages,
                         observation_days=bounds.get(name),

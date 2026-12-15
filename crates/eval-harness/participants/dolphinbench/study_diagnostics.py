@@ -2,7 +2,6 @@
 
 import time
 from collections import defaultdict
-from datetime import datetime
 
 
 def action_counts(details):
@@ -60,20 +59,51 @@ def action_outcome(checks):
     return "no_distinct_call"
 
 
+def verified_fragments(body, mapping, texts, *, allow_unavailable=False):
+    """Resolve each visible excerpt against the frozen session, in Unicode scalars."""
+    primary = body["items"]
+    fragments = []
+    for pos, item in enumerate(primary + body.get("other_matches", [])):
+        extra = pos >= len(primary)
+        if item.get("status") == "unavailable":
+            if allow_unavailable and not extra:
+                continue
+            raise ValueError("Unavailable source in search results")
+        key = mapping.get(item.get("id"))
+        default = body.get("source_offset") if pos == 0 and not extra else 0
+        start = item.get("preview_offset", default)
+        text = item.get("content")
+        if (
+            key not in texts
+            or not isinstance(text, str)
+            or not text
+            or type(start) is not int
+            or start < 0
+            or not texts[key].startswith(text, start)
+        ):
+            raise ValueError("Unverified source or fragment")
+        fragments.append((key, start, start + len(text), extra))
+    return fragments
+
+
 class _ReplayReader:
     """Bound retries to one minute window per arm and task, across all pages."""
 
     _delays = (1, 2, 4, 8, 16, 30)
 
-    def __init__(self, server):
+    def __init__(self, server, mapping, texts):
         self.server = server
+        self.mapping = mapping
+        self.texts = texts
         self.throttles = 0
 
-    def call(self, name, args):
-        if name != "recall":
-            raise ValueError("Replay is read-only")
+    def read(self, args):
         while True:
-            response = self.server.call(name, args)
+            response = self.server.call("recall", args)
+            if not response.get("isError"):
+                body = response["structuredContent"]
+                verified_fragments(body, self.mapping, self.texts)
+                return body
             error = response.get("structuredContent")
             if not (
                 response.get("isError") is True
@@ -81,23 +111,39 @@ class _ReplayReader:
                 and error.get("code") == "rate_limited"
                 and error.get("retryable") is True
             ):
-                return response
+                raise ValueError("Replay recall failed")
             if self.throttles == len(self._delays):
                 raise ValueError("Replay rate limit persisted")
             time.sleep(self._delays[self.throttles])
             self.throttles += 1
 
 
-def _page(server, args, clocks):
-    response = server.call("recall", args)
-    if response.get("isError"):
-        raise ValueError("Replay recall failed")
-    body = response["structuredContent"]
-    if any(
-        datetime.fromisoformat(body[k]) != datetime.fromisoformat(v)
-        for k, v in clocks.items()
-    ):
+def _window(page):
+    """Keep the applied filter when an inferred axis is later made explicit."""
+    window = page.get("window") or {}
+    return {key: window[key] for key in ("axis", "from", "before") if key in window}
+
+
+def _page(server, args, clocks, *, within=None):
+    body = server.read(args)
+    # Compare canonical server timestamps verbatim. Python datetime truncates
+    # sub-microsecond differences between two distinct store revisions.
+    if any(body.get(k) != v for k, v in clocks.items()):
         raise ValueError("Replay clock drift")
+    snapshot = body.get("snapshot")
+    if not isinstance(snapshot, str) or not snapshot.strip():
+        raise ValueError("Missing replay snapshot")
+    expected = within["snapshot"] if within is not None else args.get("snapshot")
+    if expected is not None and snapshot != expected:
+        raise ValueError("Replay snapshot changed")
+    if "cursor" in body and (
+        not isinstance(body["cursor"], str) or not body["cursor"].strip()
+    ):
+        raise ValueError("Invalid replay cursor")
+    if "window" in args and not _window(body):
+        raise ValueError("Missing applied window")
+    if within is not None and _window(body) != _window(within):
+        raise ValueError("Replay window changed")
     return body
 
 
@@ -115,7 +161,7 @@ def _all_ids(server, first, clocks, *, budget=512):
         if len(seen) + 1 >= budget:
             raise ValueError("Replay traversal budget exhausted")
         seen.add(cursor)
-        page = _page(server, {"cursor": cursor}, clocks)
+        page = _page(server, {"cursor": cursor}, clocks, within=first)
 
 
 def search_selector(args):
@@ -171,17 +217,14 @@ def selection_stages(server, request, first, clocks, observation_days):
     selected, _ = _all_ids(server, first, clocks)
     pinned = {"snapshot": first["snapshot"], "detail": "overview"}
     if "window" in request:
-        effective = first.get("window") or request["window"]
-        pinned["window"] = {
-            k: effective[k] for k in ("axis", "from", "before") if k in effective
-        }
+        pinned["window"] = _window(first)
     search = dict(pinned, **search_selector(request))
     if "hints" not in request:
         search["include_partial"] = True
     expanded = selected
     page = first
     if selected and can_expand(request):
-        page = _page(server, search, clocks)
+        page = _page(server, search, clocks, within=first)
         expanded, _ = _all_ids(server, page, clocks)
         if expanded[: len(selected)] != selected:
             raise ValueError("Candidate expansion changed strict prefix")
@@ -210,9 +253,9 @@ def selection_stages(server, request, first, clocks, observation_days):
         literals = [word for word in words if any(c.isdigit() for c in word)]
         if literals and len(literals) < len(words):
             probe = " ".join([topic, *literals])
-            page = _page(server, dict(pinned, query=probe), clocks)
+            page = _page(server, dict(pinned, query=probe), clocks, within=first)
             constrained, _ = _all_ids(server, page, clocks)
-        page = _page(server, dict(pinned, query=topic), clocks)
+        page = _page(server, dict(pinned, query=topic), clocks, within=first)
         broad, _ = _all_ids(server, page, clocks)
     return selected, expanded, constrained, broad, windowed, pages
 
@@ -224,6 +267,7 @@ def replay_queries(
     mapping,
     origins,
     *,
+    texts,
     candidate_detail=None,
     candidate_stages=False,
     observation_days=None,
@@ -235,9 +279,9 @@ def replay_queries(
     No fact annotations enter a request.
     """
 
-    original = _ReplayReader(original)
+    original = _ReplayReader(original, mapping, texts)
     if candidate is not None:
-        candidate = _ReplayReader(candidate)
+        candidate = _ReplayReader(candidate, mapping, texts)
 
     def facts(ids):
         sessions = {mapping[key] for key in ids}
@@ -291,7 +335,7 @@ def replay_queries(
         if strict and can_expand(args):
             refine = {k: v for k, v in args.items() if k not in clocks}
             refine.update(snapshot=page["snapshot"], include_partial=True)
-            more = _page(original, refine, clocks)
+            more = _page(original, refine, clocks, within=page)
             supplement, pages = _all_ids(original, more, clocks)
             if supplement[: len(strict)] != strict:
                 raise ValueError("Expansion changed strict prefix")

@@ -62,13 +62,20 @@ class ActionCounts(unittest.TestCase):
 
 
 WHEN = {"valid_at": "2026-02-01T00:00:00Z", "known_at": "2026-02-02T00:00:00Z"}
+SESSIONS = {"A": "1", "B": "2", "C": "3", "D": "4"}
+TEXTS = {"1": "pale reed", "2": "синее озеро", "3": "old mill", "4": "east bank"}
+
+
+def source(key):
+    return {"id": key, "content": TEXTS[SESSIONS[key]]}
 
 
 def page(*ids, **kw):
     return {
         "structuredContent": {
             **WHEN,
-            "items": [{"id": i} for i in ids],
+            "items": [source(i) for i in ids],
+            "source_offset": 0,
             "snapshot": "local",
             **kw,
         }
@@ -79,6 +86,8 @@ def lookup(*ids, more=False, **args):
     body = page(*ids, snapshot="recorded")["structuredContent"]
     if more:
         body["cursor"] = "old"
+    if "window" in args:
+        body["window"] = args["window"]
     return {"tool": "recall", "args": {"query": "mill", **args}, "result": body}
 
 
@@ -177,12 +186,12 @@ class ReplayQueries(unittest.TestCase):
     def test_counts_previews_separately_from_primary_hits_in_each_arm(self):
         original, candidate = Mock(), Mock()
         search = lookup("A", more=True, include_partial=True)
-        search["result"]["other_matches"] = [{"id": "B"}]
+        search["result"]["other_matches"] = [source("B")]
         original.call.side_effect = [
-            page("A", cursor="p", other_matches=[{"id": "B"}]),
+            page("A", cursor="p", other_matches=[source("B")]),
             page("B"),
         ]
-        candidate.call.return_value = page("B", cursor="c", other_matches=[{"id": "C"}])
+        candidate.call.return_value = page("B", cursor="c", other_matches=[source("C")])
         counts = self.replay(original, [search], candidate)
         self.assertEqual(counts["facts_first_page"], 0)
         self.assertEqual(counts["facts_first_page_with_previews"], 1)
@@ -193,13 +202,13 @@ class ReplayQueries(unittest.TestCase):
     def test_preview_and_primary_source_for_the_same_fact_count_once(self):
         original = Mock()
         search = lookup("A", more=True, include_partial=True)
-        search["result"]["other_matches"] = [{"id": "B"}]
+        search["result"]["other_matches"] = [source("B")]
         original.call.side_effect = [
-            page("A", cursor="p", other_matches=[{"id": "B"}]),
+            page("A", cursor="p", other_matches=[source("B")]),
             page("B"),
         ]
         counts = replay_queries(
-            original, None, [search], {"A": "1", "B": "2"}, [{"1", "2"}]
+            original, None, [search], {"A": "1", "B": "2"}, [{"1", "2"}], texts=TEXTS
         )
         self.assertEqual(counts["facts_first_page_with_previews"], 1)
 
@@ -254,6 +263,7 @@ class ReplayQueries(unittest.TestCase):
             [lookup("A", **selector)],
             {"A": "1", "B": "2"},
             [{"2"}],
+            texts=TEXTS,
             candidate_stages=True,
             observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
         )
@@ -280,15 +290,20 @@ class ReplayQueries(unittest.TestCase):
 
     def test_replay_rejects_a_changed_supplementary_preview(self):
         original = Mock()
-        original.call.return_value = page("A", other_matches=[{"id": "C"}])
+        original.call.return_value = page("A", other_matches=[source("C")])
         search = lookup("A", include_partial=True)
-        search["result"]["other_matches"] = [{"id": "B"}]
+        search["result"]["other_matches"] = [source("B")]
         with self.assertRaisesRegex(ValueError, "first page"):
             self.replay(original, [search])
 
     def replay(self, original, calls, candidate=None):
         return replay_queries(
-            original, candidate, calls, {"A": "1", "B": "2", "C": "3"}, [{"2"}, {"3"}]
+            original,
+            candidate,
+            calls,
+            {"A": "1", "B": "2", "C": "3"},
+            [{"2"}, {"3"}],
+            texts=TEXTS,
         )
 
     def test_window_probe_follows_cursors_and_reuses_the_candidate_snapshot(self):
@@ -296,18 +311,15 @@ class ReplayQueries(unittest.TestCase):
 
         original, candidate = Mock(), Mock()
         original.call.return_value = page()
+        first_day = {
+            "axis": "observation",
+            "from": "2025-01-01T00:00:00Z",
+            "before": "2025-01-02T00:00:00Z",
+        }
         candidate.call.side_effect = [
             page("A", limitations=["selection_limit"]),
-            page(
-                "B",
-                cursor="more",
-                window={
-                    "axis": "observation",
-                    "from": "2025-01-01T00:00:00Z",
-                    "before": "2025-01-02T00:00:00Z",
-                },
-            ),
-            page("C"),
+            page("B", cursor="more", window=first_day),
+            page("C", window=first_day),
             page(
                 "A",
                 window={
@@ -323,6 +335,7 @@ class ReplayQueries(unittest.TestCase):
             [lookup(query="mill", include_partial=True)],
             {"A": "1", "B": "2", "C": "3"},
             [{"2"}, {"3"}],
+            texts=TEXTS,
             candidate_stages=True,
             observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
         )
@@ -363,21 +376,22 @@ class ReplayQueries(unittest.TestCase):
                 [lookup(query="mill", include_partial=True)],
                 {"A": "1", "B": "2"},
                 [{"1"}, {"2"}],
+                texts=TEXTS,
                 candidate_stages=True,
                 observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
             )
 
     def test_candidate_stages_keep_filters_and_only_join_labels_after_search(self):
         original, candidate = Mock(), Mock()
-        original.call.return_value = page()
+        window = {"axis": "observation", "from": "2025-01-01T00:00:00Z"}
+        original.call.return_value = page(window=window)
         candidate.call.side_effect = [
-            page("A", cursor="next"),
-            page("B"),
-            page("A", "B", "C"),
-            page(),
-            page("D"),
+            page("A", cursor="next", window=window),
+            page("B", window=window),
+            page("A", "B", "C", window=window),
+            page(window=window),
+            page("D", window=window),
         ]
-        window = {"axis": "observation", "from": "2025-01-01"}
         query = "mill turbine service 22"
         counts = replay_queries(
             original,
@@ -385,6 +399,7 @@ class ReplayQueries(unittest.TestCase):
             [lookup(query=query, window=window)],
             {"A": "1", "B": "2", "C": "3", "D": "4"},
             [{"2"}, {"3"}, {"4"}, {"5"}],
+            texts=TEXTS,
             candidate_stages=True,
         )
         self.assertEqual(
@@ -438,6 +453,7 @@ class ReplayQueries(unittest.TestCase):
             [lookup(query="Mill-North inspection AB-17")],
             {"A": "1", "B": "2"},
             [{"1"}, {"2"}],
+            texts=TEXTS,
             candidate_stages=True,
         )
         self.assertEqual(counts["candidate_facts_topic_literals"], 1)
@@ -467,7 +483,13 @@ class ReplayQueries(unittest.TestCase):
         original.call.return_value = page("A", window=applied)
         candidate.call.return_value = page("A", window=applied)
         replay_queries(
-            original, candidate, [recorded], {"A": "1"}, [{"1"}], candidate_stages=True
+            original,
+            candidate,
+            [recorded],
+            {"A": "1"},
+            [{"1"}],
+            texts=TEXTS,
+            candidate_stages=True,
         )
         self.assertEqual(
             candidate.call.call_args_list[-1].args[1]["window"],
@@ -484,6 +506,7 @@ class ReplayQueries(unittest.TestCase):
             [lookup(query="mill A-7 speed -2.5")],
             {"A": "1", "B": "2"},
             [{"1"}, {"2"}],
+            texts=TEXTS,
             candidate_stages=True,
         )
         self.assertIn(
@@ -505,6 +528,7 @@ class ReplayQueries(unittest.TestCase):
             [lookup("A", detail="full", include_partial=True)],
             {"A": "1", "B": "2"},
             [{"2"}],
+            texts=TEXTS,
             candidate_detail="overview",
         )
         original.call.assert_called_once_with(
@@ -517,12 +541,12 @@ class ReplayQueries(unittest.TestCase):
 
     def test_keeps_both_clocks_and_window_but_uses_fresh_cursor_and_snapshot(self):
         original = Mock()
+        window = {"axis": "observation", "from": "2025-01-01T00:00:00Z"}
         original.call.side_effect = [
-            page("A", cursor="next"),
-            page("B"),
-            page("A", "B", "C"),
+            page("A", cursor="next", window=window),
+            page("B", window=window),
+            page("A", "B", "C", window=window),
         ]
-        window = {"axis": "observation", "from": "2025-01-01"}
         counts = self.replay(original, [lookup("A", more=True, window=window)])
         self.assertEqual(
             original.call.call_args_list,
@@ -605,6 +629,115 @@ class ReplayQueries(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "clock"):
             self.replay(original, [lookup("A")])
 
+    def test_candidate_cannot_claim_an_id_while_returning_another_source(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.return_value = page(items=[{"id": "B", "content": TEXTS["1"]}])
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.replay(original, [lookup()], candidate)
+
+    def test_candidate_preview_requires_a_verified_scalar_offset(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        preview = {"id": "B", "content": "озеро", "preview_offset": 5}
+        candidate.call.return_value = page("A", other_matches=[preview])
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.replay(original, [lookup()], candidate)
+
+    def test_candidate_preview_accepts_a_verified_nonprefix_excerpt(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        preview = {"id": "B", "content": "озеро", "preview_offset": 6}
+        candidate.call.return_value = page("A", other_matches=[preview])
+        counts = self.replay(original, [lookup()], candidate)
+        self.assertEqual(counts["candidate_facts_first_page"], 0)
+        self.assertEqual(counts["candidate_facts_first_page_with_previews"], 1)
+
+    def test_original_continuation_cannot_move_a_fragment_inside_its_source(self):
+        original = Mock()
+        original.call.side_effect = [
+            page("A", cursor="more"),
+            page(items=[{"id": "B", "content": "озеро"}], source_offset=1),
+        ]
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.replay(original, [lookup("A", more=True, include_partial=True)])
+
+    def test_unavailable_item_in_a_query_cannot_earn_credit(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.return_value = page(items=[{"id": "B", "status": "unavailable"}])
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.replay(original, [lookup()], candidate)
+
+    def test_candidate_must_use_the_frozen_id_mapping(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.return_value = page("D")
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.replay(original, [lookup()], candidate)
+
+    def test_candidate_cannot_move_a_cutoff_by_one_nanosecond(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.return_value = page(
+            "B", known_at="2026-02-02T00:00:00.000000001Z"
+        )
+        with self.assertRaisesRegex(ValueError, "clock"):
+            self.replay(original, [lookup()], candidate)
+
+    def test_opening_requires_a_usable_local_snapshot(self):
+        original = Mock()
+        original.call.return_value = page(snapshot="")
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            self.replay(original, [lookup()])
+
+    def test_empty_cursor_cannot_look_like_a_complete_selection(self):
+        original = Mock()
+        original.call.return_value = page(cursor="")
+        with self.assertRaisesRegex(ValueError, "cursor"):
+            self.replay(original, [lookup()])
+
+    def test_opening_cannot_omit_a_requested_window_even_if_the_recording_did(self):
+        original = Mock()
+        original.call.return_value = page()
+        search = lookup(window={"axis": "observation", "from": WHEN["valid_at"]})
+        del search["result"]["window"]
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.replay(original, [search])
+
+    def test_rejects_a_cursor_that_switches_snapshots_at_the_same_clocks(self):
+        original = Mock()
+        original.call.side_effect = [
+            page("A", cursor="next"),
+            page("B", snapshot="other"),
+        ]
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            self.replay(original, [lookup("A", more=True, include_partial=True)])
+
+    def test_rejects_a_cursor_that_changes_the_window(self):
+        original = Mock()
+        original.call.side_effect = [
+            page("A", cursor="next"),
+            page("B", window={"axis": "event", "before": WHEN["valid_at"]}),
+        ]
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.replay(original, [lookup("A", more=True, include_partial=True)])
+
+    def test_expansion_must_keep_its_requested_snapshot(self):
+        original = Mock()
+        original.call.side_effect = [page("A"), page("A", "B", snapshot="other")]
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            self.replay(original, [lookup("A")])
+
+    def test_expansion_must_preserve_an_inferred_window(self):
+        original = Mock()
+        request = lookup("A", window={"before": WHEN["valid_at"]})
+        applied = {"axis": "event", "before": WHEN["valid_at"], "inferred": True}
+        request["result"]["window"] = applied
+        original.call.side_effect = [page("A", window=applied), page("A", "B")]
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.replay(original, [request])
+
     def test_rejects_repeated_cursor_instead_of_counting_incomplete_read(self):
         original = Mock()
         original.call.return_value = page("A", cursor="next")
@@ -639,6 +772,7 @@ class ReplayQueries(unittest.TestCase):
                 [lookup(query="mill", include_partial=True)],
                 {"A": "1"},
                 [{"1"}],
+                texts=TEXTS,
                 candidate_stages=True,
                 observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
             )

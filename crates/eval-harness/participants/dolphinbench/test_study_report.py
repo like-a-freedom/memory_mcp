@@ -78,6 +78,25 @@ class Exposure(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "source"):
             self.measure([read(("other", "α"))])
 
+    def test_unavailable_positions_on_an_addressed_read_are_skipped(self):
+        call = read(("Y", "green"), ids=["unknown", "Y"])
+        call["result"]["items"].insert(0, {"status": "unavailable"})
+        result = self.measure([call])
+        self.assertEqual(result["facts_with_full_source"], 1)
+        self.assertEqual(result["distinct_sources"], 1)
+
+    def test_a_search_cannot_include_an_unavailable_position(self):
+        call = read(query="grain")
+        call["result"]["items"] = [{"status": "unavailable"}]
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.measure([call])
+
+    def test_preview_cannot_use_an_unavailable_placeholder(self):
+        call = read(("X", "α"), cursor="next")
+        call["result"]["other_matches"] = [{"status": "unavailable"}]
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.measure([call])
+
 
 class ReplaySelection(unittest.TestCase):
     def test_paired_replay_only_uses_openings_from_the_given_binary(self):

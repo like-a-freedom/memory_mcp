@@ -281,14 +281,25 @@ to the server under evaluation. Both must be trusted local binaries.
 
 The optional replay requires the original binary's SHA-256 from the schedule.
 It reopens each successful query on the frozen store at its recorded
-`valid_at` and `known_at`. An original first page must reproduce its items,
-supplementary previews, window and cursor presence. Follow that server's
+`valid_at` and `known_at`. The two canonical timestamps must match down to
+the last digit. Each server issues its own snapshot. A continuation or
+refinement must keep that snapshot and the applied axis and bounds.
+Only the separate partition diagnostic requests different date ranges.
+An original first page must reproduce its items, supplementary previews,
+window and cursor presence. Follow that server's
 own continuations and try `include_partial` after a nonempty strict result
 when applicable. Reject a changed strict prefix. A cursor or ID read never
 starts another query. Preserve both fields of a combined search, including
 in dated partitions. A search with `hints` has no strict expansion or
 first-word probe. Replay coverage by page counts primary items only.
 Omit `--candidate-binary` for this analysis alone.
+
+On both servers, check the text of every primary item and supplementary
+preview at its Unicode scalar offset in the mapped session. This includes
+pages reached only in replay. A missing source, wrong offset, empty
+fragment or unavailable item in a search stops the report. An unavailable
+position on a recorded ID read supplies no evidence. Matching an excerpt
+shows that the source was visible. The excerpt can still omit the fact.
 
 The candidate receives the same query and cutoffs for the first page only.
 Keep its digest alongside the CSV. Compare the ordered source IDs and the
