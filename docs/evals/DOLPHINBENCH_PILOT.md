@@ -135,3 +135,37 @@ The Morgan store contained 3,399 accepted sessions and Alex contained 5,010. For
 Cell evidence spans three private directories because the two reconciliation failures stopped execution. Only untouched cells continued. Both recovered cells were checked against their original CLI events, prompt and response hashes and two copies of the app log. All graded verdicts were replayed with the pinned mechanical grader. Initial requests matched within each task except for the budget disclosure or the recall input and output schemas. The updated server exposed the current recall skill via MCP resources. The agent received no injected skill text.
 
 CLI totals across all scheduled cells, including rejected decisions, were 27 launches, 743,514 input tokens (430,374 cached) and 4,303 output tokens (1,387 reasoning). No live judge. Dollar cost unknown. In the CSV, tools are dispatched actions, pages counts cursor requests, offset_hints counts responses carrying next_source_offset, and unique_ids counts distinct visible memory IDs. Empty grade fields mean incomplete. For future independent panels pass this comparison's cumulative schedule as prior exposure.
+
+### Offline diagnosis of the matched panel
+
+Eight empty calls represented six distinct query strings. Four calls included
+numeric descriptors or an identifier, and three joined topics with semicolons.
+None had a strict hit. Those suffixes are ineligible for descriptive fallback.
+The remaining query was eligible, but its leading word was mandatory. Across
+5,010 accepted sessions, 42 contained that stem and none contained more than
+one of the five distinct descriptor stems alongside it. Three were required.
+This check used the migrated full-text analyzer's stored token lists for the
+same accepted session texts.
+
+As a diagnostic, replay each empty call with the original valid time on an
+inventory-checked copy, first dropping the first word and separately keeping
+only the first two or three words. Dropping the first word produced a hit
+only for the eligible query. Two-word prefixes returned items for every
+call. These probes change the question. They establish neither relevance nor
+answerability and are never run by the participant.
+
+Both disputed CLI turns proposed a tool in commentary and then emitted a
+different final decision referring to the missing result. The simulator had
+received no executable turn between those messages. No disputed action was
+dispatched. Offline replay of all 27 launches preserved the accepted response
+hashes, both rejections, token accounting and all seven mechanical verdicts.
+
+The revised CLI instructions explain when the simulator acts. The decoder
+checks conflicts after removing reasoning events and validating any empty
+resource discovery. A conflict with a valid final decision retains usage and
+ends the interaction. The updated MCP catalog and recall skill distinguish
+refining an empty query from supplementing full matches. Replaying all 12
+calls against the updated binary preserved ordered first-page IDs at both
+time boundaries. All eight empty results carried refinement guidance.
+No scores were revised. Effects on agent behavior require fresh tasks with
+the CLI instructions and server changes isolated from each other.
