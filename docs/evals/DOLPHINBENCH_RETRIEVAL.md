@@ -46,3 +46,38 @@ Use a trusted private directory per persona containing `store/db`, `mapping.json
   --panel docs/evals/dolphinbench-retrieval-2026-12-15.csv \
   --persona alex --store "$STORE"
 ```
+
+## Why the candidate missed
+
+The [case ledger](dolphinbench-search-variants-2026-12-15.csv) traces the original 34 misses through the time correction and the following offline experiments. The earlier and corrected runs use the same search binary. Of 17 future cases, 9 were recovered and 8 still missed. All 17 other misses persisted.
+
+| First barrier after clock correction | Cases | Evidence |
+| --- | ---: | --- |
+| Strict results suppress partial results | 9 | The source passed descriptive coverage, but other records matched all terms. |
+| Ranking | 9 | Eight targets appeared at ranks 6–11 and Alex 247 at rank 29. |
+| Descriptor coverage | 5 | The topic matched, but too few distinct descriptors matched. |
+| Required topic | 2 | The first query term was missing from the source. |
+
+Replayed the candidate to 20 distinct IDs or exhaustion and continued Alex 247 to the target. For each persona, analyzed the stored session texts and queries with the migrated SurrealDB `memory_fts` analyzer. For the unbound descriptive probes, reproduced descriptor normalization using `preprocess_search_query` and required at least two distinct descriptor stems and at least half the set. Used strict matches whenever available. On all 72 queries, every observed top-20 ID belonged to the reconstructed set and its size capped at 20 matched the observed count. The first barrier is a diagnostic inference from these sets. Reducing the 25 missed queries to their first three whitespace-separated words recovered only three in the first five.
+
+## Offline search experiments
+
+The following experiments use the same 72 queries and the accepted messages within each persona. Only the MCP row uses the product search end to end. These comparisons do not measure production latency, authorization, cursor stability or agent task success. Gains and losses count cases crossing the rank-five boundary relative to MCP.
+
+| Method | Rank 1 | Ranks 1–5 | Gains | Losses |
+| --- | ---: | ---: | ---: | ---: |
+| MCP at narrative time | 22 | 47 | — | — |
+| BM25 on eligible records | 31 | 51 | 6 | 2 |
+| BM25 on all records | 30 | 55 | 13 | 5 |
+| Multilingual E5 small | 19 | 38 | 12 | 21 |
+| MCP + E5 rank fusion | 27 | 54 | 12 | 5 |
+| BM25 + E5 rank fusion | 23 | 50 | 16 | 13 |
+
+- BM25 used unique full-query stems, session token counts including punctuation, k1 = 1.2, b = 0.75 and IDF = ln(1 + (N − df + 0.5)/(df + 0.5)). Statistics cover all accepted sessions for the persona in both variants. The broad variant permits any overlapping stem, including a match without the requested subject. Neither variant is a drop-in replacement for snapshot-aware scoring.
+- Local `intfloat/multilingual-e5-small` revision `614241f622f53c4eeff9890bdc4f31cfecc418b3`, Transformers 5.27.0, PyTorch 2.15.0 on MPS. One vector per query and per message with the standard `query: ` and `passage: ` prefixes, right truncation at 512 tokens, masked mean pooling, L2 normalization and cosine similarity. No provider requests.
+- Reciprocal rank fusion sums 1/(60 + one-based rank) from the first 20 results of each input. A missing input contributes zero. Break score ties by ascending session ID.
+- CSV fields `previous` and `mcp` give original top-five and corrected source ranks. `future` indicates all targets postdated the original query clock. `cause` is the corrected classification. `eligible` counts reconstructed candidates. `retry` records top-five results for shortened misses only. `rerank`, `bm25`, `dense`, `fusion` and `bm_dense` give the first target rank for each variant. Blank means outside the evaluated list or no retry.
+
+## Engineering decision
+
+First test a stable relevance tie-breaker within the existing eligible set. BM25 reranking recovered six of nine ranking misses, but displaced two existing hits. Corpus-wide statistics can change when later records arrive. Preserve pinned ordering, direct evidence priority, subject bindings and policy checks. Next test an explicitly bounded second search when strict hits omit requested details. Mixing partial results into a successful strict response would change the current contract. Keep dense retrieval experimental until a fresh panel shows gains over lexical alternatives with acceptable losses. Include unrelated subjects, future records and planning versus completed events in that panel.
