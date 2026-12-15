@@ -16,6 +16,11 @@ source delivery separately. The [failure analysis](DOLPHINBENCH_DIAGNOSIS.md)
 separates missing evidence from incomplete actions. These local runs have no leaderboard standing.
 The [offline importer](DOLPHINBENCH_IMPORT.md) requires complete evidence.
 
+The [source transfer study](RECALL_SEARCH_TRANSFER.md#results) compares the
+same two servers on archived queries, new notes and external questions.
+The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md) measures task completion
+with a new agent trajectory on each server.
+
 ## LongMemEval-V2
 
 The [pinned adapter and scoring contract](../../evals/longmemeval_v2/README.md)

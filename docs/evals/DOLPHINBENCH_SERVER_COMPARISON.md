@@ -4,6 +4,11 @@
 [Per-attempt counts](dolphinbench-servers-2026-12-15.csv) ·
 [Historical replay](DOLPHINBENCH_DIAGNOSIS.md#replay-on-the-frozen-candidate--15-december-2026)
 
+The [next comparison](DOLPHINBENCH_RECALL_TRIAL.md) uses the candidate
+from this trial as its baseline on 30 different tasks. The [retrieval
+study](RECALL_SEARCH_TRANSFER.md#results) keeps the searches from these
+nine pairs separate from the new actor trajectories.
+
 Registered in `e130c1e5` before running either arm or inspecting the new
 task messages. The design below is unchanged.
 The question is whether changing the Memory MCP server, including its
