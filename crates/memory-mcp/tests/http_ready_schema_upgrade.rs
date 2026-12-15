@@ -9,12 +9,14 @@ use memory_mcp::http::runtime::storage::{RuntimeOptions, build_runtime_with_opti
 use memory_mcp::storage::DbClient;
 use serde_json::Value;
 
-async fn ready_legacy_fixture() -> (
+type ReadyFixture = (
     RegistryHandle,
     Arc<dyn DbClient>,
     SurrealTenantMigrations,
     Tenant,
-) {
+);
+
+async fn provisioned_tenant(schema_version: u32) -> ReadyFixture {
     let registry = RegistryHandle::in_memory_with_default_mem_engine().await;
     let engine = registry
         .tenant_engine_optional()
@@ -28,7 +30,7 @@ async fn ready_legacy_fixture() -> (
             database: "memory".to_owned(),
         },
         plan_version: 1,
-        schema_version: 44,
+        schema_version,
         retry_stage: None,
         provisioning_lease: None,
         created_at: chrono::Utc::now(),
@@ -57,6 +59,11 @@ async fn ready_legacy_fixture() -> (
         .bind_to_test_namespace(&tenant.namespace_binding.namespace)
         .await;
     let db: Arc<dyn DbClient> = db;
+    (registry, db, migrations, tenant)
+}
+
+async fn ready_legacy_fixture() -> ReadyFixture {
+    let (registry, db, migrations, tenant) = provisioned_tenant(44).await;
     db.query(
         "CREATE fact:ready_schema_probe SET fact_id = 'fact:ready_schema_probe', fact_type = 'decision', content = 'preserve this fact', quote = 'preserve this fact', source_episode = 'episode:ready_schema_probe', t_valid = d'2026-10-14T00:00:00Z', t_ingested = d'2026-10-14T00:00:00Z', confidence = 1.0, entity_links = [], scope = 'main', policy_tags = [], provenance = {}",
         None,
@@ -148,7 +155,17 @@ async fn ready_legacy_fixture() -> (
 
 #[tokio::test]
 async fn ready_tenant_reindexes_existing_observations_before_admission() {
-    let (registry, db, _, tenant) = ready_legacy_fixture().await;
+    verify_analyzer_upgrade(ready_legacy_fixture().await).await;
+}
+
+#[tokio::test]
+async fn ready_v3_tenant_with_only_the_analyzer_upgrade_pending_reindexes_before_admission() {
+    // Both v3.0 and v3.1 already recorded version 47 with catalog 074.
+    // A tenant version check alone cannot determine index readiness.
+    verify_analyzer_upgrade(provisioned_tenant(47).await).await;
+}
+
+async fn verify_analyzer_upgrade((registry, db, _, tenant): ReadyFixture) {
     let namespace = &tenant.namespace_binding.namespace;
     db.query(
         include_str!("../migrations/026_cyrillic_fts_active.surql"),

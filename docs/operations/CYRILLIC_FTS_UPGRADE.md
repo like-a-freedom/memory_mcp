@@ -46,7 +46,10 @@ when the source records are identical. See the [search checks](../evals/CYRILLIC
 
 Run one new binary with the normal database configuration. The primary
 storage startup and the HTTP ready-tenant upgrade use the versioned memory
-catalog. For a scheduled pre-start upgrade use the command for your profile.
+catalog. HTTP tenant schema 47 is shared by v3.0 and v3.1. A tenant can
+already report 47 and still need script 075. Check the memory catalog and
+the actual search result. For a scheduled pre-start upgrade use the command
+for your profile.
 
 ```bash
 # Stdio primary

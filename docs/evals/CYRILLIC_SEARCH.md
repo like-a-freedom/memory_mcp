@@ -93,8 +93,10 @@ the repository.
   ledger commit and an earlier interrupted migration. All four indexes
   changed from zero to one expected hit in the upgrade fixture on embedded
   storage and dedicated loopback SurrealDB 4.0.1 and 4.1.0.
-* The [HTTP test](../../crates/memory-mcp/tests/http_ready_schema_upgrade.rs)
-  exercises admission of a previously ready tenant. The [registry test](../../crates/memory-mcp/tests/http_registry_storage.rs)
+* The [HTTP tests](../../crates/memory-mcp/tests/http_ready_schema_upgrade.rs)
+  cover both an older tenant missing several migrations and a ready v3
+  tenant already at registry version 47 with only 075 pending. Both found
+  the pre-existing source on admission. The [registry test](../../crates/memory-mcp/tests/http_registry_storage.rs)
   verifies that long provisioning can persist renewal timestamps.
 * A CPU-limited disposable 4.1.0 server with 12,000 synthetic episodes
   reproduced a client timeout at 30 seconds and a second submission of
