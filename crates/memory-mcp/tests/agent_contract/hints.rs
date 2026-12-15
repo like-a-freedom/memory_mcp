@@ -625,6 +625,53 @@ async fn recall_hints_with_one_analyzed_word_fall_back_to_the_full_numeric_match
 }
 
 #[tokio::test]
+async fn recall_hints_do_not_turn_a_place_name_into_a_conjunction() {
+    let mut client = Client::new().await;
+    let target = "Andes expedition guide.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":target},
+                {"content":"Polar expedition clothing and provisions."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"Andes expedition"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], target, "{response}");
+}
+
+#[tokio::test]
+async fn recall_hints_use_the_same_stem_as_the_index_for_a_title_ending_in_s() {
+    let mut client = Client::new().await;
+    let target = "Cosmos archive.";
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":target},{"content":"Cosmo archive."}]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"query":"archive","hints":"Cosmos"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], target, "{response}");
+}
+
+#[tokio::test]
 async fn recall_hints_check_the_full_text_when_russian_forms_share_a_stem() {
     let mut client = Client::new().await;
     let target = "Осмотр насосов назначен на 12 марта.";

@@ -992,6 +992,35 @@ async fn question_grammar_on_a_miss_keeps_all_content_words_and_labels_the_resul
 }
 
 #[tokio::test]
+async fn descriptive_search_keeps_the_indexed_spelling_of_a_place_name() {
+    let mut client = Client::new().await;
+    let target = "Andes expedition clothing checklist.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":target},
+                {"content":"Polar expedition clothing and provisions."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"expedition Andes clothing permits"}),
+        )
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], target, "{response}");
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
 async fn long_description_surfaces_a_limited_lead_only_after_an_ordinary_miss() {
     let mut client = Client::new().await;
     let lead = "Juniper K-17 greenhouse ventilation uses the west vents.";

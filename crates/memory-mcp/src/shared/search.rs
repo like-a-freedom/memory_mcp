@@ -17,7 +17,7 @@ pub fn normalize_text(value: &str) -> String {
 /// Preprocess a search query by stripping episode references, boolean operators,
 /// quoted phrases, and collapsing whitespace.
 pub fn preprocess_search_query(raw: &str) -> String {
-    search_surface_terms(raw).join(" ")
+    lexical_terms(raw, LexicalMode::Retrieval).join(" ")
 }
 
 /// Extract normalized search terms from a natural-language query.
@@ -26,7 +26,7 @@ pub fn preprocess_search_query(raw: &str) -> String {
 /// case matches content written in another. The native full-text analyzer
 /// stems too, but admission compares terms inside the application.
 pub fn search_query_terms(raw: &str) -> Vec<String> {
-    lexical_terms(raw, RussianFunctionWords::Drop)
+    lexical_terms(raw, LexicalMode::Retrieval)
         .into_iter()
         .map(stem_search_term)
         .collect()
@@ -39,7 +39,7 @@ pub(crate) fn has_search_query_terms(raw: &str) -> bool {
     let prepared = prepare_lexical_text(raw);
     prepared.split_whitespace().any(|token| {
         let mut terms = Vec::new();
-        append_lexical_token(&mut terms, token, RussianFunctionWords::Drop);
+        append_lexical_token(&mut terms, token, LexicalMode::Retrieval);
         !terms.is_empty()
     })
 }
@@ -69,7 +69,7 @@ pub(crate) fn search_query_term_set_many<'a>(
             for word in token.split(|character: char| !character.is_alphanumeric()) {
                 if !seen_words.contains(word) {
                     seen_words.insert(word.to_owned());
-                    if let Some(term) = normalize_search_term(word, RussianFunctionWords::Drop) {
+                    if let Some(term) = normalize_search_term(word, LexicalMode::Retrieval) {
                         terms.insert(stem_search_term(term));
                     }
                 }
@@ -103,7 +103,7 @@ impl IndexTokenVocabulary {
                     continue;
                 }
                 let mut terms = Vec::new();
-                append_lexical_token(&mut terms, token, RussianFunctionWords::Drop);
+                append_lexical_token(&mut terms, token, LexicalMode::Retrieval);
                 let terms = terms.into_iter().map(stem_search_term).collect::<Vec<_>>();
                 insert_vocabulary_terms(&mut vocabulary, &terms);
                 // Bound memoization, never the vocabulary or the source scan.
@@ -146,7 +146,7 @@ impl OrderedSearchTokens {
         if let Some(cached) = self.words.get(word) {
             return cached.clone();
         }
-        let term = normalize_search_term(word, RussianFunctionWords::Drop)
+        let term = normalize_search_term(word, LexicalMode::Retrieval)
             .map(stem_search_term)
             .map(std::sync::Arc::<str>::from);
         let bytes = word.len() + term.as_ref().map_or(0, |term| term.len());
@@ -258,21 +258,23 @@ fn stem_search_term(term: String) -> String {
 /// extraction gates on term counts and retrieval's function-word policy must
 /// not change which notes become facts.
 pub(crate) fn content_word_terms(raw: &str) -> Vec<String> {
-    lexical_terms(raw, RussianFunctionWords::Keep)
+    lexical_terms(raw, LexicalMode::Ingestion)
 }
 
-/// Keep Russian word forms for database queries: the native full-text analyzer
-/// stems them itself, so send the words as the caller wrote them.
+/// Preserve both English and Russian spellings for the full-text analyzer.
+/// A second round of stemming can change the indexed word entirely.
 pub(crate) fn search_surface_terms(raw: &str) -> Vec<String> {
-    lexical_terms(raw, RussianFunctionWords::Drop)
+    lexical_terms(raw, LexicalMode::Index)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum RussianFunctionWords {
-    /// Retrieval evidence ignores Russian function words.
-    Drop,
-    /// Ingestion counts every word, as it did before retrieval narrowed.
-    Keep,
+enum LexicalMode {
+    /// Count all Russian words for extraction.
+    Ingestion,
+    /// Compare normalized terms in the application.
+    Retrieval,
+    /// Filter function words and leave stemming to the database.
+    Index,
 }
 
 fn is_cyrillic(term: &str) -> bool {
@@ -303,24 +305,20 @@ fn prepare_lexical_text(raw: &str) -> Cow<'_, str> {
     s
 }
 
-fn lexical_terms(raw: &str, russian_function_words: RussianFunctionWords) -> Vec<String> {
+fn lexical_terms(raw: &str, mode: LexicalMode) -> Vec<String> {
     let prepared = prepare_lexical_text(raw);
     let mut terms = Vec::new();
     for token in prepared.split_whitespace() {
-        append_lexical_token(&mut terms, token, russian_function_words);
+        append_lexical_token(&mut terms, token, mode);
     }
     terms
 }
 
-fn append_lexical_token(
-    terms: &mut Vec<String>,
-    token: &str,
-    russian_function_words: RussianFunctionWords,
-) {
+fn append_lexical_token(terms: &mut Vec<String>, token: &str, mode: LexicalMode) {
     terms.extend(
         token
             .split(|character: char| !character.is_alphanumeric())
-            .filter_map(|term| normalize_search_term(term, russian_function_words)),
+            .filter_map(|term| normalize_search_term(term, mode)),
     );
     terms.extend(normalize_reference_like_term(token));
 }
@@ -444,10 +442,7 @@ fn looks_like_iso_date(token: &str) -> bool {
     )
 }
 
-fn normalize_search_term(
-    raw: &str,
-    russian_function_words: RussianFunctionWords,
-) -> Option<String> {
+fn normalize_search_term(raw: &str, mode: LexicalMode) -> Option<String> {
     let raw = raw.trim();
     // A single UTF-8 byte is ASCII and cannot expand under lowercase.
     if raw.len() < 2 {
@@ -463,11 +458,14 @@ fn normalize_search_term(
         return None;
     }
 
-    if russian_function_words == RussianFunctionWords::Drop && is_russian_search_stopword(&token) {
+    if mode != LexicalMode::Ingestion && is_russian_search_stopword(&token) {
         return None;
     }
 
-    Some(singularize_search_term(token))
+    Some(match mode {
+        LexicalMode::Index => token,
+        LexicalMode::Ingestion | LexicalMode::Retrieval => singularize_search_term(token),
+    })
 }
 
 fn singularize_search_term(mut token: String) -> String {
