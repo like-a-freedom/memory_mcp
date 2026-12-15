@@ -274,3 +274,21 @@ also exercise withdrawal, pinned revisions and partial evidence across
 cursors. [Identity checks](../../crates/memory-mcp/tests/agent_identity.rs)
 exercise declared names and aliases. These controls do not establish that
 the system can resolve arbitrary contradictions in natural language.
+
+### Follow-up on the 29 historical tasks
+
+The [stage table](dolphinbench-history-stages-2026-12-15.csv) uses the
+history and ordinal in the [original exposure table](recall-exposure-2026-12-15.csv).
+On the frozen candidate the 57 recorded queries exposed 43 of 61 linked
+facts across 15 complete tasks. Including secondary previews raised that
+to 46/17. Following all continuations reached 48/19. Explicit expansion
+reached 51/21. Partitioning capped selections by observation time cost 24
+extra pages and reached 53/22. Keeping the topic and numeric literals
+reached 55/24. Topic alone added nothing further. Of the six remaining
+facts, four had no query to replay. All 61 had stored sources.
+
+These steps accumulate distinct task–fact pairs. The new server replay
+ran after the original interaction. The broader probes are diagnostic
+and cannot justify silently dropping constraints. See the
+[new paired trial](DOLPHINBENCH_RECALL_TRIAL.md#where-additional-sources-were-found)
+for an independent check on other tasks.

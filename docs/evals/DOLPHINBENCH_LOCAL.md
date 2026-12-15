@@ -268,25 +268,27 @@ Keep its digest alongside the CSV. Compare the ordered source IDs and the
 annotated facts reached per query and per task. The replay never consults
 a model, changes a grade, or supplies annotations to the server.
 
-## Compare two deployed interfaces on identical fresh tasks
+### Closed 30-pair server comparison
 
-Use `--contrast server` to hold history, agent instructions, grading and
-application tools fixed. Provide an earlier release as `--baseline-binary`
-and a distinct candidate as `--binary`. The two servers can expose different
-recall descriptions or schemas. Each one is discovered on a clean read-only
-connection and pinned independently. The agent sees its own live catalog.
-Use the [registered comparison](DOLPHINBENCH_SERVER_COMPARISON.md) for the
-original selection and budget. Include every later schedule in exclusions
-when starting a new study.
+The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md) used the following
+offline assignment preview after the nine-pair study. The example uses
+the original artifact names. The completed directory is sealed.
 
 ```sh
-"$PY" -I -B "$P/study.py" --contrast server --per-persona 3 \
-  --previous "$D/memory-5/schedule.json" --stores "$D/raw-2" \
-  --baseline-binary "$ORIGINAL" --binary "$CANDIDATE" \
-  --turn-limit 8 --max-responses 180 --output "$D/versions-1"
+"$PY" -I -B "$P/study.py" --contrast server --per-persona 10 \
+  --previous "$D/versions-1/schedule.json" --stores "$D/raw-2" \
+  --baseline-binary "$D/evaluated-bin" --binary "$D/followup/final-bin" \
+  --turn-limit 8 --max-responses 600 --output "$D/versions-2"
 ```
 
-This previews the assignment offline. Execution and grading use the
-separate confirmations described above. For replay, `study_report.py`
-matches `--replay-binary` to the registered arm by digest. Only that arm
-gets query replay columns. Other rows retain the verified observed results.
+For offline verification of the closed run, use the matching CLI and
+participant revision with the original history inventory and receipts.
+
+```sh
+"$PY" -I -B "$P/study_grade.py" --output "$D/versions-2"
+"$PY" -I -B "$P/study_report.py" --output "$D/versions-2" --stores "$D/raw-2"
+```
+
+A future comparison starts from the cumulative `versions-2/schedule.json`
+and a fresh output directory with a separately approved budget. Neither
+of the previous allowances transfers to a new study.

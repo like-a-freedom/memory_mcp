@@ -18,8 +18,9 @@ The [offline importer](DOLPHINBENCH_IMPORT.md) requires complete evidence.
 
 The [source transfer study](RECALL_SEARCH_TRANSFER.md#results) compares the
 same two servers on archived queries, new notes and external questions.
-The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md) measures task completion
-with a new agent trajectory on each server.
+The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md#results) found 19 baseline
+and 18 candidate passes. Both agents saw complete sources for 32 of 61
+references before acting in the mutually graded pairs.
 
 ## LongMemEval-V2
 
