@@ -46,7 +46,7 @@ pub struct RecallParams {
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     cursor: Option<String>,
     /// Per-source text limit in Unicode scalars: brief 300, standard 1200 (default), full 8000.
-    /// Use overview to scan up to 300 scalars near query terms (prefix for ids). Each preview_offset counts Unicode scalars from the source start. Verify selected ids with the same snapshot, window and full detail.
+    /// Use overview to scan up to 300 scalars near search terms (prefix for ids). If no spelling matches, excerpts may follow English or Russian word forms. Each preview_offset counts Unicode scalars from the source start. Verify selected ids with the same snapshot, window and full detail.
     /// The page byte budget can shorten any level. When a long first result is split, other_matches may preview later hits. Continue the first result with cursor alone.
     #[schemars(
         default,

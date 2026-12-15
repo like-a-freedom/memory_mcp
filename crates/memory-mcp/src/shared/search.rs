@@ -191,6 +191,19 @@ impl OrderedSearchTokens {
 }
 
 static RUSSIAN_STEMMER: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::Russian));
+static ENGLISH_STEMMER: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::English));
+
+/// One pass over a lowercased word for local word comparisons. Keep scripts
+/// separate and leave identifiers, amounts and punctuation untouched.
+pub(crate) fn word_stem(word: &str) -> Cow<'_, str> {
+    if is_cyrillic(word) {
+        RUSSIAN_STEMMER.stem(word)
+    } else if !word.is_empty() && word.bytes().all(|b| b.is_ascii_alphabetic()) {
+        ENGLISH_STEMMER.stem(word)
+    } else {
+        Cow::Borrowed(word)
+    }
+}
 
 pub(crate) struct NounProbe {
     pub(crate) query: String,

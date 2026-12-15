@@ -34,11 +34,9 @@ use super::filtering::{fact_allowed_by_access, fact_is_active_at};
 use super::query_mode::{QueryFlags, query_clauses};
 use super::types::{AdmissionBasis, RankedContextFact};
 use crate::models::AccessPayload;
-use crate::shared::search::{search_query_term_set, search_query_terms};
+use crate::shared::search::{search_query_term_set, search_query_terms, word_stem};
 use chrono::{DateTime, Utc};
-use rust_stemmers::{Algorithm, Stemmer};
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum AdmissionIntent {
@@ -542,9 +540,8 @@ fn content_topic_matches(query: &QueryEvidence, content: &str) -> Vec<String> {
 }
 
 fn english_topic_stem(term: &str) -> Option<String> {
-    static STEMMER: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::English));
     (term.len() >= 4 && term.bytes().all(|byte| byte.is_ascii_alphabetic()))
-        .then(|| STEMMER.stem(term).into_owned())
+        .then(|| word_stem(term).into_owned())
 }
 
 #[derive(Clone, Default)]

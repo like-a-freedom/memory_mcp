@@ -1,11 +1,13 @@
 //! Locate a compact cluster of search terms in the original text.
 use super::{has_ascii_digit, observation_literal_pattern};
+use crate::shared::search::word_stem;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 pub(in crate::memory) struct PreviewTerms {
     all: HashSet<String>,
     required: HashSet<String>,
     literals: Option<regex::Regex>,
+    stemmed: bool,
 }
 
 fn terms(token: &str) -> impl Iterator<Item = &str> {
@@ -58,6 +60,25 @@ impl PreviewTerms {
             all,
             required,
             literals,
+            stemmed: false,
+        }
+    }
+
+    /// Only for an excerpt with no exact anchor. Reuse the same window and
+    /// required-word priority. Never split or approximate a numeric spelling.
+    fn word_forms(&self) -> Self {
+        let stems = |words: &HashSet<String>| {
+            words
+                .iter()
+                .filter(|s| s.chars().all(char::is_alphabetic))
+                .map(|s| word_stem(s).into_owned())
+                .collect()
+        };
+        Self {
+            all: stems(&self.all),
+            required: stems(&self.required),
+            literals: None,
+            stemmed: true,
         }
     }
 
@@ -70,7 +91,14 @@ impl PreviewTerms {
         end: usize,
     ) -> impl Iterator<Item = (usize, usize, &'a String)> {
         let mut words = terms(token)
-            .filter_map(|part| self.all.get(&part.to_lowercase()))
+            .filter_map(|part| {
+                let word = part.to_lowercase();
+                if self.stemmed {
+                    self.all.get(word_stem(&word).as_ref())
+                } else {
+                    self.all.get(&word)
+                }
+            })
             .map(move |term| (start, end, term))
             .peekable();
         // Keep the original token span on direct hits. Only look inside
@@ -102,7 +130,13 @@ impl PreviewTerms {
         if self.all.is_empty() || source.len() <= width {
             return 0;
         }
-        let (center, _, length) = self.best_cluster(source, width / 2);
+        let (mut center, hits, length) = self.best_cluster(source, width / 2);
+        if hits == 0 && length > width {
+            let forms = self.word_forms();
+            if !forms.all.is_empty() {
+                center = forms.best_cluster(source, width / 2).0;
+            }
+        }
         center
             .saturating_sub(width / 2)
             .min(length.saturating_sub(width))

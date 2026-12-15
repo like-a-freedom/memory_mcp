@@ -271,7 +271,11 @@ For queries and IDs, `overview` preserves selection order and returns up to
 300 Unicode scalars per source. IDs return prefixes. Combined searches
 prioritize matching required terms. Search previews favor a contiguous
 passage containing distinct numeric tokens and then distinct words near each
-other. Fall back to the prefix when no surface term matches. A nonzero
+other. If no term matches the source by spelling, use the same priorities
+with English and Russian word stems. Never approximate numbers or codes.
+If neither pass finds a match, return the prefix. This fallback only
+chooses text within a selected source. It cannot change source selection,
+order or eligibility for additional previews. A nonzero
 `items[].preview_offset` locates that excerpt in Unicode scalars from the
 original start. Omission means zero in overview. The page-level
 `source_offset` stays zero. A cursor advances only

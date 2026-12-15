@@ -1418,6 +1418,89 @@ async fn expanded_recall_preserves_codes_in_quoted_and_partial_sources() {
     );
 }
 
+async fn assert_overview_passage(args: Value, lead: &str, passage: &str) {
+    let mut client = Client::new().await;
+    let text = format!("{lead} {} {passage}", "水🦀 ".repeat(310));
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client.call("recall", args).await;
+    let item = &reply["structuredContent"]["items"][0];
+    let fragment = item["content"].as_str().expect("excerpt");
+    assert!(
+        fragment.contains(passage),
+        "expected the passage with the matching terms"
+    );
+    let offset = item["preview_offset"].as_u64().expect("scalar offset") as usize;
+    assert_eq!(fragment, text.chars().skip(offset).collect::<String>());
+}
+
+#[tokio::test]
+async fn overview_locates_inflected_russian_terms_beyond_the_opening() {
+    assert_overview_passage(
+        json!({"query":"датчик насос","detail":"overview"}),
+        "Сводка осмотра за неделю.",
+        "Заменили крепления датчиков насосов.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn overview_locates_inflected_english_clues_without_an_exact_hit() {
+    assert_overview_passage(
+        json!({"hints":"locker keys","detail":"overview"}),
+        "Inventory policy.",
+        "Lockers require a key from the manager.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn overview_keeps_exact_subject_evidence_when_word_forms_match_elsewhere() {
+    let mut client = Client::new().await;
+    let subject = "The discharge station is closed until June.";
+    let text = format!(
+        "{subject} {} Other stations require inspections by crews.",
+        "水🦀 ".repeat(310)
+    );
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"station","hints":"inspection crew","detail":"overview"}),
+        )
+        .await;
+    let item = &reply["structuredContent"]["items"][0];
+    assert!(
+        item["content"]
+            .as_str()
+            .expect("excerpt")
+            .starts_with(subject)
+    );
+}
+
+#[tokio::test]
+async fn overview_keeps_a_complete_exact_phrase_ahead_of_equivalent_forms() {
+    assert_overview_passage(
+        json!({"query":"cooling system","detail":"overview"}),
+        "Cool systems are listed in the appendix.",
+        "The cooling system is automated.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn overview_preserves_the_requested_code_when_words_are_inflected() {
+    assert_overview_passage(
+        json!({"hints":"switches GT-49","detail":"overview"}),
+        "The switches GT-490 were changed.",
+        "The switch GT-49 remains disconnected.",
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn overview_finds_the_joint_match_and_preserves_its_scalar_position() {
     let mut client = Client::new().await;
