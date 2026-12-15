@@ -2327,3 +2327,30 @@ async fn required_measurement_inside_unicode_brackets_preserves_the_sign_and_uni
     assert_eq!(items.len(), 1, "{response}");
     assert_eq!(items[0]["content"], source);
 }
+
+#[tokio::test]
+async fn required_code_delimiters_preserve_a_parenthesized_suffix_inside_an_outer_quote() {
+    let mut client = Client::new().await;
+    let source = "Coupler TS-9(4) passed.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Coupler TS-9(4)0 passed."},
+                {"content":"Coupler TS-9(4)/B passed."},
+                {"content":"Coupler TS-9(4] passed."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"query":"coupler 「TS-9(4)」?"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+}

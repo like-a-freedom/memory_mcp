@@ -1186,3 +1186,57 @@ async fn recall_hints_keep_alternative_code_spellings_or_two_independent_words()
     expected.sort_unstable();
     assert_eq!(texts, expected);
 }
+
+#[tokio::test]
+async fn topical_code_delimiters_keep_the_full_suffix_in_an_attached_field() {
+    let mut client = Client::new().await;
+    let source = "Coupler model:(TS-9(4)),closed.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Coupler model:(TS-9(4)0),closed."},
+                {"content":"Coupler model:(TS-9(4)/B),closed."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"coupler TS-9(4) inspection"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn topical_code_delimiters_keep_a_bracketed_prefix_with_its_identifier() {
+    let mut client = Client::new().await;
+    let source = "Relay [AC]M-7 connected.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Relay (AC]M-7 connected."},
+                {"content":"Relay AC]M-7 connected."},
+                {"content":"Relay (X[AC]M-7) connected."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"relay 【[AC]M-7】 voltage"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+}

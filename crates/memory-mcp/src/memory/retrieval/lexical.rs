@@ -50,9 +50,51 @@ pub(in crate::memory) fn trim_observation_term(text: &str) -> &str {
                 .as_ref()
                 .is_ok_and(|re| re.is_match(c.encode_utf8(&mut [0; 4])))
     };
-    text.trim()
+    let text = text.trim();
+    let bare = text
         .trim_start_matches(|c| wrapper(c, &PREFIX))
-        .trim_end_matches(|c| TRAILING.contains(c) || wrapper(c, &SUFFIX))
+        .trim_end_matches(|c| TRAILING.contains(c) || wrapper(c, &SUFFIX));
+    if bare.len() == text.len() || !has_ascii_digit(bare) {
+        return bare;
+    }
+
+    // Keep delimiters paired with the inside of a code. In [TS-9(4)]
+    // the final ')' belongs to the code, while the ']' wraps it. Straight
+    // quotes are ambiguous (e.g. R-D'7) and never imply a missing bracket.
+    let directed = |c: char| !matches!(c, '"' | '\'' | '\x60') && !c.is_alphanumeric();
+    let mut needed_open = 0;
+    let mut needed_close = 0;
+    for c in bare.chars().filter(|&c| directed(c)) {
+        if wrapper(c, &PREFIX) {
+            needed_close += 1;
+        } else if wrapper(c, &SUFFIX) {
+            if needed_close == 0 {
+                needed_open += 1;
+            } else {
+                needed_close -= 1;
+            }
+        }
+    }
+    if needed_open == 0 && needed_close == 0 {
+        return bare;
+    }
+    let Some((before, after)) = text.split_once(bare) else {
+        return bare;
+    };
+    let start = before
+        .char_indices()
+        .rev()
+        .filter(|&(_, c)| directed(c))
+        .take(needed_open)
+        .last()
+        .map_or(before.len(), |(i, _)| i);
+    let extra = after
+        .char_indices()
+        .filter(|&(_, c)| directed(c) && !TRAILING.contains(c))
+        .take(needed_close)
+        .last()
+        .map_or(0, |(i, c)| i + c.len_utf8());
+    &text[start..before.len() + bare.len() + extra]
 }
 
 pub(in crate::memory) fn has_ascii_digit(word: &str) -> bool {
