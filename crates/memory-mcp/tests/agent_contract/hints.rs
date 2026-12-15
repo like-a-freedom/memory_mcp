@@ -937,6 +937,77 @@ async fn recall_hints_compare_adjacent_words_at_the_end_of_long_sources() {
     assert_eq!(items[1]["id"], receipts[1]["id"]);
 }
 
+// Equal term frequencies and lengths. Only a genuine pair should put
+// the older record ahead of the newer one.
+async fn assert_phrase_first(args: serde_json::Value, earlier: &str, later: &str) {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":earlier}, {"content":later}]}),
+        )
+        .await;
+
+    let response = client.call("recall", args).await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("search results");
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["content"], earlier);
+    assert_eq!(items[1]["content"], later);
+}
+
+#[tokio::test]
+async fn recall_hints_phrase_preserves_a_repeated_word_in_a_second_pair() {
+    assert_phrase_first(
+        json!({"hints":"garden gate garden hose"}),
+        "Gate metal garden hose.",
+        "Garden metal gate hose.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn recall_hints_phrase_keeps_the_positions_of_inflected_words() {
+    assert_phrase_first(
+        json!({"hints":"маршрут поезд маршрута график"}),
+        "Поезд новый маршрут график.",
+        "Маршрут новый поезд график.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn recall_hints_phrase_cannot_bridge_a_required_term() {
+    assert_phrase_first(
+        json!({"query":"pier", "hints":"wave pier height alert"}),
+        "Pier height alert spare wave.",
+        "Pier wave height spare alert.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn recall_hints_phrase_cannot_bridge_a_numeric_value() {
+    assert_phrase_first(
+        json!({"hints":"cabin 1985 heating repair"}),
+        "Heating repair wood cabin.",
+        "Cabin heating wood repair.",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn recall_hints_phrase_counts_a_repeated_pair_once() {
+    assert_phrase_first(
+        json!({"hints":"red mill red mill red mill red mill pine crane"}),
+        "Mill pine crane dry red.",
+        "Red mill crane pine dry.",
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn recall_hints_prefer_an_intact_name_over_the_same_words_apart() {
     let mut client = Client::new().await;

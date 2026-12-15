@@ -40,7 +40,7 @@ fn split_binding<'a>(vars: &mut Value, search: Search<'a>) -> Option<(Option<Str
     }
 }
 
-fn topic_terms(text: &str) -> Option<Vec<String>> {
+fn topic_terms(vars: &mut Value, text: &str) -> Option<Vec<String>> {
     // Dropping a negation or part of a quoted condition can reverse
     // the request. Keep the ordinary all-terms match in these cases.
     if text.contains(['"', '«', '»', '“', '”'])
@@ -54,15 +54,19 @@ fn topic_terms(text: &str) -> Option<Vec<String>> {
     // Keep a digit-bearing spelling intact before lexical normalization.
     // Otherwise the two word fragments in a single code can qualify a
     // record containing a different code, or even unrelated prose.
-    let words = text
-        .split_whitespace()
-        .filter(|word| !has_ascii_digit(word))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let terms = unique_query_terms(&search_surface_terms(&words))
+    // Keep word order for phrase matching. Removing a repeated word,
+    // binding or literal before taking pairs would invent new neighbours.
+    let tokens = text.split_whitespace().collect::<Vec<_>>();
+    let runs = tokens
+        .split(|word| has_ascii_digit(word))
+        .filter(|run| !run.is_empty())
+        .map(|run| run.join(" "))
+        .collect::<Vec<_>>();
+    let terms = unique_query_terms(&search_surface_terms(&runs.join(" ")))
         .into_iter()
         .filter(|term| term.chars().all(char::is_alphabetic))
         .collect::<Vec<_>>();
+    vars["hint_runs"] = json!(runs);
     (!terms.is_empty()).then_some(terms)
 }
 
@@ -156,7 +160,7 @@ pub(super) fn statement(
     eligible: impl FnOnce(&str) -> String,
 ) -> Option<String> {
     let (binding, text) = split_binding(vars, search)?;
-    let mut terms = topic_terms(text)?;
+    let mut terms = topic_terms(vars, text)?;
     vars["hints"] = json!(terms.join(" "));
     // Neither spelling of a required name nor an inflection of a
     // mandatory term supplies independent topical support.
@@ -265,9 +269,11 @@ pub(super) fn statement(
     Some(format!(
         "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
             {prepare_terms}
-            LET $pairs = array::windows($words, 2);
             {pool}
             IF array::len($pool) = 0 {{ RETURN []; }};
+            LET $pairs = array::filter(array::distinct(array::flatten(array::map(
+                $hint_runs, |$run| array::windows(search::analyze('memory_fts', $run), 2)
+            ))), |$pair| $pair[0] != $pair[1] AND $words CONTAINSALL $pair);
             LET $average = math::mean($pool.size);
             LET $context_weight = math::ln((array::len($pool) + 1.0) / (count($pool.aligned) + 0.5));
             LET $value_count = math::max([1, array::len($hint_values)]);

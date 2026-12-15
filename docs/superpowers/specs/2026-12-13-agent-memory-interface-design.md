@@ -227,8 +227,11 @@ Restrict sources by the same temporal boundaries, grants, current
 withdrawals and dependency rules before computing ranking statistics.
 Take up to 512 candidates ordered by direct evidence first, then support,
 revision and stable source order. Rank within each evidence tier by BM25
-using only that visible pool. Give an adjacent pair of search terms extra
-weight once per source. A single explicit sub-year period can favor
+using only that visible pool. Give each distinct ordered pair of adjacent
+search words extra weight once per source. Form pairs at their original
+positions before deduplicating stems or excluding required words. Both
+words must supply independent topical support. A digit-bearing token
+separates the words on its two sides. A single explicit sub-year period can favor
 observations from that period. Each distinct numeric spelling can also
 contribute its share of a single additional vote, using whole tokens and
 visible document frequencies. One missing value does not cancel evidence
