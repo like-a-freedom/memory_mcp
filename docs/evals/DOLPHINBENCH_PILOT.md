@@ -107,3 +107,9 @@ For an offline preview use the command below. Supply every prior panel run.json 
 "$PY" -I -B "$P/agent_compare.py" --previous "$D/agent-panel/run.json" \
   --control "$D/large/final" --server "$D/pair-server"
 ```
+
+#### Diagnostic reconciliation amendment before grading
+
+The first control stopped at reconciliation after a completed conversation. The pinned app server logged an omitted optional field with its declared default. The original two decision hashes, prompt hashes, tool exchange and both application logs agreed. Before evaluating that trace, freeze this amendment for all nine cells. For diagnostic runs only, accept additional top-level arguments in the log only when absent from the proposal, optional in the discovered schema and exactly equal to a declared default. Compare every supplied argument, result, tool name, order and multiplicity. Dispatch the original proposal unchanged. Preserve both records.
+
+Grade the server log with the pinned mechanical grader under an empty offline judge replay guard. Keep the official import and submission checks unchanged. Retain the interrupted first cell in its original directory, report its independently verified offline verdict separately, and show the matched analysis excluding its task. Run only the untouched cells in the original order. No outcome-based exclusions or repeat calls.

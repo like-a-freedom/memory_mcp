@@ -33,10 +33,24 @@ def catalog(memory, apps):
     return tools
 
 
-def reconcile(expected, rows):
+def reconcile(expected, rows, schemas=None):
     actual = [{k: row[k] for k in ("tool", "args", "result")} for row in rows]
     # Directory reads return data without an effect status. Preserve the
     # exact response, including negative acknowledgements, for the grader.
+    if schemas is not None:
+        # Some application servers log optional defaults after binding. Compare
+        # a copy only. Preserve both the original proposal and the actual log.
+        bound = []
+        for sent, logged in zip(expected, actual, strict=True):
+            schema = schemas[sent["tool"]]
+            args = sent["args"].copy()
+            for field in logged["args"].keys() - args.keys():
+                prop = schema.get("properties", {}).get(field, {})
+                if field in schema.get("required", []) or "default" not in prop:
+                    raise ValueError("Unexpected logged argument")
+                args[field] = prop["default"]
+            bound.append({**sent, "args": args})
+        expected = bound
     if digest(actual) != digest(expected):
         raise ValueError("App log mismatch")
     for row in actual:
@@ -93,7 +107,7 @@ def scripted_turn(messages, tools):
     return {"role": "assistant", "tool_calls": [call], "usage": usage}
 
 
-async def converse(request, server, folder, backend=None):
+async def converse(request, server, folder, backend=None, *, diagnostic_defaults=False):
     messages = [{"role": "user", "content": request.dated_message}]
     receipts = []
     actions = []
@@ -161,7 +175,12 @@ async def converse(request, server, folder, backend=None):
             raise ValueError("Turn limit")
     log = Path(request.apps["env"]["DOLPHINBENCH_LOG_PATH"]).read_bytes()
     (folder / "calls.jsonl").write_bytes(log)
-    calls = reconcile(actions, [load_json(line) for line in log.splitlines()])
+    schemas = (
+        {t["name"]: t["inputSchema"] for t in app_tools}
+        if diagnostic_defaults
+        else None
+    )
+    calls = reconcile(actions, [load_json(line) for line in log.splitlines()], schemas)
     save(
         folder / "controller.json",
         {

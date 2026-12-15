@@ -145,3 +145,46 @@ class Contract(unittest.TestCase):
         row = {"tool": "send_sms", "args": {}, "result": {"ok": "yes"}}
         with self.assertRaises(ValueError):
             reconcile([row], [row])
+
+
+class LoggedDefaults(unittest.TestCase):
+    def setUp(self):
+        self.sent = {"tool": "reserve", "args": {"count": 2}, "result": {"ok": True}}
+        self.logged = {**self.sent, "args": {"count": 2, "note": None}}
+        self.schemas = {
+            "reserve": {
+                "properties": {"note": {"default": None}},
+                "required": ["count"],
+            }
+        }
+
+    def test_only_declared_optional_default_can_be_added(self):
+        self.assertEqual(
+            reconcile([self.sent], [self.logged], self.schemas), [self.logged]
+        )
+        self.assertEqual(self.sent["args"], {"count": 2})
+
+    def test_submission_path_remains_exact(self):
+        with self.assertRaises(ValueError):
+            reconcile([self.sent], [self.logged])
+
+    def test_undeclared_default_fails(self):
+        with self.assertRaises(ValueError):
+            reconcile(
+                [self.sent], [self.logged], {"reserve": {"properties": {"note": {}}}}
+            )
+
+    def test_nondefault_value_fails(self):
+        self.logged["args"]["note"] = "unexpected"
+        with self.assertRaises(ValueError):
+            reconcile([self.sent], [self.logged], self.schemas)
+
+    def test_required_default_fails(self):
+        self.schemas["reserve"]["required"].append("note")
+        with self.assertRaises(ValueError):
+            reconcile([self.sent], [self.logged], self.schemas)
+
+    def test_explicit_value_cannot_be_overwritten(self):
+        self.sent["args"]["note"] = "user"
+        with self.assertRaises(ValueError):
+            reconcile([self.sent], [self.logged], self.schemas)

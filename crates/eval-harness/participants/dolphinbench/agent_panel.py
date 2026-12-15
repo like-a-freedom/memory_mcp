@@ -63,6 +63,21 @@ def outcome(checks, expected):
     return all(c["passed"] for c in checks)
 
 
+def diagnostic_grade(spec, calls):
+    """Grade the exact reconciled server log. Never export as a submission."""
+    from graders.judge_recording import replay_judge
+    from graders.mechanical import grade_tool_trace
+    from harness.runner import JUDGE
+
+    config = {**spec["grade"]["config"], "raise_on_judge_error": True}
+    with replay_judge([], JUDGE):
+        result = grade_tool_trace(calls, config, test_message=spec["test"])
+    checks = [{"check": i, "passed": d["ok"]} for i, d in enumerate(result["details"])]
+    if outcome(checks, len(config["assertions"])) is not result["passed"]:
+        raise ValueError("Inconsistent upstream verdict")
+    return checks
+
+
 def validate_history(sessions, mapping, batches):
     observed = {}
     offset = 0
@@ -144,6 +159,7 @@ def run(root, binary, cli, auth, releases, stores, *, keys=None, show_budget=Tru
                         server,
                         folder,
                         PanelCodex(cli, auth, folder, show_budget=show_budget),
+                        diagnostic_defaults=True,
                     )
                 )
 
@@ -192,7 +208,7 @@ def run(root, binary, cli, auth, releases, stores, *, keys=None, show_budget=Tru
             or replies != [t["response_sha256"] for t in ledger]
         ):
             raise ValueError("CLI evidence mismatch")
-        checks = runner._grade(spec, evidence)["checks"]
+        checks = diagnostic_grade(spec, evidence["row"]["app_calls"])
         passed = outcome(checks, len(spec["grade"]["config"]["assertions"]))
         calls = [c for m in messages for c in m.get("tool_calls", [])]
         case.update(
