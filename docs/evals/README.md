@@ -21,6 +21,10 @@ same two servers on archived queries, new notes and external questions.
 The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md#results) found 19 baseline
 and 18 candidate passes. Both agents saw complete sources for 32 of 61
 references before acting in the mutually graded pairs.
+The [query analysis](RECALL_QUERY_EVIDENCE.md) traces losses to the terms
+and exact values that must appear together in a source. The later
+[Russian full-text checks](CYRILLIC_SEARCH.md) cover independent vocabulary,
+index upgrades and restart integrity. These changes have no new agent grade.
 
 ## LongMemEval-V2
 
