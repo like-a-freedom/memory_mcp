@@ -2,6 +2,8 @@
 
 import argparse
 import csv
+import hashlib
+import io
 import json
 import os
 import sys
@@ -82,9 +84,10 @@ def replay(binary, store, panel, name, *, retry_partial=False):
         or not set(mapping.values()) <= sessions
     ):
         raise ValueError("Invalid source map")
+    panel_bytes = panel.read_bytes()
     results = {}
     with (
-        panel.open(newline="") as stream,
+        io.StringIO(panel_bytes.decode("utf-8"), newline="") as stream,
         clone(binary, store / "store/db", frozen["files"]) as (server, _),
     ):
         for row in csv.DictReader(stream):
@@ -113,7 +116,7 @@ def replay(binary, store, panel, name, *, retry_partial=False):
         "release": PIN["commit"],
         "valid_at": when,
         "binary": sha(binary),
-        "panel": sha(panel),
+        "panel": hashlib.sha256(panel_bytes).hexdigest(),
         "cases": results,
     }
 

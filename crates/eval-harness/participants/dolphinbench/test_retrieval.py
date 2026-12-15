@@ -92,3 +92,38 @@ class Retrieval(unittest.TestCase):
         peer.call.return_value = {"structuredContent": {"valid_at": when, "items": []}}
         self.assertEqual(probe(peer, {}, "Dinner", when, retry_partial=True), [])
         peer.call.assert_called_once()
+
+    def test_receipt_hashes_the_panel_actually_read(self):
+        import hashlib
+        from contextlib import nullcontext
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from retrieval import replay
+
+        original = b"case,query\nmorgan-1,Dinner\n"
+        persona = {
+            "sessions": [{"id": "001", "narrative_date": "2027-01-01T00:00:00Z"}],
+            "tests": [{"narrative_anchor_date": "2028-01-01"}],
+            "facts": {1: {"source_session_ids": ["001"]}},
+        }
+        with TemporaryDirectory() as root:
+            store = Path(root)
+            panel = store / "panel.csv"
+            panel.write_bytes(original)
+            (store / "mapping.json").write_text('{"a":"001"}')
+            (store / "freeze.json").write_text('{"stored":1,"files":{}}')
+
+            def replace_panel(*args, **kwargs):
+                panel.with_suffix(".tmp").write_text("case,query\nmorgan-1,Lunch\n")
+                panel.with_suffix(".tmp").replace(panel)
+                return ["001"]
+
+            with (
+                patch("retrieval.verify", return_value={"morgan": persona}),
+                patch("retrieval.clone", return_value=nullcontext((Mock(), 0))),
+                patch("retrieval.probe", side_effect=replace_panel),
+            ):
+                result = replay(Path(__file__), store, panel, "morgan")
+            self.assertEqual(result["panel"], hashlib.sha256(original).hexdigest())
