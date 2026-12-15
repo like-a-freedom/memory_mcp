@@ -49,24 +49,20 @@ pub(in crate::memory) async fn select_visible_observations(
     limit: usize,
 ) -> Result<ObservationSelection, MemoryError> {
     let tags = visibility.allowed_tags();
-    let (effective, subject) =
-        super::alias_expansion::observation_subject(search, tags, query).await?;
-    if matches!(subject, SubjectMatch::Ambiguous(_)) {
-        return Ok(ObservationSelection {
-            items: Vec::new(),
-            subject,
-        });
-    }
-    let (binding, matched, literal) = match &subject {
-        SubjectMatch::Resolved { matched, bindings } => {
-            let literal = super::alias_expansion::normalized_subject(query);
-            (
-                bindings.first(),
-                matched.as_str(),
-                (literal != effective).then_some(literal),
-            )
+    let super::alias_expansion::ObservationQuery {
+        effective,
+        subject,
+        literal,
+    } = super::alias_expansion::observation_subject(search, tags, query).await?;
+    let (binding, matched) = match &subject {
+        SubjectMatch::Resolved { matched, bindings } => (bindings.first(), matched.as_str()),
+        SubjectMatch::Unbound => (None, ""),
+        SubjectMatch::Ambiguous(_) => {
+            return Ok(ObservationSelection {
+                items: Vec::new(),
+                subject,
+            });
         }
-        _ => (None, "", None),
     };
     let candidates = search
         .search_observations(&effective, tags, binding, literal.as_deref(), limit)

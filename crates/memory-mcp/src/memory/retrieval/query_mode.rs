@@ -285,19 +285,48 @@ fn is_presentation_directive(clause: &str) -> bool {
         })
 }
 
+const INTERROGATIVES: &[&str] = &[
+    "what", "which", "who", "whom", "whose", "where", "when", "why", "how",
+];
+
+/// A question introduces a topic. Its opening words need not occur in an answer.
+/// Leave the body intact for identity lookup, literal guards and lexical search.
+pub(super) fn observation_question_body(query: &str) -> Option<&str> {
+    let question = query.trim().strip_suffix('?')?.trim_end();
+    let (word, rest) = question.split_once(char::is_whitespace)?;
+    let rest = rest.trim_start();
+    let head = word.to_lowercase();
+    if INTERROGATIVES.contains(&head.as_str()) {
+        if let Some((auxiliary, body)) = rest.split_once(char::is_whitespace)
+            && matches!(
+                auxiliary.to_ascii_lowercase().as_str(),
+                "did" | "does" | "do" | "is" | "are" | "was" | "were"
+            )
+        {
+            return Some(body.trim_start());
+        }
+        return Some(rest);
+    }
+    matches!(
+        head.as_str(),
+        "что"
+            | "кто"
+            | "где"
+            | "когда"
+            | "почему"
+            | "как"
+            | "какой"
+            | "какая"
+            | "какое"
+            | "какие"
+    )
+    .then_some(rest)
+}
+
 /// Keeps interrogative/request clauses for lexical candidate search while the
 /// original full query remains available for admission and temporal rules.
 pub(super) fn lexical_search_surface(query: &str) -> String {
     const QUERY_FRAME_STARTERS: &[&str] = &[
-        "what",
-        "which",
-        "who",
-        "whom",
-        "whose",
-        "where",
-        "when",
-        "why",
-        "how",
         "tell",
         "show",
         "find",
@@ -323,6 +352,7 @@ pub(super) fn lexical_search_surface(query: &str) -> String {
                     part.split_whitespace().next().is_some_and(|first| {
                         QUERY_FRAME_STARTERS
                             .iter()
+                            .chain(INTERROGATIVES)
                             .chain(AUXILIARY_QUESTION_STARTERS)
                             .any(|starter| first.eq_ignore_ascii_case(starter))
                     })
@@ -331,6 +361,7 @@ pub(super) fn lexical_search_surface(query: &str) -> String {
                 || first.is_some_and(|first| {
                     QUERY_FRAME_STARTERS
                         .iter()
+                        .chain(INTERROGATIVES)
                         .any(|starter| first.eq_ignore_ascii_case(starter))
                         || (*terminator == Some('?')
                             && AUXILIARY_QUESTION_STARTERS

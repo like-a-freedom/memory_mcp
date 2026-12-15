@@ -7,37 +7,68 @@ use serde_json::Value;
 use super::query_mode::query_phrase_candidates;
 use crate::memory::api::{IdentityEvidence, ObservationSearch, SubjectMatch};
 
-/// Resolve an exact leading name. Never use fuzzy entity merges to transfer
-/// an attribute between observations.
+pub(in crate::memory) struct ObservationQuery {
+    pub(super) effective: String,
+    pub(super) literal: Option<String>,
+    pub(in crate::memory) subject: SubjectMatch,
+}
+
+/// Resolve direct names before interpreting a question. Within each form the
+/// longest declared name wins. Do one scoped lookup, including on continuation.
 pub(in crate::memory) async fn observation_subject(
     search: &(impl ObservationSearch + ?Sized),
     tags: &[String],
     query: &str,
-) -> Result<(String, SubjectMatch), crate::MemoryError> {
+) -> Result<ObservationQuery, crate::MemoryError> {
     use crate::knowledge::entity_resolution::normalize_entity_name;
-    let normalized = normalize_entity_name(&normalized_subject(query));
-    if normalized.is_empty() {
-        return Ok((query.to_owned(), SubjectMatch::Unbound));
-    }
-    let keys = normalized
-        .match_indices(' ')
-        .map(|(i, _)| &normalized[..i])
-        .chain(std::iter::once(normalized.as_str()))
+
+    let question =
+        profile_body(query.trim()).or_else(|| super::query_mode::observation_question_body(query));
+    let topic = question.and_then(|body| {
+        let (article, rest) = body.split_once(char::is_whitespace)?;
+        matches!(article.to_ascii_lowercase().as_str(), "a" | "an" | "the")
+            .then(|| rest.trim_start())
+    });
+    let mut forms = [Some(query), question, topic]
+        .into_iter()
+        .flatten()
+        .map(|form| normalize_entity_name(&normalized_subject(form)))
+        .filter(|form| !form.is_empty())
         .collect::<Vec<_>>();
-    let mut bindings = search.lookup_identities(&keys, tags).await?;
+    forms.dedup();
+    fn prefixes(form: &str) -> impl Iterator<Item = &str> {
+        std::iter::once(form).chain(form.rmatch_indices(' ').map(|(i, _)| &form[..i]))
+    }
+    let keys = forms
+        .iter()
+        .flat_map(|form| prefixes(form))
+        .collect::<Vec<_>>();
+    let mut bindings = if keys.is_empty() {
+        Vec::new()
+    } else {
+        search.lookup_identities(&keys, tags).await?
+    };
     if bindings.is_empty() {
-        return Ok((query.to_owned(), SubjectMatch::Unbound));
+        let keywords = topic.or(question).filter(|body| {
+            body.bytes().any(|b| b.is_ascii_digit())
+                || crate::shared::search::has_search_query_terms(body)
+        });
+        return Ok(ObservationQuery {
+            effective: keywords.unwrap_or(query).to_owned(),
+            literal: None,
+            subject: SubjectMatch::Unbound,
+        });
     }
     let matches = |binding: &IdentityEvidence, key: &str| {
         std::iter::once(&binding.name)
             .chain(&binding.aliases)
             .any(|value| normalize_entity_name(value) == key)
     };
-    let Some(key) = keys
-        .into_iter()
-        .rev()
-        .find(|key| bindings.iter().any(|b| matches(b, key)))
-    else {
+    let Some((form, key)) = forms.iter().find_map(|form| {
+        prefixes(form)
+            .find(|key| bindings.iter().any(|b| matches(b, key)))
+            .map(|key| (form, key))
+    }) else {
         return Err(crate::MemoryError::Storage(
             "inconsistent identity lookup".into(),
         ));
@@ -48,30 +79,41 @@ pub(in crate::memory) async fn observation_subject(
         .iter()
         .any(|b| b.name_origin != bindings[0].name_origin || normalize_entity_name(&b.name) != name)
     {
-        return Ok((query.to_owned(), SubjectMatch::Ambiguous(bindings)));
+        return Ok(ObservationQuery {
+            effective: query.to_owned(),
+            literal: None,
+            subject: SubjectMatch::Ambiguous(bindings),
+        });
     }
-    Ok((
-        format!("{name}{}", &normalized[key.len()..]),
-        SubjectMatch::Resolved {
+    let effective = format!("{name}{}", &form[key.len()..]);
+    Ok(ObservationQuery {
+        literal: (*form != effective).then(|| form.clone()),
+        effective,
+        subject: SubjectMatch::Resolved {
             matched: key.to_owned(),
             bindings,
         },
-    ))
+    })
 }
 
-pub(super) fn normalized_subject(query: &str) -> String {
-    let query_surface = super::query_mode::evidence_query_surface(query);
-    let query = query_surface.as_ref();
-    let lowered = query.trim().to_lowercase();
-    let subject = [
+fn profile_body(query: &str) -> Option<&str> {
+    [
         "what do you know about ",
         "tell me about ",
         "profile of ",
         "everything about ",
     ]
     .iter()
-    .find_map(|prefix| lowered.strip_prefix(prefix))
-    .unwrap_or(&lowered);
+    .find_map(|prefix| {
+        let (start, rest) = query.split_at_checked(prefix.len())?;
+        (start.eq_ignore_ascii_case(prefix) && !rest.trim().is_empty()).then(|| rest.trim())
+    })
+}
+
+pub(super) fn normalized_subject(query: &str) -> String {
+    let query_surface = super::query_mode::evidence_query_surface(query);
+    let lowered = query_surface.trim().to_lowercase();
+    let subject = profile_body(&lowered).unwrap_or(&lowered);
     // Outer prose punctuation can wrap a subject. Stripping every symbol
     // also removes signs and units that disambiguate a numeric constraint.
     let mut subject = super::trim_observation_term(subject);

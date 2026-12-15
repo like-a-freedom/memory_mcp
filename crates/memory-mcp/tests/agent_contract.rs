@@ -909,6 +909,36 @@ async fn served_examples_complete_memory_lifecycle() {
 }
 
 #[tokio::test]
+async fn question_cursor_replays_the_same_resolved_alias_and_evidence() {
+    let mut client = Client::new().await;
+    let text = format!("Cora tracked soil moisture. {}", "Details. ".repeat(45));
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Roster confirmed.","identity":{"name":"Cora","aliases":["Keeper 12"]}},
+                {"content":text}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"What did Keeper 12 track?", "detail":"brief"}),
+        )
+        .await;
+    let first = &response["structuredContent"];
+    assert_eq!(first["subject"]["Resolved"]["matched"], "keeper 12");
+    let response = client
+        .call("recall", json!({"cursor":first["cursor"]}))
+        .await;
+    let next = &response["structuredContent"];
+    assert_eq!(next["subject"], first["subject"]);
+    assert_eq!(next["items"][0]["id"], first["items"][0]["id"]);
+    assert_eq!(next["items"][0]["content"], &text[300..]);
+}
+
+#[tokio::test]
 async fn expanded_recall_keeps_exact_hits_first_and_adds_distinct_related_sources() {
     let mut client = Client::new().await;
     let query = "Atlas backup restore policy";

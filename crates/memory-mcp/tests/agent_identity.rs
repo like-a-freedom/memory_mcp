@@ -78,6 +78,56 @@ async fn alias_finds_the_named_subject_without_extracted_facts() {
 }
 
 #[tokio::test]
+async fn question_resolves_a_numeric_alias_before_matching_observations() {
+    let (db, _, solar) = roster().await;
+    let hits = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "What did Observer 47 track?",
+        10,
+    )
+    .await
+    .expect("search");
+    assert!(matches!(hits.subject, SubjectMatch::Resolved { .. }));
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(hits.items[0].source_id, solar);
+}
+
+#[tokio::test]
+async fn declared_name_takes_precedence_over_a_question_frame() {
+    let (db, service) = setup().await;
+    let receipts = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![
+                assertion("Who Knows", &["The Gallery"]),
+                assertion("Knows", &["The Workshop"]),
+                "Who Knows opened a gallery.".into(),
+                "Knows opened a workshop.".into(),
+            ],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("remember");
+    assert!(matches!(
+        receipts.as_slice(),
+        [Stored(_), Stored(_), Stored(_), Stored(_)]
+    ));
+    let result = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "Who Knows opened?",
+        10,
+    )
+    .await
+    .expect("search");
+    assert_eq!(result.items.len(), 1);
+    assert_eq!(result.items[0].content, "Who Knows opened a gallery.");
+}
+
+#[tokio::test]
 async fn normalized_duplicate_alias_rejects_only_its_position() {
     let (db, service) = setup().await;
     let results = remember_batch(

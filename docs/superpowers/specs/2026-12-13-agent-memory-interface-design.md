@@ -100,7 +100,18 @@ head. No qualifying revision means an empty historical view. Preserve
 revision-visible replacements pass replay tests. Omit unprovable channels
 with partial coverage. Never infer earlier knowledge from migration time.
 
-For observation search, split ASCII, Unicode and nonbreaking hyphens
+For observation search, check visible declared names before treating
+an initial interrogative as grammar. A simple English or Russian question
+ending in `?` can match an answer without the opening question word,
+an English auxiliary or a leading English article. Recognize profile
+requests such as `tell me about` with or without a declared identity.
+Prefer a more literal name form, then the longest visible name in that
+form. Preserve ambiguity. Use the same resolution for continuation.
+Without a binding, keep the original query if removing the frame would
+leave only function words. This operation does not remove arbitrary
+words from the middle of a name or infer an answer.
+
+Split ASCII, Unicode and nonbreaking hyphens
 between letters for full-text matching after identity resolution. Keep
 digit-bearing tokens literal, including signs, units and internal separators.
 The index can locate alphanumeric parts, but a complete spelling must match

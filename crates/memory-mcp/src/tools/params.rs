@@ -26,7 +26,7 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
-    /// Lead with the subject. Use a few words likely to appear together in the source.
+    /// Lead with the subject and a few words likely to occur together. Short questions ending in ? can also match answers without the question opener.
     /// Keep numbers, signs, attached units and codes as written. A standalone 7 excludes A7, -7 and 7%.
     /// Dates in query are literals. Use window for time filters. Search independent details separately on the same snapshot.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]

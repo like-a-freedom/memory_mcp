@@ -1162,6 +1162,61 @@ const WALK_RULE: &str = "Hazel should walk on hot days before sunrise";
 const WALK_QUERY: &str = "Hazel current hot-day walking instructions tomorrow";
 
 #[tokio::test]
+async fn question_search_matches_the_answer_instead_of_requiring_the_question_word() {
+    let answer = "Aster opens at noon.";
+    let hits = search_notes(
+        &[answer, "When does Juniper open?"],
+        "When does Aster open?",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn question_search_recovers_an_unbound_profile_without_the_request_preamble() {
+    let answer = "Saffron moved to the third floor.";
+    let hits = search_notes(&[answer], "What do you know about Saffron?", 1).await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn question_without_a_topic_does_not_turn_into_a_stopword_search() {
+    let hits = search_notes(&["It arrived on Friday."], "What is it?", 1).await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn question_search_preserves_negation_on_a_long_description() {
+    let hits = search_notes(
+        &["Saffron supports offline archive export."],
+        "What does Saffron not support for offline archive export?",
+        1,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn question_search_finds_a_note_that_omits_the_article() {
+    let answer = "Cedar cabin keys hang in reception.";
+    let hits = search_notes(&[answer], "Where are the Cedar cabin keys?", 1).await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn russian_question_search_keeps_the_literal_identifier() {
+    let answer = "Склад В-17 находится в порту.";
+    let hits = search_notes(
+        &[answer, "Склад В-170 находится на станции."],
+        "Где находится склад В-17?",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
 async fn descriptive_search_recovers_a_rule_without_query_boilerplate() {
     let hits = search_notes(
         &[

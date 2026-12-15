@@ -289,7 +289,7 @@ impl RecallPages {
             Some(
                 super::retrieval::observation_subject(&view, access.allowed_tags(), query)
                     .await?
-                    .1,
+                    .subject,
             )
         } else {
             None
