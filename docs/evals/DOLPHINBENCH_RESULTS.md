@@ -9,7 +9,8 @@ development sample.
 
 [Protocol and reproduction](DOLPHINBENCH_LOCAL.md) ·
 [Per-attempt counts](dolphinbench-local-2026-12-15.csv) ·
-[Release pin](DOLPHINBENCH_RELEASE.json)
+[Release pin](DOLPHINBENCH_RELEASE.json) ·
+[Failure analysis and overview replay](DOLPHINBENCH_DIAGNOSIS.md)
 
 ## Scope and controls
 

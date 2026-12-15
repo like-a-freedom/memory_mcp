@@ -81,7 +81,7 @@ def exposure(calls, mapping, texts, origins, anchor):
     }
 
 
-def rows(out, stores, plan, report, releases, *, servers=None):
+def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=None):
     from harness.runner import digest
     from harness.submission import check_messages
 
@@ -143,7 +143,10 @@ def rows(out, stores, plan, report, releases, *, servers=None):
             if servers is not None and arm != "empty":
                 original, candidate = servers(name, inventory)
                 result.update(
-                    replay_queries(original, candidate, calls, mapping, origins)
+                    replay_queries(
+                        original, candidate, calls, mapping, origins,
+                        candidate_detail=candidate_detail,
+                    )
                 )
         yield result
 
@@ -162,7 +165,14 @@ def main():
         type=Path,
         help="Also compare the first page from a different server",
     )
+    parser.add_argument(
+        "--candidate-detail",
+        choices=("brief", "standard", "full", "overview"),
+        help="Override only the candidate's first-page detail during offline replay",
+    )
     args = parser.parse_args()
+    if args.candidate_detail and not args.candidate_binary:
+        parser.error("--candidate-detail requires --candidate-binary")
     if args.candidate_binary and not args.replay_binary:
         parser.error("--candidate-binary requires --replay-binary")
     isolated_env()
@@ -208,6 +218,7 @@ def main():
                     report,
                     releases,
                     servers=servers if args.replay_binary else None,
+                    candidate_detail=args.candidate_detail,
                 )
             )
     columns = dict.fromkeys(k for result in results for k in result)

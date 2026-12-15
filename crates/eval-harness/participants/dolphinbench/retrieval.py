@@ -161,7 +161,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--first-page",
-        choices=("brief", "standard", "full"),
+        choices=("brief", "standard", "full", "overview"),
         help="Measure the first response without following cursors",
     )
     mode.add_argument(

@@ -148,6 +148,10 @@ do
 done
 ```
 
+For builds from `746a01f0` onward, add `overview` to the detail loop to
+reproduce the [navigation comparison](DOLPHINBENCH_DIAGNOSIS.md).
+An overview hit may expose only the source ID and a prefix.
+
 The same trials on debug builds of `4671e9a6` and `4a5a2101` agreed on
 first-page target rank, source count and cursor presence. Separate complete
 top-five reads on both builds reproduced all 108 target ranks and empty

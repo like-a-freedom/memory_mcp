@@ -88,6 +88,22 @@ class ReplayQueries(unittest.TestCase):
             original, candidate, calls, {"A": "1", "B": "2", "C": "3"}, [{"2"}, {"3"}]
         )
 
+    def test_detail_override_only_changes_candidate_opening(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page("A")
+        candidate.call.return_value = page("A", "B", cursor="more")
+        counts = replay_queries(
+            original, candidate, [lookup("A", detail="full", include_partial=True)],
+            {"A": "1", "B": "2"}, [{"2"}], candidate_detail="overview",
+        )
+        original.call.assert_called_once_with(
+            "recall", dict(WHEN, query="mill", detail="full", include_partial=True)
+        )
+        candidate.call.assert_called_once_with(
+            "recall", dict(WHEN, query="mill", detail="overview", include_partial=True)
+        )
+        self.assertEqual(counts["candidate_facts_first_page"], 1)
+
     def test_keeps_both_clocks_and_window_but_uses_fresh_cursor_and_snapshot(self):
         original = Mock()
         original.call.side_effect = [

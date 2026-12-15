@@ -1,0 +1,135 @@
+# Where history stopped helping · 15 December 2026
+
+[Paired trial](DOLPHINBENCH_RESULTS.md) · [Per-task counts](dolphinbench-diagnosis-2026-12-15.csv)
+
+GPT-6 Luna passed 13 of 30 scheduled history tasks before the numeric
+search fix. Sixteen graded tasks failed. One hit the tool limit and has
+no verdict. All further measurements here reuse frozen queries. They
+cannot establish a new task score. The same model acted and judged in
+the local trial. This is a development sample.
+
+## Failure analysis
+
+We joined the recorded outcomes to a replay on `f9bddfeb` with both
+recorded cutoffs. The first stage that exposes a listed source for
+every required fact assigns each task to one row. This is a way to
+locate missing evidence. The model may have used equivalent evidence,
+missed a passage or misunderstood it. Three successful tasks lacked a
+listed source for at least one fact on replayed first pages.
+
+| Boundary on 16 failed tasks | Tasks | What to investigate |
+| --- | ---: | --- |
+| No memory request | 3 | Decision to consult history before acting |
+| Still missing after expansion and all pages | 6 | Query formulation, eligibility, matching and selection limits |
+| All represented after continuing original reads | 3 | Long sources blocking later matches |
+| All represented only after expansion | 1 | Full matches crowding out related material |
+| All represented on first pages | 3 | Two omitted actions and one semantic failure |
+
+In the six unresolved tasks, all nine required facts had a listed
+session in the accepted store. This rules out missing ingestion for
+those references. It does not prove eligibility at the requested time.
+Among their 16 openings, 12 contained digits. Across all 57 openings,
+15 of 29 with digits returned nothing after the numeric fix, compared
+with 3 of 28 without digits. This association cannot establish that the
+numbers caused a miss. Removing required numbers risks false matches.
+
+## Delivery experiment
+
+For the 29 graded histories, count each (task, required fact) once if
+any returned ID maps to an annotated session. The source text may omit
+the relevant passage. The 61 references are clustered by task.
+Query text, cutoffs, filters and original inclusion settings stay fixed
+unless explicitly expanded. The server sees no targets or grades.
+
+| Read policy | References with an ID / 61 | Tasks with all IDs / 29 |
+| --- | ---: | ---: |
+| Recorded detail, first pages | 37 | 13 |
+| Add one continuation per opening when available | 39 | 15 |
+| Follow every continuation | 41 | 16 |
+| Overview only | 41 | 16 |
+| Expanded overview | 48 | 19 |
+
+For expansion use `include_partial=true` on each query. Exhausting expanded
+reads at the recorded detail also gives 48. These comparisons exceed
+normal agent budgets in some cases. They do not measure reasoning.
+
+Overview preserved the shared ID prefix on all 57 openings. It returned
+366 source positions versus 211. Combined compact UTF-8 structured
+payloads fell from 363,511 to 203,391 bytes. Expanded overview returned
+809 positions in 423,684 bytes. No overview page needed a cursor in this
+sample. Synthetic escaped data exercises that boundary.
+
+**Do not switch all reads to overview.** The recorded detail delivered a
+complete listed source for 36 references on first pages. Overview alone
+delivered zero. On each page marked `source_preview`, opening the first
+three distinct IDs together with the same snapshot and window at full
+detail added 38 calls. Counting only the first follow-up page, this
+recovered complete sources for 28 references. The 370,360 total bytes
+also exceeded the original policy. Full means exact equality to an
+accepted message, independent of how useful it was. Use overview when
+choosing among long records, then verify the selected text.
+
+On the [108 fixed probes](DOLPHINBENCH_RETRIEVAL.md), standard, full and
+overview exposed a listed source on 58, 76 and 77 first pages. No prior
+first-page target was lost in overview. Standard and full reproduced
+previous target ranks, source counts and cursor indicators across all
+216 comparisons. This panel has no digits and cannot validate numeric
+precision.
+
+Two alternative tie-breakers were rejected. Favoring co-occurrence on a
+line changed five of 57 openings. Favoring matches early in a record
+changed four. Neither added any annotated fact on those openings.
+On the 108 probes the former gained one top-five target and lost two.
+The latter gained one and lost one. Neither change ships.
+
+## Next experiments, in order
+
+1. **Separate candidate loss from query loss.** In an offline observer
+   record counts after visibility and time filtering, literal constraints,
+   subject matching and selection limits. Join labels only after retrieval.
+   For empty searches, distinguish a date filter from a required literal.
+   Test aliases, corrections, near-identical identifiers, negation, and
+   out-of-window distractors on separate neutral fixtures. Never relax
+   caller-specified constraints silently.
+2. **Return a verifiable passage.** Compare a bounded excerpt around a
+   match with the current prefix. Preserve source, offsets, attribution,
+   adjacent negation and corrections. Check permission and withdrawal
+   again on expansion. Measure passages containing evidence and complete
+   reads under equal call and byte limits. A gain in IDs alone is insufficient.
+3. **Check the transition to action.** The embedded recall guide now asks
+   the agent to identify missing historical details and verify exceptions.
+   Measure tool discovery separately from use of the guide. The benchmark
+   client may only see the tool schema. Track omitted calls, invalid
+   arguments and unsupported claims as separate outcomes. Check execution
+   receipts before retrying an external action.
+
+Keep the development data frozen. Evaluate the selected policy on fresh
+paired tasks with identical model, prompts, tool limits and blind grading.
+Report unresolved attempts, false matches and cost with task completion.
+No new model responses were used for this analysis.
+
+## Reproduction
+
+The tested server includes the overview implementation in `746a01f0`.
+The local debug executable had SHA-256
+`9cc4fcd512d8f9d643d3e1f2ea42b4461229455812bff165dd46e9a28aad79a5`.
+The subsequent skill wording and test changes used no new model calls.
+
+Use the [local checkpoints](DOLPHINBENCH_LOCAL.md) and original binaries
+for memory-3, memory-4 and memory-5. The reporter verifies the release,
+grade evidence, inventory, original first page, window and clocks.
+Run once per schedule, substituting the original and candidate binaries.
+
+```sh
+"$PY" -I -B "$P/study_report.py" --output "$D/$schedule" \
+  --stores "$D/raw-2" --replay-binary "$original" \
+  --candidate-binary "$candidate" --candidate-detail overview
+```
+
+Compare `candidate_facts_first_page` against the CSV's `overview` column.
+Omit the override to reproduce `first` on the updated server. The
+reporter's original columns still refer to the historical binary.
+The additional traversal and three-ID policies above are separate
+offline diagnostics. In the CSV, `full_original` refers to recorded
+detail on the updated search. Zero openings give zero delivered sources.
+The ungraded attempt is excluded. No private message text is exported.

@@ -88,7 +88,7 @@ def _all_ids(server, first, clocks):
     raise ValueError("Incomplete replay traversal")
 
 
-def replay_queries(original, candidate, calls, mapping, origins):
+def replay_queries(original, candidate, calls, mapping, origins, *, candidate_detail=None):
     """Measure fixed query openings, independent of subsequent model behavior.
 
     Pinned histories are immutable. Reopen each query at its two recorded
@@ -149,7 +149,8 @@ def replay_queries(original, candidate, calls, mapping, origins):
             stats["expansion_pages"] += pages
             expanded.update(facts(supplement))
         if candidate is not None:
-            other = _page(candidate, opener, clocks)
+            request = {**opener, "detail": candidate_detail} if candidate_detail else opener
+            other = _page(candidate, request, clocks)
             if other.get("window") != recorded.get("window"):
                 raise ValueError("Candidate applied a different window")
             found = [item["id"] for item in other["items"]]
@@ -161,6 +162,8 @@ def replay_queries(original, candidate, calls, mapping, origins):
             alternate.update(facts(found))
 
     if candidate is not None:
+        if candidate_detail:
+            stats["candidate_detail"] = candidate_detail
         stats["candidate_facts_first_page"] = len(alternate)
     return {
         **stats,

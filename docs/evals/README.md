@@ -12,7 +12,8 @@ The [paired results and response ledger](DOLPHINBENCH_RESULTS.md) cover
 30 tasks on three histories and the matched empty controls. The
 [local protocol](DOLPHINBENCH_LOCAL.md) uses GPT-6 Luna for both acting
 and judging. [Retrieval diagnostics](DOLPHINBENCH_RETRIEVAL.md) measure
-source delivery separately. These local runs have no leaderboard standing.
+source delivery separately. The [failure analysis](DOLPHINBENCH_DIAGNOSIS.md)
+separates missing evidence from incomplete actions. These local runs have no leaderboard standing.
 The [offline importer](DOLPHINBENCH_IMPORT.md) requires complete evidence.
 
 ## LongMemEval-V2
