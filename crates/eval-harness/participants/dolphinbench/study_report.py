@@ -4,6 +4,7 @@ import argparse
 import csv
 import sys
 from collections import defaultdict
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 
@@ -12,16 +13,18 @@ if __name__ == "__main__":
 
 from local_judge import LocalJudge, local_backend
 from pilot import UPSTREAM
-from raw_history import inspect_history
+from raw_history import inspect_history, open_read_only
 from release import sha, verify
 from study import cells, isolated_env
-from study_grade import grade, read
+from study_diagnostics import action_counts, replay_queries
+from study_grade import evaluate_trace, grade, read
 
 
 def exposure(calls, mapping, texts, origins, anchor):
     """Count evidence returned, without assuming that a fragment entails a fact."""
     spans = defaultdict(list)
     reads = failed = empty = dated = 0
+    queries = digit_queries = empty_digit_queries = 0
     for call in calls:
         if call["tool"] != "recall":
             continue
@@ -32,6 +35,11 @@ def exposure(calls, mapping, texts, origins, anchor):
             continue
         dated += datetime.fromisoformat(body["valid_at"]).date().isoformat() == anchor
         empty += not body["items"]
+        if "query" in call["args"]:
+            queries += 1
+            if any(c.isdigit() for c in call["args"]["query"]):
+                digit_queries += 1
+                empty_digit_queries += not body["items"]
         for pos, item in enumerate(body["items"]):
             if item.get("status") == "unavailable":
                 continue
@@ -62,6 +70,9 @@ def exposure(calls, mapping, texts, origins, anchor):
         "empty_reads": empty,
         "failed_reads": failed,
         "anchor_date_reads": dated,
+        "queries": queries,
+        "digit_queries": digit_queries,
+        "empty_digit_queries": empty_digit_queries,
         "distinct_sources": len(spans),
         "facts_with_source": sum(not targets.isdisjoint(spans) for targets in origins),
         "facts_with_full_source": sum(
@@ -70,7 +81,7 @@ def exposure(calls, mapping, texts, origins, anchor):
     }
 
 
-def rows(out, stores, plan, report, releases):
+def rows(out, stores, plan, report, releases, *, servers=None):
     from harness.runner import digest
     from harness.submission import check_messages
 
@@ -86,14 +97,18 @@ def rows(out, stores, plan, report, releases):
             or sha(source / "freeze.json") != identity["freeze_sha256"]
         ):
             raise ValueError("Wrong source mapping or store")
-        histories[name] = (mapping, {row["id"]: row["messages"][0] for row in sessions})
+        histories[name] = (
+            mapping,
+            {row["id"]: row["messages"][0] for row in sessions},
+            info["inventory"],
+        )
     tasks = {
         (n, str(t["id"]).zfill(3)): t for n, r in releases.items() for t in r["tests"]
     }
     for label, name, key, arm in cells(plan):
         case = report["cases"][label]
         task = tasks[name, key]
-        mapping, texts = histories[name]
+        mapping, texts, inventory = histories[name]
         origins = [
             set(releases[name]["facts"][k]["source_session_ids"])
             for k in task["load_bearing_facts"]
@@ -113,14 +128,23 @@ def rows(out, stores, plan, report, releases):
             if digest(evidence) != case["evidence"]:
                 raise ValueError("Changed evidence")
             calls = check_messages(evidence["row"]["messages"], label)
+            details = evaluate_trace(task, evidence["row"]["app_calls"])["details"]
+            if [d["ok"] for d in details] != [c["passed"] for c in case["checks"]]:
+                raise ValueError("Diagnostic replay differs from the verified grade")
             result.update(
                 passed=int(case["passed"]),
                 checks_passed=sum(c["passed"] for c in case["checks"]),
                 app_calls=case["app_calls"],
+                **action_counts(details),
                 **exposure(
                     calls, mapping, texts, origins, task["narrative_anchor_date"]
                 ),
             )
+            if servers is not None and arm != "empty":
+                original, candidate = servers(name, inventory)
+                result.update(
+                    replay_queries(original, candidate, calls, mapping, origins)
+                )
         yield result
 
 
@@ -128,18 +152,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--stores", type=Path, required=True)
+    parser.add_argument(
+        "--replay-binary",
+        type=Path,
+        help="Reopen queries on the original server and follow cursors",
+    )
+    parser.add_argument(
+        "--candidate-binary",
+        type=Path,
+        help="Also compare the first page from a different server",
+    )
     args = parser.parse_args()
+    if args.candidate_binary and not args.replay_binary:
+        parser.error("--candidate-binary requires --replay-binary")
     isolated_env()
     releases = verify(UPSTREAM)
     out = args.output.resolve(strict=True)
     if not (out / "grades.json").is_file():
         raise ValueError("Grade and close the study first")
     plan = read(out / "schedule.json")
+    if args.replay_binary and sha(args.replay_binary) != plan["server"]:
+        parser.error("Replay requires the original server binary")
     judge = LocalJudge(out / "judge", plan["max_responses"], None, None, paid=False)
     with local_backend(judge):
         from harness.runner import run_lock
 
-        with run_lock(out):
+        with run_lock(out), ExitStack() as stack:
             if (
                 read(out / "schedule.json") != plan
                 or not (out / "grades.json").is_file()
@@ -147,7 +185,31 @@ def main():
                 raise ValueError("Changed study")
             attempts = read(out / "attempts.json")
             report = grade(out, plan, attempts, releases, judge)
-            results = list(rows(out, args.stores, plan, report, releases))
+            opened = {}
+
+            def servers(name, inventory):
+                if name not in opened:
+                    base = (args.stores / name / "store/db").resolve(strict=True)
+                    opened[name] = tuple(
+                        stack.enter_context(
+                            open_read_only(path.resolve(strict=True), base, inventory)
+                        )
+                        if path
+                        else None
+                        for path in (args.replay_binary, args.candidate_binary)
+                    )
+                return opened[name]
+
+            results = list(
+                rows(
+                    out,
+                    args.stores,
+                    plan,
+                    report,
+                    releases,
+                    servers=servers if args.replay_binary else None,
+                )
+            )
     columns = dict.fromkeys(k for result in results for k in result)
     writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
     writer.writeheader()

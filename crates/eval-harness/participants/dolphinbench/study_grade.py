@@ -124,17 +124,24 @@ def charge(attempt, limit=LIMIT):
     return attempt["turns"]
 
 
-def local_grade(spec, calls):
+def evaluate_trace(spec, calls):
     from graders.mechanical import grade_tool_trace
 
     config = spec["grade"]["config"]
     if spec["grade"]["type"] != "tool_trace" or config.get("check_version") != 2:
         raise ValueError("Unsupported grading rules")
-    result = grade_tool_trace(
+    return grade_tool_trace(
         calls, {**config, "raise_on_judge_error": True}, test_message=spec["test"]
     )
+
+
+def local_grade(spec, calls):
+    result = evaluate_trace(spec, calls)
     checks = [{"check": i, "passed": d["ok"]} for i, d in enumerate(result["details"])]
-    if outcome(checks, len(config["assertions"])) is not result["passed"]:
+    if (
+        outcome(checks, len(spec["grade"]["config"]["assertions"]))
+        is not result["passed"]
+    ):
         raise ValueError("Inconsistent local verdict")
     return {"passed": result["passed"], "checks": checks}
 

@@ -1,0 +1,170 @@
+"""Private, after-grade diagnostics. No actor, grader, submission or prompt construction."""
+
+from collections import defaultdict
+from datetime import datetime
+
+
+def action_counts(details):
+    """Classify whole actions after the pinned grader has assigned distinct calls."""
+    groups = defaultdict(list)
+    counts = dict.fromkeys(
+        (
+            "action_pass",
+            "no_call",
+            "direct_failed",
+            "semantic_failed",
+            "no_distinct_call",
+            "global_pass",
+            "global_fail",
+        ),
+        0,
+    )
+    for detail in details:
+        action = detail["assertion"].get("action_id")
+        if action is None:
+            counts["global_pass" if detail["ok"] else "global_fail"] += 1
+        else:
+            groups[action].append(detail)
+    for checks in groups.values():
+        counts[action_outcome(checks)] += 1
+    return {"actions": len(groups), **counts}
+
+
+def action_outcome(checks):
+    if all(c["ok"] for c in checks):
+        return "action_pass"
+    if any(c["ok"] for c in checks):
+        raise ValueError("Inconsistent action assignment")
+    candidates = None
+    direct = set()
+    eligible = set()
+    for c in checks:
+        verdicts = {v["call_index"]: v["ok"] for v in c["call_evaluations"]}
+        if candidates is None:
+            candidates = set(verdicts)
+            direct = candidates.copy()
+            eligible = candidates.copy()
+        if candidates != verdicts.keys() or len(verdicts) != len(c["call_evaluations"]):
+            raise ValueError("Inconsistent action candidates")
+        passed = {i for i, ok in verdicts.items() if ok}
+        eligible &= passed
+        if c["assertion"]["type"] != "field_llm_judge":
+            direct &= passed
+    if not candidates:
+        return "no_call"
+    if not direct:
+        return "direct_failed"
+    if not eligible:
+        return "semantic_failed"
+    return "no_distinct_call"
+
+
+def _page(server, args, clocks):
+    response = server.call("recall", args)
+    if response.get("isError"):
+        raise ValueError("Replay recall failed")
+    body = response["structuredContent"]
+    if any(
+        datetime.fromisoformat(body[k]) != datetime.fromisoformat(v)
+        for k, v in clocks.items()
+    ):
+        raise ValueError("Replay clock drift")
+    return body
+
+
+def _all_ids(server, first, clocks):
+    ids = {}
+    seen = set()
+    page = first
+    for _ in range(512):
+        ids.update(dict.fromkeys(item["id"] for item in page["items"]))
+        cursor = page.get("cursor")
+        if not cursor:
+            return list(ids), len(seen) + 1
+        if cursor in seen:
+            raise ValueError("Repeated replay cursor")
+        seen.add(cursor)
+        page = _page(server, {"cursor": cursor}, clocks)
+    raise ValueError("Incomplete replay traversal")
+
+
+def replay_queries(original, candidate, calls, mapping, origins):
+    """Measure fixed query openings, independent of subsequent model behavior.
+
+    Pinned histories are immutable. Reopen each query at its two recorded
+    cutoffs. Original cursors and snapshots never cross process boundaries.
+    No fact annotations enter a request.
+    """
+
+    def facts(ids):
+        sessions = {mapping[key] for key in ids}
+        return {
+            i for i, targets in enumerate(origins) if not targets.isdisjoint(sessions)
+        }
+
+    first, exhausted, expanded, alternate = set(), set(), set(), set()
+    stats = dict.fromkeys(("replayed_queries", "original_pages", "expansion_pages"), 0)
+    if candidate is not None:
+        stats.update(
+            dict.fromkeys(
+                (
+                    "changed_queries",
+                    "new_nonempty",
+                    "prefix_losses",
+                    "query_fact_gains",
+                    "query_fact_losses",
+                ),
+                0,
+            )
+        )
+    for call in calls:
+        if call["tool"] != "recall" or call["result"].get("isError"):
+            continue
+        if "query" not in call["args"]:
+            continue
+        recorded = call["result"]
+        clocks = {k: recorded[k] for k in ("valid_at", "known_at")}
+        args = {k: v for k, v in call["args"].items() if k != "snapshot"}
+        opener = {**args, **clocks}
+        page = _page(original, opener, clocks)
+        if (
+            page["items"] != recorded["items"]
+            or bool(page.get("cursor")) != bool(recorded.get("cursor"))
+            or page.get("window") != recorded.get("window")
+        ):
+            raise ValueError("Original first page changed")
+        ids = [item["id"] for item in page["items"]]
+        strict, pages = _all_ids(original, page, clocks)
+        stats["replayed_queries"] += 1
+        stats["original_pages"] += pages
+        first.update(facts(ids))
+        exhausted.update(facts(strict))
+        if strict and not args.get("include_partial"):
+            refine = {k: v for k, v in args.items() if k not in clocks}
+            refine.update(snapshot=page["snapshot"], include_partial=True)
+            more = _page(original, refine, clocks)
+            supplement, pages = _all_ids(original, more, clocks)
+            if supplement[: len(strict)] != strict:
+                raise ValueError("Expansion changed strict prefix")
+            stats["expansion_pages"] += pages
+            expanded.update(facts(supplement))
+        if candidate is not None:
+            other = _page(candidate, opener, clocks)
+            if other.get("window") != recorded.get("window"):
+                raise ValueError("Candidate applied a different window")
+            found = [item["id"] for item in other["items"]]
+            stats["changed_queries"] += found != ids
+            stats["new_nonempty"] += not ids and bool(found)
+            stats["prefix_losses"] += found[: len(ids)] != ids
+            stats["query_fact_gains"] += len(facts(found) - facts(ids))
+            stats["query_fact_losses"] += len(facts(ids) - facts(found))
+            alternate.update(facts(found))
+
+    if candidate is not None:
+        stats["candidate_facts_first_page"] = len(alternate)
+    return {
+        **stats,
+        "facts_first_page": len(first),
+        "facts_after_pages": len(exhausted),
+        "facts_after_expansion": len(exhausted | expanded),
+    }
