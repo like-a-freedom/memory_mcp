@@ -31,6 +31,17 @@ when the source was excluded also became more frequent. The [separate
 query experiment](RECALL_QUERY_EVIDENCE.md#results-of-separate-queries)
 measures the cost of dropping numbers. These changes have no new agent grade.
 
+The later [discovery trial](DOLPHINBENCH_DISCOVERY.md#agent-results)
+recorded 14 and 16 passes on the same 30 assignments, with four gains
+and two losses. See [source coverage](RECALL_SOURCE_COVERAGE.md) for
+follow-up searches and ranking experiments, [reliability](RECALL_SEARCH_RELIABILITY.md)
+for the Android replay and [complete identifiers](RECALL_LITERAL_BOUNDARIES.md)
+for the subsequent correctness and timing checks. The [follow-up
+and ranking study](RECALL_SEMANTIC_SELECTION.md) compares read costs
+and local models. See [passage visibility](RECALL_PASSAGE_VISIBILITY.md)
+for a check on what a reader sees in a long source. These replays
+keep the original grades fixed.
+
 ## LongMemEval-V2
 
 The [pinned adapter and scoring contract](../../evals/longmemeval_v2/README.md)

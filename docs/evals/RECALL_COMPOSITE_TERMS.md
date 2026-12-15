@@ -115,3 +115,47 @@ change flags, byte counts and fact coverage as the
 All 104 ordinary openings and 11 of 16 discovery openings reproduced the
 earlier issued result comparison. Five discovery openings differed from
 the issued result. These replays cannot change a task grade.
+
+## Independent Android result
+
+Both discovery builds failed on **430 of 699** questions. On the primary
+comparison, letting a code corroborate one word changed six first pages,
+all in the 59-question mixed subset. It gained zero and lost zero at five.
+The candidate lost 118 and gained 28 against ordinary search. Count errors
+as misses, even when comparing a successful response with an error.
+
+| Frozen build | First | First five | MRR@5 | Empty | Errors | Median bytes | Median / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `query` · `65cde6e6` | 144 | 180 | .2268 | 260 | 0 | 844 | 115.3 / 3,184.7 |
+| `hints` · `c93e906a` | 61 | 90 | .1037 | 66 | 430 | 4,743 | 715.3 / 5,113.1 |
+| `candidate` · `b005fb4d` | 61 | 90 | .1037 | 66 | 430 | 4,744 | 713.1 / 5,496.1 |
+
+| Subset | Ordinary, first / five | Literal, first / five | Candidate, first / five | Discovery errors per build |
+| --- | ---: | ---: | ---: | ---: |
+| Mixed (59) | 12 / 12 | 7 / 10 | 7 / 10 | 37 |
+| Remaining (640) | 132 / 168 | 54 / 80 | 54 / 80 | 393 |
+
+The [2,097 calls](recall-composite-android-2026-12-15.csv) include two
+measures of coverage. `rank` is the first one-based listed position
+among primary items, or zero when absent. `listed5` counts listed items
+in the first five. Reciprocal rank contributes zero after position five
+and on misses. `mixed` counts qualifying tokens. `changed` on a candidate
+row compares its ordered primary IDs to the literal build. Empty counts,
+median bytes and wall times use successful calls only, including empty
+responses. Use compact UTF-8 structured responses for byte counts and
+nearest rank for p95. The large difference between success counts makes
+the latency columns unsuitable for speed comparisons.
+
+The store accepted 22,996 of 22,998 texts. Both rejections were
+`invalid_content`. Neither was a listed target. Each build read back
+all 22,996 sources before searching. No question was discarded.
+SHA-256 of the test ID to verbatim text map using the pinned upstream
+`harness.runner.digest` was
+`9f2b9acef883e0e6417d474d86d48db327f9605955ba54b2a927e9d4b08cca01`.
+The private result trace had SHA-256
+`afc0d0fd83bd0acd3610617157754a651214ed2253f76d076112ed7376dc427c`.
+The public rows contain no source texts or question strings.
+
+[Diagnostic replays](RECALL_SEARCH_RELIABILITY.md) investigate the
+failures after this comparison closed. They use these same questions
+and cannot serve as new independent trials.

@@ -423,6 +423,11 @@ No change to the participant or its reporting code entered the paid run.
 
 ### Offline follow-up
 
+The [source coverage study](RECALL_SOURCE_COVERAGE.md) also tests which
+terms to require and how alternative orderings affect the first five.
+The [search reliability study](RECALL_SEARCH_RELIABILITY.md) measures
+the cost of these searches and failures on long sources.
+
 The [replay rows](dolphinbench-discovery-replay-2026-12-15.csv) separate
 the cost of reading further from the effect of changing the search.
 Reopen all successful text searches at their original two clocks with
