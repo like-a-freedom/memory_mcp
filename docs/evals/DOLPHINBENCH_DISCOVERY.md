@@ -193,6 +193,58 @@ first-page time grew from 86 to 382 ms (p95 383 to 777), and median
 compact UTF-8 JSON size grew from 2,246 to 4,972 bytes. Local timings
 include concurrent tests. They describe costs on this machine.
 
+## Fresh retrieval results
+
+The primary comparison found a listed source among the first five for
+**67 of 138 facts (48.6%)**, up from **30 (21.7%)**. That is 2.23 times
+the reference coverage, or +26.8 percentage points. The stratified 95%
+percentile bootstrap interval was +11.5 to +41.7 points. The unit sampled
+was a task with all its facts in both arms. Every fact had a stored source.
+All 240 openings completed, and each returned excerpt matched its original
+text at the reported offset.
+
+| Short request | Facts | First, query → hints | Top 5 | Top 20 | Gained / lost at 5 | All facts top 5, tasks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alex | 48 | 4 → 13 | 6 → 22 | 8 → 33 | 18 / 2 | 2 → 7 |
+| Morgan | 34 | 1 → 4 | 2 → 12 | 7 → 16 | 10 / 0 | 2 → 6 |
+| Riley | 56 | 5 → 8 | 22 → 33 | 33 → 44 | 15 / 4 | 9 → 13 |
+| Total | 138 | 10 → 25 | 30 → 67 | 48 → 93 | 43 / 6 | 13 → 26 |
+
+For 14 additional tasks all facts had a source within five. One task
+lost that property. Extending the search to twenty brought the number
+of covered tasks from 19 to 36 of 60. The additional results cost time
+and reading. Only 32 of 293 top-five positions contained a listed source
+with hints, compared with 16 of 185 in reference searches. Multiple
+facts can point to the same position. An unlisted source may still help.
+
+| Request | Mode | Empty | First | Top 5 | Top 20 | All facts top 5 / 20 | Pages | Median / p95 ms | Median bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Short | query | 15 | 10 | 30 | 48 | 13 / 19 | 60 | 101 / 241 | 2,720 |
+| Short | hints | 0 | 25 | 67 | 93 | 26 / 36 | 174 | 326 / 624 | 4,940 |
+| Full initial request | query | 58 | 0 | 0 | 0 | 0 / 0 | 60 | 44 / 73 | 519 |
+| Full initial request | hints | 13 | 40 | 65 | 82 | 23 / 31 | 154 | 709 / 1,404 | 4,949 |
+
+The sensitivity check illustrates why forwarding an entire action request
+can fail under literal constraints. The full request includes instructions
+and proposed changes the source may never mention. With hints, 30 of 235
+top-five positions contained a listed source against 0 of 5 with query.
+This result does not justify a general recommendation to send longer
+requests. Search time more than doubled relative to the compact hints.
+
+In the [row data](dolphinbench-discovery-retrieval-2026-12-15.csv)
+and development table, `ranks` lists one rank per required fact in release
+order. Zero denotes no listed ID seen through position twenty. Page counts
+cover the traversal, bytes and timings cover the opening only. A task is
+fully covered at depth k if each rank is between 1 and k. The SHA-256 of
+the private ranked results saved before joining target links was
+`a911f7a5895291f24981d8c4724a77d64bc1fa074d76ffd33fe33c6f0e4b9cea`.
+
+The two sets of 60 and 30 tasks are disjoint by ID from one another and
+the 115 earlier scheduled tasks. Historical documents, entities and facts
+can recur across sets. Both the parallel local tests and use of an author
+to write short search strings limit generalization. The separate actor
+trial evaluates the agent's own choice of tools and words.
+
 ## Transfer results
 
 Both programs read back all 1,207 documents exactly. On 1,252 English and

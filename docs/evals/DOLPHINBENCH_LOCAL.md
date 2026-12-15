@@ -289,6 +289,26 @@ participant revision with the original history inventory and receipts.
 "$PY" -I -B "$P/study_report.py" --output "$D/versions-2" --stores "$D/raw-2"
 ```
 
-A future comparison starts from the cumulative `versions-2/schedule.json`
-and a fresh output directory with a separately approved budget. Neither
-of the previous allowances transfers to a new study.
+### Discovery comparison
+
+The [discovery study](DOLPHINBENCH_DISCOVERY.md) used the first 10
+available tasks per history for the agent trial and the last 20 for an
+independent retrieval comparison. Preview the original agent assignments
+without model calls using the archived executable paths.
+
+```sh
+"$PY" -I -B "$P/study.py" --contrast server --per-persona 10 \
+  --previous "$D/versions-2/schedule.json" --stores "$D/raw-2" \
+  --baseline-binary "$D/followup/cases075-bin" \
+  --binary "$D/retrieval-next/trial-bin" \
+  --turn-limit 8 --max-responses 600 --output "$D/versions-3"
+```
+
+For a future comparison pass **both** of these exclusions. Together
+they cover 205 distinct tasks, including 60 retrieval-only assignments.
+Use a new private output directory and a separate authorized budget.
+
+```sh
+--previous "$D/versions-3/schedule.json" \
+--previous docs/evals/dolphinbench-discovery-exclusions-2026-12-15.json
+```
