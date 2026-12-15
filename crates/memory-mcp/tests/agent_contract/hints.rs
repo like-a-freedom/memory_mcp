@@ -597,6 +597,84 @@ async fn recall_hints_rank_only_with_evidence_visible_on_the_requested_snapshot(
 }
 
 #[tokio::test]
+async fn recall_hints_with_one_analyzed_word_fall_back_to_the_full_numeric_match() {
+    let mut client = Client::new().await;
+    let target = "Recycling target set at 60%.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":target},
+                {"content":"We recycle 70%."},
+                {"content":"Recycling targets affect 60 buildings."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"recycle recycling 60%"}))
+        .await;
+
+    assert_ne!(response["isError"], true, "{response}");
+    let page = &response["structuredContent"];
+    let [hit] = page["items"].as_array().expect("leads").as_slice() else {
+        panic!("one match expected: {response}")
+    };
+    assert_eq!(hit["content"], target);
+    assert_eq!(hit["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_check_the_full_text_when_russian_forms_share_a_stem() {
+    let mut client = Client::new().await;
+    let target = "Осмотр насосов назначен на 12 марта.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":target},
+                {"content":"Насос заменили 14 марта."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"насос насосов 12"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], target);
+}
+
+#[tokio::test]
+async fn recall_hints_allow_a_whole_code_to_support_one_stem_with_two_spellings() {
+    let mut client = Client::new().await;
+    let target = "Насос ДТ-12 установлен.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":target},
+                {"content":"Для насосов ДТ-123 требуется осмотр."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"насос насосов ДТ-12 75%"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], target);
+}
+
+#[tokio::test]
 async fn recall_hints_do_not_count_an_inflection_as_a_second_clue() {
     let mut client = Client::new().await;
     client

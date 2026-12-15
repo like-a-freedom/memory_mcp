@@ -15,6 +15,8 @@ On `rate_limited`, wait before retrying the same selection. A refused call says 
 * To require a subject or identifier while exploring related details, use both fields, for example `{"query":"Hoist L-4","hints":"maximum load inspection"}`.
 * To find a specific record, use `query` alone. Put exact numbers and codes here.
 
+Choose distinct clues. Different forms of one word can count as a single clue. With too few independent clues for an unbound topic, the search requires all supplied terms, including any numeric values. Add another descriptive word when a value may have changed.
+
 With `hints`, omit `include_partial`. Every page carries `search_hints`. Up to eight sources per page are leads, even if a source appears to match every word. Check the subject and each condition in the text. A recognized date may favor observations from that period. Check when the event actually happened. Use `window` for hard date limits.
 
 Use descriptive words alongside optional codes. For example, `{"hints":"mixer HX-4 inspection"}` can find a record with just “mixer” and “HX-4”, or one with both “mixer” and “inspection”. A whole code with letters and digits supplies at most one clue. A code alone uses its exact spelling. If the code must match, put it in `query`.

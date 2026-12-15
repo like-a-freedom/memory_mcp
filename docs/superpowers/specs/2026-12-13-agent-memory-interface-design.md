@@ -207,6 +207,10 @@ qualify a record. With a required search or declared name, require at
 least one independent word beyond the binding, excluding both spellings
 of the required subject from that count. For insufficient clues,
 recognized negations or double quotes use ordinary all-term matching.
+Apply the unbound minimum after index analysis as well. If the words
+collapse to a single stem with no supporting code, keep all original
+literal checks. Once a topic has enough distinct clues, an empty result
+ends that search.
 Word matching alone cannot establish the scope of a negation.
 
 Restrict sources by the same temporal boundaries, grants, current

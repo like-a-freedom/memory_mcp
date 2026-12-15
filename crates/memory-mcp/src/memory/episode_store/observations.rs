@@ -432,9 +432,8 @@ impl EpisodeStoreClient {
         }
         let mut vars = json!({"keys":mappings.keys().collect::<Vec<_>>()});
         let filter = temporal_filter(snapshot, &mut vars);
-        let selection = format!(
-            "FROM array::map($keys, |$key| type::record('episode',$key)) WHERE {filter}"
-        );
+        let selection =
+            format!("FROM array::map($keys, |$key| type::record('episode',$key)) WHERE {filter}");
         let projection = "SELECT *, record::id(id) AS record_key";
         let statement = if mappings.len() == 1 {
             // A single ledger seek avoids constructing a page lookup for
@@ -541,7 +540,9 @@ impl EpisodeStoreClient {
             let pool = authorized_pool(
                 fields,
                 from,
-                &format!("lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit"),
+                &format!(
+                    "lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit"
+                ),
             );
             let rows = hydrate("$pool");
             format!("RETURN {{ {pool} {rows} }}")
@@ -563,7 +564,11 @@ impl EpisodeStoreClient {
             };
             if let Some(statement) = hints::statement(&mut hint_vars, search, eligible) {
                 let rows = self.db.query_rows(&statement, Some(hint_vars)).await?;
-                return candidates(&rows, 0);
+                // The analyzer can request the strict fallback. An empty
+                // list is a completed search and must not broaden the read.
+                if !matches!(rows.as_slice(), [Value::Null]) {
+                    return candidates(&rows, 0);
+                }
             }
             // With insufficient independent clues or an explicit exclusion
             // require all terms, including any separately supplied constraint.

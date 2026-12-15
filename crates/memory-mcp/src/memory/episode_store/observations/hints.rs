@@ -74,27 +74,6 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
     Some((predicate, text, terms.len()))
 }
 
-// An unbound topic always needs a word. A complete alphanumeric
-// spelling can corroborate that word once, even if the request also
-// mentions an unseen amount. A date or a plain number cannot.
-fn topic_support(
-    vars: &mut Value,
-    word_count: usize,
-    values: &BTreeSet<String>,
-) -> Option<&'static str> {
-    let codes = values
-        .iter()
-        .filter(|value| value.chars().any(char::is_alphabetic))
-        .collect::<Vec<_>>();
-    if codes.is_empty() {
-        return (word_count >= 2).then_some("array::len(hits) >= 2");
-    }
-    vars["hint_codes"] = json!(codes);
-    Some(
-        "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
-    )
-}
-
 // A period applies to observation time. Independent written values
 // (e.g. a reference number) remain useful even within that period.
 fn period_match(vars: &mut Value, text: &str) -> &'static str {
@@ -129,10 +108,26 @@ pub(super) fn statement(
     let values = query::numeric_tokens(text)
         .map(str::to_lowercase)
         .collect::<BTreeSet<_>>();
+    // A whole alphanumeric spelling can corroborate one topic word.
+    // A plain number or date cannot.
+    let codes = values
+        .iter()
+        .filter(|value| value.chars().any(char::is_alphabetic))
+        .collect::<Vec<_>>();
+    let mut check_stems = "";
     let support = if bound {
         "array::len(hits) >= 1"
+    } else if codes.is_empty() {
+        if word_count < 2 {
+            return None;
+        }
+        // Only the index analyzer knows when different spellings reduce
+        // to one word. NULL requests the ordinary all-terms fallback.
+        check_stems = "IF array::len($words) < 2 { RETURN [NULL]; };";
+        "array::len(hits) >= 2"
     } else {
-        topic_support(vars, word_count, &values)?
+        vars["hint_codes"] = json!(codes);
+        "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])"
     };
     // Normalize each source once, independently of the number of values.
     // Strip surrounding prose at whitespace boundaries, never an internal
@@ -185,6 +180,7 @@ pub(super) fn statement(
     );
     Some(format!(
         "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
+            {check_stems}
             LET $pairs = array::windows($words, 2);
             {pool}
             IF array::len($pool) = 0 {{ RETURN []; }};
