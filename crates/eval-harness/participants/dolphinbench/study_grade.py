@@ -216,7 +216,6 @@ def execution(path, plan, name, key, condition, attempt, spec):
         != [f"[{spec['narrative_anchor_date']}] {spec['test']}"]
         or stop != "final"
         or turns != charge(attempt, plan["limit"])
-        or settings.get("response_limit", LIMIT) != plan["limit"]
         or turns != control["model_calls"]
         or [digest(m) for m in messages if m["role"] == "assistant"]
         != [e["response_sha256"] for e in ledger]
@@ -242,8 +241,18 @@ def execution(path, plan, name, key, condition, attempt, spec):
                 or load_json(prompt.splitlines()[-1])["tools"] != tools
             ):
                 raise ValueError("Flat catalog drift")
-    elif replayed != messages or read(folder / "native.json")["settings"] != settings:
-        raise ValueError("Native conversation drift")
+    else:
+        journal = read(folder / "native.json")
+        if (
+            replayed != messages
+            or journal["settings"] != settings
+            or journal.get("response_limit", LIMIT) != plan["limit"]
+            or (
+                "response_limit" in journal
+                and journal.get("isolated_dynamic_tools") is not True
+            )
+        ):
+            raise ValueError("Native conversation drift")
     log = (folder / "calls.jsonl").read_bytes()
     if log != (path / "apps" / name / key / "calls.jsonl").read_bytes():
         raise ValueError("Server log drift")

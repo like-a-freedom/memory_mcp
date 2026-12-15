@@ -105,7 +105,7 @@ class Schedule(unittest.TestCase):
         roles = agents(8)
         self.assertIs(roles["history"], roles["empty"])
         backend = roles["history"](None, None, None)
-        self.assertEqual(backend.settings([])["response_limit"], 8)
+        self.assertEqual(backend.response_limit, 8)
         self.assertIn("7 tool calls", backend.system_prompt)
 
     def test_cost_cannot_be_a_boolean(self):
@@ -113,3 +113,10 @@ class Schedule(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             agents(True)
+
+    def test_native_agent_exports_only_settings_supported_by_the_pinned_runner(self):
+        from harness.submission import check_settings
+        from study import agents
+
+        backend = agents(8)["history"](None, None, None)
+        check_settings(backend.settings([]), "registered native agent")

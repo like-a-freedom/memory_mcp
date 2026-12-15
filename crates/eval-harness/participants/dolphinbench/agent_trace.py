@@ -75,7 +75,7 @@ def summarize(folder):
     messages, names, stop, _ = replay(folder)
     native = folder / "native.json"
     limit = (
-        load_json(native.read_bytes())["settings"].get("response_limit", LIMIT)
+        load_json(native.read_bytes()).get("response_limit", LIMIT)
         if native.exists()
         else LIMIT
     )

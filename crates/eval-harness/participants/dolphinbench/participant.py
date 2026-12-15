@@ -131,6 +131,10 @@ async def converse(request, server, folder, backend=None, *, diagnostic_defaults
         settings = {"model": "offline-script-v1", "tools": tools}
         if backend is not None:
             settings = backend.settings(tools)
+        # Reject unsupported metadata before sending any model input.
+        from harness.submission import check_settings
+
+        check_settings(settings, "participant")
 
         async def dispatch(call):
             name, args = call["name"], call["arguments"]

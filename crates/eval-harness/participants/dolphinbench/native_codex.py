@@ -33,11 +33,6 @@ def dynamic_tools(catalog):
     ]
 
 
-def response_limit(settings):
-    # A tool-free request has exactly one terminal response.
-    return settings.get("response_limit", LIMIT) if settings["tools"] else 1
-
-
 class ToolLimit(ValueError):
     """The model proposed another call after the last permitted action."""
 
@@ -217,7 +212,6 @@ class NativeCodex:
             "model": MODEL,
             "reasoning_effort": "low",
             "tools": dynamic_tools(tools),
-            "response_limit": self.response_limit,
             "system_prompt": self.system_prompt,
         }
 
@@ -231,9 +225,15 @@ class NativeCodex:
             raise ValueError("Native conversation already started")
         if len(json.dumps([text, settings], ensure_ascii=False).encode()) > MAX_BYTES:
             raise ValueError("Native prompt limit")
-        self.turn = NativeTurn(text, settings["tools"], limit=response_limit(settings))
+        limit = self.response_limit if settings["tools"] else 1
+        self.turn = NativeTurn(text, settings["tools"], limit=limit)
         events = []
-        journal = {"settings": settings, "text": text, "events": events}
+        journal = {
+            "settings": settings,
+            "text": text,
+            "events": events,
+            "response_limit": limit,
+        }
         save(self.folder / "native.json", journal)
         async with isolated(self.binary, self.auth) as client:
             thread, turn = await client.start(settings, text)
@@ -328,7 +328,7 @@ def replay_native(folder):
     turn = NativeTurn(
         record["text"],
         record["settings"]["tools"],
-        limit=response_limit(record["settings"]),
+        limit=record.get("response_limit", LIMIT),
     )
     for event in record["events"]:
         if set(event) == {"call", "text"}:
