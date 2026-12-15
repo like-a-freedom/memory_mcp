@@ -219,3 +219,47 @@ two complete pairs with control. Three tasks on one history with a single
 sample per condition cannot separate sampling variation from a regression.
 The combined changes were not tested. Retain the cumulative schedule for
 future exclusions.
+
+### Offline review of stopping decisions
+
+Run the [trace reader](../../crates/eval-harness/participants/dolphinbench/agent_trace.py)
+on private folders containing cli.json, prompt files and CLI events, in the
+pinned environment. It emits one summary per folder in argument order.
+
+```sh
+"$PY" -I -B "$P/agent_trace.py" "$D"/protocol-1/*/*/private/*/*
+```
+
+The reader checks prompt and accepted decision hashes against the local
+ledger, usage, catalog continuity and tool-response pairing. Only calls with
+a subsequent visible reply count. It does not authenticate the ledger,
+verify application effects or assign grades. A final decision with positive
+remaining_calls had room for another call. A conflict has no accepted final
+decision. new_ids counts first appearances per successful recall response.
+A continuation can expose more text without adding IDs. unfollowed_pages
+counts cursor offers without a matching successful continuation. Neither
+measure establishes that the agent needed more evidence.
+
+Replayed 18 journals from the two matched panels. In the guidance panel,
+inspection of the private frames established three distinct failure modes.
+
+- Morgan 051 returned the same empty contacts object in all three conditions.
+  Both variants stopped with three tool opportunities left and recall
+  available. Control found the actual recipient address in recall. It was
+  absent from the initial frame and contact response. The two variants
+  therefore provide no evidence about retrieval quality on this task.
+- Morgan 138 returned the same first source in all three conditions. The
+  first 1,200 characters already contained both addresses used by the passing
+  trials. In the disputed trial, joining the first page and its continuation
+  reproduced the complete control text. The rejected answer claimed the
+  email and contact tools were absent. Both appeared in all four frames.
+  Missing catalog entries and missing address text cannot explain this stop.
+- Morgan 146 exhausted the action budget in control and the server condition.
+  The latter repeated a query and saw the same source twice. The protocol
+  condition stopped with one opportunity left after two empty recalls.
+  Repeated or empty pages alone cannot establish what action was justified.
+
+These observations locate where behavior diverged. They do not identify
+the model's internal reason for stopping. Preserve discretionary tool choice
+and conditional actions. A mandatory lookup, forced continuation or automatic
+dispatch would change the participant under evaluation.
