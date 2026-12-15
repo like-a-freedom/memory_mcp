@@ -99,10 +99,38 @@ pub enum RecallRequest {
 }
 
 pub enum RecallSelector {
+    /// Keep a nonempty strict selection unchanged.
     Query(String),
+    /// Supplement only if no strict hit brings the terms together.
+    AutomaticQuery(String),
     ExpandedQuery(String),
     Ids(Vec<String>),
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::memory) enum PartialMatches {
+    OnMiss,
+    Automatic,
+    Include,
+}
+
+impl RecallSelector {
+    pub(crate) fn query_text(&self) -> Option<&str> {
+        match self {
+            Self::Query(q) | Self::AutomaticQuery(q) | Self::ExpandedQuery(q) => Some(q),
+            Self::Ids(_) => None,
+        }
+    }
+
+    pub(in crate::memory) fn partial_matches(&self) -> PartialMatches {
+        match self {
+            Self::Query(_) | Self::Ids(_) => PartialMatches::OnMiss,
+            Self::AutomaticQuery(_) => PartialMatches::Automatic,
+            Self::ExpandedQuery(_) => PartialMatches::Include,
+        }
+    }
+}
+
 pub enum RecallBoundary {
     Snapshot(String),
     Times {

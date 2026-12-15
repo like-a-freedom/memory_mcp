@@ -74,7 +74,7 @@ source. Reject request-wide failures before accepting any item.
 | Input | Meaning |
 |---|---|
 | `query` | Search text. Lead with the subject and distinctive terms. |
-| `include_partial` | Optional boolean with `query` only. Append eligible partial observations after strict matches. |
+| `include_partial` | Optional boolean with `query` only. Request or suppress additions to a nonempty strict selection. Omit for automatic selection. |
 | `ids` | Addressed array of source or claim IDs |
 | `cursor` | Opaque continuation used alone |
 | `detail` | Optional `brief`, `standard` (default), `full` or `overview` |
@@ -124,10 +124,22 @@ focus tier, then stable source order. A single keyword keeps revision order.
 The order expresses search relevance. Verify observation and recording times
 before drawing conclusions about changes.
 
-By default only an empty strict observation result
-can trigger descriptive fallback. With `include_partial: true`, keep strict
-matches first, exclude their IDs and fill only the remaining selection
-capacity under the same visibility and time boundaries. Preserve the leading topic or resolved
+An empty strict selection allows descriptive fallback with any setting.
+When strict matches exist, preserve their order and exclude their IDs from
+additions. With `include_partial: false`, keep only the strict selection.
+With `true`, fill remaining selection capacity with eligible related sources.
+When omitted, supplement only if no strict match covers the indexed terms
+in the opening or brings the literal search terms together in a compact
+passage. Use the same half-preview span as overview, including the resolved
+and alternative spellings. A strict source shorter than or equal to that
+span is compact. This is a locality heuristic. Inflected words outside the
+opening may fail the literal test. Automatic additions take a prefix of the
+explicit expansion with the first related source's descriptor coverage.
+Cap it at eight observations and 8,000 Unicode scalars in total before
+paging. This cap is independent of the requested detail level. Explicit
+expansion can find more even without a `selection_limit` warning.
+
+Apply the same visibility and time boundaries throughout. Preserve the leading topic or resolved
 alias, temporal and visibility filters. Require at least three distinct
 descriptors before fallback and match at least two distinct stems and half
 of the stem set. Reject relaxation for numeric descriptors, quoted phrases

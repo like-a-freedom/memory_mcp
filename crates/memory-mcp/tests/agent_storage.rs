@@ -1515,6 +1515,17 @@ async fn partial_search_counts_distinct_stems_even_when_only_late_terms_match() 
 }
 
 #[tokio::test]
+async fn repeated_inflections_cannot_supply_a_second_descriptor() {
+    let hits = search_notes(
+        &["Beacon run running runs run running"],
+        "Beacon running permit schedule",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
 async fn partial_search_prefers_focused_notes_at_equal_coverage_before_limit() {
     let hits = search_notes(
         &[

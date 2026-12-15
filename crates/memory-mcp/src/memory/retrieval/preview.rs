@@ -1,4 +1,4 @@
-//! Pick a contiguous source passage after selection. Never change eligibility or rank.
+//! Locate a compact cluster of search terms in the original text.
 use std::collections::{HashMap, HashSet, VecDeque};
 
 pub(in crate::memory) struct PreviewTerms(HashSet<String>);
@@ -31,6 +31,21 @@ impl PreviewTerms {
         if self.0.is_empty() || source.len() <= width {
             return 0;
         }
+        let (center, _, length) = self.best_cluster(source, width / 2);
+        center
+            .saturating_sub(width / 2)
+            .min(length.saturating_sub(width))
+    }
+
+    /// A strict match already covers all indexed forms. If the entire
+    /// source fits the cluster, stemming cannot make it a scattered hit.
+    pub(in crate::memory) fn together(&self, source: &str) -> bool {
+        let span = crate::memory::api::RecallDetail::Overview.scalar_limit() / 2;
+        source.chars().nth(span).is_none() || self.best_cluster(source, span).1 == self.0.len()
+    }
+
+    // Return the center, number of distinct terms and source length in scalars.
+    fn best_cluster(&self, source: &str, span: usize) -> (usize, usize, usize) {
         let mut active = VecDeque::new();
         let mut counts = HashMap::new();
         let mut position = 0;
@@ -48,7 +63,7 @@ impl PreviewTerms {
                     0usize
                 }) += 1;
                 while let Some(&(left, key)) = active.front() {
-                    if position - left <= width / 2 || active.len() == 1 {
+                    if position - left <= span || active.len() == 1 {
                         if (literals, counts.len()) > best {
                             best = (literals, counts.len());
                             center = left + (position - left) / 2;
@@ -66,8 +81,6 @@ impl PreviewTerms {
                 }
             }
         }
-        center
-            .saturating_sub(width / 2)
-            .min(position.saturating_sub(width))
+        (center, best.1, position)
     }
 }

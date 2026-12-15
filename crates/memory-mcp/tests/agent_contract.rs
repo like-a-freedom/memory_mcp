@@ -939,6 +939,201 @@ async fn question_cursor_replays_the_same_resolved_alias_and_evidence() {
 }
 
 #[tokio::test]
+async fn scattered_recall_keeps_strict_hits_and_surfaces_the_best_supported_alternative() {
+    let mut client = Client::new().await;
+    let minutes = format!(
+        "Solstice permits 17. {} Archive bus shelter locations.",
+        "Meeting adjourned. ".repeat(20)
+    );
+    let relevant = "Solstice bus shelter permits 17 must be renewed in May.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":minutes},
+                {"content":relevant},
+                {"content":"Solstice bus shelter permits 170 expired."},
+                {"content":"Solstice bus shelter 17"},
+                {"content":"Meridian bus shelter permits 17"}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Solstice bus shelter permits archive 17"}),
+        )
+        .await;
+    let body = &response["structuredContent"];
+    let items = body["items"].as_array().expect("query");
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["content"], minutes);
+    assert!(items[0].get("partial_match").is_none());
+    assert_eq!(items[1]["content"], relevant);
+    assert_eq!(items[1]["partial_match"], true);
+    assert!(
+        body["guidance"]
+            .as_str()
+            .expect("guidance")
+            .contains("partial_match")
+    );
+}
+
+#[tokio::test]
+async fn scattered_recall_respects_an_explicit_request_to_skip_additions() {
+    let mut client = Client::new().await;
+    let minutes = format!(
+        "Solstice permits. {} Archive bus shelter locations.",
+        "Meeting adjourned. ".repeat(20)
+    );
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":minutes}, {"content":"Solstice bus shelter permits"}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Solstice bus shelter permits archive","include_partial":false}),
+        )
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], minutes);
+}
+
+#[tokio::test]
+async fn scattered_recall_detects_a_joint_passage_even_late_in_a_source() {
+    let mut client = Client::new().await;
+    let minutes = format!(
+        "{} Solstice archive for bus shelter permits.",
+        "Meeting adjourned. ".repeat(20)
+    );
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":minutes}, {"content":"Solstice bus shelter permits"}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Solstice bus shelter permits archive"}),
+        )
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], minutes);
+}
+
+async fn remember_scattered_minutes(client: &mut Client, notes: &[String]) -> Value {
+    let minutes = format!(
+        "Solstice permits. {} Archive bus shelter locations.",
+        "Meeting adjourned. ".repeat(20)
+    );
+    let items = std::iter::once(&minutes)
+        .chain(notes)
+        .map(|content| json!({"content":content}))
+        .collect::<Vec<_>>();
+    let receipt = client.call("remember", json!({"items":items})).await;
+    let results = &receipt["structuredContent"]["results"];
+    assert_eq!(results.as_array().expect("batch").len(), items.len());
+    assert!(
+        results
+            .as_array()
+            .expect("batch")
+            .iter()
+            .all(|item| item["status"] == "stored")
+    );
+    results.clone()
+}
+
+#[tokio::test]
+async fn scattered_recall_bounds_only_unsolicited_additions() {
+    let mut client = Client::new().await;
+    let notes = (1..=12)
+        .map(|i| format!("Solstice bus shelter permits, route {i}"))
+        .collect::<Vec<_>>();
+    remember_scattered_minutes(&mut client, &notes).await;
+    let query = "Solstice bus shelter permits archive";
+    let initial = client.call("recall", json!({"query":query})).await;
+    let body = &initial["structuredContent"];
+    let automatic = body["items"].as_array().expect("selection");
+    assert_eq!(automatic.len(), 9);
+    let expanded = client
+        .call(
+            "recall",
+            json!({"query":query, "snapshot":body["snapshot"], "include_partial":true}),
+        )
+        .await;
+    let all = expanded["structuredContent"]["items"]
+        .as_array()
+        .expect("expanded");
+    assert_eq!(all.len(), 13);
+    assert!(all.starts_with(automatic));
+}
+
+#[tokio::test]
+async fn scattered_recall_fits_additions_within_one_full_source_in_unicode_scalars() {
+    let mut client = Client::new().await;
+    let shorter = format!("Solstice bus shelter permits. {}", "山".repeat(4_000));
+    let longer = format!("Solstice bus shelter permits. {}", "海".repeat(4_100));
+    remember_scattered_minutes(&mut client, &[shorter, longer]).await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Solstice bus shelter permits archive","detail":"full"}),
+        )
+        .await;
+    let body = &response["structuredContent"];
+    let items = body["items"].as_array().expect("query");
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[1]["partial_match"], true);
+    assert!(body.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn scattered_recall_ignores_a_withdrawn_joint_match_even_on_an_old_snapshot() {
+    let mut client = Client::new().await;
+    let query = "Solstice bus shelter permits archive";
+    let related = "Solstice bus shelter permits";
+    let receipt = remember_scattered_minutes(&mut client, &[query.into(), related.into()]).await;
+    let first = client.call("recall", json!({"query":query})).await;
+    let removed = client
+        .call(
+            "retract",
+            json!({"ids":[receipt[1]["id"]],"reason":"superseded"}),
+        )
+        .await;
+    assert_eq!(
+        removed["structuredContent"]["results"][0]["status"],
+        "retracted"
+    );
+    let response = client
+        .call(
+            "recall",
+            json!({"query":query,"snapshot":first["structuredContent"]["snapshot"]}),
+        )
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["id"], receipt[0]["id"]);
+    assert_eq!(items[1]["content"], related);
+    assert_eq!(items[1]["partial_match"], true);
+}
+
+#[tokio::test]
 async fn expanded_recall_keeps_exact_hits_first_and_adds_distinct_related_sources() {
     let mut client = Client::new().await;
     let query = "Atlas backup restore policy";

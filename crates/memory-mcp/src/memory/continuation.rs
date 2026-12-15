@@ -102,7 +102,7 @@ impl RecallPages {
             owner,
             access,
             RecallRequest::Select {
-                selector: RecallSelector::Query(query.into()),
+                selector: RecallSelector::AutomaticQuery(query.into()),
                 detail,
                 boundary: snapshot.into(),
                 window: None,
@@ -128,7 +128,9 @@ impl RecallPages {
         };
         match &selector {
             RecallSelector::Ids(ids) => validate_selection(owner, ids)?,
-            RecallSelector::Query(query) | RecallSelector::ExpandedQuery(query) => {
+            RecallSelector::Query(query)
+            | RecallSelector::AutomaticQuery(query)
+            | RecallSelector::ExpandedQuery(query) => {
                 validate_selection(owner, &[])?;
                 if query.trim().is_empty() || query.len() > 4096 {
                     return Err(MemoryError::Validation("invalid recall query".into()));
@@ -160,7 +162,7 @@ impl RecallPages {
         };
         let view = view
             .using_window(window)
-            .including_partial_matches(matches!(selector, RecallSelector::ExpandedQuery(_)));
+            .with_partial_matches(selector.partial_matches());
         let selection::Selection { read, ids, search } =
             selection::select(&view, access, selector).await?;
         let snapshot = match key {

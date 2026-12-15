@@ -1,7 +1,7 @@
 //! Indexed lexical predicates for strict and descriptive observation search.
 
 use crate::memory::api::IdentityEvidence;
-use crate::memory::retrieval::{WORD_HYPHENS, trim_observation_term};
+use crate::memory::retrieval::{PreviewTerms, WORD_HYPHENS, trim_observation_term};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -58,7 +58,46 @@ pub(super) struct DescriptiveQuery {
     pub(super) terms: Vec<String>,
 }
 
-pub(super) const OPENING: &str = "array::join(string::words(content)[0..16], ' ')";
+const OPENING: &str = "array::join(string::words(content)[0..16], ' ')";
+
+/// A compact strict passage is enough even when it occurs late. The
+/// indexed opening also recognizes inflected forms and numeric aliases.
+pub(super) fn scattered(rows: &[Value], query: &str, literal: Option<&str>) -> bool {
+    if rows.iter().any(|row| row["match_score"] == true) {
+        return false;
+    }
+    let terms = PreviewTerms::new(query);
+    let alias = literal.map(PreviewTerms::new);
+    rows.iter().all(|row| {
+        row["content"].as_str().is_some_and(|text| {
+            !terms.together(text) && !alias.as_ref().is_some_and(|a| a.together(text))
+        })
+    })
+}
+
+// Keep a small prefix of the explicit expansion. Do not spend more than
+// one full source's text allowance on unsolicited alternatives.
+pub(super) const SUPPLEMENT_LIMIT: usize = 8;
+
+pub(super) fn bound_supplement(rows: &mut Vec<Value>) -> Result<(), crate::MemoryError> {
+    let mut remaining = crate::memory::api::RecallDetail::Full.scalar_limit();
+    let mut best = None;
+    for (index, row) in rows.iter().enumerate() {
+        let (Some(score), Some(text)) = (row["match_score"].as_u64(), row["content"].as_str())
+        else {
+            return Err(crate::MemoryError::Storage(
+                "invalid related observation".into(),
+            ));
+        };
+        let size = text.chars().take(remaining + 1).count();
+        if score != *best.get_or_insert(score) || size > remaining {
+            rows.truncate(index);
+            break;
+        }
+        remaining -= size;
+    }
+    Ok(())
+}
 
 /// Reuse each strict predicate's complete spelling, including numeric guards.
 /// A broad mention in a long source still qualifies, but cannot crowd out a
@@ -75,6 +114,24 @@ pub(super) fn focused_candidates(eligible: &str) -> String {
                     OR ($alternate != NONE AND $opening CONTAINSALL $alternate
                     AND array::all($numbers2 ?? [], |$pattern| string::matches($lead, $pattern)));
             }} AS focused FROM {eligible}); }})"
+    )
+}
+
+/// Intersect the distinct query stems once each. Repeated occurrences in
+/// the source cannot consume a query stem twice. Apply the coverage test
+/// before hydrating dependencies or ranking the bounded result.
+pub(super) fn descriptive_candidates(eligible: &str) -> String {
+    format!(
+        "({{ LET $words = array::distinct(search::analyze('memory_fts', $terms));
+            LET $required = search::analyze('memory_fts', $topic);
+            LET $other = IF $alias != NULL {{ search::analyze('memory_fts', $alias) }};
+            (SELECT id, episode_id, score, size,
+                (opening CONTAINSALL $required OR ($other != NONE AND opening CONTAINSALL $other)) AS focused
+             FROM (SELECT id, episode_id, array::len(array::intersect($words, tokens)) AS score,
+                    array::len(tokens) AS size, search::analyze('memory_fts', lead) AS opening
+                FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
+                    {OPENING} AS lead FROM {eligible}))
+             WHERE score >= 2 AND score * 2 >= array::len($words)); }})"
     )
 }
 

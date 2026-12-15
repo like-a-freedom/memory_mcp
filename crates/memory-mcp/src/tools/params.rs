@@ -31,7 +31,7 @@ pub struct RecallParams {
     /// Dates in query are literals. Use window for time filters. Search independent details separately on the same snapshot.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
-    /// With query only, append related observations after full matches. Eligible fallback is automatic when there are no full matches.
+    /// With query only. True appends related sources after strict matches. False skips additions. If omitted, scattered matches may be supplemented with the strongest related sources. All settings allow fallback on a miss. Verify partial_match items.
     #[schemars(default, with = "bool", skip_serializing_if = "Option::is_none")]
     include_partial: Option<bool>,
     #[schemars(
@@ -128,13 +128,11 @@ impl RecallParams {
         let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
         let selector = match (p.query, p.ids, p.cursor) {
             (None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
-            (Some(q), None, None) if !q.trim().is_empty() => {
-                if p.include_partial.unwrap_or_default() {
-                    RecallSelector::ExpandedQuery(q)
-                } else {
-                    RecallSelector::Query(q)
-                }
-            }
+            (Some(q), None, None) if !q.trim().is_empty() => match p.include_partial {
+                Some(true) => RecallSelector::ExpandedQuery(q),
+                Some(false) => RecallSelector::Query(q),
+                None => RecallSelector::AutomaticQuery(q),
+            },
             (None, Some(ids), None) if !ids.is_empty() => RecallSelector::Ids(ids),
             _ => return Err(invalid()),
         };
@@ -153,10 +151,7 @@ impl RecallParams {
                 known_at: p.known_at,
             },
         };
-        let query = match &selector {
-            RecallSelector::Query(q) | RecallSelector::ExpandedQuery(q) => q.as_str(),
-            RecallSelector::Ids(_) => "",
-        };
+        let query = selector.query_text().unwrap_or_default();
         let window = p
             .window
             .map(|w| EvidenceWindow::resolve(w.axis, w.from.as_deref(), w.before.as_deref(), query))

@@ -23,7 +23,9 @@ For multi-word searches, a note covering the terms in its opening can rank above
 
 An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. Search separately for missing details with the same snapshot and window. An ID read verifies the source and does not repeat the search classification.
 
-If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.
+When the search terms are scattered, a few related sources may follow strict matches. Set `include_partial: false` to skip additions. If no strict match exists, all settings allow sources matching the subject and some descriptive words.
+
+Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.
 
 If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Reuse the snapshot and window to keep the same view.
 

@@ -4,6 +4,7 @@ use super::{EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id};
 use crate::error::MemoryError;
 use crate::knowledge::queries::BASIS_VISIBLE;
 use crate::memory::api::{EvidenceWindow, IdentityEvidence, ObservationCandidate, WindowAxis};
+use crate::memory::capabilities::recall::PartialMatches;
 use serde_json::{Value, json};
 
 // Ingestion may precede commit. Migration and processing times cannot
@@ -57,7 +58,7 @@ fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, Memor
 /// and search. Current policy and withdrawal checks still apply on every call.
 pub struct ObservationSnapshot<'a> {
     include_unversioned: bool,
-    include_partial: bool,
+    partial_matches: PartialMatches,
     store: &'a EpisodeStoreClient,
     snapshot: crate::models::ContextSnapshot,
     window: Option<EvidenceWindow>,
@@ -136,8 +137,8 @@ impl ObservationSnapshot<'_> {
         Ok(self)
     }
 
-    pub(in crate::memory) fn including_partial_matches(mut self, enabled: bool) -> Self {
-        self.include_partial = enabled;
+    pub(in crate::memory) fn with_partial_matches(mut self, policy: PartialMatches) -> Self {
+        self.partial_matches = policy;
         self
     }
 
@@ -172,7 +173,7 @@ impl EpisodeStoreClient {
         ObservationSnapshot {
             store: self,
             include_unversioned: false,
-            include_partial: false,
+            partial_matches: PartialMatches::OnMiss,
             window: None,
             snapshot,
         }
@@ -465,7 +466,7 @@ impl EpisodeStoreClient {
         };
         let select = |fields: &str, from: &str, ties: &str| {
             format!(
-                "SELECT VALUE (SELECT *, $parent.source_info AS source_info,
+                "SELECT VALUE (SELECT *, $parent.source_info AS source_info, $parent.score AS match_score,
                     record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
                  FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
                     SELECT {fields},
@@ -489,45 +490,43 @@ impl EpisodeStoreClient {
         let invalid_rows = || MemoryError::Storage("source search returned invalid rows".into());
         let rows = rows.as_array_mut().ok_or_else(invalid_rows)?;
         let strict_count = rows.len();
-        // An explicit refinement may fill the remaining page after strict
-        // matches. Exclude those IDs before LIMIT, under the same policy.
+        // A nonempty strict selection always owns the first positions. Only
+        // inspect visible matches when deciding whether to supplement it.
+        let policy = snapshot.map_or(PartialMatches::OnMiss, |view| view.partial_matches);
+        let supplement = !rows.is_empty() && policy == PartialMatches::Automatic;
         if rows.len() < limit
+            && (rows.is_empty() || policy != PartialMatches::OnMiss)
             && let Some(description) = query::descriptive_query(query, binding, literal)
-            && (rows.is_empty() || snapshot.is_some_and(|view| view.include_partial))
+            && (!supplement || query::scattered(rows, query, literal))
         {
             let mut predicate = query::predicate(&mut vars, query, literal, Some(&description));
             if !rows.is_empty() {
                 vars["excluded"] =
                     Value::Array(rows.iter().map(|row| row["episode_id"].clone()).collect());
-                vars["limit"] = json!(limit - rows.len());
+                let room = limit - rows.len();
+                vars["limit"] = json!(if supplement {
+                    room.min(query::SUPPLEMENT_LIMIT)
+                } else {
+                    room
+                });
                 predicate.push_str(" AND episode_id NOT IN $excluded");
             }
             vars["terms"] = json!(description.terms.join(" "));
             vars["topic"] = json!(description.topic);
             vars["alias"] = json!(description.alias);
-            // Reject insufficient coverage before the per-source dependency
-            // lookup. Count distinct stems, never occurrences. For ties favor
-            // a topic in the opening 16 words, then a shorter note. Neither
-            // signal changes with future inserts into a pinned snapshot.
-            let candidates = format!(
-                "(SELECT id, episode_id, array::len(array::intersect(array::distinct(tokens), terms)) AS score,
-                    array::len(terms) AS total, array::len(tokens) AS size,
-                    (opening CONTAINSALL search::analyze('memory_fts', $topic)
-                        OR ($alias != NULL AND opening CONTAINSALL search::analyze('memory_fts', $alias))) AS focused
-                  FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
-                        search::analyze('memory_fts', {}) AS opening,
-                        array::distinct(search::analyze('memory_fts', $terms)) AS terms
-                    FROM {})) WHERE score >= 2 AND score * 2 >= total",
-                query::OPENING,
-                eligible(&predicate)
-            );
+            // Ties favor a topic in the opening, then a shorter note.
+            let candidates = query::descriptive_candidates(&eligible(&predicate));
             let partial = select(
                 "id, episode_id, score, focused, size",
                 &candidates,
                 "focused DESC, size ASC,",
             );
             let mut more = self.db.query(&partial, Some(vars)).await?;
-            rows.append(more.as_array_mut().ok_or_else(invalid_rows)?);
+            let more = more.as_array_mut().ok_or_else(invalid_rows)?;
+            if supplement {
+                query::bound_supplement(more)?;
+            }
+            rows.append(more);
         }
         let mut results = Vec::with_capacity(rows.len());
         for row in rows {

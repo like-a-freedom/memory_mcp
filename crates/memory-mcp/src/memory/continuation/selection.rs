@@ -26,7 +26,9 @@ pub(super) async fn select(
             ids,
             search: None,
         }),
-        RecallSelector::Query(query) | RecallSelector::ExpandedQuery(query) => {
+        RecallSelector::Query(query)
+        | RecallSelector::AutomaticQuery(query)
+        | RecallSelector::ExpandedQuery(query) => {
             let mut found = view.search_sources(access, &query, SEARCH_LIMIT).await?;
             project_evidence(view, access, &mut found.selection.items).await?;
             let ids = found
