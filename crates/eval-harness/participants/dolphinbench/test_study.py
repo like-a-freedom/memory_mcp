@@ -1,0 +1,87 @@
+"""Balanced preselection, bounded resume and actor/judge separation."""
+
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from harness.runner import save
+from study import cells, execute, schedule, select_tasks
+from test_agent_panel import task
+
+
+class Schedule(unittest.TestCase):
+    def setUp(self):
+        self.data = {
+            name: {"tests": [task(i, "field_llm_judge") for i in range(1, 8)]}
+            for name in "abc"
+        }
+
+    def test_equal_persona_coverage_and_no_exposed_tasks(self):
+        keys = select_tasks(self.data, "memory", {("b", "003")}, 4)
+        self.assertEqual(len(keys), 12)
+        self.assertEqual(len(set(keys)), 12)
+        self.assertNotIn(("b", "003"), keys)
+        self.assertEqual([n for n, _ in keys], list("abc" * 4))
+
+    def test_memory_selection_does_not_depend_on_rubrics_or_input_order(self):
+        alternate = {
+            name: {"tests": [{"id": i} for i in range(7, 0, -1)]} for name in "cba"
+        }
+        self.assertEqual(
+            select_tasks(self.data, "memory", set(), 4),
+            select_tasks(alternate, "memory", set(), 4),
+        )
+
+    def test_insufficient_tasks_does_not_drop_a_persona(self):
+        with self.assertRaises(ValueError):
+            select_tasks(self.data, "memory", {("a", "001")}, 7)
+
+    def test_only_deterministic_tasks_enter_protocol_comparison(self):
+        self.data["a"]["tests"].append(task(8, "field_equals"))
+        self.assertEqual(
+            select_tasks(self.data, "binding", set(), None), [("a", "008")]
+        )
+
+    def test_order_is_counterbalanced_within_persona(self):
+        keys = select_tasks(self.data, "memory", set(), 4)
+        rows = schedule(keys, "memory")
+        self.assertEqual(
+            [r["order"][0] for r in rows if r["task"][0] == "b"],
+            ["empty", "history"] * 2,
+        )
+
+    def test_budget_must_cover_the_worst_case_before_any_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("study.run") as run:
+            out = Path(tmp) / "trial"
+            with self.assertRaisesRegex(ValueError, "budget"):
+                execute(
+                    out,
+                    {
+                        "max_responses": 9,
+                        "schedule": schedule([("a", "001")], "memory"),
+                    },
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            run.assert_not_called()
+            self.assertFalse(out.exists())
+
+    def test_resume_only_dispatches_a_never_attempted_cell(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("study.run") as run:
+            out = Path(tmp) / "trial"
+            out.mkdir()
+            plan = {"max_responses": 10, "schedule": schedule([("a", "001")], "memory")}
+            save(out / "schedule.json", plan)
+            first, second = [label for label, *_ in cells(plan)]
+            save(
+                out / "attempts.json",
+                {first: {"status": "incomplete"}, second: {"status": "pending"}},
+            )
+            run.return_value = {"cases": {"a-001": {"status": "executed", "turns": 2}}}
+            execute(out, plan, None, None, None, None, None, resume=True)
+            run.assert_called_once()
+            self.assertTrue(run.call_args.kwargs["empty"])
