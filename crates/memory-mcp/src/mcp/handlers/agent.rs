@@ -226,7 +226,7 @@ impl MemoryMcp {
         Ok(execute_remember(self.service.as_ref(), self, &batch).await)
     }
 
-    #[tool(description="Check relevant prior decisions, preferences, exceptions and corrections before choosing an action. Current state may omit them. Search one subject with a few distinctive words. Check independent details separately on the same snapshot and window. For long sources, scan with detail=overview and verify selected ids with detail=full. Send cursor alone to continue. Verify missing details on partial_match items.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]
+    #[tool(description="Check prior decisions, preferences, exceptions and corrections before acting. Current state may omit them. Search one subject with a few distinctive words. Earlier rules may omit newly proposed values. Check independent details separately on the same snapshot and window. For long sources, scan with detail=overview and verify selected ids with detail=full. Send cursor alone to continue. Verify missing details on partial_match items.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]
     async fn recall(
         &self,
         Parameters(raw): Parameters<Value>,

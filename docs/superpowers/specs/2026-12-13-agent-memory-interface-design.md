@@ -176,7 +176,11 @@ separately on the same snapshot and window. Preserve continuation, preview
 and selection guidance when applicable.
 
 For an empty query result with no identity binding, suggest refining the
-subject and preserving required constraints. Changing only `include_partial`
+subject and preserving required constraints. An agent checking a proposed
+change can look up the earlier rule by subject and stable identifier, then
+compare the new value separately on the same snapshot and window. The
+server cannot infer which values are proposals. It keeps all literal
+constraints in the submitted query. Changing only `include_partial`
 on the same snapshot cannot expand an empty search. Keep this guidance
 off addressed reads and identity disambiguation responses.
 This retrieval policy is independent of evaluation. Pin the binary digest

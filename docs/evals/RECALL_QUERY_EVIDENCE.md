@@ -133,3 +133,66 @@ constraints. `two_lead_numbers` also requires the first term. Boolean
 columns test whether any one combination satisfies the entire condition.
 No prompts, source text, identifiers of stored records or hidden state
 appear in the table.
+
+## What did exact numbers rule out?
+
+This follow-up uses the [114 query openings](recall-query-literals-2026-12-15.csv)
+as the denominator. The previous section counted distinct facts. Here a
+single task can account for several queries. The analysis is post hoc.
+
+| Queries | Count | Empty | Empty with digits | All literals in request | All together in history | Together in a linked source |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 53 | 15 | 14 | 14 | 9 | 1 |
+| Candidate | 61 | 22 | 21 | 19 | 13 | 1 |
+| Baseline failed tasks | 18 | 7 | 6 | 6 | 5 | 0 |
+| Candidate failed tasks | 25 | 13 | 13 | 11 | 9 | 0 |
+
+The last three columns each restrict the **empty searches with digits**.
+Match distinct whitespace-delimited tokens containing an ASCII digit.
+Keep signs, attached units, codes and internal punctuation. Ignore case and
+surrounding punctuation following the [observation search rules](../../crates/memory-mcp/src/memory/episode_store/observations/query.rs).
+Use the original user message without the harness date prefix. For each
+query, test the literals against one eligible source at a time. Exclude
+any observations after its effective cutoff. No query had a bound identity
+or a window. A source qualifies as linked if the task lists it for any
+required fact.
+
+On copies of the stores, replay just the literal tokens as an explicit
+query with both original clocks. The real MCP agreed with the independent
+scan on all 59 digit-bearing queries. In 46 cases a source contained all
+literals, and in 13 cases none did. This check measures existence in the
+entire eligible history. The linked-source column uses the exhaustive scan
+to avoid a page limit.
+
+Among the 13 empty searches on candidate failures, three contained a
+literal absent from the history and one combined values found only apart.
+The other nine had some source with those values. None had one of the
+listed sources with all of them. The agent may have been checking a
+perfectly reasonable detail. The link set cannot establish intent or
+prove that a different query would have changed the grade.
+
+The table gives the count of distinct literals, how many occur in the
+request (`in_user`), and how many appear nowhere in the eligible history
+(`missing_history`). `joint` and `in_refs` indicate at least one source
+with all literals in the history and in the linked subset respectively.
+For a query without digits the literal condition is vacuous.
+
+### Product change and verification
+
+The MCP description, query help, empty-search guidance and embedded guides
+now distinguish checking a proposed value from looking up a prior rule.
+The caller decides which values are required. No number is removed from a
+submitted search. In the [wire test](../../crates/memory-mcp/tests/agent_contract.rs),
+a new value has no match for the requested equipment and date range. An
+explicit follow-up using the equipment code and the same snapshot and
+window returns the earlier rule. The similar code and a later revision
+remain excluded.
+
+Replay all 119 successful openings, including the five from the unpaired
+task, before and after the guidance change. Check the original clocks and
+every structured field except opaque handles, retaining cursor presence.
+All result data agreed. Only guidance changed on 41 empty responses,
+adding 71 ASCII bytes each. The two builds also passed all
+[60 positive and 132 negative controls](RECALL_SEARCH_TRANSFER.md#separate-controlled-checks)
+each. These checks cover what the server returns. A fresh agent trial
+would be needed to measure any effect on decisions.

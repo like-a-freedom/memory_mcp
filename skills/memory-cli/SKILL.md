@@ -15,7 +15,7 @@ Check stdout and exit status together. A failed batch may have stored some items
 
 Use a subject and distinctive words for `recall`. Short English or Russian questions ending in `?` can match answers without the opening words, including quantity questions. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
 
-The index matches common English and Russian inflections. Keep the original spelling, including Cyrillic, and verify names in the returned text.
+For prior rules, keep the subject and stable identifiers. Check a proposed change separately. Preserve exact values when they are required evidence. The index matches common English and Russian inflections. Keep the original spelling, including Cyrillic, and verify names in the returned text.
 
 With `query`, scattered matches may be followed by a few related sources. Set `include_partial` to `true` for more or `false` to skip additions. When there is no strict match, all settings allow descriptive fallback. With `partial_matches_only`, treat the whole selection as leads and verify each condition.
 

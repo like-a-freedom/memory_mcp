@@ -17,6 +17,8 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 
 Search one topic per call. For independent details, reuse the returned snapshot and any applicable window. For example, look up an equipment owner and a maintenance interval separately when they may come from different notes. Check that the sources refer to the same equipment before combining them. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
 
+When checking a proposed change, search for the earlier rule by subject and stable ID. A new value may never have appeared in memory. For a proposed 90 kg load on hoist L-4, look up `Hoist L-4 load limit`. Compare the proposal with the documented limit. If the question asks whether a source recorded `90kg`, keep that exact value in the query.
+
 Use the original language and spelling. English and Russian word forms can match, for example `датчик` and `датчиков`. Check names, codes and the meaning in the source. If a form misses, retry the spelling you remember on the same snapshot.
 
 Short questions such as `When does Aster open?` can match an answer without the opening words. On a miss, an English question such as `Which lake did Nia cross?` may also find a statement without `did`. Check the source on these `partial_match` results. A declared name can itself begin with a question word. Check the returned subject. For a complex question, retry with the exact subject and a few distinctive terms.

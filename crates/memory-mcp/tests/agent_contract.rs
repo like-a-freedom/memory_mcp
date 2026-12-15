@@ -1944,6 +1944,46 @@ async fn empty_recall_explains_refinement_without_relaxing_numbers() {
 }
 
 #[tokio::test]
+async fn empty_recall_separates_a_proposed_value_from_the_existing_rule() {
+    let mut client = Client::new().await;
+    let window = json!({"axis":"observation","from":"2024-01-01","before":"2024-06-01"});
+    let rule = "Hoist L-4 load limit 80kg";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":rule, "observed_at":"2024-03-01T10:00:00Z"},
+                {"content":"Hoist L-40 load limit 90kg", "observed_at":"2024-03-02T10:00:00Z"},
+                {"content":"Hoist L-4 load limit 90kg", "observed_at":"2024-07-01T10:00:00Z"}
+            ]}),
+        )
+        .await;
+    let result = client
+        .call(
+            "recall",
+            json!({"query":"Hoist L-4 load limit 90kg", "window":window}),
+        )
+        .await;
+    let page = &result["structuredContent"];
+    assert_eq!(page["items"], json!([]));
+    let hint = page["guidance"].as_str().expect("prior rule guidance");
+    assert!(hint.contains("proposed") && hint.contains("required"));
+    assert!(hint.contains("snapshot") && hint.contains("window"));
+    assert!(!hint.contains("90kg"));
+    let follow_up = client
+        .call(
+            "recall",
+            json!({"query":"Hoist L-4 load limit", "snapshot":page["snapshot"], "window":window}),
+        )
+        .await;
+    let sources = follow_up["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(sources.len(), 1);
+    assert_eq!(sources[0]["content"], rule);
+}
+
+#[tokio::test]
 async fn unavailable_source_does_not_suggest_rewriting_a_query() {
     let mut client = Client::new().await;
     let response = client.call("recall", json!({"ids":["src_absent"]})).await;
