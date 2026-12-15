@@ -3,6 +3,8 @@
 import time
 from collections import defaultdict
 
+from replay_evidence import applied_window, check_scope, verified_fragments
+
 
 def action_counts(details):
     """Classify whole actions after the pinned grader has assigned distinct calls."""
@@ -59,33 +61,6 @@ def action_outcome(checks):
     return "no_distinct_call"
 
 
-def verified_fragments(body, mapping, texts, *, allow_unavailable=False):
-    """Resolve each visible excerpt against the frozen session, in Unicode scalars."""
-    primary = body["items"]
-    fragments = []
-    for pos, item in enumerate(primary + body.get("other_matches", [])):
-        extra = pos >= len(primary)
-        if item.get("status") == "unavailable":
-            if allow_unavailable and not extra:
-                continue
-            raise ValueError("Unavailable source in search results")
-        key = mapping.get(item.get("id"))
-        default = body.get("source_offset") if pos == 0 and not extra else 0
-        start = item.get("preview_offset", default)
-        text = item.get("content")
-        if (
-            key not in texts
-            or not isinstance(text, str)
-            or not text
-            or type(start) is not int
-            or start < 0
-            or not texts[key].startswith(text, start)
-        ):
-            raise ValueError("Unverified source or fragment")
-        fragments.append((key, start, start + len(text), extra))
-    return fragments
-
-
 class _ReplayReader:
     """Bound retries to one minute window per arm and task, across all pages."""
 
@@ -118,32 +93,9 @@ class _ReplayReader:
             self.throttles += 1
 
 
-def _window(page):
-    """Keep the applied filter when an inferred axis is later made explicit."""
-    window = page.get("window") or {}
-    return {key: window[key] for key in ("axis", "from", "before") if key in window}
-
-
 def _page(server, args, clocks, *, within=None):
     body = server.read(args)
-    # Compare canonical server timestamps verbatim. Python datetime truncates
-    # sub-microsecond differences between two distinct store revisions.
-    if any(body.get(k) != v for k, v in clocks.items()):
-        raise ValueError("Replay clock drift")
-    snapshot = body.get("snapshot")
-    if not isinstance(snapshot, str) or not snapshot.strip():
-        raise ValueError("Missing replay snapshot")
-    expected = within["snapshot"] if within is not None else args.get("snapshot")
-    if expected is not None and snapshot != expected:
-        raise ValueError("Replay snapshot changed")
-    if "cursor" in body and (
-        not isinstance(body["cursor"], str) or not body["cursor"].strip()
-    ):
-        raise ValueError("Invalid replay cursor")
-    if "window" in args and not _window(body):
-        raise ValueError("Missing applied window")
-    if within is not None and _window(body) != _window(within):
-        raise ValueError("Replay window changed")
+    check_scope(body, args, clocks, within=within)
     return body
 
 
@@ -217,7 +169,7 @@ def selection_stages(server, request, first, clocks, observation_days):
     selected, _ = _all_ids(server, first, clocks)
     pinned = {"snapshot": first["snapshot"], "detail": "overview"}
     if "window" in request:
-        pinned["window"] = _window(first)
+        pinned["window"] = applied_window(first)
     search = dict(pinned, **search_selector(request))
     if "hints" not in request:
         search["include_partial"] = True

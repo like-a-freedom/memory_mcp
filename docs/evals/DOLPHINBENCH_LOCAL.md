@@ -301,8 +301,11 @@ fragment or unavailable item in a search stops the report. An unavailable
 position on a recorded ID read supplies no evidence. Matching an excerpt
 shows that the source was visible. The excerpt can still omit the fact.
 
-The candidate receives the same query and cutoffs for the first page only.
-Keep its digest alongside the CSV. Compare the ordered source IDs and the
+By default the candidate receives the same query and cutoffs for the first
+page only. Replayed rows carry `original_sha256` and, when comparing builds,
+`candidate_sha256`. The report checks both executables before and after the
+reads and stops before writing the CSV if either digest changes.
+Compare the ordered source IDs and the
 annotated facts reached per query and per task. The replay never consults
 a model, changes a grade, or supplies annotations to the server.
 

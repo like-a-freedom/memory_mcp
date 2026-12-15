@@ -15,12 +15,12 @@ from local_judge import LocalJudge, local_backend
 from pilot import UPSTREAM
 from raw_history import inspect_history, open_read_only
 from release import sha, verify
+from replay_evidence import replay_binary, verified_fragments
 from study import cells, isolated_env
 from study_diagnostics import (
     action_counts,
     replay_queries,
     search_selector,
-    verified_fragments,
 )
 from study_grade import evaluate_trace, grade, read
 
@@ -283,7 +283,6 @@ def main():
     if not (out / "grades.json").is_file():
         raise ValueError("Grade and close the study first")
     plan = read(out / "schedule.json")
-    arms = replay_arms(plan, sha(args.replay_binary)) if args.replay_binary else set()
     judge = LocalJudge(out / "judge", plan["max_responses"], None, None, paid=False)
     with local_backend(judge):
         from harness.runner import run_lock
@@ -294,6 +293,17 @@ def main():
                 or not (out / "grades.json").is_file()
             ):
                 raise ValueError("Changed study")
+            pins = {}
+            arms = set()
+            if args.replay_binary:
+                pins["original_sha256"] = stack.enter_context(
+                    replay_binary(args.replay_binary)
+                )
+                arms = replay_arms(plan, pins["original_sha256"])
+            if args.candidate_binary:
+                pins["candidate_sha256"] = stack.enter_context(
+                    replay_binary(args.candidate_binary)
+                )
             attempts = read(out / "attempts.json")
             report = grade(out, plan, attempts, releases, judge)
             opened = {}
@@ -324,6 +334,9 @@ def main():
                     candidate_stages=args.candidate_stages,
                 )
             )
+    for result in results:
+        if "replayed_queries" in result:
+            result.update(pins)
     columns = dict.fromkeys(k for result in results for k in result)
     writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
     writer.writeheader()

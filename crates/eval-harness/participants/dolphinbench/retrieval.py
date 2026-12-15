@@ -15,7 +15,8 @@ if __name__ == "__main__":
 
 from checkpoint import clone
 from pilot import UPSTREAM
-from release import PIN, sha, verify
+from release import PIN, verify
+from replay_evidence import check_scope, replay_binary, verified_fragments
 
 
 def anchor(persona):
@@ -32,32 +33,32 @@ def anchor(persona):
     return when
 
 
-def probe(server, mapping, query, when, *, retry_partial=False):
-    hits, snapshot = _collect(server, mapping, {"query": query, "valid_at": when}, when)
+def probe(server, mapping, query, when, *, texts, retry_partial=False):
+    args = {"query": query, "valid_at": when}
+    hits, first = _collect(server, mapping, texts, args, when)
     if not retry_partial or not 0 < len(hits) < 5:
         return hits
-    if not snapshot:
-        raise ValueError("Missing recall snapshot")
-    args = {"query": query, "snapshot": snapshot, "include_partial": True}
-    expanded, _ = _collect(server, mapping, args, when)
+    args = {"query": query, "snapshot": first["snapshot"], "include_partial": True}
+    expanded, _ = _collect(server, mapping, texts, args, when, within=first)
     if expanded[: len(hits)] != hits:
         raise ValueError("Partial retry changed the original prefix")
     return expanded
 
 
-def _page(server, args, when):
+def _page(server, mapping, texts, args, when, *, within=None):
     reply = server.call("recall", args)
     if reply.get("isError"):
         raise ValueError("Recall failed")
     page = reply["structuredContent"]
-    if datetime.fromisoformat(page["valid_at"]) != datetime.fromisoformat(when):
-        raise ValueError("Unexpected recall clock")
+    check_scope(page, args, {"valid_at": when}, within=within)
+    verified_fragments(page, mapping, texts)
     return page
 
 
-def first_page(server, mapping, query, when, detail, targets):
+def first_page(server, mapping, query, when, detail, targets, *, texts):
     """Report source visibility in a single response, before any cursor followup."""
-    page = _page(server, {"query": query, "valid_at": when, "detail": detail}, when)
+    args = {"query": query, "valid_at": when, "detail": detail}
+    page = _page(server, mapping, texts, args, when)
     ids = dict.fromkeys(mapping[item["id"]] for item in page["items"])
     rank = next((i for i, sid in enumerate(ids, 1) if sid in targets), None)
     return {
@@ -73,21 +74,20 @@ def first_page(server, mapping, query, when, detail, targets):
     }
 
 
-def _collect(server, mapping, args, when):
-    snapshot = None
+def _collect(server, mapping, texts, args, when, *, within=None):
     seen = set()
     sources = {}
     for _ in range(200):
-        page = _page(server, args, when)
-        if not seen:
-            snapshot = page.get("snapshot")
+        page = _page(server, mapping, texts, args, when, within=within)
+        if within is None:
+            within = page
         for item in page["items"]:
             sources[mapping[item["id"]]] = None
             if len(sources) == 5:
-                return list(sources), snapshot
+                return list(sources), within
         cursor = page.get("cursor")
         if not cursor:
-            return list(sources), snapshot
+            return list(sources), within
         if cursor in seen:
             raise ValueError("Repeated cursor")
         seen.add(cursor)
@@ -102,16 +102,17 @@ def replay(binary, store, panel, name, *, retry_partial=False, page_detail=None)
     when = anchor(persona)
     mapping = json.loads((store / "mapping.json").read_bytes())
     frozen = json.loads((store / "freeze.json").read_bytes())
-    sessions = {row["id"] for row in persona["sessions"]}
+    texts = {row["id"]: row["messages"][0] for row in persona["sessions"]}
     if (
         len(set(mapping.values())) != len(mapping)
         or len(mapping) != frozen["stored"]
-        or not set(mapping.values()) <= sessions
+        or not set(mapping.values()) <= texts.keys()
     ):
         raise ValueError("Invalid source map")
     panel_bytes = panel.read_bytes()
     results = {}
     with (
+        replay_binary(binary) as binary_hash,
         io.StringIO(panel_bytes.decode("utf-8"), newline="") as stream,
         clone(binary, store / "store/db", frozen["files"]) as (server, _),
     ):
@@ -126,11 +127,22 @@ def replay(binary, store, panel, name, *, retry_partial=False, page_detail=None)
                 raise ValueError("Missing target or duplicate case")
             if page_detail:
                 results[key] = first_page(
-                    server, mapping, row["query"], when, page_detail, targets
+                    server,
+                    mapping,
+                    row["query"],
+                    when,
+                    page_detail,
+                    targets,
+                    texts=texts,
                 )
                 continue
             hits = probe(
-                server, mapping, row["query"], when, retry_partial=retry_partial
+                server,
+                mapping,
+                row["query"],
+                when,
+                texts=texts,
+                retry_partial=retry_partial,
             )
             results[key] = {
                 "empty": not hits,
@@ -146,7 +158,7 @@ def replay(binary, store, panel, name, *, retry_partial=False, page_detail=None)
         **({"first_page": page_detail} if page_detail else {}),
         "release": PIN["commit"],
         "valid_at": when,
-        "binary": sha(binary),
+        "binary": binary_hash,
         "panel": hashlib.sha256(panel_bytes).hexdigest(),
         "cases": results,
     }

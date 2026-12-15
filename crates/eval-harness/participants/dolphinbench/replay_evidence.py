@@ -1,0 +1,75 @@
+"""Validate evidence from frozen raw histories before computing retrieval metrics."""
+
+from contextlib import contextmanager
+
+from release import sha
+
+
+@contextmanager
+def replay_binary(path):
+    """Only emit a result if the executable still matches the opening digest."""
+    digest = sha(path)
+    yield digest
+    if sha(path) != digest:
+        raise ValueError("Replay binary changed")
+
+
+def verified_fragments(body, mapping, texts, *, allow_unavailable=False):
+    """Resolve each visible excerpt against the frozen session, in Unicode scalars."""
+    primary = body["items"]
+    fragments = []
+    for pos, item in enumerate(primary + body.get("other_matches", [])):
+        extra = pos >= len(primary)
+        if item.get("status") == "unavailable":
+            if allow_unavailable and not extra:
+                continue
+            raise ValueError("Unavailable source in search results")
+        key = mapping.get(item.get("id"))
+        default = body.get("source_offset") if pos == 0 and not extra else 0
+        start = item.get("preview_offset", default)
+        text = item.get("content")
+        if (
+            key not in texts
+            or not isinstance(text, str)
+            or not text
+            or type(start) is not int
+            or start < 0
+            or not texts[key].startswith(text, start)
+        ):
+            raise ValueError("Unverified source or fragment")
+        fragments.append((key, start, start + len(text), extra))
+    return fragments
+
+
+def applied_window(page):
+    """Keep the applied filter when an inferred axis is later made explicit."""
+    window = page.get("window") or {}
+    return {key: window[key] for key in ("axis", "from", "before") if key in window}
+
+
+def check_scope(body, args, clocks, *, within=None):
+    """Keep cutoffs and filters stable across refinements and continuations."""
+    # Compare canonical server timestamps verbatim. Python datetime truncates
+    # sub-microsecond differences between two distinct store revisions.
+    for key in ("valid_at", "known_at"):
+        stamp = body.get(key)
+        if not isinstance(stamp, str) or not stamp.strip():
+            raise ValueError("Missing replay clock")
+        if key in clocks and stamp != clocks[key]:
+            raise ValueError("Replay clock drift")
+        if within is not None and stamp != within[key]:
+            raise ValueError("Replay clock drift")
+    snapshot = body.get("snapshot")
+    if not isinstance(snapshot, str) or not snapshot.strip():
+        raise ValueError("Missing replay snapshot")
+    expected = within["snapshot"] if within is not None else args.get("snapshot")
+    if expected is not None and snapshot != expected:
+        raise ValueError("Replay snapshot changed")
+    if "cursor" in body and (
+        not isinstance(body["cursor"], str) or not body["cursor"].strip()
+    ):
+        raise ValueError("Invalid replay cursor")
+    if "cursor" not in args and ("window" in args) != bool(applied_window(body)):
+        raise ValueError("Unexpected applied window")
+    if within is not None and applied_window(body) != applied_window(within):
+        raise ValueError("Replay window changed")

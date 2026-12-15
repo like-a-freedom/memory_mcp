@@ -1,8 +1,17 @@
 """Measure only attributable source visibility on closed agent traces."""
 
+import contextlib
+import csv
+import hashlib
+import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from study_report import exposure
+from study_report import exposure, main
 
 
 def read(*pairs, start=0, **args):
@@ -96,6 +105,84 @@ class Exposure(unittest.TestCase):
         call["result"]["other_matches"] = [{"status": "unavailable"}]
         with self.assertRaisesRegex(ValueError, "source"):
             self.measure([call])
+
+
+class ReplayReceipts(unittest.TestCase):
+    """Run the report entrypoint against a closed study with controlled readers."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out = Path(tmp.name)
+        self.original = out / "reference"
+        self.candidate = out / "candidate"
+        self.original.write_bytes(b"reference")
+        self.candidate.write_bytes(b"candidate")
+        self.binary_hash = hashlib.sha256(b"reference").hexdigest()
+        plan = {
+            "contrast": "server",
+            "servers": {"baseline": self.binary_hash, "candidate": "other"},
+            "max_responses": 1,
+        }
+        (out / "schedule.json").write_text(json.dumps(plan))
+        (out / "grades.json").write_text("{}")
+        (out / "attempts.json").write_text("{}")
+        self.argv = [
+            "study_report",
+            "--output",
+            str(out),
+            "--stores",
+            str(out),
+            "--replay-binary",
+            str(self.original),
+            "--candidate-binary",
+            str(self.candidate),
+        ]
+        self.csv = io.StringIO()
+
+    def report(self, read_rows):
+        runner = SimpleNamespace(run_lock=contextlib.nullcontext)
+        with (
+            patch("sys.argv", self.argv),
+            patch.dict("sys.modules", {"harness.runner": runner}),
+            patch("study_report.isolated_env"),
+            patch("study_report.local_backend", contextlib.nullcontext),
+            patch("study_report.verify", return_value={}),
+            patch("study_report.grade", return_value={}),
+            patch("study_report.rows", side_effect=read_rows),
+            contextlib.redirect_stdout(self.csv),
+        ):
+            main()
+
+    def test_records_the_two_executables_only_on_replayed_rows(self):
+        self.report(
+            lambda *_a, **_kw: [{"replayed_queries": 1}, {"status": "incomplete"}]
+        )
+        first, second = csv.DictReader(io.StringIO(self.csv.getvalue()))
+        self.assertEqual(first["original_sha256"], self.binary_hash)
+        self.assertEqual(
+            first["candidate_sha256"], hashlib.sha256(b"candidate").hexdigest()
+        )
+        self.assertEqual(second["original_sha256"], "")
+        self.assertEqual(second["candidate_sha256"], "")
+
+    def test_candidate_replacement_stops_output(self):
+        def changed(*args, **kwargs):
+            self.candidate.write_bytes(b"changed")
+            return [{"replayed_queries": 1}]
+
+        with self.assertRaisesRegex(ValueError, "binary"):
+            self.report(changed)
+        self.assertEqual(self.csv.getvalue(), "")
+
+    def test_original_replacement_stops_output(self):
+        def changed(*args, **kwargs):
+            self.original.write_bytes(b"changed")
+            return [{"replayed_queries": 1}]
+
+        with self.assertRaisesRegex(ValueError, "binary"):
+            self.report(changed)
+        self.assertEqual(self.csv.getvalue(), "")
 
 
 class ReplaySelection(unittest.TestCase):

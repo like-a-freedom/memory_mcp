@@ -41,6 +41,14 @@ The [replay command](../../crates/eval-harness/participants/dolphinbench/retriev
 
 Use a trusted private directory per persona containing `store/db`, `mapping.json` (public ID to six-digit session ID) and `freeze.json` (`stored` count and `files` from the checkpoint inventory). Keep these together outside Git. The map is trusted input. Use the local setup variables and set `STORE` to that directory.
 
+The current command checks every returned primary fragment and preview
+against the raw message in the pinned release at its Unicode scalar offset.
+It rejects a changed snapshot or clock during paging and expansion, an
+unexpected date filter and a binary whose SHA-256 changes during replay.
+The [graded panel report](DOLPHINBENCH_LOCAL.md#replay-search-on-recorded-queries)
+uses the same evidence checks. Keep the map with its original checkpoint.
+Identical text in different sessions cannot establish an ID by itself.
+
 ```sh
 "$PY" -I -B "$P/retrieval.py" --binary "$MEMORY_MCP_BINARY" \
   --panel docs/evals/dolphinbench-retrieval-2026-12-15.csv \
