@@ -247,3 +247,95 @@ python3 -I -B crates/eval-harness/participants/dolphinbench/passage_ranking.py \
 
 Blank ranks mean there was no listed target in the returned pool.
 The original private histories are required to regenerate the embeddings.
+
+## Searching the whole history · 15 December 2026
+
+This separate development check asks whether a missing source can enter the
+first five positions. Start from the first `overview` response of
+`7997e0f3` on 57 recorded searches and 108 existing single-target
+controls. Use each search's original cutoffs and options. The recorded
+searches have no explicit window. Count a listed fact once per task if
+any of its annotated sources appears in the first five on any opening for
+that task. This counts 57 distinct task–fact pairs on tasks with reads,
+plus four unreachable pairs on tasks without reads, for 61 total.
+The counts differ from the per-opening reranking experiment above.
+
+Independently embed all 13,537 accepted messages in their original
+persona stores using the [pinned E5 model](../../evals/models/multilingual-e5-small.json).
+Use the query and passage prefixes, up to 512 tokens, attention-masked mean
+pooling, L2 normalization and descending dot product with stable ties.
+Filter out observations later than the query's valid time. The frozen
+stores contain only the accepted raw observations. This local calculation
+does not implement general permissions, transaction-time changes or
+withdrawals. It cannot serve requests.
+
+| Method | Historical / 61 | Gained / lost | Controls / 108 | Gained / lost |
+| --- | ---: | ---: | ---: | ---: |
+| First overview | 36 | — | 64 | — |
+| Supplement full matches with `include_partial` | 36 | 0 / 0 | 71 | 7 / 0 |
+| Append a shorter lexical query | 39 | 3 / 0 | 66 | 2 / 0 |
+| Both lexical follow-ups | 39 | 3 / 0 | 73 | 9 / 0 |
+| Replace with E5 | 33 | 3 / 6 | 53 | 17 / 28 |
+| E5 with numeric constraints | 32 | 3 / 7 | 53 | 17 / 28 |
+| E5 with leading term and numeric constraints | 34 | 4 / 6 | 55 | 19 / 28 |
+| Append that filtered E5 result | 40 | 4 / 0 | 74 | 10 / 0 |
+
+* Follow-ups only fill unoccupied places. A second lexical search keeps
+  the first term and all digit-bearing terms, reusing the snapshot.
+  It requires an alphanumeric subject, optionally hyphenated, and a
+  shorter query. Skip the partial retry on empty or already expanded
+  searches. For both follow-ups, add the shorter query after the retry.
+* The numeric check requires every digit-bearing word as a case-insensitive
+  whole literal after trimming surrounding prose punctuation. The leading
+  term check also requires the first whitespace-delimited term. Skip
+  shortening and leading-term expansion on detected quotations or
+  negation. Appending preserves first occurrences and original order.
+* On the 57 historical searches, 100 of 285 unfiltered E5 positions
+  lacked a required numeric literal and 83 lacked the literal leading term.
+  These sets may overlap. The leading term is a diagnostic proxy and
+  absence alone cannot disprove relevance.
+
+Keep the production ranking and constraints. Appending candidates cannot
+displace an existing top-five result by construction. It can introduce
+unrelated material, conceal a missing condition and consume another read.
+Even the guarded E5 extension added only one more historical fact and one
+more control than the two lexical follow-ups. Shortening a query may
+remove required words. These experiments establish neither precision nor
+action success. The submitted queries, labels and scores stay out of the
+production selector.
+
+The [ordinal data](dolphinbench-expansion-2026-12-15.jsonl) omit raw
+messages, queries, source IDs and embeddings. Each row gives the task or
+control, within-persona index, capped first-page size `n`, counts of
+numeric and leading-term misses and first ranks per reference. Null
+means absent from the first five. Recount from the repository root.
+
+```python
+import json
+with open("docs/evals/dolphinbench-expansion-2026-12-15.jsonl") as stream:
+    rows = list(map(json.loads, stream))
+for controls in (False, True):
+    panel = [r for r in rows if r["control"] == controls]
+    def hits(method):
+        return {(r["case"], j) for r in panel
+                for j, rank in enumerate(r[method]) if rank is not None}
+    base = hits("first")
+    print("controls", controls, len(panel), sum(r["unsafe"] for r in panel),
+          sum(r["loses_topic"] for r in panel))
+    for method in ("first", "expanded", "lexical", "two_stage",
+                   "dense", "numeric", "anchor", "append"):
+        found = hits(method)
+        print(method, len(found), len(found - base), len(base - found))
+```
+
+### Frozen server check
+
+Replay the same 165 overview openings with `02d311b1`. All 165 retain
+their first five IDs in order. Relative to `7997e0f3`, one historical
+opening and one control each fit one fewer source beyond position 60 on
+the first page. The response budget includes the new guidance. Across
+the historical openings the number of sources on the first pages fell
+from 368 to 367 and across the controls from 953 to 952. The number of
+distinct targets on those pages stayed at 41 and 77 respectively, with
+no gains or losses. These are counts of source IDs. A preview can omit
+the evidence needed to answer a question.
