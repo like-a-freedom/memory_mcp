@@ -195,7 +195,7 @@ pub(super) fn statement(
             LET $all = array::flatten(array::concat($pool.hits, $pool.literals));
             LET $idf = array::map($features, |$term| math::ln((array::len($pool) + 1.0) /
                 (count(array::matches($all, $term)) + 0.5)));
-            RETURN ({rows});
+            {rows}
         }}"
     ))
 }

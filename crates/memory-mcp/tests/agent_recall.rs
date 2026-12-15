@@ -132,6 +132,51 @@ async fn source_recording_is_the_committed_time_on_both_paths() {
 }
 
 #[tokio::test]
+async fn a_batch_cannot_borrow_the_recording_time_of_another_episode() {
+    use memory_mcp::memory::api::PolicyTagVisibility;
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = tied_clock().await;
+    let first = store_observation(&memory.service, "Packing list")
+        .await
+        .expect("first");
+    let second = store_observation(&memory.service, "Delivery slip")
+        .await
+        .expect("second");
+    memory
+        .db_client
+        .query(
+            "UPDATE episode SET known_revision = (SELECT VALUE known_revision FROM episode
+                WHERE content = 'Packing list')[0] WHERE content = 'Delivery slip'",
+            None,
+            "org",
+        )
+        .await
+        .expect("simulate mismatched ledger entry");
+    let store = EpisodeStoreClient::new(memory.db_client, "org");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("pin");
+
+    let read = view
+        .read_sources(
+            &PolicyTagVisibility::new(vec![]),
+            &[second.source_id, first.source_id],
+        )
+        .await
+        .expect("addressed read");
+
+    let [Some(mismatch), Some(original)] = read.selection.as_slice() else {
+        panic!("expected both observations")
+    };
+    assert_eq!(mismatch.recorded_at, None);
+    assert_eq!(
+        serde_json::json!(original.recorded_at),
+        "2099-01-01T00:00:00Z"
+    );
+}
+
+#[tokio::test]
 async fn missing_creation_revision_does_not_invent_a_recording_time() {
     use memory_mcp::memory::api::{PolicyTagVisibility, recall_observation};
     use memory_mcp::storage::EpisodeStoreClient;

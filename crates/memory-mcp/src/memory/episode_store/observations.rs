@@ -432,16 +432,19 @@ impl EpisodeStoreClient {
         }
         let mut vars = json!({"keys":mappings.keys().collect::<Vec<_>>()});
         let filter = temporal_filter(snapshot, &mut vars);
-        let rows = self
-            .db
-            .query_rows(
-                &format!(
-                    "SELECT *, record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at
-                    FROM array::map($keys, |$key| type::record('episode',$key)) WHERE {filter}"
-                ),
-                Some(vars),
-            )
-            .await?;
+        let selection = format!(
+            "FROM array::map($keys, |$key| type::record('episode',$key)) WHERE {filter}"
+        );
+        let projection = "SELECT *, record::id(id) AS record_key";
+        let statement = if mappings.len() == 1 {
+            // A single ledger seek avoids constructing a page lookup for
+            // a direct read or a claim's individual quotation.
+            format!("{projection}, ({CREATION} LIMIT 1)[0] AS recorded_at {selection}")
+        } else {
+            let rows = with_creation_times(&format!("{projection} {selection}"));
+            format!("RETURN {{ {rows} }}")
+        };
+        let rows = self.db.query_rows(&statement, Some(vars)).await?;
         let mut sources = HashMap::with_capacity(rows.len());
         for mut source in rows {
             let (id, info, quote) = source
@@ -541,7 +544,7 @@ impl EpisodeStoreClient {
                 &format!("lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit"),
             );
             let rows = hydrate("$pool");
-            format!("RETURN {{ {pool} RETURN ({rows}); }}")
+            format!("RETURN {{ {pool} {rows} }}")
         };
         let policy = snapshot.map_or(&ObservationMatch::OnMiss, |view| &view.observation_match);
         if let ObservationMatch::Hints(extra) = policy {
@@ -652,11 +655,28 @@ fn authorized_pool(fields: &str, from: &str, order: &str) -> String {
 }
 
 fn hydrate(ranked: &str) -> String {
-    format!(
+    with_creation_times(&format!(
         "SELECT VALUE (SELECT *, $parent.source_info AS source_info, $parent.score AS match_score,
             $parent.lead_only AS lead_only,
-            record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
+            record::id(id) AS record_key FROM ONLY $parent.id)
          FROM ({ranked})"
+    ))
+}
+
+// Resolve creation times for just the selected page. A stored revision
+// alone is insufficient proof that the ledger entry belongs to this row.
+fn with_creation_times(episodes: &str) -> String {
+    format!(
+        "LET $selected = {episodes};
+         IF array::len($selected) = 0 {{ RETURN []; }};
+         LET $created = object::from_entries(SELECT VALUE [<string>revision,
+            {{episode:affected_record_ids[0],at:recorded_at}}]
+            FROM knowledge_revision WHERE revision IN $selected.known_revision
+            AND operation_kind = 'episode_created');
+         RETURN (SELECT *, IF known_revision IS NOT NONE AND
+            $created[<string>known_revision].episode = episode_id {{
+                $created[<string>known_revision].at
+            }} AS recorded_at FROM $selected);"
     )
 }
 
