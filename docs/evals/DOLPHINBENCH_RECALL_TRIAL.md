@@ -59,3 +59,16 @@ the same isolated CLI 0.179.0-alpha.3 as in the previous trial, SHA-256
 Keep the first-page `items` measure comparable with the previous trial.
 Report additional previews in `other_matches` separately. They do not
 count as reading a complete source or advancing a cursor.
+
+## Additional descriptive comparison
+
+This secondary question was added after the local attempts began and
+before inspecting grades for the new sample. How difficult was this
+particular draw for the published configurations? Use every Hermes
+GPT-5.6 Luna entry in the [official release records](https://github.com/mem0ai/dolphinbench/blob/81cb6f8405b40a9e76089cef650806a80af06ea2/results/README.md).
+Read only the tables of outcomes, verify all 200 unique IDs per history
+and reproduce each published total over 600 tasks before intersecting
+with the 30 scheduled IDs. Use all 30, including incomplete local attempts.
+Do not pass the tables, outcomes or reference data to the agent, server
+or judge. The local protocol differs in agent, model, judge, ingestion
+and limits. Only the two local arms form a controlled comparison.
