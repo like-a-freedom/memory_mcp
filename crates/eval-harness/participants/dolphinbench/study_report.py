@@ -5,7 +5,7 @@ import csv
 import sys
 from collections import defaultdict
 from contextlib import ExitStack
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -86,9 +86,13 @@ def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=
     from harness.submission import check_messages
 
     histories = {}
+    bounds = {}
     for name, identity in plan["histories"].items():
         source = stores / name
         sessions = releases[name]["sessions"]
+        if candidate_stages:
+            days = [datetime.fromisoformat(x["narrative_date"]).astimezone(UTC).date() for x in sessions]
+            bounds[name] = (min(days), max(days) + timedelta(days=1))
         mapping = read(source / "mapping.json")
         info = inspect_history(source, sessions)
         if (
@@ -146,6 +150,7 @@ def rows(out, stores, plan, report, releases, *, servers=None, candidate_detail=
                     replay_queries(
                         original, candidate, calls, mapping, origins,
                         candidate_detail=candidate_detail, candidate_stages=candidate_stages,
+                        observation_days=bounds.get(name),
                     )
                 )
         yield result

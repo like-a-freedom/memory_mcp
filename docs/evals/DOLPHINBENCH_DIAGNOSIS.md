@@ -164,3 +164,73 @@ result does not justify silently discarding constraints.
 The [passage and fusion follow-up](DOLPHINBENCH_RETRIEVAL.md#query-passages-and-local-rank-fusion--15-december-2026)
 measures the subsequent query-aware overview separately. The historical
 numbers above continue to describe the prefix implementation.
+
+## Selection overflow and missing evidence · 15 December 2026
+
+[Per-task counts](dolphinbench-selection-2026-12-15.csv) cover 57 recorded
+query openings across 29 graded history tasks. A reference is one required
+fact within one task. Seeing any listed source ID counts once, even if its
+relevant passage is outside the returned text. There are 61 references.
+Every reference has at least one accepted source. No actors or judges ran.
+
+| Cumulative retrieval stage on `7997e0f3` | References | Tasks with every reference | Of 16 previously failed tasks |
+| --- | ---: | ---: | ---: |
+| Recorded settings, first page | 36 | 12 | 3 |
+| Follow cursors | 41 | 16 | 6 |
+| Include partial matches and follow cursors | 48 | 19 | 7 |
+| Partition overflowing selections by observation day | 50 | 20 | 8 |
+
+At overview detail, first pages alone reached 41 references. Later stages
+agreed per task across both detail settings. The earlier 37 on first pages
+used a different server. Replaying the differing full-detail read showed
+the listed source at position 36 of 64 on all three builds. The earlier
+build fit 36 entries on the page. Both the passage build and the selection
+warning build fit 35. A cursor reached the same source.
+
+Six openings exceeded the selection limit. The additional 24 page calls
+recovered two references in one task. One selection of 64 grew to 96
+distinct matches across two adjacent windows. Four other tasks with
+overflow gained no new reference. Avoid unconditional partitioning.
+
+To reproduce, use the same private stores and original replay binaries as
+above. Run `study_report.py` with `--candidate-binary` pointing to the
+`7997e0f3` server and `--candidate-stages`. Repeat with
+`--candidate-detail overview` for the first-page control. For unwindowed
+expanded reads reporting `selection_limit`, bisect the complete dated
+history at UTC midnight, fixing the snapshot, query and partial setting.
+Drain leaf cursors. Reject overlapping IDs, lost IDs, unapplied bounds,
+overflow in one day or traversal beyond 256 additional pages per opening.
+This control assumes every session has an observation date. It does not
+establish completeness on undated stores. Keep any existing applied window
+on follow-ups and omit response metadata.
+
+### Eleven missing references after windows
+
+* Four belong to three failed tasks with zero reads. Search changes cannot
+  affect a request that never reaches the server.
+* Three more appeared in a separate probe retaining the leading term and
+  words containing digits. Keeping just the leading term found one more.
+  The revised probe includes hyphenated terms with alphanumeric components,
+  which the earlier probe skipped. The cumulative diagnostic union is
+  54 of 61. These probes may remove constraints and supply no actor evidence.
+* Three remained outside those probes. A reconstruction using the store's
+  text analyzer found two without a matching leading subject in the listed
+  sources. The third shared a subject but only three of seven descriptors
+  on one opening. These are lexical observations, not internal rejection
+  traces. The probes themselves may also hit selection limits.
+
+Keep the matching threshold and numeric constraints. For the eight failed
+tasks with all references reachable after windows, compare the actual
+passages seen by the actor with the needed evidence and subsequent actions.
+The replay does not show that the actor read, understood or used them.
+
+### What the original actor actually received
+
+Of those eight failed tasks, five lacked a listed source for at least one
+fact in the original tool responses. One had every source represented but
+only a fragment for one required fact. Two had complete source text for
+every fact. One of those two lacked a required action and one failed a
+semantic check. Across the eight, 11 of 21 references had a visible
+source and 10 had a complete one. The reporter verifies fragment offsets
+against stored text and merges contiguous spans before counting completion.
+These counts describe the original responses, before retrieval changes.

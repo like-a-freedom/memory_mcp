@@ -72,38 +72,80 @@ def _page(server, args, clocks):
     return body
 
 
-def _all_ids(server, first, clocks):
+def _all_ids(server, first, clocks, *, budget=512):
     ids = {}
     seen = set()
     page = first
-    for _ in range(512):
+    while True:
         ids.update(dict.fromkeys(item["id"] for item in page["items"]))
         cursor = page.get("cursor")
         if not cursor:
             return list(ids), len(seen) + 1
         if cursor in seen:
             raise ValueError("Repeated replay cursor")
+        if len(seen) + 1 >= budget:
+            raise ValueError("Replay traversal budget exhausted")
         seen.add(cursor)
         page = _page(server, {"cursor": cursor}, clocks)
-    raise ValueError("Incomplete replay traversal")
 
 
-def selection_stages(server, request, first, clocks):
+def split_observations(server, pinned, query, clocks, days):
+    """Partition dated history without changing query terms, order or cutoffs."""
+    pending = [days]
+    found = set()
+    pages = 0
+    while pending:
+        lo, hi = pending.pop()
+        if (hi - lo).days < 2:
+            raise ValueError("Selection exceeds a single observation day")
+        mid = lo + (hi - lo) // 2
+        for start, end in ((lo, mid), (mid, hi)):
+            if pages >= 256:
+                raise ValueError("Observation partition budget exhausted")
+            window = {"axis": "observation", "from": start.isoformat(), "before": end.isoformat()}
+            args = dict(pinned, query=query, include_partial=True, window=window)
+            page = _page(server, args, clocks)
+            actual = page.get("window") or {}
+            if (actual.get("axis") != "observation"
+                    or actual.get("from") != f"{start}T00:00:00Z"
+                    or actual.get("before") != f"{end}T00:00:00Z"):
+                raise ValueError("Unexpected applied window")
+            if "selection_limit" in page.get("limitations", []):
+                pages += 1
+                pending.append((start, end))
+                continue
+            ids, count = _all_ids(server, page, clocks, budget=256 - pages)
+            pages += count
+            if not found.isdisjoint(ids):
+                raise ValueError("Observation partitions overlap")
+            found.update(ids)
+    return found, pages
+
+
+def selection_stages(server, request, first, clocks, observation_days):
     """Diagnostic counterfactuals only. Never return broadened evidence to an actor."""
     selected, _ = _all_ids(server, first, clocks)
     pinned = {"snapshot": first["snapshot"], "detail": "overview"}
     if "window" in request:
-        pinned["window"] = first.get("window") or request["window"]
+        effective = first.get("window") or request["window"]
+        pinned["window"] = {k: effective[k] for k in ("axis", "from", "before") if k in effective}
     query = request["query"]
     expanded = selected
+    page = first
     if selected and not request.get("include_partial"):
         page = _page(server, dict(pinned, query=query, include_partial=True), clocks)
         expanded, _ = _all_ids(server, page, clocks)
         if expanded[:len(selected)] != selected:
             raise ValueError("Candidate expansion changed strict prefix")
+    windowed, pages = set(), 0
+    if observation_days and "window" not in request and "selection_limit" in page.get("limitations", []):
+        windowed, pages = split_observations(server, pinned, query, clocks, observation_days)
+        if not windowed.issuperset(expanded):
+            raise ValueError("Dated history lost selected IDs")
     topic, *words = query.split()
     constrained, broad = [], []
-    if topic != query.strip() and topic.isalnum() and "ambiguous_axis" not in first.get("limitations", []):
+    simple_topic = all(part.isalnum() for part in topic.split("-"))
+    if topic != query.strip() and simple_topic and "ambiguous_axis" not in first.get("limitations", []):
         literals = [word for word in words if any(c.isdigit() for c in word)]
         if literals and len(literals) < len(words):
             probe = " ".join([topic, *literals])
@@ -111,12 +153,12 @@ def selection_stages(server, request, first, clocks):
             constrained, _ = _all_ids(server, page, clocks)
         page = _page(server, dict(pinned, query=topic), clocks)
         broad, _ = _all_ids(server, page, clocks)
-    return selected, expanded, constrained, broad
+    return selected, expanded, constrained, broad, windowed, pages
 
 
 def replay_queries(
     original, candidate, calls, mapping, origins, *,
-    candidate_detail=None, candidate_stages=False,
+    candidate_detail=None, candidate_stages=False, observation_days=None,
 ):
     """Measure fixed query openings, independent of subsequent model behavior.
 
@@ -132,6 +174,8 @@ def replay_queries(
         }
 
     selected, supplemented, literals, topic = set(), set(), set(), set()
+    windowed = set()
+    window_pages = 0
     first, exhausted, expanded, alternate = set(), set(), set(), set()
     stats = dict.fromkeys(("replayed_queries", "original_pages", "expansion_pages"), 0)
     if candidate is not None:
@@ -191,11 +235,15 @@ def replay_queries(
             stats["query_fact_losses"] += len(facts(ids) - facts(found))
             alternate.update(facts(found))
             if candidate_stages:
-                stages = selection_stages(candidate, request, other, clocks)
-                selected.update(facts(stages[0]))
-                supplemented.update(facts(stages[1]))
-                literals.update(facts(stages[2]))
-                topic.update(facts(stages[3]))
+                strict_ids, expanded_ids, codes, broad, dated, count = selection_stages(
+                    candidate, request, other, clocks, observation_days
+                )
+                selected.update(facts(strict_ids))
+                supplemented.update(facts(expanded_ids))
+                literals.update(facts(codes))
+                topic.update(facts(broad))
+                windowed.update(facts(dated))
+                window_pages += count
 
     if candidate is not None:
         if candidate_detail:
@@ -206,8 +254,11 @@ def replay_queries(
             stats.update(
                 candidate_facts_after_pages=len(selected),
                 candidate_facts_after_expansion=len(supplemented),
+                candidate_facts_after_windows=len(supplemented | windowed),
+                candidate_window_pages=window_pages,
                 candidate_facts_topic_literals=len(literals - supplemented),
                 candidate_facts_topic_only=len(topic - supplemented - literals),
+                candidate_facts_after_probes=len(supplemented | windowed | literals | topic),
                 candidate_facts_unstored=sum(target.isdisjoint(accepted) for target in origins),
             )
     return {

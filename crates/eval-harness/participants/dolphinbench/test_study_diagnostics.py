@@ -88,6 +88,48 @@ class ReplayQueries(unittest.TestCase):
             original, candidate, calls, {"A": "1", "B": "2", "C": "3"}, [{"2"}, {"3"}]
         )
 
+    def test_window_probe_follows_cursors_and_reuses_the_candidate_snapshot(self):
+        from datetime import date
+
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.side_effect = [
+            page("A", limitations=["selection_limit"]),
+            page("B", cursor="more", window={"axis": "observation",
+                 "from": "2025-01-01T00:00:00Z", "before": "2025-01-02T00:00:00Z"}),
+            page("C"), page("A", window={"axis": "observation",
+                 "from": "2025-01-02T00:00:00Z", "before": "2025-01-03T00:00:00Z"}),
+        ]
+        counts = replay_queries(
+            original, candidate, [lookup(query="mill", include_partial=True)],
+            {"A": "1", "B": "2", "C": "3"}, [{"2"}, {"3"}],
+            candidate_stages=True, observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
+        )
+        self.assertEqual(counts["candidate_facts_after_expansion"], 0)
+        self.assertEqual(counts["candidate_facts_after_windows"], 2)
+        self.assertEqual(candidate.call.call_args_list[1], call("recall", {
+            "query": "mill", "include_partial": True, "detail": "overview",
+            "snapshot": "local", "window": {
+                "axis": "observation", "from": "2025-01-01", "before": "2025-01-02",
+            },
+        }))
+
+    def test_partition_cannot_silently_change_the_applied_window(self):
+        from datetime import date
+
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.side_effect = [
+            page("A", limitations=["selection_limit"]),
+            page("A", window={"axis": "event"}), page("B"),
+        ]
+        with self.assertRaisesRegex(ValueError, "applied window"):
+            replay_queries(
+                original, candidate, [lookup(query="mill", include_partial=True)],
+                {"A": "1", "B": "2"}, [{"1"}, {"2"}], candidate_stages=True,
+                observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
+            )
+
     def test_candidate_stages_keep_filters_and_only_join_labels_after_search(self):
         original, candidate = Mock(), Mock()
         original.call.return_value = page()
@@ -116,6 +158,33 @@ class ReplayQueries(unittest.TestCase):
         self.assertEqual(counts["candidate_facts_after_expansion"], 2)
         self.assertEqual(counts["candidate_facts_topic_only"], 1)
         self.assertEqual(counts["candidate_facts_unstored"], 1)
+
+    def test_compound_subject_is_kept_whole_in_the_diagnostic_probe(self):
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.side_effect = [page(), page("B"), page("A")]
+        counts = replay_queries(
+            original, candidate, [lookup(query="Mill-North inspection AB-17")],
+            {"A": "1", "B": "2"}, [{"1"}, {"2"}], candidate_stages=True,
+        )
+        self.assertEqual(counts["candidate_facts_topic_literals"], 1)
+        self.assertEqual(counts["candidate_facts_topic_only"], 1)
+        self.assertEqual(candidate.call.call_args_list[-1], call("recall", {
+            "query": "Mill-North", "snapshot": "local", "detail": "overview",
+        }))
+
+    def test_refinement_pins_the_effective_axis_without_response_metadata(self):
+        original, candidate = Mock(), Mock()
+        applied = {"axis": "observation", "from": "2025-01-01T00:00:00Z", "inferred": True}
+        args = {"query": "mill inspection", "window": {"from": "2025-01-01"}}
+        recorded = lookup("A", **args)
+        recorded["result"]["window"] = applied
+        original.call.return_value = page("A", window=applied)
+        candidate.call.return_value = page("A", window=applied)
+        replay_queries(original, candidate, [recorded], {"A": "1"}, [{"1"}],
+                       candidate_stages=True)
+        self.assertEqual(candidate.call.call_args_list[-1].args[1]["window"],
+                         {"axis": "observation", "from": "2025-01-01T00:00:00Z"})
 
     def test_literal_probe_keeps_signed_values_and_codes_intact(self):
         original, candidate = Mock(), Mock()
@@ -246,3 +315,23 @@ class ReplayQueries(unittest.TestCase):
         original.call.side_effect = [page("A"), page("B")]
         with self.assertRaisesRegex(ValueError, "prefix"):
             self.replay(original, [lookup("A")])
+
+    def test_partition_budget_also_bounds_cursor_reads(self):
+        from datetime import date
+
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        window = {"axis": "observation", "from": "2025-01-01T00:00:00Z",
+                  "before": "2025-01-02T00:00:00Z"}
+        candidate.call.side_effect = [
+            page("A", limitations=["selection_limit"]),
+            *(page("A", window=window, cursor=str(i)) for i in range(256)),
+            page("B", window=window),
+        ]
+        with self.assertRaisesRegex(ValueError, "budget"):
+            replay_queries(
+                original, candidate, [lookup(query="mill", include_partial=True)],
+                {"A": "1"}, [{"1"}], candidate_stages=True,
+                observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
+            )
+        self.assertEqual(candidate.call.call_count, 257)
