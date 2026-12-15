@@ -40,6 +40,25 @@ pub(in crate::memory) fn trim_observation_term(text: &str) -> &str {
         ])
 }
 
+pub(in crate::memory) fn has_ascii_digit(word: &str) -> bool {
+    word.bytes().any(|b| b.is_ascii_digit())
+}
+
+/// Match complete spellings in prose or in a field such as label:(X-7),next.
+/// Only the spelling is captured. Its punctuation, signs and units stay intact.
+pub(in crate::memory) fn observation_literal_pattern<'a>(
+    spellings: impl IntoIterator<Item = &'a str>,
+) -> String {
+    let choices = spellings
+        .into_iter()
+        .map(regex::escape)
+        .collect::<Vec<_>>()
+        .join("|");
+    const LEFT: &str = r#"(?i)(?:^|[\s\p{Ps}\p{Pi}"'\x60])"#;
+    const RIGHT: &str = r#"[.,:;!?]*(?:$|[\s\p{Pe}\p{Pf}"'\x60])"#;
+    format!("{LEFT}({choices}){RIGHT}")
+}
+
 /// Push trusted tags into storage before LIMIT, then independently check
 /// each returned episode against the same source policy.
 pub(in crate::memory) async fn select_visible_observations(

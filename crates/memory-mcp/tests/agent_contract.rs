@@ -2274,3 +2274,29 @@ async fn overview_finds_the_same_word_compound_that_qualified_the_source() {
             .contains("high voltage inspection")
     );
 }
+
+#[tokio::test]
+async fn overview_locates_a_code_in_attached_brackets_at_its_scalar_offset() {
+    let mut client = Client::new().await;
+    let source = format!(
+        "Boiler inspector approved U-170. {} Correction model:(U-17),hold for review.",
+        "проверка ".repeat(120)
+    );
+    client
+        .call("remember", json!({"items":[{"content":source}]}))
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"boiler inspector U-17","detail":"overview"}),
+        )
+        .await;
+
+    let item = &response["structuredContent"]["items"][0];
+    let piece = item["content"].as_str().expect("excerpt");
+    assert!(piece.contains("model:(U-17),hold"), "{response}");
+    let start = item["preview_offset"].as_u64().expect("scalar offset") as usize;
+    let tail: String = source.chars().skip(start).collect();
+    assert!(tail.starts_with(piece));
+}

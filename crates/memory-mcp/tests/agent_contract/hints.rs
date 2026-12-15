@@ -997,3 +997,85 @@ async fn recall_hints_are_discoverable_after_an_overconstrained_search() {
         "{guidance}"
     );
 }
+
+#[tokio::test]
+async fn recall_hints_recognize_a_whole_code_inside_attached_brackets() {
+    let mut client = Client::new().await;
+    let source = "Pump type:(MX-81),position:right.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Pump type:(MX-811),position:left."},
+                {"content":"Pump type:(MX-81/A),position:left."},
+                {"content":"Pump type:(-MX-81),position:left."},
+                {"content":"Pump type:MX-81,position:left."},
+                {"content":"Pump suffix)MX-81 disconnected."},
+                {"content":"Pump MX-81(extension) disconnected."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"pump MX-81 transport"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_respect_an_internal_quote_in_a_delimited_identifier() {
+    let mut client = Client::new().await;
+    let source = "Двигатель артикул=«КБ'7»,проверен.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Двигатель артикул=«КБ'70»,исправен."},
+                {"content":"Двигатель артикул=«КБ 7»,исправен."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"двигатель кб'7 гарантия"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+}
+
+#[tokio::test]
+async fn recall_hints_rank_a_quoted_measurement_without_losing_its_sign_or_unit() {
+    let mut client = Client::new().await;
+    let source = "Laboratory freezer log reading=\"-8°C\",valid.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Laboratory freezer log reading=\"8°C\",valid."},
+                {"content":"Laboratory freezer log reading=\"-8°C/h\",valid."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"laboratory freezer reading -8°c"}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"][0]["content"], source,
+        "{response}"
+    );
+}

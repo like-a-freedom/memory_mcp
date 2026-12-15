@@ -1,9 +1,11 @@
 //! Locate a compact cluster of search terms in the original text.
+use super::{has_ascii_digit, observation_literal_pattern};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 pub(in crate::memory) struct PreviewTerms {
     all: HashSet<String>,
     required: HashSet<String>,
+    literals: Option<regex::Regex>,
 }
 
 fn terms(token: &str) -> impl Iterator<Item = &str> {
@@ -18,24 +20,80 @@ fn terms(token: &str) -> impl Iterator<Item = &str> {
 
 impl PreviewTerms {
     pub(in crate::memory) fn new(query: &str) -> Self {
-        Self {
-            all: query
-                .split_whitespace()
-                .flat_map(terms)
-                .filter(|s| !s.is_empty())
-                .map(str::to_lowercase)
-                .collect(),
-            required: HashSet::new(),
-        }
+        Self::from_terms(query, None)
     }
 
     pub(in crate::memory) fn for_search(query: Option<&str>, hints: Option<&str>) -> Option<Self> {
-        let mut terms = Self::new(hints.or(query)?);
-        if let (Some(q), Some(_)) = (query, hints) {
-            terms.required = Self::new(q).all;
-            terms.all.extend(terms.required.iter().cloned());
+        Some(Self::from_terms(
+            hints.or(query)?,
+            query.filter(|_| hints.is_some()),
+        ))
+    }
+
+    fn from_terms(text: &str, required: Option<&str>) -> Self {
+        let collect = |s: &str| {
+            s.split_whitespace()
+                .flat_map(terms)
+                .filter(|s| !s.is_empty())
+                .map(str::to_lowercase)
+                .collect::<HashSet<_>>()
+        };
+        let mut all = collect(text);
+        let required = required.map(collect).unwrap_or_default();
+        all.extend(required.iter().cloned());
+        let mut spellings = all
+            .iter()
+            .map(String::as_str)
+            .filter(|s| has_ascii_digit(s))
+            .collect::<Vec<_>>();
+        spellings.sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
+        // The ordinary whole-token path still works if the regex compiler
+        // rejects an oversized alternation.
+        let literals = if spellings.is_empty() {
+            None
+        } else {
+            regex::Regex::new(&observation_literal_pattern(spellings)).ok()
+        };
+        Self {
+            all,
+            required,
+            literals,
         }
-        Some(terms)
+    }
+
+    /// Keep a running byte and scalar position so even dense structured
+    /// text can locate a spelling without rescanning the prefix per hit.
+    fn occurrences<'a>(
+        &'a self,
+        token: &'a str,
+        start: usize,
+        end: usize,
+    ) -> impl Iterator<Item = (usize, usize, &'a String)> {
+        let mut words = terms(token)
+            .filter_map(|part| self.all.get(&part.to_lowercase()))
+            .map(move |term| (start, end, term))
+            .peekable();
+        // Keep the original token span on direct hits. Only look inside
+        // a surrounding field when no whole query term matched.
+        let embedded = self
+            .literals
+            .as_ref()
+            .filter(|_| has_ascii_digit(token) && words.peek().is_none());
+        let mut byte = 0;
+        let mut scalar = start;
+        let literals = embedded
+            .into_iter()
+            .flat_map(move |re| re.captures_iter(token))
+            .filter_map(move |captures| {
+                let hit = captures.get(1)?;
+                let left = scalar + token[byte..hit.start()].chars().count();
+                byte = hit.end();
+                scalar = left + hit.as_str().chars().count();
+                self.all
+                    .get(&hit.as_str().to_lowercase())
+                    .map(|term| (left, scalar, term))
+            });
+        words.chain(literals)
     }
 
     /// The densest cluster of distinct query terms gets half the width.
@@ -65,23 +123,22 @@ impl PreviewTerms {
         let mut best = (0, 0, 0);
         let mut required = 0usize;
         let mut literals = 0usize;
-        let numeric = |term: &str| usize::from(term.bytes().any(|b| b.is_ascii_digit()));
         let mut center = 0;
         for token in source.split_inclusive(char::is_whitespace) {
             let start = position;
             position += token.chars().count();
-            for term in terms(token).filter_map(|part| self.all.get(&part.to_lowercase())) {
+            for (start, end, term) in self.occurrences(token, start, position) {
                 active.push_back((start, term));
                 *counts.entry(term).or_insert_with(|| {
-                    literals += numeric(term);
+                    literals += usize::from(has_ascii_digit(term));
                     required += usize::from(self.required.contains(term));
                     0usize
                 }) += 1;
                 while let Some(&(left, key)) = active.front() {
-                    if position - left <= span || active.len() == 1 {
+                    if end - left <= span || active.len() == 1 {
                         if (required, literals, counts.len()) > best {
                             best = (required, literals, counts.len());
-                            center = left + (position - left) / 2;
+                            center = left + (end - left) / 2;
                         }
                         break;
                     }
@@ -89,7 +146,7 @@ impl PreviewTerms {
                     if let Some(count) = counts.get_mut(key) {
                         *count -= 1;
                         if *count == 0 {
-                            literals -= numeric(key);
+                            literals -= usize::from(has_ascii_digit(key));
                             required -= usize::from(self.required.contains(key));
                             counts.remove(key);
                         }

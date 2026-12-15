@@ -46,7 +46,10 @@ pub(crate) mod graph;
 pub(crate) mod graph_reads;
 pub(crate) mod graph_surprising;
 mod lexical;
-pub(super) use lexical::{WORD_HYPHENS, select_visible_observations, trim_observation_term};
+pub(super) use lexical::{
+    WORD_HYPHENS, has_ascii_digit, observation_literal_pattern, select_visible_observations,
+    trim_observation_term,
+};
 mod logging;
 mod params;
 mod pipeline;

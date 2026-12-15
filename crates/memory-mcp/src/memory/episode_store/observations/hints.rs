@@ -1,9 +1,10 @@
 //! Search for leads on a topic. All results are explicitly partial.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{IdentityEvidence, Value, json, query};
 use crate::knowledge::entity_resolution::normalize_entity_name;
+use crate::memory::retrieval::{has_ascii_digit, observation_literal_pattern};
 use crate::shared::search::{search_surface_terms, unique_query_terms};
 
 pub(super) enum Search<'a> {
@@ -60,7 +61,7 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
     // record containing a different code, or even unrelated prose.
     let words = text
         .split_whitespace()
-        .filter(|word| !query::has_digit(word))
+        .filter(|word| !has_ascii_digit(word))
         .collect::<Vec<_>>()
         .join(" ");
     let terms = unique_query_terms(&search_surface_terms(&words))
@@ -85,6 +86,37 @@ fn period_match(vars: &mut Value, text: &str) -> &'static str {
     } else {
         "false"
     }
+}
+
+/// Every exact numeric spelling contains a complete run of ASCII digits.
+/// Only test patterns whose run occurs in the source. Pick the longest run
+/// to avoid checking a long list of unrelated identifiers for each row.
+fn literal_matches(vars: &mut Value, values: &BTreeSet<String>) -> &'static str {
+    if values.is_empty() {
+        return "[]";
+    }
+    let mut by_number = BTreeMap::<_, Vec<Value>>::new();
+    for spelling in values {
+        if let Some(number) = spelling
+            .split(|c: char| !c.is_ascii_digit())
+            .max_by_key(|s| s.len())
+        {
+            let pattern = observation_literal_pattern([spelling.as_str()]);
+            by_number
+                .entry(number)
+                .or_default()
+                .push(json!({ "spelling": spelling, "pattern": pattern }));
+        }
+    }
+    vars["hint_numbers"] = json!(by_number.keys().collect::<Vec<_>>());
+    vars["hint_literals"] = json!(by_number);
+    r#"{
+        LET $source = string::lowercase(content);
+        LET $numbers = array::intersect($hint_numbers, string::words(string::replace($source, /[^0-9]+/, ' ')));
+        LET $possible = array::flatten(array::map($numbers, |$n| $hint_literals[$n]));
+        RETURN array::filter($possible, |$entry| string::contains($source, $entry.spelling)
+            AND string::matches($source, $entry.pattern)).spelling;
+    }"#
 }
 
 /// One statement keeps identity, withdrawals and relevance on the same
@@ -129,16 +161,7 @@ pub(super) fn statement(
         vars["hint_codes"] = json!(codes);
         "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])"
     };
-    // Normalize each source once, independently of the number of values.
-    // Strip surrounding prose at whitespace boundaries, never an internal
-    // separator or a sign. Keep all required literals on the strict path.
-    let literals = if values.is_empty() {
-        "[]"
-    } else {
-        r#"array::intersect($hint_values, string::words(string::lowercase(
-            string::replace(string::replace(content, /(^|\s)[\p{Ps}\p{Pi}"'\x60]+/, ' '),
-                /[.,:;!?\p{Pe}\p{Pf}"'\x60]+(\s|$)/, ' '))))"#
-    };
+    let literals = literal_matches(vars, &values);
     vars["hint_values"] = json!(values);
     let from = eligible(&predicate);
     let matched = format!(
