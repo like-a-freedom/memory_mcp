@@ -39,8 +39,10 @@ for the Android replay and [complete identifiers](RECALL_LITERAL_BOUNDARIES.md)
 for the subsequent correctness and timing checks. The [follow-up
 and ranking study](RECALL_SEMANTIC_SELECTION.md) compares read costs
 and local models. See [passage visibility](RECALL_PASSAGE_VISIBILITY.md)
-for a check on what a reader sees in a long source. These replays
-keep the original grades fixed.
+for a check on what a reader sees in a long source. The [word order
+comparison](RECALL_QUERY_ORDER.md) separates gains and losses at a fixed
+rank from the evidence visible on the first page. These replays keep
+the original grades fixed.
 
 ## LongMemEval-V2
 

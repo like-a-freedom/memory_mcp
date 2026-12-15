@@ -153,6 +153,10 @@ ones. All 234 recorded opening responses matched after normalizing
 opaque handles, as did the 120 lists through the last page. The change
 addresses a correctness issue outside those searches.
 
+The [next comparison](RECALL_QUERY_ORDER.md) checks whether removing
+repeats and required terms before ranking could create word pairs
+that never appeared together in the request.
+
 ## Reproduction pins
 
 The `all` series compares the v3.2.0 search with the behavior
