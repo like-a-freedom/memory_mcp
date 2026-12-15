@@ -195,11 +195,16 @@ def invoke(binary, auth, prompt, names):
         return [load_json(line) for line in result.stdout.splitlines()]
 
 
+class ConflictingPreview(ValueError):
+    """CLI returned different preview and final actions without dispatch."""
+
+
 class Codex:
     system_prompt = SYSTEM
     interaction_timeout = 90 + LIMIT * 45
 
-    def __init__(self, binary, auth, folder):
+    def __init__(self, binary, auth, folder, *, show_budget=True):
+        self.show_budget = show_budget
         self.binary, self.auth, self.folder = binary, auth, folder
         self.turns = []
 
@@ -217,16 +222,21 @@ class Codex:
         names = [t["name"] for t in tools]
         index = len(self.turns) + 1
         visible = [{k: v for k, v in m.items() if k != "usage"} for m in messages]
+        instruction = "Return one JSON decision. You may finish at any time."
+        frame = {"tools": tools, "messages": visible}
+        if self.show_budget:
+            instruction += (
+                " tool_calls_remaining includes this turn. When zero, return final."
+            )
+            frame["tool_calls_remaining"] = LIMIT - index
+        frame["final_required"] = index == LIMIT
         prompt = (
             self.system_prompt
-            + "\nReturn one JSON decision. You may finish at any time. tool_calls_remaining includes this turn. When zero, return final.\n"
+            + "\n"
+            + instruction
+            + "\n"
             + json.dumps(
-                {
-                    "tools": tools,
-                    "messages": visible,
-                    "tool_calls_remaining": LIMIT - index,
-                    "final_required": index == LIMIT,
-                },
+                frame,
                 ensure_ascii=False,
                 allow_nan=False,
             )
@@ -235,7 +245,7 @@ class Codex:
             index > LIMIT
             or len(prompt) > MAX_BYTES
             or "final" in names
-            or any("usage" not in t for t in self.turns)
+            or any("response_sha256" not in t for t in self.turns)
         ):
             raise ValueError("Codex pilot limit or uncertain turn")
         allowed = [] if index == LIMIT else names
@@ -246,7 +256,22 @@ class Codex:
         save(self.folder / f"prompt-{index}.json", prompt.decode())
         events = invoke(self.binary, self.auth, prompt, allowed)
         save(self.folder / f"turn-{index}.json", events)
-        message = decode(events, allowed, index)
+        try:
+            message = decode(events, allowed, index)
+        except ValueError as exc:
+            if (
+                len(events) == 5
+                and events[2].get("type") == "item.completed"
+                and events[2].get("item", {}).get("type") == "agent_message"
+                and events[2]["item"].get("phase") == "commentary"
+            ):
+                # Validate the remaining event stream, including usage, without
+                # dispatching or accepting the disputed action.
+                decode(events[:2] + events[3:], allowed, index)
+                entry.update(usage=events[-1]["usage"], rejected="conflicting_preview")
+                save(path, self.turns)
+                raise ConflictingPreview("Conflicting preview") from exc
+            raise
         entry.update(usage=events[-1]["usage"], response_sha256=digest(message))
         save(path, self.turns)
         return message

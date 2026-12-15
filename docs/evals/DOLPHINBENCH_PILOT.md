@@ -92,3 +92,18 @@ CLI events across all three tasks, including the rejected turn, recorded 12 laun
 The Codex adapter now reports `tool_calls_remaining` on every decision. The count includes the current opportunity and excludes the reserved final response. A five-turn interaction therefore starts with four available tool calls. The agent may finish early. No application action is forced or reserved. Previously only the final turn announced that tools were unavailable, while the wrapper still requested a tool proposal. Treat the new prompt as a different condition. No prior outcome has been rescored.
 
 The MCP server also distinguishes a cursor within a source from one advancing to a new position. These changes expose independent constraints. To measure their effects, vary one at a time with the same held-out tasks, histories, action limits and grading. Exclude all previously attempted tasks from confirmatory samples, including interrupted attempts.
+
+### Matched diagnostic protocol, 2026-12-15
+
+[Comparison driver](../../crates/eval-harness/participants/dolphinbench/agent_compare.py). Use the same eligibility and hash order. Exclude every scheduled task in prior manifests including interrupted attempts. Rehearsal task 002 is ineligible under the deterministic grading rule. The next three tasks in order are Morgan 083, Morgan 038 and Alex 200. Tasks are new to this agent pilot. The underlying histories have been used for retrieval development. No source-disjoint or population-level claim is supported.
+
+Run each task once in each condition. Rotate the order left by one for each subsequent task. Control uses the previous MCP and no budget counter. Server uses the updated MCP without a counter. Budget uses the previous MCP and exposes remaining tool calls. All share the neutral decision wrapper, final-turn requirement, five-turn cap, original app state and frozen history per task. The server comparison includes the detail description and continuation metadata as a package. No skills are injected into model prompts. The same clock policy applies throughout. Live timestamps and sampled model choices can differ.
+
+Record all nine cells before dispatch. Compare task verdicts within each pair against control. Report incomplete cells separately and do not infer a winner from three tasks. Tool traces and usage are descriptive. A conflicting preview with verified CLI completion and usage ends the cell as incomplete without dispatch. Other unexpected errors stop the run. Never replace or retry a cell. Maximum 45 CLI launches, no live judge. The previous binary digest starts with e590bd2c and the updated build with 8a020fd4. The schedule records both full hashes.
+
+For an offline preview use the command below. Supply every prior panel run.json or cumulative schedule.json with repeated `--previous`. For paid execution append `--confirm-paid-codex`, a fresh `--output` and one `--store persona=path` for each selected persona.
+
+```sh
+"$PY" -I -B "$P/agent_compare.py" --previous "$D/agent-panel/run.json" \
+  --control "$D/large/final" --server "$D/pair-server"
+```

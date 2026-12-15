@@ -51,3 +51,81 @@ class Panel(unittest.TestCase):
             {"index": 1, "status": "rejected", "error": {"code": "invalid_content"}},
         ]
         validate_history([{"id": "001"}, {"id": "002"}], {"a": "001"}, [(0, rows)])
+
+
+class Comparison(unittest.TestCase):
+    def test_scheduled_tasks_stay_excluded_even_if_not_graded(self):
+        releases = {"a": {"tests": [task(i, "field_equals") for i in range(1, 8)]}}
+        original = select(releases)
+        fresh = select(releases, excluded=set(original))
+        self.assertTrue(set(fresh).isdisjoint(original))
+        self.assertEqual(len(fresh), len(original))
+
+    def test_each_condition_occupies_each_position_once(self):
+        from agent_compare import schedule
+
+        keys = [("a", "001"), ("b", "002"), ("a", "003")]
+        rows = schedule(keys)
+        self.assertEqual([r["task"] for r in rows], keys)
+        expected = {"control", "server", "budget"}
+        self.assertEqual([set(r["order"]) for r in rows], [expected] * 3)
+        self.assertEqual(
+            [set(col) for col in zip(*(r["order"] for r in rows), strict=True)],
+            [expected] * 3,
+        )
+
+    def test_control_hides_budget_without_changing_the_action_limit(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from agent_panel import PanelCodex
+        from test_codex import events
+
+        with (
+            TemporaryDirectory() as tmp,
+            patch("codex_backend.invoke", return_value=events()) as invoke,
+        ):
+            agent = PanelCodex(None, None, Path(tmp), show_budget=False)
+            agent.respond([], [{"name": "recall"}])
+            prompt, allowed = invoke.call_args.args[-2:]
+            self.assertNotIn(b"tool_calls_remaining", prompt)
+            self.assertFalse(
+                json.loads(prompt.decode().splitlines()[-1])["final_required"]
+            )
+            self.assertEqual(allowed, ["recall"])
+
+    def test_conflict_retains_usage_but_cannot_resume_or_dispatch(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from agent_panel import PanelCodex
+        from codex_backend import ConflictingPreview
+        from test_codex import events
+
+        sequence = events()
+        sequence.insert(
+            2,
+            {
+                "type": "item.completed",
+                "item": {
+                    "type": "agent_message",
+                    "phase": "commentary",
+                    "text": "different",
+                },
+            },
+        )
+        with (
+            TemporaryDirectory() as tmp,
+            patch("codex_backend.invoke", return_value=sequence) as invoke,
+        ):
+            agent = PanelCodex(None, None, Path(tmp))
+            with self.assertRaises(ConflictingPreview):
+                agent.respond([], [{"name": "recall"}])
+            self.assertEqual(agent.turns[0]["usage"], sequence[-1]["usage"])
+            self.assertNotIn("response_sha256", agent.turns[0])
+            with self.assertRaises(ValueError):
+                agent.respond([], [{"name": "recall"}])
+            invoke.assert_called_once()

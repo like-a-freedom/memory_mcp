@@ -32,7 +32,7 @@ class PanelCodex(Codex):
     )
 
 
-def select(releases):
+def select(releases, *, excluded=frozenset()):
     keys = []
     for name, p in releases.items():
         for spec in p["tests"]:
@@ -43,6 +43,7 @@ def select(releases):
             checks = grade["config"]["assertions"]
             if checks and all(c["type"] != "field_llm_judge" for c in checks):
                 keys.append((name, key))
+    keys = [k for k in keys if k not in excluded]
     if len(set(keys)) != len(keys) or len(keys) < SIZE:
         raise ValueError("Insufficient unique deterministic tasks")
 
@@ -79,13 +80,13 @@ def validate_history(sessions, mapping, batches):
         raise ValueError("Incomplete history")
 
 
-def run(root, binary, cli, auth, releases, stores):
+def run(root, binary, cli, auth, releases, stores, *, keys=None, show_budget=True):
     from harness.runner import Runner, digest, save
     from harness.submission import load_json
 
     from participant import converse
 
-    keys = select(releases)
+    keys = select(releases) if keys is None else keys
     tasks = {
         (name, str(t["id"]).zfill(3)): t
         for name, p in releases.items()
@@ -138,7 +139,12 @@ def run(root, binary, cli, auth, releases, stores):
                 binary, stores[key[0]] / "store/db", frozen[key[0]]["inventory"]
             ) as (server, _):
                 return asyncio.run(
-                    converse(request, server, folder, PanelCodex(cli, auth, folder))
+                    converse(
+                        request,
+                        server,
+                        folder,
+                        PanelCodex(cli, auth, folder, show_budget=show_budget),
+                    )
                 )
 
     root.mkdir(mode=0o700)
@@ -157,6 +163,7 @@ def run(root, binary, cli, auth, releases, stores):
         "limit": LIMIT,
         "max_bytes": MAX_BYTES,
         "prompt": PanelCodex.system_prompt,
+        "show_budget": show_budget,
         "code": {p.name: sha(p) for p in Path(__file__).parent.glob("*.py")},
     }
     runner = Runner(releases, root, Agent(), identity=identity, allow_paid=False)
