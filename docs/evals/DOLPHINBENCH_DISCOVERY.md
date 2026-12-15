@@ -112,3 +112,13 @@ pairs. Compare source exposure before checked actions, retrieval costs and
 use of the new option as secondary diagnostics. A preview is not a full
 read. Never attribute a task outcome to one retrieval choice from these
 observational diagnostics alone.
+
+## Frozen executables
+
+The candidate is `ecaf6bc0` with SHA-256
+`4f0296369705e319e18023611416246f34b86181018cae5ab8e74f7d416ee66a`.
+Both programs are default-profile locked debug builds. The participant
+tree is unchanged since `d00466c5`. Verify executable hashes, the previous
+schedule, store inventories and disjoint task sets before joining outcomes.
+Use new private directories for this study. Keep the archived binaries
+and traces unchanged.
