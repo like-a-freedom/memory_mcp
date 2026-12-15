@@ -833,6 +833,40 @@ async fn recall_hints_need_independent_support_beyond_the_required_term() {
 }
 
 #[tokio::test]
+async fn recall_hints_compare_adjacent_words_at_the_end_of_long_sources() {
+    let mut client = Client::new().await;
+    // Same words, length and frequencies. Only the older source has the
+    // requested phrase, after many thousands of unrelated tokens.
+    let prefix = "elm ".repeat(10_000);
+    let saved = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":format!("{prefix}Birch Harbor closes.")},
+                {"content":format!("{prefix}Harbor closes Birch.")}
+            ]}),
+        )
+        .await;
+    let receipts = &saved["structuredContent"]["results"];
+    assert_eq!(receipts[0]["status"], "stored");
+    assert_eq!(receipts[1]["status"], "stored");
+
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"Birch Harbor","detail":"overview"}),
+        )
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .unwrap_or_else(|| panic!("expected a page, got {response}"));
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["id"], receipts[0]["id"]);
+    assert_eq!(items[1]["id"], receipts[1]["id"]);
+}
+
+#[tokio::test]
 async fn recall_hints_prefer_an_intact_name_over_the_same_words_apart() {
     let mut client = Client::new().await;
     let original = "Willow Bend trail closes today.";

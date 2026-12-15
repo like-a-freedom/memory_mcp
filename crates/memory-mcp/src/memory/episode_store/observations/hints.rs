@@ -150,8 +150,16 @@ pub(super) fn statement(
                 FROM {from})
         ) WHERE {support})"
     );
-    let fields = "id, episode_id, known_revision, aligned, literals, size, hits, support,
-        array::intersect($pairs, array::windows(tokens, 2)) AS phrases, {
+    // Test query pairs against offset token matches. Enumerating all
+    // source windows can exceed the database's generation limit even
+    // when the note itself fits comfortably in a single request.
+    let fields = "id, episode_id, known_revision, aligned, literals, size, hits, support, {
+            LET $tokens = tokens;
+            LET $hits = hits;
+            RETURN array::filter($pairs, |$p| $hits CONTAINSALL $p AND array::any(
+                array::boolean_and(array::matches($tokens, $p[0]),
+                    array::slice(array::matches($tokens, $p[1]), 1))));
+        } AS phrases, {
             LET $tokens = tokens;
             RETURN array::map(hits, |$term| count(array::matches($tokens, $term)));
         } AS frequencies";
