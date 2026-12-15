@@ -58,3 +58,11 @@ whitespace-delimited token with an ASCII digit and a Unicode letter.
 Report how often the first pages actually change. Keep negative outcomes
 and do not tune against these questions. A duplicate question link measures
 source retrieval only. It cannot establish that an agent solved a task.
+
+## Frozen build
+
+The candidate is `b005fb4d`, default debug profile with locked
+dependencies, SHA-256
+`07611009f8413f8a7ac824d028b0e5beb4e6cfbfa4306c3fb7daa0f2fe2b7203`.
+The original corpus and relevance file checksums passed before freezing.
+Use the same debug profile for all measurements.
