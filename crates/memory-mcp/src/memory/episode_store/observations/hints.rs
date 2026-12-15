@@ -1,5 +1,7 @@
 //! Search for leads on a topic. All results are explicitly partial.
 
+use std::collections::BTreeSet;
+
 use super::{IdentityEvidence, Value, json, query};
 use crate::knowledge::entity_resolution::normalize_entity_name;
 use crate::shared::search::{search_surface_terms, unique_query_terms};
@@ -53,7 +55,15 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
     {
         return None;
     }
-    let terms = unique_query_terms(&search_surface_terms(text))
+    // Keep a digit-bearing spelling intact before lexical normalization.
+    // Otherwise the two word fragments in a single code can qualify a
+    // record containing a different code, or even unrelated prose.
+    let words = text
+        .split_whitespace()
+        .filter(|word| !query::has_digit(word))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let terms = unique_query_terms(&search_surface_terms(&words))
         .into_iter()
         .filter(|term| term.chars().all(char::is_alphabetic))
         .collect::<Vec<_>>();
@@ -64,17 +74,14 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
     Some((predicate, text, minimum))
 }
 
-// At most one extra vote for a shared context. A date or a bundle
-// of values cannot admit an observation by itself.
-fn context_match(vars: &mut Value, text: &str) -> &'static str {
+// A period applies to observation time. Independent written values
+// (e.g. a reference number) remain useful even within that period.
+fn period_match(vars: &mut Value, text: &str) -> &'static str {
     if let Some((from, before)) = crate::memory::retrieval::observation_period_hint(text) {
         vars["hint_from"] = json!(from);
         vars["hint_before"] = json!(before);
         "(t_ref IS NOT NONE AND t_ref IS NOT NULL AND t_ref >= type::datetime($hint_from)
             AND t_ref < type::datetime($hint_before))"
-    } else if text.bytes().any(|b| b.is_ascii_digit()) {
-        vars["hint_values"] = json!(query::numeric_token_patterns(text));
-        "array::all($hint_values, |$pattern| string::matches(content, $pattern))"
     } else {
         "false"
     }
@@ -96,17 +103,32 @@ pub(super) fn statement(
     } else {
         "[]"
     };
-    let aligned = context_match(vars, text);
+    let aligned = period_match(vars, text);
+    let values = query::numeric_tokens(text)
+        .map(str::to_lowercase)
+        .collect::<BTreeSet<_>>();
+    // Normalize each source once, independently of the number of values.
+    // Strip surrounding prose at whitespace boundaries, never an internal
+    // separator or a sign. Keep all required literals on the strict path.
+    let literals = if values.is_empty() {
+        "[]"
+    } else {
+        r#"array::intersect($hint_values, string::words(string::lowercase(
+            string::replace(string::replace(content, /(^|\s)[\p{Ps}\p{Pi}"'\x60]+/, ' '),
+                /[.,:;!?\p{Pe}\p{Pf}"'\x60]+(\s|$)/, ' '))))"#
+    };
+    vars["hint_values"] = json!(values);
     let from = eligible(&predicate);
     let matched = format!(
-        "(SELECT *, array::len(hits) + (IF aligned {{ 1 }} ELSE {{ 0 }}) AS support FROM (
-            SELECT id, episode_id, known_revision, aligned, tokens, array::len(tokens) AS size,
+        "(SELECT *, array::len(hits) + (IF aligned OR literals != [] {{ 1 }} ELSE {{ 0 }}) AS support FROM (
+            SELECT id, episode_id, known_revision, aligned, literals, tokens, array::len(tokens) AS size,
                 array::intersect($words, tokens) AS hits
-            FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, search::analyze('memory_fts', content) AS tokens
+            FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals,
+                search::analyze('memory_fts', content) AS tokens
                 FROM {from})
         ) WHERE array::len(hits) >= {minimum})"
     );
-    let fields = "id, episode_id, known_revision, aligned, size, hits, support,
+    let fields = "id, episode_id, known_revision, aligned, literals, size, hits, support,
         array::intersect($pairs, array::windows(tokens, 2)) AS phrases, {
             LET $tokens = tokens;
             RETURN array::map(hits, |$term| count(array::matches($tokens, $term)));
@@ -116,13 +138,17 @@ pub(super) fn statement(
     // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once,
     // at the mean weight of its terms. Compute frequencies only in the
     // authorized pool. Global FTS statistics include inaccessible sources.
+    // Whole values share one vote. A missing proposal does not cancel
+    // an exact identifier. Neither can admit a record by itself.
     let rows = super::hydrate(
         "SELECT *, false AS lead_only, {
             LET $tf = frequencies;
             LET $norm = 1.2 * (0.25 + 0.75 * size / $average);
             LET $phrase = math::sum(array::map(phrases, |$p|
                 ($idf[array::find_index($words, $p[0])] + $idf[array::find_index($words, $p[1])]) / 2.0));
-            RETURN $phrase + (IF aligned { $context_weight } ELSE { 0 }) + math::sum(array::map(hits, |$hit, $i|
+            LET $literal = math::sum(array::map(literals, |$value|
+                $idf[array::find_index($features, $value)])) / $value_count;
+            RETURN $phrase + $literal + (IF aligned { $context_weight } ELSE { 0 }) + math::sum(array::map(hits, |$hit, $i|
                 $idf[array::find_index($words, $hit)] * 2.2 * $tf[$i] / ($tf[$i] + $norm)));
          } AS score
          FROM $pool ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
@@ -142,8 +168,10 @@ pub(super) fn statement(
             IF array::len($pool) = 0 {{ RETURN []; }};
             LET $average = math::mean($pool.size);
             LET $context_weight = math::ln((array::len($pool) + 1.0) / (count($pool.aligned) + 0.5));
-            LET $all = array::flatten($pool.hits);
-            LET $idf = array::map($words, |$term| math::ln((array::len($pool) + 1.0) /
+            LET $value_count = math::max([1, array::len($hint_values)]);
+            LET $features = array::concat($words, array::distinct(array::flatten($pool.literals)));
+            LET $all = array::flatten(array::concat($pool.hits, $pool.literals));
+            LET $idf = array::map($features, |$term| math::ln((array::len($pool) + 1.0) /
                 (count(array::matches($all, $term)) + 0.5)));
             RETURN ({rows});
         }}"

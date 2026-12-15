@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 /// spelling before LIMIT, including signs, units and internal punctuation.
 fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
     let query = query.trim_end().trim_end_matches(['?', '!', '.']);
-    if !query.contains(WORD_HYPHENS) && !query.bytes().any(|b| b.is_ascii_digit()) {
+    if !query.contains(WORD_HYPHENS) && !has_digit(query) {
         return std::borrow::Cow::Borrowed(query);
     }
     let mut normalized = String::with_capacity(query.len());
@@ -19,7 +19,7 @@ fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
         if !normalized.is_empty() {
             normalized.push(' ');
         }
-        let numeric = word.bytes().any(|b| b.is_ascii_digit());
+        let numeric = has_digit(word);
         for (i, c) in word.char_indices() {
             let separates_words = WORD_HYPHENS.contains(&c)
                 && word[..i].ends_with(char::is_alphabetic)
@@ -34,6 +34,17 @@ fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
     std::borrow::Cow::Owned(normalized)
 }
 
+pub(super) fn has_digit(word: &str) -> bool {
+    word.bytes().any(|b| b.is_ascii_digit())
+}
+
+pub(super) fn numeric_tokens(query: &str) -> impl Iterator<Item = &str> {
+    query
+        .split_whitespace()
+        .filter(|word| has_digit(word))
+        .map(trim_observation_term)
+}
+
 // Keep the full numeric spelling, including signs, fractions and identifiers.
 // The class tokenizer can split "A7" into "A" and "7". Membership in the
 // index alone cannot distinguish the identifier from two unrelated words.
@@ -42,13 +53,8 @@ pub(super) fn numeric_token_patterns(query: &str) -> BTreeSet<String> {
     // may trail it, while internal separators belong to the value itself.
     const LEFT: &str = r#"(?i)(?:^|[\s\p{Ps}\p{Pi}"'\x60])"#;
     const RIGHT: &str = r#"[.,:;!?]*(?:$|[\s\p{Pe}\p{Pf}"'\x60])"#;
-    query
-        .split_whitespace()
-        .filter(|word| word.bytes().any(|b| b.is_ascii_digit()))
-        .map(|word| {
-            let token = trim_observation_term(word);
-            format!("{LEFT}{}{RIGHT}", regex::escape(token))
-        })
+    numeric_tokens(query)
+        .map(|token| format!("{LEFT}{}{RIGHT}", regex::escape(token)))
         .collect()
 }
 
@@ -263,7 +269,7 @@ pub(super) fn descriptive_query(
     // words. The SQL predicate still requires each original spelling.
     let mut descriptors = Vec::new();
     for token in suffix.trim_end_matches(['?', '!', '.']).split_whitespace() {
-        if token.bytes().any(|b| b.is_ascii_digit())
+        if has_digit(token)
             && token
                 .chars()
                 .all(|c| c.is_alphanumeric() || matches!(c, '-' | '+' | '.' | '/' | '_' | ':'))
@@ -279,7 +285,7 @@ pub(super) fn descriptive_query(
         }
     }
     let mut terms = unique_query_terms(&search_surface_terms(&text));
-    terms.retain(|term| !required.contains(term) && !term.bytes().any(|b| b.is_ascii_digit()));
+    terms.retain(|term| !required.contains(term) && !has_digit(term));
     if terms.len() < 3 {
         return None;
     }

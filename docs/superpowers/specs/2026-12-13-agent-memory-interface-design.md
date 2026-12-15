@@ -200,7 +200,9 @@ was absent from the source. Keep a separate `query` binding, including
 literal checks and declared aliases. Without `query`, resolve the leading
 subject in `hints` and preserve ambiguity. Require two distinct analyzed
 words, or one independent word in addition to the binding. Exclude both
-spellings of the required subject from that count. For insufficient clues,
+spellings of the required subject from that count. Exclude whole
+digit-bearing tokens before splitting words so fragments of a single
+identifier cannot supply independent evidence. For insufficient clues,
 recognized negations or double quotes use ordinary all-term matching.
 Word matching alone cannot establish the scope of a negation.
 
@@ -210,10 +212,18 @@ Take up to 512 candidates ordered by direct evidence first, then support,
 revision and stable source order. Rank within each evidence tier by BM25
 using only that visible pool. Give an adjacent pair of search terms extra
 weight once per source. A single explicit sub-year period can favor
-observations from that period. Otherwise an exact set of numeric spellings
-can contribute additional weight. Neither can admit an observation by
-itself. An observation date does not establish an event date. Use `window`
-for a hard time restriction.
+observations from that period. Each distinct numeric spelling can also
+contribute its share of a single additional vote, using whole tokens and
+visible document frequencies. One missing value does not cancel evidence
+for the others. Period and numeric support together can add at most one
+point when choosing the initial pool. Neither can admit an observation
+by itself. An observation date does not establish an event date. Use
+`window` for a hard time restriction.
+
+When only partial matches satisfy an ordinary search, guide the caller
+to verify missing conditions. For a separate discovery read keep hard
+constraints in `query`, optional terms in `hints`, and the same snapshot
+and window. Never relax a required term automatically.
 
 Keep the ordinary pinned selection and cap discovery pages at eight
 positions. Return partial coverage and `search_hints` on every page, even

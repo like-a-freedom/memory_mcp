@@ -253,6 +253,85 @@ async fn recall_hints_handle_a_lone_code_without_matching_its_parts() {
 }
 
 #[tokio::test]
+async fn recall_hints_literal_does_not_count_parts_of_one_identifier_as_two_words() {
+    let mut client = Client::new().await;
+    let source = "Pallet EAST-BAY-17 arrived.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Pallet EAST-BAY-170 arrived."},
+                {"content":"East bay has 17 pallets."}
+            ]}),
+        )
+        .await;
+
+    let response = client.call("recall", json!({"hints":"EAST-BAY-17"})).await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], source);
+}
+
+#[tokio::test]
+async fn recall_hints_literal_keeps_a_known_code_when_a_proposed_amount_is_new() {
+    let mut client = Client::new().await;
+    let source = "West workshop K-12 reimbursement €70.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"West workshop K-13 reimbursement €70."},
+                {"content":"West workshop K-120 reimbursement €70."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"west workshop K-12 reimbursement €95"}),
+        )
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items[0]["content"], source, "{response}");
+    assert_eq!(items[0]["partial_match"], true);
+    assert_eq!(items.len(), 3);
+}
+
+#[tokio::test]
+async fn recall_hints_literal_still_distinguishes_records_in_the_same_period() {
+    let mut client = Client::new().await;
+    let source = "Проверка насоса Т-7 завершена.";
+    let when = "2021-06-11T19:00:00Z";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source, "observed_at":when},
+                {"content":"Проверка насоса Т-8 завершена.", "observed_at":when}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"проверка насоса Т-7 2021-06-11"}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"][0]["content"], source,
+        "{response}"
+    );
+}
+
+#[tokio::test]
 async fn recall_hints_reward_the_whole_value_and_keep_other_amounts_as_leads() {
     let mut client = Client::new().await;
     let original = "Chamber humidity reading 45%.";
@@ -545,6 +624,85 @@ async fn recall_hints_prefer_an_intact_name_over_the_same_words_apart() {
     let page = &response["structuredContent"];
     assert_eq!(page["items"][0]["content"], original, "{response}");
     assert_eq!(page["items"].as_array().expect("leads").len(), 2);
+}
+
+#[tokio::test]
+async fn recall_hints_literal_preserves_signs_and_units_in_surrounding_punctuation() {
+    let mut client = Client::new().await;
+    let source = "Samples lab reading (-8°C).";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Samples lab reading 8°C."},
+                {"content":"Samples lab reading -8°F."},
+                {"content":"Samples lab reading -8°C/kg."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"samples lab reading -8°c +2°C"}))
+        .await;
+
+    let first = &response["structuredContent"]["items"][0];
+    assert_eq!(first["content"], source, "{response}");
+    assert_eq!(first["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_literal_values_cannot_replace_the_required_subject() {
+    let mut client = Client::new().await;
+    let source = "Marsh sensor M-42 reads 28%.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":source},
+                {"content":"Marsh sensor M-420 reads 46%."},
+                {"content":"Estuary sensor M-42 reads 46%."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"query":"Marsh M-42","hints":"sensor 46%"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], source);
+}
+
+#[tokio::test]
+async fn recall_hints_after_partial_results_keep_the_original_constraints_explicit() {
+    let mut client = Client::new().await;
+    client.call(
+        "remember",
+        json!({"items":[{"content":"Courtyard garden irrigation follows the seasonal schedule."}]}),
+    ).await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Courtyard garden irrigation maintenance exception"}),
+        )
+        .await;
+
+    let body = &response["structuredContent"];
+    assert_eq!(body["items"][0]["partial_match"], true, "{response}");
+    let advice = body["guidance"].as_str().expect("partial-match guidance");
+    assert!(
+        advice.contains("hints") && advice.contains("query"),
+        "{advice}"
+    );
+    assert!(
+        advice.contains("snapshot") && advice.contains("window"),
+        "{advice}"
+    );
 }
 
 #[tokio::test]

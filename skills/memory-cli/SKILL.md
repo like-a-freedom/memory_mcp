@@ -14,7 +14,7 @@ memory_mcp retract --file authorized-withdrawal.json
 
 Check stdout and exit status together. A failed batch may have stored some items. Preserve receipts before retrying. These commands do not start model workers.
 
-Use `hints` for a topic and `query` for a specific lookup. Combine them to restrict topic discovery to required terms or codes. Put any mandatory number in `query`. Omit `include_partial` with `hints`. Every `search_hints` result is a lead. Check subject, values and dates in the source. A date in `hints` may favor observations from that period. Use `window` to restrict dates. Discovery returns up to eight sources per page.
+Use `hints` for a topic and `query` for a specific lookup. Combine them to restrict topic discovery to required terms or codes. A matching code in `hints` can help even if a proposed amount is missing. Put mandatory numbers and codes in `query`. Omit `include_partial` with `hints`. Every `search_hints` result is a lead. Check subject, values and dates in the source. A date in `hints` may favor observations from that period. Use `window` to restrict dates. Discovery returns up to eight sources per page.
 
 Short English or Russian questions ending in `?` can match answers without the opening words, including `how many`, `кому` and `в каком`. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
 

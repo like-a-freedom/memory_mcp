@@ -196,7 +196,7 @@ impl SourcePage {
             .contains(&SourceLimitation::PartialMatchesOnly)
         {
             Some(
-                "Only partial_match leads. They may cover just the subject and two details. Verify each condition separately with this snapshot and the same window.",
+                "Only partial_match leads. Verify missing conditions separately. For related evidence, keep required terms in query and put optional clues in hints. Reuse this snapshot and window. Omit include_partial with hints.",
             )
         } else if !self.other_matches.is_empty() {
             Some("Verify any missing details on partial_match items.")

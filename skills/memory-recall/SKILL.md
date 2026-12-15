@@ -15,6 +15,8 @@ Before choosing an action, identify which details depend on prior decisions, pre
 
 With `hints`, omit `include_partial`. Every page carries `search_hints`. Up to eight sources per page are leads, even if a source appears to match every word. Check the subject and each condition in the text. A recognized date may favor observations from that period. Check when the event actually happened. Use `window` for hard date limits.
 
+Use descriptive words alongside optional codes. A complete code can raise a source's rank even when a proposed amount is absent. Parts of one code do not count as separate clues. A code on its own uses the exact spelling. Keep mandatory identifiers in `query`.
+
 ## Set the time
 
 If the question uses a different reference date from the server clock, set `valid_at` to that instant. Leave `known_at` unset unless the question also limits when evidence was recorded. See [temporal selection](references/temporal.md).
@@ -41,7 +43,7 @@ For multi-word searches, a note covering the terms in its opening can rank above
 
 An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. Search separately for missing details with the same snapshot and window. An ID read verifies the source and does not repeat the search classification.
 
-With `partial_matches_only`, no strict match was selected. A lead may match just the topic and two descriptive words. Confirm every condition in the source before acting. An omitted detail remains unknown.
+With `partial_matches_only`, no strict match was selected. A lead may match just the topic and two descriptive words. Verify missing conditions separately. If you need earlier context, keep the same snapshot and window, retain mandatory terms in `query` and move optional details into `hints`. Check the returned text before acting.
 
 When the search terms are scattered, a few related sources may follow strict matches. Set `include_partial: false` to skip additions. If no strict match exists, all settings allow sources matching the subject and some descriptive words.
 
