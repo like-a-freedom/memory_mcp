@@ -52,7 +52,37 @@ def reconcile_transcript(tools, trace, receipts, log, *, empty):
     return reconcile(actions, log, schemas)
 
 
+def close_partial(out, plan, attempts):
+    """Release only the untouched suffix of an interrupted study."""
+    from harness.runner import run_lock, save
+
+    with run_lock(out):
+        path = out / "attempts.json"
+        labels = [label for label, *_ in cells(plan)]
+        if (
+            read(out / "schedule.json") != plan
+            or read(path) != attempts
+            or set(labels) != set(attempts)
+            or (out / "grades.json").exists()
+            or (out / "judge").exists()
+        ):
+            raise ValueError("Changed or already graded study")
+        pending = [k for k in labels if attempts[k] == {"status": "pending"}]
+        if (
+            not pending
+            or len(pending) == len(labels)
+            or labels[-len(pending) :] != pending
+            or any((out / k).exists() for k in pending)
+        ):
+            raise ValueError("Expected untouched pending suffix")
+        if any(charge(attempts[k]) == 0 for k in labels[: -len(pending)]):
+            raise ValueError("Study already closed")
+        save(path, {**attempts, **{k: {"status": "unstarted"} for k in pending}})
+
+
 def charge(attempt):
+    if attempt == {"status": "unstarted"}:
+        return 0
     if attempt["status"] == "incomplete":
         return LIMIT
     if (
@@ -218,6 +248,11 @@ def grade(out, plan, attempts, releases, judge):
     for label, name, key, condition in cells(plan):
         attempt = attempts[label]
         spec = tasks[name, key]
+        if attempt == {"status": "unstarted"}:
+            if (out / label).exists():
+                raise ValueError("Evidence in unstarted cell")
+            results[label] = attempt
+            continue
         if attempt["status"] == "incomplete":
             results[label] = {
                 "status": "incomplete",
@@ -277,13 +312,23 @@ def grade(out, plan, attempts, releases, judge):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--confirm-paid-codex", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--confirm-paid-codex", action="store_true")
+    mode.add_argument(
+        "--close-partial",
+        action="store_true",
+        help="Permanently stop a partially executed schedule without grading it",
+    )
     args = parser.parse_args()
     cli, auth = isolated_env()
     releases = verify(UPSTREAM)
     out = args.output.resolve(strict=True)
     plan = read(out / "schedule.json")
     attempts = read(out / "attempts.json")
+    if args.close_partial:
+        check_plan(plan, releases)
+        close_partial(out, plan, attempts)
+        return
     paid = args.confirm_paid_codex
     if paid and (
         not auth.is_file() or sha(cli) != plan["cli"] or (out / "grades.json").exists()

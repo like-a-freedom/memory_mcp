@@ -79,3 +79,50 @@ class Evidence(unittest.TestCase):
         }
         with replay_judge([], JUDGE):
             self.assertFalse(local_grade(spec, [])["passed"])
+
+
+class EarlyClosure(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        from harness.runner import save
+        from study import cells, schedule
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.out = Path(folder.name)
+        self.plan = {
+            "max_responses": 10,
+            "schedule": schedule([("a", "001")], "memory"),
+        }
+        save(self.out / "schedule.json", self.plan)
+        self.first, self.second = [label for label, *_ in cells(self.plan)]
+        self.attempts = {
+            self.first: {"status": "incomplete", "reason": "uncertain"},
+            self.second: {"status": "pending"},
+        }
+        save(self.out / "attempts.json", self.attempts)
+
+    def test_partial_panel_preserves_reservations_and_cannot_resume(self):
+        from study import execute
+        from study_grade import close_partial, read
+
+        close_partial(self.out, self.plan, self.attempts)
+        recorded = read(self.out / "attempts.json")
+        self.assertEqual(recorded[self.first], self.attempts[self.first])
+        self.assertEqual(recorded[self.second], {"status": "unstarted"})
+        self.assertEqual(sum(map(charge, recorded.values())), 5)
+        with self.assertRaisesRegex(ValueError, "closed"):
+            execute(self.out, self.plan, None, None, None, None, None, resume=True)
+
+    def test_pending_cell_with_evidence_cannot_be_released(self):
+        from study_grade import close_partial
+
+        (self.out / self.second).mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "pending"):
+            close_partial(self.out, self.plan, self.attempts)
+
+    def test_unsettled_budget_cannot_be_disguised_as_unstarted(self):
+        with self.assertRaises(ValueError):
+            charge({"status": "unstarted", "turns": 2})

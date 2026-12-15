@@ -172,6 +172,8 @@ def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
             if load_json((out / "schedule.json").read_bytes()) != plan:
                 raise ValueError("Study configuration changed")
             attempts = load_json(path.read_bytes())
+            if any(a["status"] == "unstarted" for a in attempts.values()):
+                raise ValueError("Partially executed study already closed")
             if set(attempts) != set(labels) or (out / "grades.json").exists():
                 raise ValueError("Unexpected attempt set or already graded")
         else:
