@@ -10,17 +10,16 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from agent_panel import SIZE, run, select
+from agent_panel import PanelCodex, PreviousPanelCodex, run, select
 from codex_backend import LIMIT, ConflictingPreview
 from pilot import UPSTREAM
 from release import PIN, sha, verify
 
-CONDITIONS = ("control", "server", "budget")
 
-
-def schedule(keys):
+def schedule(keys, contrast="budget"):
+    conditions = ("control", "server", contrast)
     return [
-        {"task": key, "order": CONDITIONS[i:] + CONDITIONS[:i]}
+        {"task": key, "order": conditions[i:] + conditions[:i]}
         for i, key in enumerate(keys)
     ]
 
@@ -68,6 +67,9 @@ def compare(out, plan, binaries, cli, auth, releases, stores):
                     stores,
                     keys=[(name, key)],
                     show_budget=condition == "budget",
+                    agent=PreviousPanelCodex
+                    if "protocol" in row["order"] and condition != "protocol"
+                    else PanelCodex,
                 )
                 results[label] = trial["cases"][f"{name}-{key}"]
             except* ConflictingPreview:
@@ -82,6 +84,7 @@ def compare(out, plan, binaries, cli, auth, releases, stores):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--previous", type=Path, action="append", required=True)
+    parser.add_argument("--contrast", choices=["budget", "protocol"], default="budget")
     parser.add_argument("--store", action="append", default=[])
     parser.add_argument("--control", type=Path, required=True)
     parser.add_argument("--server", type=Path, required=True)
@@ -105,14 +108,15 @@ def main():
     hashes = {k: sha(v) for k, v in binaries.items()}
     if hashes["control"] == hashes["server"]:
         parser.error("Expected two different builds")
+    rows = schedule(keys, args.contrast)
     plan = {
         "official": False,
         "release": PIN["commit"],
         "tasks": keys,
         "excluded": sorted(excluded),
-        "schedule": schedule(keys),
+        "schedule": rows,
         "binaries": hashes,
-        "max_cli_turns": SIZE * LIMIT * len(CONDITIONS),
+        "max_cli_turns": LIMIT * sum(len(row["order"]) for row in rows),
     }
     print(json.dumps(plan), flush=True)
     if not args.confirm_paid_codex:

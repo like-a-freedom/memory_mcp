@@ -149,3 +149,30 @@ class Comparison(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent.respond([], [{"name": "recall"}])
             invoke.assert_called_once()
+
+    def test_protocol_comparison_isolates_prompt_and_server(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from agent_compare import compare, schedule
+        from agent_panel import PanelCodex
+
+        plan = {"schedule": schedule([("a", "001")], "protocol")}
+        binaries = {"control": "old", "server": "new"}
+        with (
+            TemporaryDirectory() as tmp,
+            patch(
+                "agent_compare.run",
+                return_value={"cases": {"a-001": {"status": "complete"}}},
+            ) as run,
+        ):
+            compare(Path(tmp) / "trial", plan, binaries, None, None, {}, {})
+        control, server, protocol = run.call_args_list
+        self.assertEqual([c.args[1] for c in run.call_args_list], ["old", "new", "old"])
+        self.assertEqual(control.kwargs, server.kwargs)
+        self.assertFalse(control.kwargs["show_budget"])
+        self.assertNotEqual(
+            control.kwargs["agent"].system_prompt, PanelCodex.system_prompt
+        )
+        self.assertEqual(protocol.kwargs, {**control.kwargs, "agent": PanelCodex})

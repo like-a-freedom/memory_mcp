@@ -169,3 +169,17 @@ calls against the updated binary preserved ordered first-page IDs at both
 time boundaries. All eight empty results carried refinement guidance.
 No scores were revised. Effects on agent behavior require fresh tasks with
 the CLI instructions and server changes isolated from each other.
+
+### Matched guidance and protocol diagnostic, 2026-12-15
+
+Use the matched diagnostic procedure above with the prior cumulative schedule
+and `--contrast protocol`. The control uses the previous panel prompt and the
+previous server (8a020fd4). Change only the MCP build for the server condition
+(d2a77f6a), and only the simulator instructions for the protocol condition.
+All cells share the current decoder and hide the budget. The primary outcome
+is the complete upstream mechanical verdict per task. Also report conflicts,
+empty calls and usage. No task replacement, retries or online grading.
+
+The next tasks by hash are Morgan 146, 051 and 138. All share the same frozen
+history. Retrieval CSV keys identify facts, not agent tasks. Prior exposure
+is excluded at the agent task level only. Nine cells, at most 45 CLI turns.
