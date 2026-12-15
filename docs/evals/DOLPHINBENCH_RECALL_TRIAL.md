@@ -215,7 +215,9 @@ expansion added three. Even discarding qualifiers in the last diagnostic
 left 13 facts without a linked source. Increasing the default page size
 alone would not address these failures. A useful next test should
 distinguish missing query terms from weak ranking, preserve constraints,
-and measure incorrect results on unrelated material.
+and measure incorrect results on unrelated material. The
+[query analysis](RECALL_QUERY_EVIDENCE.md) separates shared vocabulary,
+numeric constraints and ranking on these same frozen paths.
 
 ### Context from published systems
 
