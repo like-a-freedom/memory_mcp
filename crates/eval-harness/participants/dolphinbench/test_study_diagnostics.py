@@ -83,6 +83,89 @@ def lookup(*ids, more=False, **args):
 
 
 class ReplayQueries(unittest.TestCase):
+    def test_replays_hints_with_original_clocks_and_no_strict_expansion(self):
+        original = Mock()
+        original.call.side_effect = [page("A", cursor="new"), page("B")]
+        search = {
+            "tool": "recall",
+            "args": {"hints": "mill access", "snapshot": "prior"},
+            "result": page("A", cursor="old")["structuredContent"],
+        }
+        counts = self.replay(original, [search])
+        self.assertEqual(
+            original.call.call_args_list,
+            [
+                call("recall", {"hints": "mill access", **WHEN}),
+                call("recall", {"cursor": "new"}),
+            ],
+        )
+        self.assertEqual(counts["replayed_queries"], 1)
+        self.assertEqual(counts["facts_after_pages"], 1)
+        self.assertEqual(counts["expansion_pages"], 0)
+
+    def test_mixed_discovery_keeps_required_terms_in_each_partition(self):
+        from datetime import date
+
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page("A")
+        candidate.call.side_effect = [
+            page("A", limitations=["selection_limit"]),
+            page(
+                "B",
+                window={
+                    "axis": "observation",
+                    "from": "2025-01-01T00:00:00Z",
+                    "before": "2025-01-02T00:00:00Z",
+                },
+            ),
+            page(
+                "A",
+                window={
+                    "axis": "observation",
+                    "from": "2025-01-02T00:00:00Z",
+                    "before": "2025-01-03T00:00:00Z",
+                },
+            ),
+        ]
+        selector = {"query": "mill 4", "hints": "gate access"}
+        counts = replay_queries(
+            original,
+            candidate,
+            [lookup("A", **selector)],
+            {"A": "1", "B": "2"},
+            [{"2"}],
+            candidate_stages=True,
+            observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
+        )
+        original.call.assert_called_once_with("recall", {**selector, **WHEN})
+        self.assertEqual(candidate.call.call_count, 3)
+        self.assertEqual(
+            candidate.call.call_args_list[1],
+            call(
+                "recall",
+                {
+                    **selector,
+                    "detail": "overview",
+                    "snapshot": "local",
+                    "window": {
+                        "axis": "observation",
+                        "from": "2025-01-01",
+                        "before": "2025-01-02",
+                    },
+                },
+            ),
+        )
+        self.assertEqual(counts["candidate_facts_after_windows"], 1)
+        self.assertEqual(counts["candidate_facts_topic_only"], 0)
+
+    def test_replay_rejects_a_changed_supplementary_preview(self):
+        original = Mock()
+        original.call.return_value = page("A", other_matches=[{"id": "C"}])
+        search = lookup("A", include_partial=True)
+        search["result"]["other_matches"] = [{"id": "B"}]
+        with self.assertRaisesRegex(ValueError, "first page"):
+            self.replay(original, [search])
+
     def replay(self, original, calls, candidate=None):
         return replay_queries(
             original, candidate, calls, {"A": "1", "B": "2", "C": "3"}, [{"2"}, {"3"}]

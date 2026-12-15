@@ -244,6 +244,16 @@ can carry the same information. These diagnostics never affect a grade,
 a query, a prompt or an action. Counts of application calls include reads.
 Blank scores denote ungraded attempts.
 
+Count one successful search per opening with `query`, `hints` or both.
+`hint_queries` includes the subset with mandatory terms reported in
+`constrained_hint_queries`. Digits in either field count once per search.
+`facts_with_source` and `facts_with_full_source` concern primary items.
+`facts_with_previews` also accepts a verbatim `other_matches` excerpt at
+its own offset. Those extra excerpts never fill gaps in a full read.
+`prior_*` counts results received before the first request for a checked
+action. A parallel read in the same model response is too late. Leave
+these columns blank when there was no such request.
+
 ### Replay search on recorded queries
 
 Set `ORIGINAL` to the executable saved before the study and `CANDIDATE`
@@ -258,9 +268,12 @@ to the server under evaluation. Both must be trusted local binaries.
 The optional replay requires the original binary's SHA-256 from the schedule.
 It reopens each successful query on the frozen store at its recorded
 `valid_at` and `known_at`. An original first page must reproduce its items,
-window and cursor presence. Follow that server's own continuations and try
-`include_partial` after a nonempty strict result when applicable. Reject a
-changed strict prefix. A cursor or ID read never starts another query.
+supplementary previews, window and cursor presence. Follow that server's
+own continuations and try `include_partial` after a nonempty strict result
+when applicable. Reject a changed strict prefix. A cursor or ID read never
+starts another query. Preserve both fields of a combined search, including
+in dated partitions. A search with `hints` has no strict expansion or
+first-word probe. Replay coverage by page counts primary items only.
 Omit `--candidate-binary` for this analysis alone.
 
 The candidate receives the same query and cutoffs for the first page only.
@@ -302,6 +315,18 @@ without model calls using the archived executable paths.
   --baseline-binary "$D/followup/cases075-bin" \
   --binary "$D/retrieval-next/trial-bin" \
   --turn-limit 8 --max-responses 600 --output "$D/versions-3"
+```
+
+Verify the completed [paired comparison](DOLPHINBENCH_DISCOVERY.md#agent-results)
+offline using the saved receipts. Omit all paid switches. Use the reporting
+code that counts both search fields. Set `ORIGINAL` to either scheduled
+executable to replay just that arm.
+
+```sh
+"$PY" -I -B "$P/study_grade.py" --output "$D/versions-3"
+"$PY" -I -B "$P/study_report.py" --output "$D/versions-3" --stores "$D/raw-2"
+"$PY" -I -B "$P/study_report.py" --output "$D/versions-3" \
+  --stores "$D/raw-2" --replay-binary "$ORIGINAL"
 ```
 
 For a future comparison pass **both** of these exclusions. Together

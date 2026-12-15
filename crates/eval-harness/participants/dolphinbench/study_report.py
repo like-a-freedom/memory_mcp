@@ -16,7 +16,7 @@ from pilot import UPSTREAM
 from raw_history import inspect_history, open_read_only
 from release import sha, verify
 from study import cells, isolated_env
-from study_diagnostics import action_counts, replay_queries
+from study_diagnostics import action_counts, replay_queries, search_selector
 from study_grade import evaluate_trace, grade, read
 
 
@@ -52,8 +52,10 @@ def before_action(messages, calls, checked_tools):
 def exposure(calls, mapping, texts, origins, anchor):
     """Count evidence returned, without assuming that a fragment entails a fact."""
     spans = defaultdict(list)
+    previews = set()
     reads = failed = empty = dated = 0
     queries = digit_queries = empty_digit_queries = 0
+    hint_queries = constrained_hint_queries = 0
     overview = addressed = continued = partial = pinned = 0
     for call in calls:
         if call["tool"] != "recall":
@@ -71,27 +73,36 @@ def exposure(calls, mapping, texts, origins, anchor):
         continued += "cursor" in args
         partial += args.get("include_partial") is True
         pinned += "snapshot" in args
-        if "query" in args:
+        selector = search_selector(args)
+        if selector:
             queries += 1
-            if any(c.isdigit() for c in args["query"]):
+            hint_queries += "hints" in selector
+            constrained_hint_queries += "hints" in selector and "query" in selector
+            if any(c.isdigit() for value in selector.values() for c in value):
                 digit_queries += 1
                 empty_digit_queries += not body["items"]
-        for pos, item in enumerate(body["items"]):
+        primary = body["items"]
+        for pos, item in enumerate(primary + body.get("other_matches", [])):
             if item.get("status") == "unavailable":
                 continue
             key = mapping.get(item["id"])
-            start = item.get("preview_offset", body["source_offset"] if pos == 0 else 0)
+            extra = pos >= len(primary)
+            default = body["source_offset"] if pos == 0 and not extra else 0
+            start = item.get("preview_offset", default)
             text = item["content"]
-            end = start + len(text)
             if (
                 key not in texts
+                or not isinstance(text, str)
                 or not text
                 or type(start) is not int
                 or start < 0
-                or texts[key][start:end] != text
+                or not texts[key].startswith(text, start)
             ):
                 raise ValueError("Unverified source or fragment")
-            spans[key].append((start, end))
+            if extra:
+                previews.add(key)
+            else:
+                spans[key].append((start, start + len(text)))
     complete = set()
     for key, parts in spans.items():
         until = 0
@@ -107,6 +118,8 @@ def exposure(calls, mapping, texts, origins, anchor):
         "failed_reads": failed,
         "anchor_date_reads": dated,
         "queries": queries,
+        "hint_queries": hint_queries,
+        "constrained_hint_queries": constrained_hint_queries,
         "overview_reads": overview,
         "id_reads": addressed,
         "cursor_reads": continued,
@@ -115,6 +128,10 @@ def exposure(calls, mapping, texts, origins, anchor):
         "digit_queries": digit_queries,
         "empty_digit_queries": empty_digit_queries,
         "distinct_sources": len(spans),
+        "facts_with_previews": sum(
+            not targets.isdisjoint(spans) or not targets.isdisjoint(previews)
+            for targets in origins
+        ),
         "facts_with_source": sum(not targets.isdisjoint(spans) for targets in origins),
         "facts_with_full_source": sum(
             not targets.isdisjoint(complete) for targets in origins
@@ -211,7 +228,15 @@ def rows(
                 early = exposure(
                     prior, mapping, texts, origins, task["narrative_anchor_date"]
                 )
-                for key in ("reads", "facts_with_source", "facts_with_full_source"):
+                for key in (
+                    "reads",
+                    "queries",
+                    "hint_queries",
+                    "constrained_hint_queries",
+                    "facts_with_source",
+                    "facts_with_previews",
+                    "facts_with_full_source",
+                ):
                     result[f"prior_{key}"] = early[key]
             if servers is not None and arm in arms:
                 original, candidate = servers(name, inventory)

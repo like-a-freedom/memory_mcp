@@ -89,7 +89,16 @@ def _all_ids(server, first, clocks, *, budget=512):
         page = _page(server, {"cursor": cursor}, clocks)
 
 
-def split_observations(server, pinned, query, clocks, days):
+def search_selector(args):
+    """Preserve both parts of a search, without detail or opaque handles."""
+    return {key: args[key] for key in ("query", "hints") if key in args}
+
+
+def can_expand(args):
+    return "hints" not in args and not args.get("include_partial")
+
+
+def split_observations(server, pinned, clocks, days):
     """Partition dated history without changing query terms, order or cutoffs."""
     pending = [days]
     found = set()
@@ -107,7 +116,7 @@ def split_observations(server, pinned, query, clocks, days):
                 "from": start.isoformat(),
                 "before": end.isoformat(),
             }
-            args = dict(pinned, query=query, include_partial=True, window=window)
+            args = dict(pinned, window=window)
             page = _page(server, args, clocks)
             actual = page.get("window") or {}
             if (
@@ -137,11 +146,13 @@ def selection_stages(server, request, first, clocks, observation_days):
         pinned["window"] = {
             k: effective[k] for k in ("axis", "from", "before") if k in effective
         }
-    query = request["query"]
+    search = dict(pinned, **search_selector(request))
+    if "hints" not in request:
+        search["include_partial"] = True
     expanded = selected
     page = first
-    if selected and not request.get("include_partial"):
-        page = _page(server, dict(pinned, query=query, include_partial=True), clocks)
+    if selected and can_expand(request):
+        page = _page(server, search, clocks)
         expanded, _ = _all_ids(server, page, clocks)
         if expanded[: len(selected)] != selected:
             raise ValueError("Candidate expansion changed strict prefix")
@@ -151,11 +162,14 @@ def selection_stages(server, request, first, clocks, observation_days):
         and "window" not in request
         and "selection_limit" in page.get("limitations", [])
     ):
-        windowed, pages = split_observations(
-            server, pinned, query, clocks, observation_days
-        )
+        windowed, pages = split_observations(server, search, clocks, observation_days)
         if not windowed.issuperset(expanded):
             raise ValueError("Dated history lost selected IDs")
+    if "hints" in request:
+        # A first-word probe would change the semantics of optional clues
+        # and could drop an explicit requirement in a combined search.
+        return selected, expanded, [], [], windowed, pages
+    query = request["query"]
     topic, *words = query.split()
     constrained, broad = [], []
     simple_topic = all(part.isalnum() for part in topic.split("-"))
@@ -219,7 +233,7 @@ def replay_queries(
     for call in calls:
         if call["tool"] != "recall" or call["result"].get("isError"):
             continue
-        if "query" not in call["args"]:
+        if not search_selector(call["args"]):
             continue
         recorded = call["result"]
         clocks = {k: recorded[k] for k in ("valid_at", "known_at")}
@@ -228,6 +242,7 @@ def replay_queries(
         page = _page(original, opener, clocks)
         if (
             page["items"] != recorded["items"]
+            or page.get("other_matches", []) != recorded.get("other_matches", [])
             or bool(page.get("cursor")) != bool(recorded.get("cursor"))
             or page.get("window") != recorded.get("window")
         ):
@@ -238,7 +253,7 @@ def replay_queries(
         stats["original_pages"] += pages
         first.update(facts(ids))
         exhausted.update(facts(strict))
-        if strict and not args.get("include_partial"):
+        if strict and can_expand(args):
             refine = {k: v for k, v in args.items() if k not in clocks}
             refine.update(snapshot=page["snapshot"], include_partial=True)
             more = _page(original, refine, clocks)

@@ -131,6 +131,49 @@ class DecisionEvidence(unittest.TestCase):
 
 
 class ReadStrategy(unittest.TestCase):
+    def test_discovery_counts_each_opening_once_including_required_terms(self):
+        calls = [
+            read(hints="harbor berth 4"),
+            read(("X", "dock"), query="pier 9", hints="cargo 7"),
+            read(("X", "dock"), cursor="next"),
+            {"tool": "recall", "args": {"hints": ""}, "result": {"isError": True}},
+        ]
+        counts = exposure(calls, {"X": "1"}, {"1": "dock"}, [{"1"}], "2027-01-01")
+        self.assertEqual(counts["queries"], 2)
+        self.assertEqual(counts["hint_queries"], 2)
+        self.assertEqual(counts["constrained_hint_queries"], 1)
+        self.assertEqual(counts["digit_queries"], 2)
+        self.assertEqual(counts["empty_digit_queries"], 1)
+        self.assertEqual(counts["partial_queries"], 0)
+
+    def test_supplementary_preview_does_not_count_as_a_primary_or_complete_read(self):
+        call = read(("A", "red"), hints="paint colors")
+        call["result"]["other_matches"] = [
+            {"id": "B", "content": "blue", "preview_offset": 1}
+        ]
+        counts = exposure(
+            [call],
+            {"A": "1", "B": "2"},
+            {"1": "red", "2": " blue"},
+            [{"2"}],
+            "2027-01-01",
+        )
+        self.assertEqual(counts["facts_with_previews"], 1)
+        self.assertEqual(counts["facts_with_source"], 0)
+        self.assertEqual(counts["facts_with_full_source"], 0)
+
+    def test_supplementary_preview_requires_its_own_verbatim_offset(self):
+        call = read(("A", "red"), hints="paint colors")
+        call["result"]["other_matches"] = [{"id": "B", "content": "blue"}]
+        with self.assertRaisesRegex(ValueError, "Unverified"):
+            exposure(
+                [call],
+                {"A": "1", "B": "2"},
+                {"1": "red", "2": " blue"},
+                [{"2"}],
+                "2027-01-01",
+            )
+
     def test_scanning_and_verifying_one_source_are_separate_reads(self):
         calls = [
             read(("X", "α"), detail="overview", query="letter", include_partial=True),

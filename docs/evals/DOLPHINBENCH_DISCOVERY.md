@@ -1,6 +1,13 @@
 # Finding historical evidence with incomplete search terms
 
-15 December 2026 · Local retrieval study · Protocol fixed before selection
+15 December 2026 · Local retrieval and paired agent study · Closed
+
+The new server completed **16 of 30** tasks against **14 of 30** on the
+same assignments. Four wins and two losses leave the effect on completion
+uncertain. Before the first checked action, coverage improved from 20
+to 30 of 63 facts on the 28 comparable pairs. A separate [60-task search
+test](#fresh-retrieval-results) more than doubled top-five source coverage.
+These studies have different tasks, searchers and endpoints.
 
 Can the agent find a prior decision when the new request also names a
 destination, amount, date or action that was absent from the source?
@@ -314,6 +321,105 @@ of the first. Apply each window from 2025-01-01 UTC. Exhaust the first six
 short searches per history. Alternate starting arm by history and group or
 query number. The speedup comes from reduced repeated reads on subsequent
 pages. Nothing here measures a change in grades.
+
+## Agent results
+
+The preregistered measure went from 46.7% to 53.3%, a gain of 6.7
+percentage points or 1.14×. Only six assignments changed outcome. Under
+the equal-odds null, twice the probability of at most two successes in
+six fair trials is **0.6875**. This sample gives no reliable evidence
+of a difference in overall completion. One trial per arm also leaves
+model and judge variability unresolved. Replaying a receipt checks
+reproducibility of the computation, not independent judge agreement.
+
+| History | Reference | Discovery | Both passed | Discovery only | Reference only | Neither |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alex | 6/10 | 6/10 | 4 | 2 | 2 | 2 |
+| Morgan | 2/10 | 3/10 | 2 | 1 | 0 | 7 |
+| Riley | 6/10 | 7/10 | 6 | 1 | 0 | 3 |
+| Total | 14/30 | 16/30 | 12 | 4 | 2 | 12 |
+
+All 60 attempts executed once and received a grade. Each history had
+five pairs starting with each arm. GPT-6 Luna consumed 137 reference
+and 140 discovery responses plus 54 distinct tool-free judge responses.
+The authorization closed at **331/600**, with no reservations, retries,
+replacements, or ungraded cases. There is no USD measurement. This is
+a local comparison with no Azure judge or leaderboard submission.
+
+### Evidence and actions
+
+The first request for a checked action can share a model response with a
+read. Such a read is too late to inform that request. Both arms requested
+an action in 28 assignments with 63 required facts. Condition the early
+comparison on those pairs. Keep all 30 for completion and total exposure.
+All 67 facts had at least one source in the frozen histories. Full read
+means the union of primary fragments covered one entire listed document.
+It does not establish that the agent understood or used its content.
+
+| Measure | Reference | Discovery |
+| --- | ---: | ---: |
+| Attempts requesting a checked action | 28/30 | 30/30 |
+| Any recall result received before such a request | 22/30 | 28/30 |
+| Searches before the request, matched subset | 46 | 48 |
+| Facts with a full source before the request, matched subset | 20/63 | 30/63 |
+| All facts with a full source before the request, matched subset | 7/28 | 12/28 |
+| Facts with a full source at any point | 30/67 | 40/67 |
+| Assignments with a full source for every fact at any point | 10/30 | 15/30 |
+| Passed checks | 42/90 | 49/90 |
+| Passed checked actions | 20/37 | 22/37 |
+| Missing call / direct failure / semantic failure | 4 / 1 / 12 | 2 / 1 / 12 |
+
+On these assignments, accepting primary fragments or additional
+previews would add zero covered facts. Ten of the 14 discovery failures
+had no listed source before the action, one had some, and three had
+a full read for every fact. Two of the four wins gained full pre-action
+coverage. The other two wins had no prior listed hit in either arm.
+Both losses had unchanged pre-action coverage, one complete and one
+empty. Source visibility alone cannot explain the outcome changes.
+
+### Cost and use of discovery
+
+| Measure | Reference | Discovery |
+| --- | ---: | ---: |
+| Recall calls / failed / successful empty | 62 / 3 / 16 | 64 / 0 / 13 |
+| Successful text searches / of which with hints | 57 / 0 | 63 / 16 |
+| Searches containing digits / of which empty | 29 / 12 | 34 / 11 |
+| Overview / ID / cursor reads, successful | 7 / 1 / 1 | 1 / 0 / 1 |
+| Pages with a cursor / unfollowed | 12 / 11 | 27 / 26 |
+| Pages reporting selection limit | 3 | 16 |
+| Returned bytes on successful reads | 391,217 | 384,172 |
+| Actor input tokens / of which cached | 431,100 / 264,063 | 460,522 / 294,584 |
+| Actor output tokens | 10,192 | 9,961 |
+
+The agent used `hints` on 11 of 30 assignments, including nine before
+requesting a checked action. All 16 calls used hints alone. Seven
+returned a listed source and none returned an empty page. The agent
+chose which searches to make. These observations cannot isolate a
+causal effect of choosing hints. They do show why the forced-mode
+comparison on 60 other assignments cannot predict task completion.
+
+### Reproduction
+
+The original schedule, attempt file and grade file have SHA-256 digests
+`ae1d8059cdfdea0d86457ab9599b95286d2728297f1b688f2633cebdfde89d7f`,
+`8ebe265d3ced70d05083d7935922a394b087dfba41a97d5e8dc2c6817c5fd2db`
+and `685d8b6eca04109e189e3466b3de3e221e36bb20c8655b4d830cb148fbf86284`.
+The original participant and native CLI reproduced all receipt-backed
+grades offline. The [local guide](DOLPHINBENCH_LOCAL.md#discovery-comparison)
+covers verification and future exclusions. The two sets of searches,
+the grading runs and the frozen histories stay private.
+
+The [60 attempt rows](dolphinbench-discovery-attempts-2026-12-15.csv)
+combine offline report columns with trace counts. The
+[126 call rows](dolphinbench-discovery-calls-2026-12-15.csv) use the
+recall ordinal within the attempt. `prior` denotes receipt before the
+first checked request and stays blank without one. `this_*` counts facts
+on the call, `through_*` accumulates them. `seen` uses primary items,
+`complete` requires gap-free primary coverage and `including_previews`
+also accepts verified supplementary snippets. Bytes use compact UTF-8
+JSON of successful structured results. The post-grade reporting update
+counts the 16 hints-only openings that the original query counter missed.
+No change to the participant or its reporting code entered the paid run.
 
 ## Transfer results
 
