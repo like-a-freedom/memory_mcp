@@ -148,7 +148,8 @@ async fn episode_fallback_reuses_lexical_features_with_bounded_allocations() {
         "as_of":"2026-05-01T00:00:00Z"
     }))
     .unwrap();
-    let (actual, count) = application_allocations(
+    let (actual, count) = measured_polls(
+        &ALLOCATIONS,
         AssembleContextCapability::assemble_context_from_service(&service, request),
     )
     .await;
@@ -271,7 +272,8 @@ async fn assert_index_vocabulary_read_variants(
         json!({"query":query,"budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let (actual, count) = application_allocations(
+    let (actual, count) = measured_polls(
+        &ALLOCATIONS,
         AssembleContextCapability::assemble_context_from_service(&service, request),
     )
     .await;
@@ -311,15 +313,20 @@ impl Drop for StorageAllocationPause {
         ALLOCATIONS.set(self.0);
     }
 }
-async fn application_allocations<T>(future: impl std::future::Future<Output = T>) -> (T, usize) {
+
+/// Count work done while polling the measured future, including any inline
+/// database work. On this current-thread runtime an unrelated index compaction
+/// can run on the caller's thread between polls and dwarf the query itself.
+async fn measured_polls<T>(
+    counter: &'static std::thread::LocalKey<Cell<Option<usize>>>,
+    future: impl std::future::Future<Output = T>,
+) -> (T, usize) {
     let mut future = std::pin::pin!(future);
     let mut total = 0;
     let result = std::future::poll_fn(|cx| {
-        // Measure this caller's application poll, excluding runtime/engine tasks
-        // executed while it is suspended. Storage polls pause this same counter.
-        ALLOCATIONS.with(|counter| assert_eq!(counter.replace(Some(0)), None));
+        assert_eq!(counter.replace(Some(0)), None);
         let result = future.as_mut().poll(cx);
-        total += ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
+        total += counter.replace(None).unwrap();
         result
     })
     .await;
@@ -398,16 +405,16 @@ async fn lexical_fact_projection_hydrates_each_winner_with_bounded_engine_alloca
             "org",&["t_valid","t_ingested"]).await.unwrap();
     }
     let store = memory_mcp::knowledge::KnowledgeStoreClient::new(db, "org");
-    ALLOCATIONS.set(Some(0));
-    let rows = store
-        .select_facts_filtered(ContextFactQuery {
+    let (rows, count) = measured_polls(
+        &ALLOCATIONS,
+        store.select_facts_filtered(ContextFactQuery {
             cutoff: "2026-05-01T00:00:00Z",
             query_contains: Some("Falcon source"),
             limit: 5,
             fact_types: &[],
-        })
-        .await;
-    let count = ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
+        }),
+    )
+    .await;
     let rows = rows.unwrap();
     assert_eq!(
         rows.iter()
@@ -486,7 +493,8 @@ async fn assert_source_read_with_bounded_allocations(source: &str, query: &str) 
         json!({"query":query,"budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let (actual, count) = application_allocations(
+    let (actual, count) = measured_polls(
+        &ALLOCATIONS,
         AssembleContextCapability::assemble_context_from_service(&service, request),
     )
     .await;
@@ -530,11 +538,11 @@ async fn lexical_union_does_not_copy_the_growing_accumulator_per_hit() {
     }
     let store = KnowledgeStoreClient::new(db, "org");
     let terms = Vec::from_fn(8, |n| format!("hydration{n}"));
-    ALLOCATIONS.set(Some(0));
-    let rows = store
-        .select_lexical_fact_candidates("2026-05-01T00:00:00Z", &terms, 50, &[])
-        .await;
-    let count = ALLOCATIONS.with(|counter| counter.replace(None).unwrap());
+    let (rows, count) = measured_polls(
+        &ALLOCATIONS,
+        store.select_lexical_fact_candidates("2026-05-01T00:00:00Z", &terms, 50, &[]),
+    )
+    .await;
     let rows = rows.unwrap();
     assert_eq!(rows.len(), 256);
     assert_eq!(rows[0]["fact_id"], "fact:unionresource000");
@@ -617,11 +625,11 @@ async fn assert_episode_batch_additional_allocations(terms: [&str; 8]) {
     }
     let store = EpisodeContextStore::new(db, "org");
     let terms = terms.map(str::to_owned);
-    ALLOCATED_BYTES.set(Some(0));
-    let result = store
-        .select_episode_candidates("2026-05-01T00:00:00Z", &terms, 4, &[])
-        .await;
-    let bytes = ALLOCATED_BYTES.with(|counter| counter.replace(None).unwrap());
+    let (result, bytes) = measured_polls(
+        &ALLOCATED_BYTES,
+        store.select_episode_candidates("2026-05-01T00:00:00Z", &terms, 4, &[]),
+    )
+    .await;
     let rows = result.unwrap();
     assert_eq!(
         rows.iter()
@@ -638,11 +646,12 @@ async fn assert_episode_batch_additional_allocations(terms: [&str; 8]) {
     // A second identical-source read with one term accounts for fixed engine
     // planning/hydration traffic. The contract bounds additional term work,
     // rather than attributing every engine allocation to source duplication.
-    ALLOCATED_BYTES.set(Some(0));
-    let single = store
-        .select_episode_candidates("2026-05-01T00:00:00Z", &["alpha".into()], 4, &[])
-        .await;
-    let single_bytes = ALLOCATED_BYTES.with(|counter| counter.replace(None).unwrap());
+    let (single, single_bytes) = measured_polls(&ALLOCATED_BYTES, async {
+        store
+            .select_episode_candidates("2026-05-01T00:00:00Z", &["alpha".into()], 4, &[])
+            .await
+    })
+    .await;
     assert_eq!(single.unwrap(), rows);
     let additional = bytes.saturating_sub(single_bytes);
     println!(
