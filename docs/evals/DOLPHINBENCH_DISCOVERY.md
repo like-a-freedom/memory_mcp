@@ -421,6 +421,59 @@ JSON of successful structured results. The post-grade reporting update
 counts the 16 hints-only openings that the original query counter missed.
 No change to the participant or its reporting code entered the paid run.
 
+### Offline follow-up
+
+The [replay rows](dolphinbench-discovery-replay-2026-12-15.csv) separate
+the cost of reading further from the effect of changing the search.
+Reopen all successful text searches at their original two clocks with
+the same detail and window. Never reuse an opaque token across servers.
+Both frozen builds reproduced every primary item, additional preview,
+window and cursor presence at the opening. The faster cursor build
+`65cde6e6` preserved all first-page primary ID sequences.
+
+| Searches from | Openings | Pages through exhaustion | Extra expansion pages | First page | All pages | With expansion |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reference | 57 | 332 | 316 | 30/67 | 32/67 | 33/67 |
+| Discovery | 63 | 367 | 230 | 40/67 | 41/67 | 43/67 |
+
+These are task–fact pairs with a primary source ID, counted once across
+the attempt. Follow every cursor, then also exhaust eligible nonempty
+ordinary searches with `include_partial: true`, checking that their
+original sequences remain prefixes. Reading 304 further pages from the
+63 discovery openings exposed just one additional fact before expansion.
+
+For a separate diagnostic keep the 28 pairs with a checked request in
+both arms. Use only search results received before that request. Count a
+first-page primary item or verified secondary preview, regardless of how
+much of the source was read. Keep calls fixed even when a different
+result would have changed the next action. Use `65cde6e6` with exactly
+the same text as `hints` and omit `include_partial`. No original
+search combined both fields.
+
+| Searches from | Issued | Original | Replace all | Gains / losses | Add on empty | Add on empty or partial only | Additional calls / bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reference | 46 | 20/63 | 32/63 | 17 / 5 | 25/63 | 36/63 | 34 / 282,597 |
+| Discovery | 48 | 30/63 | 39/63 | 13 / 4 | 37/63 | 42/63 | 27 / 225,456 |
+
+The final two columns keep original results and simulate a separate
+first page for each ordinary search with no strict item. They would put
+at least one source for every fact in reach on 14 and 17 of the 28 tasks,
+respectively. Restricting those extra searches to their first three
+distinct IDs gives 34 and 38 facts. The engine cannot tell whether an
+omitted value is optional. Replacing the whole query can silently lose a
+constraint. Keep required terms binding and let the caller decide which
+additional clues to explore. These are exploratory costs and coverage
+estimates. They do not measure verified answers or change the grades.
+
+In the CSV, `early_*` applies the request cutoff and stays blank without
+one. Filter `both_requested` for the table above. `more_calls` counts
+follow-ups, `after_empty` the empty subset, `*_union` and `*_empty`
+include originals, and `*_bytes` counts compact structured UTF-8 bytes
+for all follow-ups. `hints` means replacement on `65cde6e6`.
+`literal` means replacement on the [subsequent build](RECALL_LITERAL_EVIDENCE.md).
+`as_requested` applies that build to the original search modes instead.
+Gains and losses are relative to the issued searches.
+
 ## Transfer results
 
 Both programs read back all 1,207 documents exactly. On 1,252 English and

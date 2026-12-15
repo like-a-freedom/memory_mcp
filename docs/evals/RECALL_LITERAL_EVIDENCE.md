@@ -59,3 +59,58 @@ SHA-256 `d852cdcc14537dccfa452af0bd919dcee8fe6f93f9f6cf46dcad274f79c6b658`.
 The shared store accepted 4,994 documents. All six rejections reported
 `invalid_content`. The two servers must each read back all stored text
 before receiving any test question.
+
+## Engineering controls
+
+The previous discovery method could treat the two words inside a single
+code as two independent clues. In a three-record test it returned the
+requested code, a longer code and a sentence with the components apart.
+The new method returned only the requested code. A second check put the
+matching identifier first even with a new amount. The same principle
+separates two instruments observed on the same day. Required values still
+use the original literal predicate. A lead cannot confirm an amount.
+
+All 192 strict probes passed on both the original reference `092aa025`
+and the new build. All 106 discovery checks passed on the new build.
+The embedded guide and temporal reference matched the installed texts.
+On 128 local observations a stress input of 800 numeric tokens in
+4,012 bytes took 92 ms with `65cde6e6`, 730 ms with a discarded
+per-value regular expression prototype and 95 ms after normalizing
+each source once. These single debug measurements test for a gross
+slowdown. They do not estimate production tail latency.
+
+## Earlier searches replayed
+
+The [closed trial's original modes](DOLPHINBENCH_DISCOVERY.md#offline-follow-up)
+give unchanged source coverage. Preserve search text, detail, window,
+partial settings and both recorded cutoffs. The 104 ordinary openings
+reproduced the same items, previews, offsets, limitations, window and
+cursor presence. Five of 16 discovery openings changed. All first-page
+fact sets remained identical by attempt, including before the first
+checked action. Advice and opaque handles are outside this comparison.
+
+On the 28 comparable discovery attempts, forcing every search into
+`hints` put 32/63 facts within the first pages before action, down
+from 39/63 in the equivalent diagnostic on `65cde6e6`. The seven
+lost facts shared two requests. One complete identifier was absent from
+the linked text, which shared two alphabetic components. The other
+mapped to ten exact matches. Its linked source went from fifth to tenth
+when the single keyword kept revision order. The original `query`
+still returned it. Keeping the original results and adding a discovery
+read on empty or partial-only ordinary searches reached 38/63 facts.
+
+Repeat the [earlier 60 retrieval tasks](DOLPHINBENCH_DISCOVERY.md#fresh-retrieval-results)
+with their frozen words, date and overview, through exhaustion.
+[Ranks](dolphinbench-literal-replay-2026-12-15.csv) are one-based per
+task–fact pair, delimited by `|`, with zero for absent. Ordered ID
+lists changed on 18 short and 27 verbatim searches. The old column uses
+`ecaf6bc0`. Both versions used `hints`.
+
+| Input | First / 138 | First five / 138 | Gains / losses at five | All facts in five / 60 | First twenty / 138 | Through exhaustion / 138 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Short | 25 → 23 | 67 → 66 | 1 / 2 | 26 → 26 | 93 → 89 | 114 → 110 |
+| Verbatim | 40 → 42 | 65 → 64 | 1 / 2 | 23 → 23 | 82 → 84 | 95 → 90 |
+
+This is a loss in source reachability on known data. Cleaner identifier
+matching does not establish a general gain in recall. Neither these
+replays nor the transfer experiment estimates new agent grades.
