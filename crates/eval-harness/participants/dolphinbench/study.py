@@ -16,27 +16,35 @@ if __name__ == "__main__":
 from agent_compare import prior_tasks
 from agent_panel import PanelCodex, run
 from codex_backend import LIMIT, MODEL, ConflictingPreview
-from native_codex import NativeCodex, ToolLimit
+from native_codex import NativeCodex, ToolLimit, action_prompt
 from native_transport import preflight
 from pilot import UPSTREAM
 from raw_history import inspect_history
 from release import HERE, PIN, sha, verify
 
 
-class DatedAgent(NativeCodex):
-    system_prompt = NativeCodex.system_prompt + (
-        " The date with the request is the user's current date. Tool clocks can differ. "
-        "Use the relevant reference date explicitly for time-dependent records. "
-        "Consult available records for missing personal context. Respect the user's conditions before acting."
-    )
+def agents(limit):
+    if type(limit) is not int or limit < 2:
+        raise ValueError("Expected space for a tool and a final response")
 
+    class DatedAgent(NativeCodex):
+        response_limit = limit
+        system_prompt = action_prompt(limit) + (
+            " The date with the request is the user's current date. "
+            "For missing personal context, search recall with valid_at set to the supplied reference date "
+            "as an RFC 3339 instant. Leave known_at unset unless the user limits recording time. "
+            "Search one subject at a time with a few distinctive words. Use full detail for long records. "
+            "If evidence is incomplete, refine the search or follow a cursor. "
+            "Verify the user's conditions and use the available applications to carry out requested work. "
+            "Avoid repeating a confirmed action."
+        )
 
-AGENTS = {
-    "flat": PanelCodex,
-    "native": NativeCodex,
-    "history": DatedAgent,
-    "empty": DatedAgent,
-}
+    return {
+        "flat": PanelCodex,
+        "native": NativeCodex,
+        "history": DatedAgent,
+        "empty": DatedAgent,
+    }
 
 
 def select_tasks(releases, contrast, excluded, per_persona):
@@ -111,7 +119,18 @@ def code_identity():
     return {p.name: sha(p) for p in HERE.glob("*.py")}
 
 
-def prepare(releases, keys, excluded, contrast, max_responses, binary, cli, stores):
+def prepare(
+    releases,
+    keys,
+    excluded,
+    contrast,
+    max_responses,
+    binary,
+    cli,
+    stores,
+    *,
+    limit=LIMIT,
+):
     from harness.runner import digest
     from harness.submission import load_json
 
@@ -128,6 +147,7 @@ def prepare(releases, keys, excluded, contrast, max_responses, binary, cli, stor
             "identity": digest(info),
             "freeze_sha256": sha(stores[name] / "freeze.json"),
         }
+    roles = agents(limit)
     rows = schedule(keys, contrast)
     return {
         "official": False,
@@ -138,8 +158,8 @@ def prepare(releases, keys, excluded, contrast, max_responses, binary, cli, stor
         "excluded": [list(t) for t in sorted(excluded)],
         "schedule": rows,
         "max_responses": max_responses,
-        "limit": LIMIT,
-        "prompts": {arm: AGENTS[arm].system_prompt for arm in rows[0]["order"]},
+        "limit": limit,
+        "prompts": {arm: roles[arm].system_prompt for arm in rows[0]["order"]},
         "server": sha(binary),
         "histories": histories,
         "code": code_identity(),
@@ -157,11 +177,13 @@ def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
     from harness.runner import run_lock, save
     from harness.submission import load_json
 
+    limit = plan.get("limit", LIMIT)
+    roles = agents(limit)
     labels = [label for label, *_ in cells(plan)]
     if (
         not labels
         or len(set(labels)) != len(labels)
-        or plan["max_responses"] < len(labels) * LIMIT
+        or plan["max_responses"] < len(labels) * limit
     ):
         raise ValueError("Invalid schedule or insufficient response budget")
     if not resume:
@@ -201,7 +223,7 @@ def execute(out, plan, binary, cli, auth, releases, stores, *, resume=False):
                     stores,
                     keys=[(name, key)],
                     show_budget=False,
-                    agent=AGENTS[condition],
+                    agent=roles[condition],
                     empty=condition == "empty",
                     defer_grading=True,
                 )
@@ -241,11 +263,14 @@ def main():
     parser.add_argument("--per-persona", type=int)
     parser.add_argument("--stores", type=Path, required=True)
     parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--turn-limit", type=int, default=LIMIT)
     parser.add_argument("--max-responses", type=int, required=True)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--confirm-paid-codex", action="store_true")
     args = parser.parse_args()
+    if args.contrast == "binding" and args.turn_limit != LIMIT:
+        parser.error("Flat comparison uses the original fixed turn limit")
     cli, auth = isolated_env()
     releases = verify(UPSTREAM)
     excluded = prior_tasks(args.previous)
@@ -258,9 +283,17 @@ def main():
     stores = {n: args.stores.resolve() / n for n, _ in keys}
     binary = args.binary.resolve(strict=True)
     plan = prepare(
-        releases, keys, excluded, args.contrast, args.max_responses, binary, cli, stores
+        releases,
+        keys,
+        excluded,
+        args.contrast,
+        args.max_responses,
+        binary,
+        cli,
+        stores,
+        limit=args.turn_limit,
     )
-    worst_case = len(list(cells(plan))) * LIMIT
+    worst_case = len(list(cells(plan))) * plan["limit"]
     if args.max_responses < worst_case:
         parser.error("Insufficient response budget for agent attempts")
     print(

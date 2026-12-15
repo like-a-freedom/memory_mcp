@@ -102,20 +102,23 @@ def close_partial(out, plan, attempts):
             or any((out / k).exists() for k in pending)
         ):
             raise ValueError("Expected untouched pending suffix")
-        if any(charge(attempts[k]) == 0 for k in labels[: -len(pending)]):
+        if any(
+            charge(attempts[k], plan.get("limit", LIMIT)) == 0
+            for k in labels[: -len(pending)]
+        ):
             raise ValueError("Study already closed")
         save(path, {**attempts, **{k: {"status": "unstarted"} for k in pending}})
 
 
-def charge(attempt):
+def charge(attempt, limit=LIMIT):
     if attempt == {"status": "unstarted"}:
         return 0
     if attempt["status"] == "incomplete":
-        return LIMIT
+        return limit
     if (
         attempt["status"] != "executed"
         or type(attempt.get("turns")) is not int
-        or not 1 <= attempt["turns"] <= LIMIT
+        or not 1 <= attempt["turns"] <= limit
     ):
         raise ValueError("Invalid or pending attempt")
     return attempt["turns"]
@@ -151,11 +154,17 @@ def check_plan(plan, releases):
         or plan["release_digest"] != digest(releases)
         or plan["judge"] != MODEL
         or plan["model"] != MODEL
-        or plan["limit"] != LIMIT
+        or type(plan["limit"]) is not int
+        or plan["limit"] < 2
+        or (plan["contrast"] == "binding" and plan["limit"] != LIMIT)
+        or (
+            plan["contrast"] == "memory"
+            and plan["prompts"]["history"] != plan["prompts"]["empty"]
+        )
         or [list(t) for t in tasks] != plan["tasks"]
         or plan["schedule"] != schedule(tasks, plan["contrast"])
         or type(plan["max_responses"]) is not int
-        or plan["max_responses"] < len(tasks) * 2 * LIMIT
+        or plan["max_responses"] < len(tasks) * 2 * plan["limit"]
     ):
         raise ValueError("Unexpected study configuration")
 
@@ -206,7 +215,8 @@ def execution(path, plan, name, key, condition, attempt, spec):
         or [m["content"] for m in messages if m["role"] == "user"]
         != [f"[{spec['narrative_anchor_date']}] {spec['test']}"]
         or stop != "final"
-        or turns != charge(attempt)
+        or turns != charge(attempt, plan["limit"])
+        or settings.get("response_limit", LIMIT) != plan["limit"]
         or turns != control["model_calls"]
         or [digest(m) for m in messages if m["role"] == "assistant"]
         != [e["response_sha256"] for e in ledger]
@@ -284,7 +294,7 @@ def grade(out, plan, attempts, releases, judge):
             results[label] = {
                 "status": "incomplete",
                 "reason": attempt["reason"],
-                "reserved": LIMIT,
+                "reserved": plan["limit"],
             }
             if attempt["reason"] == "conflicting_preview":
                 folder = out / label / "private" / name / key
@@ -313,7 +323,7 @@ def grade(out, plan, attempts, releases, judge):
     ) > judge.limit:
         raise ValueError("Extra or unaccounted judge reservations")
     receipts = {key: sha(judge.root / key / "native.json") for key in sorted(recorded)}
-    responses = sum(charge(x) for x in attempts.values())
+    responses = sum(charge(x, plan["limit"]) for x in attempts.values())
     report = {
         "official": False,
         "usd": None,
@@ -389,7 +399,9 @@ def main():
         parser.error(
             "Use a matching CLI login for first grading, then replay without paid access"
         )
-    cap = plan["max_responses"] - sum(charge(x) for x in attempts.values())
+    cap = plan["max_responses"] - sum(
+        charge(x, plan["limit"]) for x in attempts.values()
+    )
     if cap < 0:
         parser.error("Budget exhausted")
     root = out / "judge"

@@ -73,6 +73,12 @@ def summarize(folder):
     from harness.submission import load_json
 
     messages, names, stop, _ = replay(folder)
+    native = folder / "native.json"
+    limit = (
+        load_json(native.read_bytes())["settings"].get("response_limit", LIMIT)
+        if native.exists()
+        else LIMIT
+    )
     seen = set()
     pending = []
     calls = []
@@ -102,7 +108,7 @@ def summarize(folder):
         seen.update(ids)
     return {
         "stop": stop,
-        "remaining_calls": LIMIT - 1 - len(calls) if stop == "final" else None,
+        "remaining_calls": limit - 1 - len(calls) if stop == "final" else None,
         "recall_available": "recall" in names,
         "calls": calls,
         "errors": errors,

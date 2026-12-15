@@ -148,6 +148,7 @@ def run(
                 )
 
     root.mkdir(mode=0o700)
+    limit = getattr(agent, "response_limit", LIMIT)
     identity = {
         "official": False,
         "release": PIN["commit"],
@@ -162,7 +163,7 @@ def run(
         ).strip(),
         "model_requested": MODEL,
         "reasoning_effort": "low",
-        "limit": LIMIT,
+        "limit": limit,
         "max_bytes": MAX_BYTES,
         "prompt": agent.system_prompt,
         "show_budget": show_budget,
@@ -189,7 +190,7 @@ def run(
         messages = evidence["row"]["messages"]
         replies = [digest(m) for m in messages if m["role"] == "assistant"]
         if (
-            not 0 < len(ledger) <= LIMIT
+            not 0 < len(ledger) <= limit
             or digest(ledger) != control["cli_digest"]
             or replies != [t["response_sha256"] for t in ledger]
         ):

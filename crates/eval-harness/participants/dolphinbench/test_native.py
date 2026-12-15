@@ -237,3 +237,21 @@ class Transport(unittest.IsolatedAsyncioTestCase):
             params["developerInstructions"], self.settings["system_prompt"]
         )
         self.assertEqual(params["dynamicTools"], self.settings["tools"])
+
+
+class CustomLimits(unittest.IsolatedAsyncioTestCase):
+    async def test_declared_cap_reserves_a_final_response(self):
+        from native_codex import ToolLimit
+
+        turn = NativeTurn(TEXT, dynamic_tools(CATALOG), limit=3)
+        turn.completed(USER)
+        dispatch = AsyncMock(return_value=RESULT)
+        await turn.call(call("a"), dispatch)
+        turn.completed(completed("a"))
+        turn.usage(usage(1))
+        await turn.call(call("b"), dispatch)
+        turn.completed(completed("b"))
+        turn.usage(usage(2))
+        with self.assertRaises(ToolLimit):
+            await turn.call(call("c"), dispatch)
+        self.assertEqual(dispatch.await_count, 2)

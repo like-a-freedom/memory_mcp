@@ -139,3 +139,6 @@ class EarlyClosure(unittest.TestCase):
             cli.write_text("other")
             with self.assertRaisesRegex(ValueError, "judge runtime"):
                 bind_judge(self.out, cli)
+
+    def test_uncertain_longer_interaction_is_fully_reserved(self):
+        self.assertEqual(charge({"status": "incomplete"}, 8), 8)

@@ -85,3 +85,31 @@ class Schedule(unittest.TestCase):
             execute(out, plan, None, None, None, None, None, resume=True)
             run.assert_called_once()
             self.assertTrue(run.call_args.kwargs["empty"])
+
+    def test_longer_interactions_reserve_their_full_budget_up_front(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("study.run") as run:
+            out = Path(tmp) / "trial"
+            plan = {
+                "limit": 8,
+                "max_responses": 15,
+                "schedule": schedule([("a", "001")], "memory"),
+            }
+            with self.assertRaisesRegex(ValueError, "budget"):
+                execute(out, plan, None, None, None, None, None)
+            run.assert_not_called()
+            self.assertFalse(out.exists())
+
+    def test_both_memory_conditions_have_the_same_agent_and_limits(self):
+        from study import agents
+
+        roles = agents(8)
+        self.assertIs(roles["history"], roles["empty"])
+        backend = roles["history"](None, None, None)
+        self.assertEqual(backend.settings([])["response_limit"], 8)
+        self.assertIn("7 tool calls", backend.system_prompt)
+
+    def test_cost_cannot_be_a_boolean(self):
+        from study import agents
+
+        with self.assertRaises(ValueError):
+            agents(True)
