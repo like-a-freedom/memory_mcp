@@ -1,16 +1,19 @@
 # Evaluation profiles
 
 The [2026 research review and validation design](AGENT_MEMORY_RESEARCH_2026-12-13.md)
-links the proposed three-tool interface to published evidence. Local
-comparative results are pending.
+links the proposed three-tool interface to published evidence. The
+development comparisons below have separate protocols and scopes.
 
 Release recovery: [2.0.2](RELEASE_2_0_2.md). Previous native qualification and evidence limits: [2.0.0](RELEASE_2_0_0.md).
 
 ## DolphinBench
 
-[Local paired trials and grading](DOLPHINBENCH_LOCAL.md) run GPT-6 Luna
-against frozen history and empty memory. [Retrieval diagnostics](DOLPHINBENCH_RETRIEVAL.md)
-measure source delivery separately. These local runs have no leaderboard standing.
+The [paired results and response ledger](DOLPHINBENCH_RESULTS.md) cover
+30 tasks on three histories and the matched empty controls. The
+[local protocol](DOLPHINBENCH_LOCAL.md) uses GPT-6 Luna for both acting
+and judging. [Retrieval diagnostics](DOLPHINBENCH_RETRIEVAL.md) measure
+source delivery separately. These local runs have no leaderboard standing.
+The [offline importer](DOLPHINBENCH_IMPORT.md) requires complete evidence.
 
 ## LongMemEval-V2
 

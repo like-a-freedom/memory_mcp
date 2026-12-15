@@ -153,3 +153,22 @@ first-page target rank, source count and cursor presence. Separate complete
 top-five reads on both builds reproduced all 108 target ranks and empty
 indicators for the default and expanded variants. Those totals were 64 and
 71 respectively. This compares target positions, not every non-target ID.
+
+## Numeric search regression control
+
+The [paired trial replay](DOLPHINBENCH_RESULTS.md) exposed false matches
+on numeric fragments. The search change in `f9bddfeb` requires complete
+numeric spellings before limiting either alias or canonical matches.
+Replay of the 57 recorded agent queries preserved the original clock
+cutoffs and raised first-page source coverage from 33 to 37 of 61 facts.
+This is a retrieval measurement on fixed queries. The task scores predate
+the change.
+
+On the existing 108 probes the updated build matched `bbcb3314` on all
+432 comparisons. Default and expanded searches reproduced the target
+ranks and empty flags. Standard and full first pages reproduced the target
+positions, source counts, cursor presence and same-source continuation.
+Byte sizes and non-target identities were outside the comparison. None of
+these 108 queries contains a digit. The control checks unaffected searches.
+The [storage tests](../../crates/memory-mcp/tests/agent_storage.rs) exercise
+numeric signs, ranges, fractions, identifiers and limits on synthetic notes.

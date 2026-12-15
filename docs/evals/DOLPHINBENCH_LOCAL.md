@@ -4,6 +4,8 @@ These studies measure agent behavior over a frozen raw history. They cannot
 be submitted as official results. The participant neither chooses what to
 remember during ingestion nor runs the pinned Azure judge. No leaderboard
 claim or estimate of the full 600-task pass rate follows from these panels.
+The [paired results and response ledger](DOLPHINBENCH_RESULTS.md) include
+the failed preparations and the separate, offline retrieval replay.
 
 ## Controls
 
@@ -46,6 +48,22 @@ to a synthetic local model endpoint despite disabled feature flags. A CLI
 may handle a call internally, generating another usage event without a
 corresponding application receipt. Such a boundary invalidates the attempt.
 The exact contents of unreported calls in earlier runs are unknown.
+
+On Apple Silicon the following private installation reproduces the tested
+CLI without changing a global installation. Run it in the shell that will
+launch the study. The digest covers this exact platform package.
+
+```sh
+CLI_HOME="$(mktemp -d "$D/cli.XXXXXXXX")"
+(
+  set -eu
+  cd "$CLI_HOME"
+  archive="$(npm pack --silent --ignore-scripts @openai/codex@0.179.0-alpha.3-darwin-arm64)"
+  printf '%s  %s\n' 61b65451b50fa090c27e844dd7090379177383f7660929ebd139de15161e29be "$archive" | shasum -a 256 -c -
+  tar -xzf "$archive" package/vendor/aarch64-apple-darwin/bin/codex
+  printf '%s  %s\n' c8eba1e4adf1d85cbce1284669bc4b21f06391d6a0ae9d041c6e3d8c0391d310 package/vendor/aarch64-apple-darwin/bin/codex | shasum -a 256 -c -
+) && export PATH="$CLI_HOME/package/vendor/aarch64-apple-darwin/bin:$PATH"
+```
 
 Check the server before dispatching a task. Each new thread must confirm
 `isolatedDynamicTools`, read-only permissions, the requested model and effort.
@@ -110,6 +128,16 @@ model usage, append `--confirm-paid-codex`. The worst-case agent reservation
 is 30 × 8 responses, leaving at least 40 for judging. The combined cap applies
 to a single schedule. Track a shared allowance across schedules separately.
 Use the same binary and participant files until all attempts have settled.
+Keep a private copy of the exact server executable for later query replay.
+
+The CLI prints counts to standard error at startup, on resume and after each
+saved attempt. Attempted includes incomplete cells. Executed means an actor
+trace is available for verification. The numerator for responses includes
+full reservations on interrupted cells. The denominator is the combined
+schedule cap. Pending work still needs a reservation. During grading a
+second counter shows eligible traces, remaining traces, ungraded cells and
+distinct judge requests, including replays. Only the closed report gives
+verified outcomes and the combined response count.
 
 ### Extension rule (2026-12-15)
 
@@ -159,7 +187,6 @@ transcripts, MCP receipts, call logs, paired catalogs and judge recordings.
 Hashes detect drift against the local record. They do not authenticate the
 operator. Never share the private output directory. Dollar cost remains unknown.
 
-
 The default judge uses the same CLI as the agent. To grade an older recorded
 panel with an isolation-capable CLI, supply `--judge-cli /absolute/path/to/codex`
 at first grading. The CLI digest, version, code and schedule are pinned
@@ -189,3 +216,27 @@ A source hit does not establish that the agent used the fact. Other records
 can carry the same information. These diagnostics never affect a grade,
 a query, a prompt or an action. Counts of application calls include reads.
 Blank scores denote ungraded attempts.
+
+### Replay search on recorded queries
+
+Set `ORIGINAL` to the executable saved before the study and `CANDIDATE`
+to the server under evaluation. Both must be trusted local binaries.
+
+```sh
+"$PY" -I -B "$P/study_report.py" --output "$D/memory-3" \
+  --stores "$D/raw-2" --replay-binary "$ORIGINAL" \
+  --candidate-binary "$CANDIDATE" > "$D/memory-3-audit.csv"
+```
+
+The optional replay requires the original binary's SHA-256 from the schedule.
+It reopens each successful query on the frozen store at its recorded
+`valid_at` and `known_at`. An original first page must reproduce its items,
+window and cursor presence. Follow that server's own continuations and try
+`include_partial` after a nonempty strict result when applicable. Reject a
+changed strict prefix. A cursor or ID read never starts another query.
+Omit `--candidate-binary` for this analysis alone.
+
+The candidate receives the same query and cutoffs for the first page only.
+Keep its digest alongside the CSV. Compare the ordered source IDs and the
+annotated facts reached per query and per task. The replay never consults
+a model, changes a grade, or supplies annotations to the server.

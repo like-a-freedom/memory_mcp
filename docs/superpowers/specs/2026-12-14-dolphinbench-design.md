@@ -1,8 +1,10 @@
 # DolphinBench integration for Memory MCP v3
 
-2026-12-14 · Offline participant and evidence import implemented · Development diagnostics only · No official score
+2026-12-14 · Updated 2026-12-15 · Offline participant, evidence import and local paired diagnostics · No official score
 
 See [offline evidence and reproduction](../../evals/DOLPHINBENCH_P0.md) for the tested configuration and its limits. The [import contract](../../evals/DOLPHINBENCH_IMPORT.md) covers completed evidence. The [pilot guide](../../evals/DOLPHINBENCH_PILOT.md) separates offline rehearsal from an explicitly authorized Codex CLI diagnostic.
+
+The [paired diagnostic](../../evals/DOLPHINBENCH_LOCAL.md) compares frozen raw history and empty memory. Its [results](../../evals/DOLPHINBENCH_RESULTS.md) keep local judge decisions and offline search replays separate from official evidence.
 
 ## Decision
 
@@ -98,7 +100,9 @@ For an optional local comparison, pair the same tasks with an empty read-only st
 
 ## Pilot economics
 
-Estimate ingestion and tests separately. For each phase record interactions, actual responses per interaction, input, cached and output token counts, provider-billed retries, memory work and elapsed time. Apply the pinned provider price schedule without double counting cache or reasoning categories. Project observed phase means over 13,539 and 600 interactions respectively. Label this a forecast. A hard cap requires enforced maximum steps, context, output, retry and background work per interaction. Stop before dispatch if the remaining authorized budget cannot cover the next bounded action. Judge and infrastructure spend have separate limits. Unknown pricing blocks a cost pilot and full evaluation. A separately authorized development diagnostic may use at most fifteen Codex CLI turns across two history sessions and one task with no judge. CLI turn usage cannot establish API-level billing or an official score.
+Estimate ingestion and tests separately. For each phase record interactions, actual responses per interaction, input, cached and output token counts, provider-billed retries, memory work and elapsed time. Apply the pinned provider price schedule without double counting cache or reasoning categories. Project observed phase means over 13,539 and 600 interactions respectively. Label this a forecast. A hard cap requires enforced maximum steps, context, output, retry and background work per interaction. Stop before dispatch if the remaining authorized budget cannot cover the next bounded action. Judge and infrastructure spend have separate limits. Unknown pricing blocks a cost pilot and full evaluation.
+
+The original development pilot allowed at most fifteen Codex CLI turns across two history sessions and one task with no judge. Later local studies require their own explicit response allowance. Count actor and judge responses together, including preflights and full reservations for uncertain attempts. CLI usage cannot establish API-level billing or an official score. A recorded semantic verdict may be replayed offline. Missing or invalid evidence must block a verdict.
 
 ## Acceptance and decisions
 
@@ -107,4 +111,4 @@ Estimate ingestion and tests separately. For each phase record interactions, act
 * Admit a separately authorized cost pilot only after checkpoint proof, per-response usage, a priced upper bound and independent stop limits for model and judge. The pinned participant runner checks the Azure judge deployment `gpt-5.6-sol` with medium reasoning. Verify access before full-history ingestion. A subset uses a development controller and cannot be packaged as a full run. Freeze the participant before the full run.
 * A locally verified complete run requires all 13,539 history interactions and 600 tasks. Website acceptance is a separate external event. No upload is implied.
 
-The development agent is `gpt-6-luna` via Codex CLI. The older Chat model is an offline pricing fixture only. Provider pricing, spending ceilings, processing proof for larger histories and clone overhead at full scale remain open. Short synthetic histories established the local checkpoint and read-only lifecycle for the tested build.
+The development agent and local judge use separate isolated `gpt-6-luna` conversations via Codex CLI. The judge receives the pinned rubric and no tools. The older Chat model is an offline pricing fixture only. The raw read-only checkpoints have been exercised on all three histories. Provider pricing, a monetary ceiling, agent-driven ingestion and clone overhead over the full evaluation remain open.
