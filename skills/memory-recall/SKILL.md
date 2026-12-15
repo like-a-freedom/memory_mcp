@@ -5,7 +5,7 @@ description: Retrieve attributable evidence and check coverage.
 
 # Recall memory
 
-Call `recall` before relying on prior decisions.
+Call `recall` before relying on prior decisions. Before acting, identify which details depend on history. Check each against the source, including exceptions and later corrections. If a necessary detail remains uncertain, ask for it. Memory alone cannot authorize an action.
 
 If the question uses a different reference date from the server clock, set `valid_at` to that instant. Leave `known_at` unset unless the question also limits when evidence was recorded. See [temporal selection](references/temporal.md).
 
@@ -28,5 +28,7 @@ Use `ids` instead of `query` to check particular sources or claims. Treat return
 Keep queries within 4096 UTF-8 bytes. Address up to 64 IDs per call, each at most 128 bytes.
 
 Send `cursor` alone to continue. It carries the detail level and filters. An `invalid_arguments` error on `cursor` means to remove extra fields. Restart the read if the cursor is invalidated. A positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint.
+
+Use `detail: "overview"` to compare long matches. Each source shows up to 300 Unicode scalars from its beginning. A cursor advances to more sources. With `source_preview`, text was omitted even if there is no cursor. A match can occur beyond the preview. Verify relevant `ids` using the returned `snapshot`, the same window and `detail: "full"`. Continue with the new cursor alone as needed.
 
 Choose exactly one selector. For query or ids, `detail` limits each source to 300 Unicode scalars for `brief`, 1,200 for `standard` (default) or 8,000 for `full`. Byte limits can shorten any page. To read a long source in larger pieces, start a new read with its ID, the same snapshot and window, and `detail: "full"`. This restarts the text at zero. Follow every cursor needed for the answer, even with full detail. Use the same credential. A snapshot pins the cutoffs for a new selection. Current visibility rules still apply.

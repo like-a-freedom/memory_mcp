@@ -144,6 +144,13 @@ impl SourcePage {
                 _ if read.limitations.contains(&SourceLimitation::AmbiguousAxis) => Some(
                     "Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.",
                 ),
+                next if read.limitations.contains(&SourceLimitation::SourcePreview) => {
+                    Some(if next.is_some() {
+                        "Previews only. Use cursor alone for more sources. Verify selected ids with this snapshot, the same window and detail=full."
+                    } else {
+                        "Previews only. Verify selected ids with this snapshot, the same window and detail=full."
+                    })
+                }
                 Some(0) => Some("Call recall with cursor alone for the next position."),
                 Some(_) => Some("Call recall with cursor alone for more text from this source."),
                 None if read.selection.is_empty()
@@ -231,6 +238,12 @@ impl RecallPages {
             next_source_offset: Some(usize::MAX),
             cursor: Some("0".repeat(64)),
         };
+        let overview = cursor.detail == RecallDetail::Overview;
+        // Reserve preview guidance and the limitation before measuring escaped text.
+        if overview {
+            page.read.limitations.push(SourceLimitation::SourcePreview);
+        }
+        let mut previewed = false;
         let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
         if added {
             page.read.limitations.push(SourceLimitation::Truncated);
@@ -262,19 +275,26 @@ impl RecallPages {
                     room,
                 );
                 if prefix.len() < body.len() {
-                    if index > 0 {
+                    // A preview ends at the scalar cap. Defer byte-constrained
+                    // entries to a fresh page when possible.
+                    if index > 0 && (!overview || len < cursor.detail.scalar_limit()) {
                         next = Some((index, 0));
                         break;
                     }
                     if len == 0 {
                         return Err(too_large());
                     }
-                    source.content = prefix.to_owned();
-                    next = Some((0, cursor.offset + len));
-                    break;
+                    if !overview {
+                        source.content = prefix.to_owned();
+                        next = Some((0, cursor.offset + len));
+                        break;
+                    }
+                    previewed = true;
                 }
                 remaining = room - (serde_json::json!(prefix).to_string().len() - 2);
+                let bytes = prefix.len();
                 source.content = body;
+                source.content.truncate(bytes);
             } else {
                 remaining = room;
             }
@@ -293,6 +313,11 @@ impl RecallPages {
             }
             None
         };
+        if overview && !previewed {
+            page.read
+                .limitations
+                .retain(|l| *l != SourceLimitation::SourcePreview);
+        }
         Ok(page)
     }
 }

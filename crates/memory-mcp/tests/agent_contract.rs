@@ -1021,6 +1021,146 @@ async fn expanded_recall_preserves_codes_in_quoted_and_partial_sources() {
 }
 
 #[tokio::test]
+async fn overview_is_discoverable_with_its_source_limitation() {
+    let tool = Client::new().await.tool("recall").await;
+    assert!(tool["inputSchema"].to_string().contains(r#""overview""#));
+    assert!(
+        tool["outputSchema"]
+            .to_string()
+            .contains(r#""source_preview""#)
+    );
+}
+
+#[tokio::test]
+async fn overview_of_short_sources_needs_no_preview_warning() {
+    let mut client = Client::new().await;
+    let saved = client
+        .call("remember", json!({"items":[{"content":"Kiln log"}]}))
+        .await;
+    let id = &saved["structuredContent"]["results"][0]["id"];
+    let result = client
+        .call("recall", json!({"ids":[id],"detail":"overview"}))
+        .await;
+    let page = &result["structuredContent"];
+    assert_eq!(page["items"][0]["content"], "Kiln log");
+    let normal = client
+        .call("recall", json!({"ids":[id],"snapshot":page["snapshot"]}))
+        .await;
+    assert_eq!(
+        page["limitations"],
+        normal["structuredContent"]["limitations"]
+    );
+    assert_eq!(page["coverage"], normal["structuredContent"]["coverage"]);
+    assert!(page.get("guidance").is_none());
+    assert!(page.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn overview_exposes_later_matches_without_consuming_the_first_source() {
+    let mut client = Client::new().await;
+    let text = format!("Kiln {}", "陶".repeat(900));
+    let saved = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Kiln maintenance schedule"},
+                {"content":text}
+            ]}),
+        )
+        .await;
+    let ids = &saved["structuredContent"]["results"];
+    let reply = client
+        .call("recall", json!({"query":"Kiln","detail":"overview"}))
+        .await;
+    let page = &reply["structuredContent"];
+    assert_eq!(page["items"][0]["id"], ids[1]["id"]);
+    assert_eq!(
+        page["items"][0]["content"],
+        format!("Kiln {}", "陶".repeat(295))
+    );
+    assert_eq!(page["items"][1]["id"], ids[0]["id"]);
+    assert_eq!(page["coverage"], "partial");
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("source_preview"))
+    );
+    assert!(
+        page["guidance"]
+            .as_str()
+            .expect("directions")
+            .contains("snapshot")
+    );
+    assert!(page.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn overview_can_open_a_selected_source_in_full_at_the_same_cutoffs() {
+    let mut client = Client::new().await;
+    let text = format!("Kiln {} verified", "陶".repeat(600));
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client
+        .call("recall", json!({"query":"Kiln","detail":"overview"}))
+        .await;
+    let page = &reply["structuredContent"];
+    let opened = client
+        .call(
+            "recall",
+            json!({
+                "ids":[page["items"][0]["id"]], "snapshot":page["snapshot"], "detail":"full"
+            }),
+        )
+        .await;
+    let source = &opened["structuredContent"];
+    assert_eq!(source["items"][0]["content"], text);
+    assert_eq!(source["valid_at"], page["valid_at"]);
+    assert_eq!(source["known_at"], page["known_at"]);
+}
+
+#[tokio::test]
+async fn overview_cursor_advances_by_position_even_when_previews_are_clipped() {
+    let mut client = Client::new().await;
+    let saved = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":format!("Kiln{}", "\u{1f}".repeat(480))}
+            ]}),
+        )
+        .await;
+    let id = &saved["structuredContent"]["results"][0]["id"];
+    let ids = vec![id; 24];
+    let reply = client
+        .call("recall", json!({"ids":ids,"detail":"overview"}))
+        .await;
+    let page = &reply["structuredContent"];
+    assert!(page.to_string().len() <= 32768);
+    let count = page["items"].as_array().expect("items").len();
+    assert!((1..24).contains(&count));
+    assert_eq!(page["next_source_offset"], 0);
+    let next = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    let rest = &next["structuredContent"];
+    assert_eq!(rest["start_index"], count);
+    assert_eq!(rest["source_offset"], 0);
+    assert_eq!(
+        rest["items"].as_array().expect("remaining").len(),
+        24 - count
+    );
+    assert!(rest.get("cursor").is_none());
+    assert!(
+        rest["limitations"]
+            .as_array()
+            .expect("preview")
+            .contains(&json!("source_preview"))
+    );
+}
+
+#[tokio::test]
 async fn recall_cursor_distinguishes_a_new_position_from_more_text() {
     let mut client = Client::new().await;
     let saved = client

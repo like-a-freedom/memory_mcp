@@ -15,7 +15,7 @@ use crate::shared::search_lexical::matched_query_terms_for_text;
 impl crate::memory::api::RecallDetail {
     pub(in crate::memory) fn scalar_limit(self) -> usize {
         match self {
-            Self::Brief => 300,
+            Self::Brief | Self::Overview => 300,
             Self::Standard => 1200,
             Self::Full => 8000,
         }

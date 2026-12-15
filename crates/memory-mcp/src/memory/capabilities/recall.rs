@@ -55,6 +55,7 @@ pub enum SourceLimitation {
     DatedObservationsOnly,
     AmbiguousSubject,
     Truncated,
+    SourcePreview,
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -82,6 +83,7 @@ pub enum RecallDetail {
     #[default]
     Standard,
     Full,
+    Overview,
 }
 
 pub enum RecallRequest {
