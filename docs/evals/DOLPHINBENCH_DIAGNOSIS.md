@@ -268,3 +268,37 @@ a detail setting with its cursor and was refused. Twelve issued cursors
 were never consumed. There were no ID reads or explicit snapshot reuses.
 The later cursor refusal explains how to retry with the handle alone.
 The report counts successful read modes separately from failed attempts.
+
+## Replay on the frozen candidate · 15 December 2026
+
+The [per-task comparison](dolphinbench-server-replay-2026-12-15.csv)
+reopens all 57 successful historical searches on `02d311b1`. Reproduce the
+original first pages with `4671e9a6` for memory-3 and `bbcb3314` for
+memory-4 and memory-5. Preserve both clocks, original query constraints
+and detail settings. Run the same `--candidate-stages` procedure above.
+All common per-task retrieval counts agree with the selection experiment
+on `7997e0f3`. This is a fixed-query comparison with the original actors'
+settings. It cannot measure a change in agent behaviour.
+
+| Historical measure | Original servers | Frozen candidate |
+| --- | ---: | ---: |
+| Empty searches with digits | 23 / 29 | 14 / 29 |
+| Empty searches without digits | 3 / 28 | 3 / 28 |
+| Listed facts on opening pages | 33 / 61 | 36 / 61 |
+| All listed facts on opening pages, tasks | 12 / 29 | 12 / 29 |
+| Listed facts through all cursors | 37 / 61 | 41 / 61 |
+| Listed facts including partial follow-ups | 45 / 61 | 48 / 61 |
+
+Twelve first-page ID lists changed. Ten empty searches became nonempty.
+One other search became empty because both old results contained the
+digit attached to other characters. Neither full message contained the
+requested standalone number or was a listed source for that task. The
+remaining change moved a listed source at position 36 onto the next page.
+Riley 083 gained three distinct references and Alex 172 gained one.
+Riley 128 lost one until continuation. Counts of gains per query are
+larger because several queries can find the same reference.
+
+The candidate found 50 of 61 references after also splitting overflowing
+selections into dated windows. This path costs 24 more page requests.
+No new actor received these additional reads. Keep this ceiling separate
+from the [new matched server trial](DOLPHINBENCH_SERVER_COMPARISON.md).
