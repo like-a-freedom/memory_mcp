@@ -7,6 +7,7 @@ use crate::knowledge::queries::BASIS_VISIBLE;
 use crate::memory::api::{EvidenceWindow, IdentityEvidence, ObservationCandidate, WindowAxis};
 use crate::memory::capabilities::recall::ObservationMatch;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 // Ingestion may precede commit. Migration and processing times cannot
 // establish when the server first knew an unversioned observation.
@@ -77,6 +78,22 @@ impl ObservationSnapshot<'_> {
             number: self.snapshot.known_revision,
             include_unversioned: self.include_unversioned,
         }
+    }
+
+    pub(in crate::memory) async fn addressed_observations(
+        &self,
+        ids: &[String],
+        tags: &[String],
+    ) -> Result<HashMap<String, ObservationCandidate>, MemoryError> {
+        self.store
+            .select_visible_observations(ids, tags, Some(self), None)
+            .await?
+            .into_iter()
+            .map(|(id, row)| {
+                let candidate = observation_candidate(&row, &id)?;
+                Ok((id, candidate))
+            })
+            .collect()
     }
 
     pub(in crate::memory) async fn assertion_basis(
@@ -340,87 +357,126 @@ impl EpisodeStoreClient {
         snapshot: Option<&ObservationSnapshot<'_>>,
         assertion: Option<&crate::memory::episode_context_store::Assertion>,
     ) -> Result<Option<Value>, MemoryError> {
-        if !valid_source_id(public_id) {
-            return Ok(None);
+        let mut rows = self
+            .select_visible_observations(&[public_id], allowed_tags, snapshot, assertion)
+            .await?;
+        Ok(rows.remove(public_id))
+    }
+
+    /// Resolve the bounded public IDs first. Only validated episode keys
+    /// participate in the second read, regardless of the identity row order.
+    async fn select_visible_observations(
+        &self,
+        ids: &[impl AsRef<str>],
+        allowed_tags: &[String],
+        snapshot: Option<&ObservationSnapshot<'_>>,
+        assertion: Option<&crate::memory::episode_context_store::Assertion>,
+    ) -> Result<HashMap<String, Value>, MemoryError> {
+        let ids = ids
+            .iter()
+            .map(AsRef::as_ref)
+            .filter(|id| valid_source_id(id))
+            .collect::<Vec<_>>();
+        if ids.is_empty() {
+            return Ok(HashMap::new());
         }
         let basis = BASIS_VISIBLE.as_str();
         let rows = self
             .db
-            .query(
-                &format!("SELECT episode_id, {SOURCE_LINKS} AS based_on, ({RAW_VISIBLE}) AS raw_visible FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id = $public_id AND {basis} LIMIT 1"),
-                Some(json!({"public_id": public_id,"allowed_tags":allowed_tags})),
+            .query_rows(
+                &format!("SELECT public_id, episode_id, {SOURCE_LINKS} AS based_on, ({RAW_VISIBLE}) AS raw_visible FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id IN $ids AND {basis}"),
+                Some(json!({"ids": ids, "allowed_tags":allowed_tags})),
             )
             .await?;
-        let rows = rows.as_array().ok_or_else(|| {
-            MemoryError::Storage("source identity lookup returned invalid rows".into())
-        })?;
-        let Some(row) = rows.first() else {
-            return Ok(None);
-        };
-        let sibling = if row["raw_visible"] == true {
-            None
-        } else {
+        let mut mappings = HashMap::with_capacity(rows.len());
+        for mut row in rows {
+            let Some(Value::String(public_id)) =
+                row.as_object_mut().and_then(|r| r.remove("public_id"))
+            else {
+                return Err(MemoryError::Storage("missing observation identity".into()));
+            };
+            if !ids.contains(&public_id.as_str()) {
+                return Err(MemoryError::Storage(
+                    "unexpected observation identity".into(),
+                ));
+            }
             // Only a Knowledge-authorized, independent verbatim claim may
             // survive partial withdrawal. Never expose the mixed source.
-            let Some(a) = assertion.filter(|a| {
+            let quote = if row["raw_visible"] == true {
+                None
+            } else if let Some(a) = assertion.filter(|a| {
                 a.source == public_id && a.quote == a.content && !a.quote.trim().is_empty()
-            }) else {
-                return Ok(None);
+            }) {
+                Some(a.quote.as_str())
+            } else {
+                continue;
             };
-            Some(a)
-        };
-        let record_id = row
-            .get("episode_id")
-            .and_then(Value::as_str)
-            .ok_or_else(|| {
+            let record_id = row["episode_id"].as_str().ok_or_else(|| {
                 MemoryError::Storage("source identity has invalid episode mapping".into())
             })?;
-        crate::storage::require_record_kind(record_id, "episode")?;
-        let key = record_id
-            .strip_prefix("episode:")
-            .ok_or_else(|| MemoryError::Storage("invalid episode mapping".into()))?;
-        let mut vars = json!({"key":key});
+            crate::storage::require_record_kind(record_id, "episode")?;
+            let key = record_id
+                .strip_prefix("episode:")
+                .ok_or_else(|| MemoryError::Storage("invalid episode mapping".into()))?;
+            if mappings
+                .insert(key.to_owned(), (public_id, row, quote))
+                .is_some()
+            {
+                return Err(MemoryError::Storage("duplicate episode identity".into()));
+            }
+        }
+        if mappings.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let mut vars = json!({"keys":mappings.keys().collect::<Vec<_>>()});
         let filter = temporal_filter(snapshot, &mut vars);
-        let source = self
+        let rows = self
             .db
             .query_rows(
-                &format!("SELECT *, ({CREATION} LIMIT 1)[0] AS recorded_at FROM type::record('episode',$key) WHERE {filter}"),
+                &format!(
+                    "SELECT *, record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at
+                    FROM array::map($keys, |$key| type::record('episode',$key)) WHERE {filter}"
+                ),
                 Some(vars),
             )
-            .await?
-            .into_iter()
-            .next();
-        let Some(mut source) = source else {
-            if snapshot.is_some() {
-                return Ok(None);
+            .await?;
+        let mut sources = HashMap::with_capacity(rows.len());
+        for mut source in rows {
+            let (id, info, quote) = source
+                .as_object_mut()
+                .and_then(|row| row.remove("record_key"))
+                .and_then(|key| mappings.remove(key.as_str()?))
+                .ok_or_else(|| MemoryError::Storage("unexpected episode key".into()))?;
+            if source["episode_id"] != info["episode_id"] {
+                return Err(MemoryError::Storage("episode identity mismatch".into()));
             }
+            if let Some(quote) = quote {
+                if !source["content"]
+                    .as_str()
+                    .is_some_and(|body| body.lines().any(|line| line == quote))
+                {
+                    continue;
+                }
+                source["content"] = json!(quote);
+                source["source_info"] = json!({"based_on":[]});
+                for key in [
+                    "agent_interpretation",
+                    "declared_origin",
+                    "external_source_ref",
+                ] {
+                    source[key] = Value::Null;
+                }
+            } else {
+                source["source_info"] = info;
+            }
+            sources.insert(id, source);
+        }
+        if snapshot.is_none() && !mappings.is_empty() {
             return Err(MemoryError::Storage(
                 "source identity points to a missing episode".into(),
             ));
-        };
-        if source["episode_id"] != record_id {
-            return Err(MemoryError::Storage("episode identity mismatch".into()));
         }
-        if let Some(a) = sibling {
-            if !source["content"]
-                .as_str()
-                .is_some_and(|body| body.lines().any(|line| line == a.quote))
-            {
-                return Ok(None);
-            }
-            source["content"] = json!(a.quote);
-            source["source_info"] = json!({"based_on":[]});
-            for key in [
-                "agent_interpretation",
-                "declared_origin",
-                "external_source_ref",
-            ] {
-                source[key] = Value::Null;
-            }
-        } else {
-            source["source_info"] = row.clone();
-        }
-        Ok(Some(source))
+        Ok(sources)
     }
 
     /// Internal lexical lookup under current source and dependency visibility.

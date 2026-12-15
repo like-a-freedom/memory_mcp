@@ -3,6 +3,8 @@
 mod common;
 #[path = "../src/service/mock_db/grouped_queries.rs"]
 mod grouped_queries;
+#[path = "common/observation.rs"]
+mod observation;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -21,6 +23,63 @@ use serde_json::{Value, json};
 struct QueryCountingDb {
     inner: Arc<SurrealDbClient>,
     calls: Arc<AtomicUsize>,
+}
+
+#[tokio::test]
+async fn pinned_source_reads_preserve_positions_without_per_source_round_trips() {
+    use memory_mcp::memory::api::PolicyTagVisibility;
+    use memory_mcp::storage::EpisodeStoreClient;
+
+    let memory = common::TestMemory::new(false).await;
+    let mut ids = Vec::new();
+    for i in 0..8 {
+        let note = observation::store_observation(&memory.service, &format!("Archive entry {i}"))
+            .await
+            .expect("seed observation");
+        ids.push(note.source_id);
+    }
+    ids.reverse();
+    ids.push("src_unavailable".into());
+    ids.push(ids[0].clone());
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::new(QueryCountingDb {
+        inner: memory.db_client.clone(),
+        calls: Arc::clone(&calls),
+    });
+    let store = EpisodeStoreClient::new(counted, "org");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    let access = PolicyTagVisibility::new(vec![]);
+    calls.store(0, Ordering::SeqCst);
+    view.read_sources(&access, &ids[..1]).await.expect("one");
+    let single = calls.swap(0, Ordering::SeqCst);
+
+    let batch = view.read_sources(&access, &ids).await.expect("batch");
+
+    let actual = batch
+        .selection
+        .iter()
+        .map(|slot| slot.as_ref().map(|s| s.content.as_str()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        actual,
+        [
+            Some("Archive entry 7"),
+            Some("Archive entry 6"),
+            Some("Archive entry 5"),
+            Some("Archive entry 4"),
+            Some("Archive entry 3"),
+            Some("Archive entry 2"),
+            Some("Archive entry 1"),
+            Some("Archive entry 0"),
+            None,
+            Some("Archive entry 7"),
+        ]
+    );
+    assert!(single > 0);
+    assert_eq!(calls.load(Ordering::SeqCst), single);
 }
 
 #[async_trait]

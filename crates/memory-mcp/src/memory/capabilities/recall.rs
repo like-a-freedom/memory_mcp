@@ -296,36 +296,30 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
                 visibility.allowed_tags(),
             )
             .await?;
+        let mut observations = self
+            .addressed_observations(ids, visibility.allowed_tags())
+            .await?;
+        // Preserve the request order, including holes and explicit repeats.
         let mut first = std::collections::HashMap::new();
-        let mut sources = Vec::with_capacity(ids.len());
-        for (index, id) in ids.iter().enumerate() {
-            let source = if *first.entry(id).or_insert(index) == index {
-                if let Some(a) = assertions.iter().find(|a| a.id == *id) {
-                    match self.assertion_basis(a, visibility.allowed_tags()).await? {
-                        Some(candidate)
-                            if a.cites(&candidate.episode.content)
-                                && visibility.may_read(&candidate.episode).await? =>
-                        {
-                            Some(candidate)
-                        }
-                        _ => None,
-                    }
-                } else {
-                    visible_observation(self, visibility, id).await?
-                }
-            } else {
-                None
-            };
-            sources.push(source);
-        }
-        // Move each body once and only clone it for an explicit repeated position.
         let mut positions: Vec<Option<RecalledObservation>> = Vec::with_capacity(ids.len());
-        for (index, source) in sources.into_iter().enumerate() {
-            let original = first[&ids[index]];
-            positions.push(if original == index {
-                source.map(RecalledObservation::from_candidate)
+        for (index, id) in ids.iter().enumerate() {
+            let original = *first.entry(id).or_insert(index);
+            if original != index {
+                positions.push(positions[original].clone());
+                continue;
+            }
+            let candidate = if let Some(a) = assertions.iter().find(|a| a.id == *id) {
+                self.assertion_basis(a, visibility.allowed_tags())
+                    .await?
+                    .filter(|source| a.cites(&source.episode.content))
             } else {
-                positions[original].clone()
+                observations.remove(id)
+            };
+            positions.push(match candidate {
+                Some(source) if visibility.may_read(&source.episode).await? => {
+                    Some(RecalledObservation::from_candidate(source))
+                }
+                _ => None,
             });
         }
         let read = self.source_read(positions);
