@@ -111,6 +111,18 @@ is 30 × 8 responses, leaving at least 40 for judging. The combined cap applies
 to a single schedule. Track a shared allowance across schedules separately.
 Use the same binary and participant files until all attempts have settled.
 
+### Extension rule (2026-12-15)
+
+After the 15 pairs in `memory-3`, use the revised recall guidance and error
+messages from `bbcb3314` for `memory-4`. Take the next four tasks per persona,
+with an eight-response limit and 210 combined responses available. If at least
+60 remain after reconciling all attempts and judge requests, take exactly one
+more new task per persona (`memory-5`) on the same build and settings. This
+reserves 48 for the agent and at least 12 for judging. Use the preceding
+schedule as the exclusion list each time. Stop there regardless of outcomes.
+Show the two server builds separately. The tasks differ between builds, so
+their pass rates cannot identify an effect of the guidance change.
+
 ## Grading boundary
 
 The local judge uses the original explicit checks, same-call requirements,
