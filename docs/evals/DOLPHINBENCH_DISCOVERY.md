@@ -245,6 +245,76 @@ can recur across sets. Both the parallel local tests and use of an author
 to write short search strings limit generalization. The separate actor
 trial evaluates the agent's own choice of tools and words.
 
+### Beyond position twenty
+
+A [follow-up](dolphinbench-discovery-depth-2026-12-15.csv) followed all
+continuations on the same 120 discovery requests. Ordered IDs through
+position 20 matched the saved lists exactly. The table accounts for
+all 138 facts on short requests.
+
+| First linked source | Facts | Interpretation |
+| --- | ---: | --- |
+| 1–5 | 67 | Visible early |
+| 6–20 | 26 | Ranking or additional scanning could help |
+| 21–64 | 21 | A cursor can reach these sources, at substantial cost |
+| Absent, at least two words overlap | 8 | All eight are in searches that reached the selection limit |
+| Absent, one word overlaps | 10 | Below the two-word discovery threshold for an unbound topic |
+| Absent, no overlap | 6 | Pure lexical overlap cannot retrieve these sources with these words |
+
+Overlap is the maximum number of distinct analyzed query words shared
+with any listed source for a fact. The count uses the actual database
+analyzer, after normalizing and filtering the query. `two_or_more` counts
+all stored texts with at least two such words. Neither number replays
+every eligibility rule. `query20` ends at twenty, `hints` at exhaustion.
+In particular, the raw request may contain quoted or negated conditions.
+
+For short requests, all 430 pages together reached 114 facts and at least one
+source per fact for 47 tasks. The 389 pages of the longer requests
+reached 95 facts and covered 37 tasks this way. In each set 47 of 60
+searches reported a selection limit. The six losses at five were
+concentrated in three short requests. Their linked sources fell from
+positions 4 to 19 (three facts), 1 to 42 (two), and 1 to 6 (one).
+Common words and a high count of matched terms alone give no guarantee
+of a high rank. This is post hoc analysis on the same inputs.
+
+### Cost of reading the remaining evidence
+
+The frozen agent builds predate this change. Commit `65cde6e6` batches
+public source identities and validated episode keys. Claim-specific
+projection remains separate. Current permissions, dependency visibility,
+withdrawals and cursor membership are still checked. In a controlled
+storage test eight distinct raw sources, one unknown and one duplicate
+required 17 adapter calls before and two after. A single ID required two.
+
+Compare default debug build SHA-256
+`87a8f906716a0b4e1ed66a6eb220570b94900b67148f1b2ce1fef7c8194fb39d`
+against the frozen discovery build on the three stores. All 102 paired
+requests (203 pages per arm) matched field by field, comparing presence
+for opaque tokens. Read back the source text at its reported offset.
+See the [cost rows](recall-addressed-cost-2026-12-15.csv), with arm 0
+for the frozen executable and arm 1 for the later batch implementation.
+
+| Read | Pairs | Median before, ms | Median after, ms |
+| --- | ---: | ---: | ---: |
+| 1 ID | 12 | 13.7 | 14.6 |
+| 8 IDs | 12 | 101.8 | 26.6 |
+| 32 IDs | 12 | 417.1 | 71.2 |
+| 64 IDs | 12 | 794.8 | 119.7 |
+| Mixed IDs, observation window | 12 | 728.4 | 76.2 |
+| Mixed IDs, recording window | 12 | 899.4 | 213.4 |
+| Mixed IDs, event window | 12 | 695.7 | 19.0 |
+| Short hints, all pages | 18 | 5,650.9 | 1,304.7 |
+| Same searches, opening alone | 18 | 307.0 | 312.7 |
+
+Use overview, the history anchor and `known_at=2026-12-15T15:52:30Z`.
+Within each history order accepted entries by the SHA-256 of their session
+ID. Use the first four disjoint groups of 64, taking prefixes of each.
+Mixed groups take the first 61 plus one unknown, one invalid and a repeat
+of the first. Apply each window from 2025-01-01 UTC. Exhaust the first six
+short searches per history. Alternate starting arm by history and group or
+query number. The speedup comes from reduced repeated reads on subsequent
+pages. Nothing here measures a change in grades.
+
 ## Transfer results
 
 Both programs read back all 1,207 documents exactly. On 1,252 English and
