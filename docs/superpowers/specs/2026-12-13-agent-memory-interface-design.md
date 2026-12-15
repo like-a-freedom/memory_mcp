@@ -197,6 +197,18 @@ to another position. Set `source_preview` and partial coverage when any
 returned source text is shortened, even on the last page. Verify selected
 IDs with the same snapshot and window using `full` and its text cursors.
 An excerpt can omit qualifications or other matching passages.
+
+On the opening `standard` or `full` query page, a split first source can
+leave room for excerpts of later hits. Return them in optional
+`other_matches` using the overview passage and offset rules. Preserve
+attribution and descriptive labels. Set `source_preview` even if one of
+these secondary sources happens to fit in full. Allocate space to the
+primary item first. Bound the total addition including guidance by 8 KiB
+and keep the same 32 KiB page limit. Omit the field when the next preview
+cannot fit. Do not advance the cursor past any preview. It continues the
+primary text and will still visit the later hits in order. Never add this
+field to ID reads, brief reads, overview or continuations. Verify previewed
+sources by ID on the same snapshot and window before relying on them.
 Preserve attribution and unresolved conflicts at every detail level.
 Reserve at most 8 KiB per page for repeated conflict pairs. Bound each
 side by the requested detail and one tenth of the serialized page budget

@@ -152,6 +152,42 @@ async fn addressed_page_rejects_an_unbounded_reference_list_before_lookup() {
 }
 
 #[tokio::test]
+async fn query_previews_show_only_positions_authorized_for_this_read() {
+    let memory = common::TestMemory::new(false).await;
+    store_observation(&memory.service, "Lantern private")
+        .await
+        .expect("store");
+    memory
+        .db_client
+        .query(
+            "UPDATE episode SET policy_tags=['private'] WHERE content='Lantern private'",
+            None,
+            "org",
+        )
+        .await
+        .expect("restrict");
+    let public = store_observation(&memory.service, "Lantern public")
+        .await
+        .expect("store");
+    store_observation(&memory.service, &"Lantern ".repeat(175))
+        .await
+        .expect("store");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let first = pages
+        .search(
+            "local",
+            &PolicyTagVisibility::new(vec![]),
+            "Lantern",
+            RecallDetail::Standard,
+            None,
+        )
+        .await
+        .expect("page");
+    assert_eq!(first.other_matches.len(), 1);
+    assert_eq!(first.other_matches[0].source_id, public.source_id);
+}
+
+#[tokio::test]
 async fn cursor_rechecks_grants_for_already_consumed_positions() {
     let memory = common::TestMemory::new(false).await;
     let private = store_observation(&memory.service, "earlier")
@@ -638,6 +674,7 @@ fn escaped_page(bytes: usize) -> memory_mcp::memory::api::SourcePage {
 
     let mut page = SourcePage {
         subject: None,
+        other_matches: vec![],
         read: SourceRead {
             conflicts: vec![],
             selection: vec![Some(RecalledObservation {

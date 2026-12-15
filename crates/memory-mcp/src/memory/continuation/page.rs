@@ -4,10 +4,13 @@ use crate::MemoryError;
 use crate::memory::api::{
     EvidenceWindow, RecallDetail, RecalledObservation, SourceLimitation, SubjectMatch,
 };
+use crate::memory::retrieval::PreviewTerms;
 
 pub struct SourcePage {
     pub subject: Option<SubjectMatch>,
     pub read: Addressed,
+    /// Previewing later sources does not consume any selection positions.
+    pub other_matches: Vec<RecalledObservation>,
     pub snapshot: String,
     pub cursor: Option<String>,
     pub start_index: usize,
@@ -93,6 +96,10 @@ enum Coverage {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RecallPayload<'a> {
     items: Vec<PublicItem<'a>>,
+    /// Previews of later query hits. The cursor still continues the first
+    /// source. Read selected ids at this snapshot and window for full text.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    other_matches: &'a [RecalledObservation],
     coverage: Coverage,
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     limitations: &'a [SourceLimitation],
@@ -121,6 +128,7 @@ impl SourcePage {
         let read = &self.read;
         RecallPayload {
             items: vec![],
+            other_matches: &self.other_matches,
             coverage: if read.limitations.is_empty() {
                 Coverage::Complete
             } else {
@@ -150,6 +158,9 @@ impl SourcePage {
             return Some("Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.".into());
         }
         let hint = match self.next_source_offset {
+            Some(_) if !self.other_matches.is_empty() => Some(
+                "Send cursor alone to continue the first source. Verify other_matches previews by selected ids with this snapshot, the same window and detail=full.",
+            ),
             next if read.limitations.contains(&SourceLimitation::SourcePreview) => {
                 Some(if next.is_some() {
                     "Previews only. Use cursor alone for more sources. Verify selected ids with this snapshot, the same window and detail=full."
@@ -175,6 +186,8 @@ impl SourcePage {
             Some(
                 "Only partial_match leads. They may cover just the subject and two details. Verify each condition separately with this snapshot and the same window.",
             )
+        } else if !self.other_matches.is_empty() {
+            Some("Verify any missing details on partial_match items.")
         } else {
             read.selection.iter().flatten().any(|item| item.partial_match)
                 .then_some("Verify missing details on partial_match items. Search separately with this snapshot and the same window.")
@@ -186,6 +199,51 @@ impl SourcePage {
             .flatten()
             .collect::<Vec<_>>();
         (!hints.is_empty()).then(|| hints.join(" "))
+    }
+
+    /// When a long first hit takes the entire position range, let the caller
+    /// inspect the next matches without consuming them or shrinking the hit.
+    fn preview_later_matches(&mut self, query: &str) -> Result<(), MemoryError> {
+        let later = self.read.selection.split_off(1);
+        let primary = serde_json::json!(public_item(self.read.selection[0].as_ref()))
+            .to_string()
+            .len();
+        // The envelope includes an empty items array. Account for all new
+        // fields and guidance as well as escaped source bytes.
+        let before = serde_json::json!(self.envelope()).to_string().len();
+        let limit = MAX_PAYLOAD
+            .saturating_sub(primary)
+            .min(before + MAX_PAYLOAD / 4);
+        let terms = PreviewTerms::new(query);
+        let mut remaining = 0;
+        for mut source in later.into_iter().flatten() {
+            center_preview(&mut source, &terms)?;
+            let (excerpt, _) = crate::memory::retrieval::bounded_prefix(
+                &source.content,
+                RecallDetail::Overview.scalar_limit(),
+                MAX_PAYLOAD / 4,
+            );
+            source.content = excerpt.to_owned();
+            if self.other_matches.is_empty() {
+                self.other_matches.push(source);
+                self.read.limitations.push(SourceLimitation::SourcePreview);
+                let size = serde_json::json!(self.envelope()).to_string().len();
+                let Some(room) = limit.checked_sub(size) else {
+                    self.other_matches.clear();
+                    self.read.limitations.pop();
+                    break;
+                };
+                remaining = room;
+            } else {
+                let size = serde_json::json!(&source).to_string().len() + 1;
+                let Some(room) = remaining.checked_sub(size) else {
+                    break;
+                };
+                remaining = room;
+                self.other_matches.push(source);
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn payload(&self) -> Result<serde_json::Value, MemoryError> {
@@ -202,6 +260,24 @@ impl SourcePage {
         }
         Ok(result)
     }
+}
+
+fn center_preview(
+    source: &mut RecalledObservation,
+    terms: &PreviewTerms,
+) -> Result<(), MemoryError> {
+    let offset = terms.offset(&source.content, RecallDetail::Overview.scalar_limit());
+    if offset > 0 {
+        let byte = source
+            .content
+            .char_indices()
+            .nth(offset)
+            .ok_or_else(invalid_cursor)?
+            .0;
+        source.content.drain(..byte);
+        source.preview_offset = Some(offset);
+    }
+    Ok(())
 }
 
 impl RecallPages {
@@ -257,6 +333,7 @@ impl RecallPages {
         let mut page = SourcePage {
             subject,
             read,
+            other_matches: Vec::new(),
             snapshot,
             start_index: cursor.index,
             source_offset: cursor.offset,
@@ -273,7 +350,7 @@ impl RecallPages {
             .query
             .as_deref()
             .filter(|_| overview)
-            .map(crate::memory::retrieval::PreviewTerms::new);
+            .map(PreviewTerms::new);
         let mut previewed = false;
         let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
         if added {
@@ -285,17 +362,7 @@ impl RecallPages {
         let mut next = None;
         for (index, item) in page.read.selection.iter_mut().enumerate() {
             if let (Some(terms), Some(source)) = (&terms, item.as_mut()) {
-                let offset = terms.offset(&source.content, cursor.detail.scalar_limit());
-                if offset > 0 {
-                    let byte = source
-                        .content
-                        .char_indices()
-                        .nth(offset)
-                        .ok_or_else(invalid_cursor)?
-                        .0;
-                    source.content.drain(..byte);
-                    source.preview_offset = Some(offset);
-                }
+                center_preview(source, terms)?;
             }
             let body = item
                 .as_mut()
@@ -346,6 +413,15 @@ impl RecallPages {
         }
         page.next_source_offset = next.map(|(_, offset)| offset);
         page.cursor = if let Some((index, offset)) = next {
+            if offset > 0
+                && cursor.index == 0
+                && cursor.offset == 0
+                && matches!(cursor.detail, RecallDetail::Standard | RecallDetail::Full)
+                && page.read.selection.len() > 1
+                && let Some(query) = cursor.query.as_deref()
+            {
+                page.preview_later_matches(query)?;
+            }
             page.read
                 .selection
                 .truncate(index + usize::from(offset > 0));

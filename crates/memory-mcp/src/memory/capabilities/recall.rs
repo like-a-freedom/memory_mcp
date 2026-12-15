@@ -451,7 +451,7 @@ pub struct RecalledObservation {
     #[serde(rename = "id")]
     pub source_id: String,
     pub content: String,
-    /// Unicode scalar start of a non-prefix overview excerpt in the original source.
+    /// Unicode scalar start of a non-prefix excerpt in overview or other_matches.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview_offset: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]

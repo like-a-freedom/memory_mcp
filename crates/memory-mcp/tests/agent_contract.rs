@@ -1500,6 +1500,153 @@ async fn overview_of_short_sources_needs_no_preview_warning() {
 }
 
 #[tokio::test]
+async fn a_long_query_hit_shows_later_passages_without_advancing_the_text_cursor() {
+    let mut client = Client::new().await;
+    let earlier = format!("{} Forge intake closes on Tuesday.", "灰 ".repeat(600));
+    let newest = format!("Forge intake {}", "ж".repeat(8_100));
+    let receipt = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":earlier}, {"content":newest}
+            ]}),
+        )
+        .await;
+    let ids = &receipt["structuredContent"]["results"];
+    let initial = client
+        .call("recall", json!({"query":"Forge intake","detail":"full"}))
+        .await;
+    let page = &initial["structuredContent"];
+    assert_eq!(page["items"].as_array().expect("page").len(), 1);
+    assert_eq!(page["items"][0]["id"], ids[1]["id"]);
+    assert_eq!(
+        page["items"][0]["content"]
+            .as_str()
+            .expect("primary")
+            .chars()
+            .count(),
+        8000
+    );
+    assert_eq!(page["next_source_offset"], 8000);
+    let preview = &page["other_matches"][0];
+    assert_eq!(preview["id"], ids[0]["id"]);
+    let offset = preview["preview_offset"].as_u64().expect("offset") as usize;
+    assert_eq!(
+        preview["content"],
+        earlier.chars().skip(offset).take(300).collect::<String>()
+    );
+    assert!(
+        preview["content"]
+            .as_str()
+            .expect("excerpt")
+            .contains("closes on Tuesday")
+    );
+    let guidance = page["guidance"].as_str().expect("guidance");
+    assert!(
+        guidance.contains("cursor alone")
+            && guidance.contains("other_matches")
+            && guidance.contains("snapshot")
+    );
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limitations")
+            .contains(&json!("source_preview"))
+    );
+    let next = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    let continued = &next["structuredContent"];
+    assert_eq!(continued["items"][0]["id"], ids[1]["id"]);
+    assert_eq!(continued["source_offset"], 8000);
+    assert_eq!(
+        continued["items"][0]["content"],
+        newest.chars().skip(8000).collect::<String>()
+    );
+    assert_eq!(continued["items"][1]["content"], earlier);
+    assert!(continued.get("other_matches").is_none());
+}
+
+#[tokio::test]
+async fn additional_query_passages_respect_escaped_bytes_and_retain_partial_labels() {
+    let mut client = Client::new().await;
+    let mut items =
+        vec![json!({"content":format!("Orchard crate size guide {}", "x".repeat(1300))})];
+    items.extend(
+        (0..18)
+            .map(|i| json!({"content":format!("Orchard crate size {i} {}", "🪵\"".repeat(155))})),
+    );
+    client.call("remember", json!({"items":items})).await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Orchard crate size guide","include_partial":true}),
+        )
+        .await;
+    let page = &response["structuredContent"];
+    let previews = page["other_matches"].as_array().expect("previews");
+    assert!(!previews.is_empty() && previews.len() < 18);
+    assert_eq!(previews[0]["partial_match"], true);
+    assert!(page["other_matches"].to_string().len() <= 8192);
+    assert!(page.to_string().len() <= 32768);
+    assert_eq!(page["next_source_offset"], 1200);
+}
+
+#[tokio::test]
+async fn an_oversized_preview_never_removes_attribution_to_make_it_fit() {
+    let mut client = Client::new().await;
+    let receipt = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Lantern archive", "interpretation":"i".repeat(8192)},
+                {"content":"Lantern ".repeat(175)}
+            ]}),
+        )
+        .await;
+    assert_eq!(
+        receipt["structuredContent"]["results"][0]["status"],
+        "stored"
+    );
+    let initial = client.call("recall", json!({"query":"Lantern"})).await;
+    let page = &initial["structuredContent"];
+    assert_eq!(page["next_source_offset"], 1200);
+    assert!(page.get("other_matches").is_none());
+    assert!(
+        !page["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("source_preview"))
+    );
+    let next = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    let item = &next["structuredContent"]["items"][1];
+    assert_eq!(item["content"], "Lantern archive");
+    assert_eq!(item["attribution"]["interpretation"], "i".repeat(8192));
+}
+
+#[tokio::test]
+async fn a_long_addressed_read_keeps_later_positions_for_the_cursor_only() {
+    let mut client = Client::new().await;
+    let receipt = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"x".repeat(1400)}, {"content":"second position"}
+            ]}),
+        )
+        .await;
+    let ids = &receipt["structuredContent"]["results"];
+    let response = client
+        .call("recall", json!({"ids":[ids[0]["id"],ids[1]["id"]]}))
+        .await;
+    let page = &response["structuredContent"];
+    assert_eq!(page["next_source_offset"], 1200);
+    assert!(page.get("other_matches").is_none());
+}
+
+#[tokio::test]
 async fn overview_exposes_later_matches_without_consuming_the_first_source() {
     let mut client = Client::new().await;
     let text = format!("Kiln {}", "陶".repeat(900));
