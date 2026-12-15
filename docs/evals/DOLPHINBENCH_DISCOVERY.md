@@ -69,6 +69,20 @@ in a retrieval measure cannot establish a twofold change in completed
 actions. The previous candidate completed 18 of 30 assignments. On that
 sample even perfect completion would be 1.67 times the observed rate.
 
+## Transfer beyond histories
+
+Use the [mixed TyDi QA store](RECALL_TYDI_TRANSFER.md) as a secondary
+retrieval check. This fixture has been used in prior research. Keep all
+1,252 English and Russian questions, with identical question text,
+reference date and overview detail. Alternate arm order. Compare the
+first five distinct IDs on the first page with the source passage. Then
+repeat each search on its snapshot with an observation window that
+excludes that passage. Count scope violations and the frequency of
+nonempty alternatives separately. Other documents may discuss the topic.
+The benchmark supplies no labels for their usefulness. Never treat a lead
+as confirmation. Report errors and latency. This is a source retrieval
+check without answer generation.
+
 ## Independent agent comparison
 
 The new authorization covers 600 GPT-6 Luna responses in total. Apply the
