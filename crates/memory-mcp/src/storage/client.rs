@@ -399,16 +399,6 @@ impl SurrealDbClient {
         super::migrations::run_migrations(self, namespace).await
     }
 
-    /// Executes a migration script that returns no result (C5 seam: the
-    /// migration runtime in `migrations.rs` is the only consumer).
-    pub(crate) async fn execute_migration_script(
-        &self,
-        sql: &str,
-        namespace: &str,
-    ) -> Result<(), MemoryError> {
-        self.execute_raw_query(sql, None, namespace).await
-    }
-
     /// Embedding dimension used to render migration SQL templates (C5 seam).
     pub(crate) fn migration_embedding_dimension(&self) -> usize {
         self.fact_embedding_dimension
@@ -496,33 +486,40 @@ impl SurrealDbClient {
         }
     }
 
-    /// Execute a query that doesn't return a value (internal helper).
-    async fn execute_raw_query(
+    /// Submit a schema script once. Earlier statements may already have
+    /// committed when a later one fails, and a client timeout does not
+    /// cancel a server-side rebuild. Only the migration runner owns replay.
+    pub(crate) async fn execute_migration_script(
         &self,
         sql: &str,
-        vars: Option<Value>,
         namespace: &str,
     ) -> Result<(), MemoryError> {
+        use crate::platform::persistence::transactions::{DbRetryPolicy, with_db_retry_policy};
+
         let timer = Instant::now();
         self.logger.log(
             build_db_execute_event(
                 "db.execute_raw_query.start",
                 namespace,
                 sql,
-                vars.as_ref(),
+                None,
                 None,
                 None,
             ),
             LogLevel::Debug,
         );
 
-        let vars_for_retry = vars.clone();
-        let result = crate::platform::persistence::transactions::with_db_retry(
-            "execute_raw_query",
-            &self.logger,
-            || self.execute_sql_void_with_timing(sql, vars_for_retry.clone(), namespace),
-        )
-        .await;
+        let policy = DbRetryPolicy {
+            attempts: 1,
+            timeout_attempts: 1,
+            per_attempt_timeout: super::v4_maintenance::rebuild_timeout(),
+            ..DbRetryPolicy::default()
+        };
+        let result = with_db_retry_policy("execute_raw_query", &policy, &self.logger, || {
+            sql_query_take(self, namespace, sql, None)
+        })
+        .await
+        .map(|_| ());
 
         match result {
             Ok(()) => {
@@ -531,7 +528,7 @@ impl SurrealDbClient {
                         "db.execute_raw_query.done",
                         namespace,
                         sql,
-                        vars.as_ref(),
+                        None,
                         Some(timer.elapsed()),
                         None,
                     ),
@@ -553,7 +550,7 @@ impl SurrealDbClient {
                         "db.execute_raw_query.error",
                         namespace,
                         sql,
-                        vars.as_ref(),
+                        None,
                         Some(timer.elapsed()),
                         Some(&err),
                     ),
@@ -572,17 +569,6 @@ impl SurrealDbClient {
         namespace: &str,
     ) -> Result<SurrealValue, MemoryError> {
         sql_query_take(self, namespace, sql, vars).await
-    }
-
-    /// Shared SQL execution: runs a query and discards the result.
-    async fn execute_sql_void_with_timing(
-        &self,
-        sql: &str,
-        vars: Option<Value>,
-        namespace: &str,
-    ) -> Result<(), MemoryError> {
-        sql_query_take(self, namespace, sql, vars).await?;
-        Ok(())
     }
 }
 

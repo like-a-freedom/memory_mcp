@@ -163,7 +163,8 @@ pub(crate) enum MaintenanceOutcome {
 }
 
 pub(crate) const MAINTENANCE_REVISION: &str = "surrealdb_4_index_rebuild_v2";
-/// Default bound for one `REBUILD INDEX`. SurrealDB 4 blocks the statement
+/// Default bound for one maintenance rebuild or catalog script (which
+/// can contain multiple rebuilds). SurrealDB 4 blocks the statement
 /// until the index is ready again, so a large store legitimately needs
 /// longer than a minute; operators can raise it with
 /// `SURREALDB_V4_MAINTENANCE_TIMEOUT_SECS`.
@@ -178,7 +179,7 @@ fn rebuild_timeout_from(raw: Option<&str>) -> Duration {
         .unwrap_or_else(|| Duration::from_secs(DEFAULT_REBUILD_TIMEOUT_SECS))
 }
 
-fn rebuild_timeout() -> Duration {
+pub(super) fn rebuild_timeout() -> Duration {
     rebuild_timeout_from(std::env::var(REBUILD_TIMEOUT_ENV).ok().as_deref())
 }
 

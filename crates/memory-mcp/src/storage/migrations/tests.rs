@@ -12,31 +12,40 @@ async fn stale_migration_owner_cannot_mark_applied() {
         .await
         .expect("runner schema");
     let id = migration_record_id("057_fact_access_isolation.surql");
+    let old_owner = migration_owner();
     create_migration_lease(
         &client,
         &id,
         "057_fact_access_isolation.surql",
         "checksum",
-        "old-owner",
+        &old_owner,
         namespace,
     )
     .await
     .expect("initial lease");
     client
         .query(
-            "UPDATE script_migration SET owner = 'new-owner' WHERE owner = 'old-owner'",
+            "UPDATE script_migration SET lease_expires_at = time::now() - 1s",
             None,
             namespace,
         )
         .await
-        .expect("deterministic lease takeover");
+        .expect("expire the first reservation");
+    // Two attempts can run on the same executor thread, or on replicas
+    // sharing a PID and worker name. Only the second may finish the script.
+    let successor = migration_owner();
+    assert!(
+        claim_existing_migration(&client, &id, &successor, namespace)
+            .await
+            .expect("reclaim expired reservation")
+    );
 
     let result = mark_migration_applied(
         &client,
         &id,
         "057_fact_access_isolation.surql",
         "checksum",
-        "old-owner",
+        &old_owner,
         namespace,
     )
     .await;
@@ -48,7 +57,7 @@ async fn stale_migration_owner_cannot_mark_applied() {
         .expect("read ledger")
         .expect("ledger exists");
     assert_eq!(ledger["status"], "applying");
-    assert_eq!(ledger["owner"], "new-owner");
+    assert_eq!(ledger["owner"], successor);
 }
 
 #[tokio::test]
@@ -587,4 +596,89 @@ async fn schema_postconditions_reject_missing_required_resources() {
     let message = error.to_string();
     assert!(message.contains("missing table"));
     assert!(message.contains("entity"));
+}
+
+#[tokio::test]
+async fn migration_does_not_resubmit_committed_statements_on_transient_error() {
+    let namespace = "ddl_once";
+    let client = SurrealDbClient::connect_in_memory("upgrade", namespace, "error")
+        .await
+        .expect("disposable database");
+    ensure_migration_runner_schema(&client, namespace)
+        .await
+        .expect("runner schema");
+    let migration = MigrationScript {
+        file_name: "partial_commit.surql",
+        sql: "DEFINE TABLE IF NOT EXISTS applied_chunk SCHEMALESS;
+              CREATE applied_chunk SET submitted = true;
+              THROW 'Transaction conflict';",
+    };
+
+    let error = apply_versioned_migration(&client, namespace, &migration)
+        .await
+        .expect_err("the last statement failed");
+
+    assert!(error.to_string().contains("Transaction conflict"));
+    let submissions = client
+        .query("SELECT VALUE submitted FROM applied_chunk", None, namespace)
+        .await
+        .expect("read committed statements");
+    assert_eq!(submissions, json!([true]));
+}
+
+async fn ddl_store(owner: &str) -> (SurrealDbClient, String) {
+    let client = SurrealDbClient::connect_in_memory("upgrade", "ddl", "error")
+        .await
+        .expect("disposable database");
+    ensure_migration_runner_schema(&client, "ddl")
+        .await
+        .expect("runner schema");
+    let id = migration_record_id("rebuild.surql");
+    create_migration_lease(&client, &id, "rebuild.surql", "checksum", owner, "ddl")
+        .await
+        .expect("start migration");
+    (client, id)
+}
+
+#[tokio::test]
+async fn long_ddl_extends_its_reservation_before_another_runner_can_take_over() {
+    let (client, id) = ddl_store("indexer").await;
+    client
+        .query(
+            "UPDATE script_migration SET lease_expires_at = time::now() + 15s",
+            None,
+            "ddl",
+        )
+        .await
+        .expect("partly spent lease");
+    tokio::time::pause();
+    lease::run_ddl(&client, &id, "indexer", "ddl", async {
+        tokio::time::advance(Duration::from_secs(12)).await;
+        Ok(())
+    })
+    .await
+    .expect("completed index rebuild");
+    let long_enough = client
+        .query(
+            "SELECT VALUE lease_expires_at > time::now() + 20s FROM script_migration",
+            None,
+            "ddl",
+        )
+        .await
+        .expect("check remaining time");
+    assert_eq!(long_enough, json!([true]));
+}
+
+#[tokio::test]
+async fn long_ddl_does_not_extend_a_successor_lease() {
+    let (client, id) = ddl_store("successor").await;
+    let before = client.select_one(&id, "ddl").await.expect("original lease");
+    tokio::time::pause();
+    let result = lease::run_ddl(&client, &id, "old", "ddl", async {
+        tokio::time::advance(Duration::from_secs(12)).await;
+        Ok(())
+    })
+    .await;
+    assert!(matches!(result, Err(MemoryError::Storage(_))));
+    assert_eq!(client.select_one(&id, "ddl").await.expect("lease"), before);
 }

@@ -389,9 +389,14 @@ async fn apply_versioned_migration(
     crate::logging::upgrade::phase(migration.file_name);
     let execution = async {
         if migration_has_statements(&rendered_sql) {
-            client
-                .execute_migration_script(&rendered_sql, namespace)
-                .await?;
+            lease::run_ddl(
+                client,
+                &record_id,
+                &owner,
+                namespace,
+                client.execute_migration_script(&rendered_sql, namespace),
+            )
+            .await?;
         }
         if migration.file_name == "057_fact_access_isolation.surql" {
             backfill_fact_access(client, namespace, &record_id, &owner).await?;

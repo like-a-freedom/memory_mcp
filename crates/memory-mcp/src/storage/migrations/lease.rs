@@ -143,11 +143,9 @@ pub(super) fn migration_record_body(record_id: &str) -> Result<&str, MemoryError
 }
 
 pub(super) fn migration_owner() -> String {
-    format!(
-        "{}:{}",
-        std::process::id(),
-        std::thread::current().name().unwrap_or("migration")
-    )
+    // The token fences one attempt. Replicas and retries can share both the
+    // PID and the executor thread name.
+    uuid::Uuid::new_v4().simple().to_string()
 }
 
 pub(super) fn migration_status(record: &Value) -> Option<&str> {
@@ -163,4 +161,45 @@ pub(super) fn migration_lease_is_active(record: &Value) -> bool {
         return false;
     };
     lease > chrono::Utc::now()
+}
+
+/// A blocking index rebuild can outlast the initial reservation. Keep its
+/// statement alive across renewals and never grant a stale owner more time.
+pub(super) async fn run_ddl(
+    client: &SurrealDbClient,
+    record_id: &str,
+    owner: &str,
+    namespace: &str,
+    script: impl Future<Output = Result<(), MemoryError>>,
+) -> Result<(), MemoryError> {
+    let mut script = std::pin::pin!(script);
+    let period = std::time::Duration::from_secs(MIGRATION_LEASE_SECS.unsigned_abs() / 3);
+    loop {
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep(period) => {}
+            outcome = &mut script => return outcome,
+        }
+        let renewed = client.query(
+            "UPDATE type::record('script_migration', $key)
+             SET lease_expires_at = type::datetime($until)
+             WHERE status = 'applying' AND owner = $owner AND lease_expires_at > time::now()
+             RETURN VALUE owner",
+            Some(json!({
+                "key": migration_record_body(record_id)?,
+                "owner": owner,
+                "until": (chrono::Utc::now() + chrono::Duration::seconds(MIGRATION_LEASE_SECS)).to_rfc3339(),
+            })),
+            namespace,
+        ).await;
+        if !matches!(&renewed, Ok(rows) if rows[0] == owner) {
+            // Dropping a remote request does not stop the DDL. Wait for its
+            // outcome before the fenced failure transition permits a retry.
+            script.await?;
+            renewed?;
+            return Err(MemoryError::Storage(format!(
+                "migration `{record_id}` lost its applying lease during schema changes"
+            )));
+        }
+    }
 }
