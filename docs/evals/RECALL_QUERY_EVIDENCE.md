@@ -196,3 +196,37 @@ adding 71 ASCII bytes each. The two builds also passed all
 [60 positive and 132 negative controls](RECALL_SEARCH_TRANSFER.md#separate-controlled-checks)
 each. These checks cover what the server returns. A fresh agent trial
 would be needed to measure any effect on decisions.
+
+## What if a separate query omitted a number?
+
+### Exploratory protocol
+
+The grades and the overlap analysis above are known. Fix this diagnostic
+before running it. It cannot change a grade or justify a server rewrite.
+The [later executable](RECALL_RUSSIAN_QUESTIONS.md#frozen-builds-and-additional-historical-comparison)
+`092aa025` has the new guidance. Replay the 114 successful queries from the
+29 mutually graded pairs on private copies. Preserve both clocks, options
+and observation windows. Use the same server for both sets of queries so
+only the agent's original search choices differ. Keep tasks without a
+query in all task and fact denominators.
+
+For each empty primary list on this server, probe two separate changes
+from the original. Never change the leading word. Split on whitespace
+and ignore the same surrounding punctuation as in the literal analysis.
+
+1. Omit standalone numbers matching `[+-]?[0-9]+([.][0-9]+)?`.
+2. Omit all words containing an ASCII digit, including codes and dates.
+
+Keep the other words in order, preserving a final question mark. Skip a
+probe when nothing changes. Use the original response's snapshot for
+each probe. Count the first five primary items and the entire primary
+page, excluding previews and subsequent calls. Count gains over the union
+of **all** original pages per task, not just the empty calls. Count a
+linked fact once. Report candidate failures separately. Record nonempty
+pages with no linked source. A linked item need not meet the omitted
+condition, and another item could also be relevant.
+
+Apply the same procedure to the [36 wrong-literal controls](RECALL_SEARCH_TRANSFER.md#separate-controlled-checks).
+The original number or code is mandatory in these cases. Report how
+often a nonempty result would be misleading if used for the original
+request. Neither probe changes a product default or reaches an agent.
