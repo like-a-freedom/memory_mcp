@@ -97,12 +97,6 @@ class Comparison(unittest.TestCase):
             self.assertEqual(allowed, ["recall"])
 
     def test_conflict_retains_usage_but_cannot_resume_or_dispatch(self):
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
-        from unittest.mock import patch
-
-        from agent_panel import PanelCodex
-        from codex_backend import ConflictingPreview
         from test_codex import events
 
         sequence = events()
@@ -117,6 +111,32 @@ class Comparison(unittest.TestCase):
                 },
             },
         )
+        self.assert_rejected(sequence)
+
+    def test_proposal_before_final_is_rejected_even_with_reasoning(self):
+        import json
+
+        from test_codex import events
+
+        sequence = events()
+        proposal = {**sequence[2]["item"], "phase": "commentary"}
+        sequence[2]["item"]["text"] = json.dumps(
+            {"tool": "final", "arguments_json": "{}", "answer": "Awaiting evidence."}
+        )
+        sequence[2:2] = [
+            {"type": "item.completed", "item": {"type": "reasoning"}},
+            {"type": "item.completed", "item": proposal},
+        ]
+        self.assert_rejected(sequence)
+
+    def assert_rejected(self, sequence):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from agent_panel import PanelCodex
+        from codex_backend import ConflictingPreview
+
         with (
             TemporaryDirectory() as tmp,
             patch("codex_backend.invoke", return_value=sequence) as invoke,
