@@ -14,6 +14,18 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
 const SOURCE_LINKS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
     WHERE source_id = $parent.public_id ORDER BY target_source_id)";
 
+// BM25 term-frequency saturation with a fixed 100-token reference length
+// (k1 = 1.2, b = 0.75). No corpus statistics: later writes or invisible
+// records must not change a pinned search. Count each query stem once.
+const LOCAL_RELEVANCE: &str = "{
+    LET $tokens = search::analyze('memory_fts', content);
+    LET $penalty = 0.3 + 0.009 * array::len($tokens);
+    RETURN math::sum(array::map(array::distinct(search::analyze('memory_fts', $query)), |$stem| {
+        LET $count = array::len(array::filter_index($tokens, $stem));
+        RETURN $count / ($count + $penalty);
+    }));
+}";
+
 /// The class tokenizer indexes an ASCII hyphen as a required punctuation
 /// term. Split word compounds for FTS only, after literal identity resolution.
 /// Preserve signs, numeric ranges and punctuation outside word boundaries.
@@ -36,12 +48,13 @@ struct DescriptiveQuery {
 }
 
 impl DescriptiveQuery {
+    const MAX_TERMS: usize = 8;
+
     // Every eligible record contains the topic and at least one descriptor.
     // Bind whole conjunctions so the FTS index can intersect their postings.
     // For longer inputs keep the topic scan rather than truncate the query.
     fn predicate(&self, vars: &mut Value, original: &str) -> String {
-        const MAX_TERMS: usize = 8;
-        if self.terms.len() > MAX_TERMS {
+        if self.terms.len() > Self::MAX_TERMS {
             vars["query"] = json!(self.topic);
             vars["literal"] = json!(self.alias);
             return original.to_owned();
@@ -539,12 +552,18 @@ impl EpisodeStoreClient {
             "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref()), "limit": limit
         });
         let filter = temporal_filter(snapshot, &mut vars);
-        // FTS statistics include later inserts. Only use term membership in
-        // a pinned view, with a stable revision and identity ordering.
-        let score = if snapshot.is_some() {
-            "known_revision"
+        let description = descriptive_query(query, binding, literal);
+        // Keep recency for short lookups and bound names. An alias and
+        // its canonical form must not compete on their token frequencies.
+        let (score, ties) = if snapshot.is_none() {
+            (score, "")
+        } else if binding.is_none()
+            && description.is_some()
+            && query.split_whitespace().count() <= DescriptiveQuery::MAX_TERMS + 1
+        {
+            (LOCAL_RELEVANCE, "revision DESC,")
         } else {
-            score
+            ("known_revision", "")
         };
         let basis = BASIS_VISIBLE.as_str();
         // Rank small references first. Only the bounded page needs full
@@ -570,14 +589,14 @@ impl EpisodeStoreClient {
             )
         };
         let strict = select(
-            &format!("id, episode_id, {score} AS score"),
+            &format!("id, episode_id, known_revision AS revision, {score} AS score"),
             &eligible(predicate),
-            "",
+            ties,
         );
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
         // Never mix weaker hits into a nonempty exact result.
         if rows.as_array().is_some_and(Vec::is_empty)
-            && let Some(description) = descriptive_query(query, binding, literal)
+            && let Some(description) = description
         {
             let predicate = description.predicate(&mut vars, predicate);
             vars["terms"] = json!(description.terms.join(" "));

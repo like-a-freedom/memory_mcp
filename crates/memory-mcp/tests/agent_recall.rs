@@ -783,3 +783,42 @@ async fn addressed_sources_report_effective_window_and_unavailable_positions() {
             .contains(&SourceLimitation::UnversionedSources)
     );
 }
+
+#[tokio::test]
+async fn descriptive_order_ignores_later_corpus_changes_at_the_same_snapshot() {
+    use memory_mcp::memory::api::{PolicyTagVisibility, search_observations};
+    use memory_mcp::storage::EpisodeStoreClient;
+    let memory = common::TestMemory::new(false).await;
+    let query = "Atlas backup restore policy";
+    store_observation(&memory.service, query)
+        .await
+        .expect("focused");
+    store_observation(
+        &memory.service,
+        "Discussion covering Atlas backup restore policy and other work",
+    )
+    .await
+    .expect("aside");
+    let store = EpisodeStoreClient::new(memory.db_client.clone(), "org");
+    let pinned = store
+        .observation_snapshot(TemporalContextQuery::default())
+        .await
+        .expect("snapshot");
+    let access = PolicyTagVisibility::new(vec![]);
+    let before = search_observations(&pinned, &access, query, 2)
+        .await
+        .expect("before");
+    assert_eq!(before.items.len(), 2);
+    store_observation(
+        &memory.service,
+        "Atlas backup restore policy Atlas backup restore policy",
+    )
+    .await
+    .expect("later");
+    assert_eq!(
+        search_observations(&pinned, &access, query, 2)
+            .await
+            .expect("replay"),
+        before
+    );
+}

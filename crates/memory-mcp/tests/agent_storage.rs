@@ -1315,3 +1315,29 @@ async fn partial_search_keeps_late_terms_beyond_the_index_expansion_bound() {
     .await;
     assert_eq!(hits, ["Atlas release rollback upgrade outage recovery"]);
 }
+
+#[tokio::test]
+async fn pinned_descriptive_search_ranks_focused_exact_evidence_before_a_later_aside() {
+    let focused = "Atlas backup restore policy";
+    let hits = search_notes(
+        &[focused, "Weekly meeting covered hiring, scheduling and a link to Atlas backup restore policy among many other topics"],
+        focused,
+        1,
+    ).await;
+    assert_eq!(hits, [focused]);
+}
+
+#[tokio::test]
+async fn pinned_descriptive_search_rewards_balanced_mentions_over_repeating_one_word() {
+    let focused = "Atlas backup restore policy. Atlas backup restore policy.";
+    let hits = search_notes(
+        &[
+            focused,
+            "Atlas Atlas Atlas Atlas Atlas backup restore policy",
+        ],
+        "Atlas backup restore policy",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [focused]);
+}
