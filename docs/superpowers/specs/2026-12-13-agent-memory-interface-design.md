@@ -211,9 +211,10 @@ number or date alone cannot supply the second clue. Exclude digit-bearing
 tokens before splitting words so fragments of one identifier cannot
 qualify a record. When a supplied code matches, count a word shared
 with the code only if the source also contains that word or its
-inflection outside the matched spellings. Repeated or overlapping codes
-still supply at most one clue. With a required search or declared name, require at
-least one independent word beyond the binding, excluding both spellings
+inflection outside the matched spellings. This rule also applies with
+a required search or a resolved name. Repeated or overlapping codes
+still supply at most one clue. With a required search or declared name,
+require at least one independent word beyond the binding, excluding both spellings
 of the required subject from that count. For insufficient clues,
 recognized negations or double quotes use ordinary all-term matching.
 Apply the unbound minimum after index analysis as well. If the words

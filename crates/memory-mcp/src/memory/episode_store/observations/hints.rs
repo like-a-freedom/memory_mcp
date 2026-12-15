@@ -177,12 +177,26 @@ pub(super) fn statement(
         .map(String::as_str)
         .filter(|value| value.chars().any(char::is_alphabetic))
         .collect::<Vec<_>>();
-    let mut hits = "array::intersect($words, tokens)";
+    // A binding changes how much evidence is required, never whether a
+    // fragment of a supplied code counts as an independent word.
+    let (hits, prepare_codes) = if codes.is_empty() {
+        ("array::intersect($words, tokens)", "")
+    } else {
+        // Prefer a complete outer spelling before any shorter alternative.
+        codes.sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
+        vars["hint_pattern"] = json!(observation_literal_pattern(codes.iter().copied()));
+        vars["hint_codes"] = json!(codes);
+        (
+            INDEPENDENT_WORD_HITS,
+            "LET $code_parts = search::analyze('memory_fts', array::join($hint_codes, ' '));
+             LET $code_mask = <regex>$hint_pattern;",
+        )
+    };
     let (predicate, support, prepare_terms) = if let Some(binding) = binding {
         (
             format!("content @0,OR@ $hints AND {binding}"),
             "array::len(hits) >= 1",
-            "",
+            prepare_codes,
         )
     } else if codes.is_empty() {
         if terms.len() < 2 {
@@ -200,16 +214,10 @@ pub(super) fn statement(
         // Keep all alternatives in one position so two codes alone
         // cannot supply two clues. Verify the whole spelling below.
         terms.push(query::observation_fts_query(&codes.join(" ")).into_owned());
-        // Prefer a complete outer spelling before any shorter alternative.
-        codes.sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
-        vars["hint_pattern"] = json!(observation_literal_pattern(codes.iter().copied()));
-        vars["hint_codes"] = json!(codes);
-        hits = INDEPENDENT_WORD_HITS;
         (
             two_term_candidates(vars, &terms),
             "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
-            "LET $code_parts = search::analyze('memory_fts', array::join($hint_codes, ' '));
-             LET $code_mask = <regex>$hint_pattern;",
+            prepare_codes,
         )
     };
     let literals = literal_matches(vars, &values);

@@ -833,6 +833,77 @@ async fn recall_hints_need_independent_support_beyond_the_required_term() {
 }
 
 #[tokio::test]
+async fn recall_hints_with_a_required_subject_need_a_word_outside_the_optional_code() {
+    let mut client = Client::new().await;
+    let independent = "Склад. Проверка контуров:(КОНТУР-112),готово.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Склад Контур-112 Контур-112."},
+                {"content":"Склад. Тип:(Контур-112),получен."},
+                {"content":independent},
+                {"content":"План осмотра контура."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"склад","hints":"контур Контур-112 план"}),
+        )
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("constrained leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], independent);
+    assert_eq!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_with_a_resolved_subject_need_a_word_outside_the_optional_code() {
+    let mut client = Client::new().await;
+    let invoice = "Mara Hale NORTH-A1 invoice.";
+    let direction = "Keeper north terminal.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Roster.","identity":{"name":"Mara Hale","aliases":["Keeper"]}},
+                {"content":"Keeper NORTH-A1."},
+                {"content":"Mara Hale NORTH-A1 NORTH-A1."},
+                {"content":invoice},
+                {"content":direction},
+                {"content":"Another team filed the NORTH-A1 invoice."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"Keeper north NORTH-A1 invoice"}))
+        .await;
+
+    let body = &response["structuredContent"];
+    assert_eq!(
+        body["subject"]["Resolved"]["bindings"][0]["name"],
+        "Mara Hale"
+    );
+    let found = body["items"]
+        .as_array()
+        .expect("named leads")
+        .iter()
+        .map(|item| item["content"].as_str().expect("text"))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        found,
+        std::collections::BTreeSet::from([invoice, direction])
+    );
+}
+
+#[tokio::test]
 async fn recall_hints_compare_adjacent_words_at_the_end_of_long_sources() {
     let mut client = Client::new().await;
     // Same words, length and frequencies. Only the older source has the
