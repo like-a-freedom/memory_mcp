@@ -98,7 +98,6 @@ def validate_history(sessions, mapping, batches):
 def run(root, binary, cli, auth, releases, stores, *, keys=None, show_budget=True):
     from harness.runner import Runner, digest, save
     from harness.submission import load_json
-
     from participant import converse
 
     keys = select(releases) if keys is None else keys

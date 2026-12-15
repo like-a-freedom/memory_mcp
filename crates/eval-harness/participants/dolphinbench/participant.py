@@ -5,11 +5,6 @@ import json
 from contextlib import nullcontext
 from pathlib import Path
 
-from examples.mcp_connection import connect_apps
-from harness.adapter import InteractionRecord
-from harness.runner import digest, save
-from harness.submission import load_json
-
 from checkpoint import (
     ENV,
     PROTOCOL,
@@ -20,6 +15,10 @@ from checkpoint import (
     inventory,
     verify_sources,
 )
+from examples.mcp_connection import connect_apps
+from harness.adapter import InteractionRecord
+from harness.runner import digest, save
+from harness.submission import load_json
 from release import HERE, PIN, sha
 
 
@@ -55,6 +54,8 @@ def reconcile(expected, rows, schemas=None):
         raise ValueError("App log mismatch")
     for row in actual:
         result = row["result"]
+        if isinstance(result, list):
+            continue
         if not isinstance(result, dict) or not result:
             raise ValueError("Invalid app result")
         if "ok" in result and type(result["ok"]) is not bool:

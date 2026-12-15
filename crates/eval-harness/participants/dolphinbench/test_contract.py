@@ -188,3 +188,18 @@ class LoggedDefaults(unittest.TestCase):
         self.sent["args"]["note"] = "user"
         with self.assertRaises(ValueError):
             reconcile([self.sent], [self.logged], self.schemas)
+
+
+class LoggedCollections(unittest.TestCase):
+    def test_exact_array_is_preserved(self):
+        row = {"tool": "lookup", "args": {}, "result": [{"key": "a"}, {"key": "b"}]}
+        self.assertEqual(reconcile([row], [row]), [row])
+
+    def test_empty_collection_is_valid(self):
+        row = {"tool": "lookup", "args": {}, "result": []}
+        self.assertEqual(reconcile([row], [row]), [row])
+
+    def test_reordered_collection_is_rejected(self):
+        row = {"tool": "lookup", "args": {}, "result": [{"key": "a"}, {"key": "b"}]}
+        with self.assertRaises(ValueError):
+            reconcile([row], [{**row, "result": row["result"][::-1]}])
