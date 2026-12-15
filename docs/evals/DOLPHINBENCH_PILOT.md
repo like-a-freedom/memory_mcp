@@ -50,3 +50,21 @@ Inspect `diagnostic.json` for CLI version, requested model, tool names, elapsed 
 ## Remaining full-run prerequisites
 
 The pinned judge is Azure `gpt-5.6-sol` with medium reasoning. Its live allowance is zero. A cost pilot and full evaluation require verified access, actual rates, independent spending limits, provider-level accounting and longer checkpoint tests. A full run must start clean and supply the complete [import evidence](DOLPHINBENCH_IMPORT.md).
+
+## Frozen-history agent diagnostic
+
+The earlier Morgan 002 pilot uses selected messages and a search hint. It tests wiring only. The [agent panel](../../crates/eval-harness/participants/dolphinbench/agent_panel.py) measures completed application tasks under a different, fixed protocol. The offline retrieval panel with hand-written queries is separate.
+
+Before dispatch, take every pinned tool-trace task with at least one assertion and no field requiring an LLM judge. Sort by ascending SHA-256 of UTF-8 `release_commit:persona:zero_padded_test_id` (three digits). Use the first three once each. Of 600 tasks, 15 qualify. This selects Morgan 018, 151 and 022. No replacements, manual edits, best-of retries or post-hoc exclusions. This small, single-persona subset cannot estimate overall benchmark performance.
+
+Use the frozen raw history from the [retrieval check](DOLPHINBENCH_RETRIEVAL.md). Verify the ordered sessions, contiguous write receipts including rejections, source mapping and inventory before dispatch. Each task gets a fresh read-only clone and the original mock application state. The agent sees the dated request, discovered catalogs and conversation. Pass arguments unchanged, including any clock or snapshot the agent chooses. No target IDs, reference answers, search strategy, automatic fallback calls or grader feedback enter the prompt. The normal server's own built-in search behavior remains enabled.
+
+Use the same low-effort model and five-turn cap as the CLI pilot. Run the pinned upstream grader in offline mode on the reconciled application trace. A task passes only when every original assertion passes. Tool choices are descriptive only. Stop on invalid evidence or infrastructure failure and retain pending and incomplete cases. The three scheduled cases remain the denominator. This tests the agent on raw stored messages and excludes agent-driven ingestion.
+
+With the environment variables from the offline rehearsal, preview selection without provider usage, then explicitly opt into at most 15 CLI turns. The store directory must include sessions.json, receipts indexed by batch offset, mapping.json, freeze.json and store/db.
+
+```sh
+"$PY" -I -B "$P/agent_panel.py"
+"$PY" -I -B "$P/agent_panel.py" --confirm-paid-codex \
+  --binary "$MEMORY_MCP_BINARY" --store "morgan=$D/large" --output "$D/agent-panel"
+```

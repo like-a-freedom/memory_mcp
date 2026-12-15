@@ -196,6 +196,7 @@ def invoke(binary, auth, prompt, names):
 
 
 class Codex:
+    system_prompt = SYSTEM
     interaction_timeout = 90 + LIMIT * 45
 
     def __init__(self, binary, auth, folder):
@@ -206,7 +207,7 @@ class Codex:
         return {
             "model": MODEL,
             "reasoning_effort": "low",
-            "system_prompt": SYSTEM,
+            "system_prompt": self.system_prompt,
             "tools": tools,
         }
 
@@ -217,7 +218,7 @@ class Codex:
         index = len(self.turns) + 1
         visible = [{k: v for k, v in m.items() if k != "usage"} for m in messages]
         prompt = (
-            SYSTEM
+            self.system_prompt
             + "\nGenerate the next action for this input. Return a JSON tool proposal, not a description of your capabilities.\n"
             + json.dumps(
                 {
