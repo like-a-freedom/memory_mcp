@@ -10,6 +10,7 @@ impl ObservationReader for Reader {
         id: &str,
     ) -> Result<Option<ObservationCandidate>, MemoryError> {
         Ok(self.0.clone().map(|episode| ObservationCandidate {
+            partial_match: false,
             attribution: Default::default(),
             recorded_at: None,
             episode,
@@ -63,6 +64,7 @@ async fn search_rechecks_visibility_before_returning_a_storage_candidate() {
             _: usize,
         ) -> Result<Vec<ObservationCandidate>, MemoryError> {
             Ok(vec![ObservationCandidate {
+                partial_match: false,
                 attribution: Default::default(),
                 recorded_at: None,
                 source_id: "src_private".into(),

@@ -22,6 +22,9 @@ struct Cursor {
     window: Option<EvidenceWindow>,
     query: Option<String>,
     selection_truncated: bool,
+    // Strict hits precede the optional descriptive suffix. Addressed
+    // rehydration cannot infer how the original search found them.
+    partial_from: Option<usize>,
     snapshot: String,
     ids: Vec<String>,
     detail: RecallDetail,
@@ -175,6 +178,10 @@ impl RecallPages {
         let cursor = Cursor {
             query,
             window,
+            partial_from: read
+                .selection
+                .iter()
+                .position(|s| s.as_ref().is_some_and(|s| s.partial_match)),
             selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
             snapshot,
             detail,
@@ -262,6 +269,11 @@ impl RecallPages {
         // Rehydrate the pinned order by reference, never by a changing search score.
         let mut read = view.read_sources(access, &cursor.ids).await?;
         let subject = if let Some(query) = cursor.query.as_deref() {
+            if let Some(first) = cursor.partial_from {
+                for source in read.selection.iter_mut().skip(first).flatten() {
+                    source.partial_match = true;
+                }
+            }
             if cursor.selection_truncated
                 && !read.limitations.contains(&SourceLimitation::Truncated)
             {

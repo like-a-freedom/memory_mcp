@@ -108,8 +108,9 @@ capacity under the same visibility and time boundaries. Preserve the leading top
 alias, temporal and visibility filters. Require at least three distinct
 descriptors before fallback and match at least two distinct stems and half
 of the stem set. Reject relaxation for numeric descriptors, quoted phrases
-and the supported English and Russian negation markers. A match does not
-prove every descriptor. Check the returned text and attribution.
+and the supported English and Russian negation markers. Report `partial_match: true` on each source admitted by
+descriptive fallback, including continuations. Omit it on strict matches
+and independent ID reads. A match does not prove every descriptor. Check the returned text and attribution.
 
 For an empty query result with no identity binding, suggest refining the
 subject and preserving required constraints. Changing only `include_partial`

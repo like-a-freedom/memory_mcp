@@ -301,6 +301,7 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
 
 /// A storage candidate is still subject to the current source-visibility policy.
 pub struct ObservationCandidate {
+    pub partial_match: bool,
     pub attribution: ObservationAttribution,
     pub recorded_at: Option<DateTime<Utc>>,
     pub source_id: String,
@@ -406,6 +407,10 @@ pub struct ClaimEvidence {
 /// Addressed source output, excluding storage identifiers and policy metadata.
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct RecalledObservation {
+    /// The search admitted this source through descriptive fallback.
+    /// Check individual details before relying on it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub partial_match: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub evidence: Vec<ClaimEvidence>,
     #[serde(skip_serializing_if = "ObservationAttribution::is_empty")]
@@ -471,6 +476,7 @@ impl RecalledObservation {
 
     pub(in crate::memory) fn from_candidate(candidate: ObservationCandidate) -> Self {
         let ObservationCandidate {
+            partial_match,
             mut attribution,
             source_id,
             episode,
@@ -489,6 +495,7 @@ impl RecalledObservation {
             source_id,
             content: episode.content,
             preview_offset: None,
+            partial_match,
             observed_at: episode.t_ref,
             recorded_at,
         }

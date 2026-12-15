@@ -34,6 +34,7 @@ fn observation_candidate(
     }
     let text = |key: &str| row[key].as_str().map(str::to_owned);
     Ok(ObservationCandidate {
+        partial_match: false,
         attribution: crate::memory::api::ObservationAttribution {
             based_on,
             interpretation: text("agent_interpretation"),
@@ -477,6 +478,7 @@ impl EpisodeStoreClient {
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
         let invalid_rows = || MemoryError::Storage("source search returned invalid rows".into());
         let rows = rows.as_array_mut().ok_or_else(invalid_rows)?;
+        let strict_count = rows.len();
         // An explicit refinement may fill the remaining page after strict
         // matches. Exclude those IDs before LIMIT, under the same policy.
         if rows.len() < limit
@@ -530,7 +532,9 @@ impl EpisodeStoreClient {
                 .ok_or_else(|| {
                     MemoryError::Storage("source episode has no identity mapping".into())
                 })?;
-            results.push(observation_candidate(row, public_id)?);
+            let mut candidate = observation_candidate(row, public_id)?;
+            candidate.partial_match = results.len() >= strict_count;
+            results.push(candidate);
         }
         Ok(results)
     }

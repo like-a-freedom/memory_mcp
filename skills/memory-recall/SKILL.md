@@ -15,7 +15,9 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 {"query":"Atlas production database"}
 ```
 
-Search one topic per call. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
+Search one topic per call. For independent details, reuse the returned snapshot and any applicable window. For example, look up an equipment owner and a maintenance interval separately when they may come from different notes. Check that the sources refer to the same equipment before combining them. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
+
+An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. An ID read verifies the source and does not repeat the search classification.
 
 If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, decimal points and internal separators intact, for example `-2.5` and `AB-17`. Quoted phrases and negation can prevent partial matching.
 

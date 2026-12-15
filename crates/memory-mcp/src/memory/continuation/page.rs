@@ -157,7 +157,7 @@ impl SourcePage {
                     && matches!(self.subject, Some(SubjectMatch::Unbound)) =>
                 {
                     Some(
-                        "Try the subject and fewer words likely to occur together. Keep required constraints. Use window for date ranges. Toggling include_partial cannot expand an empty search on the same snapshot.",
+                        "Search each topic separately with its subject and the same snapshot. Keep required constraints. Dates in query are literal. Use window for time filters. Toggling include_partial cannot expand an empty search.",
                     )
                 }
                 None => None,

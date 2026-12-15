@@ -5,7 +5,7 @@ description: Choose an authorized operation on the memory connection.
 
 Start with the actual tool list. The connection fixes the storage binding. Never supply a namespace or probe another tenant.
 
-* Use `recall` for evidence. Distinguish a source from an assertion and check coverage. For long matches, scan with `detail: "overview"`, then verify selected IDs with the same snapshot, window and `detail: "full"`.
+* Use `recall` for evidence. Distinguish a source from an assertion. Check coverage and verify missing details on `partial_match` items. For long matches, scan with `detail: "overview"`, then verify selected IDs with the same snapshot, window and `detail: "full"`.
 * Use `remember` for authorized source text. Preserve source wording and inspect each receipt.
 * Use `retract` for an explicitly authorized withdrawal. Check the ID and reason first.
 

@@ -1082,6 +1082,32 @@ async fn overview_does_not_prefer_a_similar_code_over_the_requested_one() {
 }
 
 #[tokio::test]
+async fn partial_match_is_explicit_across_a_page_boundary() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Atlas backup restore policy"},
+                {"content":format!("Atlas backup restore {}", "x".repeat(600))}
+            ]}),
+        )
+        .await;
+    let first = client
+        .call(
+            "recall",
+            json!({"query":"Atlas backup restore policy","include_partial":true,"detail":"brief"}),
+        )
+        .await;
+    let page = &first["structuredContent"];
+    assert!(page["items"][0].get("partial_match").is_none());
+    let next = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    assert_eq!(next["structuredContent"]["items"][0]["partial_match"], true);
+}
+
+#[tokio::test]
 async fn overview_is_discoverable_with_its_source_limitation() {
     let tool = Client::new().await.tool("recall").await;
     assert!(tool["inputSchema"].to_string().contains(r#""overview""#));
@@ -1264,6 +1290,24 @@ async fn recall_cursor_distinguishes_a_new_position_from_more_text() {
     assert_eq!(last["items"][0]["content"], "陶");
     assert!(last.get("next_source_offset").is_none());
     assert!(last.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn empty_recall_distinguishes_literal_dates_from_time_filters() {
+    let mut client = Client::new().await;
+    client.call("remember", json!({"items":[{"content":"Atlas maintenance", "observed_at":"2020-05-01T10:00:00Z"}]})).await;
+    let reply = client
+        .call("recall", json!({"query":"Atlas maintenance 2020-05-01"}))
+        .await;
+    let page = &reply["structuredContent"];
+    assert_eq!(page["items"], json!([]));
+    let hint = page["guidance"].as_str().expect("guidance");
+    assert!(hint.contains("literal") && hint.contains("window") && hint.contains("snapshot"));
+    let dated = client.call("recall",json!({"query":"Atlas maintenance","snapshot":page["snapshot"],"window":{"axis":"observation","from":"2020-05-01","before":"2020-05-02"}})).await;
+    assert_eq!(
+        dated["structuredContent"]["items"][0]["content"],
+        "Atlas maintenance"
+    );
 }
 
 #[tokio::test]

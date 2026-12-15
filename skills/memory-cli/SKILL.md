@@ -13,7 +13,7 @@ memory_mcp retract --file authorized-withdrawal.json
 
 Check stdout and exit status together. A failed batch may have stored some items. Preserve receipts before retrying. These commands do not start model workers.
 
-In recall queries preserve numbers, signs and codes as written. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period.
+In recall queries preserve numbers, signs and codes as written. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period. Check missing details in items marked `partial_match: true`. Search independent topics separately on the same snapshot.
 
 Use `detail: "overview"` to compare long sources. Each excerpt contains up to 300 Unicode scalars. A query favors nearby matching words and exact numeric tokens. IDs alone show the beginning. An item's `preview_offset` gives its start in Unicode scalars (default zero). A cursor advances to more sources. `source_preview` warns that text is missing even without a cursor. Verify relevant `ids` with the returned `snapshot`, the same window and `detail: "full"`. Follow the new cursor alone as needed.
 

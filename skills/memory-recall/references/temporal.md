@@ -8,7 +8,7 @@ For the state at a specified instant using everything recorded so far, set only 
 {"query":"Atlas service owner","valid_at":"2026-11-20T14:00:00+01:00"}
 ```
 
-Choose `observation` for when the source was observed, `recording` for when it entered memory or `event` for explicit occurrence days. A date in the query can restrict the words matched. A window can select a dated source even when its text omits the date.
+Choose `observation` for when the source was observed, `recording` for when it entered memory or `event` for explicit occurrence days. Keep a date in the query only when the text must contain that literal. When the date describes when an observation was recorded or an event occurred, select the appropriate window axis instead. A window can select a dated source even when its text omits the date.
 
 Use at least one bound. `from` is inclusive and `before` is exclusive. A date means midnight UTC. For other boundaries use an RFC 3339 timestamp with an offset. This example restricts observations to November.
 
