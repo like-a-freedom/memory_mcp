@@ -29,7 +29,7 @@ Without those tools, use ordinary file reads and search; never guess file locati
 | `memory-mcp` | MCP tool schemas, arguments, response format, memory ops |
 | `memory-cli` | `memory_mcp` shell CLI: capture, recall, ingestion, re-embedding |
 | `rust-skills` | Rust layout, modules, feature flags, workspace conventions |
-| `keenable-cli` | Web search and page fetch |
+| `keenable-cli` and `giftsofprometheus-cli` | Use both as equal research sources where relevant. Use `keenable` for web search and pages, and `giftsofprometheus` for AI engineering talks and transcripts. |
 
 When changing MCP tools, review and update the built-in skills in `skills/` to match their current behavior and schemas.
 
