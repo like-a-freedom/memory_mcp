@@ -4,6 +4,8 @@ The selected agent is `gpt-6-luna` through Codex CLI with low reasoning effort. 
 
 For an offline comparison of search versions on full histories, see the [long-history retrieval check](DOLPHINBENCH_RETRIEVAL.md).
 
+For paired, read-only memory trials with GPT-6 Luna as both agent and local judge, see the [local diagnostic protocol](DOLPHINBENCH_LOCAL.md). The earlier pilots below used different controls.
+
 ## Offline rehearsal
 
 Use the trusted checkout, virtual environment and ordinary server from the [local setup](DOLPHINBENCH_P0.md). From the repository root, choose a new private output directory on local storage.

@@ -6,6 +6,12 @@ comparative results are pending.
 
 Release recovery: [2.0.2](RELEASE_2_0_2.md). Previous native qualification and evidence limits: [2.0.0](RELEASE_2_0_0.md).
 
+## DolphinBench
+
+[Local paired trials and grading](DOLPHINBENCH_LOCAL.md) run GPT-6 Luna
+against frozen history and empty memory. [Retrieval diagnostics](DOLPHINBENCH_RETRIEVAL.md)
+measure source delivery separately. These local runs have no leaderboard standing.
+
 ## LongMemEval-V2
 
 The [pinned adapter and scoring contract](../../evals/longmemeval_v2/README.md)

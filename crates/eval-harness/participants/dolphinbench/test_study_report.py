@@ -1,0 +1,71 @@
+"""Measure only attributable source visibility on closed agent traces."""
+
+import unittest
+
+from study_report import exposure
+
+
+def read(*pairs, start=0, **args):
+    return {
+        "tool": "recall",
+        "args": args,
+        "result": {
+            "items": [{"id": key, "content": value} for key, value in pairs],
+            "source_offset": start,
+            "valid_at": "2027-01-01T00:00:00Z",
+        },
+    }
+
+
+class Exposure(unittest.TestCase):
+    def measure(self, calls):
+        return exposure(
+            calls,
+            {"X": "1", "Y": "2", "Z": "3"},
+            {"1": "αβγ", "2": "green", "3": "orange"},
+            [{"1", "2"}, {"3"}],
+            "2027-01-01",
+        )
+
+    def test_fragment_counts_as_a_source_but_not_full_text(self):
+        result = self.measure([read(("X", "βγ"), start=1, cursor="next")])
+        self.assertEqual(result["facts_with_source"], 1)
+        self.assertEqual(result["facts_with_full_source"], 0)
+
+    def test_overlapping_reads_merge_and_repeated_sources_count_once_per_fact(self):
+        result = self.measure(
+            [
+                read(("X", "αβ"), query="first"),
+                read(("X", "βγ"), ("Y", "green"), start=1, cursor="next"),
+                read(("X", "αβγ"), ids=["X"]),
+            ]
+        )
+        self.assertEqual(result["facts_with_full_source"], 1)
+        self.assertEqual(result["facts_with_source"], 1)
+        self.assertEqual(result["distinct_sources"], 2)
+
+    def test_gap_cannot_be_filled_by_duplicate_characters(self):
+        result = self.measure(
+            [read(("X", "α")), read(("X", "α")), read(("X", "γ"), start=2)]
+        )
+        self.assertEqual(result["facts_with_full_source"], 0)
+
+    def test_unrelated_or_failed_reads_never_fill_a_fact(self):
+        result = self.measure(
+            [
+                read(query="abc"),
+                {"tool": "recall", "args": {}, "result": {"isError": True}},
+                {"tool": "list", "result": {"items": [{"id": "Z"}]}},
+            ]
+        )
+        self.assertEqual(result["facts_with_source"], 0)
+        self.assertEqual(result["failed_reads"], 1)
+        self.assertEqual(result["empty_reads"], 1)
+
+    def test_rejects_misattributed_source_text(self):
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.measure([read(("Y", "red"))])
+
+    def test_rejects_unknown_source(self):
+        with self.assertRaisesRegex(ValueError, "source"):
+            self.measure([read(("other", "α"))])

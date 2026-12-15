@@ -127,3 +127,39 @@ class Retrieval(unittest.TestCase):
             ):
                 result = replay(Path(__file__), store, panel, "morgan")
             self.assertEqual(result["panel"], hashlib.sha256(original).hexdigest())
+
+    def test_first_page_includes_no_continuations_or_retry(self):
+        from retrieval import first_page
+
+        peer = Mock()
+        when = "2028-01-01T00:00:00Z"
+        page = {
+            "items": [{"id": "a"}],
+            "valid_at": when,
+            "cursor": "next",
+            "next_source_offset": 50,
+        }
+        peer.call.return_value = {"structuredContent": page}
+        result = first_page(peer, {"a": "001"}, "Dinner", when, "full", {"002"})
+        self.assertIsNone(result["rank"])
+        self.assertTrue(result["continued_source"])
+        peer.call.assert_called_once_with(
+            "recall", {"query": "Dinner", "valid_at": when, "detail": "full"}
+        )
+
+    def test_first_page_can_see_beyond_five_without_claiming_a_top_five_hit(self):
+        from retrieval import first_page
+
+        peer = Mock()
+        when = "2028-01-01T00:00:00Z"
+        mapping = {str(i): str(i) for i in range(6)}
+        peer.call.return_value = {
+            "structuredContent": {
+                "valid_at": when,
+                "items": [{"id": key} for key in mapping],
+            }
+        }
+        result = first_page(peer, mapping, "Dinner", when, "standard", {"5"})
+        self.assertEqual(result["first_page_rank"], 6)
+        self.assertIsNone(result["rank"])
+        self.assertEqual(result["sources"], 6)

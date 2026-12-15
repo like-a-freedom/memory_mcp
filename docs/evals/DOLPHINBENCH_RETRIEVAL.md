@@ -112,3 +112,44 @@ python crates/eval-harness/participants/dolphinbench/retrieval.py \
 ```
 
 The fresh panel is small and both retry gains came from one persona. A subsequent evaluation should separately test unrelated subjects, future records and planned versus completed events. These random samples do not establish precision on those controls.
+
+## First response on long records
+
+2026-12-15 · [Per-query source visibility and payload sizes](dolphinbench-first-page-2026-12-15.csv).
+
+Use all 108 existing probes as development data. On the [raw read-only
+checkpoints](DOLPHINBENCH_LOCAL.md), replay each query once at its narrative
+date and inspect only the first response. No retry or cursor is allowed in
+this measurement. A returned source ID can represent a fragment. It does
+not prove that the target statement appeared in that fragment.
+
+| First response | Target from the 64 top-five hits visible | Target anywhere in the page, of 108 | Has cursor | Cursor continues the same source | Mean UTF-8 bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard | 52 | 58 | 49 | 22 | 4,012 |
+| Full | 63 | 76 | 20 | 4 | 8,302 |
+
+A long source can occupy the first response and prevent later hits from
+appearing until the reader continues. Full detail raised first-page visibility
+at about twice the mean payload size. Keep standard as the server default.
+Use full when the additional evidence is worth the context. The payload
+measurement serializes structured content as compact UTF-8 JSON. It excludes
+the MCP envelope and any additional encoding by the client.
+
+```sh
+for persona in alex morgan riley
+do
+  for detail in standard full
+  do
+    "$PY" -I -B "$P/retrieval.py" --store "$D/raw-2/$persona" \
+      --binary "$MEMORY_MCP_BINARY" --persona "$persona" \
+      --panel docs/evals/dolphinbench-ranking-2026-12-15.csv \
+      --first-page "$detail" > "$D/$persona-$detail.json"
+  done
+done
+```
+
+The same trials on debug builds of `4671e9a6` and `4a5a2101` agreed on
+first-page target rank, source count and cursor presence. Separate complete
+top-five reads on both builds reproduced all 108 target ranks and empty
+indicators for the default and expanded variants. Those totals were 64 and
+71 respectively. This compares target positions, not every non-target ID.

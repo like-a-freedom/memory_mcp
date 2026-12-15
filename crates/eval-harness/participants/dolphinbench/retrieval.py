@@ -45,19 +45,42 @@ def probe(server, mapping, query, when, *, retry_partial=False):
     return expanded
 
 
+def _page(server, args, when):
+    reply = server.call("recall", args)
+    if reply.get("isError"):
+        raise ValueError("Recall failed")
+    page = reply["structuredContent"]
+    if datetime.fromisoformat(page["valid_at"]) != datetime.fromisoformat(when):
+        raise ValueError("Unexpected recall clock")
+    return page
+
+
+def first_page(server, mapping, query, when, detail, targets):
+    """Report source visibility in a single response, before any cursor followup."""
+    page = _page(server, {"query": query, "valid_at": when, "detail": detail}, when)
+    ids = dict.fromkeys(mapping[item["id"]] for item in page["items"])
+    rank = next((i for i, sid in enumerate(ids, 1) if sid in targets), None)
+    return {
+        "empty": not ids,
+        "rank": rank if rank and rank <= 5 else None,
+        "first_page_rank": rank,
+        "sources": len(ids),
+        "has_cursor": bool(page.get("cursor")),
+        "continued_source": bool(page.get("next_source_offset")),
+        "content_bytes": len(
+            json.dumps(page, ensure_ascii=False, separators=(",", ":")).encode()
+        ),
+    }
+
+
 def _collect(server, mapping, args, when):
     snapshot = None
     seen = set()
     sources = {}
     for _ in range(200):
-        reply = server.call("recall", args)
-        if reply.get("isError"):
-            raise ValueError("Recall failed")
-        page = reply["structuredContent"]
+        page = _page(server, args, when)
         if not seen:
             snapshot = page.get("snapshot")
-        if datetime.fromisoformat(page["valid_at"]) != datetime.fromisoformat(when):
-            raise ValueError("Unexpected recall clock")
         for item in page["items"]:
             sources[mapping[item["id"]]] = None
             if len(sources) == 5:
@@ -72,7 +95,9 @@ def _collect(server, mapping, args, when):
     raise ValueError("Incomplete recall traversal")
 
 
-def replay(binary, store, panel, name, *, retry_partial=False):
+def replay(binary, store, panel, name, *, retry_partial=False, page_detail=None):
+    if page_detail and retry_partial:
+        raise ValueError("First-page measurement excludes retries")
     persona = verify(UPSTREAM)[name]
     when = anchor(persona)
     mapping = json.loads((store / "mapping.json").read_bytes())
@@ -99,6 +124,11 @@ def replay(binary, store, panel, name, *, retry_partial=False):
             )
             if not targets or not targets <= set(mapping.values()) or key in results:
                 raise ValueError("Missing target or duplicate case")
+            if page_detail:
+                results[key] = first_page(
+                    server, mapping, row["query"], when, page_detail, targets
+                )
+                continue
             hits = probe(
                 server, mapping, row["query"], when, retry_partial=retry_partial
             )
@@ -113,6 +143,7 @@ def replay(binary, store, panel, name, *, retry_partial=False):
     return {
         "official": False,
         "retry_partial": retry_partial,
+        **({"first_page": page_detail} if page_detail else {}),
         "release": PIN["commit"],
         "valid_at": when,
         "binary": sha(binary),
@@ -127,7 +158,13 @@ if __name__ == "__main__":
     parser.add_argument("--store", type=Path, required=True)
     parser.add_argument("--panel", type=Path, required=True)
     parser.add_argument("--persona", choices=PIN["personas"], required=True)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--first-page",
+        choices=("brief", "standard", "full"),
+        help="Measure the first response without following cursors",
+    )
+    mode.add_argument(
         "--retry-partial",
         action="store_true",
         help="Retry 1–4 distinct results once on the same snapshot with include_partial",
@@ -148,6 +185,7 @@ if __name__ == "__main__":
                 args.panel,
                 args.persona,
                 retry_partial=args.retry_partial,
+                page_detail=args.first_page,
             )
         )
     )

@@ -7,12 +7,17 @@ claim or estimate of the full 600-task pass rate follows from these panels.
 
 ## Controls
 
-Use the pinned Python environment, release and standard debug Memory MCP.
-All private data and logs belong under the ignored target directory. Use
-`D=target/dolphin-p0`, `PY=$D/venv/bin/python`,
-`P=crates/eval-harness/participants/dolphinbench` and an absolute binary path.
+Follow the [pinned setup](DOLPHINBENCH_P0.md) for the upstream checkout,
+Python environment and default debug Memory MCP build. Keep all private
+inputs and recordings under an ignored directory. In a fresh checkout:
 
 ```sh
+umask 077
+D="$PWD/target/dolphin-p0"
+PY="$D/venv/bin/python"
+P="$PWD/crates/eval-harness/participants/dolphinbench"
+export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
+mkdir "$D/raw-2"
 for persona in alex morgan riley
 do
   "$PY" -I -B "$P/raw_history.py" --persona "$persona" \
@@ -20,7 +25,7 @@ do
 done
 ```
 
-Create the parent directory privately before building. Use `--verify-only`
+Use `--verify-only`
 for an existing store. Each session is a single unmodified user statement
 with its narrative timestamp. Use batches of 32 via remember, regex NER and
 no embeddings. Retain rejections. Compare every accepted source by ID at
@@ -31,14 +36,33 @@ a fresh database. Each arm gets its own upstream application workspace and
 the original dated user message. The agent sees no judge prompts, condition
 labels, task IDs, reference answers or evaluation logs.
 
-GPT-6 Luna runs at low effort via the installed Codex CLI. Native tool calls
-come from one ephemeral app-server turn with discovered dynamic tools. The
-controller executes only catalog calls. Four tools and five model responses
-are the per-attempt ceilings. Parallel calls share a model response and count
-separately against the tool limit. A disputed decision, transport failure
-or overrun stays incomplete. Charge five responses to uncertain attempts.
-An interrupted run can resume only pending cells on the original schedule.
-Never replace or rerun exposed tasks.
+## Native Codex execution
+
+GPT-6 Luna runs at low effort through Codex CLI for both roles. Use a CLI
+on PATH that acknowledges [isolated dynamic tools](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md).
+The studies below tested 0.179.0-alpha.3 from the published OpenAI package in
+a private directory. Version 0.177.4 ignored the option and exposed built-ins
+to a synthetic local model endpoint despite disabled feature flags. A CLI
+may handle a call internally, generating another usage event without a
+corresponding application receipt. Such a boundary invalidates the attempt.
+The exact contents of unreported calls in earlier runs are unknown.
+
+Check the server before dispatching a task. Each new thread must confirm
+`isolatedDynamicTools`, read-only permissions, the requested model and effort.
+The agent gets only the discovered catalog. The judge gets no tools. The
+thread has no environment selection, project instructions, prior sessions
+or delegation. Each user request is one app-server turn with a separate
+usage event per model response. Only verified catalog calls count as actions.
+
+The default five-response limit allows four tool calls. For native memory
+studies `--turn-limit N` permits N responses and N−1 tool calls. Parallel
+calls share a response and consume separate action slots. The controller
+records the limit privately and checks the upstream settings schema before
+inference. Reserve the entire limit for uncertain attempts. Resume only
+pending cells on an unchanged schedule with `--resume`. To stop a panel
+permanently use `study_grade.py --output DIR --close-partial`. This releases
+only an untouched suffix and leaves it explicitly unstarted. Never replace
+or rerun exposed tasks.
 
 ## Selection registered on 2026-12-15
 
@@ -69,12 +93,23 @@ these histories, so the panels are development evidence.
   --max-responses 60
 ```
 
-The default prints the schedule without model calls. To execute a fresh
-approved schedule, add `--output "$D/binding-1" --confirm-paid-codex`. For
-the next scheduled panel use the new schedule as `--previous`, choose
-`--contrast memory --per-persona 4`, reserve 152 responses including local
-grading and choose a new output directory. Both the CLI login and a fixed
-combined response limit are required. No dollar price is inferred.
+The binding run above is a historical protocol control. The original CLI
+did not confirm isolation. For a new native study, choose a fresh directory
+and replace the previous schedule path with the latest applicable one. Omit
+`--previous` for a new independent collection with no prior exposure.
+
+```sh
+"$PY" -I -B "$P/study.py" --previous "$D/memory-2/schedule.json" \
+  --contrast memory --per-persona 5 --turn-limit 8 \
+  --stores "$D/raw-2" --binary "$MEMORY_MCP_BINARY" \
+  --max-responses 280 --output "$D/memory-3"
+```
+
+This command previews the selection without inference. Only after approving
+model usage, append `--confirm-paid-codex`. The worst-case agent reservation
+is 30 × 8 responses, leaving at least 40 for judging. The combined cap applies
+to a single schedule. Track a shared allowance across schedules separately.
+Use the same binary and participant files until all attempts have settled.
 
 ## Grading boundary
 
@@ -102,9 +137,8 @@ checks needs no paid flag. Grading a new semantic request requires a separate
 explicit opt-in and shares the schedule's response allowance.
 
 ```sh
-"$PY" -I -B "$P/study_grade.py" --output "$D/binding-1"
-"$PY" -I -B "$P/study_grade.py" --output "$D/memory-1" --confirm-paid-codex
-"$PY" -I -B "$P/study_grade.py" --output "$D/memory-1"
+"$PY" -I -B "$P/study_grade.py" --output "$D/memory-3" --confirm-paid-codex
+"$PY" -I -B "$P/study_grade.py" --output "$D/memory-3"
 ```
 
 The last command verifies the grade and replays all recorded verdicts without
@@ -112,3 +146,34 @@ opening a model session. It checks the original schedules, identities,
 transcripts, MCP receipts, call logs, paired catalogs and judge recordings.
 Hashes detect drift against the local record. They do not authenticate the
 operator. Never share the private output directory. Dollar cost remains unknown.
+
+
+The default judge uses the same CLI as the agent. To grade an older recorded
+panel with an isolation-capable CLI, supply `--judge-cli /absolute/path/to/codex`
+at first grading. The CLI digest, version, code and schedule are pinned
+before a paid decision. An interrupted or invalid decision blocks a verdict.
+Use separate processes for agent execution and grading.
+
+## Verification and visibility
+
+The live CLI wire test uses an empty login and a private loopback endpoint
+that refuses inference after recording the synthetic request. It checks for
+extra tools, duplicate prompts and an unexpected environment. Run it before
+changing CLI versions.
+
+```sh
+DOLPHINBENCH_TEST_CODEX="$(command -v codex)" PYTHONPATH="$P:$D/upstream" \
+  "$PY" -B -m unittest test_native_live
+"$PY" -I -B "$P/study_report.py" --output "$D/memory-3" \
+  --stores "$D/raw-2" > "$D/memory-3-evidence.csv"
+```
+
+The report only accepts an already graded panel. It rechecks the receipts,
+judge replay and frozen source map. Only then does it join returned IDs to
+the annotated source sessions. For each required fact it counts whether
+any listed source appeared and whether the union of verbatim fragments
+covered a listed source in full. Overlaps count once, gaps stay visible.
+A source hit does not establish that the agent used the fact. Other records
+can carry the same information. These diagnostics never affect a grade,
+a query, a prompt or an action. Counts of application calls include reads.
+Blank scores denote ungraded attempts.
