@@ -51,3 +51,11 @@ latency and median returned bytes. Break out requests with zero, one,
 or several whitespace-delimited tokens containing an ASCII digit. Compare
 the full set first. Retain null and negative results. Do not iterate on
 the test set.
+
+## Frozen build
+
+The candidate is `c93e906a`, default debug profile, locked dependencies,
+SHA-256 `d852cdcc14537dccfa452af0bd919dcee8fe6f93f9f6cf46dcad274f79c6b658`.
+The shared store accepted 4,994 documents. All six rejections reported
+`invalid_content`. The two servers must each read back all stored text
+before receiving any test question.
