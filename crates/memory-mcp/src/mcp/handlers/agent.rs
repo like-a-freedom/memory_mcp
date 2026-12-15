@@ -208,7 +208,7 @@ fn response<T: serde::Serialize>(result: Result<T, AgentError>) -> CallToolResul
     }
 }
 
-fn failure(error: MemoryError) -> CallToolResult {
+pub(super) fn failure(error: MemoryError) -> CallToolResult {
     response::<()>(Err(error.into()))
 }
 

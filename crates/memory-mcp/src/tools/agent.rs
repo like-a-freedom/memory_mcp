@@ -104,6 +104,14 @@ pub(crate) struct WithdrawalReceipt {
 impl From<MemoryError> for AgentError {
     fn from(error: MemoryError) -> Self {
         let (code, message, field) = match &error {
+            MemoryError::RateLimited => {
+                return Self {
+                    code: error.code().into(),
+                    message: "Wait before retrying the same request. Reuse the original idempotency key if supplied.".into(),
+                    field: None,
+                    retryable: true,
+                };
+            }
             error if crate::memory::api::is_retry_conflict(error) => (
                 "idempotency_conflict",
                 "Use the original request or a fresh key.",

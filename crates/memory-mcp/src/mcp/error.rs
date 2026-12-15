@@ -39,6 +39,7 @@ impl From<MemoryError> for ToolFailure {
                 | MemoryError::NotFound(_)
                 | MemoryError::Conflict(_)
                 | MemoryError::BudgetExhausted(_)
+                | MemoryError::RateLimited
                 | MemoryError::Transient(_)
         );
         let error = mcp_error(error);
@@ -186,6 +187,14 @@ pub fn mcp_error(err: MemoryError) -> ErrorData {
             });
             ErrorData::invalid_request(err.to_string(), Some(data))
         }
+        MemoryError::RateLimited => ErrorData::invalid_request(
+            err.to_string(),
+            Some(json!({
+                "kind": err.code(),
+                "guidance": "Wait before retrying the same request.",
+                "retryable": true,
+            })),
+        ),
         MemoryError::ModelNotReady(msg) => {
             let data = json!({
                 "kind": "model_not_ready",

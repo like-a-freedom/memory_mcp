@@ -73,12 +73,9 @@ impl RateLimiter {
 
     /// Enforces the per-caller rate limit for an access payload.
     ///
-    /// This is the single enforcement point for the token-bucket policy: it
-    /// returns `Ok(())` when no caller is identified (no `access` or no
-    /// `caller_id`) or the caller still has budget, and
-    /// `Err(MemoryError::Validation)` once the caller's bucket is exhausted.
-    /// `MemoryService::enforce_rate_limit` and `IngestionService` both
-    /// delegate here so the policy lives in exactly one place.
+    /// The access-payload API exempts unidentified callers and preserves its
+    /// validation error contract. Agent batches always have a known owner
+    /// and use the same `allow` bucket with a typed admission refusal.
     pub(crate) fn check_access(
         &self,
         access: Option<&crate::models::AccessPayload>,

@@ -295,10 +295,9 @@ impl super::api::BatchWriter for IngestionService {
         use super::episode_store::{AgentItemInput, AgentItemOutcome, SourceReferences};
         let owner = authority.owner();
         // One caller-bucket charge per submission, including a replay.
-        self.rate_limiter.check_access(Some(&AccessPayload {
-            caller_id: Some(owner.to_owned()),
-            ..Default::default()
-        }))?;
+        if !self.rate_limiter.allow(owner) {
+            return Err(MemoryError::RateLimited);
+        }
         let origin = authority.project_context();
         let mut payload = json!({"items":command.items});
         if let Some(origin) = origin {
@@ -547,7 +546,7 @@ mod tests {
             },
         )
         .await;
-        assert!(matches!(result, Err(MemoryError::Validation(_))));
+        assert_eq!(result.expect_err("caller exhausted").code(), "rate_limited");
     }
 
     struct LocalAuthority;
@@ -603,9 +602,13 @@ mod tests {
     async fn batch_admission_charges_once_per_submission_including_replay() {
         use crate::memory::api::{RememberBatch, remember_batch};
         use crate::memory::episode_store::AgentItemOutcome::{Rejected, Stored};
+        use std::sync::atomic::{AtomicU64, Ordering};
         let mut service = ingestion_service().await.expect("isolated storage");
-        service.rate_limiter =
-            Arc::new(RateLimiter::with_clock(1, 2, || std::time::Duration::ZERO));
+        let seconds = Arc::new(AtomicU64::new(0));
+        let clock = seconds.clone();
+        service.rate_limiter = Arc::new(RateLimiter::with_clock(1, 2, move || {
+            std::time::Duration::from_secs(clock.load(Ordering::Relaxed))
+        }));
         let command = RememberBatch {
             items: vec!["original".into(), " ".into(), "original".into()],
             idempotency_key: Some("retry".into()),
@@ -619,9 +622,12 @@ mod tests {
             .expect("second token");
         assert_eq!(first, replay);
         let denied = remember_batch(&service, &LocalAuthority, &command).await;
-        assert!(
-            matches!(denied, Err(MemoryError::Validation(message)) if message == "rate limit exceeded")
-        );
+        assert_eq!(denied.expect_err("burst spent").code(), "rate_limited");
+        seconds.store(1, Ordering::Relaxed);
+        let retry = remember_batch(&service, &LocalAuthority, &command)
+            .await
+            .expect("one token available after backoff");
+        assert_eq!(retry, first);
     }
 
     #[tokio::test]

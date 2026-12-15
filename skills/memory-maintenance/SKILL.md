@@ -15,4 +15,6 @@ Use up to 64 IDs of at most 128 UTF-8 bytes each. Give a nonblank reason within 
 
 Check each result. `already_retracted` needs no repeat. `unavailable` does not reveal whether the target exists. Withdrawal preserves the audit trail and does not erase stored content.
 
+On a call-level `rate_limited` error, wait before retrying the unchanged, authorized withdrawal. No withdrawal was attempted by that call.
+
 A retracted result confirms the withdrawal. Match results by ID. Never substitute internal fact or episode IDs.

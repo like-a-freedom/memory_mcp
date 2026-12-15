@@ -40,6 +40,10 @@ pub enum MemoryError {
     #[error("budget exhausted: {0}")]
     BudgetExhausted(String),
 
+    /// A temporary admission refusal before the requested operation started.
+    #[error("rate limit exceeded")]
+    RateLimited,
+
     /// The configured model is not available locally; restart after the
     /// background preparation completes. Distinct from
     /// [`MemoryError::Storage`] and [`MemoryError::Transient`] because the
@@ -77,6 +81,7 @@ impl MemoryError {
             MemoryError::Validation(_) => "validation",
             MemoryError::Conflict(_) => "conflict",
             MemoryError::BudgetExhausted(_) => "budget_exhausted",
+            MemoryError::RateLimited => "rate_limited",
             MemoryError::ModelNotReady(_) => "model_not_ready",
             MemoryError::Auth(_) => "auth",
             MemoryError::Unavailable(_) => "unavailable",
@@ -105,6 +110,7 @@ impl MemoryError {
             | MemoryError::Validation(_)
             | MemoryError::Conflict(_)
             | MemoryError::BudgetExhausted(_)
+            | MemoryError::RateLimited
             | MemoryError::ModelNotReady(_)
             | MemoryError::Auth(_) => LogLevel::Warn,
         }
@@ -161,6 +167,7 @@ mod tests {
             MemoryError::Validation("x".into()),
             MemoryError::Conflict("x".into()),
             MemoryError::BudgetExhausted("x".into()),
+            MemoryError::RateLimited,
             MemoryError::ModelNotReady("x".into()),
             MemoryError::Auth("x".into()),
         ] {

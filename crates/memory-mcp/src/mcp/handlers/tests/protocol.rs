@@ -203,9 +203,27 @@ async fn durable_task_ignores_unknown_input_responses() {
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
 async fn oversized_sync_remember_is_rejected() {
+    let response = submit_observation(create_test_mcp().await.with_task_sync_max_bytes(1)).await;
+    let error = &response["result"]["structuredContent"];
+    assert_eq!(error["code"], "invalid_arguments", "{response}");
+    assert_eq!(error["retryable"], false);
+}
+
+#[tokio::test]
+async fn agent_window_exhaustion_offers_backoff_on_the_wire() {
+    let server = create_test_mcp().await;
+    server.tool_call_window.lock().expect("window").calls = TOOL_CALLS_PER_MINUTE;
+    let response = submit_observation(server).await;
+    let error = &response["result"]["structuredContent"];
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    assert_eq!(error["code"], "rate_limited", "{response}");
+    assert_eq!(error["retryable"], true);
+    assert!(error.get("field").is_none());
+}
+
+async fn submit_observation(server: MemoryMcp) -> Value {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let server = create_test_mcp().await.with_task_sync_max_bytes(1);
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { server.serve(server_io).await });
     let (reader, mut writer) = tokio::io::split(client_io);
@@ -230,12 +248,9 @@ async fn oversized_sync_remember_is_rejected() {
     .unwrap()
     .unwrap();
     let response: Value = serde_json::from_str(&line).unwrap();
-    assert_eq!(
-        response["result"]["structuredContent"]["code"], "invalid_arguments",
-        "{response}"
-    );
     drop(writer);
     task.abort();
+    response
 }
 
 #[cfg(feature = "streamable-http")]

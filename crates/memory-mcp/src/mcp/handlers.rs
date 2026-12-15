@@ -437,6 +437,9 @@ impl ServerHandler for MemoryMcp {
                     }
                 };
                 if !allowed {
+                    if !self.operator_catalog() {
+                        return Ok(agent::failure(crate::MemoryError::RateLimited).into());
+                    }
                     let error = ErrorData::invalid_request(
                         "Tool call rate limit reached",
                         Some(serde_json::json!({"guidance":"Wait for the rate limit window to reset before retrying."})),

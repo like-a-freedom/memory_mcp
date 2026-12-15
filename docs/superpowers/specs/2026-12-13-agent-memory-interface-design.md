@@ -384,6 +384,13 @@ appropriate. Preserve per-item errors in partial batches. Never expose
 internal queries, traces or private identifiers. When existence is protected,
 unavailable and absent targets must be indistinguishable.
 
+An exhausted MCP call window or caller write bucket refuses the whole
+agent operation before execution. Return `rate_limited`, `retryable: true`
+and no field. Back off and retry with unchanged arguments and the original
+idempotency key if supplied. Each submission, including replay, requires
+admission. This guarantee does not cover interrupted writes, uncertain
+commits or individual item rejections.
+
 Bound item count, source size, total input, addressed IDs, each detail
 level, cursor length and lifetime. Set values from measured workloads and
 the [existing citation policy](../../adr/0084-bounded-public-explain-citations.md)
