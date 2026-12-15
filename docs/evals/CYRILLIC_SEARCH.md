@@ -149,5 +149,44 @@ passage reached the first five on 83 → 162 of 812 Russian questions.
 Alternatives when the target was excluded rose from 17 to 59. English
 first-five presence stayed at 175 of 440.
 
+The [reverse spelling check](RECALL_RUSSIAN_FORMS.md) separates
+dictionary matches from passage retrieval. The [Russian question
+comparison](RECALL_RUSSIAN_QUESTIONS.md) distinguishes the effect of
+recognizing inflected question words from the combined server changes.
+
 The [paired agent trial](DOLPHINBENCH_RECALL_TRIAL.md) used the earlier
 frozen build. No new task grade is attributable to this migration.
+
+## Verification after the question changes
+
+The [later executable](RECALL_RUSSIAN_QUESTIONS.md#frozen-builds-and-additional-historical-comparison)
+`092aa025` also ran the four-index upgrade against isolated SurrealDB
+4.0.1 and 4.1.0 servers. A second throttled 4.1.0 run with 12,000 episodes
+took 234 seconds. One owner held the reservation through 22 observed
+renewals. A second client could not start during the rebuild. The search
+returned all 12,000 matches on completion and after restart. A separate
+[ledger regression](../../crates/memory-mcp/src/storage/migrations/tests.rs)
+reproduced a delayed contender reclaiming a script after completion. The
+conditional write now leaves the completed record intact. With this fix the
+4,000-episode timeout and operator recovery check passed again.
+
+* Repeat the disk rehearsal on disposable copies of all three histories.
+  The new binary returned 5,010 Alex, 5,128 Riley and 3,399 Morgan
+  observations with exact IDs, timestamps and full text both after
+  migration and after restart. All three original inventories matched.
+* Compared with `8f95994c`, every one of the [1,504 paired openings](RECALL_SEARCH_TRANSFER.md#transfer)
+  kept its result digest, target rank, completeness, partial flag and
+  cursor presence. Both builds put 232 of 300 note targets and 484 of
+  1,204 English passage targets in the first five. No request failed.
+  The only recorded difference outside timing was 71 additional bytes
+  on each of the 571 empty responses, consistent with the
+  [new guidance](RECALL_QUERY_EVIDENCE.md#product-change-and-verification).
+* Compared with `802353a7`, all 119 successful archived query openings
+  returned the same structured fields including guidance. This comparison
+  ignores opaque handle values and checks cursor presence. Each executable
+  also passed the 60 positive and 132 negative controls.
+* After a write and restart on a separate disk fixture, a read-only stdio
+  client read `skill://memory-recall/SKILL.md`. Its 7,088 UTF-8 bytes
+  matched the [embedded guide](../../skills/memory-recall/SKILL.md) at
+  that revision. The example question retrieved the item with code `К-8`
+  and excluded the one with `К-80`.

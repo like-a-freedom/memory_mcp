@@ -56,3 +56,42 @@ cannot disambiguate actual words shared by different senses.
 
 Neither corpus supplies vocabulary, exceptions or rules to the server.
 These checks do not evaluate a language model or a completed user task.
+
+## Frozen executables
+
+| Arm | Revision | SHA-256 |
+|---|---|---|
+| Before | `802353a7` | `61134cfe1bb3eff404127def5c8514d84fc9e15a09a18473c31b37fe7ca894c2` |
+| After | `725c4246` | `2ce0cca4b887c12ea7b4ecd2f7bbce2b9e55359290ae8a5a72793aac90de3436` |
+
+Both use migration 075. Each corpus has its own SurrealKV store. Each
+server works on its own copy. The harness verifies the original file
+inventory and the ID, timestamp and complete content of each stored item.
+Both builds also passed all [192 controls](RECALL_SEARCH_TRANSFER.md#separate-controlled-checks)
+for exact terms, partial evidence and missing sources.
+
+## XQuAD results
+
+All 240 paragraphs were stored, 125 on the first observation date and
+115 on the second. Both copies passed readback. The [paired rows](recall-xquad-2026-12-15.csv)
+use the question position in SHA-256 order, with `pre` and `post` fields
+as in the [TyDi table](RECALL_TYDI_TRANSFER.md#reading-the-table).
+All 4,760 calls completed. No excluded source appeared.
+
+| Of 1,190 questions | Before | After |
+|---|---:|---:|
+| First | 319 | 319 |
+| **First five** | **326** | **326** |
+| Listed source in full | 264 | 264 |
+| Listed source marked partial | 193 | 193 |
+| Empty | 833 | 833 |
+| Nonempty primary list without the target | 31 | 31 |
+| Alternative returned with target excluded | 49 | 49 |
+| Of these, partial matches only | 47 | 47 |
+
+No question gained or lost a top-five hit. All recorded columns agreed
+per question, including target rank, response size and control counts.
+The source was in the first five on 27.4% of questions. These data show
+no gain in passage coverage from the reverse spelling rule. They do not
+identify which unrelated passages were returned or establish that a
+question would be answered correctly.

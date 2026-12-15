@@ -111,5 +111,5 @@ The sole lost hit was a strict first result. In one noun pair the old
 transliteration and English stemmer happened to produce equal tokens. The
 new analyzer preserved the noun in an oblique form but shortened its
 dictionary form. The query alternative in this build works in the other
-direction. Preserve these results as recorded. Investigate morphology on
-independent text and use fresh data for any later comparison.
+direction. The [follow-up on independent text](RECALL_RUSSIAN_FORMS.md)
+leaves this result and both builds frozen.
