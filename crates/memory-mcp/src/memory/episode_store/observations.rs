@@ -32,7 +32,30 @@ fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
 struct DescriptiveQuery {
     topic: String,
     alias: Option<String>,
-    terms: String,
+    terms: Vec<String>,
+}
+
+impl DescriptiveQuery {
+    // Every eligible record contains the topic and at least one descriptor.
+    // Bind whole conjunctions so the FTS index can intersect their postings.
+    // For longer inputs keep the topic scan rather than truncate the query.
+    fn predicate(&self, vars: &mut Value, original: &str) -> String {
+        const MAX_TERMS: usize = 8;
+        if self.terms.len() > MAX_TERMS {
+            vars["query"] = json!(self.topic);
+            vars["literal"] = json!(self.alias);
+            return original.to_owned();
+        }
+        let mut clauses = Vec::new();
+        for topic in std::iter::once(&self.topic).chain(&self.alias) {
+            for term in &self.terms {
+                let index = clauses.len() + 1;
+                vars[format!("match{index}")] = json!(format!("{topic} {term}"));
+                clauses.push(format!("content @{index}@ $match{index}"));
+            }
+        }
+        format!("({})", clauses.join(" OR "))
+    }
 }
 
 /// Keep the resolved leading name (including a multi-word alias) intact.
@@ -90,7 +113,7 @@ fn descriptive_query(
     Some(DescriptiveQuery {
         topic: observation_fts_query(&topic).into_owned(),
         alias: alias.map(|s| observation_fts_query(s).into_owned()),
-        terms: terms.join(" "),
+        terms,
     })
 }
 
@@ -526,45 +549,61 @@ impl EpisodeStoreClient {
         let basis = BASIS_VISIBLE.as_str();
         // Rank small references first. Only the bounded page needs full
         // episode content and creation timestamps. A dependency is not a vote.
-        let select = |score: &str, threshold: &str| {
+        let eligible = |predicate: &str| {
             format!(
-            "SELECT VALUE (SELECT *, $parent.source_info AS source_info,
-                record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
-             FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
-                SELECT id, episode_id, {score} AS score,
-                    (SELECT public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
-                        WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
-                FROM episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
-                AND ($unbound OR (name_origin ?? NULL) = $origin)
-                AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             ) WHERE source_info IS NOT NONE {threshold}
-             ORDER BY derived ASC, score DESC, episode_id ASC LIMIT $limit)"
+            "episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
+             AND ($unbound OR (name_origin ?? NULL) = $origin)
+             AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)"
         )
         };
-        let mut rows = self
-            .db
-            .query(&select(score, ""), Some(vars.clone()))
-            .await?;
-        // Never mix weaker hits into a nonempty exact result. Score the
-        // indexed topic's visible records by distinct term coverage before
-        // LIMIT. Unlike BM25 this does not depend on later corpus changes.
+        let select = |fields: &str, from: &str, ties: &str| {
+            format!(
+                "SELECT VALUE (SELECT *, $parent.source_info AS source_info,
+                    record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
+                 FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
+                    SELECT {fields},
+                        (SELECT public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
+                            WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
+                    FROM {from}
+                 ) WHERE source_info IS NOT NONE
+                 ORDER BY derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit)"
+            )
+        };
+        let strict = select(
+            &format!("id, episode_id, {score} AS score"),
+            &eligible(predicate),
+            "",
+        );
+        let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
+        // Never mix weaker hits into a nonempty exact result.
         if rows.as_array().is_some_and(Vec::is_empty)
             && let Some(description) = descriptive_query(query, binding, literal)
         {
-            vars["query"] = json!(description.topic);
-            vars["literal"] = json!(description.alias);
-            vars["terms"] = json!(description.terms);
-            // Count distinct analyzer stems, so repetitions cannot improve
-            // coverage. Require at least half the descriptors and at least two.
-            let coverage = "array::len(array::intersect(
-                array::distinct(search::analyze('memory_fts', content)),
-                array::distinct(search::analyze('memory_fts', $terms))))";
-            let threshold = "AND score >= 2 AND score * 2 >=
-                array::len(array::distinct(search::analyze('memory_fts', $terms)))";
-            rows = self
-                .db
-                .query(&select(coverage, threshold), Some(vars))
-                .await?;
+            let predicate = description.predicate(&mut vars, predicate);
+            vars["terms"] = json!(description.terms.join(" "));
+            vars["topic"] = json!(description.topic);
+            vars["alias"] = json!(description.alias);
+            // Reject insufficient coverage before the per-source dependency
+            // lookup. Count distinct stems, never occurrences. For ties favor
+            // a topic in the opening 16 words, then a shorter note. Neither
+            // signal changes with future inserts into a pinned snapshot.
+            let candidates = format!(
+                "(SELECT id, episode_id, array::len(array::intersect(array::distinct(tokens), terms)) AS score,
+                    array::len(terms) AS total, array::len(tokens) AS size,
+                    (opening CONTAINSALL search::analyze('memory_fts', $topic)
+                        OR ($alias != NULL AND opening CONTAINSALL search::analyze('memory_fts', $alias))) AS focused
+                  FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
+                        search::analyze('memory_fts', array::join(string::words(content)[0..16], ' ')) AS opening,
+                        array::distinct(search::analyze('memory_fts', $terms)) AS terms
+                    FROM {})) WHERE score >= 2 AND score * 2 >= total",
+                eligible(&predicate)
+            );
+            let partial = select(
+                "id, episode_id, score, focused, size",
+                &candidates,
+                "focused DESC, size ASC,",
+            );
+            rows = self.db.query(&partial, Some(vars)).await?;
         }
         let rows = rows
             .as_array()

@@ -1268,3 +1268,50 @@ async fn descriptive_search_filters_restricted_matches_before_ranking() {
     assert_eq!(hits.items.len(), 1);
     assert_eq!(hits.items[0].source_id, "src_visible");
 }
+
+#[tokio::test]
+async fn partial_search_counts_distinct_stems_even_when_only_late_terms_match() {
+    let hits = search_notes(
+        &["Atlas walk", "Atlas backup restore"],
+        "Atlas walk walking backup restore",
+        10,
+    )
+    .await;
+    assert_eq!(hits, ["Atlas backup restore"]);
+}
+
+#[tokio::test]
+async fn partial_search_prefers_focused_notes_at_equal_coverage_before_limit() {
+    let hits = search_notes(
+        &[
+            "Atlas unrelated meeting notes including backup and restore plus hiring updates",
+            "Atlas backup restore",
+        ],
+        "Atlas backup restore instructions",
+        1,
+    )
+    .await;
+    assert_eq!(hits, ["Atlas backup restore"]);
+}
+
+#[tokio::test]
+async fn partial_search_prefers_an_early_topic_over_a_shorter_aside() {
+    let focused = "Atlas backup restore policy for the operations team during the upcoming regional outage and the next maintenance window";
+    let hits = search_notes(
+        &["One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen Atlas backup restore", focused],
+        "Atlas backup restore instructions",
+        1,
+    ).await;
+    assert_eq!(hits, [focused]);
+}
+
+#[tokio::test]
+async fn partial_search_keeps_late_terms_beyond_the_index_expansion_bound() {
+    let hits = search_notes(
+        &["Atlas release rollback upgrade outage recovery"],
+        "Atlas deployment checklist notes planning release rollback upgrade outage recovery",
+        1,
+    )
+    .await;
+    assert_eq!(hits, ["Atlas release rollback upgrade outage recovery"]);
+}
