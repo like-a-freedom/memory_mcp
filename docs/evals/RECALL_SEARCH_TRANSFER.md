@@ -75,3 +75,24 @@ Measure false matches, subject ambiguity, contradictory evidence, withdrawals,
 time filters, numeric boundaries and unrelated requests separately on
 controlled examples. Report user-visible trade-offs and refrain from
 generalizing a transfer gain to agent success.
+
+## Freeze
+
+Use the [same two binaries as the paired trial](DOLPHINBENCH_RECALL_TRIAL.md#frozen-build).
+The candidate is `8f95994c`. Primary ranks and source exposure use
+`items`. Count any additional `other_matches` previews separately.
+Alternate the first binary for each successive request. For development
+run two passes with opposite orders and one warm-up per server and history.
+For transfer use a single pass, starting with the baseline in each panel.
+Time the local MCP call through decoding and page validation, excluding
+source matching and measurement of payload size.
+
+Frozen SHA-256 digests of the ordered arrays of source and question pairs,
+encoded with the participant's canonical JSON digest, before any results.
+
+| Panel | Questions | Digest |
+| --- | ---: | --- |
+| Alex | 100 | `4b7e8e3d6438a56ddf91c0996bf8d201b52e8cd0e3d0369dca19ab9e6c45cf9d` |
+| Morgan | 100 | `e7443c3af09b8d563c9cf8362b0b9a2b0417834411c255bf0a29333a9a850985` |
+| Riley | 100 | `9c009ec084c23c0a67896b4897c916a8818bfa801fed6d8fcfb2e2e438a1e677` |
+| SQuAD | 1,204 | `65bfbba825976821e72c225c6e20d534eac7a294a1fafd15163340b08c130970` |

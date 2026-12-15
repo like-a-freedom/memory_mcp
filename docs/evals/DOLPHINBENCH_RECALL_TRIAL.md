@@ -47,3 +47,15 @@ identical judge request by recorded digest. Leave undecided grades visible.
   local retrieval latency and payload changes from model time. Keep private
   traces local. Do not extrapolate to all 600 tasks, a different model or a
   published leaderboard. A later change needs a fresh test for a new claim.
+
+## Frozen build
+
+Before selecting the tasks, the candidate was pinned to `8f95994c`.
+The default debug binary built with the locked dependencies has SHA-256
+`c2bb85b98985f25aa71885af2d58eb2af763e0b6975edb558f1c8b85695deae9`.
+The participant files are unchanged since `d00466c5`. Both roles use
+the same isolated CLI 0.179.0-alpha.3 as in the previous trial, SHA-256
+`c8eba1e4adf1d85cbce1284669bc4b21f06391d6a0ae9d041c6e3d8c0391d310`.
+Keep the first-page `items` measure comparable with the previous trial.
+Report additional previews in `other_matches` separately. They do not
+count as reading a complete source or advancing a cursor.
