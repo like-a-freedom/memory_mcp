@@ -1,6 +1,8 @@
 #![cfg(feature = "eval-support")]
 
 mod common;
+#[path = "common/observation.rs"]
+mod observation;
 
 use std::sync::Arc;
 
@@ -186,6 +188,96 @@ impl QueryObserver for SqlRecorder {
             .expect("query recorder lock")
             .push(observation.sql.clone());
     }
+}
+
+#[tokio::test]
+async fn topic_search_resolves_matches_without_scanning_the_source_catalog() {
+    let plan = topical_query_plan().await;
+    assert!(plan.contains("episode_content_search"), "{plan}");
+    assert!(
+        !plan
+            .lines()
+            .any(|line| line.contains("TableScan") && line.contains("agent_source_identity")),
+        "a selective text match must not walk every source identity"
+    );
+}
+
+#[tokio::test]
+async fn topic_search_defers_frequency_and_phrase_work_until_the_visible_pool_is_bounded() {
+    let plan = topical_query_plan().await;
+    let (candidates, _) = plan
+        .split_once("limit: 512")
+        .expect("bounded evidence pool");
+    assert!(
+        !candidates.contains("frequencies") && !candidates.contains("phrases"),
+        "do not compute ranking features on the unbounded matches"
+    );
+}
+
+#[tokio::test]
+async fn topic_search_checks_the_revision_set_without_reprojecting_the_page_per_ledger_row() {
+    let plan = topical_query_plan().await;
+    let filter = plan
+        .lines()
+        .find(|line| line.contains("revision INSIDE") && line.contains("episode_created"))
+        .expect("creation ledger membership");
+    assert!(
+        !filter.contains(".known_revision"),
+        "revision membership must use the page keys directly"
+    );
+}
+
+async fn topical_query_plan() -> String {
+    use memory_mcp::memory::api::{
+        PolicyTagVisibility, RecallDetail, RecallPages, RecallRequest, RecallSelector,
+    };
+    use memory_mcp::storage::EpisodeStoreClient;
+
+    let (service, db) = common::make_service_with_client().await;
+    let stored = observation::store_observation(&service, "Autumn lantern workshop")
+        .await
+        .expect("store");
+    let recorder = Arc::new(SqlRecorder::default());
+    db.set_eval_query_observer(recorder.clone());
+    let hints = "lantern workshop";
+    let page = RecallPages::new(EpisodeStoreClient::from(&service))
+        .recall(
+            "local",
+            &PolicyTagVisibility::new(vec![]),
+            RecallRequest::Select {
+                selector: RecallSelector::Hints {
+                    query: None,
+                    hints: hints.into(),
+                },
+                detail: RecallDetail::Overview,
+                boundary: None.into(),
+                window: None,
+            },
+        )
+        .await
+        .expect("topic discovery");
+    let [Some(item)] = page.read.selection.as_slice() else {
+        panic!("one eligible observation");
+    };
+    assert_eq!(item.source_id, stored.source_id);
+    let sql = recorder
+        .0
+        .lock()
+        .expect("query log")
+        .iter()
+        .find(|sql| sql.contains("$hints"))
+        .expect("discovery query")
+        .clone();
+    let vars = json!({
+        "hints": hints, "hint_values": [], "limit": 65, "allowed_tags": [],
+        "unbound": true, "origin": null, "include_unversioned": true,
+        "valid_at": page.read.snapshot.valid_at, "known_revision": page.read.snapshot.known_revision,
+    });
+    let plan = db
+        .query(&format!("EXPLAIN {sql}"), Some(vars), "org")
+        .await
+        .expect("physical plan");
+    plan[0].as_str().expect("plan text").to_owned()
 }
 
 #[tokio::test]

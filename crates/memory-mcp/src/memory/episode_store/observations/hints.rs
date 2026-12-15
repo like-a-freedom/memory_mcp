@@ -143,45 +143,39 @@ pub(super) fn statement(
     let from = eligible(&predicate);
     let matched = format!(
         "(SELECT *, array::len(hits) + (IF aligned OR literals != [] {{ 1 }} ELSE {{ 0 }}) AS support FROM (
-            SELECT id, episode_id, known_revision, aligned, literals, tokens, array::len(tokens) AS size,
+            SELECT id, episode_id, known_revision, aligned, literals, array::len(tokens) AS size,
                 array::intersect($words, tokens) AS hits
             FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals,
                 search::analyze('memory_fts', content) AS tokens
                 FROM {from})
         ) WHERE {support})"
     );
-    // Test query pairs against offset token matches. Enumerating all
-    // source windows can exceed the database's generation limit even
-    // when the note itself fits comfortably in a single request.
-    let fields = "id, episode_id, known_revision, aligned, literals, size, hits, support, {
-            LET $tokens = tokens;
-            LET $hits = hits;
-            RETURN array::filter($pairs, |$p| $hits CONTAINSALL $p AND array::any(
-                array::boolean_and(array::matches($tokens, $p[0]),
-                    array::slice(array::matches($tokens, $p[1]), 1))));
-        } AS phrases, {
-            LET $tokens = tokens;
-            RETURN array::map(hits, |$term| count(array::matches($tokens, $term)));
-        } AS frequencies";
     let pool = super::authorized_pool(
-        fields,
+        "id, episode_id, known_revision, aligned, literals, size, hits, support",
         &matched,
         "derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512",
     );
     // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once,
     // at the mean weight of its terms. Compute frequencies only in the
-    // authorized pool. Global FTS statistics include inaccessible sources.
+    // authorized pool. Reanalyze those IDs in the same statement so the
+    // initial sort never carries the full token streams. Test adjacent
+    // pairs by offset to avoid expanding a long source into all windows.
     // Whole values share one vote. A missing proposal does not cancel
     // an exact identifier. Neither can admit a record by itself.
     let rows = super::hydrate(
         "SELECT *, false AS lead_only, {
-            LET $tf = frequencies;
+            LET $tokens = search::analyze('memory_fts', id.content);
+            LET $hits = hits;
+            LET $tf = array::map($hits, |$term| count(array::matches($tokens, $term)));
+            LET $phrases = array::filter($pairs, |$p| $hits CONTAINSALL $p AND array::any(
+                array::boolean_and(array::matches($tokens, $p[0]),
+                    array::slice(array::matches($tokens, $p[1]), 1))));
             LET $norm = 1.2 * (0.25 + 0.75 * size / $average);
-            LET $phrase = math::sum(array::map(phrases, |$p|
+            LET $phrase = math::sum(array::map($phrases, |$p|
                 ($idf[array::find_index($words, $p[0])] + $idf[array::find_index($words, $p[1])]) / 2.0));
             LET $literal = math::sum(array::map(literals, |$value|
                 $idf[array::find_index($features, $value)])) / $value_count;
-            RETURN $phrase + $literal + (IF aligned { $context_weight } ELSE { 0 }) + math::sum(array::map(hits, |$hit, $i|
+            RETURN $phrase + $literal + (IF aligned { $context_weight } ELSE { 0 }) + math::sum(array::map($hits, |$hit, $i|
                 $idf[array::find_index($words, $hit)] * 2.2 * $tf[$i] / ($tf[$i] + $norm)));
          } AS score
          FROM $pool ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
