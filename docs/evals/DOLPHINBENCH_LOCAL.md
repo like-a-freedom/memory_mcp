@@ -95,3 +95,20 @@ defaults added during application argument binding. Keep original proposed
 arguments, tool responses and server logs for review. Count execution
 failures separately from grading failures and unresolved attempts. Report
 scheduled denominators, both pass counts and paired differences.
+
+Run the [local grader](../../crates/eval-harness/participants/dolphinbench/study_grade.py)
+in a fresh process once no cells remain pending. A run with deterministic
+checks needs no paid flag. Grading a new semantic request requires a separate
+explicit opt-in and shares the schedule's response allowance.
+
+```sh
+"$PY" -I -B "$P/study_grade.py" --output "$D/binding-1"
+"$PY" -I -B "$P/study_grade.py" --output "$D/memory-1" --confirm-paid-codex
+"$PY" -I -B "$P/study_grade.py" --output "$D/memory-1"
+```
+
+The last command verifies the grade and replays all recorded verdicts without
+opening a model session. It checks the original schedules, identities,
+transcripts, MCP receipts, call logs, paired catalogs and judge recordings.
+Hashes detect drift against the local record. They do not authenticate the
+operator. Never share the private output directory. Dollar cost remains unknown.

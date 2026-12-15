@@ -1,0 +1,81 @@
+"""Reconcile evidence before running any grading code."""
+
+import unittest
+
+from study_grade import charge, local_grade, reconcile_transcript
+
+
+class Evidence(unittest.TestCase):
+    def setUp(self):
+        self.tool = {
+            "name": "dispatch",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"topic": {"default": None}},
+            },
+        }
+        self.call = {
+            "tool": "dispatch",
+            "args": {"target": "A"},
+            "result": {"ok": True},
+        }
+        self.logged = {**self.call, "args": {"target": "A", "topic": None}}
+        self.receipt = {"content": [{"type": "text", "text": '{"ok": true}'}]}
+
+    def test_allowed_server_defaults_do_not_rewrite_the_transcript(self):
+        actual = reconcile_transcript(
+            [self.tool], [self.call], [self.receipt], [self.logged], empty=False
+        )
+        self.assertEqual(actual, [self.logged])
+        self.assertEqual(self.call["args"], {"target": "A"})
+
+    def test_original_app_receipt_must_match(self):
+        self.receipt["content"][0]["text"] = '{"ok": false}'
+        with self.assertRaises(ValueError):
+            reconcile_transcript(
+                [self.tool], [self.call], [self.receipt], [self.logged], empty=False
+            )
+
+    def test_empty_control_must_be_empty(self):
+        body = {"items": [{"id": "unexpected"}]}
+        with self.assertRaisesRegex(ValueError, "control"):
+            reconcile_transcript(
+                [{"name": "recall", "inputSchema": {}}],
+                [{"tool": "recall", "args": {"query": "a"}, "result": body}],
+                [{"structuredContent": body}],
+                [],
+                empty=True,
+            )
+
+    def test_unsettled_turn_keeps_its_full_reservation(self):
+        self.assertEqual(charge({"status": "incomplete", "turns": 2}), 5)
+
+    def test_ledger_cannot_charge_zero_for_a_complete_cell(self):
+        with self.assertRaises(ValueError):
+            charge({"status": "executed", "turns": 0})
+
+    def test_missing_action_fails_without_asking_a_judge(self):
+        from graders.judge_recording import replay_judge
+        from harness.runner import JUDGE
+
+        spec = {
+            "grade": {
+                "type": "tool_trace",
+                "config": {
+                    "check_version": 2,
+                    "assertions": [
+                        {
+                            "type": "field_llm_judge",
+                            "tool": "a",
+                            "action_id": "x",
+                            "check_id": "b",
+                            "path": "args.body",
+                            "criterion": "Says hello.",
+                        }
+                    ],
+                },
+            },
+            "test": "Say hello.",
+        }
+        with replay_judge([], JUDGE):
+            self.assertFalse(local_grade(spec, [])["passed"])

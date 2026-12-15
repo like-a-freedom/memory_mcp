@@ -1,0 +1,320 @@
+"""Audit matched runs and grade recorded effects. No agent execution or submission."""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from agent_panel import outcome
+from agent_trace import replay, summarize
+from codex_backend import LIMIT, MODEL
+from local_judge import LocalJudge, local_backend
+from pilot import UPSTREAM
+from release import PIN, sha, verify
+from study import cells, isolated_env, schedule, select_tasks
+
+
+def read(path):
+    from harness.submission import load_json
+
+    return load_json(path.read_bytes())
+
+
+def reconcile_transcript(tools, trace, receipts, log, *, empty):
+    from harness.runner import digest
+    from harness.submission import load_json
+    from participant import reconcile
+
+    schemas = {t["name"]: t["inputSchema"] for t in tools}
+    if len(schemas) != len(tools) or {"remember", "retract"}.intersection(schemas):
+        raise ValueError("Invalid read-only catalog")
+    actions = []
+    for call, raw in zip(trace, receipts, strict=True):
+        if call["tool"] not in schemas:
+            raise ValueError("Unexpected tool")
+        if raw.get("isError"):
+            visible = raw
+        elif call["tool"] == "recall":
+            visible = raw["structuredContent"]
+            if empty and any(item.get("id") for item in visible["items"]):
+                raise ValueError("Nonempty memory control")
+        else:
+            (result,) = raw["content"]
+            if result["type"] != "text":
+                raise ValueError("Expected text receipt")
+            visible = load_json(result["text"])
+            actions.append(call)
+        if digest(visible) != digest(call["result"]):
+            raise ValueError("Tool response differs from receipt")
+    return reconcile(actions, log, schemas)
+
+
+def charge(attempt):
+    if attempt["status"] == "incomplete":
+        return LIMIT
+    if (
+        attempt["status"] != "executed"
+        or type(attempt.get("turns")) is not int
+        or not 1 <= attempt["turns"] <= LIMIT
+    ):
+        raise ValueError("Invalid or pending attempt")
+    return attempt["turns"]
+
+
+def local_grade(spec, calls):
+    from graders.mechanical import grade_tool_trace
+
+    config = spec["grade"]["config"]
+    if spec["grade"]["type"] != "tool_trace" or config.get("check_version") != 2:
+        raise ValueError("Unsupported grading rules")
+    result = grade_tool_trace(
+        calls, {**config, "raise_on_judge_error": True}, test_message=spec["test"]
+    )
+    checks = [{"check": i, "passed": d["ok"]} for i, d in enumerate(result["details"])]
+    if outcome(checks, len(config["assertions"])) is not result["passed"]:
+        raise ValueError("Inconsistent local verdict")
+    return {"passed": result["passed"], "checks": checks}
+
+
+def check_plan(plan, releases):
+    from harness.runner import digest
+
+    tasks = select_tasks(
+        releases,
+        plan["contrast"],
+        {tuple(x) for x in plan["excluded"]},
+        len(plan["tasks"]) // len(releases) if plan["contrast"] == "memory" else None,
+    )
+    if (
+        plan["official"] is not False
+        or plan["release"] != PIN["commit"]
+        or plan["release_digest"] != digest(releases)
+        or plan["judge"] != MODEL
+        or plan["model"] != MODEL
+        or plan["limit"] != LIMIT
+        or [list(t) for t in tasks] != plan["tasks"]
+        or plan["schedule"] != schedule(tasks, plan["contrast"])
+        or type(plan["max_responses"]) is not int
+        or plan["max_responses"] < len(tasks) * 2 * LIMIT
+    ):
+        raise ValueError("Unexpected study configuration")
+
+
+def execution(path, plan, name, key, condition, attempt, spec):
+    from harness.runner import digest
+    from harness.submission import check_messages, load_json
+
+    run = read(path / "run.json")
+    config = run["configuration"]
+    empty = condition == "empty"
+    if (
+        run["release"] != plan["release_digest"]
+        or config["official"] is not False
+        or config["tasks"] != [[name, key]]
+        or config["empty"] is not empty
+        or config["show_budget"] is not False
+        or config["defer_grading"] is not True
+        or config["model_requested"] != plan["model"]
+        or config["prompt"] != plan["prompts"][condition]
+        or digest(config["histories"][name]) != plan["histories"][name]["identity"]
+        or any(
+            config[k] != plan[k]
+            for k in (
+                "release",
+                "server",
+                "code",
+                "cli",
+                "version",
+                "limit",
+                "reasoning_effort",
+            )
+        )
+    ):
+        raise ValueError("Changed study identity")
+    folder = path / "private" / name / key
+    evidence = read(path / "tests" / name / f"{key}.json")
+    row, settings = evidence["row"], evidence["settings"]
+    messages = row["messages"]
+    trace = check_messages(messages, "study")
+    tools = settings["tools"]
+    control = read(folder / "controller.json")
+    ledger = read(folder / "cli.json")
+    replayed, names, stop, turns = replay(folder)
+    if (
+        row["persona"] != name
+        or row["test_id"] != key
+        or [m["content"] for m in messages if m["role"] == "user"]
+        != [f"[{spec['narrative_anchor_date']}] {spec['test']}"]
+        or stop != "final"
+        or turns != charge(attempt)
+        or turns != control["model_calls"]
+        or [digest(m) for m in messages if m["role"] == "assistant"]
+        != [e["response_sha256"] for e in ledger]
+        or control["cli_digest"] != digest(ledger)
+        or settings["model"] != plan["model"]
+        or settings["reasoning_effort"] != plan["reasoning_effort"]
+        or settings["system_prompt"] != config["prompt"]
+        or {t["name"] for t in tools} != set(names)
+        or "recall" not in names
+        or attempt != read(path / "diagnostic.json")["cases"][f"{name}-{key}"]
+        or attempt["usage"]
+        != {k: sum(t["usage"][k] for t in ledger) for k in ledger[0]["usage"]}
+    ):
+        raise ValueError("Transcript or accounting drift")
+    if condition == "flat":
+        expected = [{k: v for k, v in m.items() if k != "usage"} for m in messages[:-1]]
+        if expected != replayed:
+            raise ValueError("Flat prompt drift")
+        for i in range(1, turns + 1):
+            prompt = read(folder / f"prompt-{i}.json")
+            if (
+                not prompt.startswith(settings["system_prompt"] + "\n")
+                or load_json(prompt.splitlines()[-1])["tools"] != tools
+            ):
+                raise ValueError("Flat catalog drift")
+    elif replayed != messages or read(folder / "native.json")["settings"] != settings:
+        raise ValueError("Native conversation drift")
+    log = (folder / "calls.jsonl").read_bytes()
+    if log != (path / "apps" / name / key / "calls.jsonl").read_bytes():
+        raise ValueError("Server log drift")
+    apps = reconcile_transcript(
+        tools,
+        trace,
+        control["native"],
+        [load_json(line) for line in log.splitlines()],
+        empty=empty,
+    )
+    if digest(apps) != digest(row["app_calls"]):
+        raise ValueError("Changed application actions")
+    catalog = digest(
+        [[t["name"], t.get("description", ""), t["inputSchema"]] for t in tools]
+    )
+    return apps, {
+        "trace": summarize(folder),
+        "catalog": catalog,
+        "evidence": digest(evidence),
+        "app_calls": len(apps),
+        "turns": turns,
+        "usage": attempt["usage"],
+    }
+
+
+def grade(out, plan, attempts, releases, judge):
+    from harness.runner import digest, save
+
+    check_plan(plan, releases)
+    tasks = {
+        (n, str(t["id"]).zfill(3)): t for n, d in releases.items() for t in d["tests"]
+    }
+    labels = [label for label, *_ in cells(plan)]
+    if set(labels) != set(attempts):
+        raise ValueError("Missing or unexpected cells")
+    results = {}
+    app_logs = {}
+    catalogs = {}
+    for label, name, key, condition in cells(plan):
+        attempt = attempts[label]
+        spec = tasks[name, key]
+        if attempt["status"] == "incomplete":
+            results[label] = {
+                "status": "incomplete",
+                "reason": attempt["reason"],
+                "reserved": LIMIT,
+            }
+            if attempt["reason"] == "conflicting_preview":
+                folder = out / label / "private" / name / key
+                if replay(folder)[2] != "conflicting_preview":
+                    raise ValueError("Invalid disputed preview")
+                results[label]["trace"] = summarize(folder)
+            continue
+        app_logs[label], details = execution(
+            out / label, plan, name, key, condition, attempt, spec
+        )
+        if catalogs.setdefault((name, key), details["catalog"]) != details["catalog"]:
+            raise ValueError("Different tool catalogs for paired observations")
+        results[label] = details
+
+    for label, name, key, _ in cells(plan):
+        if label not in app_logs:
+            continue
+        start = len(judge.requests)
+        verdict = local_grade(tasks[name, key], app_logs[label])
+        results[label].update(
+            status="complete", **verdict, judge_requests=judge.requests[start:]
+        )
+    recorded = set(judge.requests)
+    if {p.name for p in judge.root.iterdir()} != recorded or len(
+        recorded
+    ) > judge.limit:
+        raise ValueError("Extra or unaccounted judge reservations")
+    receipts = {key: sha(judge.root / key / "native.json") for key in sorted(recorded)}
+    responses = sum(charge(x) for x in attempts.values())
+    report = {
+        "official": False,
+        "usd": None,
+        "model": MODEL,
+        "schedule_sha256": sha(out / "schedule.json"),
+        "attempts": digest(attempts),
+        "max_responses": plan["max_responses"],
+        "agent_responses_or_reservations": responses,
+        "judge_responses": len(receipts),
+        "judge_receipts": receipts,
+        "accounted": responses + len(receipts),
+        "cases": results,
+    }
+    path = out / "grades.json"
+    if path.exists():
+        if digest(read(path)) != digest(report):
+            raise ValueError("Grade replay drift")
+    else:
+        save(path, report)
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--confirm-paid-codex", action="store_true")
+    args = parser.parse_args()
+    cli, auth = isolated_env()
+    releases = verify(UPSTREAM)
+    out = args.output.resolve(strict=True)
+    plan = read(out / "schedule.json")
+    attempts = read(out / "attempts.json")
+    paid = args.confirm_paid_codex
+    if paid and (
+        not auth.is_file() or sha(cli) != plan["cli"] or (out / "grades.json").exists()
+    ):
+        parser.error(
+            "Use a matching CLI login for first grading, then replay without paid access"
+        )
+    cap = plan["max_responses"] - sum(charge(x) for x in attempts.values())
+    if cap < 0:
+        parser.error("Budget exhausted")
+    root = out / "judge"
+    root.mkdir(exist_ok=True, mode=0o700)
+    judge = LocalJudge(root, cap, cli, auth, paid=paid)
+    with local_backend(judge):
+        from harness.runner import run_lock
+
+        with run_lock(out):
+            if (
+                read(out / "schedule.json") != plan
+                or read(out / "attempts.json") != attempts
+            ):
+                raise ValueError("Attempt set changed")
+            report = grade(out, plan, attempts, releases, judge)
+    print(
+        json.dumps(
+            {k: v for k, v in report.items() if k not in ("cases", "judge_receipts")}
+        )
+    )
+    for label, r in report["cases"].items():
+        print(label, r["status"], r.get("passed", r.get("reason")))
+
+
+if __name__ == "__main__":
+    main()

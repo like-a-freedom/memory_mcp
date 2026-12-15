@@ -169,3 +169,30 @@ class Journal(unittest.IsolatedAsyncioTestCase):
         (self.folder / "cli.json").write_text("[]")
         with self.assertRaisesRegex(ValueError, "ledger"):
             replay(self.folder)
+
+    async def test_unmatched_usage_keeps_evidence_without_accepting_a_response(self):
+        import json
+        from unittest.mock import MagicMock, patch
+
+        from native_codex import NativeCodex
+
+        path = self.folder / "interrupted"
+        path.mkdir()
+        backend = NativeCodex(None, None, path)
+        client = AsyncMock()
+        client.start.return_value = ("T", "A")
+        client.read.side_effect = [
+            {"method": "item/completed", "params": {"item": USER}},
+            {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": usage(1)}},
+        ]
+        connection = MagicMock()
+        connection.__aenter__.return_value = client
+        with (
+            patch("native_transport.isolated", return_value=connection),
+            self.assertRaises(ValueError),
+        ):
+            await backend.interact(TEXT, backend.settings(CATALOG), AsyncMock())
+        journal = json.loads((path / "native.json").read_bytes())
+        self.assertEqual(journal["events"], [{"item": USER}, {"usage": usage(1)}])
+        self.assertNotIn("completed", journal)
+        self.assertFalse((path / "cli.json").exists())

@@ -229,7 +229,16 @@ class NativeCodex:
                 p = event["params"]
                 if p.get("threadId", thread) != thread or p.get("turnId", turn) != turn:
                     raise ValueError("Unrelated Codex event")
-                if method == "item/tool/call":
+                if method == "item/started" and p["item"]["type"] != "reasoning":
+                    item = p["item"]
+                    journal.setdefault("starts", []).append(
+                        {
+                            "type": item["type"],
+                            "id": item.get("id"),
+                            "after_events": len(events),
+                        }
+                    )
+                elif method == "item/tool/call":
                     if (p["threadId"], p["turnId"]) != (thread, turn):
                         raise ValueError("Unbound tool request")
                     result = await self.turn.call(p, dispatch)
@@ -247,9 +256,10 @@ class NativeCodex:
                     self.turn.completed(item)
                     events.append({"item": item})
                 elif method == "thread/tokenUsage/updated":
-                    self.turn.usage(p["tokenUsage"])
+                    # Persist even a rejected boundary, without settling the ledger.
                     events.append({"usage": p["tokenUsage"]})
                     save(self.folder / "native.json", journal)
+                    self.turn.usage(p["tokenUsage"])
                     save(self.folder / "cli.json", self.turn.ledger)
                 elif method == "turn/completed":
                     if (
