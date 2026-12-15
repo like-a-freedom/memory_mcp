@@ -56,6 +56,8 @@ pub enum SourceLimitation {
     AmbiguousSubject,
     Truncated,
     SourcePreview,
+    /// Additional eligible sources did not fit the pinned selection.
+    SelectionLimit,
 }
 
 #[derive(schemars::JsonSchema, Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
@@ -220,6 +222,7 @@ impl crate::memory::episode_store::ObservationSnapshot<'_> {
         }
         if read.selection.items.len() > limit {
             read.selection.items.truncate(limit);
+            read.limitations.push(SourceLimitation::SelectionLimit);
             read.limitations.push(SourceLimitation::Truncated);
         }
         self.attach_conflicts(read, visibility, |selected| {

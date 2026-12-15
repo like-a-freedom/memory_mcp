@@ -19,3 +19,10 @@ Use at least one bound. `from` is inclusive and `before` is exclusive. A date me
 For a different question at the same cutoffs, send the returned `snapshot` with the new query or IDs. Omit both explicit clocks. Repeat any window you still need.
 
 Check the returned window. When the axis is omitted, recall can infer it from unambiguous wording. With `ambiguous_axis`, the range was not applied. Repeat the selection using the snapshot and the intended axis. Continuing a cursor preserves the original selection.
+
+When `selection_limit` appears, a cursor cannot reach matches beyond the
+selection. To cover a dated interval, split it at an interior boundary.
+For November, use November 16 as `before` for the first window and as
+`from` for the second. Keep the outer boundaries, axis, snapshot and query.
+Check each window for further limits. If the records could be undated,
+retain the original results and refine by subject as well.

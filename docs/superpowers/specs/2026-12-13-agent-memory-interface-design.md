@@ -126,6 +126,11 @@ rules on every read. Do not silently advance a failed continuation.
 
 Return `items` and `coverage`, including an empty array for an empty search.
 Disclose meaningful limitations, truncation and continuation when available.
+When the search has more eligible sources than its selection capacity,
+report `selection_limit` alongside `truncated` on every page. An exact fit,
+a shortened text or a conflict budget alone must not trigger it. A cursor
+cannot extend the pinned selection. Refine the query or window at the same
+snapshot. Date windows alone cannot establish coverage of undated sources.
 The per-source limits for brief, standard and full are 300, 1,200 and
 8,000 Unicode scalars respectively, subject to byte budgets. `start_index`
 and `source_offset` describe the first position and offset on this page.

@@ -40,7 +40,7 @@ pub struct RecallParams {
         skip_serializing_if = "Option::is_none"
     )]
     ids: Option<Vec<String>>,
-    /// Send the returned cursor alone. It already carries the detail level and filters.
+    /// Send the returned cursor alone. It carries the detail level and filters. With selection_limit, narrow the query or window on the same snapshot for matches outside this selection.
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     cursor: Option<String>,
     /// Per-source text limit in Unicode scalars: brief 300, standard 1200 (default), full 8000.
@@ -101,7 +101,7 @@ impl RecallParams {
         if fields.contains_key("cursor") && fields.len() != 1 {
             return Err((
                 "cursor",
-                "Send the cursor alone. It already carries the detail level and filters.",
+                "Send the cursor alone. It carries the detail level and filters. With selection_limit, narrow the query or window on the same snapshot for matches outside this selection.",
             ));
         }
         if fields.contains_key("include_partial") && !fields.contains_key("query") {

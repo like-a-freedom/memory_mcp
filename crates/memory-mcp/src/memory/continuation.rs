@@ -22,6 +22,9 @@ struct Cursor {
     window: Option<EvidenceWindow>,
     query: Option<String>,
     selection_truncated: bool,
+    // Older handles recorded truncation without knowing its cause.
+    #[serde(default)]
+    selection_limit: bool,
     // Strict hits precede the optional descriptive suffix. Addressed
     // rehydration cannot infer how the original search found them.
     partial_from: Option<usize>,
@@ -182,6 +185,7 @@ impl RecallPages {
                 .selection
                 .iter()
                 .position(|s| s.as_ref().is_some_and(|s| s.partial_match)),
+            selection_limit: read.limitations.contains(&SourceLimitation::SelectionLimit),
             selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
             snapshot,
             detail,
@@ -273,6 +277,9 @@ impl RecallPages {
                 for source in read.selection.iter_mut().skip(first).flatten() {
                     source.partial_match = true;
                 }
+            }
+            if cursor.selection_limit {
+                read.limitations.push(SourceLimitation::SelectionLimit);
             }
             if cursor.selection_truncated
                 && !read.limitations.contains(&SourceLimitation::Truncated)

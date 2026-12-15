@@ -1311,6 +1311,87 @@ async fn empty_recall_distinguishes_literal_dates_from_time_filters() {
 }
 
 #[tokio::test]
+async fn selection_limit_survives_rehydration_and_retains_preview_guidance() {
+    let mut client = Client::new().await;
+    let items = (0..64)
+        .map(|i| json!({"content":format!("Orchard log {i} {}", "é ".repeat(250))}))
+        .collect::<Vec<_>>();
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Orchard original"}]}),
+        )
+        .await;
+    client.call("remember", json!({"items":items})).await;
+    let first = client
+        .call("recall", json!({"query":"Orchard","detail":"overview"}))
+        .await;
+    let page = &first["structuredContent"];
+    assert!(
+        page["guidance"]
+            .as_str()
+            .expect("guide")
+            .contains("cursor alone")
+    );
+    let next = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    let last = &next["structuredContent"];
+    assert!(last.get("cursor").is_none());
+    assert!(
+        last["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("selection_limit"))
+    );
+    let hint = last["guidance"].as_str().expect("refine");
+    assert!(hint.contains("window") && hint.contains("detail=full"));
+}
+
+#[tokio::test]
+async fn selection_limit_distinguishes_overflow_from_an_exact_fit() {
+    let mut client = Client::new().await;
+    let items = (0..64)
+        .map(|i| json!({"content":format!("Orchard log {i}"),"observed_at":"2020-01-02T00:00:00Z"}))
+        .collect::<Vec<_>>();
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Orchard original","observed_at":"2020-01-01T00:00:00Z"}]}),
+        )
+        .await;
+    client.call("remember", json!({"items":items})).await;
+    let result = client
+        .call("recall", json!({"query":"Orchard","detail":"overview"}))
+        .await;
+    let page = &result["structuredContent"];
+    assert_eq!(page["items"].as_array().expect("selected").len(), 64);
+    assert!(page.get("cursor").is_none());
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("selection_limit"))
+    );
+    let guidance = page["guidance"].as_str().expect("refine selection");
+    assert!(guidance.contains("snapshot") && guidance.contains("window"));
+    let later = client.call("recall",json!({"query":"Orchard","snapshot":page["snapshot"],"window":{"axis":"observation","from":"2020-01-02"}})).await;
+    let fit = &later["structuredContent"];
+    assert_eq!(fit["items"].as_array().expect("exact fit").len(), 64);
+    assert!(
+        !fit["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("selection_limit"))
+    );
+    let earlier = client.call("recall",json!({"query":"Orchard","snapshot":page["snapshot"],"window":{"axis":"observation","before":"2020-01-02"}})).await;
+    assert_eq!(
+        earlier["structuredContent"]["items"][0]["content"],
+        "Orchard original"
+    );
+}
+
+#[tokio::test]
 async fn empty_recall_explains_refinement_without_relaxing_numbers() {
     let mut client = Client::new().await;
     client

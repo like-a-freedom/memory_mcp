@@ -113,7 +113,7 @@ pub(crate) struct RecallPayload<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     cursor: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    guidance: Option<&'static str>,
+    guidance: Option<String>,
 }
 
 impl SourcePage {
@@ -140,29 +140,42 @@ impl SourcePage {
                 .filter(|s| !matches!(s, SubjectMatch::Unbound)),
             conflicts: &read.conflicts,
             cursor: self.cursor.as_deref(),
-            guidance: match self.next_source_offset {
-                _ if read.limitations.contains(&SourceLimitation::AmbiguousAxis) => Some(
-                    "Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.",
-                ),
-                next if read.limitations.contains(&SourceLimitation::SourcePreview) => {
-                    Some(if next.is_some() {
-                        "Previews only. Use cursor alone for more sources. Verify selected ids with this snapshot, the same window and detail=full."
-                    } else {
-                        "Previews only. Verify selected ids with this snapshot, the same window and detail=full."
-                    })
-                }
-                Some(0) => Some("Call recall with cursor alone for the next position."),
-                Some(_) => Some("Call recall with cursor alone for more text from this source."),
-                None if read.selection.is_empty()
-                    && matches!(self.subject, Some(SubjectMatch::Unbound)) =>
-                {
-                    Some(
-                        "Search each topic separately with its subject and the same snapshot. Keep required constraints. Dates in query are literal. Use window for time filters. Toggling include_partial cannot expand an empty search.",
-                    )
-                }
-                None => None,
-            },
+            guidance: self.guidance(),
         }
+    }
+
+    fn guidance(&self) -> Option<String> {
+        let read = &self.read;
+        if read.limitations.contains(&SourceLimitation::AmbiguousAxis) {
+            return Some("Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.".into());
+        }
+        let hint = match self.next_source_offset {
+            next if read.limitations.contains(&SourceLimitation::SourcePreview) => {
+                Some(if next.is_some() {
+                    "Previews only. Use cursor alone for more sources. Verify selected ids with this snapshot, the same window and detail=full."
+                } else {
+                    "Previews only. Verify selected ids with this snapshot, the same window and detail=full."
+                })
+            }
+            Some(0) => Some("Call recall with cursor alone for the next position."),
+            Some(_) => Some("Call recall with cursor alone for more text from this source."),
+            None if read.selection.is_empty()
+                && matches!(self.subject, Some(SubjectMatch::Unbound)) =>
+            {
+                Some(
+                    "Search each topic separately with its subject and the same snapshot. Keep required constraints. Dates in query are literal. Use window for time filters. Toggling include_partial cannot expand an empty search.",
+                )
+            }
+            None => None,
+        };
+        if read.limitations.contains(&SourceLimitation::SelectionLimit) {
+            let refine = "More matches exist outside this selection. Narrow the query or window with this snapshot.";
+            return Some(match hint {
+                Some(text) => format!("{text} {refine}"),
+                None => refine.to_owned(),
+            });
+        }
+        hint.map(str::to_owned)
     }
 
     pub(crate) fn payload(&self) -> Result<serde_json::Value, MemoryError> {
