@@ -17,7 +17,7 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 
 Search one topic per call. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
 
-If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Quoted phrases and negation can prevent partial matching.
+If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, decimal points and internal separators intact, for example `-2.5` and `AB-17`. Quoted phrases and negation can prevent partial matching.
 
 If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Reuse the snapshot and window to keep the same view.
 

@@ -153,3 +153,10 @@ accepted source. A miss can still reflect visibility, the time boundary,
 tokenization, identity resolution or the selection cap. These external
 probes cannot attribute a miss to an internal predicate. No target IDs
 or answer labels enter a server request.
+
+On the 29 graded histories, all 61 references had an accepted source.
+The frozen overview server at recorded detail exposed 37 on first pages,
+41 through cursors, and 48 after expansion. Retaining first word and
+numeric tokens exposed one more reference. First word alone added none
+beyond those 49. The remaining 12 include tasks with no queries. This
+result does not justify silently discarding constraints.

@@ -1279,6 +1279,24 @@ async fn strict_search_recognizes_standalone_values_in_quoted_prose() {
 }
 
 #[tokio::test]
+async fn descriptive_search_keeps_signed_decimals_and_hyphenated_codes() {
+    let source = "Chamber AB-17 pressure -2.5 stable";
+    let hits = search_notes(
+        &[
+            source,
+            "Chamber AB-17 pressure 2.5 stable",
+            "Chamber AB-17 pressure -2.55 stable",
+            "Chamber XY-17 pressure -2.5 stable",
+            "Chamber AB-17 -2.5 pressure",
+        ],
+        "Chamber AB-17 pressure -2.5 stable yesterday",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [source]);
+}
+
+#[tokio::test]
 async fn descriptive_search_keeps_all_numbers_while_recovering_missing_words() {
     let matching = "Kiln 7 batch 12 firing cycle";
     let hits = search_notes(

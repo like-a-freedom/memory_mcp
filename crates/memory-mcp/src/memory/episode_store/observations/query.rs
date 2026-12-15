@@ -130,11 +130,21 @@ pub(super) fn descriptive_query(
     if let Some(name) = alias {
         required.extend(search_surface_terms(name));
     }
-    let text = observation_fts_query(suffix.trim_end_matches(['?', '!', '.'])).to_lowercase();
-    for word in text.split_whitespace() {
-        if word.bytes().any(|b| b.is_ascii_digit()) && word.chars().all(char::is_alphanumeric) {
+    // Exclude whole literals before FTS splits punctuation into separate
+    // words. The SQL predicate still requires each original spelling.
+    let mut descriptors = Vec::new();
+    for token in suffix.trim_end_matches(['?', '!', '.']).split_whitespace() {
+        if token.bytes().any(|b| b.is_ascii_digit())
+            && token
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '-' | '+' | '.' | '/' | '_' | ':'))
+        {
             continue;
         }
+        descriptors.push(token);
+    }
+    let text = observation_fts_query(&descriptors.join(" ")).to_lowercase();
+    for word in text.split_whitespace() {
         if !word.chars().all(char::is_alphabetic)
             || matches!(
                 word,
