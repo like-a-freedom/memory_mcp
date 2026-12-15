@@ -196,3 +196,27 @@ conditional write now leaves the completed record intact. With this fix the
   matched the [embedded guide](../../skills/memory-recall/SKILL.md) at
   that revision. The example question retrieved the item with code `К-8`
   and excluded the one with `К-80`.
+
+### Integration checks
+
+The final production revision above passed 3,401 tests with
+`test-fixtures` and one test thread. The standard run skipped 72 marked
+tests. The four HTTP targets for crash recovery, ready tenants, registry
+storage and maintenance passed 54 tests. All six skipped remote scenarios
+in those targets passed separately on disposable servers. These counts
+belong to different feature sets and must not be added together.
+
+On each of 4.0.1 and 4.1.0, all nine [remote compatibility tests](../../crates/memory-mcp/tests/surrealdb_remote_compat.rs)
+passed, including primary maintenance, HTTP registry and tenant upgrades,
+and recovery of a missing vector index. The separate [remote re-embedding
+test](../../crates/memory-mcp/src/service/reembed/tests.rs) verified that
+catalog work excludes re-embedding and that a failed vector update can
+resume. Each run used a fresh loopback server and throwaway databases.
+
+The [isolated evaluator](ADDING_A_SUITE.md#run-locally) passed 143 tests
+without default features. With `MEMORY_MCP_BINARY` pointing to the same
+frozen executable, the lifecycle profile passed one trial and the scripted
+agent profile passed two. Offline rescoring reproduced the outcomes,
+counts, gates, budget verdicts and summaries for both profiles. No model
+was called. Formatting and Clippy passed for the product, and Clippy
+passed separately for the evaluator without default features.
