@@ -1079,3 +1079,47 @@ async fn recall_hints_rank_a_quoted_measurement_without_losing_its_sign_or_unit(
         "{response}"
     );
 }
+
+#[tokio::test]
+async fn recall_hints_find_independent_words_across_uneven_groups_and_reject_one_stem() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Lantern workshop."},
+                {"content":"Lantern copper."},
+                {"content":"Lantern boxes."},
+                {"content":"Lantern autumn."},
+                {"content":"Workshop boxes."},
+                {"content":"Box boxes."},
+                {"content":"Unlit lantern."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"lantern workshop copper autumn box boxes"}),
+        )
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("items");
+    let found = items
+        .iter()
+        .map(|item| item["content"].as_str().expect("source"))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        found,
+        std::collections::BTreeSet::from([
+            "Lantern workshop.",
+            "Lantern copper.",
+            "Lantern boxes.",
+            "Lantern autumn.",
+            "Workshop boxes."
+        ])
+    );
+}

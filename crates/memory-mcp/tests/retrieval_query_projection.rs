@@ -254,6 +254,20 @@ async fn partial_search_keeps_the_text_index_in_the_source_lookup_plan() {
     assert!(plan.contains("episode_content_search"), "{plan}");
 }
 
+#[tokio::test]
+async fn two_word_discovery_intersects_postings_before_reading_sources() {
+    let plan = topical_query_plan().await;
+    assert!(
+        plan.contains("BitmapAnd"),
+        "single-word matches should be filtered by the index: {plan}"
+    );
+    assert_eq!(
+        plan.matches("index: episode_content_search").count(),
+        2,
+        "{plan}"
+    );
+}
+
 async fn topical_query_plan() -> String {
     let hints = "lantern workshop";
     observation_query_plan(
@@ -262,7 +276,7 @@ async fn topical_query_plan() -> String {
             hints: hints.into(),
         },
         "$hints",
-        json!({"hints":hints,"hint_values":[]}),
+        json!({"hints":hints,"hint_values":[],"group0":"lantern","group1":"workshop"}),
     )
     .await
 }

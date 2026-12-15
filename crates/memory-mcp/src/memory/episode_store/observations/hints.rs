@@ -20,32 +20,27 @@ pub(super) enum Search<'a> {
     },
 }
 
-fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a str, usize)> {
-    let mut predicate = String::from("content @0,OR@ $hints");
-    let text = match search {
-        Search::Topic(text) => text,
-        Search::Required {
-            predicate: required,
-            terms,
-        } => {
-            predicate.push_str(" AND ");
-            predicate.push_str(required);
-            terms
-        }
+/// Restrict the full-text search to the supplied query or the resolved
+/// leading name. Only the remaining text may contribute topical support.
+fn split_binding<'a>(vars: &mut Value, search: Search<'a>) -> Option<(Option<String>, &'a str)> {
+    match search {
+        Search::Topic(text) => Some((None, text)),
+        Search::Required { predicate, terms } => Some((Some(predicate.to_owned()), terms)),
         Search::Named {
             text,
             identity,
             literal,
         } => {
-            // A declared name stays binding, with separate numeric guards for the alias.
             let name = normalize_entity_name(&identity.name);
             let suffix = text.strip_prefix(&name)?;
             let alias = literal.and_then(|s| s.strip_suffix(suffix)).map(str::trim);
-            predicate.push_str(" AND ");
-            predicate.push_str(&query::predicate(vars, &name, alias, None, None));
-            suffix
+            let predicate = query::predicate(vars, &name, alias, None, None);
+            Some((Some(predicate), suffix))
         }
-    };
+    }
+}
+
+fn topic_terms(text: &str) -> Option<Vec<String>> {
     // Dropping a negation or part of a quoted condition can reverse
     // the request. Keep the ordinary all-terms match in these cases.
     if text.contains(['"', '«', '»', '“', '”'])
@@ -68,11 +63,31 @@ fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a 
         .into_iter()
         .filter(|term| term.chars().all(char::is_alphabetic))
         .collect::<Vec<_>>();
-    if terms.is_empty() {
-        return None;
+    (!terms.is_empty()).then_some(terms)
+}
+
+/// The class tokenizer gives at most one stem per alphabetic term.
+/// Two different term positions differ in at least one bit. For each bit,
+/// intersect the postings for its two groups, then union the intersections.
+/// This needs logarithmically many predicates instead of all word pairs.
+/// The analyzer still checks distinct stems on the surviving rows.
+fn two_term_candidates(vars: &mut Value, terms: &[String]) -> String {
+    let mut clauses = Vec::new();
+    let mut slot = 0;
+    for bit in 0..terms.len().next_power_of_two().ilog2() {
+        let mut groups = [Vec::new(), Vec::new()];
+        for (index, word) in terms.iter().enumerate() {
+            groups[(index >> bit) & 1].push(word.as_str());
+        }
+        let [left, right] = groups.map(|group| {
+            let index = slot;
+            slot += 1;
+            vars[format!("group{index}")] = json!(group.join(" "));
+            format!("content @{index},OR@ $group{index}")
+        });
+        clauses.push(format!("({left} AND {right})"));
     }
-    vars["hints"] = json!(terms.join(" "));
-    Some((predicate, text, terms.len()))
+    format!("({})", clauses.join(" OR "))
 }
 
 // A period applies to observation time. Independent written values
@@ -126,11 +141,12 @@ pub(super) fn statement(
     search: Search<'_>,
     eligible: impl FnOnce(&str) -> String,
 ) -> Option<String> {
-    let bound = !matches!(search, Search::Topic(_));
-    let (predicate, text, word_count) = match_terms(vars, search)?;
+    let (binding, text) = split_binding(vars, search)?;
+    let terms = topic_terms(text)?;
+    vars["hints"] = json!(terms.join(" "));
     // Neither spelling of a required name nor an inflection of a
     // mandatory term supplies independent topical support.
-    let required = if bound {
+    let required = if binding.is_some() {
         "array::concat(search::analyze('memory_fts', $match1),
             IF $match2 != NONE { search::analyze('memory_fts', $match2) } ELSE { [] })"
     } else {
@@ -146,20 +162,30 @@ pub(super) fn statement(
         .iter()
         .filter(|value| value.chars().any(char::is_alphabetic))
         .collect::<Vec<_>>();
-    let mut check_stems = "";
-    let support = if bound {
-        "array::len(hits) >= 1"
+    let (predicate, support, check_stems) = if let Some(binding) = binding {
+        (
+            format!("content @0,OR@ $hints AND {binding}"),
+            "array::len(hits) >= 1",
+            "",
+        )
     } else if codes.is_empty() {
-        if word_count < 2 {
+        if terms.len() < 2 {
             return None;
         }
         // Only the index analyzer knows when different spellings reduce
         // to one word. NULL requests the ordinary all-terms fallback.
-        check_stems = "IF array::len($words) < 2 { RETURN [NULL]; };";
-        "array::len(hits) >= 2"
+        (
+            two_term_candidates(vars, &terms),
+            "array::len(hits) >= 2",
+            "IF array::len($words) < 2 { RETURN [NULL]; };",
+        )
     } else {
         vars["hint_codes"] = json!(codes);
-        "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])"
+        (
+            String::from("content @0,OR@ $hints"),
+            "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
+            "",
+        )
     };
     let literals = literal_matches(vars, &values);
     vars["hint_values"] = json!(values);
