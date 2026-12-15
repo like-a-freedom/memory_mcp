@@ -27,6 +27,19 @@ use crate::storage::value_helpers::{json_f64, json_string};
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
+pub(in crate::memory) const WORD_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
+
+/// Remove surrounding prose punctuation while retaining signs, units and
+/// internal separators in identifiers. Use the same spelling for search
+/// predicates, resolved names and excerpt selection.
+pub(in crate::memory) fn trim_observation_term(text: &str) -> &str {
+    text.trim()
+        .trim_start_matches(['(', '[', '{', '"', '\'', '`', '«', '“', '‘'])
+        .trim_end_matches([
+            ')', ']', '}', '"', '\'', '`', '»', '”', '’', '.', ',', ':', ';', '?', '!',
+        ])
+}
+
 /// Push trusted tags into storage before LIMIT, then independently check
 /// each returned episode against the same source policy.
 pub(in crate::memory) async fn select_visible_observations(

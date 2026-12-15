@@ -567,3 +567,50 @@ async fn numeric_alias_near_miss_cannot_displace_the_canonical_name() {
     assert_eq!(hits.items.len(), 1);
     assert_eq!(&hits.items[0].source_id, canonical);
 }
+
+#[tokio::test]
+async fn alias_search_preserves_a_trailing_numeric_unit() {
+    let (db, service) = setup().await;
+    let results = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![
+                assertion("Mara Hale", &["Orchid"]),
+                "Mara Hale reported humidity 45% today.".into(),
+                "Orchid reported humidity 45.".into(),
+            ],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("admit");
+    let [Stored(_), Stored(percent), Stored(_)] = results.as_slice() else {
+        panic!("all admitted")
+    };
+    let hits = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "Orchid humidity 45%",
+        10,
+    )
+    .await
+    .expect("search");
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(&hits.items[0].source_id, percent);
+}
+
+#[tokio::test]
+async fn decorated_alias_keeps_the_same_resolved_subject() {
+    let (db, _, solar) = roster().await;
+    let hits = search_observations(
+        &EpisodeStoreClient::new(db, "tenant"),
+        &PolicyTagVisibility::new(vec![]),
+        "@Observer 47 solar power",
+        10,
+    )
+    .await
+    .expect("search");
+    assert!(matches!(hits.subject, SubjectMatch::Resolved { .. }));
+    assert_eq!(hits.items[0].source_id, solar);
+}

@@ -19,7 +19,7 @@ Search one topic per call. For independent details, reuse the returned snapshot 
 
 An item marked `partial_match: true` matched only some search criteria. Check the source for every required detail, even after following a cursor. An ID read verifies the source and does not repeat the search classification.
 
-If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, decimal points and internal separators intact, for example `-2.5` and `AB-17`. Quoted phrases and negation can prevent partial matching.
+If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Keep signs, attached units and separators intact, including after an alias. For example, `45%` and `45` are distinct. A hyphen between words can match a space. Keep the exact hyphen in codes such as `AB-17`. Quoted phrases and negation can prevent partial matching.
 
 If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Reuse the snapshot and window to keep the same view.
 

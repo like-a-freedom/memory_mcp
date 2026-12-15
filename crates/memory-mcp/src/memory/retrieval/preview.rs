@@ -3,13 +3,14 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 pub(in crate::memory) struct PreviewTerms(HashSet<String>);
 
-fn word(token: &str) -> &str {
-    token
-        .trim()
-        .trim_matches([
-            '"', '\'', '(', ')', '[', ']', '{', '}', ',', ':', ';', '!', '?', '«', '»',
-        ])
-        .trim_end_matches('.')
+fn terms(token: &str) -> impl Iterator<Item = &str> {
+    let term = super::trim_observation_term(token);
+    // Never score fragments of a literal as independent words.
+    let split = term.contains(super::WORD_HYPHENS)
+        && term
+            .chars()
+            .all(|c| c.is_alphabetic() || super::WORD_HYPHENS.contains(&c));
+    term.split(move |c| split && super::WORD_HYPHENS.contains(&c))
 }
 
 impl PreviewTerms {
@@ -17,7 +18,7 @@ impl PreviewTerms {
         Self(
             query
                 .split_whitespace()
-                .map(word)
+                .flat_map(terms)
                 .filter(|s| !s.is_empty())
                 .map(str::to_lowercase)
                 .collect(),
@@ -40,28 +41,27 @@ impl PreviewTerms {
         for token in source.split_inclusive(char::is_whitespace) {
             let start = position;
             position += token.chars().count();
-            let Some(term) = self.0.get(&word(token).to_lowercase()) else {
-                continue;
-            };
-            active.push_back((start, term));
-            *counts.entry(term).or_insert_with(|| {
-                literals += numeric(term);
-                0usize
-            }) += 1;
-            while let Some(&(left, key)) = active.front() {
-                if position - left <= width / 2 || active.len() == 1 {
-                    if (literals, counts.len()) > best {
-                        best = (literals, counts.len());
-                        center = left + (position - left) / 2;
+            for term in terms(token).filter_map(|part| self.0.get(&part.to_lowercase())) {
+                active.push_back((start, term));
+                *counts.entry(term).or_insert_with(|| {
+                    literals += numeric(term);
+                    0usize
+                }) += 1;
+                while let Some(&(left, key)) = active.front() {
+                    if position - left <= width / 2 || active.len() == 1 {
+                        if (literals, counts.len()) > best {
+                            best = (literals, counts.len());
+                            center = left + (position - left) / 2;
+                        }
+                        break;
                     }
-                    break;
-                }
-                active.pop_front();
-                if let Some(count) = counts.get_mut(key) {
-                    *count -= 1;
-                    if *count == 0 {
-                        literals -= numeric(key);
-                        counts.remove(key);
+                    active.pop_front();
+                    if let Some(count) = counts.get_mut(key) {
+                        *count -= 1;
+                        if *count == 0 {
+                            literals -= numeric(key);
+                            counts.remove(key);
+                        }
                     }
                 }
             }

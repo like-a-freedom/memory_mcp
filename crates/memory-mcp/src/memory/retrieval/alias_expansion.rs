@@ -71,8 +71,17 @@ pub(super) fn normalized_subject(query: &str) -> String {
     ]
     .iter()
     .find_map(|prefix| lowered.strip_prefix(prefix))
-    .unwrap_or(&lowered)
-    .trim_matches(|c: char| !c.is_alphanumeric());
+    .unwrap_or(&lowered);
+    // Outer prose punctuation can wrap a subject. Stripping every symbol
+    // also removes signs and units that disambiguate a numeric constraint.
+    let mut subject = super::trim_observation_term(subject);
+    let numeric = |word: &str| word.bytes().any(|b| b.is_ascii_digit());
+    if !subject.split_whitespace().next().is_some_and(numeric) {
+        subject = subject.trim_start_matches(|c: char| !c.is_alphanumeric());
+    }
+    if !subject.split_whitespace().next_back().is_some_and(numeric) {
+        subject = subject.trim_end_matches(|c: char| !c.is_alphanumeric());
+    }
     crate::shared::search::normalize_text(subject)
 }
 

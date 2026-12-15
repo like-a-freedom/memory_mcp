@@ -1459,3 +1459,67 @@ async fn partial_search_keeps_late_terms_beyond_the_index_expansion_bound() {
     .await;
     assert_eq!(hits, ["Atlas release rollback upgrade outage recovery"]);
 }
+
+#[tokio::test]
+async fn question_punctuation_does_not_turn_a_number_into_a_different_search() {
+    let source = "Latitude station 7";
+    let hits = search_notes(
+        &[source, "Latitude station 17?", "Latitude station 7.5?"],
+        "Latitude station 7?",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [source]);
+}
+
+#[tokio::test]
+async fn sentence_endings_after_units_do_not_hide_the_exact_value() {
+    let source = "Latitude humidity 45%.";
+    let hits = search_notes(
+        &[source, "Latitude humidity 45.", "Latitude humidity 45.5%"],
+        "Latitude humidity 45%",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [source]);
+}
+
+#[tokio::test]
+async fn nonbreaking_hyphens_separate_words_but_stay_literal_inside_codes() {
+    let source = "Alpine high voltage check HX-17";
+    let hits = search_notes(
+        &[
+            source,
+            "Alpine high voltage check HX‑17",
+            "Alpine high voltage check HX 17",
+        ],
+        "Alpine high‑voltage check HX-17",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [source]);
+}
+
+#[tokio::test]
+async fn nonbreaking_hyphens_do_not_disable_descriptive_search() {
+    let source = "Alpine high voltage check";
+    let hits = search_notes(&[source], "Alpine high‑voltage check instructions", 10).await;
+    assert_eq!(hits, [source]);
+}
+
+#[tokio::test]
+async fn quoted_numeric_tokens_cannot_enable_descriptive_relaxation() {
+    let hits = search_notes(
+        &["Workshop bay 17 light circuit"],
+        r#"Workshop bay "17" light circuit outage"#,
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn punctuation_alone_does_not_open_an_unfiltered_search() {
+    let hits = search_notes(&["Workshop bay 17 light circuit"], "?!", 10).await;
+    assert!(hits.is_empty());
+}

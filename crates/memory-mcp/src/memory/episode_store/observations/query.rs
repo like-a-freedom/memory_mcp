@@ -1,28 +1,37 @@
 //! Indexed lexical predicates for strict and descriptive observation search.
 
 use crate::memory::api::IdentityEvidence;
+use crate::memory::retrieval::{WORD_HYPHENS, trim_observation_term};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
-/// The class tokenizer indexes an ASCII hyphen as a required punctuation
-/// term. Split word compounds for FTS only, after literal identity resolution.
-/// A separate literal filter checks signs even when punctuation such as
-/// an opening parenthesis shares the sign's index token.
+/// Index punctuation can be grouped with surrounding prose (for example
+/// the percent sign in "45%."). Use alphanumeric terms to find candidates
+/// for numeric tokens. The separate literal predicate enforces the entire
+/// spelling before LIMIT, including signs, units and internal punctuation.
 fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
-    let mut normalized = std::borrow::Cow::Borrowed(query);
-    for (offset, mark) in query.match_indices(['-', '+']) {
-        let before = &query[..offset];
-        let after = &query[offset + 1..];
-        if (mark == "-"
-            && before.ends_with(char::is_alphabetic)
-            && after.starts_with(char::is_alphabetic))
-            || ((before.is_empty() || before.ends_with(char::is_whitespace))
-                && after.as_bytes().first().is_some_and(u8::is_ascii_digit))
-        {
-            normalized.to_mut().replace_range(offset..=offset, " ");
+    let query = query.trim_end().trim_end_matches(['?', '!', '.']);
+    if !query.contains(WORD_HYPHENS) && !query.bytes().any(|b| b.is_ascii_digit()) {
+        return std::borrow::Cow::Borrowed(query);
+    }
+    let mut normalized = String::with_capacity(query.len());
+    for word in query.split_whitespace() {
+        if !normalized.is_empty() {
+            normalized.push(' ');
+        }
+        let numeric = word.bytes().any(|b| b.is_ascii_digit());
+        for (i, c) in word.char_indices() {
+            let separates_words = WORD_HYPHENS.contains(&c)
+                && word[..i].ends_with(char::is_alphabetic)
+                && word[i + c.len_utf8()..].starts_with(char::is_alphabetic);
+            normalized.push(if separates_words || (numeric && !c.is_alphanumeric()) {
+                ' '
+            } else {
+                c
+            });
         }
     }
-    normalized
+    std::borrow::Cow::Owned(normalized)
 }
 
 // Keep the full numeric spelling, including signs, fractions and identifiers.
@@ -37,11 +46,7 @@ fn numeric_token_patterns(query: &str) -> BTreeSet<String> {
         .split_whitespace()
         .filter(|word| word.bytes().any(|b| b.is_ascii_digit()))
         .map(|word| {
-            let token = word
-                .trim_start_matches(['(', '[', '{', '"', '\'', '\x60', '«', '“', '‘'])
-                .trim_end_matches([
-                    ')', ']', '}', '"', '\'', '\x60', '»', '”', '’', '.', ',', ':', ';', '?', '!',
-                ]);
+            let token = trim_observation_term(word);
             format!("{LEFT}{}{RIGHT}", regex::escape(token))
         })
         .collect()

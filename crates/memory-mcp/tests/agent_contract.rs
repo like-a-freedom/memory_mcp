@@ -1598,3 +1598,48 @@ async fn window_rejects_response_metadata_with_reusable_fields() {
     let hint = error["message"].as_str().expect("window correction");
     assert!(hint.contains("inferred") && hint.contains("axis") && hint.contains("before"));
 }
+
+#[tokio::test]
+async fn overview_locates_a_backtick_quoted_identifier_in_a_long_source() {
+    let mut client = Client::new().await;
+    let text = format!(
+        "Relay inspection B21 approved. {} `B2` requires calibration.",
+        "filler ".repeat(120)
+    );
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"Relay inspection B2","detail":"overview"}),
+        )
+        .await;
+    let item = &reply["structuredContent"]["items"][0];
+    assert!(
+        item["content"]
+            .as_str()
+            .expect("excerpt")
+            .contains("`B2` requires calibration.")
+    );
+}
+
+#[tokio::test]
+async fn overview_finds_the_same_word_compound_that_qualified_the_source() {
+    let mut client = Client::new().await;
+    let text = format!(
+        "Field notes. {} Schedule the high voltage inspection.",
+        "測定 ".repeat(250)
+    );
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"Field high‑voltage","detail":"overview"}),
+        )
+        .await;
+    let item = &reply["structuredContent"]["items"][0];
+    assert!(item["content"].as_str().expect("excerpt").contains("high voltage inspection"));
+}

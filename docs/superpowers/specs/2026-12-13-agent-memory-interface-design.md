@@ -100,8 +100,13 @@ head. No qualifying revision means an empty historical view. Preserve
 revision-visible replacements pass replay tests. Omit unprovable channels
 with partial coverage. Never infer earlier knowledge from migration time.
 
-In v3.1, observation search splits hyphens between letters for full-text
-search after identity resolution. By default only an empty strict observation result
+For observation search, split ASCII, Unicode and nonbreaking hyphens
+between letters for full-text matching after identity resolution. Keep
+digit-bearing tokens literal, including signs, units and internal separators.
+The index can locate alphanumeric parts, but a complete spelling must match
+before the selection limit applies. A sentence terminator may follow a value.
+Use the same boundaries when resolving an alias or choosing a preview.
+By default only an empty strict observation result
 can trigger descriptive fallback. With `include_partial: true`, keep strict
 matches first, exclude their IDs and fill only the remaining selection
 capacity under the same visibility and time boundaries. Preserve the leading topic or resolved
