@@ -47,3 +47,21 @@ any rejected paragraph as unavailable for both builds.
   Another relevant paragraph may exist, and a user may answer incorrectly
   even after seeing the listed source. These measures cannot establish
   agent task accuracy.
+
+## Frozen builds and additional historical comparison
+
+The new build is `092aa025`, SHA-256
+`a399b2e57a07c0bb0d397f9b7edc85d303b43150011df403e6a93cc26c9ae8e3`.
+Before any question was run, add the [earlier server](DOLPHINBENCH_RECALL_TRIAL.md#frozen-build)
+`8f95994c` through migration 074 as a secondary comparison. The primary
+pair above isolates the question change. The historical comparison
+measures the combined change from the version used in the agent trial.
+
+All three servers must open independent copies of one store written by
+the oldest binary. This lets both newer builds upgrade the same postings
+and retain the same source IDs. The initial ingestion check on 075 stored
+all 3,971 paragraphs. Keep that store separate from scoring. Verify all IDs,
+timestamps and texts on all three copies before asking questions. Use
+A for `aec5c690`, B for `092aa025` and C for `8f95994c`. Repeat the order
+ABC, BCA, CAB, CBA, ACB, BAC so the primary pair alternates as specified
+and each build runs in each position. Keep all 5,036 assignments.
