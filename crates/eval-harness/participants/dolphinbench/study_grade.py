@@ -1,7 +1,9 @@
 """Audit matched runs and grade recorded effects. No agent execution or submission."""
 
 import argparse
+import asyncio
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -12,9 +14,10 @@ from agent_panel import outcome
 from agent_trace import replay, summarize
 from codex_backend import LIMIT, MODEL
 from local_judge import LocalJudge, local_backend
+from native_transport import preflight
 from pilot import UPSTREAM
 from release import PIN, sha, verify
-from study import cells, isolated_env, schedule, select_tasks
+from study import cells, code_identity, isolated_env, schedule, select_tasks
 
 
 def read(path):
@@ -50,6 +53,30 @@ def reconcile_transcript(tools, trace, receipts, log, *, empty):
         if digest(visible) != digest(call["result"]):
             raise ValueError("Tool response differs from receipt")
     return reconcile(actions, log, schemas)
+
+
+def bind_judge(out, cli):
+    """Pin one independent grading runtime before the first paid request."""
+    from harness.runner import save
+
+    path = out / "judge-runtime.json"
+    runtime = {
+        "model": MODEL,
+        "cli": sha(cli),
+        "version": subprocess.check_output(
+            [cli, "--version"], text=True, timeout=10
+        ).strip(),
+        "code": code_identity(),
+        "schedule_sha256": sha(out / "schedule.json"),
+        "isolated_dynamic_tools": True,
+    }
+    if path.exists():
+        if read(path) != runtime:
+            raise ValueError("Changed judge runtime")
+    elif (out / "judge").exists() and any((out / "judge").iterdir()):
+        raise ValueError("Unbound prior judge runtime")
+    else:
+        save(path, runtime)
 
 
 def close_partial(out, plan, attempts):
@@ -300,6 +327,23 @@ def grade(out, plan, attempts, releases, judge):
         "accounted": responses + len(receipts),
         "cases": results,
     }
+    runtime = out / "judge-runtime.json"
+    if runtime.exists():
+        identity = read(runtime)
+        if (
+            identity["model"] != MODEL
+            or identity["schedule_sha256"] != report["schedule_sha256"]
+            or identity["isolated_dynamic_tools"] is not True
+            or any(
+                read(judge.root / key / "native.json").get("isolated_dynamic_tools")
+                is not True
+                for key in recorded
+            )
+        ):
+            raise ValueError("Unconfirmed judge isolation")
+        report["judge_runtime_sha256"] = sha(runtime)
+    elif recorded:
+        raise ValueError("Missing judge runtime")
     path = out / "grades.json"
     if path.exists():
         if digest(read(path)) != digest(report):
@@ -312,6 +356,9 @@ def grade(out, plan, attempts, releases, judge):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--judge-cli", type=Path, help="Explicit separate Codex binary for grading"
+    )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--confirm-paid-codex", action="store_true")
     mode.add_argument(
@@ -330,8 +377,14 @@ def main():
         close_partial(out, plan, attempts)
         return
     paid = args.confirm_paid_codex
+    if args.judge_cli:
+        if not paid:
+            parser.error("--judge-cli requires --confirm-paid-codex")
+        cli = args.judge_cli.resolve(strict=True)
     if paid and (
-        not auth.is_file() or sha(cli) != plan["cli"] or (out / "grades.json").exists()
+        not auth.is_file()
+        or (not args.judge_cli and sha(cli) != plan["cli"])
+        or (out / "grades.json").exists()
     ):
         parser.error(
             "Use a matching CLI login for first grading, then replay without paid access"
@@ -351,6 +404,10 @@ def main():
                 or read(out / "attempts.json") != attempts
             ):
                 raise ValueError("Attempt set changed")
+            if paid:
+                check_plan(plan, releases)
+                asyncio.run(preflight(cli, auth))
+                bind_judge(out, cli)
             report = grade(out, plan, attempts, releases, judge)
     print(
         json.dumps(

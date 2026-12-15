@@ -126,3 +126,16 @@ class EarlyClosure(unittest.TestCase):
     def test_unsettled_budget_cannot_be_disguised_as_unstarted(self):
         with self.assertRaises(ValueError):
             charge({"status": "unstarted", "turns": 2})
+
+    def test_judge_runtime_is_frozen_before_dispatch(self):
+        from unittest.mock import patch
+
+        from study_grade import bind_judge
+
+        cli = self.out / "codex"
+        cli.write_text("first")
+        with patch("study_grade.subprocess.check_output", return_value="codex test"):
+            bind_judge(self.out, cli)
+            cli.write_text("other")
+            with self.assertRaisesRegex(ValueError, "judge runtime"):
+                bind_judge(self.out, cli)

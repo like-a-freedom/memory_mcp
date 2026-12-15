@@ -223,6 +223,8 @@ class NativeCodex:
         save(self.folder / "native.json", journal)
         async with isolated(self.binary, self.auth) as client:
             thread, turn = await client.start(settings, text)
+            journal["isolated_dynamic_tools"] = True
+            save(self.folder / "native.json", journal)
             while True:
                 event = await client.read()
                 method = event["method"]
@@ -253,7 +255,13 @@ class NativeCodex:
                     item = p["item"]
                     if item["type"] == "reasoning":
                         continue
-                    self.turn.completed(item)
+                    # Persist only non-reasoning metadata on rejected actions.
+                    try:
+                        self.turn.completed(item)
+                    except (ValueError, KeyError, TypeError):
+                        journal["rejected_item"] = item["type"]
+                        save(self.folder / "native.json", journal)
+                        raise
                     events.append({"item": item})
                 elif method == "thread/tokenUsage/updated":
                     # Persist even a rejected boundary, without settling the ledger.

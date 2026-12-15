@@ -1,6 +1,7 @@
 """Preregister matched agent diagnostics. A separate local process grades the frozen evidence."""
 
 import argparse
+import asyncio
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ from agent_compare import prior_tasks
 from agent_panel import PanelCodex, run
 from codex_backend import LIMIT, MODEL, ConflictingPreview
 from native_codex import NativeCodex, ToolLimit
+from native_transport import preflight
 from pilot import UPSTREAM
 from raw_history import inspect_history
 from release import HERE, PIN, sha, verify
@@ -274,6 +276,7 @@ def main():
     if args.confirm_paid_codex:
         if not auth.is_file() or not args.output:
             parser.error("Expected CLI login and output")
+        asyncio.run(preflight(cli, auth))
         execute(
             args.output.resolve(),
             plan,

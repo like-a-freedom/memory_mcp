@@ -13,7 +13,6 @@ _DISABLED = [
     "plugins",
     "hooks",
     "memories",
-    "multi_agent",
     "shell_tool",
     "unified_exec",
     "computer_use",
@@ -50,6 +49,7 @@ async def isolated(binary, auth):
             'model_reasoning_effort="low"',
             'sandbox_mode="read-only"',
             "project_doc_max_bytes=0",
+            "agents.enabled=false",
         ):
             command.extend(["-c", setting])
         child = await asyncio.create_subprocess_exec(
@@ -117,7 +117,7 @@ class Connection:
             ):
                 raise ValueError("Unexpected event before turn")
 
-    async def start(self, settings, text):
+    async def open_thread(self, settings):
         await self.request(
             1,
             "initialize",
@@ -137,10 +137,17 @@ class Connection:
                 "approvalPolicy": "never",
                 "sandbox": "read-only",
                 "cwd": str(self.cwd),
-                "baseInstructions": settings["system_prompt"],
+                "environments": [],
+                "isolatedDynamicTools": True,
+                # One explicit instruction. Empty base also prevents duplication
+                # on isolated tool-free turns in Codex 0.179.0-alpha.3.
+                "baseInstructions": "",
+                "developerInstructions": settings["system_prompt"],
                 "dynamicTools": settings["tools"],
             },
         )
+        if thread.get("isolatedDynamicTools") is not True:
+            raise ValueError("Codex did not confirm isolatedDynamicTools")
         if (
             thread["model"] != MODEL
             or thread["approvalPolicy"] != "never"
@@ -150,7 +157,10 @@ class Connection:
             or thread["thread"]["ephemeral"] is not True
         ):
             raise ValueError("Unexpected native configuration")
-        thread_id = thread["thread"]["id"]
+        return thread["thread"]["id"]
+
+    async def start(self, settings, text):
+        thread_id = await self.open_thread(settings)
         started = await self.request(
             3,
             "turn/start",
@@ -166,3 +176,15 @@ class Connection:
             },
         )
         return thread_id, started["turn"]["id"]
+
+
+async def preflight(cli, auth):
+    """Check capabilities before reserving work. No turn or test input."""
+    async with asyncio.timeout(30), isolated(cli, auth) as client:
+        await client.open_thread(
+            {
+                "system_prompt": "Check isolation.",
+                "tools": [],
+                "reasoning_effort": "low",
+            }
+        )

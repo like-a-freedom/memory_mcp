@@ -196,3 +196,44 @@ class Journal(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(journal["events"], [{"item": USER}, {"usage": usage(1)}])
         self.assertNotIn("completed", journal)
         self.assertFalse((path / "cli.json").exists())
+
+
+class Transport(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        from pathlib import Path
+
+        from codex_backend import MODEL
+        from native_codex import NativeCodex
+        from native_transport import Connection
+
+        self.client = Connection(None, Path("/empty"))
+        self.client.send = AsyncMock()
+        self.thread = {
+            "thread": {"id": "T", "ephemeral": True},
+            "sandbox": {"type": "readOnly", "networkAccess": False},
+            "approvalPolicy": "never",
+            "model": MODEL,
+            "instructionSources": [],
+            "reasoningEffort": "low",
+        }
+        self.client.request = AsyncMock(
+            side_effect=[{}, self.thread, {"turn": {"id": "A"}}]
+        )
+        self.settings = NativeCodex(None, None, None).settings(CATALOG)
+
+    async def test_unconfirmed_isolation_never_receives_the_request(self):
+        with self.assertRaisesRegex(ValueError, "isolatedDynamicTools"):
+            await self.client.start(self.settings, TEXT)
+        self.assertEqual(self.client.request.await_count, 2)
+
+    async def test_only_declared_tools_and_one_prompt_go_to_an_isolated_thread(self):
+        self.thread["isolatedDynamicTools"] = True
+        self.assertEqual(await self.client.start(self.settings, TEXT), ("T", "A"))
+        params = self.client.request.await_args_list[1].args[2]
+        self.assertIs(params["isolatedDynamicTools"], True)
+        self.assertEqual(params["environments"], [])
+        self.assertEqual(params["baseInstructions"], "")
+        self.assertEqual(
+            params["developerInstructions"], self.settings["system_prompt"]
+        )
+        self.assertEqual(params["dynamicTools"], self.settings["tools"])
