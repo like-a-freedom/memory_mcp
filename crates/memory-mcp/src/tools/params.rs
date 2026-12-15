@@ -61,7 +61,7 @@ pub struct RecallParams {
     /// Only include evidence recorded by this time. Defaults to server time. Omit to use what is known now.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none", extend("format"="date-time"))]
     known_at: Option<chrono::DateTime<chrono::Utc>>,
-    /// Restrict dates independently of search words. Choose an axis and at least one bound.
+    /// Restrict dates independently of search words. Choose an axis and at least one bound. Omit response-only inferred.
     #[schemars(
         default,
         with = "RecallWindow",
@@ -106,6 +106,16 @@ impl RecallParams {
         }
         if fields.contains_key("include_partial") && !fields.contains_key("query") {
             return Err(("include_partial", "Use include_partial only with query."));
+        }
+        if fields
+            .get("window")
+            .and_then(|w| w.get("inferred"))
+            .is_some()
+        {
+            return Err((
+                "window",
+                "Reuse the applied axis and present bounds (from, before). Omit the response-only inferred field.",
+            ));
         }
         if fields.values().any(Value::is_null)
             || fields

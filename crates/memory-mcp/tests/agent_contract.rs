@@ -1582,3 +1582,19 @@ async fn recall_argument_window_error_does_not_repeat_user_input() {
     );
     assert!(!reply.to_string().contains("not-a-public-date"));
 }
+
+#[tokio::test]
+async fn window_rejects_response_metadata_with_reusable_fields() {
+    let mut client = Client::new().await;
+    let refused = client
+        .call(
+            "recall",
+            json!({"query":"Atlas","window":{"axis":"observation","from":"2026-01-01","inferred":true}}),
+        )
+        .await;
+    let error = &refused["structuredContent"];
+    assert_eq!(error["code"], "invalid_arguments");
+    assert_eq!(error["field"], "window");
+    let hint = error["message"].as_str().expect("window correction");
+    assert!(hint.contains("inferred") && hint.contains("axis") && hint.contains("before"));
+}

@@ -15,7 +15,7 @@ Check stdout and exit status together. A failed batch may have stored some items
 
 In recall queries preserve numbers, signs and codes as written. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period. Check missing details in items marked `partial_match: true`. Search independent topics separately on the same snapshot.
 
-With `selection_limit`, more matches exist outside the selected sources. A cursor only continues within that selection. Refine the query or split a relevant time range into adjacent windows on the same axis. Keep the query constraints, `include_partial` setting and returned `snapshot`. Time windows can exclude undated sources.
+With `selection_limit`, more matches exist outside the selected sources. A cursor only continues within that selection. Refine the query or split a relevant time range into adjacent windows on the same axis. Keep the query constraints, `include_partial` setting and returned `snapshot`. Time windows can exclude undated sources. To reuse an applied window, copy only `axis` and the supplied bounds (`from`, `before`). Omit `inferred`.
 
 Use `detail: "overview"` to compare long sources. Each excerpt contains up to 300 Unicode scalars. A query favors nearby matching words and exact numeric tokens. IDs alone show the beginning. An item's `preview_offset` gives its start in Unicode scalars (default zero). A cursor advances to more sources. `source_preview` warns that text is missing even without a cursor. Verify relevant `ids` with the returned `snapshot`, the same window and `detail: "full"`. Follow the new cursor alone as needed.
 
