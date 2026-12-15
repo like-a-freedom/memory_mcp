@@ -1,6 +1,6 @@
 # DolphinBench long-history retrieval check
 
-2026-12-15 · Local MCP diagnostic on the [pinned release](DOLPHINBENCH_RELEASE.json). This measures retrieval of an annotated source. It does not measure whether an agent used it correctly. No model, embeddings, judge, submission or official score.
+2026-12-15 · Local MCP diagnostic on the [pinned release](DOLPHINBENCH_RELEASE.json). This measures retrieval of an annotated source. It does not measure whether an agent used it correctly. MCP replay uses no model. Offline comparisons use local embeddings. No judge, submission or official score.
 
 ## Scope
 
@@ -78,6 +78,37 @@ The following experiments use the same 72 queries and the accepted messages with
 - Reciprocal rank fusion sums 1/(60 + one-based rank) from the first 20 results of each input. A missing input contributes zero. Break score ties by ascending session ID.
 - CSV fields `previous` and `mcp` give original top-five and corrected source ranks. `future` indicates all targets postdated the original query clock. `cause` is the corrected classification. `eligible` counts reconstructed candidates. `retry` records top-five results for shortened misses only. `rerank`, `bm25`, `dense`, `fusion` and `bm_dense` give the first target rank for each variant. Blank means outside the evaluated list or no retry.
 
-## Engineering decision
+## Initial engineering decision
 
 First test a stable relevance tie-breaker within the existing eligible set. BM25 reranking recovered six of nine ranking misses, but displaced two existing hits. Corpus-wide statistics can change when later records arrive. Preserve pinned ordering, direct evidence priority, subject bindings and policy checks. Next test an explicitly bounded second search when strict hits omit requested details. Mixing partial results into a successful strict response would change the current contract. Keep dense retrieval experimental until a fresh panel shows gains over lexical alternatives with acceptable losses. Include unrelated subjects, future records and planning versus completed events in that panel.
+
+## Follow-up on ranking and partial recall
+
+2026-12-15 · [Fixed queries and top-five source ranks](dolphinbench-ranking-2026-12-15.csv). The 72 development cases are labeled `sample`. For `fresh`, exclude every fact sharing a target session with those cases or the earlier Morgan panel. This leaves 236 Morgan, 246 Alex and 340 Riley facts. Restart Python 3.13.18 `random.Random(20261216)` per persona and sample 12 in registry order without replacement. Sort by ID and write keyword queries from statements before inspecting results. All targets exist in the same frozen histories. The sources are held out, but topics and personas can overlap. Both panels are now development data.
+
+| Method | Development rank 1 / 72 | Development top 5 / 72 | Fresh rank 1 / 36 | Fresh top 5 / 36 |
+| --- | ---: | ---: | ---: | ---: |
+| Default | 22 | 47 | 11 | 17 |
+| Local frequency ranking | 31 | 51 | 8 | 15 |
+| Local ranking with retry | 31 | 56 | 8 | 17 |
+| Default with retry | 22 | 52 | 11 | 19 |
+| E5 alone | — | — | 5 | 15 |
+| Default + E5 fusion | — | — | 10 | 19 |
+
+- `default` uses the ordering from `2945081c`. With the flag omitted, `064b35e0` returned the same ordered top-five source IDs on every case.
+- `local` uses the experimental strict ranking from `3e3b46bf`. It sums tf / (tf + 0.3 + 0.009 × document length) over distinct query stems on eligible short descriptive queries. It gained five development hits and lost Riley 273. On fresh queries it lost Alex 219 and 287 from rank 3 and gained none. We reverted it in `064b35e0`.
+- `expanded` and `local_retry` apply the same rule to the default and experimental orderings respectively. After exhausting a result with one to four distinct sources, repeat the query once with its snapshot and `include_partial: true`. No gold labels enter this decision. Keep the original prefix. Zero-hit queries already have automatic fallback where eligible. The `retry` flag and `added` count describe the default ordering. Of 37 development retries, 29 added sources and five found a target. Of 22 fresh retries, 19 added sources and two found a target (Morgan 142 and 291). All existing hits retained their ranks. This many extra calls warrants keeping refinement optional. The diagnostic does not measure whether an agent recognizes when to retry.
+- `dense` and `fusion` repeat the offline E5 and reciprocal rank fusion procedures above on fresh cases only, using the first 20 distinct default MCP sources before any retry. Fusion gained Morgan 271, Morgan 291 and Riley 356 but displaced Alex 287. It matched the retry total with fewer first-place hits. Keep E5 offline. Blank rank fields indicate no top-five hit or an unevaluated method.
+
+### Replay the final MCP behavior
+
+Use the pinned Python environment and one private checkpoint per persona from the procedure above. Run once without the last flag for the default and once with it for the expanded result. Repeat for Alex and Riley with their own stores. The adapter verifies the release, inventory, target mapping, narrative clock and retry prefix. It returns per-case ranks and hashes without source text.
+
+```sh
+python crates/eval-harness/participants/dolphinbench/retrieval.py \
+  --binary target/debug/memory_mcp --store "$MORGAN_CHECKPOINT" \
+  --panel docs/evals/dolphinbench-ranking-2026-12-15.csv \
+  --persona morgan --retry-partial
+```
+
+The fresh panel is small and both retry gains came from one persona. A subsequent evaluation should separately test unrelated subjects, future records and planned versus completed events. These random samples do not establish precision on those controls.
