@@ -252,18 +252,34 @@ pub(crate) enum TextIndex {
 
 impl TextIndex {
     pub(crate) fn matches(&self, query: &str) -> (String, &'static str) {
-        let clause = |text, slot| {
+        let clause = |text, slot, whole_word: Option<&str>| {
             let value = surreal_string_literal(text);
+            let matches = |field: &str| {
+                let indexed = format!("{field} @{slot}@ {value}");
+                let Some(word) = whole_word else {
+                    return indexed;
+                };
+                let pattern = surreal_string_literal(word);
+                let guard = if field == "index_keys" {
+                    format!("array::any(index_keys ?? [], |$key| string::matches($key, {pattern}))")
+                } else {
+                    format!("string::matches({field}, {pattern})")
+                };
+                format!("({indexed} AND {guard})")
+            };
             match self {
-                Self::Fact => format!("(content @{slot}@ {value} OR index_keys @{slot}@ {value})"),
-                Self::HistoricalFact => format!("content @{slot}@ {value}"),
-                Self::Community => format!("summary @{slot}@ {value}"),
+                Self::Fact => format!("({} OR {})", matches("content"), matches("index_keys")),
+                Self::HistoricalFact => matches("content"),
+                Self::Community => matches("summary"),
             }
         };
-        let primary = clause(query, 1);
+        let primary = clause(query, 1, None);
         match crate::shared::search::russian_noun_surface(query) {
             Some(surface) => (
-                format!("({primary} OR {})", clause(&surface, 2)),
+                format!(
+                    "({primary} OR {})",
+                    clause(&surface.query, 2, surface.whole_word.as_deref())
+                ),
                 "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
             ),
             None => (primary, "search::score(1)"),

@@ -107,6 +107,80 @@ async fn check_upgrade(db: SurrealDbClient) {
     );
 }
 
+async fn facts_for(update: &str, query: &str) -> Value {
+    let db = legacy_store().await;
+    db.apply_migrations(NAMESPACE)
+        .await
+        .expect("upgrade schema");
+    execute(&db, update).await;
+    let (sql, vars) = memory_mcp::knowledge::queries::build_select_facts_filtered_query(
+        "2026-01-01T00:00:00Z",
+        Some(query),
+        10,
+        &[],
+    );
+    db.query(&sql, Some(vars), NAMESPACE)
+        .await
+        .expect("search facts")
+}
+
+#[tokio::test]
+async fn russian_oblique_form_finds_a_whole_word_in_fact_keys() {
+    let matches = facts_for(
+        "UPDATE fact:note SET index_keys = ['Архив', 'Альбом'];",
+        "альбоме",
+    )
+    .await;
+    assert_eq!(matches[0]["fact_id"], "note");
+}
+
+#[tokio::test]
+async fn russian_oblique_form_finds_a_whole_word_in_fact_content() {
+    let matches = facts_for(
+        "UPDATE fact:note SET content = 'Выставка «Альбом»';",
+        "выставка альбоме",
+    )
+    .await;
+    assert_eq!(matches[0]["fact_id"], "note");
+}
+
+#[tokio::test]
+async fn russian_oblique_form_cannot_use_fact_keys_to_confirm_a_content_match() {
+    let matches = facts_for(
+        "UPDATE fact:note SET content = 'Выставка Альба', index_keys = ['Альбом'];",
+        "выставка альбоме",
+    )
+    .await;
+    assert_eq!(matches, json!([]));
+}
+
+#[tokio::test]
+async fn russian_oblique_form_cannot_use_fact_content_to_confirm_a_key_match() {
+    let matches = facts_for(
+        "UPDATE fact:note SET content = 'Альбом', index_keys = ['Выставка Альба'];",
+        "выставка альбоме",
+    )
+    .await;
+    assert_eq!(matches, json!([]));
+}
+
+#[tokio::test]
+async fn russian_oblique_form_finds_the_whole_word_in_a_summary() {
+    let db = legacy_store().await;
+    db.apply_migrations(NAMESPACE)
+        .await
+        .expect("upgrade schema");
+    execute(&db, "UPDATE community:team SET summary = 'Новый альбом.';").await;
+    let store =
+        memory_mcp::knowledge::KnowledgeStoreClient::new(std::sync::Arc::new(db), NAMESPACE);
+    let matches = store
+        .select_communities_matching_summary("альбоме")
+        .await
+        .expect("search summary");
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0]["community_id"], "team");
+}
+
 #[tokio::test]
 async fn russian_upgrade_preserves_english_folding_and_original_text_on_restart() {
     let db = legacy_store().await;

@@ -1476,6 +1476,23 @@ async fn russian_noun_root_keeps_its_soft_sign_and_all_other_constraints() {
 }
 
 #[tokio::test]
+async fn russian_oblique_form_finds_the_whole_noun_without_losing_a_code() {
+    let note = "Заметка «Альбом» R-8.";
+    let hits = search_notes(
+        &[
+            note,
+            "Заметка «Альбом» R-80.",
+            "Заметка Альба R-8.",
+            "Заметка Альба фотоальбом R-8.",
+        ],
+        "заметка альбоме R-8",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
 async fn russian_adjective_cannot_win_by_stemming_a_noun_twice() {
     let hits = search_notes(&["Широкий стол", "Столовый сервиз"], "стол", 10).await;
     assert_eq!(hits, ["Широкий стол"]);

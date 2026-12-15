@@ -192,40 +192,58 @@ impl OrderedSearchTokens {
 
 static RUSSIAN_STEMMER: LazyLock<Stemmer> = LazyLock::new(|| Stemmer::create(Algorithm::Russian));
 
+pub(crate) struct NounProbe {
+    pub(crate) query: String,
+    /// When probing a shorter form, require that word in the matching field.
+    pub(crate) whole_word: Option<String>,
+}
+
+fn genitive_for_stem(noun: &str) -> Option<String> {
+    if !noun.ends_with(|c: char| "бвгджзклмнпрстфхцчшщ".contains(c)) {
+        return None;
+    }
+    let genitive = format!("{noun}а");
+    (RUSSIAN_STEMMER.stem(&genitive) == noun).then_some(genitive)
+}
+
 /// A consonant-final noun can itself look inflected to Snowball. For example
 /// the stems of "альбом" and "альбоме" are "альб" and "альбом". Probe the
 /// complete noun as a second index key. MATCHES stems its input, so use the
-/// regular genitive only if it yields exactly the original word. Never stem
-/// the whole corpus twice or combine guesses for several words.
-pub(crate) fn russian_noun_surface(query: &str) -> Option<String> {
+/// regular genitive only if it yields exactly the original word. In reverse
+/// the shorter operand will be stemmed again by MATCHES, so a hit must also
+/// contain the complete noun. Never combine guesses for several words.
+pub(crate) fn russian_noun_surface(query: &str) -> Option<NounProbe> {
     if query.is_ascii() {
         return None;
     }
-    let mut surface = None;
+    let mut forward = Vec::new();
+    let mut reverse = Vec::new();
     for word in query.split_whitespace() {
         let lower = word.to_lowercase();
-        if !is_cyrillic(&lower)
-            || !lower.ends_with(|c: char| "бвгджзклмнпрстфхцчшщ".contains(c))
-            || RUSSIAN_STEMMER.stem(&lower) == lower
-        {
+        if !is_cyrillic(&lower) {
             continue;
         }
-        let genitive = format!("{lower}а");
-        if RUSSIAN_STEMMER.stem(&genitive) == lower {
-            if surface.is_some() {
-                return None;
-            }
-            surface = Some((word, genitive));
+        let stem = RUSSIAN_STEMMER.stem(&lower);
+        if stem == lower {
+            continue;
+        }
+        if let Some(genitive) = genitive_for_stem(&lower) {
+            forward.push((word, genitive));
+        } else if RUSSIAN_STEMMER.stem(&stem) != stem && genitive_for_stem(&stem).is_some() {
+            reverse.push((word, stem.into_owned()));
         }
     }
-    let (noun, genitive) = surface?;
-    Some(
-        query
-            .split_whitespace()
-            .map(|w| if w == noun { genitive.as_str() } else { w })
-            .collect::<Vec<_>>()
-            .join(" "),
-    )
+    let (word, replacement, whole_word) = match (forward.as_slice(), reverse.as_slice()) {
+        ([(word, form)], _) => (*word, form, None),
+        ([], [(word, form)]) => (*word, form, Some(format!(r"(?i)\b{form}\b"))),
+        _ => return None,
+    };
+    let query = query
+        .split_whitespace()
+        .map(|w| if w == word { replacement.as_str() } else { w })
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(NounProbe { query, whole_word })
 }
 
 fn stem_search_term(term: String) -> String {

@@ -119,8 +119,10 @@ original question. Never apply this step to a declared subject.
 Use the same full-text analysis for stored observations and query terms.
 Stem Russian before ASCII folding and English stemming. For a single
 ambiguous consonant-final Russian noun in an unbound search, the index
-may also match the complete word as a stem. Retain every other term
-and numeric condition. A declared identity takes precedence. Inflection
+may also match the complete word as a stem. If no such expansion applies,
+a single inflected word may match the corresponding shorter noun. Require
+that complete noun in the same matching field before selecting results.
+Retain every other term and numeric condition. A declared identity takes precedence. Inflection
 matching supplies lexical evidence and cannot establish identity.
 A changed selection invalidates continuation through the existing
 membership check.

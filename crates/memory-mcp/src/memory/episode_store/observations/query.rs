@@ -110,9 +110,9 @@ pub(super) fn focused_candidates(eligible: &str) -> String {
                 LET $lead = {OPENING};
                 LET $opening = search::analyze('memory_fts', $lead);
                 RETURN ($opening CONTAINSALL $primary
-                    AND array::all($numbers1 ?? [], |$pattern| string::matches($lead, $pattern)))
+                    AND array::all($guards1 ?? [], |$pattern| string::matches($lead, $pattern)))
                     OR ($alternate != NONE AND $opening CONTAINSALL $alternate
-                    AND array::all($numbers2 ?? [], |$pattern| string::matches($lead, $pattern)));
+                    AND array::all($guards2 ?? [], |$pattern| string::matches($lead, $pattern)));
             }} AS focused FROM {eligible}); }})"
     )
 }
@@ -146,11 +146,12 @@ pub(super) fn predicate(
     vars: &mut Value,
     query: &str,
     literal: Option<&str>,
+    alternate_word: Option<&str>,
     description: Option<&DescriptiveQuery>,
 ) -> String {
     const MAX_TERMS: usize = 8;
     let mut index = 0;
-    let mut branch = |full: &str, topic: Option<&str>| {
+    let mut branch = |full: &str, topic: Option<&str>, word: Option<&str>| {
         let mut bind = |text: &str| {
             index += 1;
             vars[format!("match{index}")] = json!(text);
@@ -184,18 +185,23 @@ pub(super) fn predicate(
             (_, Some(topic)) => bind(topic),
             _ => bind(&observation_fts_query(full)),
         };
-        let patterns = numeric_token_patterns(full);
+        let mut patterns = numeric_token_patterns(full);
+        patterns.extend(word.map(str::to_owned));
         if patterns.is_empty() {
             return matches;
         }
-        vars[format!("numbers{index}")] = json!(patterns);
+        vars[format!("guards{index}")] = json!(patterns);
         format!(
-            "({matches} AND array::all($numbers{index}, |$pattern| string::matches(content, $pattern)))"
+            "({matches} AND array::all($guards{index}, |$pattern| string::matches(content, $pattern)))"
         )
     };
-    let named = branch(query, description.map(|d| d.topic.as_str()));
+    let named = branch(query, description.map(|d| d.topic.as_str()), None);
     if let Some(alias) = literal {
-        let other = branch(alias, description.and_then(|d| d.alias.as_deref()));
+        let other = branch(
+            alias,
+            description.and_then(|d| d.alias.as_deref()),
+            alternate_word,
+        );
         format!("({named} OR {other})")
     } else {
         named

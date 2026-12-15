@@ -445,8 +445,11 @@ impl EpisodeStoreClient {
         } else {
             None
         };
-        let alternate = literal.or(surface.as_deref());
-        let predicate = query::predicate(&mut vars, query, alternate, None);
+        let alternate = literal.or_else(|| surface.as_ref().map(|probe| probe.query.as_str()));
+        let whole_word = surface
+            .as_ref()
+            .and_then(|probe| probe.whole_word.as_deref());
+        let predicate = query::predicate(&mut vars, query, alternate, whole_word, None);
         // Corpus-wide FTS scores change with later or inaccessible inserts.
         // A pinned search uses only the source itself and its revision.
         let focused = snapshot.is_some() && query.split_whitespace().nth(1).is_some();
@@ -508,7 +511,8 @@ impl EpisodeStoreClient {
             && let Some(description) = query::descriptive_query(query, binding, literal)
             && (!supplement || query::scattered(rows, query, alternate))
         {
-            let mut predicate = query::predicate(&mut vars, query, literal, Some(&description));
+            let mut predicate =
+                query::predicate(&mut vars, query, literal, None, Some(&description));
             if !rows.is_empty() {
                 vars["excluded"] =
                     Value::Array(rows.iter().map(|row| row["episode_id"].clone()).collect());
