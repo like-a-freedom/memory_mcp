@@ -34,11 +34,16 @@ def catalog(memory, apps):
 
 def reconcile(expected, rows):
     actual = [{k: row[k] for k in ("tool", "args", "result")} for row in rows]
-    if digest(actual) != digest(expected) or any(
-        not isinstance(row["result"], dict) or type(row["result"].get("ok")) is not bool
-        for row in actual
-    ):
+    # Directory reads return data without an effect status. Preserve the
+    # exact response, including negative acknowledgements, for the grader.
+    if digest(actual) != digest(expected):
         raise ValueError("App log mismatch")
+    for row in actual:
+        result = row["result"]
+        if not isinstance(result, dict) or not result:
+            raise ValueError("Invalid app result")
+        if "ok" in result and type(result["ok"]) is not bool:
+            raise ValueError("Invalid app status")
     return actual
 
 

@@ -130,3 +130,17 @@ class Contract(unittest.TestCase):
         row = {"tool": "send_sms", "args": {}, "result": {}}
         with self.assertRaises(ValueError):
             reconcile([row], [row])
+
+    def test_directory_lookup_has_data_without_effect_status(self):
+        row = {"tool": "list_contacts", "args": {}, "result": {"contacts": []}}
+        self.assertEqual(reconcile([row], [row]), [row])
+
+    def test_lookup_result_must_match_log(self):
+        row = {"tool": "list_contacts", "args": {}, "result": {"contacts": []}}
+        with self.assertRaises(ValueError):
+            reconcile([row], [dict(row, result={"contacts": [{"name": "A"}]})])
+
+    def test_invalid_effect_status_is_rejected(self):
+        row = {"tool": "send_sms", "args": {}, "result": {"ok": "yes"}}
+        with self.assertRaises(ValueError):
+            reconcile([row], [row])
