@@ -158,6 +158,11 @@ class Connection:
                 "threadId": thread_id,
                 "input": [{"type": "text", "text": text}],
                 "effort": settings["reasoning_effort"],
+                **(
+                    {"outputSchema": settings["output_schema"]}
+                    if "output_schema" in settings
+                    else {}
+                ),
             },
         )
         return thread_id, started["turn"]["id"]
