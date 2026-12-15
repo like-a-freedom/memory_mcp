@@ -151,6 +151,33 @@ schedule as the exclusion list each time. Stop there regardless of outcomes.
 Show the two server builds separately. The tasks differ between builds, so
 their pass rates cannot identify an effect of the guidance change.
 
+### Comparing two server builds
+
+Use `--contrast server` to change only the server and its published recall
+interface. Both arms use the same dated participant on copies of the same
+history. Keep the two binaries outside the build tree used by Cargo, and
+provide different executables. The selection preview below uses the
+[registered comparison](DOLPHINBENCH_SERVER_COMPARISON.md) settings.
+For a new study, use the most recent cumulative schedule and a fresh output
+directory. A preview makes no model request.
+
+```sh
+"$PY" -I -B "$P/study.py" --previous "$D/memory-5/schedule.json" \
+  --contrast server --per-persona 3 --turn-limit 8 --max-responses 180 \
+  --baseline-binary "$D/args-bin" --binary "$D/evaluated-bin" \
+  --stores "$D/raw-2" --output "$D/versions-1"
+```
+
+The first invocation with `--confirm-paid-codex` freezes both binary hashes
+and each agent-visible recall definition. The grader checks those definitions
+and requires identical application tools and tool order within a pair.
+Keep the participant files unchanged throughout execution and grading.
+Use the grading commands below with the new output directory. To compare
+the same searches after closing the run, use `study_report.py` with
+`--replay-binary` set to the executable that produced the openings and
+`--candidate-binary` set to the build under test. Replay columns apply
+only to the arm matching the original executable.
+
 ## Grading boundary
 
 The local judge uses the original explicit checks, same-call requirements,
