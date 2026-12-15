@@ -222,3 +222,41 @@ class InterruptedTurn(unittest.TestCase):
             (entry,) = json.loads((folder / "cli.json").read_bytes())
             self.assertEqual(entry["prompt_sha256"], digest(prompt.decode()))
             self.assertNotIn("response_sha256", entry)
+
+
+class ActionBudget(unittest.TestCase):
+    def test_available_calls_include_current_action_and_exclude_final_turn(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from codex_backend import LIMIT, Codex
+
+        final = events()
+        final[-2]["item"]["text"] = json.dumps(
+            {"tool": "final", "arguments_json": "{}", "answer": "Done."}
+        )
+        with (
+            TemporaryDirectory() as tmp,
+            patch(
+                "codex_backend.invoke",
+                side_effect=[events() for _ in range(LIMIT - 1)] + [final],
+            ) as invoke,
+        ):
+            agent = Codex(None, None, Path(tmp))
+            messages = [{"role": "user", "content": "Check the schedule."}]
+            for _ in range(LIMIT):
+                response = agent.respond(messages, [{"name": "recall"}])
+                messages.append(response)
+            frames = [
+                json.loads(c.args[2].decode().splitlines()[-1])
+                for c in invoke.call_args_list
+            ]
+            self.assertEqual(
+                [f["tool_calls_remaining"] for f in frames],
+                list(range(LIMIT - 1, -1, -1)),
+            )
+            self.assertEqual(
+                [f["final_required"] for f in frames], [False] * (LIMIT - 1) + [True]
+            )
+            self.assertEqual(invoke.call_args_list[-1].args[3], [])

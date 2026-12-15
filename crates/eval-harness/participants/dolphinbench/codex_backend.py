@@ -219,11 +219,12 @@ class Codex:
         visible = [{k: v for k, v in m.items() if k != "usage"} for m in messages]
         prompt = (
             self.system_prompt
-            + "\nGenerate the next action for this input. Return a JSON tool proposal, not a description of your capabilities.\n"
+            + "\nReturn one JSON decision. You may finish at any time. tool_calls_remaining includes this turn. When zero, return final.\n"
             + json.dumps(
                 {
                     "tools": tools,
                     "messages": visible,
+                    "tool_calls_remaining": LIMIT - index,
                     "final_required": index == LIMIT,
                 },
                 ensure_ascii=False,

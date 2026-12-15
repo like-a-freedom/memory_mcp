@@ -86,3 +86,9 @@ Protocol committed at `932ae531` before dispatch. The ordinary MCP binary was bu
 After each interruption a separate local invocation continued only untouched tasks with the original selection, model, prompts, binary, history and limits. These recovery invocations are a deviation from a single uninterrupted run. No case was replaced or repeated. Each completed verdict was checked again with the pinned mechanical grader under an offline judge guard. The rejected decision in 151 remains unscored. Subsequent versions retain exact inputs as private `prompt-N.json` strings before CLI dispatch.
 
 CLI events across all three tasks, including the rejected turn, recorded 12 launches, 235,034 input tokens (96,035 cached) and 1,037 output tokens (174 reasoning). No judge calls. Dollar cost is unknown. The observed partial request demonstrates that the agent can discover the flag. Its effect on task completion remains unknown. Treat these tasks as exposed in subsequent experiments.
+
+### Protocol revision after the first execution
+
+The Codex adapter now reports `tool_calls_remaining` on every decision. The count includes the current opportunity and excludes the reserved final response. A five-turn interaction therefore starts with four available tool calls. The agent may finish early. No application action is forced or reserved. Previously only the final turn announced that tools were unavailable, while the wrapper still requested a tool proposal. Treat the new prompt as a different condition. No prior outcome has been rescored.
+
+The MCP server also distinguishes a cursor within a source from one advancing to a new position. These changes expose independent constraints. To measure their effects, vary one at a time with the same held-out tasks, histories, action limits and grading. Exclude all previously attempted tasks from confirmatory samples, including interrupted attempts.
