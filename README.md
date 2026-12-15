@@ -2386,7 +2386,7 @@ The default stdio and HTTP catalogs expose at most three operations. Inspect
 | Tool | Grant | Request and result |
 |---|---|---|
 | `remember` | `memory:write` | Send `{"items":[{"content":"Atlas uses PostgreSQL."}]}`. Check every receipt. A receipt confirms storage. Read the source by ID without polling. Use a batch `idempotency_key` for retries. |
-| `recall` | `memory:read` | Send `{"query":"Atlas"}`, `ids` or a continuation `cursor` alone. Search one topic per query. Refine empty queries. To supplement full matches, repeat a descriptive query with the same snapshot and window plus `"include_partial":true` to append related matches. Check coverage, limitations and attributed evidence. |
+| `recall` | `memory:read` | Discover earlier decisions with `{"hints":"hoist load inspection"}`. Add `"query":"L-4"` to require an identifier. Verify all `search_hints` leads in the sources. Use `query` alone for specific lookups, optionally with `include_partial`. Check selected `ids` with the same snapshot and window. Send a continuation `cursor` alone. |
 | `retract` | `memory:retract` | Supply verified public `ids` and a nonblank `reason`. Check each outcome. Withdrawal preserves history. |
 
 Replace MCP `ingest` and `extract` with one `remember`. Replace `assemble_context`

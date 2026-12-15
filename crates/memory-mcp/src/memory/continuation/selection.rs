@@ -12,7 +12,9 @@ const SEARCH_LIMIT: usize = 64;
 pub(super) struct Selection {
     pub(super) read: Addressed,
     pub(super) ids: Vec<String>,
-    pub(super) search: Option<(String, SubjectMatch)>,
+    pub(super) query: Option<String>,
+    pub(super) hints: Option<String>,
+    pub(super) subject: Option<SubjectMatch>,
 }
 
 pub(super) async fn select(
@@ -20,37 +22,47 @@ pub(super) async fn select(
     access: &PolicyTagVisibility,
     selector: RecallSelector,
 ) -> Result<Selection, MemoryError> {
-    match selector {
-        RecallSelector::Ids(ids) => Ok(Selection {
-            read: view.read_sources(access, &ids).await?,
-            ids,
-            search: None,
-        }),
-        RecallSelector::Query(query)
-        | RecallSelector::AutomaticQuery(query)
-        | RecallSelector::ExpandedQuery(query) => {
-            let mut found = view.search_sources(access, &query, SEARCH_LIMIT).await?;
-            project_evidence(view, access, &mut found.selection.items).await?;
-            let ids = found
-                .selection
-                .items
-                .iter()
-                .map(|item| item.source_id.clone())
-                .collect();
-            let read = SourceRead {
-                selection: found.selection.items.into_iter().map(Some).collect(),
-                conflicts: found.conflicts,
-                snapshot: found.snapshot,
-                effective_window: found.effective_window,
-                limitations: found.limitations,
-            };
-            Ok(Selection {
-                read,
+    let (query, hints) = match selector {
+        RecallSelector::Ids(ids) => {
+            return Ok(Selection {
+                read: view.read_sources(access, &ids).await?,
                 ids,
-                search: Some((query, found.selection.subject)),
-            })
+                query: None,
+                hints: None,
+                subject: None,
+            });
         }
-    }
+        RecallSelector::Hints { query, hints } => (query, Some(hints)),
+        RecallSelector::AutomaticQuery(q)
+        | RecallSelector::Query(q)
+        | RecallSelector::ExpandedQuery(q) => (Some(q), None),
+    };
+    let topic = query
+        .as_deref()
+        .or(hints.as_deref())
+        .ok_or_else(|| MemoryError::Validation("invalid recall query".into()))?;
+    let mut found = view.search_sources(access, topic, SEARCH_LIMIT).await?;
+    project_evidence(view, access, &mut found.selection.items).await?;
+    let ids = found
+        .selection
+        .items
+        .iter()
+        .map(|item| item.source_id.clone())
+        .collect();
+    let read = SourceRead {
+        selection: found.selection.items.into_iter().map(Some).collect(),
+        conflicts: found.conflicts,
+        snapshot: found.snapshot,
+        effective_window: found.effective_window,
+        limitations: found.limitations,
+    };
+    Ok(Selection {
+        read,
+        ids,
+        query,
+        hints,
+        subject: Some(found.selection.subject),
+    })
 }
 
 async fn project_evidence(

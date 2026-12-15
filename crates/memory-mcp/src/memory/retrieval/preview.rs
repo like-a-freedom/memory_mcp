@@ -1,7 +1,10 @@
 //! Locate a compact cluster of search terms in the original text.
 use std::collections::{HashMap, HashSet, VecDeque};
 
-pub(in crate::memory) struct PreviewTerms(HashSet<String>);
+pub(in crate::memory) struct PreviewTerms {
+    all: HashSet<String>,
+    required: HashSet<String>,
+}
 
 fn terms(token: &str) -> impl Iterator<Item = &str> {
     let term = super::trim_observation_term(token);
@@ -15,20 +18,30 @@ fn terms(token: &str) -> impl Iterator<Item = &str> {
 
 impl PreviewTerms {
     pub(in crate::memory) fn new(query: &str) -> Self {
-        Self(
-            query
+        Self {
+            all: query
                 .split_whitespace()
                 .flat_map(terms)
                 .filter(|s| !s.is_empty())
                 .map(str::to_lowercase)
                 .collect(),
-        )
+            required: HashSet::new(),
+        }
+    }
+
+    pub(in crate::memory) fn for_search(query: Option<&str>, hints: Option<&str>) -> Option<Self> {
+        let mut terms = Self::new(hints.or(query)?);
+        if let (Some(q), Some(_)) = (query, hints) {
+            terms.required = Self::new(q).all;
+            terms.all.extend(terms.required.iter().cloned());
+        }
+        Some(terms)
     }
 
     /// The densest cluster of distinct query terms gets half the width.
     /// Keep the rest for surrounding qualifications. On ties keep the earliest.
     pub(in crate::memory) fn offset(&self, source: &str, width: usize) -> usize {
-        if self.0.is_empty() || source.len() <= width {
+        if self.all.is_empty() || source.len() <= width {
             return 0;
         }
         let (center, _, length) = self.best_cluster(source, width / 2);
@@ -41,7 +54,7 @@ impl PreviewTerms {
     /// source fits the cluster, stemming cannot make it a scattered hit.
     pub(in crate::memory) fn together(&self, source: &str) -> bool {
         let span = crate::memory::api::RecallDetail::Overview.scalar_limit() / 2;
-        source.chars().nth(span).is_none() || self.best_cluster(source, span).1 == self.0.len()
+        source.chars().nth(span).is_none() || self.best_cluster(source, span).1 == self.all.len()
     }
 
     // Return the center, number of distinct terms and source length in scalars.
@@ -49,23 +62,25 @@ impl PreviewTerms {
         let mut active = VecDeque::new();
         let mut counts = HashMap::new();
         let mut position = 0;
-        let mut best = (0, 0);
+        let mut best = (0, 0, 0);
+        let mut required = 0usize;
         let mut literals = 0usize;
         let numeric = |term: &str| usize::from(term.bytes().any(|b| b.is_ascii_digit()));
         let mut center = 0;
         for token in source.split_inclusive(char::is_whitespace) {
             let start = position;
             position += token.chars().count();
-            for term in terms(token).filter_map(|part| self.0.get(&part.to_lowercase())) {
+            for term in terms(token).filter_map(|part| self.all.get(&part.to_lowercase())) {
                 active.push_back((start, term));
                 *counts.entry(term).or_insert_with(|| {
                     literals += numeric(term);
+                    required += usize::from(self.required.contains(term));
                     0usize
                 }) += 1;
                 while let Some(&(left, key)) = active.front() {
                     if position - left <= span || active.len() == 1 {
-                        if (literals, counts.len()) > best {
-                            best = (literals, counts.len());
+                        if (required, literals, counts.len()) > best {
+                            best = (required, literals, counts.len());
                             center = left + (position - left) / 2;
                         }
                         break;
@@ -75,12 +90,13 @@ impl PreviewTerms {
                         *count -= 1;
                         if *count == 0 {
                             literals -= numeric(key);
+                            required -= usize::from(self.required.contains(key));
                             counts.remove(key);
                         }
                     }
                 }
             }
         }
-        (center, best.1, position)
+        (center, best.2, position)
     }
 }

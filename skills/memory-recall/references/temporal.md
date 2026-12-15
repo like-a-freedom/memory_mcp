@@ -16,7 +16,9 @@ Use at least one bound. `from` is inclusive and `before` is exclusive. A date me
 {"query":"Atlas deployment","window":{"from":"2026-11-01","before":"2026-12-01","axis":"observation"}}
 ```
 
-For a different question at the same cutoffs, send the returned `snapshot` with the new query or IDs. Omit both explicit clocks. Repeat any window you still need.
+A date in `hints` may rank observations from that period higher even when their text omits it. The observation time alone cannot establish the date of the event. Use an explicit window for a required range.
+
+For a different question at the same cutoffs, send the returned `snapshot` with the new search or IDs. Omit both explicit clocks. Repeat any window you still need.
 
 Check the returned window. When the axis is omitted, recall can infer it from unambiguous wording. With `ambiguous_axis`, the range was not applied. Repeat the selection using the snapshot and the intended axis. Continuing a cursor preserves the original selection.
 

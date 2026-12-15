@@ -1,0 +1,578 @@
+//! Public recall behavior over a real isolated store.
+use super::Client;
+use serde_json::json;
+
+#[tokio::test]
+async fn recall_hints_find_a_prior_rule_without_confirming_a_proposed_value() {
+    let mut client = Client::new().await;
+    let prior = "Ceramics workshop reimburses studio rentals up to €80.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":prior},
+                {"content":"The ceramics kiln is open until noon."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"ceramics workshop studio rentals €95 approval"}),
+        )
+        .await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["content"], prior, "{response}");
+    assert_eq!(page["items"].as_array().expect("leads").len(), 1);
+    assert_eq!(page["items"][0]["partial_match"], true);
+    assert_eq!(page["coverage"], "partial");
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("search_hints"))
+    );
+    assert!(
+        page["guidance"]
+            .as_str()
+            .expect("verification")
+            .contains("hints")
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_preserve_required_subject_and_whole_identifier() {
+    let mut client = Client::new().await;
+    let target = "Orchid C-8 requires monthly filter cleaning.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":target},
+                {"content":"Orchid C-80 requires monthly filter cleaning and a water test."},
+                {"content":"Maple C-8 requires monthly filter cleaning and a water test."},
+                {"content":"Orchid C 8 requires monthly filter cleaning and a water test."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "query":"Orchid C-8", "hints":"filter cleaning and water test"
+            }),
+        )
+        .await;
+
+    let body = &response["structuredContent"];
+    assert_eq!(body["items"][0]["content"], target, "{response}");
+    assert_eq!(
+        body["items"].as_array().expect("constrained leads").len(),
+        1
+    );
+    assert_eq!(body["items"][0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_accept_the_declared_alias_without_admitting_a_similar_code() {
+    let mut client = Client::new().await;
+    let alias = "Observer 47 reviewed wetlands permits.";
+    let canonical = "Mara Hale renewed wetlands permits.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Roster.","identity":{"name":"Mara Hale","aliases":["Observer 47"]}},
+                {"content":alias}, {"content":canonical},
+                {"content":"Observer 470 reviewed wetlands permits."},
+                {"content":"Another team reviewed wetlands permits."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"Observer 47 wetlands permits"}))
+        .await;
+
+    let body = &response["structuredContent"];
+    assert_eq!(
+        body["subject"]["Resolved"]["bindings"][0]["name"],
+        "Mara Hale"
+    );
+    let found = body["items"]
+        .as_array()
+        .expect("leads")
+        .iter()
+        .map(|item| item["content"].as_str().expect("text"))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(found, std::collections::BTreeSet::from([alias, canonical]));
+}
+
+#[tokio::test]
+async fn recall_hints_rank_distinctive_terms_ahead_of_newer_generic_overlap() {
+    let mut client = Client::new().await;
+    let specific = "Saffron kiln temperature accepted.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":specific},
+                {"content":"Workshop kiln temperature check complete."},
+                {"content":"Workshop kiln temperature check pending."},
+                {"content":"Workshop kiln temperature check scheduled."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "hints":"Saffron workshop kiln temperature check"
+            }),
+        )
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"][0]["content"], specific,
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_page_a_shortlist_without_skipping_later_sources() {
+    let mut client = Client::new().await;
+    let items = (0..10)
+        .map(|i| json!({"content":format!("Indigo ink mixture sample {i}.")}))
+        .collect::<Vec<_>>();
+    let saved = client.call("remember", json!({"items":items})).await;
+    let first = client
+        .call(
+            "recall",
+            json!({"hints":"Indigo ink mixture estimate","detail":"full"}),
+        )
+        .await;
+    let page = &first["structuredContent"];
+    assert_eq!(page["items"].as_array().expect("shortlist").len(), 8);
+    assert_eq!(page["next_source_offset"], 0);
+    let response = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    let rest = &response["structuredContent"];
+    assert_eq!(rest["start_index"], 8);
+    assert_eq!(rest["items"].as_array().expect("remainder").len(), 2);
+    assert_eq!(
+        rest["items"][0]["id"],
+        saved["structuredContent"]["results"][1]["id"]
+    );
+    assert_eq!(
+        rest["items"][1]["id"],
+        saved["structuredContent"]["results"][0]["id"]
+    );
+    assert!(rest.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn recall_hints_prefer_a_focused_entry_to_a_long_passing_mention() {
+    let mut client = Client::new().await;
+    let focused = "Basalt glaze requires slow cooling.";
+    let broad = format!(
+        "{} Basalt glaze requires slow cooling.",
+        "Workshop staff rotas and timetables. ".repeat(24)
+    );
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":focused},{"content":broad}]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"basalt glaze cooling schedule"}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"][0]["content"], focused,
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_can_find_a_dated_note_without_a_date_in_its_text() {
+    let mut client = Client::new().await;
+    let original = "Climbing gym waiver renewed.";
+    let other = "Climbing gym waiver filed.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":original,"observed_at":"2020-06-11T19:00:00Z"},
+                {"content":other,"observed_at":"2021-06-11T19:00:00Z"}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"June 11, 2020 climbing gym waiver"}),
+        )
+        .await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["content"], original, "{response}");
+    assert_eq!(page["items"][1]["content"], other);
+    assert!(page.get("window").is_none());
+    assert_eq!(page["items"][0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_handle_a_lone_code_without_matching_its_parts() {
+    let mut client = Client::new().await;
+    let note = "Reserve enclosure K-71 for the transfer.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":note},
+                {"content":"Reserve enclosure K 71 for the transfer."},
+                {"content":"Reserve enclosure K-710 for the transfer."}
+            ]}),
+        )
+        .await;
+
+    let response = client.call("recall", json!({"hints":"K-71"})).await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["content"], note, "{response}");
+    assert_eq!(page["items"].as_array().expect("leads").len(), 1);
+    assert_eq!(page["items"][0]["partial_match"], true);
+}
+
+#[tokio::test]
+async fn recall_hints_reward_the_whole_value_and_keep_other_amounts_as_leads() {
+    let mut client = Client::new().await;
+    let original = "Chamber humidity reading 45%.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":original},
+                {"content":"Chamber humidity reading 145%."},
+                {"content":"Chamber humidity reading 45."},
+                {"content":"Chamber humidity reading -45%."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"chamber humidity 45%"}))
+        .await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["content"], original, "{response}");
+    assert_eq!(page["items"].as_array().expect("leads").len(), 4);
+    assert_eq!(page["coverage"], "partial");
+}
+
+#[tokio::test]
+async fn recall_hints_hide_a_summary_if_an_ancestor_is_withdrawn_after_the_snapshot() {
+    let mut client = Client::new().await;
+    let original = client
+        .call("remember", json!({"items":[{"content":"Log entry."}]}))
+        .await;
+    let id = &original["structuredContent"]["results"][0]["id"];
+    let copied = client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Reviewed log.","based_on":[id]}]}),
+        )
+        .await;
+    let copy_id = &copied["structuredContent"]["results"][0]["id"];
+    let summary = "Toolroom sawdust collection instructions.";
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":summary,"based_on":[copy_id]}]}),
+        )
+        .await;
+    let hints = "toolroom sawdust disposal";
+    let initial = client.call("recall", json!({"hints":hints})).await;
+    assert_eq!(
+        initial["structuredContent"]["items"][0]["content"], summary,
+        "{initial}"
+    );
+    client
+        .call("retract", json!({"ids":[id],"reason":"superseded"}))
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "hints":hints,"snapshot":initial["structuredContent"]["snapshot"]
+            }),
+        )
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"],
+        json!([]),
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_do_not_drop_a_negation_to_match_an_affirmation() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Visitors may feed otters."},
+                {"content":"Visitors may not feed otters."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"visitors not feed otters"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], "Visitors may not feed otters.");
+}
+
+#[tokio::test]
+async fn recall_hints_keep_constraints_when_only_a_code_is_supplied_as_a_clue() {
+    let mut client = Client::new().await;
+    let note = "Reserve enclosure K-71 for the transfer.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":note},
+                {"content":"Reserve enclosure K-710 for the transfer."},
+                {"content":"Close gate K-71."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"query":"enclosure","hints":"K-71"}))
+        .await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(
+        page["items"].as_array().expect("leads").len(),
+        1,
+        "{response}"
+    );
+    assert_eq!(page["items"][0]["content"], note);
+}
+
+#[tokio::test]
+async fn recall_hints_rank_only_with_evidence_visible_on_the_requested_snapshot() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Topaz plinth near gallery."},
+                {"content":"Sandalwood plinth near gallery."}
+            ]}),
+        )
+        .await;
+    let hints = "topaz sandalwood plinth gallery";
+    let initial = client.call("recall", json!({"hints":hints})).await;
+    let page = &initial["structuredContent"];
+    assert_eq!(page["items"].as_array().expect("leads").len(), 2);
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Sandalwood plinth material in gallery."},
+                {"content":"Sandalwood plinth design in gallery."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":hints,"snapshot":page["snapshot"]}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"], page["items"],
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_do_not_count_an_inflection_as_a_second_clue() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Planter stored in the barn."}]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"planter planter planters basalt"}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"],
+        json!([]),
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_do_not_mix_with_query_expansion() {
+    let mut client = Client::new().await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "query":"station","hints":"rainfall meter","include_partial":false
+            }),
+        )
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["field"], "include_partial",
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn recall_hints_share_one_byte_budget_with_mandatory_terms() {
+    let mut client = Client::new().await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "query":"маршрут","hints":"я".repeat(2048)
+            }),
+        )
+        .await;
+
+    assert_eq!(response["isError"], true, "{response}");
+}
+
+#[tokio::test]
+async fn recall_hints_overview_keeps_the_required_identifier_in_view() {
+    let mut client = Client::new().await;
+    let note = format!(
+        "Toolbox inspection field logs from 1987. {} Station V-37 inspection complete.",
+        "Other work. ".repeat(90)
+    );
+    client
+        .call("remember", json!({"items":[{"content":note}]}))
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "query":"V-37","hints":"toolbox inspection field logs 1987","detail":"overview"
+            }),
+        )
+        .await;
+
+    let item = &response["structuredContent"]["items"][0];
+    assert!(
+        item["content"].as_str().expect("excerpt").contains("V-37"),
+        "{response}"
+    );
+    assert!(item["preview_offset"].as_u64().expect("offset") > 0);
+}
+
+#[tokio::test]
+async fn recall_hints_need_independent_support_beyond_the_required_term() {
+    let mut client = Client::new().await;
+    let valid = "Botanist runs the seed archive.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":valid},{"content":"Botanist gave a talk."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"botanist","hints":"botanists archive shelves"}),
+        )
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], valid);
+}
+
+#[tokio::test]
+async fn recall_hints_prefer_an_intact_name_over_the_same_words_apart() {
+    let mut client = Client::new().await;
+    let original = "Willow Bend trail closes today.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":original},
+                {"content":"Bend closes Willow trail today."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"Willow Bend trail"}))
+        .await;
+
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["content"], original, "{response}");
+    assert_eq!(page["items"].as_array().expect("leads").len(), 2);
+}
+
+#[tokio::test]
+async fn recall_hints_are_discoverable_after_an_overconstrained_search() {
+    let mut client = Client::new().await;
+    let tool = client.tool("recall").await;
+    let input = &tool["inputSchema"];
+    assert_eq!(input["properties"]["hints"]["type"], "string");
+    assert_eq!(
+        input["dependentSchemas"]["include_partial"]["not"]["required"],
+        json!(["hints"])
+    );
+    assert!(
+        tool["description"]
+            .as_str()
+            .expect("recall description")
+            .contains("hints")
+    );
+
+    let response = client
+        .call("recall", json!({"query":"foundry transit cost 83"}))
+        .await;
+
+    let guidance = response["structuredContent"]["guidance"]
+        .as_str()
+        .expect("next steps");
+    assert!(
+        guidance.contains("hints") && guidance.contains("required"),
+        "{guidance}"
+    );
+}

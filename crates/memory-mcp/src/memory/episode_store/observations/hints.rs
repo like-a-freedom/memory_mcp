@@ -1,0 +1,151 @@
+//! Search for leads on a topic. All results are explicitly partial.
+
+use super::{IdentityEvidence, Value, json, query};
+use crate::knowledge::entity_resolution::normalize_entity_name;
+use crate::shared::search::{search_surface_terms, unique_query_terms};
+
+pub(super) enum Search<'a> {
+    Topic(&'a str),
+    Required {
+        predicate: &'a str,
+        terms: &'a str,
+    },
+    Named {
+        text: &'a str,
+        identity: &'a IdentityEvidence,
+        literal: Option<&'a str>,
+    },
+}
+
+fn match_terms<'a>(vars: &mut Value, search: Search<'a>) -> Option<(String, &'a str, usize)> {
+    let mut predicate = String::from("content @0,OR@ $hints");
+    let (text, minimum) = match search {
+        Search::Topic(text) => (text, 2),
+        Search::Required {
+            predicate: required,
+            terms,
+        } => {
+            predicate.push_str(" AND ");
+            predicate.push_str(required);
+            (terms, 1)
+        }
+        Search::Named {
+            text,
+            identity,
+            literal,
+        } => {
+            // A declared name stays binding, with separate numeric guards for the alias.
+            let name = normalize_entity_name(&identity.name);
+            let suffix = text.strip_prefix(&name)?;
+            let alias = literal.and_then(|s| s.strip_suffix(suffix)).map(str::trim);
+            predicate.push_str(" AND ");
+            predicate.push_str(&query::predicate(vars, &name, alias, None, None));
+            (suffix, 1)
+        }
+    };
+    // Dropping a negation or part of a quoted condition can reverse
+    // the request. Keep the ordinary all-terms match in these cases.
+    if text.contains(['"', '«', '»', '“', '”'])
+        || text
+            .to_lowercase()
+            .split(|c: char| !c.is_alphabetic() && c != '\'' && c != '’')
+            .any(|word| query::negation(word) || word.ends_with("n't") || word.ends_with("n’t"))
+    {
+        return None;
+    }
+    let terms = unique_query_terms(&search_surface_terms(text))
+        .into_iter()
+        .filter(|term| term.chars().all(char::is_alphabetic))
+        .collect::<Vec<_>>();
+    if terms.len() < minimum {
+        return None;
+    }
+    vars["hints"] = json!(terms.join(" "));
+    Some((predicate, text, minimum))
+}
+
+// At most one extra vote for a shared context. A date or a bundle
+// of values cannot admit an observation by itself.
+fn context_match(vars: &mut Value, text: &str) -> &'static str {
+    if let Some((from, before)) = crate::memory::retrieval::observation_period_hint(text) {
+        vars["hint_from"] = json!(from);
+        vars["hint_before"] = json!(before);
+        "(t_ref IS NOT NONE AND t_ref IS NOT NULL AND t_ref >= type::datetime($hint_from)
+            AND t_ref < type::datetime($hint_before))"
+    } else if text.bytes().any(|b| b.is_ascii_digit()) {
+        vars["hint_values"] = json!(query::numeric_token_patterns(text));
+        "array::all($hint_values, |$pattern| string::matches(content, $pattern))"
+    } else {
+        "false"
+    }
+}
+
+/// One statement keeps identity, withdrawals and relevance on the same
+/// database view. Carry only the counts and references past text matching.
+pub(super) fn statement(
+    vars: &mut Value,
+    search: Search<'_>,
+    eligible: impl FnOnce(&str) -> String,
+) -> Option<String> {
+    let (predicate, text, minimum) = match_terms(vars, search)?;
+    // Neither spelling of a required name nor an inflection of a
+    // mandatory term supplies independent topical support.
+    let required = if minimum == 1 {
+        "array::concat(search::analyze('memory_fts', $match1),
+            IF $match2 != NONE { search::analyze('memory_fts', $match2) } ELSE { [] })"
+    } else {
+        "[]"
+    };
+    let aligned = context_match(vars, text);
+    let from = eligible(&predicate);
+    let matched = format!(
+        "(SELECT *, array::len(hits) + (IF aligned {{ 1 }} ELSE {{ 0 }}) AS support FROM (
+            SELECT id, episode_id, known_revision, aligned, tokens, array::len(tokens) AS size,
+                array::intersect($words, tokens) AS hits
+            FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, search::analyze('memory_fts', content) AS tokens
+                FROM {from})
+        ) WHERE array::len(hits) >= {minimum})"
+    );
+    let fields = "id, episode_id, known_revision, aligned, size, hits, support,
+        array::intersect($pairs, array::windows(tokens, 2)) AS phrases, {
+            LET $tokens = tokens;
+            RETURN array::map(hits, |$term| count(array::matches($tokens, $term)));
+        } AS frequencies";
+    let basis = crate::knowledge::queries::basis_check("based_on");
+    let links = super::SOURCE_LINKS;
+    // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once,
+    // at the mean weight of its terms. Compute frequencies only in the
+    // authorized pool. Global FTS statistics include inaccessible sources.
+    let rows = super::hydrate(
+        "SELECT *, false AS lead_only, {
+            LET $tf = frequencies;
+            LET $norm = 1.2 * (0.25 + 0.75 * size / $average);
+            LET $phrase = math::sum(array::map(phrases, |$p|
+                ($idf[array::find_index($words, $p[0])] + $idf[array::find_index($words, $p[1])]) / 2.0));
+            RETURN $phrase + (IF aligned { $context_weight } ELSE { 0 }) + math::sum(array::map(hits, |$hit, $i|
+                $idf[array::find_index($words, $hit)] * 2.2 * $tf[$i] / ($tf[$i] + $norm)));
+         } AS score
+         FROM $pool ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
+    );
+    Some(format!(
+        "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
+            LET $pairs = array::windows($words, 2);
+            LET $candidates = SELECT {fields} FROM {matched};
+            IF array::len($candidates) = 0 {{ RETURN []; }};
+            LET $sources = SELECT episode_id, public_id, {links} AS based_on FROM agent_source_identity
+                WHERE episode_id IN $candidates.episode_id AND withdrawal_revision IS NONE;
+            LET $authorized = object::from_entries(SELECT VALUE [episode_id, {{public_id:public_id,based_on:based_on}}]
+                FROM $sources WHERE based_on = [] OR {basis});
+            LET $pool = SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
+                SELECT *, $authorized[episode_id] AS source_info FROM $candidates
+            ) WHERE source_info IS NOT NONE ORDER BY derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512;
+            IF array::len($pool) = 0 {{ RETURN []; }};
+            LET $average = math::mean($pool.size);
+            LET $context_weight = math::ln((array::len($pool) + 1.0) / (count($pool.aligned) + 0.5));
+            LET $all = array::flatten($pool.hits);
+            LET $idf = array::map($words, |$term| math::ln((array::len($pool) + 1.0) /
+                (count(array::matches($all, $term)) + 0.5)));
+            RETURN ({rows});
+        }}"
+    ))
+}

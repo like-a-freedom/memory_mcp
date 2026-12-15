@@ -20,6 +20,9 @@ pub struct SourcePage {
 }
 
 const MAX_PAYLOAD: usize = 32 * 1024;
+// Approximate matches can fill the entire byte budget with weak leads.
+// Expose a shortlist, retaining the pinned order behind the cursor.
+const HINT_PAGE_SIZE: usize = 8;
 
 // Conflicts repeat on each page. Keep pairs intact and leave space for
 // the selected source, its attribution, citation and a continuation.
@@ -171,15 +174,24 @@ impl SourcePage {
             Some(0) => Some("Call recall with cursor alone for the next position."),
             Some(_) => Some("Call recall with cursor alone for more text from this source."),
             None if read.selection.is_empty()
+                && read.limitations.contains(&SourceLimitation::SearchHints) =>
+            {
+                Some("Try different hints on the same snapshot and window.")
+            }
+            None if read.selection.is_empty()
                 && matches!(self.subject, Some(SubjectMatch::Unbound)) =>
             {
                 Some(
-                    "Search each subject separately on the same snapshot and window. Keep required codes and values. For a prior rule, check a newly proposed value separately. Numbers and dates in query are literal. Use window for time filters. Toggling include_partial cannot expand an empty search.",
+                    "Try hints with distinctive words about one subject on the same snapshot and window. Keep required codes and values in query. For a prior rule, check a proposed value separately. Numbers and dates in query are literal. Use window for time filters. Omit include_partial with hints.",
                 )
             }
             None => None,
         };
-        let verify = if read
+        let verify = if read.limitations.contains(&SourceLimitation::SearchHints) {
+            Some(
+                "Search hints are clues only. Dates may favor nearby observations. Verify subject, values, event dates and any exceptions in the source. Use query for required terms.",
+            )
+        } else if read
             .limitations
             .contains(&SourceLimitation::PartialMatchesOnly)
         {
@@ -203,7 +215,7 @@ impl SourcePage {
 
     /// When a long first hit takes the entire position range, let the caller
     /// inspect the next matches without consuming them or shrinking the hit.
-    fn preview_later_matches(&mut self, query: &str) -> Result<(), MemoryError> {
+    fn preview_later_matches(&mut self, terms: &PreviewTerms) -> Result<(), MemoryError> {
         let later = self.read.selection.split_off(1);
         let primary = serde_json::json!(public_item(self.read.selection[0].as_ref()))
             .to_string()
@@ -214,10 +226,9 @@ impl SourcePage {
         let limit = MAX_PAYLOAD
             .saturating_sub(primary)
             .min(before + MAX_PAYLOAD / 4);
-        let terms = PreviewTerms::new(query);
         let mut remaining = 0;
         for mut source in later.into_iter().flatten() {
-            center_preview(&mut source, &terms)?;
+            center_preview(&mut source, terms)?;
             let (excerpt, _) = crate::memory::retrieval::bounded_prefix(
                 &source.content,
                 RecallDetail::Overview.scalar_limit(),
@@ -289,10 +300,18 @@ impl RecallPages {
         subject: Option<SubjectMatch>,
     ) -> Result<SourcePage, MemoryError> {
         let snapshot = cursor.snapshot.clone();
+        if cursor.hints.is_some() {
+            read.limitations.push(SourceLimitation::SearchHints);
+        }
         if cursor.partial_from == Some(0) {
             read.limitations.push(SourceLimitation::PartialMatchesOnly);
         }
         read.selection.drain(..cursor.index);
+        let mut next = None;
+        if cursor.hints.is_some() && read.selection.len() > HINT_PAGE_SIZE {
+            read.selection.truncate(HINT_PAGE_SIZE);
+            next = Some((HINT_PAGE_SIZE, 0));
+        }
         if cursor.offset > 0 {
             let item = read
                 .selection
@@ -346,11 +365,9 @@ impl RecallPages {
         if overview {
             page.read.limitations.push(SourceLimitation::SourcePreview);
         }
-        let terms = cursor
-            .query
-            .as_deref()
-            .filter(|_| overview)
-            .map(PreviewTerms::new);
+        let preview_terms =
+            || PreviewTerms::for_search(cursor.query.as_deref(), cursor.hints.as_deref());
+        let terms = overview.then(preview_terms).flatten();
         let mut previewed = false;
         let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
         if added {
@@ -359,7 +376,6 @@ impl RecallPages {
         let mut remaining = MAX_PAYLOAD
             .checked_sub(serde_json::json!(page.envelope()).to_string().len())
             .ok_or_else(too_large)?;
-        let mut next = None;
         for (index, item) in page.read.selection.iter_mut().enumerate() {
             if let (Some(terms), Some(source)) = (&terms, item.as_mut()) {
                 center_preview(source, terms)?;
@@ -418,9 +434,9 @@ impl RecallPages {
                 && cursor.offset == 0
                 && matches!(cursor.detail, RecallDetail::Standard | RecallDetail::Full)
                 && page.read.selection.len() > 1
-                && let Some(query) = cursor.query.as_deref()
+                && let Some(terms) = preview_terms()
             {
-                page.preview_later_matches(query)?;
+                page.preview_later_matches(&terms)?;
             }
             page.read
                 .selection

@@ -5,6 +5,8 @@ use observation::store_observation;
 #[path = "common/agent_stdio.rs"]
 mod agent_stdio;
 mod common;
+#[path = "agent_contract/hints.rs"]
+mod hints;
 use agent_stdio::request;
 use memory_mcp::MemoryMcp;
 use rmcp::ServiceExt;

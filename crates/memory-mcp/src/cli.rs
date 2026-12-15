@@ -53,7 +53,7 @@ pub enum Command {
     Init(args::InitArgs),
     /// Store observations and report each result in input order. Reads JSON from stdin or --file.
     Remember(args::AgentArgs),
-    /// Read evidence by query, IDs or cursor. Reads JSON from stdin or --file.
+    /// Read evidence by query, hints, IDs or cursor. Reads JSON from stdin or --file.
     Recall(args::AgentArgs),
     /// Withdraw sources or claims by ID and reason, preserving history. Reads JSON from stdin or --file.
     Retract(args::AgentArgs),

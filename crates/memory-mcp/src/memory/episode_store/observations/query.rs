@@ -37,7 +37,7 @@ fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
 // Keep the full numeric spelling, including signs, fractions and identifiers.
 // The class tokenizer can split "A7" into "A" and "7". Membership in the
 // index alone cannot distinguish the identifier from two unrelated words.
-fn numeric_token_patterns(query: &str) -> BTreeSet<String> {
+pub(super) fn numeric_token_patterns(query: &str) -> BTreeSet<String> {
     // Whitespace, brackets and quotes delimit a token. Sentence punctuation
     // may trail it, while internal separators belong to the value itself.
     const LEFT: &str = r#"(?i)(?:^|[\s\p{Ps}\p{Pi}"'\x60])"#;
@@ -142,6 +142,27 @@ pub(super) fn descriptive_candidates(eligible: &str) -> String {
 
 /// Bind the two possible spellings independently. A numeric alias must not
 /// restrict canonical-name matches, or occupy their slots before LIMIT.
+// Slot zero is reserved for clues. Ordinary predicates start at one.
+pub(super) fn strict_hints(vars: &mut Value, text: &str) -> String {
+    vars["match0"] = json!(observation_fts_query(text));
+    guarded(
+        vars,
+        0,
+        "content @0@ $match0".into(),
+        numeric_token_patterns(text),
+    )
+}
+
+fn guarded(vars: &mut Value, index: usize, matches: String, patterns: BTreeSet<String>) -> String {
+    if patterns.is_empty() {
+        return matches;
+    }
+    vars[format!("guards{index}")] = json!(patterns);
+    format!(
+        "({matches} AND array::all($guards{index}, |$pattern| string::matches(content, $pattern)))"
+    )
+}
+
 pub(super) fn predicate(
     vars: &mut Value,
     query: &str,
@@ -187,13 +208,7 @@ pub(super) fn predicate(
         };
         let mut patterns = numeric_token_patterns(full);
         patterns.extend(word.map(str::to_owned));
-        if patterns.is_empty() {
-            return matches;
-        }
-        vars[format!("guards{index}")] = json!(patterns);
-        format!(
-            "({matches} AND array::all($guards{index}, |$pattern| string::matches(content, $pattern)))"
-        )
+        guarded(vars, index, matches, patterns)
     };
     let named = branch(query, description.map(|d| d.topic.as_str()), None);
     if let Some(alias) = literal {
@@ -206,6 +221,13 @@ pub(super) fn predicate(
     } else {
         named
     }
+}
+
+pub(super) fn negation(word: &str) -> bool {
+    matches!(
+        word,
+        "no" | "not" | "never" | "without" | "except" | "не" | "нет" | "без" | "кроме" | "никогда"
+    )
 }
 
 /// Keep the resolved leading name (including a multi-word alias) intact.
@@ -252,20 +274,7 @@ pub(super) fn descriptive_query(
     }
     let text = observation_fts_query(&descriptors.join(" ")).to_lowercase();
     for word in text.split_whitespace() {
-        if !word.chars().all(char::is_alphabetic)
-            || matches!(
-                word,
-                "no" | "not"
-                    | "never"
-                    | "without"
-                    | "except"
-                    | "не"
-                    | "нет"
-                    | "без"
-                    | "кроме"
-                    | "никогда"
-            )
-        {
+        if !word.chars().all(char::is_alphabetic) || negation(word) {
             return None;
         }
     }

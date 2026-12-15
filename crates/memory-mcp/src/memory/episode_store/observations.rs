@@ -1,10 +1,11 @@
+mod hints;
 mod query;
 
 use super::{EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id};
 use crate::error::MemoryError;
 use crate::knowledge::queries::BASIS_VISIBLE;
 use crate::memory::api::{EvidenceWindow, IdentityEvidence, ObservationCandidate, WindowAxis};
-use crate::memory::capabilities::recall::PartialMatches;
+use crate::memory::capabilities::recall::ObservationMatch;
 use serde_json::{Value, json};
 
 // Ingestion may precede commit. Migration and processing times cannot
@@ -13,9 +14,10 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
     WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
     AND affected_record_ids[0] = $parent.episode_id";
 
-// Only project public IDs after the dependency visibility check.
+// The extra edge lets the basis check detect overflow above 64 and
+// fail closed. Only project links publicly after checking visibility.
 const SOURCE_LINKS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
-    WHERE source_id = $parent.public_id ORDER BY target_source_id)";
+    WHERE source_id = $parent.public_id ORDER BY target_source_id LIMIT 65)";
 
 fn observation_candidate(
     row: &Value,
@@ -58,7 +60,7 @@ fn recording(row: &Value) -> Result<Option<chrono::DateTime<chrono::Utc>>, Memor
 /// and search. Current policy and withdrawal checks still apply on every call.
 pub struct ObservationSnapshot<'a> {
     include_unversioned: bool,
-    partial_matches: PartialMatches,
+    observation_match: ObservationMatch,
     store: &'a EpisodeStoreClient,
     snapshot: crate::models::ContextSnapshot,
     window: Option<EvidenceWindow>,
@@ -137,8 +139,8 @@ impl ObservationSnapshot<'_> {
         Ok(self)
     }
 
-    pub(in crate::memory) fn with_partial_matches(mut self, policy: PartialMatches) -> Self {
-        self.partial_matches = policy;
+    pub(in crate::memory) fn with_observation_match(mut self, policy: ObservationMatch) -> Self {
+        self.observation_match = policy;
         self
     }
 
@@ -173,7 +175,7 @@ impl EpisodeStoreClient {
         ObservationSnapshot {
             store: self,
             include_unversioned: false,
-            partial_matches: PartialMatches::OnMiss,
+            observation_match: ObservationMatch::OnMiss,
             window: None,
             snapshot,
         }
@@ -449,7 +451,7 @@ impl EpisodeStoreClient {
         let whole_word = surface
             .as_ref()
             .and_then(|probe| probe.whole_word.as_deref());
-        let predicate = query::predicate(&mut vars, query, alternate, whole_word, None);
+        let mut predicate = query::predicate(&mut vars, query, alternate, whole_word, None);
         // Corpus-wide FTS scores change with later or inaccessible inserts.
         // A pinned search uses only the source itself and its revision.
         let focused = snapshot.is_some() && query.split_whitespace().nth(1).is_some();
@@ -465,7 +467,6 @@ impl EpisodeStoreClient {
         } else {
             ("search::score(1)", "")
         };
-        let basis = BASIS_VISIBLE.as_str();
         // Rank small references first. Only the bounded page needs full
         // episode content and creation timestamps. A dependency is not a vote.
         let eligible = |predicate: &str| {
@@ -476,19 +477,37 @@ impl EpisodeStoreClient {
         )
         };
         let select = |fields: &str, from: &str, ties: &str| {
-            format!(
-                "SELECT VALUE (SELECT *, $parent.source_info AS source_info, $parent.score AS match_score,
-                    $parent.lead_only AS lead_only,
-                    record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
-                 FROM (SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
-                    SELECT {fields},
-                        (SELECT public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
-                            WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
-                    FROM {from}
-                 ) WHERE source_info IS NOT NONE
-                 ORDER BY lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit)"
-            )
+            hydrate(&format!(
+                "{} ORDER BY lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit",
+                authorized(fields, from)
+            ))
         };
+        let policy = snapshot.map_or(&ObservationMatch::OnMiss, |view| &view.observation_match);
+        if let ObservationMatch::Hints(extra) = policy {
+            let mut hint_vars = vars.clone();
+            let search = match (extra, binding) {
+                (Some(terms), _) => hints::Search::Required {
+                    predicate: &predicate,
+                    terms,
+                },
+                (None, Some(identity)) => hints::Search::Named {
+                    text: query,
+                    identity,
+                    literal,
+                },
+                (None, None) => hints::Search::Topic(query),
+            };
+            if let Some(statement) = hints::statement(&mut hint_vars, search, eligible) {
+                let rows = self.db.query_rows(&statement, Some(hint_vars)).await?;
+                return candidates(&rows, 0);
+            }
+            // With insufficient independent clues or an explicit exclusion
+            // require all terms, including any separately supplied constraint.
+            if let Some(terms) = extra {
+                predicate.push_str(" AND ");
+                predicate.push_str(&query::strict_hints(&mut vars, terms));
+            }
+        }
         let mut from = eligible(&predicate);
         if focused {
             from = query::focused_candidates(&from);
@@ -501,13 +520,15 @@ impl EpisodeStoreClient {
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
         let invalid_rows = || MemoryError::Storage("source search returned invalid rows".into());
         let rows = rows.as_array_mut().ok_or_else(invalid_rows)?;
+        if matches!(policy, ObservationMatch::Hints(_)) {
+            return candidates(rows, 0);
+        }
         let strict_count = rows.len();
         // A nonempty strict selection always owns the first positions. Only
         // inspect visible matches when deciding whether to supplement it.
-        let policy = snapshot.map_or(PartialMatches::OnMiss, |view| view.partial_matches);
-        let supplement = !rows.is_empty() && policy == PartialMatches::Automatic;
+        let supplement = !rows.is_empty() && *policy == ObservationMatch::Automatic;
         if rows.len() < limit
-            && (rows.is_empty() || policy != PartialMatches::OnMiss)
+            && (rows.is_empty() || *policy != ObservationMatch::OnMiss)
             && let Some(description) = query::descriptive_query(query, binding, literal)
             && (!supplement || query::scattered(rows, query, alternate))
         {
@@ -548,24 +569,50 @@ impl EpisodeStoreClient {
             }
             rows.append(more);
         }
-        let mut results = Vec::with_capacity(rows.len());
-        for row in rows {
-            let key = row["record_key"]
-                .as_str()
-                .ok_or_else(|| MemoryError::Storage("unsupported episode key".into()))?;
-            if row["episode_id"] != format!("episode:{key}") {
-                return Err(MemoryError::Storage("episode identity mismatch".into()));
-            }
-            let public_id = row["source_info"]["public_id"]
-                .as_str()
-                .filter(|id| valid_source_id(id))
-                .ok_or_else(|| {
-                    MemoryError::Storage("source episode has no identity mapping".into())
-                })?;
-            let mut candidate = observation_candidate(row, public_id)?;
-            candidate.partial_match = results.len() >= strict_count;
-            results.push(candidate);
-        }
-        Ok(results)
+        candidates(rows, strict_count)
     }
+}
+
+fn authorized(fields: &str, from: &str) -> String {
+    let basis = BASIS_VISIBLE.as_str();
+    format!(
+        "SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
+            SELECT {fields},
+                (SELECT public_id, {SOURCE_LINKS} AS based_on FROM agent_source_identity
+                    WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)[0] AS source_info
+            FROM {from}
+        ) WHERE source_info IS NOT NONE"
+    )
+}
+
+fn hydrate(ranked: &str) -> String {
+    format!(
+        "SELECT VALUE (SELECT *, $parent.source_info AS source_info, $parent.score AS match_score,
+            $parent.lead_only AS lead_only,
+            record::id(id) AS record_key, ({CREATION} LIMIT 1)[0] AS recorded_at FROM ONLY $parent.id)
+         FROM ({ranked})"
+    )
+}
+
+fn candidates(
+    rows: &[Value],
+    strict_count: usize,
+) -> Result<Vec<ObservationCandidate>, MemoryError> {
+    let mut results = Vec::with_capacity(rows.len());
+    for row in rows {
+        let key = row["record_key"]
+            .as_str()
+            .ok_or_else(|| MemoryError::Storage("unsupported episode key".into()))?;
+        if row["episode_id"] != format!("episode:{key}") {
+            return Err(MemoryError::Storage("episode identity mismatch".into()));
+        }
+        let public_id = row["source_info"]["public_id"]
+            .as_str()
+            .filter(|id| valid_source_id(id))
+            .ok_or_else(|| MemoryError::Storage("source episode has no identity mapping".into()))?;
+        let mut candidate = observation_candidate(row, public_id)?;
+        candidate.partial_match = results.len() >= strict_count;
+        results.push(candidate);
+    }
+    Ok(results)
 }

@@ -87,6 +87,27 @@ pub(super) struct CalendarPeriod {
     end_exclusive: chrono::NaiveDate,
 }
 
+/// An explicit period can help rank nearby observations. A bare year may
+/// be a value or identifier. Avoid picking one year out of a comparison.
+pub(in crate::memory) fn observation_period_hint(
+    text: &str,
+) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
+    let period = parse_calendar_period(text)?;
+    if (period.end_exclusive - period.start).num_days() >= 365
+        || text
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|t| crate::shared::search_lexical::is_four_digit_year(t))
+            .nth(1)
+            .is_some()
+    {
+        return None;
+    }
+    Some((
+        period.start.and_hms_opt(0, 0, 0)?.and_utc(),
+        period.end_exclusive.and_hms_opt(0, 0, 0)?.and_utc(),
+    ))
+}
+
 impl CalendarPeriod {
     fn contains(self, date: chrono::NaiveDate) -> bool {
         self.start <= date && date < self.end_exclusive

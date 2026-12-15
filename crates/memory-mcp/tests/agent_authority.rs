@@ -437,6 +437,39 @@ async fn candidate_namespace_collision_survives_eviction() {
 }
 
 #[tokio::test]
+async fn recall_hints_only_rank_the_authenticated_tenants_sources() {
+    use serde_json::json;
+    let (_state, router) = tenants().await;
+    let own = "Birch workshop materials list.";
+    invoke(
+        &router,
+        ALPHA,
+        "remember",
+        json!({"items":[{"content":own}]}),
+    )
+    .await;
+    invoke(
+        &router,
+        BETA,
+        "remember",
+        json!({"items":[{"content":"Birch workshop materials invoice."}]}),
+    )
+    .await;
+
+    let page = invoke(
+        &router,
+        ALPHA,
+        "recall",
+        json!({"hints":"birch workshop materials invoice"}),
+    )
+    .await;
+
+    assert_eq!(page["items"].as_array().expect("leads").len(), 1, "{page}");
+    assert_eq!(page["items"][0]["content"], own);
+    assert_eq!(page["items"][0]["partial_match"], true);
+}
+
+#[tokio::test]
 async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
     use serde_json::json;
     let (_state, router) = tenants().await;

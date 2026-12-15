@@ -21,6 +21,8 @@ type Addressed = SourceRead<Vec<Option<RecalledObservation>>>;
 struct Cursor {
     window: Option<EvidenceWindow>,
     query: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hints: Option<String>,
     selection_truncated: bool,
     // Older handles recorded truncation without knowing its cause.
     #[serde(default)]
@@ -64,6 +66,17 @@ fn invalid_snapshot() -> MemoryError {
 fn validate_selection(owner: &str, ids: &[String]) -> Result<(), MemoryError> {
     if owner.trim().is_empty() || owner.len() > 512 || !super::api::bounded_ids(ids) {
         return Err(MemoryError::Validation("invalid recall selection".into()));
+    }
+    Ok(())
+}
+
+fn validate_search(owner: &str, text: &str, required: Option<&str>) -> Result<(), MemoryError> {
+    validate_selection(owner, &[])?;
+    if text.trim().is_empty()
+        || required.is_some_and(|q| q.trim().is_empty())
+        || text.len().saturating_add(required.map_or(0, str::len)) > 4096
+    {
+        return Err(MemoryError::Validation("invalid recall query".into()));
     }
     Ok(())
 }
@@ -128,14 +141,12 @@ impl RecallPages {
         };
         match &selector {
             RecallSelector::Ids(ids) => validate_selection(owner, ids)?,
-            RecallSelector::Query(query)
-            | RecallSelector::AutomaticQuery(query)
-            | RecallSelector::ExpandedQuery(query) => {
-                validate_selection(owner, &[])?;
-                if query.trim().is_empty() || query.len() > 4096 {
-                    return Err(MemoryError::Validation("invalid recall query".into()));
-                }
+            RecallSelector::Hints { query, hints } => {
+                validate_search(owner, hints, query.as_deref())?
             }
+            RecallSelector::Query(q)
+            | RecallSelector::AutomaticQuery(q)
+            | RecallSelector::ExpandedQuery(q) => validate_search(owner, q, None)?,
         }
         // Only current reads admit pre-ledger sources. A continuation inherits
         // this selection rule but never takes another sample of mutable jobs.
@@ -162,9 +173,14 @@ impl RecallPages {
         };
         let view = view
             .using_window(window)
-            .with_partial_matches(selector.partial_matches());
-        let selection::Selection { read, ids, search } =
-            selection::select(&view, access, selector).await?;
+            .with_observation_match(selector.observation_match());
+        let selection::Selection {
+            read,
+            ids,
+            query,
+            hints,
+            subject,
+        } = selection::select(&view, access, selector).await?;
         let snapshot = match key {
             Some(key) => key,
             None => {
@@ -179,9 +195,9 @@ impl RecallPages {
                     .await?
             }
         };
-        let (query, subject) = search.unzip();
         let cursor = Cursor {
             query,
+            hints,
             window,
             partial_from: read
                 .selection
@@ -274,7 +290,7 @@ impl RecallPages {
             .using_window(cursor.window);
         // Rehydrate the pinned order by reference, never by a changing search score.
         let mut read = view.read_sources(access, &cursor.ids).await?;
-        let subject = if let Some(query) = cursor.query.as_deref() {
+        let subject = if let Some(query) = cursor.query.as_deref().or(cursor.hints.as_deref()) {
             if let Some(first) = cursor.partial_from {
                 for source in read.selection.iter_mut().skip(first).flatten() {
                     source.partial_match = true;

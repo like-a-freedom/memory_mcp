@@ -58,6 +58,8 @@ pub enum SourceLimitation {
     SourcePreview,
     /// The entire pinned selection consists of descriptive leads.
     PartialMatchesOnly,
+    /// Discovery uses approximate clues, never proof that every term matched.
+    SearchHints,
     /// Additional eligible sources did not fit the pinned selection.
     SelectionLimit,
 }
@@ -106,29 +108,40 @@ pub enum RecallSelector {
     /// Supplement only if no strict hit brings the terms together.
     AutomaticQuery(String),
     ExpandedQuery(String),
+    /// Optional strict terms restrict discovery to the indicated subject.
+    Hints {
+        query: Option<String>,
+        hints: String,
+    },
     Ids(Vec<String>),
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(in crate::memory) enum PartialMatches {
+#[derive(PartialEq, Eq)]
+pub(in crate::memory) enum ObservationMatch {
     OnMiss,
     Automatic,
     Include,
+    /// With no constraint the search text itself supplies the clues.
+    Hints(Option<String>),
 }
 
 impl RecallSelector {
     pub(crate) fn query_text(&self) -> Option<&str> {
         match self {
             Self::Query(q) | Self::AutomaticQuery(q) | Self::ExpandedQuery(q) => Some(q),
+            Self::Hints { query, hints } => Some(query.as_deref().unwrap_or(hints)),
             Self::Ids(_) => None,
         }
     }
 
-    pub(in crate::memory) fn partial_matches(&self) -> PartialMatches {
+    pub(in crate::memory) fn observation_match(&self) -> ObservationMatch {
         match self {
-            Self::Query(_) | Self::Ids(_) => PartialMatches::OnMiss,
-            Self::AutomaticQuery(_) => PartialMatches::Automatic,
-            Self::ExpandedQuery(_) => PartialMatches::Include,
+            Self::Query(_) | Self::Ids(_) => ObservationMatch::OnMiss,
+            Self::AutomaticQuery(_) => ObservationMatch::Automatic,
+            Self::ExpandedQuery(_) => ObservationMatch::Include,
+            Self::Hints { query, hints } => {
+                ObservationMatch::Hints(query.as_ref().map(|_| hints.clone()))
+            }
         }
     }
 }

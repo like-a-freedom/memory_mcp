@@ -7,6 +7,53 @@ use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, RecallPages};
 use memory_mcp::storage::{DbClient, EpisodeStoreClient};
 
 #[tokio::test]
+async fn discovery_continuation_keeps_the_original_lead_and_its_limitations() {
+    use memory_mcp::memory::api::{RecallRequest, RecallSelector, SourceLimitation};
+    let memory = common::TestMemory::new(false).await;
+    let text = format!("Cobalt diary. {}", "A lengthy entry. ".repeat(24));
+    let source = store_observation(&memory.service, &text)
+        .await
+        .expect("store");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .recall(
+            "local",
+            &tags,
+            RecallRequest::Select {
+                selector: RecallSelector::Hints {
+                    query: None,
+                    hints: "Cobalt diary archive".into(),
+                },
+                detail: RecallDetail::Brief,
+                boundary: None.into(),
+                window: None,
+            },
+        )
+        .await
+        .expect("first page");
+    store_observation(&memory.service, "Cobalt diary archive")
+        .await
+        .expect("later entry");
+
+    let end = pages
+        .resume("local", &tags, &first.cursor.expect("continuation"))
+        .await
+        .expect("resume");
+
+    let item = end.read.selection[0].as_ref().expect("continued lead");
+    assert_eq!(item.source_id, source.source_id);
+    assert_eq!(item.content, text.chars().skip(300).collect::<String>());
+    assert!(item.partial_match);
+    assert!(
+        end.read
+            .limitations
+            .contains(&SourceLimitation::SearchHints)
+    );
+    assert_eq!(end.cursor, None);
+}
+
+#[tokio::test]
 async fn migrated_source_resumes_without_a_fabricated_recording_time() {
     let memory = common::TestMemory::new(false).await;
     let content = "Zephyr legacy ".repeat(24);
@@ -149,6 +196,53 @@ async fn addressed_page_rejects_an_unbounded_reference_list_before_lookup() {
         result,
         Err(memory_mcp::MemoryError::Validation(_))
     ));
+}
+
+#[tokio::test]
+async fn discovery_ranking_ignores_the_vocabulary_of_inaccessible_sources() {
+    use memory_mcp::memory::api::{RecallRequest, RecallSelector};
+    let memory = common::TestMemory::new(false).await;
+    let linen = store_observation(&memory.service, "Gallery linen exhibit.")
+        .await
+        .expect("linen");
+    let silk = store_observation(&memory.service, "Gallery silk exhibit.")
+        .await
+        .expect("silk");
+    store_observation(&memory.service, "Private gallery silk exhibit.")
+        .await
+        .expect("restricted");
+    memory.db_client.query(
+        "UPDATE episode SET policy_tags=['private'] WHERE content='Private gallery silk exhibit.'",
+        None,"org").await.expect("restrict");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+
+    let page = pages
+        .recall(
+            "local",
+            &PolicyTagVisibility::new(vec![]),
+            RecallRequest::Select {
+                selector: RecallSelector::Hints {
+                    query: None,
+                    hints: "silk linen gallery exhibit".into(),
+                },
+                detail: RecallDetail::Overview,
+                boundary: None.into(),
+                window: None,
+            },
+        )
+        .await
+        .expect("discovery");
+
+    let ids = page
+        .read
+        .selection
+        .iter()
+        .flatten()
+        .map(|s| s.source_id.as_str())
+        .collect::<Vec<_>>();
+    // Both visible mentions carry equal weight. Counting the restricted
+    // one would make the older fabric look rarer and reverse their order.
+    assert_eq!(ids, [silk.source_id, linen.source_id]);
 }
 
 #[tokio::test]

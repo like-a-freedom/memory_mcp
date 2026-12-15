@@ -31,6 +31,7 @@ use crate::platform::log_event::log_event;
 use crate::shared::temporal::normalize_dt;
 
 mod admission;
+pub(super) use admission::observation_period_hint;
 mod alias_expansion;
 pub(super) use alias_expansion::observation_subject;
 mod budget;

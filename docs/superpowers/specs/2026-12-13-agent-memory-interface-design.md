@@ -73,7 +73,8 @@ source. Reject request-wide failures before accepting any item.
 
 | Input | Meaning |
 |---|---|
-| `query` | Search text. Lead with the subject and distinctive terms. |
+| `query` | Search text. With `hints`, require the ordinary full match of these terms. |
+| `hints` | Topic discovery with optional `query` constraints. Treat every result as a lead. |
 | `include_partial` | Optional boolean with `query` only. Request or suppress additions to a nonempty strict selection. Omit for automatic selection. |
 | `ids` | Addressed array of source or claim IDs |
 | `cursor` | Opaque continuation used alone |
@@ -83,8 +84,10 @@ source. Reject request-wide failures before accepting any item.
 | `snapshot` | Optional opaque handle for reusing temporal boundaries across reads |
 | `window` | Optional range with at least one of `from`, `before` and an optional `axis` of `event`, `observation` or `recording` |
 
-Require exactly one of `query`, `ids` and `cursor`. Require nonblank search
-text or a nonempty ID list. For addressed reads report unavailable positions
+Require exactly one of search, `ids` and `cursor`. Search takes `query`,
+`hints` or both. Require nonblank supplied strings totaling at most 4096
+UTF-8 bytes. Reject `include_partial` with `hints`. Require a nonempty ID
+list for addressed reads. Report unavailable positions
 uniformly whether absent or restricted. Apply the same visibility policy to
 evidence links, quotes and summaries. A read grant alone permits no change
 to domain knowledge.
@@ -143,7 +146,8 @@ focus tier, then stable source order. A single keyword keeps revision order.
 The order expresses search relevance. Verify observation and recording times
 before drawing conclusions about changes.
 
-An empty strict selection allows descriptive fallback with any setting.
+For `query` alone an empty strict selection allows descriptive fallback
+with any setting of `include_partial`.
 When strict matches exist, preserve their order and exclude their IDs from
 additions. With `include_partial: false`, keep only the strict selection.
 With `true`, fill remaining selection capacity with eligible related sources.
@@ -191,6 +195,31 @@ off addressed reads and identity disambiguation responses.
 This retrieval policy is independent of evaluation. Pin the binary digest
 when comparing results across versions.
 
+With `hints`, discover a related topic even when a new value or detail
+was absent from the source. Keep a separate `query` binding, including
+literal checks and declared aliases. Without `query`, resolve the leading
+subject in `hints` and preserve ambiguity. Require two distinct analyzed
+words, or one independent word in addition to the binding. Exclude both
+spellings of the required subject from that count. For insufficient clues,
+recognized negations or double quotes use ordinary all-term matching.
+Word matching alone cannot establish the scope of a negation.
+
+Restrict sources by the same temporal boundaries, grants, current
+withdrawals and dependency rules before computing ranking statistics.
+Take up to 512 candidates ordered by direct evidence first, then support,
+revision and stable source order. Rank within each evidence tier by BM25
+using only that visible pool. Give an adjacent pair of search terms extra
+weight once per source. A single explicit sub-year period can favor
+observations from that period. Otherwise an exact set of numeric spellings
+can contribute additional weight. Neither can admit an observation by
+itself. An observation date does not establish an event date. Use `window`
+for a hard time restriction.
+
+Keep the ordinary pinned selection and cap discovery pages at eight
+positions. Return partial coverage and `search_hints` on every page, even
+on a miss. Mark every selected item `partial_match`. Use the same
+continuation and addressed verification rules as other searches.
+
 The server issues any snapshot and continuation handles. A refined query
 can reuse the snapshot. A cursor resumes the same selection and parameters.
 Neither conveys authority. Recheck access and enforce applicable withdrawal
@@ -210,7 +239,8 @@ Return `next_source_offset` only alongside a cursor. A positive offset
 continues the current source, and zero starts the next selection position.
 This is a hint, never a request parameter. A cursor can still be invalidated.
 For queries and IDs, `overview` preserves selection order and returns up to
-300 Unicode scalars per source. IDs return prefixes. Queries prefer a contiguous
+300 Unicode scalars per source. IDs return prefixes. Combined searches
+prioritize matching required terms. Search previews favor a contiguous
 passage containing distinct numeric tokens and then distinct words near each
 other. Fall back to the prefix when no surface term matches. A nonzero
 `items[].preview_offset` locates that excerpt in Unicode scalars from the

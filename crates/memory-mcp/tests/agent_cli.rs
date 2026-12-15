@@ -95,6 +95,33 @@ fn remember_stdin_reports_partial_failure_and_preserves_receipt() {
 }
 
 #[test]
+fn recall_hints_find_an_earlier_value_across_processes() {
+    let store = tempfile::tempdir().unwrap();
+    let saved = invoke(
+        &store,
+        "remember",
+        json!({"items":[
+            {"content":"Mixer speed limit 65rpm."},
+            {"content":"Sander speed limit 90rpm."}
+        ]}),
+        false,
+        true,
+    );
+
+    let page = invoke(
+        &store,
+        "recall",
+        json!({"query":"mixer","hints":"speed limit 90rpm"}),
+        true,
+        true,
+    );
+
+    assert_eq!(page["items"].as_array().expect("leads").len(), 1);
+    assert_eq!(page["items"][0]["id"], saved["results"][0]["id"]);
+    assert_eq!(page["items"][0]["partial_match"], true);
+}
+
+#[test]
 fn recall_continues_across_processes_only_in_the_original_store() {
     let store = tempfile::tempdir().unwrap();
     let content = "private-marker Atlas production database ".repeat(120);

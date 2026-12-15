@@ -8,12 +8,15 @@ Send one JSON envelope on stdin or via `--file PATH` (maximum 8 MiB). Use the co
 ```sh
 memory_mcp remember --file observations.json
 printf '%s\n' '{"query":"Atlas production database"}' | memory_mcp recall
+printf '%s\n' '{"query":"Hoist L-4","hints":"maximum load inspection"}' | memory_mcp recall
 memory_mcp retract --file authorized-withdrawal.json
 ```
 
 Check stdout and exit status together. A failed batch may have stored some items. Preserve receipts before retrying. These commands do not start model workers.
 
-Use a subject and distinctive words for `recall`. Short English or Russian questions ending in `?` can match answers without the opening words, including `how many`, `кому` and `в каком`. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
+Use `hints` for a topic and `query` for a specific lookup. Combine them to restrict topic discovery to required terms or codes. Put any mandatory number in `query`. Omit `include_partial` with `hints`. Every `search_hints` result is a lead. Check subject, values and dates in the source. A date in `hints` may favor observations from that period. Use `window` to restrict dates. Discovery returns up to eight sources per page.
+
+Short English or Russian questions ending in `?` can match answers without the opening words, including `how many`, `кому` and `в каком`. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
 
 For prior rules, keep the subject and stable identifiers. Check a proposed change separately. Preserve exact values when they are required evidence. The index matches common English and Russian inflections. Keep the original spelling, including Cyrillic, and verify names in the returned text.
 

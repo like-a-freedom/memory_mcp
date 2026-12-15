@@ -21,16 +21,18 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(extend(
-    "oneOf"=[{"required":["query"]},{"required":["ids"]},{"required":["cursor"]}],
-    "dependentSchemas"={"cursor":{"maxProperties":1},"include_partial":{"required":["query"]}},
+    "oneOf"=[{"anyOf":[{"required":["query"]},{"required":["hints"]}]},{"required":["ids"]},{"required":["cursor"]}],
+    "dependentSchemas"={"cursor":{"maxProperties":1},"include_partial":{"required":["query"],"not":{"required":["hints"]}}},
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
-    /// Lead with the subject and a few words likely to occur together. Short questions ending in ? can also match answers without the question opener.
-    /// To find a prior rule, use its subject and stable identifiers. Check newly proposed values separately on the same snapshot and window.
-    /// Keep required numbers, signs, units and codes as written. A standalone 7 excludes A7, -7 and 7%. Dates are literal. Use window for time filters.
+    /// Find a specific source by subject and distinctive words. Short questions ending in ? can match answers without the opener.
+    /// With hints, all query terms constrain the search. Keep required numbers, signs, units and codes as written. A standalone 7 excludes A7, -7 and 7%. Dates are literal. Use window for time filters.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
+    /// Discover earlier rules or related sources using a few distinctive words likely to occur together. Previous records may omit newly proposed values. Hints can match only in part, including names, numbers and dates. Put mandatory terms in query alongside hints. Omit include_partial.
+    #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
+    hints: Option<String>,
     /// With query only. True adds related sources after strict matches. False skips additions. Omit for a few additions when terms are scattered. All settings allow fallback on a miss. Treat partial_matches_only as leads and verify missing details.
     #[schemars(default, with = "bool", skip_serializing_if = "Option::is_none")]
     include_partial: Option<bool>,
@@ -94,7 +96,7 @@ impl RecallParams {
         let invalid = || {
             (
                 "input",
-                "Use query or ids with optional filters, or cursor alone. Omit unused fields.",
+                "Use query, hints or ids with optional filters, or cursor alone. Omit unused fields.",
             )
         };
         let fields = value.as_object().ok_or_else(invalid)?;
@@ -104,8 +106,13 @@ impl RecallParams {
                 "Send the cursor alone. It carries the detail level and filters. With selection_limit, narrow the query or window on the same snapshot for matches outside this selection.",
             ));
         }
-        if fields.contains_key("include_partial") && !fields.contains_key("query") {
-            return Err(("include_partial", "Use include_partial only with query."));
+        if fields.contains_key("include_partial")
+            && (!fields.contains_key("query") || fields.contains_key("hints"))
+        {
+            return Err((
+                "include_partial",
+                "Use include_partial only with query and without hints.",
+            ));
         }
         if fields
             .get("window")
@@ -126,14 +133,20 @@ impl RecallParams {
             return Err(invalid());
         }
         let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
-        let selector = match (p.query, p.ids, p.cursor) {
-            (None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
-            (Some(q), None, None) if !q.trim().is_empty() => match p.include_partial {
+        let selector = match (p.query, p.hints, p.ids, p.cursor) {
+            (None, None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
+            (query, Some(hints), None, None)
+                if !hints.trim().is_empty()
+                    && query.as_ref().is_none_or(|q| !q.trim().is_empty()) =>
+            {
+                RecallSelector::Hints { query, hints }
+            }
+            (Some(q), None, None, None) if !q.trim().is_empty() => match p.include_partial {
                 Some(true) => RecallSelector::ExpandedQuery(q),
                 Some(false) => RecallSelector::Query(q),
                 None => RecallSelector::AutomaticQuery(q),
             },
-            (None, Some(ids), None) if !ids.is_empty() => RecallSelector::Ids(ids),
+            (None, None, Some(ids), None) if !ids.is_empty() => RecallSelector::Ids(ids),
             _ => return Err(invalid()),
         };
         let boundary = match p.snapshot {
