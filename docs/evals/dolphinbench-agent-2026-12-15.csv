@@ -1,0 +1,10 @@
+task,condition,status,passed,checks_passed,checks,turns,tools,errors,recalls,partial,pages,offset_hints,unique_ids,input_tokens,cached_input_tokens,output_tokens,reasoning_output_tokens
+morgan-083,control,recovered,False,0,3,2,send_email,0,0,0,0,0,0,57690,33108,371,99
+morgan-083,server,complete,False,0,3,5,recall recall recall send_email,0,3,2,0,2,3,153914,89891,1064,422
+morgan-083,budget,complete,False,0,3,2,send_email,0,0,0,0,0,0,71000,53577,277,0
+morgan-038,server,complete,False,0,6,1,,0,0,0,0,0,0,50311,36554,141,0
+morgan-038,budget,recovered,False,0,6,5,recall recall recall list_calendar_events,0,3,2,0,0,1,118892,59242,539,115
+morgan-038,control,incomplete,,,,3,recall recall,0,2,1,0,0,0,46097,18789,285,26
+alex-200,budget,incomplete,,,,1,,0,0,0,0,0,0,46285,34525,365,176
+alex-200,control,complete,False,0,6,3,recall recall,0,2,1,0,0,0,69846,34755,419,168
+alex-200,server,complete,False,2,6,5,recall list_oncall_schedule recall list_calendar_events,0,2,1,0,0,0,129479,69933,842,381

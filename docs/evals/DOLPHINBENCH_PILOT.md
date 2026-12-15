@@ -115,3 +115,23 @@ The first control stopped at reconciliation after a completed conversation. The 
 Grade the server log with the pinned mechanical grader under an empty offline judge replay guard. Keep the official import and submission checks unchanged. Retain the interrupted first cell in its original directory, report its independently verified offline verdict separately, and show the matched analysis excluding its task. Run only the untouched cells in the original order. No outcome-based exclusions or repeat calls.
 
 A second completed interaction stopped on a calendar lookup. The server returned a JSON list exactly matching its log. List responses, including an empty list, are valid for upstream reads. Preserve them unchanged and compare order and contents before grading. Recover the recorded interaction without another call and additionally report the subset excluding both affected tasks.
+
+### Matched results, 2026-12-15
+
+[Per-cell checks, actions and usage](dolphinbench-agent-2026-12-15.csv). The protocol was committed at `298aa66f`. The two reconciliation amendments are `e45a493b` and `77dc7854`. No MCP code changed during this comparison. All nine cells were attempted once, in scheduled order. Seven received upstream mechanical verdicts and all seven failed. Two conflicting CLI previews stopped their respective cells before the disputed action. Those cells have no verdict.
+
+| Task | Control | Updated server | Visible budget |
+| --- | --- | --- | --- |
+| Morgan 083 | 0/3 recovered | 0/3 | 0/3 |
+| Morgan 038 | Incomplete | 0/6 | 0/6 recovered |
+| Alex 200 | 0/6 | 2/6 | Incomplete |
+
+Fractions are assertion counts within each task. No partial task credit. The two positive checks on Alex 200 were the schedule and calendar lookups. Neither created an event. Both control and updated server returned zero items on both of their memory queries. Excluding the first recovered task leaves no complete control versus budget pair. Excluding both recovered tasks leaves only Alex 200 with a graded control versus server pair. Neither passed. No effect size or causal improvement can be inferred.
+
+The updated server exposed two continuation hints on Morgan 083. No executed call in any cell followed a cursor. These observations cannot establish whether the new offset helps pagination. In a separate offline clock check, replaying all 12 observed recall requests on frozen copies at their original valid times reproduced the first-page IDs. Substituting each persona's narrative anchor left all 12 ordered ID lists unchanged, including eight empty lists. This check did not change agent inputs or grades.
+
+The Morgan store contained 3,399 accepted sessions and Alex contained 5,010. For Alex, the session list was regenerated from the pinned release and the original 157 batch receipts were copied with JSON filename extensions. Receipt offsets, mapping and the frozen database inventory were checked before use. The task histories were previously used for retrieval diagnostics.
+
+Cell evidence spans three private directories because the two reconciliation failures stopped execution. Only untouched cells continued. Both recovered cells were checked against their original CLI events, prompt and response hashes and two copies of the app log. All graded verdicts were replayed with the pinned mechanical grader. Initial requests matched within each task except for the budget disclosure or the recall input and output schemas. The updated server exposed the current recall skill via MCP resources. The agent received no injected skill text.
+
+CLI totals across all scheduled cells, including rejected decisions, were 27 launches, 743,514 input tokens (430,374 cached) and 4,303 output tokens (1,387 reasoning). No live judge. Dollar cost unknown. In the CSV, tools are dispatched actions, pages counts cursor requests, offset_hints counts responses carrying next_source_offset, and unique_ids counts distinct visible memory IDs. Empty grade fields mean incomplete. For future independent panels pass this comparison's cumulative schedule as prior exposure.
