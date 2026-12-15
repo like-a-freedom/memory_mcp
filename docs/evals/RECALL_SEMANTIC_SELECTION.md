@@ -130,6 +130,75 @@ of response bytes. Overview made sense for comparing leads. Fetching
 every incomplete source after that cost more than using full from the
 start. The optimum depends on how many sources the agent actually needs.
 
+### What does one extra read buy?
+
+In a second replay, limit the caller to one additional page per task
+for the main comparison. Start with the same 28 paired assignments,
+94 text searches, 63 facts per arm and original responses before the
+first checked action. The one-page options use `hints` and standard
+detail. The full-request condition uses the original user text,
+including action instructions, without any harness prefix.
+
+An eligible search is an ordinary unbound opening on which the server
+suggested trying optional clues. As above, follow that suggestion only
+under the assumption that **all terms may be optional**. Reopen with
+the recorded cutoffs and apply each follow-up to that snapshot and
+window. Preserve earlier evidence even if it is absent from the reply.
+No future action or fact label chooses a request. First freeze the
+responses, then join the source links. Leave assignments without a
+qualifying read in the denominator.
+
+* **A** uses the agent's words at the first eligible search.
+* **B** uses the full user request at that same opportunity.
+* **C** uses the full request at the first successful text search,
+  even if that search already used hints or found a strict match.
+* **D** uses the agent's words at every eligible search.
+* **E** takes both A and C, at most two additional reads per task.
+
+| Arm and option | Reads | Extra bytes | New IDs | Listed / 63 | Full / 63 | All full / 28 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Reference, original | 0 | 0 | 0 | 20 | 20 | 7 |
+| Reference, A | 18 | 99,025 | 75 | 29 | 28 | 10 |
+| Reference, B | 18 | 60,973 | 45 | 27 | 25 | 8 |
+| Reference, C | 22 | 77,325 | 61 | 27 | 25 | 8 |
+| Reference, D | 34 | 180,432 | 125 | 32 | 31 | 11 |
+| Reference, E | 40 | 176,350 | 118 | 30 | 28 | 10 |
+| Discovery, original | 0 | 0 | 0 | 30 | 30 | 12 |
+| Discovery, A | 21 | 110,268 | 78 | 38 | 37 | 15 |
+| Discovery, B | 21 | 85,110 | 77 | 36 | 34 | 13 |
+| Discovery, C | 26 | 101,935 | 89 | 36 | 34 | 13 |
+| Discovery, D | 27 | 147,617 | 90 | 38 | 37 | 15 |
+| Discovery, E | 47 | 212,203 | 129 | 38 | 37 | 15 |
+
+The main comparison is A to B in the discovery arm. The full request
+lost three facts across three tasks and gained none. In the 12 failed
+tasks, complete sources would go from 5 of 19 to 10 with A or 8 with
+B. All required sources would be complete on five or three tasks,
+respectively. Repeating the follow-up at every eligible search helped
+on reference searches. It added no complete facts over A on discovery
+searches. This gives no reason to cap all real tasks at one extra read.
+
+In a post hoc budget check, charge one additional actor response per
+extra read, with all original responses retained. A would fit within
+the eight-response limit in every discovery attempt in the subset.
+D would exceed that limit in two attempts. In the reference arm A
+would exceed it once, D three times. This checks only available space.
+A real extra round might change later calls, costs and decisions.
+No agent used these extra responses in the closed trial.
+
+The [per-task rows](recall-followup-budget-2026-12-15.csv) count new IDs
+once per task. `gain` and `loss` compare complete facts with A.
+`first` gives the earliest position of any linked ID on each additional
+page, separated by `|`. Zero indicates no linked ID, or no read when
+`calls` is zero. No request exceeded the input budget. The replay checked
+both clocks, the snapshot and the applied window through the public
+interface. It also checked source IDs and offsets against the frozen
+mappings. Option D reproduced every earlier standard row for size,
+positions and coverage. This check uses the code at
+`5ac81622` and the same three previously inspected histories. The
+private response projection has SHA-256
+`8e96b99685ea26673262d658f994d422e625fbb601d05a4baf55da58b0f58fa8`.
+
 ## Can two local models put better sources first?
 
 Freeze the comparisons before scoring. Reuse the

@@ -132,6 +132,27 @@ ordered IDs. The paired Android trace has SHA-256
 The [separate guidance change](RECALL_SEMANTIC_SELECTION.md#what-the-agent-can-do-next)
 was applied after these comparisons.
 
+### Required and resolved subjects
+
+The first overlap check covered topics without a binding. When the
+caller required a subject or supplied a declared alias, the search
+still counted words inside an optional code. A marina record with
+only `EAST-BAY-17` could qualify for `query: "marina"` and
+`hints: "east EAST-BAY-17 invoice"`. Neither “east” nor “invoice”
+occurred independently. [The same check](../../crates/memory-mcp/src/memory/episode_store/observations/hints.rs)
+now applies to all three paths before ranking.
+
+Compared `c6fcffc7` with `5ac81622` on four synthetic searches over
+18 notes plus an alias declaration. The cases covered two languages,
+repeated codes, attached fields and independent inflections. In each
+of full and overview detail, the earlier build admitted nine unwanted
+matches. The fix removed all nine while retaining the eight expected
+matches. The two forms repeat the same cases. A separate SurrealDB
+4.0.1 run passed the twelve prior controls and all four additional
+ones. All 234 recorded opening responses matched after normalizing
+opaque handles, as did the 120 lists through the last page. The change
+addresses a correctness issue outside those searches.
+
 ## Reproduction pins
 
 The `all` series compares the v3.2.0 search with the behavior
