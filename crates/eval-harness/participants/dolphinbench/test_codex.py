@@ -3,9 +3,8 @@
 import json
 import unittest
 
-from harness.submission import token_counts
-
 from codex_backend import MODEL, decode
+from harness.submission import token_counts
 
 
 def events(**usage):
@@ -205,9 +204,8 @@ class InterruptedTurn(unittest.TestCase):
         from tempfile import TemporaryDirectory
         from unittest.mock import patch
 
-        from harness.runner import digest
-
         from agent_panel import PanelCodex
+        from harness.runner import digest
 
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
