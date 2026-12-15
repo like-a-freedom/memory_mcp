@@ -122,3 +122,12 @@ tree is unchanged since `d00466c5`. Verify executable hashes, the previous
 schedule, store inventories and disjoint task sets before joining outcomes.
 Use new private directories for this study. Keep the archived binaries
 and traces unchanged.
+
+The private, numbered prompt list (only the initial requests, interleaved by
+history in ascending key order within the last 20) has SHA-256
+`8b878967247110a0ca020719111863e5b673b0f665eaa38cefdeb23395ee56bb`.
+The 60 manually written search strings in the same order, UTF-8 with one
+LF per line, have SHA-256
+`604aac4ab6ce7d6b5da7674d4a12a891538e737a20691f10f629ce566750f94c`.
+Both were locked before running either search on those requests. All
+90 assignments are distinct and excluded from subsequent fresh sets.
