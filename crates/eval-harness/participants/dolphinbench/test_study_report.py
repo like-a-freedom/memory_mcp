@@ -27,6 +27,14 @@ class Exposure(unittest.TestCase):
             "2027-01-01",
         )
 
+    def test_each_preview_has_its_own_scalar_offset(self):
+        call = read(("X", "βγ"), ("Z", "ange"), query="colors", detail="overview")
+        call["result"]["items"][0]["preview_offset"] = 1
+        call["result"]["items"][1]["preview_offset"] = 2
+        result = self.measure([call])
+        self.assertEqual(result["facts_with_source"], 2)
+        self.assertEqual(result["facts_with_full_source"], 0)
+
     def test_fragment_counts_as_a_source_but_not_full_text(self):
         result = self.measure([read(("X", "βγ"), start=1, cursor="next")])
         self.assertEqual(result["facts_with_source"], 1)

@@ -44,7 +44,7 @@ def exposure(calls, mapping, texts, origins, anchor):
             if item.get("status") == "unavailable":
                 continue
             key = mapping.get(item["id"])
-            start = body["source_offset"] if pos == 0 else 0
+            start = item.get("preview_offset", body["source_offset"] if pos == 0 else 0)
             text = item["content"]
             end = start + len(text)
             if (

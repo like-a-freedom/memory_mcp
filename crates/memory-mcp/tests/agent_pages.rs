@@ -641,6 +641,7 @@ fn escaped_page(bytes: usize) -> memory_mcp::memory::api::SourcePage {
         read: SourceRead {
             conflicts: vec![],
             selection: vec![Some(RecalledObservation {
+                preview_offset: None,
                 evidence: vec![],
                 attribution: Default::default(),
                 source_id: format!("src_v1_{}", "a".repeat(32)),

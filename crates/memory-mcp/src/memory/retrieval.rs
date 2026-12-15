@@ -49,6 +49,8 @@ pub(super) use lexical::select_visible_observations;
 mod logging;
 mod params;
 mod pipeline;
+mod preview;
+pub(super) use preview::PreviewTerms;
 mod query_mode;
 mod ranking;
 mod reranking;

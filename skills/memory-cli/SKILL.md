@@ -15,7 +15,7 @@ Check stdout and exit status together. A failed batch may have stored some items
 
 In recall queries preserve numbers, signs and codes as written. A standalone `7` excludes `A7` and `-7`. Use a date window to select a period.
 
-Use `detail: "overview"` to compare long matches. Each source shows up to 300 Unicode scalars from its beginning. A cursor advances to more sources. With `source_preview`, text was omitted even if there is no cursor. A match can occur beyond the preview. Verify relevant `ids` using the returned `snapshot`, the same window and `detail: "full"`. Continue with the new cursor alone as needed.
+Use `detail: "overview"` to compare long sources. Each excerpt contains up to 300 Unicode scalars. A query favors nearby matching words and exact numeric tokens. IDs alone show the beginning. An item's `preview_offset` gives its start in Unicode scalars (default zero). A cursor advances to more sources. `source_preview` warns that text is missing even without a cursor. Verify relevant `ids` with the returned `snapshot`, the same window and `detail: "full"`. Follow the new cursor alone as needed.
 
 For another page, send `cursor` alone. It carries the detail level and filters. To refine a read at the same cutoffs, send `snapshot` with a query or IDs and omit `valid_at` and `known_at`. If a request fails with `invalid_arguments`, correct the reported field before retrying. Both work across CLI invocations against the same persistent store and namespace. Keep these tokens out of logs. Restart the read if a token expires or becomes invalid.
 

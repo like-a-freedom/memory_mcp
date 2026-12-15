@@ -413,6 +413,9 @@ pub struct RecalledObservation {
     #[serde(rename = "id")]
     pub source_id: String,
     pub content: String,
+    /// Unicode scalar start of a non-prefix overview excerpt in the original source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview_offset: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<DateTime<Utc>>,
     /// Absent when a legacy episode has no verifiable creation revision.
@@ -485,6 +488,7 @@ impl RecalledObservation {
             attribution,
             source_id,
             content: episode.content,
+            preview_offset: None,
             observed_at: episode.t_ref,
             recorded_at,
         }

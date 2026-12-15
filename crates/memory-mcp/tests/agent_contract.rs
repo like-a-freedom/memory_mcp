@@ -1021,6 +1021,67 @@ async fn expanded_recall_preserves_codes_in_quoted_and_partial_sources() {
 }
 
 #[tokio::test]
+async fn overview_finds_the_joint_match_and_preserves_its_scalar_position() {
+    let mut client = Client::new().await;
+    let text = format!(
+        "Turbine {} Do not restart the turbine after service. {}",
+        "水".repeat(900),
+        "🦀".repeat(500)
+    );
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"turbine service","detail":"overview"}),
+        )
+        .await;
+    let page = &reply["structuredContent"];
+    let item = &page["items"][0];
+    let fragment = item["content"].as_str().expect("excerpt");
+    assert!(fragment.contains("Do not restart the turbine after service."));
+    let start = item["preview_offset"].as_u64().expect("scalar offset") as usize;
+    assert_eq!(
+        fragment,
+        text.chars().skip(start).take(300).collect::<String>()
+    );
+    assert_eq!(page["source_offset"], 0);
+    assert!(page.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn overview_does_not_prefer_a_similar_code_over_the_requested_one() {
+    let mut client = Client::new().await;
+    let text = format!(
+        "Rotor inspection A17 approved. {} A7 needs manual review.",
+        "filler ".repeat(140)
+    );
+    client
+        .call("remember", json!({"items":[{"content":text}]}))
+        .await;
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":"Rotor inspection A7","detail":"overview"}),
+        )
+        .await;
+    let page = &reply["structuredContent"];
+    assert!(
+        page["items"][0]["content"]
+            .as_str()
+            .expect("excerpt")
+            .contains("A7 needs manual review.")
+    );
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("source_preview"))
+    );
+}
+
+#[tokio::test]
 async fn overview_is_discoverable_with_its_source_limitation() {
     let tool = Client::new().await.tool("recall").await;
     assert!(tool["inputSchema"].to_string().contains(r#""overview""#));

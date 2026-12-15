@@ -243,6 +243,11 @@ impl RecallPages {
         if overview {
             page.read.limitations.push(SourceLimitation::SourcePreview);
         }
+        let terms = cursor
+            .query
+            .as_deref()
+            .filter(|_| overview)
+            .map(crate::memory::retrieval::PreviewTerms::new);
         let mut previewed = false;
         let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
         if added {
@@ -253,6 +258,19 @@ impl RecallPages {
             .ok_or_else(too_large)?;
         let mut next = None;
         for (index, item) in page.read.selection.iter_mut().enumerate() {
+            if let (Some(terms), Some(source)) = (&terms, item.as_mut()) {
+                let offset = terms.offset(&source.content, cursor.detail.scalar_limit());
+                if offset > 0 {
+                    let byte = source
+                        .content
+                        .char_indices()
+                        .nth(offset)
+                        .ok_or_else(invalid_cursor)?
+                        .0;
+                    source.content.drain(..byte);
+                    source.preview_offset = Some(offset);
+                }
+            }
             let body = item
                 .as_mut()
                 .map(|source| std::mem::take(&mut source.content));
@@ -292,6 +310,7 @@ impl RecallPages {
                     previewed = true;
                 }
                 remaining = room - (serde_json::json!(prefix).to_string().len() - 2);
+                previewed |= source.preview_offset.is_some();
                 let bytes = prefix.len();
                 source.content = body;
                 source.content.truncate(bytes);

@@ -132,11 +132,16 @@ Return `next_source_offset` only alongside a cursor. A positive offset
 continues the current source, and zero starts the next selection position.
 This is a hint, never a request parameter. A cursor can still be invalidated.
 For queries and IDs, `overview` preserves selection order and returns up to
-300 Unicode scalars from the start of each source. A cursor advances only
+300 Unicode scalars per source. IDs return prefixes. Queries prefer a contiguous
+passage containing distinct numeric tokens and then distinct words near each
+other. Fall back to the prefix when no surface term matches. A nonzero
+`items[].preview_offset` locates that excerpt in Unicode scalars from the
+original start. Omission means zero in overview. The page-level
+`source_offset` stays zero. A cursor advances only
 to another position. Set `source_preview` and partial coverage when any
 returned source text is shortened, even on the last page. Verify selected
 IDs with the same snapshot and window using `full` and its text cursors.
-A prefix can omit the matching passage.
+An excerpt can omit qualifications or other matching passages.
 Preserve attribution and unresolved conflicts at every detail level.
 Reserve at most 8 KiB per page for repeated conflict pairs. Bound each
 side by the requested detail and one tenth of the serialized page budget
