@@ -189,6 +189,50 @@ impl QueryObserver for SqlRecorder {
 }
 
 #[tokio::test]
+async fn pinned_subject_lookup_seeks_only_the_requested_name_prefixes() {
+    use memory_mcp::memory::api::PolicyTagVisibility;
+    use memory_mcp::storage::EpisodeStoreClient;
+
+    let (service, db) = common::make_service_with_client().await;
+    let recorder = Arc::new(SqlRecorder::default());
+    db.set_eval_query_observer(recorder.clone());
+    let store = EpisodeStoreClient::from(&service);
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    let read = view
+        .search_sources(&PolicyTagVisibility::new(vec![]), "hollow oak", 1)
+        .await
+        .expect("search");
+    let sql = recorder
+        .0
+        .lock()
+        .expect("query log")
+        .iter()
+        .find(|sql| sql.contains("identity_keys"))
+        .expect("subject lookup")
+        .clone();
+    let vars = json!({
+        "keys": ["hollow oak", "hollow"], "allowed_tags": [],
+        "valid_at": read.snapshot.valid_at, "known_revision": read.snapshot.known_revision,
+        "include_unversioned": false,
+    });
+    let plan = db
+        .query(&format!("EXPLAIN {sql}"), Some(vars), "org")
+        .await
+        .expect("query plan")
+        .to_string();
+    assert!(plan.contains("episode_identity_lookup"), "{plan}");
+    // Missing identities dominate ordinary archives. Seeking either bucket
+    // reads those observations on every named or unbound text search.
+    assert!(
+        !plan.contains("access: = NONE") && !plan.contains("access: = NULL"),
+        "{plan}"
+    );
+}
+
+#[tokio::test]
 async fn archival_existence_does_not_read_fact_payload() {
     let (service, db) = common::make_service_with_client().await;
     let recorder = Arc::new(SqlRecorder::default());

@@ -304,9 +304,11 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
         let basis = BASIS_VISIBLE.as_str();
         let mut vars = json!({"keys": keys, "allowed_tags":allowed_tags});
         let filter = temporal_filter(self.pinned(), &mut vars);
+        // The schema stores an optional string array. Match its elements
+        // explicitly so the index can skip every source without a name.
         let rows = self.store().db.query(
             &format!("SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
-             FROM episode WHERE identity_keys CONTAINSANY $keys AND {RAW_VISIBLE} AND {filter}
+             FROM episode WHERE identity_keys.* CONTAINSANY $keys AND {RAW_VISIBLE} AND {filter}
              AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)) = 1
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
              ORDER BY source_id"),
