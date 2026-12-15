@@ -1067,3 +1067,42 @@ async fn unavailable_source_does_not_suggest_rewriting_a_query() {
     assert_eq!(body["items"], json!([{"status":"unavailable"}]));
     assert!(body.get("guidance").is_none());
 }
+
+#[tokio::test]
+async fn recall_schema_distinguishes_validity_from_recording_time() {
+    let schema = Client::new().await.tool("recall").await;
+    let fields = &schema["inputSchema"]["properties"];
+    let valid = fields["valid_at"]["description"]
+        .as_str()
+        .expect("valid time guidance");
+    let known = fields["known_at"]["description"]
+        .as_str()
+        .expect("knowledge time guidance");
+    assert!(valid.contains("valid") && valid.contains("server"));
+    assert!(known.contains("recorded") && known.contains("server"));
+}
+
+#[tokio::test]
+async fn explicit_valid_time_can_read_a_later_observation_without_backdating_knowledge() {
+    let mut client = Client::new().await;
+    let receipt = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"The garden gate will be open.","observed_at":"2040-03-20T08:30:00Z"}
+            ]}),
+        )
+        .await;
+    let id = receipt["structuredContent"]["results"][0]["id"]
+        .as_str()
+        .expect("stored");
+    let response = client
+        .call(
+            "recall",
+            json!({"ids":[id],"valid_at":"2040-03-20T09:00:00Z"}),
+        )
+        .await;
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"][0]["id"], id, "{page}");
+    assert_eq!(page["items"][0]["observed_at"], "2040-03-20T08:30:00Z");
+}

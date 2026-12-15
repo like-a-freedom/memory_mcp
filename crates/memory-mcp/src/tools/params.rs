@@ -48,10 +48,13 @@ pub struct RecallParams {
         skip_serializing_if = "Option::is_none"
     )]
     detail: Option<RecallDetail>,
+    /// Reuse both cutoffs from a previous read. Omit valid_at and known_at.
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     snapshot: Option<String>,
+    /// When the evidence must be valid. Defaults to server time. Set this for a different reference date.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none", extend("format"="date-time"))]
     valid_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Only include evidence recorded by this time. Defaults to server time. Omit to use what is known now.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none", extend("format"="date-time"))]
     known_at: Option<chrono::DateTime<chrono::Utc>>,
     #[schemars(
