@@ -234,3 +234,37 @@ semantic check. Across the eight, 11 of 21 references had a visible
 source and 10 had a complete one. The reporter verifies fragment offsets
 against stored text and merges contiguous spans before counting completion.
 These counts describe the original responses, before retrieval changes.
+
+## Evidence available before acting · 15 December 2026
+
+[Decision counts](dolphinbench-actions-2026-12-15.csv) use the original
+graded history conversations. The boundary is the first assistant turn
+requesting a tool covered by an action check. A required lookup can itself
+be checked. An action request does not prove a side effect. A parallel read
+in that turn cannot inform the choice. Count only previous tool replies.
+Leave prior fields blank if the agent never requested a checked tool.
+
+| Observed outcome | Tasks | Passed | Failed |
+| --- | ---: | ---: | ---: |
+| Memory requested before the first checked tool | 19 | 11 | 8 |
+| Memory requested later only | 4 | 2 | 2 |
+| No memory request | 3 | 0 | 3 |
+| No checked tool requested | 3 | 0 | 3 |
+
+All three runs without memory used application tools to inspect current
+state and then acted. They shared a workflow. A general remedy is to
+distinguish live state from unstated prior agreements when the request
+depends on both. These data do not establish that a mandatory read would
+help. Two tasks passed despite the first checked tool preceding recall.
+
+In the 26 runs that requested a checked tool, all listed references were
+represented by complete source text before that turn in ten runs. Nine
+of these passed. In the other 16, four passed. A reference can be repeated
+in other sources, and the task groups differ. This is an association.
+
+The agent attempted 58 reads. The 57 successful requests were searches,
+11 with partial matches enabled. The only attempted continuation included
+a detail setting with its cursor and was refused. Twelve issued cursors
+were never consumed. There were no ID reads or explicit snapshot reuses.
+The later cursor refusal explains how to retry with the handle alone.
+The report counts successful read modes separately from failed attempts.

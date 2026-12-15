@@ -33,11 +33,28 @@ def replay_arms(plan, binary_hash):
     raise ValueError("Replay requires the original server binary")
 
 
+def before_action(messages, calls, checked_tools):
+    """Return received results before the first request for a checked action."""
+    replies = (m["tool_call_id"] for m in messages if m["role"] == "tool")
+    checked = {
+        key
+        for key, call in zip(replies, calls, strict=True)
+        if call["tool"] in checked_tools
+    }
+    received = 0
+    for message in messages:
+        if any(c["id"] in checked for c in message.get("tool_calls", [])):
+            return calls[:received]
+        received += message["role"] == "tool"
+    return None
+
+
 def exposure(calls, mapping, texts, origins, anchor):
     """Count evidence returned, without assuming that a fragment entails a fact."""
     spans = defaultdict(list)
     reads = failed = empty = dated = 0
     queries = digit_queries = empty_digit_queries = 0
+    overview = addressed = continued = partial = pinned = 0
     for call in calls:
         if call["tool"] != "recall":
             continue
@@ -48,9 +65,15 @@ def exposure(calls, mapping, texts, origins, anchor):
             continue
         dated += datetime.fromisoformat(body["valid_at"]).date().isoformat() == anchor
         empty += not body["items"]
-        if "query" in call["args"]:
+        args = call["args"]
+        overview += args.get("detail") == "overview"
+        addressed += "ids" in args
+        continued += "cursor" in args
+        partial += args.get("include_partial") is True
+        pinned += "snapshot" in args
+        if "query" in args:
             queries += 1
-            if any(c.isdigit() for c in call["args"]["query"]):
+            if any(c.isdigit() for c in args["query"]):
                 digit_queries += 1
                 empty_digit_queries += not body["items"]
         for pos, item in enumerate(body["items"]):
@@ -84,6 +107,11 @@ def exposure(calls, mapping, texts, origins, anchor):
         "failed_reads": failed,
         "anchor_date_reads": dated,
         "queries": queries,
+        "overview_reads": overview,
+        "id_reads": addressed,
+        "cursor_reads": continued,
+        "partial_queries": partial,
+        "snapshot_reads": pinned,
         "digit_queries": digit_queries,
         "empty_digit_queries": empty_digit_queries,
         "distinct_sources": len(spans),
@@ -166,11 +194,25 @@ def rows(
                 passed=int(case["passed"]),
                 checks_passed=sum(c["passed"] for c in case["checks"]),
                 app_calls=case["app_calls"],
+                unfollowed_pages=case["trace"]["unfollowed_pages"],
                 **action_counts(details),
                 **exposure(
                     calls, mapping, texts, origins, task["narrative_anchor_date"]
                 ),
             )
+            checked_tools = {
+                d["assertion"]["tool"]
+                for d in details
+                if d["assertion"].get("action_id") is not None
+            }
+            prior = before_action(evidence["row"]["messages"], calls, checked_tools)
+            result["checked_action_requested"] = int(prior is not None)
+            if prior is not None:
+                early = exposure(
+                    prior, mapping, texts, origins, task["narrative_anchor_date"]
+                )
+                for key in ("reads", "facts_with_source", "facts_with_full_source"):
+                    result[f"prior_{key}"] = early[key]
             if servers is not None and arm in arms:
                 original, candidate = servers(name, inventory)
                 result.update(

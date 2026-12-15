@@ -94,3 +94,58 @@ class ReplaySelection(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "original server"):
             replay_arms({"contrast": "memory", "server": "abc"}, "other")
+
+
+class DecisionEvidence(unittest.TestCase):
+    def test_reads_requested_alongside_an_action_cannot_inform_it(self):
+        from study_report import before_action
+
+        messages = [
+            {"role": "assistant", "tool_calls": [{"id": "a"}]},
+            {"role": "tool", "tool_call_id": "a"},
+            {"role": "assistant", "tool_calls": [{"id": "b"}, {"id": "c"}]},
+            {"role": "tool", "tool_call_id": "b"},
+            {"role": "tool", "tool_call_id": "c"},
+        ]
+        first = read(("X", "earlier"))
+        calls = [first, read(("Y", "parallel")), {"tool": "book"}]
+        self.assertEqual(before_action(messages, calls, {"book"}), [first])
+
+    def test_missing_action_is_distinct_from_no_prior_read(self):
+        from study_report import before_action
+
+        messages = [
+            {"role": "assistant", "tool_calls": [{"id": "a"}]},
+            {"role": "tool", "tool_call_id": "a"},
+        ]
+        self.assertIsNone(before_action(messages, [{"tool": "list"}], {"book"}))
+
+    def test_action_without_prior_read_has_an_empty_prefix(self):
+        from study_report import before_action
+
+        messages = [
+            {"role": "assistant", "tool_calls": [{"id": "a"}]},
+            {"role": "tool", "tool_call_id": "a"},
+        ]
+        self.assertEqual(before_action(messages, [{"tool": "book"}], {"book"}), [])
+
+
+class ReadStrategy(unittest.TestCase):
+    def test_scanning_and_verifying_one_source_are_separate_reads(self):
+        calls = [
+            read(("X", "α"), detail="overview", query="letter", include_partial=True),
+            read(("X", "αβγ"), ids=["X"], detail="full", snapshot="frozen"),
+            read(("Y", "green"), cursor="next"),
+        ]
+        metrics = exposure(
+            calls,
+            {"X": "1", "Y": "2"},
+            {"1": "αβγ", "2": "green"},
+            [{"1"}],
+            "2027-01-01",
+        )
+        self.assertEqual(metrics["overview_reads"], 1)
+        self.assertEqual(metrics["id_reads"], 1)
+        self.assertEqual(metrics["cursor_reads"], 1)
+        self.assertEqual(metrics["partial_queries"], 1)
+        self.assertEqual(metrics["snapshot_reads"], 1)
