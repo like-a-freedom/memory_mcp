@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use memory_mcp::http::composition::HttpProductionComposition;
 use memory_mcp::http::config::HttpConfig;
-use memory_mcp::http::registry::models::TenantStatus;
+use memory_mcp::http::registry::models::{NamespaceBinding, Tenant, TenantStatus};
 
 /// Deterministic bootstrap credential used by the writer process.
 /// Its key id is stable, so the reading composition can navigate
@@ -179,11 +179,58 @@ async fn durable_composition_reads_data_written_by_another_process() {
     assert_eq!(reloaded_tenant.status, TenantStatus::Ready);
 }
 
+fn reserved_tenant(now: chrono::DateTime<chrono::Utc>) -> Tenant {
+    Tenant {
+        id: "ten_diag".into(),
+        status: TenantStatus::Reserved,
+        namespace_binding: NamespaceBinding {
+            namespace: "tns_diag".into(),
+            database: "memory".into(),
+        },
+        plan_version: 1,
+        schema_version: 1,
+        retry_stage: None,
+        provisioning_lease: None,
+        created_at: now,
+        version: 0,
+    }
+}
+
+#[tokio::test]
+async fn tenant_migration_heartbeat_persists_the_extended_lease() {
+    use memory_mcp::http::registry::{ProvisioningStore, SurrealRegistryStore, TenantStore};
+    let store = SurrealRegistryStore::connect_in_memory("control", "registry")
+        .await
+        .expect("disposable registry");
+    let tenant = reserved_tenant(chrono::Utc::now());
+    store.write_tenant(&tenant).await.expect("seed tenant");
+    let lease = store
+        .claim_provisioning(&tenant.id, "worker", "attempt", 60)
+        .await
+        .expect("reserve tenant")
+        .expect("available tenant");
+    let heartbeat = lease.heartbeat_at + chrono::Duration::seconds(20);
+    let expiry = heartbeat + chrono::Duration::seconds(60);
+
+    lease
+        .heartbeat(&store, &tenant.id, heartbeat, expiry)
+        .await
+        .expect("renew provisioning while the schema is rebuilding");
+
+    let persisted = store
+        .find_tenant_by_id(&tenant.id)
+        .await
+        .expect("read tenant")
+        .and_then(|row| row.provisioning_lease)
+        .expect("durable reservation");
+    assert_eq!(persisted.heartbeat_at, heartbeat);
+    assert_eq!(persisted.expires_at, expiry);
+    assert_eq!(persisted.fencing_generation, lease.fencing_generation);
+}
+
 #[tokio::test]
 async fn real_registry_store_admits_ingest_on_mem_engine() {
-    use memory_mcp::http::registry::models::{
-        Account, AccountStatus, NamespaceBinding, Plan, Tenant, TenantStatus,
-    };
+    use memory_mcp::http::registry::models::{Account, AccountStatus, Plan};
     let mut config = HttpConfig::default_for_test();
     config.control_db.url = "mem://".into();
     config.tenant_db.url = "mem://".into();
@@ -197,20 +244,7 @@ async fn real_registry_store_admits_ingest_on_mem_engine() {
     };
     comp.registry.ensure_plan(&plan).await.expect("ensure plan");
     let now = chrono::Utc::now();
-    let tenant = Tenant {
-        id: "ten_diag".into(),
-        status: TenantStatus::Reserved,
-        namespace_binding: NamespaceBinding {
-            namespace: "tns_diag".into(),
-            database: "memory".into(),
-        },
-        plan_version: 1,
-        schema_version: 1,
-        retry_stage: None,
-        provisioning_lease: None,
-        created_at: now,
-        version: 0,
-    };
+    let tenant = reserved_tenant(now);
     let account = Account {
         id: "acct_diag".into(),
         status: AccountStatus::Active,

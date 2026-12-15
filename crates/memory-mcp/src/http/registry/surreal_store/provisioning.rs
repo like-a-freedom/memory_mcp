@@ -106,8 +106,8 @@ impl ProvisioningStore for SurrealRegistryStore {
             .handle()
             .query_json(
                 "UPDATE type::record($table, $id) SET \
-                 provisioning_lease.heartbeat_at = $hb, \
-                 provisioning_lease.expires_at = $exp, \
+                 provisioning_lease.heartbeat_at = type::datetime($hb), \
+                 provisioning_lease.expires_at = type::datetime($exp), \
                  version = version + 1 \
                  WHERE provisioning_lease.owner_id = $owner \
                  AND provisioning_lease.lease_id = $lease \
