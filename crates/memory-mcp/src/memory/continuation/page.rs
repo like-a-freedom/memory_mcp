@@ -140,10 +140,18 @@ impl SourcePage {
                 .filter(|s| !matches!(s, SubjectMatch::Unbound)),
             conflicts: &read.conflicts,
             cursor: self.cursor.as_deref(),
-            guidance: self.next_source_offset.map(|offset| match offset {
-                0 => "Call recall with cursor alone for the next position.",
-                _ => "Call recall with cursor alone for more text from this source.",
-            }),
+            guidance: match self.next_source_offset {
+                Some(0) => Some("Call recall with cursor alone for the next position."),
+                Some(_) => Some("Call recall with cursor alone for more text from this source."),
+                None if read.selection.is_empty()
+                    && matches!(self.subject, Some(SubjectMatch::Unbound)) =>
+                {
+                    Some(
+                        "Lead with one subject and a few distinctive words. Keep required constraints. Toggling include_partial cannot expand an empty search on the same snapshot.",
+                    )
+                }
+                None => None,
+            },
         }
     }
 

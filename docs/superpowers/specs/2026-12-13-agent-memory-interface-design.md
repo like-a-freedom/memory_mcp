@@ -110,6 +110,11 @@ descriptors before fallback and match at least two distinct stems and half
 of the stem set. Reject relaxation for numeric descriptors, quoted phrases
 and the supported English and Russian negation markers. A match does not
 prove every descriptor. Check the returned text and attribution.
+
+For an empty query result with no identity binding, suggest refining the
+subject and preserving required constraints. Changing only `include_partial`
+on the same snapshot cannot expand an empty search. Keep this guidance
+off addressed reads and identity disambiguation responses.
 This retrieval policy is independent of evaluation. Pin the binary digest
 when comparing results across versions.
 

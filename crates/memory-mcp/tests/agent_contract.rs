@@ -1036,3 +1036,34 @@ async fn recall_cursor_distinguishes_a_new_position_from_more_text() {
     assert!(last.get("next_source_offset").is_none());
     assert!(last.get("cursor").is_none());
 }
+
+#[tokio::test]
+async fn empty_recall_explains_refinement_without_relaxing_numbers() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Kiln firing cycle batch 12"}]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Kiln firing cycle batch 13","include_partial":true}),
+        )
+        .await;
+    let body = &response["structuredContent"];
+    assert_eq!(body["items"], json!([]));
+    let hint = body["guidance"].as_str().expect("query refinement");
+    assert!(hint.contains("include_partial") && hint.contains("subject"));
+    assert!(body.get("cursor").is_none());
+}
+
+#[tokio::test]
+async fn unavailable_source_does_not_suggest_rewriting_a_query() {
+    let mut client = Client::new().await;
+    let response = client.call("recall", json!({"ids":["src_absent"]})).await;
+    let body = &response["structuredContent"];
+    assert_eq!(body["items"], json!([{"status":"unavailable"}]));
+    assert!(body.get("guidance").is_none());
+}

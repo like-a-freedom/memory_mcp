@@ -26,9 +26,10 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
+    /// Lead with the subject and a few distinctive words. Check each detail against the evidence.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
-    /// With query only, append related observations after full matches.
+    /// With query only, append related observations after full matches. Eligible fallback is automatic when there are no full matches.
     #[schemars(default, with = "bool", skip_serializing_if = "Option::is_none")]
     include_partial: Option<bool>,
     #[schemars(
