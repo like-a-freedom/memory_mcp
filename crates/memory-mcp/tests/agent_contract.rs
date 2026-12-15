@@ -939,6 +939,31 @@ async fn question_cursor_replays_the_same_resolved_alias_and_evidence() {
 }
 
 #[tokio::test]
+async fn russian_case_question_keeps_subject_and_identifier_on_the_wire() {
+    let mut client = Client::new().await;
+    let answer = "Блок Б-4 лежит на второй полке.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":answer},
+                {"content":"Блок Б-40 лежит на первой полке."},
+                {"content":"Шнур Б-4 лежит на верхней полке."}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"query":"На какой полке лежит блок Б-4?"}))
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("search results");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], answer);
+    assert_ne!(items[0]["partial_match"], true);
+}
+
+#[tokio::test]
 async fn question_grammar_on_a_miss_keeps_all_content_words_and_labels_the_result() {
     let mut client = Client::new().await;
     let answer = "Aster crossed the lake at pier B-2.";

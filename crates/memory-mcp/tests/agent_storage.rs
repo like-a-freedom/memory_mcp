@@ -1198,6 +1198,66 @@ async fn russian_quantity_question_preserves_the_named_code() {
 }
 
 #[tokio::test]
+async fn russian_case_question_keeps_the_transfer_code() {
+    let answer = "К-8 передали механикам.";
+    let hits = search_notes(
+        &[answer, "К-80 передали диспетчеру."],
+        "Кому передали К-8?",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn russian_case_question_recognizes_the_accusative() {
+    let answer = "Назначили вечернюю смену.";
+    let hits = search_notes(&[answer, "Отменили смену."], "Какую смену назначили?", 1).await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn russian_case_question_recognizes_a_location_frame() {
+    let answer = "Р-3 проверяют в северном цехе.";
+    let hits = search_notes(
+        &[answer, "В цехе проверяют Р-30.", "Р-3 проверяют в порту."],
+        "В каком цехе проверяют Р-3?",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn russian_case_question_keeps_negation() {
+    let answer = "Документы не передали инженеру.";
+    let hits = search_notes(
+        &[answer, "Документы передали диспетчеру."],
+        "Кому не передали документы?",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [answer]);
+}
+
+#[tokio::test]
+async fn russian_case_question_cannot_drop_an_exclusion() {
+    let hits = search_notes(
+        &["Шлюз открыли после получения допуска."],
+        "Без какого допуска открыли шлюз?",
+        1,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn russian_case_question_requires_a_question_mark() {
+    let hits = search_notes(&["Назначили вечернюю смену."], "какую смену назначили", 1).await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
 async fn query_keywords_are_not_rewritten_as_question_grammar() {
     let hits = search_notes(&["Aster crossed the lake"], "lake did Aster cross", 10).await;
     assert!(hits.is_empty());

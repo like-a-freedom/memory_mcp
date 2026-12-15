@@ -95,16 +95,45 @@ async fn question_resolves_a_numeric_alias_before_matching_observations() {
 
 #[tokio::test]
 async fn declared_name_takes_precedence_over_a_question_frame() {
+    check_literal_question_name(
+        "Who Knows",
+        "Knows",
+        "Who Knows opened a gallery.",
+        "Knows opened a workshop.",
+        "Who Knows opened?",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn russian_case_question_keeps_a_declared_name_starting_with_a_pronoun() {
+    check_literal_question_name(
+        "Кому помочь",
+        "Помочь",
+        "Кому помочь переехали на Лесную.",
+        "Помочь переехали на Полевую.",
+        "Кому помочь переехали?",
+    )
+    .await;
+}
+
+async fn check_literal_question_name(
+    name: &str,
+    shorter: &str,
+    answer: &str,
+    other: &str,
+    query: &str,
+) {
     let (db, service) = setup().await;
     let receipts = remember_batch(
         &service,
         &Local,
         &RememberBatch {
             items: vec![
-                assertion("Who Knows", &["The Gallery"]),
-                assertion("Knows", &["The Workshop"]),
-                "Who Knows opened a gallery.".into(),
-                "Knows opened a workshop.".into(),
+                assertion(name, &["The Gallery"]),
+                assertion(shorter, &["The Workshop"]),
+                answer.into(),
+                other.into(),
             ],
             idempotency_key: None,
         },
@@ -118,13 +147,13 @@ async fn declared_name_takes_precedence_over_a_question_frame() {
     let result = search_observations(
         &EpisodeStoreClient::new(db, "tenant"),
         &PolicyTagVisibility::new(vec![]),
-        "Who Knows opened?",
+        query,
         10,
     )
     .await
     .expect("search");
     assert_eq!(result.items.len(), 1);
-    assert_eq!(result.items[0].content, "Who Knows opened a gallery.");
+    assert_eq!(result.items[0].content, answer);
 }
 
 #[tokio::test]

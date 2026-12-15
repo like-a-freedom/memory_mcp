@@ -290,6 +290,39 @@ const INTERROGATIVES: &[&str] = &[
 ];
 const QUESTION_AUXILIARIES: &[&str] = &["did", "does", "do", "is", "are", "was", "were"];
 
+// A question word can carry the case of the missing answer. Match only
+// complete forms at the start of a question, never stems in the body.
+const RUSSIAN_INTERROGATIVES: &[&str] = &[
+    "где",
+    "когда",
+    "почему",
+    "как",
+    "кто",
+    "кого",
+    "кому",
+    "кем",
+    "что",
+    "чего",
+    "чему",
+    "чем",
+    "сколько",
+    "скольких",
+    "скольким",
+    "сколькими",
+    "какой",
+    "какая",
+    "какое",
+    "какие",
+    "какого",
+    "какому",
+    "какую",
+    "каким",
+    "какою",
+    "каком",
+    "каких",
+    "какими",
+];
+
 /// A question introduces a topic. Its opening words need not occur in an answer.
 /// Leave the body intact for identity lookup, literal guards and lexical search.
 pub(super) fn observation_question_body(query: &str) -> Option<&str> {
@@ -305,21 +338,17 @@ pub(super) fn observation_question_body(query: &str) -> Option<&str> {
         }
         return Some(rest);
     }
-    matches!(
-        head.as_str(),
-        "что"
-            | "кто"
-            | "где"
-            | "когда"
-            | "почему"
-            | "как"
-            | "сколько"
-            | "какой"
-            | "какая"
-            | "какое"
-            | "какие"
-    )
-    .then_some(rest)
+    if matches!(head.as_str(), "в" | "на") {
+        let (location, body) = rest.split_once(char::is_whitespace)?;
+        return matches!(
+            location.to_lowercase().as_str(),
+            "каком" | "какой" | "каких"
+        )
+        .then(|| body.trim_start());
+    }
+    RUSSIAN_INTERROGATIVES
+        .contains(&head.as_str())
+        .then_some(rest)
 }
 
 /// An answer to "Which lake did Nia cross?" may omit "did". Only remove

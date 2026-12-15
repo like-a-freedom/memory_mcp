@@ -21,7 +21,9 @@ When checking a proposed change, search for the earlier rule by subject and stab
 
 Use the original language and spelling. English and Russian word forms can match. For example, `альбоме` can find the complete word `альбом`. Check names, codes and meaning in the source. If a form misses, retry the spelling you remember on the same snapshot.
 
-Short questions such as `When does Aster open?` can match an answer without the opening words. On a miss, an English question such as `Which lake did Nia cross?` may also find a statement without `did`. Check the source on these `partial_match` results. A declared name can itself begin with a question word. Check the returned subject. For a complex question, retry with the exact subject and a few distinctive terms.
+Short questions ending in `?` can match an answer without the opening words, as in `When does Aster open?`, `Кому передали К-8?` or `На какой полке лежит блок Б-4?`. Verify the recipient or location in the source. A declared name can itself begin with a question word. Check the returned subject.
+
+On a miss, an English question such as `Which lake did Nia cross?` may also find a statement without `did`. Check the source on these `partial_match` results. For a complex question, retry with the exact subject and a few distinctive terms.
 
 For multi-word searches, a note covering the terms in its opening can rank above a newer passing mention. Check dates, conflicts and later corrections before using the first result as the current rule.
 

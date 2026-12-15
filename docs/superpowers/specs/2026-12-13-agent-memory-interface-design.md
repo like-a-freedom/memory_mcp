@@ -104,7 +104,10 @@ For observation search, check visible declared names before treating
 an initial interrogative as grammar. A simple English or Russian question
 ending in `?` can match an answer without the opening question word,
 an English auxiliary, a leading English article or a quantity frame
-such as `how many`, `how much` or `сколько`. Recognize profile
+such as `how many`, `how much` or `сколько`. Recognize inflected Russian
+question words such as `кому` and `какую`, plus `в` or `на` followed by
+`каком`, `какой` or `каких`. Keep the rest of the question intact.
+Recognize profile
 requests such as `tell me about` with or without a declared identity.
 Prefer a more literal name form, then the longest visible name in that
 form. Preserve ambiguity. Use the same resolution for continuation.

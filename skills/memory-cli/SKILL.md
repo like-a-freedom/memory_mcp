@@ -13,7 +13,7 @@ memory_mcp retract --file authorized-withdrawal.json
 
 Check stdout and exit status together. A failed batch may have stored some items. Preserve receipts before retrying. These commands do not start model workers.
 
-Use a subject and distinctive words for `recall`. Short English or Russian questions ending in `?` can match answers without the opening words, including quantity questions. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
+Use a subject and distinctive words for `recall`. Short English or Russian questions ending in `?` can match answers without the opening words, including `how many`, `кому` and `в каком`. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
 
 For prior rules, keep the subject and stable identifiers. Check a proposed change separately. Preserve exact values when they are required evidence. The index matches common English and Russian inflections. Keep the original spelling, including Cyrillic, and verify names in the returned text.
 
