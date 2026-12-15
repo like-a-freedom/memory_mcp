@@ -134,6 +134,20 @@ fn literal_matches(vars: &mut Value, values: &BTreeSet<String>) -> &'static str 
     }"#
 }
 
+// A code such as NORTH-A1 can contain the very word intended to
+// corroborate it. Only if the stems overlap, check which words occur
+// outside the matched codes. Keep the original text for length and scoring.
+// A match consumes both delimiters. Preserve a space for each neighbour
+// so a second pass can mask every skipped code in a run such as A1 A1 A1 A1.
+const INDEPENDENT_WORD_HITS: &str = "{
+    LET $hits = array::intersect($words, tokens);
+    IF array::intersect($hits, $code_parts) = [] { RETURN $hits; };
+    IF array::intersect(literals, $hint_codes) = [] { RETURN $hits; };
+    LET $rest = string::replace(string::lowercase(id.content), $code_mask, '  ');
+    LET $other = string::replace($rest, $code_mask, ' ');
+    RETURN array::intersect($hits, search::analyze('memory_fts', $other));
+}";
+
 /// One statement keeps identity, withdrawals and relevance on the same
 /// database view. Carry only the counts and references past text matching.
 pub(super) fn statement(
@@ -158,12 +172,13 @@ pub(super) fn statement(
         .collect::<BTreeSet<_>>();
     // A whole alphanumeric spelling can corroborate one topic word.
     // A plain number or date cannot.
-    let codes = values
+    let mut codes = values
         .iter()
         .map(String::as_str)
         .filter(|value| value.chars().any(char::is_alphabetic))
         .collect::<Vec<_>>();
-    let (predicate, support, check_stems) = if let Some(binding) = binding {
+    let mut hits = "array::intersect($words, tokens)";
+    let (predicate, support, prepare_terms) = if let Some(binding) = binding {
         (
             format!("content @0,OR@ $hints AND {binding}"),
             "array::len(hits) >= 1",
@@ -185,11 +200,16 @@ pub(super) fn statement(
         // Keep all alternatives in one position so two codes alone
         // cannot supply two clues. Verify the whole spelling below.
         terms.push(query::observation_fts_query(&codes.join(" ")).into_owned());
+        // Prefer a complete outer spelling before any shorter alternative.
+        codes.sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
+        vars["hint_pattern"] = json!(observation_literal_pattern(codes.iter().copied()));
         vars["hint_codes"] = json!(codes);
+        hits = INDEPENDENT_WORD_HITS;
         (
             two_term_candidates(vars, &terms),
             "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
-            "",
+            "LET $code_parts = search::analyze('memory_fts', array::join($hint_codes, ' '));
+             LET $code_mask = <regex>$hint_pattern;",
         )
     };
     let literals = literal_matches(vars, &values);
@@ -198,7 +218,7 @@ pub(super) fn statement(
     let matched = format!(
         "(SELECT *, array::len(hits) + (IF aligned OR literals != [] {{ 1 }} ELSE {{ 0 }}) AS support FROM (
             SELECT id, episode_id, known_revision, aligned, literals, array::len(tokens) AS size,
-                array::intersect($words, tokens) AS hits
+                {hits} AS hits
             FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals,
                 search::analyze('memory_fts', content) AS tokens
                 FROM {from})
@@ -236,7 +256,7 @@ pub(super) fn statement(
     );
     Some(format!(
         "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
-            {check_stems}
+            {prepare_terms}
             LET $pairs = array::windows($words, 2);
             {pool}
             IF array::len($pool) = 0 {{ RETURN []; }};

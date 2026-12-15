@@ -1240,3 +1240,151 @@ async fn topical_code_delimiters_keep_a_bracketed_prefix_with_its_identifier() {
     assert_eq!(items.len(), 1, "{response}");
     assert_eq!(items[0]["content"], source);
 }
+
+#[tokio::test]
+async fn recall_hints_need_a_word_outside_the_matching_code() {
+    let mut client = Client::new().await;
+    let independent = "East terminal handles EAST-BAY-17.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"EAST-BAY-17 in storage."},
+                {"content":independent},
+                {"content":"EAST-BAY-17 EAST-BAY-17 repeated."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"east EAST-BAY-17 invoice"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], independent);
+}
+
+#[tokio::test]
+async fn recall_hints_do_not_count_both_halves_of_the_matching_code() {
+    let mut client = Client::new().await;
+    let independent = "East bay is closed.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Model:(EAST-BAY-17),ready."},
+                {"content":independent}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"east bay EAST-BAY-17"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], independent);
+}
+
+#[tokio::test]
+async fn recall_hints_keep_an_independent_inflection_beside_the_matching_code() {
+    let mut client = Client::new().await;
+    let independent = "Проверка контуров:(КОНТУР-112),готово.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Объект:(Контур-112),готово."},
+                {"content":independent}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"контур Контур-112 план"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], independent);
+}
+
+#[tokio::test]
+async fn recall_hints_strip_overlapping_codes_without_leaving_a_fragment_as_a_word() {
+    let mut client = Client::new().await;
+    let independent = "North platform with A1, later NORTH-A1.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"A1 and NORTH-A1."},
+                {"content":"NORTH-A1 and A1."},
+                {"content":independent}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"north A1 NORTH-A1 train"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], independent);
+}
+
+#[tokio::test]
+async fn recall_hints_do_not_split_a_longer_code_to_manufacture_a_word() {
+    let mut client = Client::new().await;
+    let independent = "North platform has A1, NORTH-A1 and NORTHA1.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"In stock: NORTH-A1 A1 NORTHA1."},
+                {"content":independent}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"north A1 NORTH-A1 train"}))
+        .await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], independent);
+}
+
+#[tokio::test]
+async fn recall_hints_repeated_adjacent_codes_cannot_supply_a_separate_word() {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":"EAST-BAY-17 EAST-BAY-17 EAST-BAY-17 EAST-BAY-17."}]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"east EAST-BAY-17 invoice"}))
+        .await;
+
+    assert_eq!(
+        response["structuredContent"]["items"],
+        json!([]),
+        "{response}"
+    );
+}
