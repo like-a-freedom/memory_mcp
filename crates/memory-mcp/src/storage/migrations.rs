@@ -355,11 +355,10 @@ async fn apply_versioned_migration(
                     continue;
                 }
                 Some("failed") | Some("applying") => {
-                    if !claim_existing_migration(client, &record_id, &owner, namespace).await? {
-                        continue;
+                    if claim_existing_migration(client, &record_id, &owner, namespace).await? {
+                        replaying = true;
+                        break;
                     }
-                    replaying = true;
-                    break;
                 }
                 Some(status) => {
                     return Err(MemoryError::Storage(format!(

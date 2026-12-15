@@ -1,5 +1,39 @@
 use super::*;
 
+/// Integration regression: another runner can finish between a retry's
+/// initial ledger read and its attempt to take over the reservation.
+#[tokio::test]
+async fn delayed_migration_retry_cannot_reopen_an_applied_script() {
+    let namespace = "migration_delayed_retry";
+    let client = SurrealDbClient::connect_in_memory("memory", namespace, "error")
+        .await
+        .expect("in-memory migration store");
+    client
+        .apply_migrations(namespace)
+        .await
+        .expect("finish migrations");
+    let id = migration_record_id("075_cyrillic_stemming.surql");
+    let completed = client
+        .select_one(&id, namespace)
+        .await
+        .expect("read ledger")
+        .expect("completed migration");
+    assert_eq!(completed["status"], "applied");
+
+    let claimed = claim_existing_migration(&client, &id, "delayed-runner", namespace)
+        .await
+        .expect("retry reservation");
+
+    assert!(!claimed, "completed DDL cannot be reserved again");
+    assert_eq!(
+        client
+            .select_one(&id, namespace)
+            .await
+            .expect("ledger after"),
+        Some(completed)
+    );
+}
+
 /// Integration regression: a reclaimed lease must fence the stale runner's
 /// terminal transition even when its backfill found an empty tail.
 #[tokio::test]

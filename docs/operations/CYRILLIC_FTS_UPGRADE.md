@@ -62,6 +62,8 @@ memory_mcp_http surrealdb-v4-maintenance
 Wait for completion before admitting traffic or starting other replicas. An
 active migration renews its 30-second reservation every 10 seconds during
 blocking DDL. Other processes may refuse startup while maintenance is active.
+If another runner finishes while a retry is waiting, the retry cannot
+reopen the completed script. It reads the ledger again before proceeding.
 
 On an isolated copy, record a source with text such as `Проверка датчиков K-6`
 using the older binary. Save its ID. After upgrade, run `recall` for

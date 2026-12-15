@@ -45,13 +45,16 @@ pub(super) async fn claim_existing_migration(
     owner: &str,
     namespace: &str,
 ) -> Result<bool, MemoryError> {
-    let Some(body) = record_id.strip_prefix("script_migration:") else {
-        return Err(MemoryError::Storage(format!(
-            "invalid migration ledger id `{record_id}`"
-        )));
-    };
+    let body = migration_record_body(record_id)?;
+    // The ledger read can be stale by the time this write reaches the
+    // database. In particular, a completed script also has no lease.
     let sql = format!(
-        "UPDATE script_migration:⟨{body}⟩ SET status = 'applying', owner = $owner, lease_expires_at = type::datetime($lease_expires_at), started_at = type::datetime($started_at), last_error = NONE WHERE status != 'applying' OR lease_expires_at IS NONE OR lease_expires_at <= time::now() RETURN AFTER"
+        "UPDATE script_migration:⟨{body}⟩
+         SET status = 'applying', owner = $owner, lease_expires_at = type::datetime($lease_expires_at),
+             started_at = type::datetime($started_at), last_error = NONE
+         WHERE status = 'failed'
+            OR (status = 'applying' AND (lease_expires_at IS NONE OR lease_expires_at <= time::now()))
+         RETURN AFTER"
     );
     let now = chrono::Utc::now();
     let result = client
