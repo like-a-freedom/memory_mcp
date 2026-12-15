@@ -530,3 +530,40 @@ async fn descriptive_search_keeps_the_bound_subject_for_a_multiword_alias() {
     assert_eq!(hits.items.len(), 1);
     assert_eq!(hits.items[0].source_id, solar);
 }
+
+#[tokio::test]
+async fn numeric_alias_near_miss_cannot_displace_the_canonical_name() {
+    let (db, service) = setup().await;
+    let results = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec![
+                assertion("Mara Hale", &["Observer 47"]),
+                "Mara Hale confirmed solar output.".into(),
+                "Observer A47 confirmed solar output.".into(),
+            ],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("admit");
+    let [Stored(_), Stored(canonical), Stored(_)] = results.as_slice() else {
+        panic!("all admitted")
+    };
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let snapshot = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    let hits = search_observations(
+        &snapshot,
+        &PolicyTagVisibility::new(vec![]),
+        "Observer 47 solar output",
+        1,
+    )
+    .await
+    .expect("search");
+    assert_eq!(hits.items.len(), 1);
+    assert_eq!(&hits.items[0].source_id, canonical);
+}

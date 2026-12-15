@@ -1,3 +1,5 @@
+mod query;
+
 use super::{EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id};
 use crate::error::MemoryError;
 use crate::knowledge::queries::BASIS_VISIBLE;
@@ -13,109 +15,6 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
 // Only project public IDs after the dependency visibility check.
 const SOURCE_LINKS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
     WHERE source_id = $parent.public_id ORDER BY target_source_id)";
-
-/// The class tokenizer indexes an ASCII hyphen as a required punctuation
-/// term. Split word compounds for FTS only, after literal identity resolution.
-/// Preserve signs, numeric ranges and punctuation outside word boundaries.
-fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
-    let mut normalized = std::borrow::Cow::Borrowed(query);
-    for (offset, _) in query.match_indices('-') {
-        if query[..offset].ends_with(char::is_alphabetic)
-            && query[offset + 1..].starts_with(char::is_alphabetic)
-        {
-            normalized.to_mut().replace_range(offset..=offset, " ");
-        }
-    }
-    normalized
-}
-
-struct DescriptiveQuery {
-    topic: String,
-    alias: Option<String>,
-    terms: Vec<String>,
-}
-
-impl DescriptiveQuery {
-    // Every eligible record contains the topic and at least one descriptor.
-    // Bind whole conjunctions so the FTS index can intersect their postings.
-    // For longer inputs keep the topic scan rather than truncate the query.
-    fn predicate(&self, vars: &mut Value, original: &str) -> String {
-        const MAX_TERMS: usize = 8;
-        if self.terms.len() > MAX_TERMS {
-            vars["query"] = json!(self.topic);
-            vars["literal"] = json!(self.alias);
-            return original.to_owned();
-        }
-        let mut clauses = Vec::new();
-        for topic in std::iter::once(&self.topic).chain(&self.alias) {
-            for term in &self.terms {
-                let index = clauses.len() + 1;
-                vars[format!("match{index}")] = json!(format!("{topic} {term}"));
-                clauses.push(format!("content @{index}@ $match{index}"));
-            }
-        }
-        format!("({})", clauses.join(" OR "))
-    }
-}
-
-/// Keep the resolved leading name (including a multi-word alias) intact.
-/// For unbound searches the first word is the required topic. Never relax
-/// reference-like inputs, explicit numbers, quoted text or negation.
-fn descriptive_query(
-    query: &str,
-    binding: Option<&IdentityEvidence>,
-    literal: Option<&str>,
-) -> Option<DescriptiveQuery> {
-    use crate::knowledge::entity_resolution::normalize_entity_name;
-    use crate::shared::search::{search_surface_terms, unique_query_terms};
-
-    let query = query.trim();
-    let topic = match binding {
-        Some(identity) => normalize_entity_name(&identity.name),
-        None => query.split_whitespace().next()?.to_owned(),
-    };
-    let suffix = query.strip_prefix(&topic)?;
-    let alias = match literal {
-        Some(text) => Some(text.strip_suffix(suffix)?.trim()),
-        None => None,
-    };
-    let mut required = search_surface_terms(&topic);
-    if required.is_empty() || alias == Some("") {
-        return None;
-    }
-    if let Some(name) = alias {
-        required.extend(search_surface_terms(name));
-    }
-    let text = observation_fts_query(suffix.trim_end_matches(['?', '!', '.'])).to_lowercase();
-    if !text.chars().all(|c| c.is_alphabetic() || c.is_whitespace())
-        || text.split_whitespace().any(|word| {
-            matches!(
-                word,
-                "no" | "not"
-                    | "never"
-                    | "without"
-                    | "except"
-                    | "не"
-                    | "нет"
-                    | "без"
-                    | "кроме"
-                    | "никогда"
-            )
-        })
-    {
-        return None;
-    }
-    let mut terms = unique_query_terms(&search_surface_terms(&text));
-    terms.retain(|term| !required.contains(term));
-    if terms.len() < 3 {
-        return None;
-    }
-    Some(DescriptiveQuery {
-        topic: observation_fts_query(&topic).into_owned(),
-        alias: alias.map(|s| observation_fts_query(s).into_owned()),
-        terms,
-    })
-}
 
 fn observation_candidate(
     row: &Value,
@@ -532,26 +431,20 @@ impl EpisodeStoreClient {
         snapshot: Option<&ObservationSnapshot<'_>>,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
         // A shared match is one source, not two independent pieces of evidence.
-        let (predicate, score) = if literal.is_some() {
-            (
-                "(content @1@ $query OR content @2@ $literal)",
-                "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
-            )
-        } else {
-            ("content @1@ $query", "search::score(1)")
-        };
         let mut vars = json!({
-            "query": observation_fts_query(query), "literal": literal.map(observation_fts_query),
             "allowed_tags": allowed_tags,
             "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref()), "limit": limit
         });
         let filter = temporal_filter(snapshot, &mut vars);
+        let predicate = query::predicate(&mut vars, query, literal, None);
         // FTS statistics include later inserts. Only use term membership in
         // a pinned view, with a stable revision and identity ordering.
         let score = if snapshot.is_some() {
             "known_revision"
+        } else if literal.is_some() {
+            "math::max([search::score(1) ?? 0, search::score(2) ?? 0])"
         } else {
-            score
+            "search::score(1)"
         };
         let basis = BASIS_VISIBLE.as_str();
         // Rank small references first. Only the bounded page needs full
@@ -578,7 +471,7 @@ impl EpisodeStoreClient {
         };
         let strict = select(
             &format!("id, episode_id, {score} AS score"),
-            &eligible(predicate),
+            &eligible(&predicate),
             "",
         );
         let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
@@ -587,10 +480,10 @@ impl EpisodeStoreClient {
         // An explicit refinement may fill the remaining page after strict
         // matches. Exclude those IDs before LIMIT, under the same policy.
         if rows.len() < limit
-            && let Some(description) = descriptive_query(query, binding, literal)
+            && let Some(description) = query::descriptive_query(query, binding, literal)
             && (rows.is_empty() || snapshot.is_some_and(|view| view.include_partial))
         {
-            let mut predicate = description.predicate(&mut vars, predicate);
+            let mut predicate = query::predicate(&mut vars, query, literal, Some(&description));
             if !rows.is_empty() {
                 vars["excluded"] =
                     Value::Array(rows.iter().map(|row| row["episode_id"].clone()).collect());

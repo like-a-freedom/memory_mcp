@@ -1,0 +1,165 @@
+//! Indexed lexical predicates for strict and descriptive observation search.
+
+use crate::memory::api::IdentityEvidence;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+/// The class tokenizer indexes an ASCII hyphen as a required punctuation
+/// term. Split word compounds for FTS only, after literal identity resolution.
+/// A separate literal filter checks signs even when punctuation such as
+/// an opening parenthesis shares the sign's index token.
+fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
+    let mut normalized = std::borrow::Cow::Borrowed(query);
+    for (offset, mark) in query.match_indices(['-', '+']) {
+        let before = &query[..offset];
+        let after = &query[offset + 1..];
+        if (mark == "-"
+            && before.ends_with(char::is_alphabetic)
+            && after.starts_with(char::is_alphabetic))
+            || ((before.is_empty() || before.ends_with(char::is_whitespace))
+                && after.as_bytes().first().is_some_and(u8::is_ascii_digit))
+        {
+            normalized.to_mut().replace_range(offset..=offset, " ");
+        }
+    }
+    normalized
+}
+
+// Keep the full numeric spelling, including signs, fractions and identifiers.
+// The class tokenizer can split "A7" into "A" and "7". Membership in the
+// index alone cannot distinguish the identifier from two unrelated words.
+fn numeric_token_patterns(query: &str) -> BTreeSet<String> {
+    // Whitespace, brackets and quotes delimit a token. Sentence punctuation
+    // may trail it, while internal separators belong to the value itself.
+    const LEFT: &str = r#"(?i)(?:^|[\s\p{Ps}\p{Pi}"'\x60])"#;
+    const RIGHT: &str = r#"[.,:;!?]*(?:$|[\s\p{Pe}\p{Pf}"'\x60])"#;
+    query
+        .split_whitespace()
+        .filter(|word| word.bytes().any(|b| b.is_ascii_digit()))
+        .map(|word| {
+            let token = word
+                .trim_start_matches(['(', '[', '{', '"', '\'', '\x60', '«', '“', '‘'])
+                .trim_end_matches([
+                    ')', ']', '}', '"', '\'', '\x60', '»', '”', '’', '.', ',', ':', ';', '?', '!',
+                ]);
+            format!("{LEFT}{}{RIGHT}", regex::escape(token))
+        })
+        .collect()
+}
+
+pub(super) struct DescriptiveQuery {
+    pub(super) topic: String,
+    pub(super) alias: Option<String>,
+    pub(super) terms: Vec<String>,
+}
+
+/// Bind the two possible spellings independently. A numeric alias must not
+/// restrict canonical-name matches, or occupy their slots before LIMIT.
+pub(super) fn predicate(
+    vars: &mut Value,
+    query: &str,
+    literal: Option<&str>,
+    description: Option<&DescriptiveQuery>,
+) -> String {
+    const MAX_TERMS: usize = 8;
+    let mut index = 0;
+    let mut branch = |full: &str, topic: Option<&str>| {
+        let mut bind = |text: &str| {
+            index += 1;
+            vars[format!("match{index}")] = json!(text);
+            format!("content @{index}@ $match{index}")
+        };
+        let matches = match (description, topic) {
+            // Every eligible record has the topic and at least one descriptor.
+            // Intersect postings, falling back to a topic scan for long inputs.
+            (Some(d), Some(topic)) if d.terms.len() <= MAX_TERMS => {
+                let clauses = d
+                    .terms
+                    .iter()
+                    .map(|term| bind(&format!("{topic} {term}")))
+                    .collect::<Vec<_>>();
+                format!("({})", clauses.join(" OR "))
+            }
+            (_, Some(topic)) => bind(topic),
+            _ => bind(&observation_fts_query(full)),
+        };
+        let patterns = numeric_token_patterns(full);
+        if patterns.is_empty() {
+            return matches;
+        }
+        vars[format!("numbers{index}")] = json!(patterns);
+        format!(
+            "({matches} AND array::all($numbers{index}, |$pattern| string::matches(content, $pattern)))"
+        )
+    };
+    let named = branch(query, description.map(|d| d.topic.as_str()));
+    if let Some(alias) = literal {
+        let other = branch(alias, description.and_then(|d| d.alias.as_deref()));
+        format!("({named} OR {other})")
+    } else {
+        named
+    }
+}
+
+/// Keep the resolved leading name (including a multi-word alias) intact.
+/// For unbound searches the first word is the required topic. Never relax
+/// quoted text or negation. Words containing digits must match literally
+/// and cannot contribute to the optional descriptor threshold.
+pub(super) fn descriptive_query(
+    query: &str,
+    binding: Option<&IdentityEvidence>,
+    literal: Option<&str>,
+) -> Option<DescriptiveQuery> {
+    use crate::knowledge::entity_resolution::normalize_entity_name;
+    use crate::shared::search::{search_surface_terms, unique_query_terms};
+
+    let query = query.trim();
+    let topic = match binding {
+        Some(identity) => normalize_entity_name(&identity.name),
+        None => query.split_whitespace().next()?.to_owned(),
+    };
+    let suffix = query.strip_prefix(&topic)?;
+    let alias = match literal {
+        Some(text) => Some(text.strip_suffix(suffix)?.trim()),
+        None => None,
+    };
+    let mut required = search_surface_terms(&topic);
+    if required.is_empty() || alias == Some("") {
+        return None;
+    }
+    if let Some(name) = alias {
+        required.extend(search_surface_terms(name));
+    }
+    let text = observation_fts_query(suffix.trim_end_matches(['?', '!', '.'])).to_lowercase();
+    for word in text.split_whitespace() {
+        if word.bytes().any(|b| b.is_ascii_digit()) && word.chars().all(char::is_alphanumeric) {
+            continue;
+        }
+        if !word.chars().all(char::is_alphabetic)
+            || matches!(
+                word,
+                "no" | "not"
+                    | "never"
+                    | "without"
+                    | "except"
+                    | "не"
+                    | "нет"
+                    | "без"
+                    | "кроме"
+                    | "никогда"
+            )
+        {
+            return None;
+        }
+    }
+    let mut terms = unique_query_terms(&search_surface_terms(&text));
+    terms.retain(|term| !required.contains(term) && !term.bytes().any(|b| b.is_ascii_digit()));
+    if terms.len() < 3 {
+        return None;
+    }
+    Some(DescriptiveQuery {
+        topic: observation_fts_query(&topic).into_owned(),
+        alias: alias.map(|s| observation_fts_query(s).into_owned()),
+        terms,
+    })
+}

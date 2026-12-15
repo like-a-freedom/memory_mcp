@@ -15,9 +15,11 @@ For a date range, choose `window.axis` and supply `from` or `before`. If `ambigu
 {"query":"Atlas production database"}
 ```
 
-Search one topic per call. Lead with the subject and a few words likely to occur together in the source. A date or number in the query can restrict text matches. If a descriptive query has no full match, recall may return sources matching the subject and only some of the other words. Verify each requested detail against the returned text.
+Search one topic per call. Lead with the subject and a few words likely to occur together in the source. Preserve numbers and codes as written. A standalone `7` excludes `A7`, `-7` and `7.1`. Use a window to filter dates. Verify each requested detail against the returned text.
 
-If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Numeric descriptors, quoted phrases and negation can prevent partial matching. Reuse the snapshot and window to keep the same view.
+If there is no full match, recall may return sources matching the subject and some descriptive words. Numbers and codes still constrain these results. Quoted phrases and negation can prevent partial matching.
+
+If the result is empty, changing only `include_partial` or `detail` cannot add sources on the same snapshot. Try a more distinctive subject or split independent topics. Keep required constraints. Reuse the snapshot and window to keep the same view.
 
 If full matches leave a detail unanswered, repeat the descriptive query once with `include_partial: true`, the returned `snapshot` and the same window, if any. Omit `valid_at` and `known_at` when reusing the snapshot. Full matches stay first. Related sources can follow within the same selection limit and may only support some details. Compare IDs with the first response. Use this flag only with `query`, never with `ids` or `cursor`.
 

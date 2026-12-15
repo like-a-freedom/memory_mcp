@@ -1216,6 +1216,132 @@ async fn partial_search_preserves_explicit_numbers() {
 }
 
 #[tokio::test]
+async fn strict_search_matches_whole_numbers_before_applying_the_limit() {
+    let matching = "Kiln batch 7, fired.";
+    let hits = search_notes(
+        &[
+            matching,
+            "Kiln batch -7 fired",
+            "Kiln batch 7.1 fired",
+            "Kiln batch 7-9 fired",
+            "Kiln batch A7 fired",
+            "Kiln batch 7% fired",
+        ],
+        "Kiln batch 7",
+        1,
+    )
+    .await;
+    assert_eq!(hits, [matching]);
+}
+
+#[tokio::test]
+async fn strict_search_keeps_a_sign_with_its_number() {
+    let matching = "Freezer temperature (-7).";
+    let hits = search_notes(
+        &[
+            matching,
+            "Freezer temperature 7-9",
+            "Freezer temperature -7.5",
+        ],
+        "Freezer temperature -7",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [matching]);
+}
+
+#[tokio::test]
+async fn strict_search_keeps_letters_with_their_number() {
+    let matching = "Inspect chamber A7.";
+    let hits = search_notes(
+        &[
+            matching,
+            "Inspect a chamber in bay 7",
+            "Inspect chamber A-7",
+        ],
+        "chamber a7",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [matching]);
+}
+
+#[tokio::test]
+async fn strict_search_recognizes_standalone_values_in_quoted_prose() {
+    let matching = "Guide uses `section 24 of volume 2050`.";
+    let hits = search_notes(
+        &[matching, "Guide uses section 24b of volume 2050"],
+        "section 24 volume 2050",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [matching]);
+}
+
+#[tokio::test]
+async fn descriptive_search_keeps_all_numbers_while_recovering_missing_words() {
+    let matching = "Kiln 7 batch 12 firing cycle";
+    let hits = search_notes(
+        &[
+            matching,
+            "Kiln 8 batch 12 firing cycle",
+            "Kiln 7 batch 13 firing cycle",
+            "Kiln 17 batch 12 firing cycle",
+            "Kiln 7 batch -12 firing cycle",
+            "Kiln 7 batch 12.5 firing cycle",
+            "Kiln 7 batch A12 firing cycle",
+            "Kiln 7 batch firing cycle",
+            "Oven 7 batch 12 firing cycle notes",
+        ],
+        "Kiln 7 batch 12 firing cycle notes",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [matching]);
+}
+
+#[tokio::test]
+async fn numbers_do_not_count_towards_descriptor_coverage() {
+    let hits = search_notes(
+        &["Kiln 7 batch 12"],
+        "Kiln 7 batch 12 firing cycle notes",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn a_numeric_reference_is_not_a_relaxable_descriptor() {
+    let hits = search_notes(
+        &[
+            "Kiln A13 batch firing cycle",
+            "Kiln A 12 batch firing cycle",
+        ],
+        "Kiln A12 batch firing cycle notes",
+        10,
+    )
+    .await;
+    assert!(hits.is_empty());
+}
+
+#[tokio::test]
+async fn descriptive_search_requires_the_exact_mixed_identifier() {
+    let matching = "Kiln A12 batch firing cycle";
+    let hits = search_notes(
+        &[
+            matching,
+            "Kiln A12B batch firing cycle",
+            "Kiln A 12 batch firing cycle",
+        ],
+        "Kiln A12 batch firing cycle notes",
+        10,
+    )
+    .await;
+    assert_eq!(hits, [matching]);
+}
+
+#[tokio::test]
 async fn partial_search_never_relaxes_negation() {
     let hits = search_notes(
         &["Atlas deployment allowed today"],

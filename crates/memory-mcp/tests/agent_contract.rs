@@ -993,6 +993,34 @@ async fn expanded_recall_preserves_numeric_constraints() {
 }
 
 #[tokio::test]
+async fn expanded_recall_preserves_codes_in_quoted_and_partial_sources() {
+    let mut client = Client::new().await;
+    let query = "Gauge A7 assembly safety checklist";
+    let related = "Gauge “A7” assembly safety";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":query}, {"content":related},
+                {"content":"Gauge A-7 assembly safety checklist"},
+                {"content":"Gauge A 7 assembly safety"},
+                {"content":"Gauge A70 assembly safety"}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call("recall", json!({"query":query,"include_partial":true}))
+        .await;
+    let hits = response["structuredContent"]["items"]
+        .as_array()
+        .expect("expanded");
+    assert_eq!(
+        hits.iter().map(|x| &x["content"]).collect::<Vec<_>>(),
+        [&json!(query), &json!(related)]
+    );
+}
+
+#[tokio::test]
 async fn recall_cursor_distinguishes_a_new_position_from_more_text() {
     let mut client = Client::new().await;
     let saved = client
