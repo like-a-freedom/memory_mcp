@@ -26,8 +26,15 @@ pub async fn store_observation(
     writer: &impl BatchWriter,
     content: &str,
 ) -> Result<StoredObservation, MemoryError> {
+    store_item(writer, content.into()).await
+}
+
+pub async fn store_item(
+    writer: &impl BatchWriter,
+    item: memory_mcp::memory::api::RememberItem,
+) -> Result<StoredObservation, MemoryError> {
     let command = RememberBatch {
-        items: vec![content.into()],
+        items: vec![item],
         idempotency_key: None,
     };
     let outcomes = remember_batch(writer, &Local, &command).await?;

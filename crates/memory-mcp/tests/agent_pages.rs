@@ -619,6 +619,177 @@ async fn replica_cursor_resumes_in_same_tenant_until_issuing_runtime_eviction() 
     );
 }
 
+async fn store_attributed(memory: &common::TestMemory, text: &str, bytes: usize) -> String {
+    observation::store_item(
+        &memory.service,
+        memory_mcp::memory::api::RememberItem {
+            source_ref: Some("r".repeat(bytes)),
+            interpretation: Some("x".repeat(bytes)),
+            ..text.into()
+        },
+    )
+    .await
+    .expect("store")
+    .source_id
+}
+
+#[tokio::test]
+async fn complete_attributed_source_keeps_its_last_characters_on_the_first_page() {
+    let memory = common::TestMemory::new(false).await;
+    let text = format!("{}ok", "\u{1f}".repeat(2706));
+    let id = store_attributed(&memory, &text, 8000).await;
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+
+    let page = pages
+        .addressed("local", &tags, &[id], RecallDetail::Full)
+        .await
+        .expect("page");
+
+    let payload = memory_mcp::mcp::recall_payload(&page).expect("payload");
+    assert!(page.cursor.is_none());
+    assert_eq!(payload["items"][0]["content"], text);
+    assert!(payload.to_string().len() <= 32768);
+}
+
+#[tokio::test]
+async fn split_attributed_source_reserves_space_for_the_actual_text_cursor() {
+    let memory = common::TestMemory::new(false).await;
+    let text = format!("{}ok", "\u{1f}".repeat(2730));
+    let id = store_attributed(&memory, &text, 8000).await;
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+
+    let first = pages
+        .addressed("local", &tags, &[id], RecallDetail::Full)
+        .await
+        .expect("first page");
+    let last = pages
+        .resume("local", &tags, first.cursor.as_deref().expect("next"))
+        .await
+        .expect("last page");
+
+    let payload = memory_mcp::mcp::recall_payload(&first).expect("payload");
+    assert!(payload.to_string().len() <= 32768);
+    assert!(last.cursor.is_none());
+    let prefix = &first.read.selection[0].as_ref().expect("prefix").content;
+    let suffix = &last.read.selection[0].as_ref().expect("suffix").content;
+    assert_eq!(first.next_source_offset, Some(prefix.chars().count()));
+    assert_eq!(format!("{prefix}{suffix}"), text);
+}
+
+#[tokio::test]
+async fn overview_of_two_short_attributed_texts_does_not_reserve_a_preview_warning() {
+    let memory = common::TestMemory::new(false).await;
+    let text = "a".repeat(220);
+    let id = store_attributed(&memory, &text, 7910).await;
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+
+    let page = pages
+        .addressed("local", &tags, &[id.clone(), id], RecallDetail::Overview)
+        .await
+        .expect("page");
+
+    let payload = memory_mcp::mcp::recall_payload(&page).expect("payload");
+    assert!(page.cursor.is_none());
+    assert_eq!(payload["items"][0]["content"], text);
+    assert_eq!(payload["items"][1]["content"], text);
+    assert!(
+        !page
+            .read
+            .limitations
+            .contains(&memory_mcp::memory::api::SourceLimitation::SourcePreview)
+    );
+    assert!(payload.to_string().len() <= 32768);
+}
+
+#[tokio::test]
+async fn overview_keeps_a_preview_warning_on_the_page_that_shows_the_excerpt() {
+    use memory_mcp::memory::api::SourceLimitation;
+    let memory = common::TestMemory::new(false).await;
+    let id = store_attributed(&memory, &"a".repeat(206), 7880).await;
+    let long = store_observation(&memory.service, &"l".repeat(301))
+        .await
+        .expect("store");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+
+    let first = pages
+        .addressed(
+            "local",
+            &tags,
+            &[id.clone(), id, long.source_id],
+            RecallDetail::Overview,
+        )
+        .await
+        .expect("page");
+    let last = pages
+        .resume("local", &tags, first.cursor.as_deref().expect("next"))
+        .await
+        .expect("last page");
+
+    assert_eq!(first.read.selection.len(), 2);
+    assert_eq!(first.next_source_offset, Some(0));
+    assert!(
+        !first
+            .read
+            .limitations
+            .contains(&SourceLimitation::SourcePreview)
+    );
+    assert_eq!(last.start_index, 2);
+    assert!(
+        last.read
+            .limitations
+            .contains(&SourceLimitation::SourcePreview)
+    );
+    assert!(last.cursor.is_none());
+    assert_eq!(
+        last.read.selection[0]
+            .as_ref()
+            .expect("preview")
+            .content
+            .len(),
+        300
+    );
+}
+
+#[tokio::test]
+async fn complete_escaped_sources_do_not_pay_for_an_unused_cursor() {
+    let memory = common::TestMemory::new(false).await;
+    // Each control character costs six bytes in JSON. Both texts and their
+    // metadata fit, but reserving a continuation would push them over 32 KiB.
+    let text = format!("{}ok", "\u{1f}".repeat(2685));
+    let source = store_observation(&memory.service, &text)
+        .await
+        .expect("store");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let tags = PolicyTagVisibility::new(vec![]);
+
+    let page = pages
+        .addressed(
+            "local",
+            &tags,
+            &[source.source_id.clone(), source.source_id],
+            RecallDetail::Full,
+        )
+        .await
+        .expect("page");
+
+    let payload = memory_mcp::mcp::recall_payload(&page).expect("payload");
+    assert!(page.cursor.is_none());
+    assert_eq!(page.next_source_offset, None);
+    assert!(
+        !page
+            .read
+            .limitations
+            .contains(&memory_mcp::memory::api::SourceLimitation::Truncated)
+    );
+    assert_eq!(payload["items"][0]["content"], text);
+    assert_eq!(payload["items"][1]["content"], text);
+    assert!(payload.to_string().len() <= 32768);
+}
+
 #[tokio::test]
 async fn escaped_items_share_the_serialized_page_budget_without_skipping_positions() {
     let memory = common::TestMemory::new(false).await;

@@ -126,6 +126,10 @@ pub(crate) struct RecallPayload<'a> {
     guidance: Option<String>,
 }
 
+fn item_size(item: Option<&RecalledObservation>) -> usize {
+    serde_json::json!(public_item(item)).to_string().len()
+}
+
 impl SourcePage {
     fn envelope(&self) -> RecallPayload<'_> {
         let read = &self.read;
@@ -218,16 +222,139 @@ impl SourcePage {
         (!hints.is_empty()).then(|| hints.join(" "))
     }
 
+    // The primary items are counted separately, including their separators.
+    fn envelope_size(&self) -> usize {
+        serde_json::json!(self.envelope()).to_string().len()
+    }
+
+    fn reserve_cursor(&mut self, offset: usize) {
+        // Both opaque handles come from the same fixed-width store.
+        self.cursor = Some("0".repeat(self.snapshot.len()));
+        self.next_source_offset = Some(offset);
+        if !self.read.limitations.contains(&SourceLimitation::Truncated) {
+            self.read.limitations.push(SourceLimitation::Truncated);
+        }
+    }
+
+    /// Price both possible endings using the same metadata as the wire response.
+    fn position_headers(&mut self, forced: bool) -> (usize, usize) {
+        let terminal = (!forced).then(|| self.envelope_size());
+        let count = self.read.limitations.len();
+        self.reserve_cursor(0);
+        let continued = self.envelope_size();
+        self.cursor = None;
+        self.next_source_offset = None;
+        self.read.limitations.truncate(count);
+        (terminal.unwrap_or(continued), continued)
+    }
+
+    /// Keep the last complete position that leaves room for a continuation.
+    /// Use the larger budget only if the entire remaining selection fits.
+    fn fit_positions(
+        &mut self,
+        detail: RecallDetail,
+        terms: Option<&PreviewTerms>,
+        forced: bool,
+    ) -> Result<Option<(usize, usize)>, MemoryError> {
+        let positions = self.read.selection.len();
+        if positions == 0 {
+            return Ok(None);
+        }
+        let overview = detail == RecallDetail::Overview;
+        let (mut terminal, mut continued) = self.position_headers(forced);
+        let mut used = 0;
+        let mut with_cursor = 0;
+        let mut first_preview = None;
+        for index in 0..positions {
+            if let Some(source) = &mut self.read.selection[index] {
+                if let Some(terms) = terms {
+                    center_preview(source, terms)?;
+                }
+                let (prefix, _) = crate::memory::retrieval::citation_prefix(
+                    &source.content,
+                    detail.scalar_limit(),
+                );
+                let shortened = prefix.len() < source.content.len();
+                // Only the first position can split. A preview is complete
+                // at its scalar limit and never needs a text continuation.
+                if shortened && !overview {
+                    break;
+                }
+                source.content.truncate(prefix.len());
+                if first_preview.is_none() && (shortened || source.preview_offset.is_some()) {
+                    first_preview = Some(index);
+                    self.read.limitations.push(SourceLimitation::SourcePreview);
+                    (terminal, continued) = self.position_headers(forced);
+                }
+            }
+            used += item_size(self.read.selection[index].as_ref()) + usize::from(index > 0);
+            if used + terminal > MAX_PAYLOAD {
+                break;
+            }
+            if !forced && index + 1 == positions {
+                return Ok(None);
+            }
+            if used + continued <= MAX_PAYLOAD {
+                with_cursor = index + 1;
+            }
+        }
+
+        if with_cursor == 0 {
+            // Even the first item has to give up some text for metadata.
+            if overview && first_preview.is_none() {
+                self.read.limitations.push(SourceLimitation::SourcePreview);
+            }
+            return self.split_first(detail, forced || positions > 1);
+        }
+        if first_preview.is_some_and(|index| index >= with_cursor) {
+            self.read.limitations.pop();
+        }
+        self.reserve_cursor(0);
+        Ok(Some((with_cursor, 0)))
+    }
+
+    fn split_first(
+        &mut self,
+        detail: RecallDetail,
+        later_positions: bool,
+    ) -> Result<Option<(usize, usize)>, MemoryError> {
+        let overview = detail == RecallDetail::Overview;
+        if !overview {
+            // A text cursor needs a positive offset and different guidance.
+            self.reserve_cursor(usize::MAX);
+        } else if later_positions {
+            self.reserve_cursor(0);
+        }
+        let header = self.envelope_size();
+        let first = self
+            .read
+            .selection
+            .first_mut()
+            .and_then(Option::as_mut)
+            .ok_or_else(too_large)?;
+        let body = std::mem::take(&mut first.content);
+        let room = MAX_PAYLOAD.saturating_sub(header + item_size(Some(first)));
+        let (prefix, len) =
+            crate::memory::retrieval::bounded_prefix(&body, detail.scalar_limit(), room);
+        if len == 0 {
+            return Err(too_large());
+        }
+        first.content = prefix.to_owned();
+        if overview {
+            Ok(later_positions.then_some((1, 0)))
+        } else {
+            Ok(Some((0, self.source_offset + len)))
+        }
+    }
+
     /// When a long first hit takes the entire position range, let the caller
     /// inspect the next matches without consuming them or shrinking the hit.
     fn preview_later_matches(&mut self, terms: &PreviewTerms) -> Result<(), MemoryError> {
         let later = self.read.selection.split_off(1);
-        let primary = serde_json::json!(public_item(self.read.selection[0].as_ref()))
-            .to_string()
-            .len();
+        let primary = item_size(self.read.selection[0].as_ref());
         // The envelope includes an empty items array. Account for all new
         // fields and guidance as well as escaped source bytes.
-        let before = serde_json::json!(self.envelope()).to_string().len();
+        let before = self.envelope_size();
         let limit = MAX_PAYLOAD
             .saturating_sub(primary)
             .min(before + MAX_PAYLOAD / 4);
@@ -243,7 +370,7 @@ impl SourcePage {
             if self.other_matches.is_empty() {
                 self.other_matches.push(source);
                 self.read.limitations.push(SourceLimitation::SourcePreview);
-                let size = serde_json::json!(self.envelope()).to_string().len();
+                let size = self.envelope_size();
                 let Some(room) = limit.checked_sub(size) else {
                     self.other_matches.clear();
                     self.read.limitations.pop();
@@ -312,10 +439,9 @@ impl RecallPages {
             read.limitations.push(SourceLimitation::PartialMatchesOnly);
         }
         read.selection.drain(..cursor.index);
-        let mut next = None;
-        if cursor.hints.is_some() && read.selection.len() > HINT_PAGE_SIZE {
+        let more = cursor.hints.is_some() && read.selection.len() > HINT_PAGE_SIZE;
+        if more {
             read.selection.truncate(HINT_PAGE_SIZE);
-            next = Some((HINT_PAGE_SIZE, 0));
         }
         if cursor.offset > 0 {
             let item = read
@@ -361,77 +487,15 @@ impl RecallPages {
             snapshot,
             start_index: cursor.index,
             source_offset: cursor.offset,
-            // Reserve the longest handle, offset and guidance before selecting text.
-            next_source_offset: Some(usize::MAX),
-            cursor: Some("0".repeat(64)),
+            next_source_offset: None,
+            cursor: None,
         };
-        let overview = cursor.detail == RecallDetail::Overview;
-        // Reserve preview guidance and the limitation before measuring escaped text.
-        if overview {
-            page.read.limitations.push(SourceLimitation::SourcePreview);
-        }
         let preview_terms =
             || PreviewTerms::for_search(cursor.query.as_deref(), cursor.hints.as_deref());
-        let terms = overview.then(preview_terms).flatten();
-        let mut previewed = false;
-        let added = !page.read.limitations.contains(&SourceLimitation::Truncated);
-        if added {
-            page.read.limitations.push(SourceLimitation::Truncated);
-        }
-        let mut remaining = MAX_PAYLOAD
-            .checked_sub(serde_json::json!(page.envelope()).to_string().len())
-            .ok_or_else(too_large)?;
-        for (index, item) in page.read.selection.iter_mut().enumerate() {
-            if let (Some(terms), Some(source)) = (&terms, item.as_mut()) {
-                center_preview(source, terms)?;
-            }
-            let body = item
-                .as_mut()
-                .map(|source| std::mem::take(&mut source.content));
-            let overhead = serde_json::json!(public_item(item.as_ref()))
-                .to_string()
-                .len()
-                + usize::from(index > 0);
-            let room = remaining.saturating_sub(overhead);
-            if overhead > remaining {
-                if index == 0 {
-                    return Err(too_large());
-                }
-                next = Some((index, 0));
-                break;
-            }
-            if let (Some(source), Some(body)) = (item, body) {
-                let (prefix, len) = crate::memory::retrieval::bounded_prefix(
-                    &body,
-                    cursor.detail.scalar_limit(),
-                    room,
-                );
-                if prefix.len() < body.len() {
-                    // A preview ends at the scalar cap. Defer byte-constrained
-                    // entries to a fresh page when possible.
-                    if index > 0 && (!overview || len < cursor.detail.scalar_limit()) {
-                        next = Some((index, 0));
-                        break;
-                    }
-                    if len == 0 {
-                        return Err(too_large());
-                    }
-                    if !overview {
-                        source.content = prefix.to_owned();
-                        next = Some((0, cursor.offset + len));
-                        break;
-                    }
-                    previewed = true;
-                }
-                remaining = room - (serde_json::json!(prefix).to_string().len() - 2);
-                previewed |= source.preview_offset.is_some();
-                let bytes = prefix.len();
-                source.content = body;
-                source.content.truncate(bytes);
-            } else {
-                remaining = room;
-            }
-        }
+        let terms = (cursor.detail == RecallDetail::Overview)
+            .then(preview_terms)
+            .flatten();
+        let next = page.fit_positions(cursor.detail, terms.as_ref(), more)?;
         page.next_source_offset = next.map(|(_, offset)| offset);
         page.cursor = if let Some((index, offset)) = next {
             if offset > 0
@@ -450,16 +514,8 @@ impl RecallPages {
             cursor.offset = offset;
             Some(self.handles.save(owner, Handle::Cursor(cursor)).await?)
         } else {
-            if added {
-                page.read.limitations.pop();
-            }
             None
         };
-        if overview && !previewed {
-            page.read
-                .limitations
-                .retain(|l| *l != SourceLimitation::SourcePreview);
-        }
         Ok(page)
     }
 }

@@ -13,7 +13,7 @@ Start with `hints` and a few distinct clues to discover earlier decisions. Keep 
 * Use `remember` for authorized source text. Preserve source wording and inspect each receipt.
 * Use `retract` for an explicitly authorized withdrawal. Check the ID and reason first.
 
-If `other_matches` previews later hits, verify their IDs as for overview. The cursor continues the first source.
+Check for `cursor` even on short pages. Send it alone to continue. If `other_matches` previews later hits, verify their IDs as for overview. The cursor continues the first source.
 
 On `rate_limited`, wait before retrying the unchanged call. Keep any original write key. Bound retries and stop if the limit persists.
 

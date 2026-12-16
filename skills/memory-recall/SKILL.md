@@ -67,7 +67,7 @@ Before using a note elsewhere, check who said it, what it applies to and which v
 
 Keep `query` and `hints` together within 4096 UTF-8 bytes. Address up to 64 IDs per call, each at most 128 bytes.
 
-Send `cursor` alone to continue. It carries the detail level and filters. An `invalid_arguments` error on `cursor` means to remove extra fields. Restart the read if the cursor is invalidated. A positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint.
+Page length varies with escaped text and metadata. Check for `cursor` even on a short page. Send `cursor` alone to continue. It carries the detail level and filters. An `invalid_arguments` error on `cursor` means to remove extra fields. Restart the read if the cursor is invalidated. A positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint.
 
 With `selection_limit`, more matches exist outside the selected sources. A cursor only continues within that selection. Refine the query or split a relevant time range into adjacent windows on the same axis. Keep the query constraints, `include_partial` setting and returned `snapshot`. Time windows can exclude undated sources.
 

@@ -268,6 +268,11 @@ snapshot. Date windows alone cannot establish coverage of undated sources.
 The per-source limits for brief, standard and full are 300, 1,200 and
 8,000 Unicode scalars respectively, subject to byte budgets. `start_index`
 and `source_offset` describe the first position and offset on this page.
+Count JSON escaping and metadata against the 32 KiB page budget. Charge
+preview guidance only on pages that show an excerpt. If the remaining
+selection fits on a final page, omit the cursor and its guidance when
+sizing that page. Otherwise reserve space for continuation before emitting
+text. Keep per-source and shortlist limits in both cases.
 Return `next_source_offset` only alongside a cursor. A positive offset
 continues the current source, and zero starts the next selection position.
 This is a hint, never a request parameter. A cursor can still be invalidated.
