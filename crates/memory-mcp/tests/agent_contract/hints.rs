@@ -1605,3 +1605,15 @@ async fn recall_hints_do_not_suggest_dropping_a_resolved_subject_on_a_partial_ma
     assert!(guidance.contains("required") && guidance.contains("query"));
     assert!(!guidance.contains("hints alone"), "{guidance}");
 }
+
+#[tokio::test]
+async fn recall_identifies_an_array_instead_of_a_hint_string() {
+    let mut client = Client::new().await;
+    let response = client
+        .call("recall", json!({"hints":["orchard irrigation"]}))
+        .await;
+    let error = &response["structuredContent"];
+    assert_eq!(error["code"], "invalid_arguments");
+    assert_eq!(error["field"], "hints");
+    assert_eq!(error["message"], "Supply hints as one non-empty string.");
+}

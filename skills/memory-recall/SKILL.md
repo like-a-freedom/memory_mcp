@@ -11,7 +11,7 @@ Before choosing an action, identify which details depend on prior decisions, pre
 
 On `rate_limited`, wait before retrying the same selection. A refused call says nothing about whether evidence exists.
 
-* To discover prior context, use a few distinctive words in `hints`, for example `{"hints":"ceramics workshop studio rental reimbursement"}`.
+* To discover prior context, pass `hints` as one string of distinctive words, for example `{"hints":"ceramics workshop studio rental reimbursement"}`.
 * To require a subject or identifier while exploring related details, use both fields, for example `{"query":"Hoist L-4","hints":"maximum load inspection"}`.
 * To find a specific record, use `query` alone. Put exact numbers and codes here.
 

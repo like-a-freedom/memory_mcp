@@ -106,6 +106,12 @@ impl RecallParams {
                 "Send the cursor alone. It carries the detail level and filters. With selection_limit, narrow the query or window on the same snapshot for matches outside this selection.",
             ));
         }
+        if fields
+            .get("hints")
+            .is_some_and(|v| v.as_str().is_none_or(|s| s.trim().is_empty()))
+        {
+            return Err(("hints", "Supply hints as one non-empty string."));
+        }
         if fields.contains_key("include_partial")
             && (!fields.contains_key("query") || fields.contains_key("hints"))
         {
