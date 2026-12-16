@@ -41,8 +41,10 @@ and ranking study](RECALL_SEMANTIC_SELECTION.md) compares read costs
 and local models. See [passage visibility](RECALL_PASSAGE_VISIBILITY.md)
 for a check on what a reader sees in a long source. The [word order
 comparison](RECALL_QUERY_ORDER.md) separates gains and losses at a fixed
-rank from the evidence visible on the first page. These replays keep
-the original grades fixed.
+rank from the evidence visible on the first page. The [3.2.1 patch
+checks](RECALL_RELEASE_VERIFICATION.md) compare the published 3.2.0
+executable with the revised search and pagination code on 1,900 public
+questions. These replays keep the original grades fixed.
 
 ## LongMemEval-V2
 

@@ -83,6 +83,32 @@ once per opening. Several openings can belong to the same task.
 The [original grades](DOLPHINBENCH_DISCOVERY.md#agent-results) are
 unchanged. No actor, judge or new model run was involved.
 
+### What was new by the first action?
+
+The two facts newly visible in opening 206 already had a complete source
+in another response by the first checked action. Count a fact once per
+assignment to avoid rewarding repeated evidence. Use the same 28 pairs
+with checked actions, retain ordinary search openings and replace only
+the topical openings with the responses from `fb576a33` at the recorded
+cutoffs. Compare the union with both the original openings and all reads
+before the action. All three counts agree in each arm.
+
+| Arm | Facts with a complete source / 63 | Tasks with every fact covered / 28 |
+| --- | ---: | ---: |
+| Reference | 20 | 7 |
+| Discovery | 30 | 12 |
+
+The [one extra read comparison](RECALL_SEMANTIC_SELECTION.md#what-does-one-extra-read-buy)
+addresses a different question. Keep all original evidence and add the
+first eligible optional search, at standard detail. On `fb576a33` the
+agent's own search words still reach 37 of 63 facts on the discovery
+arm, with every fact covered on 15 tasks. These 21 extra reads are
+hypothetical. Using the full user request at that same opportunity gave
+31 facts, down from 34 before the word-order change, with 13 fully
+covered tasks on both builds. Using the agent's words at all 27 eligible
+openings gave the same totals as the first opportunity alone. None of
+these counts predicts whether the agent would request or use the text.
+
 ## Android transfer check
 
 Use the [Android corpus and ordering](RECALL_COMPOSITE_TERMS.md#unseen-questions)
@@ -140,3 +166,5 @@ binary. No terms, thresholds or prompts were selected from these results.
 | Earlier history lists | `a5d3edda1ca7ba251ad732919ee2033195de0b7c5e2a99aa1a161cf1872aa436` |
 | Later history lists | `7efb6909d73d6b553bfe412db738735295f84d44ba96a14a6b422494b9e8001f` |
 | Paired Android trace | `8e1742a1e066d137c718aa3447db105031da7587ebbc51d5ea7633b4b68572cf` |
+| Additional read protocol | `e202a8408ea251acc4bf9be5304b90fec923f336b8aa1de773fc13adbf9a8202` |
+| Additional read trace | `b7c50c771f9f289930a9c8b3f27ce3216e42ab44fa0a88c152e896f946a6c74c` |
