@@ -70,30 +70,6 @@ fn topic_terms(vars: &mut Value, text: &str) -> Option<Vec<String>> {
     (!terms.is_empty()).then_some(terms)
 }
 
-/// The class tokenizer gives at most one stem per alphabetic term.
-/// Two different term positions differ in at least one bit. For each bit,
-/// intersect the postings for its two groups, then union the intersections.
-/// This needs logarithmically many predicates instead of all word pairs.
-/// The analyzer still checks distinct stems on the surviving rows.
-fn two_term_candidates(vars: &mut Value, terms: &[String]) -> (String, usize) {
-    let mut clauses = Vec::new();
-    let mut slot = 0;
-    for bit in 0..terms.len().next_power_of_two().ilog2() {
-        let mut groups = [Vec::new(), Vec::new()];
-        for (index, word) in terms.iter().enumerate() {
-            groups[(index >> bit) & 1].push(word.as_str());
-        }
-        let [left, right] = groups.map(|group| {
-            let index = slot;
-            slot += 1;
-            vars[format!("group{index}")] = json!(group.join(" "));
-            format!("content @{index},OR@ $group{index}")
-        });
-        clauses.push(format!("({left} AND {right})"));
-    }
-    (format!("({})", clauses.join(" OR ")), slot)
-}
-
 // A period applies to observation time. Independent written values
 // (e.g. a reference number) remain useful even within that period.
 fn period_match(vars: &mut Value, text: &str) -> &'static str {
@@ -235,7 +211,7 @@ pub(super) fn statement(
         // Only the index analyzer knows when different spellings reduce
         // to one word. NULL requests the ordinary all-terms fallback.
         (
-            two_term_candidates(vars, &terms),
+            query::two_term_candidates(vars, &terms, 0),
             "array::len(hits) >= 2",
             "IF array::len($words) < 2 { RETURN [NULL]; };",
         )
@@ -245,7 +221,7 @@ pub(super) fn statement(
         // cannot supply two clues. Verify the whole spelling below.
         terms.push(query::observation_fts_query(&codes.join(" ")).into_owned());
         (
-            two_term_candidates(vars, &terms),
+            query::two_term_candidates(vars, &terms, 0),
             "array::len(hits) >= 2 OR (array::len(hits) = 1 AND array::intersect(literals, $hint_codes) != [])",
             prepare_codes,
         )

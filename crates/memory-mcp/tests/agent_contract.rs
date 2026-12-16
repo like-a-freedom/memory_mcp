@@ -2459,3 +2459,28 @@ async fn fallback_keeps_the_sixteenth_word_when_the_opening_exceeds_a_short_pref
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["content"], lead);
 }
+
+#[tokio::test]
+async fn long_fallback_accepts_distant_descriptor_positions_but_requires_distinct_stems() {
+    let mut client = Client::new().await;
+    let lead = "Juniper K-17 greenhouse ventilation.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":lead},
+                {"content":"Juniper K-17 greenhouse greenhouses."},
+                {"content":"Juniper K-170 greenhouse ventilation."},
+                {"content":"Ash K-17 greenhouse ventilation."}
+            ]}),
+        )
+        .await;
+    let response = client.call("recall", json!({
+        "query":"Juniper K-17 greenhouse greenhouses summer timing override exceptions weekend ventilation"
+    })).await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], lead);
+}

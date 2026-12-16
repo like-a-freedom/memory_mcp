@@ -186,6 +186,11 @@ async def measure(binary, home, cid, password, clients, rounds, concurrent_start
             ("required", {"query": "41225010", "hints": TOPIC}),
             ("absent", {"hints": "lighthouse ferry coastal departure"}),
         ]
+        if not rounds:
+            # Most records share the subject and just one descriptor.
+            cases.append(
+                ("sparse", {"query": TOPIC + " lighthouse ferry coastal departure"})
+            )
         expected = {}
         for wave in range(rounds or len(cases)):
             assignments = [

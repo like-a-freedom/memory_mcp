@@ -180,6 +180,33 @@ fn guarded(vars: &mut Value, index: usize, matches: String, patterns: BTreeSet<S
     )
 }
 
+/// The class tokenizer gives at most one stem per alphabetic term.
+/// Two different term positions differ in at least one bit. For each bit,
+/// intersect the postings for its two groups, then union the intersections.
+/// This needs logarithmically many predicates instead of all word pairs.
+/// The analyzer still checks distinct stems on the surviving rows.
+pub(super) fn two_term_candidates(
+    vars: &mut Value,
+    terms: &[String],
+    mut slot: usize,
+) -> (String, usize) {
+    let mut clauses = Vec::new();
+    for bit in 0..terms.len().next_power_of_two().ilog2() {
+        let mut groups = [Vec::new(), Vec::new()];
+        for (index, word) in terms.iter().enumerate() {
+            groups[(index >> bit) & 1].push(word.as_str());
+        }
+        let [left, right] = groups.map(|group| {
+            let index = slot;
+            slot += 1;
+            vars[format!("group{index}")] = json!(group.join(" "));
+            format!("content @{index},OR@ $group{index}")
+        });
+        clauses.push(format!("({left} AND {right})"));
+    }
+    (format!("({})", clauses.join(" OR ")), slot)
+}
+
 pub(super) fn predicate(
     vars: &mut Value,
     query: &str,
@@ -187,7 +214,19 @@ pub(super) fn predicate(
     alternate_word: Option<&str>,
     description: Option<&DescriptiveQuery>,
 ) -> String {
-    const MAX_TERMS: usize = 8;
+    // A small union of exact pairs is selective. Above that budget,
+    // intersect descriptor groups once across both subject spellings.
+    const MAX_PAIR_SLOTS: usize = 16;
+    let spellings = if literal.is_some() { 2 } else { 1 };
+    let alphabetic = description.filter(|d| {
+        d.terms
+            .iter()
+            .all(|word| word.chars().all(char::is_alphabetic))
+    });
+    let paired = alphabetic.filter(|d| {
+        let n = d.terms.len();
+        n.saturating_mul(n.saturating_sub(1)) / 2 <= MAX_PAIR_SLOTS / spellings
+    });
     let mut index = 0;
     let mut branch = |full: &str, topic: Option<&str>, word: Option<&str>| {
         let mut bind = |text: &str| {
@@ -195,27 +234,12 @@ pub(super) fn predicate(
             vars[format!("match{index}")] = json!(text);
             format!("content @{index}@ $match{index}")
         };
-        let matches = match (description, topic) {
-            (Some(d), Some(topic)) if d.terms.len() <= MAX_TERMS => {
-                // Every admissible result has two distinct descriptor stems.
-                // Under the class tokenizer each alphabetic word contributes
-                // at most one. Intersect their postings before reading text.
-                // Stay within the existing budget for both spellings combined.
-                let count = d.terms.len();
-                let pairs = count * count.saturating_sub(1) / 2;
-                let spellings = if literal.is_some() { 2 } else { 1 };
-                let use_pairs = pairs * spellings <= 2 * MAX_TERMS
-                    && d.terms
-                        .iter()
-                        .all(|word| word.chars().all(char::is_alphabetic));
+        let matches = match (paired, topic) {
+            (Some(d), Some(topic)) => {
                 let mut clauses = Vec::new();
                 for (i, term) in d.terms.iter().enumerate() {
-                    if use_pairs {
-                        for other in &d.terms[..i] {
-                            clauses.push(bind(&format!("{topic} {term} {other}")));
-                        }
-                    } else {
-                        clauses.push(bind(&format!("{topic} {term}")));
+                    for other in &d.terms[..i] {
+                        clauses.push(bind(&format!("{topic} {term} {other}")));
                     }
                 }
                 format!("({})", clauses.join(" OR "))
@@ -228,7 +252,7 @@ pub(super) fn predicate(
         guarded(vars, index, matches, patterns)
     };
     let named = branch(query, description.map(|d| d.topic.as_str()), None);
-    if let Some(alias) = literal {
+    let subject = if let Some(alias) = literal {
         let other = branch(
             alias,
             description.and_then(|d| d.alias.as_deref()),
@@ -237,6 +261,14 @@ pub(super) fn predicate(
         format!("({named} OR {other})")
     } else {
         named
+    };
+    if let Some(d) = alphabetic
+        && paired.is_none()
+    {
+        let (groups, _) = two_term_candidates(vars, &d.terms, index + 1);
+        format!("({subject} AND {groups})")
+    } else {
+        subject
     }
 }
 
