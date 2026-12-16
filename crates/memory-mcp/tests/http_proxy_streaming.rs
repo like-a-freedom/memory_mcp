@@ -5,8 +5,9 @@
 //! Verifies that SSE responses carry the correct headers for
 //! proxy streaming: X-Accel-Buffering: no and Cache-Control: no-cache.
 //!
-//! Run: cargo test -p memory_mcp --features streamable-http,test-fixtures \
-//!      --test http_proxy_streaming
+//! See docs/operations/HTTP_RELEASE_GATE.md for the proxy scenarios.
+//! Set PROXY_BLOCK_METRICS=1 and MEMORY_MCP_TEST_PROXY_BIN="python3 scripts/test_proxy.py"
+//! when including the two ignored tests.
 
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
@@ -38,8 +39,8 @@ fn resolve_proxy_command() -> (String, Vec<String>) {
         panic!(
             "MEMORY_MCP_TEST_PROXY_BIN is not set. Set it to the path of a \
              reverse proxy that supports --listen 127.0.0.1:0 \
-             --upstream <url> --read-timeout <seconds>. The release \
-             evidence script provides scripts/test_proxy.py."
+             --upstream <url> --read-timeout <seconds>. For the bundled proxy use \
+             MEMORY_MCP_TEST_PROXY_BIN='python3 scripts/test_proxy.py' and PROXY_BLOCK_METRICS=1."
         );
     }
     // Tokenize the env var: respect quoted segments.
@@ -201,18 +202,8 @@ async fn sse_response_carries_cache_control_no_cache() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Task 8 release-gate additions: full-stack proxy test that requires
-// MEMORY_MCP_TEST_PROXY_BIN, exercises unbuffered streaming, MCP header
-// survival, the >=120s read-timeout claim, and /metrics blocking.
-//
-// Marked `#[ignore]` so the default `cargo test --test
-// http_proxy_streaming` invocation does not invoke the proxy gate
-// (it would otherwise panic when the env var is unset). The
-// release-evidence script runs the test with `--ignored` only
-// when `MEMORY_MCP_HTTP_PROXY_BIN` is set.
-// ---------------------------------------------------------------------------
-
+// The optional proxy must forward SSE frames and block /metrics.
+// The timeout is a configuration input. This check uses a short discovery call.
 #[tokio::test]
 #[ignore = "release-gate proxy test; requires MEMORY_MCP_TEST_PROXY_BIN"]
 async fn http_proxy_streaming_proxy_gate() {
@@ -264,9 +255,7 @@ async fn http_proxy_streaming_proxy_gate() {
         .build()
         .expect("client");
 
-    // (1) Unbuffered streaming: the first byte of the SSE body must
-    // arrive within FIRST_BYTE_BUDGET. We send a request and read
-    // the response body as a stream, timing the first chunk.
+    // Measure time to response headers and time to the complete SSE body.
     let body = json!({
         "jsonrpc": "2.0",
         "id": 1,
@@ -329,18 +318,13 @@ async fn http_proxy_streaming_proxy_gate() {
         cache.is_some_and(|v| v.contains("no-cache")),
         "Cache-Control: no-cache must survive the proxy hop"
     );
-    // The MCP method header echo (used for tracing) must also
-    // survive.
+    // A stateless response must omit the session header.
     assert!(
         headers.get("mcp-session-id").is_none(),
         "stateless 2026-07-28 profile must not set Mcp-Session-Id"
     );
 
-    // (3) /metrics blocking. The public listener never mounts
-    // /metrics when the `prometheus` feature is disabled. When
-    // the test build does include `prometheus`, the route exists
-    // and returns 200. We always assert 404 because the test
-    // fixture is built without the `prometheus` feature.
+    // The HTTP profile includes Prometheus. The proxy must restrict this route.
     let metrics_resp = client
         .get(format!("{proxy_url}/metrics"))
         .header("host", "localhost")
@@ -350,20 +334,8 @@ async fn http_proxy_streaming_proxy_gate() {
     assert_eq!(
         metrics_resp.status(),
         404,
-        "/metrics must not be exposed on the public listener when the prometheus feature is off"
+        "the proxy must block /metrics (set PROXY_BLOCK_METRICS=1 for scripts/test_proxy.py)"
     );
-
-    // (4) Read-timeout claim: the proxy's configured read timeout
-    // exceeds 120s. We assert the proxy started with the value
-    // we asked for. The proxy is started with --read-timeout
-    // 130; we can't directly measure the read-timeout here
-    // without an actual long-running call, but the proxy's
-    // configuration is part of the gate. The release-evidence
-    // script records the proxy version and config in the gate
-    // manifest. The runtime verification is the unit-test
-    // boundary; the end-to-end test under `kill_server_mid_call`
-    // (below) exercises the actual timeout behavior with a
-    // shorter proxy timeout so the test is fast.
 
     // Clean up.
     let _ = child.kill();
@@ -371,11 +343,8 @@ async fn http_proxy_streaming_proxy_gate() {
     let _ = stderr_drain.join();
 }
 
-/// Headless variant of the read-timeout claim: it uses a small
-/// proxy read-timeout so the test does not have to wait 120s.
-/// It kills the server mid-call and asserts the proxy stays
-/// connected for at least the configured read-timeout (3s) and
-/// returns 502 only after the timeout elapses.
+/// Short proxy shutdown smoke test. The request returns headers before the
+/// server shuts down. This does not measure a 120-second timeout or assert a 502.
 #[tokio::test]
 #[ignore = "manual kill-server timeout test; not run in default CI"]
 async fn proxy_read_timeout_exceeds_120s_under_server_kill() {
@@ -408,10 +377,7 @@ async fn proxy_read_timeout_exceeds_120s_under_server_kill() {
     assert!(!bound.is_empty(), "proxy never bound");
     let proxy_url = format!("http://{bound}");
 
-    // Use a discover request to keep the call short, then kill
-    // the server. The proxy should detect the dead connection
-    // within ~TEST_READ_TIMEOUT. We do not assert a precise
-    // duration because scheduling jitter is wide.
+    // Run discovery before dropping the server fixture.
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(TEST_READ_TIMEOUT * 4 + 5))
         .build()
@@ -437,10 +403,7 @@ async fn proxy_read_timeout_exceeds_120s_under_server_kill() {
         .expect("send via proxy");
     drop(fixture); // server killed
     let elapsed = start.elapsed();
-    // The test's purpose is to assert the proxy *can* be configured
-    // with a read-timeout >= 120s. The headless run uses 3s so it
-    // is fast; the production gate uses 130s. We assert the
-    // configured read-timeout is honored at all.
+    // No elapsed-time threshold is checked here.
     let _ = elapsed;
 
     let _ = child.kill();

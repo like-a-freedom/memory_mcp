@@ -1,31 +1,60 @@
-# Known Limitations
+# Operating limits
 
-## v1 Limitations
+## Tenants and credentials
 
-1. **No tenant-scoped data export** — Data cannot be exported per-tenant. Full database export includes all tenants.
+* Use remote SurrealDB for shared HTTP deployments. Embedded HTTP
+  storage is for development. The [local stdio profile](../../README.md#quick-start)
+  uses an embedded store by default.
+* The HTTP service has no tenant export or single-tenant restore API.
+  Back up the registry and tenant data together. The
+  [restore drill](RESTORE_DRILL.md) covers changes since a snapshot,
+  including deletions and revocations.
+* Tenant namespaces stay reserved after deletion. Clients cannot query
+  another tenant. A [local administrator](LOCAL_ADMIN.md#12-administrator-access-and-limits)
+  can issue a key for any locally managed client.
+* Browser sessions expire at idle and absolute limits. Keep API keys
+  separately. A key secret appears once. [Replace a lost key](CREDENTIAL_ROTATION.md)
+  before resuming the client.
 
-2. **No per-tenant restore** — Restore operations affect the entire SurrealDB instance, not individual tenants.
+## Changing embedding providers
 
-3. **Historical backup resurrection** — Restored data may include records marked as deleted before the snapshot timestamp. Deleted tenants are not automatically re-deleted after restore.
+An incompatible vector signature can leave a tenant on lexical and
+graph retrieval. Backfill fills missing fact vectors. It cannot
+replace existing vectors from another model. Check the effective model,
+provider, endpoint, dimension and `embedding.reembed_required` events.
 
-4. **Embedded SurrealDB profile warning** — The embedded SurrealDB profile is intended for development and testing only. It does not provide the isolation, durability, or performance characteristics required for production multi-tenant deployments.
+For a ready HTTP tenant use `POST /api/v1/operator/tenants/{id}/reembed`.
+The [operator handler](../../crates/memory-mcp/src/control/operator.rs)
+queues a tenant job. Verify completion and run a semantic query.
 
-5. **Namespace binding is never reused** — Once a Tenant's namespace binding is assigned, it is never reassigned to another Tenant, even after deletion. This prevents data leakage but means namespace values grow monotonically.
+`memory_mcp reembed` uses the namespace selected at startup. It cannot
+select a tenant by account ID. For an interrupted rebuild with a missing
+index, follow [offline recovery](REEMBED_COORDINATION.md). It requires
+the exact tenant storage binding and a complete catalog.
 
-6. **No cross-tenant queries** — By design, tenants cannot query each other's data. This is enforced at the storage layer via namespace isolation.
+## OIDC availability
 
-7. **Session lifetime limits** — Browser sessions have absolute and idle expiry limits (configurable). Long-running operations may be interrupted by session expiry.
+`/health/ready` reports `oidc.enabled`, `oidc.metadata` and `oidc.jwks`
+without contacting the provider. HTTP readiness can stay green while
+OIDC sign-in fails. Established sessions and API keys retain their
+usual expiry, policy and revocation checks.
 
-8. **API key secret shown once** — API key secrets are only displayed at creation time. If lost, a new key must be generated.
+| Signal | Meaning and response |
+| --- | --- |
+| `metadata` | `disabled`, `initializing`, `ready`, `backoff` or `invalid_response`. After successful discovery, restart for issuer, endpoint or signing-policy changes |
+| `jwks` | `disabled`, `empty`, `fresh` or `stale`. A cold process needs verification keys. Keys expire 300 seconds after the last successful fetch. A successful refresh drops omitted keys immediately |
+| `503 temporarily_unavailable` | Verification unavailable. The response includes `Cache-Control: no-store` and `Retry-After`. Start a fresh sign-in after a failed token exchange. A code is sent once |
+| `401` | Invalid credentials. Bearer requests include a challenge |
 
-9. **Cross-provider vectors need an operator reembed** — In the HTTP profile, a tenant whose stored fact vectors were written by a *different* embedding provider (a changed `EMBEDDINGS_PROVIDER`, `EMBEDDINGS_MODEL`, `EMBEDDINGS_BASE_URL`, or effective dimension) stays on lexical/graph retrieval until an operator rewrites its vectors through the reembed route. The automatic backfill job does **not** apply to such a tenant: backfill only fills facts whose `embedding` is absent, and these facts already carry one. Automatic rewriting is deliberately not performed, because replacing every stored vector is a destructive, non-reversible operation on tenant data and is not a decision a background job should make.
+[Provider requests](../../crates/memory-mcp/src/control/oidc/provider.rs)
+have a two-second connect timeout, five-second total timeout, a 256 KiB
+body limit and no redirects. [Retries](../../crates/memory-mcp/src/control/oidc/retry.rs)
+use exponential backoff with jitter from 1 to 60 seconds. A 429 or 503
+can extend the wait to 300 seconds via `Retry-After`. Invalid metadata
+and other permanent errors retry after 60 seconds.
 
-10. **The stdio `reembed` command cannot reach an HTTP tenant** — `memory_mcp reembed` binds the Active Namespace selected at startup (`service::reembed` reads `self.active_namespace`), and an HTTP tenant lives in a per-tenant namespace provisioned through `SURREALDB_TENANT_*`. Running the stdio command against an HTTP deployment therefore rewrites whichever namespace the stdio binary was pointed at, not the tenant you are trying to repair. There is no CLI verb for HTTP tenants on either binary by design: `memory_mcp_http` exposes no `reembed` command, and operator automation is expected to use `POST /api/v1/operator/tenants/{id}/reembed`. Until an operator does, a degraded tenant stays degraded — the status line `embedding.reembed_required` in the tenant's logs is the signal, and backfill will not clear it.
-
-11. **OIDC availability and trust limits** — A cold process without verification keys cannot validate OIDC credentials. Fresh JWKS remain usable during provider outages for at most 300 seconds from the last successful fetch; failed refreshes never extend this deadline. Expired keys are refused, and a successful replacement removes omitted keys immediately. Discovery metadata stays fixed for the process lifetime after validation: restart after issuer, endpoints or signing-policy changes. There is no persistent cache or stale-key grace period.
-
-OIDC discovery/JWKS failures do not terminate HTTP or gate overall readiness. `/health/ready` includes `oidc.enabled`, `oidc.metadata` (`disabled`, `initializing`, `ready`, `backoff`, `invalid_response`) and `oidc.jwks` (`disabled`, `empty`, `fresh`, `stale`), without making provider requests. Health availability does not promise OIDC sign-in availability.
-
-Provider-dependent authentication returns `503 temporarily_unavailable`, `Cache-Control: no-store` and a positive `Retry-After` when verification cannot proceed. Invalid credentials return `401` (bearer requests include the authentication challenge). API keys and valid established sessions remain independent; their normal expiry, revocation and policy checks still apply. A token exchange is sent once: after timeout or provider failure, restart sign-in with a new authorization flow rather than replaying the consumed code.
-
-Requests use a two-second connect timeout, five-second total timeout, no redirects and a 256 KiB streaming body limit. Discovery/JWKS retries use exponential equal jitter (1–60 seconds); `429`/`503` Retry-After can extend this to 300 seconds. Invalid metadata and other non-transient responses retry after 60 seconds. JWKS refreshes share one gate and a minimum one-second cooldown; proactive refresh runs at 240–270 seconds. Provider response bodies, tokens and credentials are never diagnostics.
+[JWKS refreshes](../../crates/memory-mcp/src/control/oidc/jwks.rs) share
+one gate with at least one second between requests. Proactive refresh
+starts at 240–270 seconds. Failed refreshes never extend key lifetime.
+There is no persistent cache. Keep credentials, tokens and provider
+response bodies out of diagnostics.

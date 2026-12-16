@@ -143,11 +143,12 @@ counters and timing remain available. New fields carrying user data need an
 explicit safe encoding before they are emitted; this name-based boundary is
 defense in depth, not arbitrary-secret detection.
 
-Query analytics are separate from diagnostic logs. `QUERY_LOGGING_ENABLED`
-defaults to `false`; when explicitly set to `true`, successful
-`assemble_context` calls persist the raw query in the `query_log` table for the
-configured retention period. Treat enabling that feature as an explicit data
-retention decision.
+Query analytics use separate storage. `QUERY_LOGGING_ENABLED` defaults
+to `false`. Enabling it lets the internal [context assembler](../../crates/memory-mcp/src/memory/retrieval/logging.rs)
+store raw queries in `query_log` for the configured retention period.
+Review retention before enabling it. The `assemble_context` event name
+identifies the internal operation. See the [v3 agent tools](../../README.md#mcp-tools)
+for the current public surface.
 
 ## HTTP startup memory diagnostics
 

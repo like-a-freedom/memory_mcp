@@ -1,72 +1,47 @@
-# HTTP Interoperability Matrix
+# HTTP interoperability matrix
 
-This matrix is the record of which MCP clients and SDKs have been
-exercised against the `memory_mcp_http` deployment. Rows are populated
-only by running real clients against a real deployment and recording
-the outcome; they are not populated from code inspection.
-
-Rows are optional compatibility notes for the current single-user project.
-`Not executed` is an honest coverage state, not a release-blocking gate.
+No v3 client and version pair has a recorded pass here. The
+[server checks](HTTP_RELEASE_GATE.md) and [earlier conformance runs](CONFORMANCE.md)
+answer separate questions. Record a client result only after testing
+that release against a running HTTP deployment.
 
 ## How a row becomes `Pass`
 
-1. Pick a pinned version (see the table) and check out that client in a
-   local workspace directory of your choice.
-2. Launch the in-tree test proxy from the same workspace root so
-   the streaming claim is validated alongside the client behavior.
-3. Drive each step, using the exchange the row's protocol era actually uses:
-   - **Discover**: on a `2026-07-28` row, `server/discover` must return a
-     non-empty capabilities block. On a `2025-11-25` row, `client.initialize()`
-     must return a negotiated handshake-era `protocolVersion` and a usable
-     capabilities block, and the response must carry no `Mcp-Session-Id`.
-   - **Tool call**: `client.tools/call` with `ingest` and
-     `assemble_context` must return a 200 with a valid envelope.
-   - **Notification**: `client.sendNotification` must return 202
-     with an empty body.
-   - **SSE final response**: the streamed `data:` line must echo
-     the request id.
-4. Record the version and evidence path on the row.
+1. Pin the client and server versions. Record the proxy, enabled
+   methods, public path prefix and requested protocol revision. Check
+   [streaming and access to metrics](HTTP_RELEASE_GATE.md#proxy-streaming).
+2. Discover the server using the client's [protocol revision](../adr/0071-dual-era-mcp-http-profile.md).
+   For `2026-07-28` use `server/discover` and verify capabilities. For
+   `2025-11-25` use `initialize` and verify the negotiated version.
+   Expect no `Mcp-Session-Id`.
+3. Check `tools/list` against the [grants](../../README.md#mcp-tools).
+   In a disposable account with write and read access, call `remember`
+   with a synthetic observation. Verify the receipt. Call `recall` by
+   public ID and check the returned text and ID. Check tool errors
+   even when HTTP returns 200.
+4. Send a supported notification. Expect 202 and an empty body.
+   For an SSE request, check that the final response carries the request ID.
+5. Record the outcome of each step. If a client cannot exercise a
+   step, say which one. Keep that row open.
 
 ## Matrix
 
-| Client/SDK | Exact version | Protocol | Discover | Tool call | Notification | SSE final response | Result | Evidence |
-|---|---|---|---|---|---|---|---|---|
-| `zed` | Not pinned | Streamable HTTP `2025-11-25` (legacy) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `claude-code` | Not pinned | Streamable HTTP `2025-11-25` (legacy) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `cursor` | Not pinned | Streamable HTTP `2025-11-25` (legacy) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `@modelcontextprotocol/sdk-python` 1.30.0 | Not pinned | Streamable HTTP `2025-11-25` (legacy) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `@modelcontextprotocol/sdk-typescript` 1.31.0 | Not pinned | Streamable HTTP `2025-11-25` (legacy) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `mcp` (PyPI) 2.2.0 | Not pinned | Streamable HTTP `2026-07-28` (modern) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `@modelcontextprotocol/client` 2.2.0 | Not pinned | Streamable HTTP `2026-07-28` (modern) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `@modelcontextprotocol/sdk-go` 1.8.0 | Not pinned | Streamable HTTP `2026-07-28` (modern) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-| `inspector` | Not pinned | Streamable HTTP `2026-07-28` (modern) | Not executed | Not executed | Not executed | Not executed | Not executed — informational | |
-
-Rows are split by the protocol era the client actually speaks, because the
-endpoint serves both ([ADR-0071](../adr/0071-dual-era-mcp-http-profile.md)).
-A legacy client cannot be validated by a modern row: `Discover` for a legacy
-client means `initialize` followed by a `tools/list` on the negotiated revision,
-not the `server/discover` exchange. A modern-only client will not be discovered
-by a legacy row either.
-
-This split is not cosmetic. As of 2026-10-02, of 72 responding endpoints in a
-public-registry probe, 7 (9.7%) spoke `2026-07-28`; the most-installed SDK
-packages (`mcp` 1.30.0, `@modelcontextprotocol/sdk` 1.31.0) are still on the
-`2025-11-25` line. Serving only the modern revision excludes most of the
-installed base.
+| Client to check | Version | Protocol | Discovery | Tools | Notification | SSE | Result | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Zed | — | — | — | — | — | — | Not run | — |
+| Claude Code | — | — | — | — | — | — | Not run | — |
+| Cursor | — | — | — | — | — | — | Not run | — |
+| Python SDK | — | 2025-11-25 | — | — | — | — | Not run | — |
+| Python SDK | — | 2026-07-28 | — | — | — | — | Not run | — |
+| TypeScript SDK | — | 2025-11-25 | — | — | — | — | Not run | — |
+| TypeScript SDK | — | 2026-07-28 | — | — | — | — | Not run | — |
+| Go SDK | — | 2026-07-28 | — | — | — | — | Not run | — |
+| Inspector | — | — | — | — | — | — | Not run | — |
 
 ## Updating a row
 
-Rows are updated by hand after driving a client through the steps above
-against a deployed `memory_mcp_http` instance. Record:
-
-- the pinned version of the client (commit hash for source builds,
-  semver for tagged releases);
-- the protocol header used during the run (`2026-07-28` is the
-  modern profile);
-- per-step pass/fail, and store any captured evidence under
-  `docs/operations/interop-evidence/<client>/<date>/` (create the
-  directory on first use — no runner ships in-tree).
-- a `Pass` / `Fail` in the `Result` column. A `Fail` records a compatibility
-  issue for follow-up; it does not block the single-user project release.
-
-Keep the pinned client version and evidence path next to each manually tested row.
+Add one row per client build and protocol. Use the actual version or
+commit and negotiated revision. Link a sanitized record under
+`docs/operations/interop-evidence/<client>/<date>/`. Include errors and
+unverified steps. Omit tokens, keys, private hostnames and memory
+content. A test of one revision covers only that revision.

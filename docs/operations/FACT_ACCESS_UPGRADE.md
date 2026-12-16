@@ -1,6 +1,6 @@
 # Fact access storage upgrade and rollback
 
-For a candidate agent memory upgrade, start with
+For a v3 upgrade, start with
 [automatic offline preparation](RESTORE_DRILL.md#automatic-offline-preparation).
 The fact-access migration runs inside the memory catalog. Use the recovery
 procedure here only for the corresponding fact-access transition.

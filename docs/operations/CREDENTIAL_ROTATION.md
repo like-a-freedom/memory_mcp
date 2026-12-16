@@ -1,46 +1,49 @@
-# Credential Rotation Runbook
+# HTTP credentials and rotation
 
-## Environment Variables and Their Keys
+For one lost or exposed API key, revoke the credential and issue a new
+one. To change only the grants, [edit permissions](#change-permissions-without-rotating-an-account-key).
+The deployment keys below can affect every account.
 
-| Variable | Purpose | Rotation Impact |
-|----------|---------|-----------------|
-| `MEMORY_MCP_API_KEY_PEPPER` | HMAC pepper for API key verification; must be ≥ 32 bytes of secret material (hex encoding is conventional but not required) | Invalidates all existing API keys |
-| `MEMORY_MCP_HTTP_IDENTITY_INDEX_KEY` | Blind index key for OIDC subject verifiers | Requires OIDC identity relinking |
-| `MEMORY_MCP_HTTP_SESSION_KEY` | Keyed hash for control-plane account-session cookies; also HMACs local-admin one-time challenge codes and feeds the `browser_auth_policy` fingerprint | Invalidates all control-plane browser sessions and in-flight local login challenges. Local-admin session cookies are independent random verifiers and are not revoked directly, but on the next start the stored fingerprint no longer matches and the policy join fails |
-| `MEMORY_MCP_HTTP_OIDC_STATE_KEY` | OIDC state nonce encryption key | Invalidates in-flight login flows |
-| `MEMORY_MCP_HTTP_OIDC_NONCE_KEY` | OIDC nonce encryption key | Invalidates in-flight login flows |
-| `MEMORY_MCP_HTTP_CSRF_KEY` | CSRF token HMAC key | Invalidates all CSRF tokens |
+## Check the effective keys
 
-## Rotation Order
+An explicit variable wins. The [shared resolver](../../crates/memory-mcp/src/config/secrets.rs)
+derives omitted secrets from `MEMORY_MCP_HTTP_SECRET_KEY` when set
+(at least 32 bytes). Changing the root changes every derived secret.
+[Local-only deployments](LOCAL_ADMIN.md#31-environment-variables-read-for-local-mode)
+must omit the three OIDC-specific variables.
 
-Rotate in this order to minimize disruption:
+| Variable | Impact of replacing the effective value |
+| --- | --- |
+| `MEMORY_MCP_API_KEY_PEPPER` | All existing API keys fail verification. Issue replacements. Use at least 32 bytes |
+| `MEMORY_MCP_HTTP_IDENTITY_INDEX_KEY` | Stored OIDC subject verifiers no longer match. Plan for identity relinking and check operator bindings |
+| `MEMORY_MCP_HTTP_SESSION_KEY` | Account sessions and pending local challenges fail verification. Local administrator cookies have independent verifiers |
+| `MEMORY_MCP_HTTP_CSRF_KEY` | Existing CSRF tokens fail verification |
+| `MEMORY_MCP_HTTP_OIDC_STATE_KEY` and `MEMORY_MCP_HTTP_OIDC_NONCE_KEY` | Restart any OIDC flows in progress |
 
-1. **API-key pepper first** — invalidates restored/compromised keys. Users must generate new keys.
-2. **OIDC identity-index key second** — requires restored OIDC identities to relink via the control plane.
-3. **Browser/OIDC session keys** — control-plane users must re-login; in a `local` deployment expect the policy-join failure described above and reconcile `browser_auth_policy` before restart.
-4. **CSRF keys** — invalidated alongside session rotation.
-
-## Notes
-
-- Rotation alone does not erase restored data. Data persists in SurrealDB regardless of key rotation.
-- After rotation, verify with the conformance suite and isolation tests.
-- Document the rotation in your change log with timestamp and reason.
+**When `local` is enabled**, including `local,oidc`, the
+[registry](../../crates/memory-mcp/src/http/registry/surreal_store/browser_policy.rs)
+checks the session and CSRF key fingerprints on startup. A mismatch
+blocks startup. There is no supported in-place rotation command for
+these fingerprints. Keep the matching key set with each backup under
+separate access controls. See [recovery limits](LOCAL_ADMIN.md#92-rotation-limits).
 
 ## Verification
 
-After rotating any key above, run the focused conformance and isolation checks
-against the intended deployment:
+Rehearse on an isolated copy. List affected credentials, confirm fresh
+sign-in, check the intended grants and verify that revoked credentials
+fail. Check operator access and tenant isolation before reopening.
+Record the deployment, commit, time and outcome without storing secrets.
 
-```bash
-# Re-validate the relevant control-plane and isolation behavior after rotation.
-cargo test -p memory_mcp --features streamable-http,control-plane,test-fixtures --test http_control_plane -- --test-threads=1
-cargo test -p memory_mcp --features streamable-http,control-plane,test-fixtures --test http_isolation -- --test-threads=1
+Use these tests to check the code with disposable fixtures. They cannot
+verify a deployed key change.
+
+```sh
+cargo gc test -p memory_mcp --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked \
+  --test http_control_plane --test http_isolation -- --test-threads=1
 ```
 
-The control-plane test seeds a session via its test fixture and exercises the
-cookie/key path; the isolation test re-provisions tenants and exercises the
-rotated API-key pepper. Record deployment and commit manually when this
-runbook is used for a remote deployment.
+The [isolated OIDC rehearsal](#isolated-oidc-rehearsal) has separate
+provider and database requirements.
 
 ## Scope an account key
 
@@ -48,8 +51,8 @@ For the OIDC account endpoint `POST /api/v1/account/api_keys`, send
 `{"name":"reader","grants":["memory:read"]}` for a read-only credential.
 Use `["memory:write"]` for capture only. Omitting `grants` retains both
 permissions. Empty, duplicate, null and unknown grants or misspelled
-fields return HTTP 400. Use v3 for an explicit
-`memory:retract` selection. Use the account endpoint with the owner's
+fields return HTTP 400. Request `memory:retract` explicitly under the
+[withdrawal key policy](#withdrawal-key-policy). Use the account endpoint with the owner's
 authenticated session and CSRF token. A stale authentication requires a new
 provider login (401). Missing account permission returns 403. The account
 must be active and its tenant ready. A successful response returns 201 and

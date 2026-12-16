@@ -1,31 +1,20 @@
 #!/usr/bin/env python3
-"""Minimal reverse proxy used by the Task 8 proxy-streaming test
-(`http_proxy_streaming_proxy_gate`).
+"""Loopback proxy fixture for the HTTP streaming tests.
 
-Why this exists: the release-evidence script needs an executable
-proxy that supports a configurable read timeout so the test can
-prove the upstream `/mcp` body stays open for at least the
-configured timeout (>= 120 seconds) when the server is killed
-mid-call. The script is intentionally tiny (no third-party deps
-beyond the Python standard library) so the test can launch it on
-any CI runner that already has Python 3.
+Run the optional tests with PROXY_BLOCK_METRICS=1 and
+MEMORY_MCP_TEST_PROXY_BIN="python3 scripts/test_proxy.py".
+See docs/operations/HTTP_RELEASE_GATE.md.
 
-Usage:
-    MEMORY_MCP_TEST_PROXY_BIN=python3 scripts/test_proxy.py \
-        --listen 127.0.0.1:0 --upstream http://127.0.0.1:8080 \
-        --read-timeout 130
+For a standalone check, use a disposable upstream.
 
-Environment variables (alternative to flags):
-    PROXY_LISTEN: 127.0.0.1:0  (default)
-    PROXY_UPSTREAM: http://127.0.0.1:8080 (required)
-    PROXY_READ_TIMEOUT: 130 (seconds, default 130)
-    PROXY_BLOCK_METRICS: 1 (block /metrics with 404; default 0)
+    python3 scripts/test_proxy.py --listen 127.0.0.1:0 \\
+        --upstream http://127.0.0.1:8080 --read-timeout 130 --block-metrics
 
-The proxy keeps the body of an upstream response streaming by
-forwarding chunks as they arrive. It sets `X-Accel-Buffering: no`
-and `Cache-Control: no-cache` on responses only when the upstream
-omits them, so the test can prove the upstream's SSE headers
-survive the proxy hop.
+PROXY_LISTEN defaults to 127.0.0.1:0. Supply PROXY_UPSTREAM or --upstream.
+PROXY_READ_TIMEOUT defaults to 130 seconds. PROXY_BLOCK_METRICS defaults
+to 0. Set it to 1 to return 404 for the exact /metrics path.
+
+The fixture can add SSE headers. Check the upstream headers separately.
 """
 
 import argparse
