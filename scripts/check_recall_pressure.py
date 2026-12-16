@@ -2,12 +2,14 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import secrets
 import subprocess
 import tempfile
 import time
+from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 
 from measure_memory_catalog import LEGACY_PROTOCOL, encode
@@ -67,7 +69,8 @@ def fixture(i):
     )
 
 
-async def run(binary, home, cid, password, seed):
+@asynccontextmanager
+async def client(binary, home, cid, password):
     env = {
         "HOME": str(home),
         "TMPDIR": str(home),
@@ -126,42 +129,7 @@ async def run(binary, home, cid, password, seed):
             },
         )
         await rpc("notifications/initialized", {}, True)
-        if seed:
-            for start in range(0, COUNT, 16):
-                items = [{"content": fixture(j)} for j in range(start, start + 16)]
-                batch = await call("remember", {"items": items})
-                if [x["status"] for x in batch["results"]] != ["stored"] * len(items):
-                    raise RuntimeError("incomplete seed")
-            print(f"Seeded {COUNT} synthetic observations", flush=True)
-            return
-        for label, fields in [
-            ("broad", {"hints": TOPIC}),
-            ("fallback", {"query": "archive workshop garden oak lighthouse"}),
-            ("required", {"query": "41225010", "hints": TOPIC}),
-            ("absent", {"hints": "lighthouse ferry coastal departure"}),
-        ]:
-            start = time.monotonic()
-            page = await call("recall", fields)
-            elapsed = round((time.monotonic() - start) * 1000)
-            rows = page["items"]
-            if label == "absent":
-                if rows:
-                    raise AssertionError("unexpected evidence")
-            elif not rows or "41225010" not in rows[0]["content"]:
-                raise AssertionError("lost strongest source")
-            print(
-                label,
-                elapsed,
-                "ms",
-                docker(
-                    "stats",
-                    "--no-stream",
-                    "--format",
-                    "{{.MemUsage}} {{.BlockIO}}",
-                    cid,
-                ),
-                flush=True,
-            )
+        yield call
     finally:
         if proc.returncode is None:
             proc.stdin.close()
@@ -172,10 +140,85 @@ async def run(binary, home, cid, password, seed):
                 await proc.wait()
 
 
+async def seed(binary, home, cid, password):
+    async with client(binary, home, cid, password) as call:
+        for start in range(0, COUNT, 16):
+            items = [{"content": fixture(j)} for j in range(start, start + 16)]
+            batch = await call("remember", {"items": items})
+            if [x["status"] for x in batch["results"]] != ["stored"] * len(items):
+                raise RuntimeError("incomplete seed")
+        print(f"Seeded {COUNT} synthetic observations", flush=True)
+
+
+async def timed_recall(call, label, fields):
+    start = time.monotonic()
+    page = await call("recall", fields)
+    elapsed = round((time.monotonic() - start) * 1000)
+    rows = page["items"]
+    if label == "absent":
+        if rows:
+            raise AssertionError("unexpected evidence")
+    elif not rows or "41225010" not in rows[0]["content"]:
+        raise AssertionError("lost strongest source")
+    return elapsed, hashlib.sha256(encode([row["content"] for row in rows])).hexdigest()
+
+
+async def measure(binary, home, cid, password, clients):
+    async with AsyncExitStack() as stack:
+        # Serialize schema bootstrap, then launch each wave on ready clients.
+        calls = []
+        for i in range(clients):
+            directory = Path(home) / f"client-{i}"
+            directory.mkdir()
+            calls.append(
+                await stack.enter_async_context(
+                    client(binary, directory, cid, password)
+                )
+            )
+        for label, fields in [
+            ("broad", {"hints": TOPIC}),
+            ("fallback", {"query": "archive workshop garden oak lighthouse"}),
+            ("required", {"query": "41225010", "hints": TOPIC}),
+            ("absent", {"hints": "lighthouse ferry coastal departure"}),
+        ]:
+            async with asyncio.TaskGroup() as group:
+                tasks = [
+                    group.create_task(timed_recall(call, label, fields))
+                    for call in calls
+                ]
+            batch = [task.result() for task in tasks]
+            if len({digest for _, digest in batch}) != 1:
+                raise AssertionError(f"{label} returned inconsistent results")
+            stats = docker(
+                "stats", "--no-stream", "--format", "{{.MemUsage}} {{.BlockIO}}", cid
+            )
+            print(
+                label,
+                "ms",
+                sorted(ms for ms, _ in batch),
+                batch[0][1][:16],
+                stats,
+                flush=True,
+            )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--memory-mib", type=int, choices=[512, 768, 1024], default=512)
+    parser.add_argument("--clients", type=int, choices=[1, 2, 4, 8], default=1)
+    parser.add_argument(
+        "--scan-batch-kib",
+        type=int,
+        choices=[128, 512, 2048],
+        help="Override SurrealDB's decoded scan batch target inside the disposable container",
+    )
+    parser.add_argument(
+        "--transaction-cache-size",
+        type=int,
+        choices=[32, 128, 512],
+        help="Override the disposable database's per-transaction cache entry limit",
+    )
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     password = secrets.token_hex(24)
@@ -185,6 +228,16 @@ def main():
     ).startswith("unix://"):
         raise RuntimeError("Use a local Docker socket")
     with tempfile.TemporaryDirectory(prefix="recall-pressure-") as home:
+        config = []
+        if args.scan_batch_kib:
+            config = ["--env", f"SURREAL_SCAN_BATCH_BYTES={args.scan_batch_kib}KiB"]
+        if args.transaction_cache_size:
+            config.extend(
+                [
+                    "--env",
+                    f"SURREAL_TRANSACTION_CACHE_SIZE={args.transaction_cache_size}",
+                ]
+            )
         cid = docker(
             "run",
             "--detach",
@@ -197,6 +250,7 @@ def main():
             "2g",
             "--cpus",
             "2",
+            *config,
             IMAGE,
             "start",
             "--log",
@@ -210,14 +264,16 @@ def main():
             "surrealkv:///tmp/diag",
         )
         try:
-            asyncio.run(asyncio.wait_for(run(binary, home, cid, password, True), 180))
+            asyncio.run(asyncio.wait_for(seed(binary, home, cid, password), 180))
             docker("stop", cid)
             limit = f"{args.memory_mib}m"
             docker("update", "--memory", limit, "--memory-swap", limit, cid)
             docker("start", cid)
             try:
                 asyncio.run(
-                    asyncio.wait_for(run(binary, home, cid, password, False), 100)
+                    asyncio.wait_for(
+                        measure(binary, home, cid, password, args.clients), 140
+                    )
                 )
             finally:
                 print(
