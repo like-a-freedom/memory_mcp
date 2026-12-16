@@ -48,7 +48,7 @@ Use a required identifier or an applicable time window.
 
 ### Reproduce locally
 
-Use a local Docker engine with the pinned SurrealDB 4.1.0 image cached.
+Use Python 3.11+ and a local Docker engine with the pinned SurrealDB 4.1.0 image cached.
 The [pressure check](../../scripts/check_recall_pressure.py) runs the supplied
 stdio binary against a disposable SurrealKV container. It accepts no database
 URL. It seeds 576 synthetic observations of about 48 KiB each with 2 GiB
@@ -58,15 +58,23 @@ and disables container swap for the read phase.
 ```sh
 cargo gc build --locked -p memory_mcp --bin memory_mcp
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp
-python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --memory-mib 768
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 4
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 --memory-mib 512
 ```
 
 The oldest source has the strongest evidence. Check that it ranks first for
 broad clues, a strict miss with fallback, and a required identifier. An absent
-topic must return an empty page. The script reports elapsed time and Docker
-statistics after each operation. These samples cannot establish peak RAM.
-Compare OOM status and correctness before timings. Use a representative
-isolated copy and concurrent workload for production sizing.
+topic must return an empty page. Clients initialize one at a time, then issue
+each wave together against the same database. The check compares ordered
+content hashes, reports each latency in ms and samples Docker after each wave.
+These samples cannot establish peak RAM. Check OOM status and correctness
+before timings. This exercises simultaneous reads, not concurrent bootstrap.
+
+For isolated 4.1.0 experiments, vary one parameter at a time. The optional
+`--scan-batch-kib` targets decoded scan batches and `--transaction-cache-size`
+limits entries per transaction. Both apply only to the disposable container,
+including seeding. Leave both unset when measuring the default server.
+See [query plans and load results](../performance/RECALL_PRESSURE.md).
 
 ## Lower-level context assembly
 

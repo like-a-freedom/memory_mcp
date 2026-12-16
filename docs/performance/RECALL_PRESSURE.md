@@ -1,0 +1,82 @@
+# Broad recall on SurrealDB 4.1.0
+
+Local experiment, 2026-12-16. Compare `897017af` with `685b6284`.
+Use the [pressure check](../operations/RETRIEVAL_QUALITY.md#database-pressure)
+with the same debug build and `test-fixtures` feature on both revisions.
+Each run creates a fresh SurrealKV database with 576 synthetic observations
+of about 48 KiB, then restarts it with two CPUs, 512 MiB and no swap.
+The first read is broad. The 512-row ranking pool must retain the strongest
+source even though it predates every other match.
+
+## What the planner did
+
+These are isolated **candidate projections**, not full recall latencies.
+On the seeded database, append `EXPLAIN FULL` to the inner
+`SELECT … FROM episode WHERE …` in
+[the hints query](../../crates/memory-mcp/src/memory/episode_store/observations/hints.rs).
+Use the six synthetic topic words, the same visibility predicate, a revision
+after seeding and no origin restriction. Inspect the operator tree and root
+time. Parent and child timings overlap. Avoid copying plans containing
+real bindings into diagnostics.
+
+| Projection | Access path | Output rows | One run |
+| --- | --- | ---: | ---: |
+| IDs before visibility filters | BitmapScan | 576 | 7 ms |
+| IDs and revision with filters | UnionIndexScan over FullTextScan | 576 | 23 ms |
+| Analyze content and intersect terms with filters | UnionIndexScan over FullTextScan | 576 | 2,036 ms |
+| Project matching stems with filters | BitmapScan with BitmapAnd and BitmapOr | 576 | 15 ms |
+
+All four used `episode_content_search`. The expensive step was expanding
+long text before shortlisting. For unbound hints with up to eight words
+and no numeric values, the projection now reuses each full-text match
+slot from the predicate. Distinct stems determine support. Codes, required
+subjects and larger queries keep the text-based check. No index change.
+
+After authorization and ordering, a second indexed scan checks membership
+in the pool by record ID. Only those records supply lengths, frequencies
+and adjacent pairs for BM25. This bounds the number of texts analyzed
+at this stage, while the index may revisit more than 512 matches.
+The whole search remains one statement. The second scan can cost more on
+very large posting lists. Test that distribution before extrapolating.
+
+## Eight readers and memory
+
+The original query and the first indexed projection with `id.content`
+both lost the database to OOM. Changing only the decoded scan target to
+128 KiB also failed. With the projection and a 32-entry transaction cache
+instead of the default 512, all four waves completed. The cache experiment
+is consistent with retained point reads contributing to pressure. It does
+not measure allocator peaks or establish a universal cache setting.
+
+`FROM $pool.id` (Values) and `WHERE id IN $pool.id` (RecordIdScan) also
+failed under the default settings. Repeating the indexed predicate with a
+pool membership check passed without server tuning. No deployed settings
+were changed.
+
+## End-to-end results
+
+Maximum response time in ms across each simultaneous wave. The eight-reader
+repeat used a fresh database. OOM ended the original run during its first
+wave, so there are no later measurements for it.
+
+| Build | Readers | Broad | Fallback | Required ID | Absent |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 1 | 4,407 | 2,084 | 56 | 27 |
+| Revised | 1 | 2,621 | 2,074 | 98 | 50 |
+| Original | 4 | 8,627 | 3,963 | 94 | 57 |
+| Revised | 4 | 5,549 | 4,068 | 66 | 37 |
+| Original | 8 | OOM | — | — | — |
+| Revised | 8 | 12,489 | 8,918 | 218 | 109 |
+| Revised repeat | 8 | 10,892 | 8,472 | 209 | 90 |
+
+All 84 revised calls passed. Ordered content hashes matched the four-reader
+control. Positive checks all returned the same strongest source. The fixture
+does not measure ranking quality on a diverse corpus. Fallback did not
+materially improve. Small selective reads varied in both directions.
+
+Readers initialized sequentially. An earlier simultaneous launch lost two
+clients before recall and was excluded. Its cause is still open. These are
+short local waves, not percentiles, a sustained soak or production sizing.
+Other local builds and diagnostic containers shared the host during some
+runs. Repeat with mixed requests, larger matching sets and peak memory
+instrumentation before setting operational limits.
