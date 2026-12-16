@@ -65,9 +65,10 @@ python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 
 
 The oldest source has the strongest evidence. Check that it ranks first for
 broad clues, a strict miss with fallback, and a required identifier.
-Single-case waves also check a long query where most rows match just one
-descriptor. An absent
-topic must return an empty page. By default clients initialize one at a time, then issue
+An absent topic must return an empty page. Single-case waves also exercise
+a common mandatory subject, an optional numeric literal and a long query
+where most rows match just one descriptor.
+By default clients initialize one at a time, then issue
 each wave together against the same database. The check compares ordered
 content hashes, reports each latency in ms and samples Docker after each wave.
 These samples cannot establish peak RAM. Check OOM status and correctness

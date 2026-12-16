@@ -27,8 +27,8 @@ real bindings into diagnostics.
 | Project matching stems with filters | BitmapScan with BitmapAnd and BitmapOr | 576 | 15 ms |
 
 All four used `episode_content_search`. The expensive step was expanding
-long text before shortlisting. For unbound hints with up to eight words
-and no numeric values, the projection now reuses each full-text match
+long text before shortlisting. In this first iteration, for unbound hints with up to eight words
+and no numeric values, the projection reused each full-text match
 slot from the predicate. Distinct stems determine support. Codes, required
 subjects and larger queries keep the text-based check. No index change.
 
@@ -179,3 +179,31 @@ The broad hints query did not gain a new scoring strategy. It competed
 with cheaper fallback reads, and host load varied. Isolate that query
 before attributing any gain to it. These measurements do not establish
 a production latency target or a change in retrieval accuracy.
+
+## Hints with a required subject or numeric literal
+
+The first projection now uses indexed word matches for up to eight terms
+even with a required query, a resolved name or plain numeric hints. Reserve
+separate match slots for both subject spellings. Exclude their stems before
+counting evidence and check numeric boundaries on the source. An optional
+alphanumeric code still needs masking to avoid counting fragments of that
+code as independent evidence. Larger queries retain the analyzer path.
+
+With one reader on 576 rows, the common subject case took 3,903 ms before
+and 2,222 ms after. The optional number case took 4,362 and 2,961 ms.
+Unconstrained hints were effectively unchanged (2,686 and 2,697 ms).
+All seven ordered hashes matched. These are individual runs on a shared
+host. Use the same pressure script on both binaries.
+
+BM25 still analyzes the authorized pool. Length and term membership alone
+cannot supply term frequencies or adjacency. Replacing the custom score
+with index-wide relevance would also change the population used for IDF.
+
+At `5d5c1830`, eight simultaneous clients on the same fixture completed
+56/56 calls with matching hashes and no OOM kill. Unlike mixed waves,
+all clients ran the same case at once. Maximum times were 12,876 ms for
+broad hints, 9,450 ms for a common subject and 12,436 ms for the number.
+The post-subject sample reached 478.1 MiB of 512 MiB. Cumulative block
+reads rose from 49.7 MB to 2.21 GB during the numeric wave. Repeat that
+case in isolation to separate numeric matching from preceding cache
+pressure. These samples do not establish peak memory or the cause of I/O.
