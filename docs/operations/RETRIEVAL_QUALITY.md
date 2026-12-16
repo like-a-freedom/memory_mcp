@@ -60,15 +60,20 @@ cargo gc build --locked -p memory_mcp --bin memory_mcp
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 4
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 --memory-mib 512
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 --scale 2 --mixed-rounds 8 --concurrent-start
 ```
 
 The oldest source has the strongest evidence. Check that it ranks first for
 broad clues, a strict miss with fallback, and a required identifier. An absent
-topic must return an empty page. Clients initialize one at a time, then issue
+topic must return an empty page. By default clients initialize one at a time, then issue
 each wave together against the same database. The check compares ordered
 content hashes, reports each latency in ms and samples Docker after each wave.
 These samples cannot establish peak RAM. Check OOM status and correctness
-before timings. This exercises simultaneous reads, not concurrent bootstrap.
+before timings. Use `--concurrent-start` to overlap reader
+initialization against the seeded database. With `--mixed-rounds N`, clients
+rotate through the four cases. Each wave waits for the previous one to finish.
+`--scale` multiplies the number of rows while retaining the oldest positive
+control. Use an isolated host for timing comparisons.
 
 For isolated 4.1.0 experiments, vary one parameter at a time. The optional
 `--scan-batch-kib` targets decoded scan batches and `--transaction-cache-size`

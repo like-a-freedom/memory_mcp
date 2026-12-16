@@ -75,8 +75,54 @@ does not measure ranking quality on a diverse corpus. Fallback did not
 materially improve. Small selective reads varied in both directions.
 
 Readers initialized sequentially. An earlier simultaneous launch lost two
-clients before recall and was excluded. Its cause is still open. These are
+clients before recall and was excluded. See the follow-up below. These are
 short local waves, not percentiles, a sustained soak or production sizing.
 Other local builds and diagnostic containers shared the host during some
 runs. Repeat with mixed requests, larger matching sets and peak memory
 instrumentation before setting operational limits.
+
+## Concurrent startup and fallback follow-up
+
+Three six-process launches against a disposable server (one fresh catalog,
+then two restarts) reproduced 13 startup failures in 18 attempts. Ten saw
+an active maintenance claim, two encountered the catalog lock and one hit
+a transaction conflict during namespace/database selection.
+
+The remote binding now uses the existing transient retry policy. Remote
+startup polls same-role active claims and retries only a rejected lock
+acquisition. Each contention loop has 5.375 s of scheduled backoff at most,
+plus database time. Expiry never confers ownership. A crashed owner still
+requires explicit recovery. A shorter 2.275 s backoff lost one of 18 starts.
+The revised run completed 18/18 and a separate eight-process check
+completed 24/24. These probes initialized each process and issued a read.
+
+On 576 rows, fallback candidate selection with visibility filters used
+`UnionIndexScan` over six full-text scans. Isolated `EXPLAIN FULL` probes
+took 20 ms for IDs, 186 ms for the 16-word opening and 2,218 ms for
+analyzed token counts. A 256-character prefix probe took 23 ms for the
+opening alone. The implementation uses it only when a seventeenth word
+proves the sixteenth is complete. Otherwise it splits the full source.
+This preserves phrase and identifier boundaries. Exact analyzed length
+remains the dominant cost because it breaks ties in ranking.
+
+### Mixed load on twice the history
+
+The control used `20b2caef` with sequential startup. The candidate used
+concurrent startup. Both ran eight clients, rotating two readers per case
+on 1,152 rows, two CPUs, 512 MiB and no swap. Each wave completed before
+the next one started. Only reads were timed.
+
+| Case | Control median, 4 waves | Candidate median, 8 waves | Candidate max |
+| --- | ---: | ---: | ---: |
+| Broad | 9,988 ms | 7,879 ms | 10,927 ms |
+| Fallback | 12,903 ms | 9,617 ms | 13,160 ms |
+| Required ID | 442 ms | 381 ms | 524 ms |
+| Absent | 163 ms | 133 ms | 219 ms |
+
+The control completed 32/32 calls and the candidate completed 64/64.
+Ordered content hashes matched. Neither container was OOM-killed.
+Host build and test load varied and the wave counts differed. These are
+observations of concurrent correctness and latency, not a causal speedup
+estimate or a sustained production capacity test. The next performance
+question is how to obtain exact analyzed lengths without expanding every
+matching source at read time.
