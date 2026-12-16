@@ -75,7 +75,7 @@ fn topic_terms(vars: &mut Value, text: &str) -> Option<Vec<String>> {
 /// intersect the postings for its two groups, then union the intersections.
 /// This needs logarithmically many predicates instead of all word pairs.
 /// The analyzer still checks distinct stems on the surviving rows.
-fn two_term_candidates(vars: &mut Value, terms: &[String]) -> String {
+fn two_term_candidates(vars: &mut Value, terms: &[String]) -> (String, usize) {
     let mut clauses = Vec::new();
     let mut slot = 0;
     for bit in 0..terms.len().next_power_of_two().ilog2() {
@@ -91,7 +91,7 @@ fn two_term_candidates(vars: &mut Value, terms: &[String]) -> String {
         });
         clauses.push(format!("({left} AND {right})"));
     }
-    format!("({})", clauses.join(" OR "))
+    (format!("({})", clauses.join(" OR ")), slot)
 }
 
 // A period applies to observation time. Independent written values
@@ -156,6 +156,28 @@ const INDEPENDENT_WORD_HITS: &str = "{
     }
 }";
 
+// Project the same match slots that participate in the index scan. A
+// standalone @n@ in a nested block has no index context in SurrealDB 4.
+// Intersect stems, not slots: two inflections can represent just one clue.
+fn indexed_hits(
+    vars: &mut Value,
+    terms: &[String],
+    predicate: &mut String,
+    first_slot: usize,
+) -> String {
+    vars["surface"] = json!(terms);
+    let mut slots = Vec::new();
+    let mut hits = Vec::new();
+    for (i, term) in terms.iter().enumerate() {
+        vars[format!("word{i}")] = json!(term);
+        let slot = format!("content @{}@ $word{i}", first_slot + i);
+        hits.push(format!("IF {slot} THEN $stems[{i}] END"));
+        slots.push(slot);
+    }
+    predicate.push_str(&format!(" AND ({})", slots.join(" OR ")));
+    format!("array::intersect($words, [{}])", hits.join(", "))
+}
+
 /// One statement keeps identity, withdrawals and relevance on the same
 /// database view. Carry only the counts and references past text matching.
 pub(super) fn statement(
@@ -200,9 +222,9 @@ pub(super) fn statement(
              LET $code_mask = <regex>$hint_pattern;",
         )
     };
-    let (predicate, support, prepare_terms) = if let Some(binding) = binding {
+    let ((mut predicate, next_slot), support, prepare_terms) = if let Some(binding) = &binding {
         (
-            format!("content @0,OR@ $hints AND {binding}"),
+            (format!("content @0,OR@ $hints AND {binding}"), 0),
             "array::len(hits) >= 1",
             prepare_codes,
         )
@@ -230,43 +252,62 @@ pub(super) fn statement(
     };
     let literals = literal_matches(vars, &values);
     vars["hint_values"] = json!(values);
+    // Bound the extra match slots. Codes require independent evidence
+    // outside their spelling and cannot be verified from postings alone.
+    const MAX_INDEXED_WORDS: usize = 8;
+    let mut prepare_stems = "";
+    let projection = if binding.is_none() && terms.len() <= MAX_INDEXED_WORDS && values.is_empty() {
+        prepare_stems =
+            "LET $stems = array::map($surface, |$term| search::analyze('memory_fts', $term)[0]);";
+        let indexed = indexed_hits(vars, &terms, &mut predicate, next_slot);
+        format!(
+            "id, episode_id, known_revision, {aligned} AS aligned, [] AS literals, {indexed} AS hits"
+        )
+    } else {
+        format!(
+            "VALUE {{
+            LET $tokens = search::analyze('memory_fts', content);
+            LET $literals = {literals};
+            LET $matched = {hits};
+            RETURN {{ id: id, episode_id: episode_id, known_revision: known_revision,
+                aligned: {aligned}, literals: $literals, hits: $matched }};
+        }}"
+        )
+    };
     let from = eligible(&predicate);
-    // Keep tokens row-local. A nested SELECT projecting the full token stream
-    // retains every matched source's expanded text until the outer projection.
-    // Only compact evidence crosses this boundary, so the global ordering
-    // still considers an older, stronger match beyond the first 512 rows.
     let matched = format!(
         "(SELECT *, array::len(hits) + (IF aligned OR literals != [] {{ 1 }} ELSE {{ 0 }}) AS support FROM (
-            SELECT VALUE {{
-                LET $tokens = search::analyze('memory_fts', content);
-                LET $literals = {literals};
-                LET $matched = {hits};
-                RETURN {{ id: id, episode_id: episode_id, known_revision: known_revision,
-                    aligned: {aligned}, literals: $literals, size: array::len($tokens), hits: $matched }};
-            }} FROM {from}
+            SELECT {projection} FROM {from}
         ) WHERE {support})"
     );
     let pool = super::authorized_pool(
-        "id, episode_id, known_revision, aligned, literals, size, hits, support",
+        "id, episode_id, known_revision, aligned, literals, hits, support",
         &matched,
         "derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512",
     );
-    // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once,
-    // at the mean weight of its terms. Compute frequencies only in the
-    // authorized pool. Reanalyze those IDs in the same statement so the
-    // initial sort never carries the full token streams. Test adjacent
-    // pairs by offset to avoid expanding a long source into all windows.
-    // Whole values share one vote. A missing proposal does not cancel
-    // an exact identifier. Neither can admit a record by itself.
-    let rows = super::hydrate(
-        "SELECT *, false AS lead_only, {
-            LET $tokens = search::analyze('memory_fts', id.content);
-            LET $hits = hits;
+    // Keep only compact statistics per authorized candidate. The same
+    // token stream supplies length, term frequencies and adjacent pairs.
+    // Point reads (including id IN $pool.id) retain full records in the
+    // transaction cache. Stream the same indexed predicate instead. Only
+    // records in the authorized pool may reach the analyzer or ranking.
+    let statistics = format!("LET $by_id = object::from_entries(SELECT VALUE [<string>id, $this] FROM $pool);
+        LET $rankable = SELECT VALUE {{
+            LET $tokens = search::analyze('memory_fts', content);
+            LET $row = $by_id[<string>id];
+            LET $hits = $row.hits;
             LET $tf = array::map($hits, |$term| count(array::matches($tokens, $term)));
             LET $phrases = array::filter($pairs, |$p| $hits CONTAINSALL $p AND array::any(
                 array::boolean_and(array::matches($tokens, $p[0]),
                     array::slice(array::matches($tokens, $p[1]), 1))));
-            LET $norm = 1.2 * (0.25 + 0.75 * size / $average);
+            RETURN object::extend($row, {{stats:{{size: array::len($tokens), tf: $tf, phrases: $phrases}}}});
+         }} FROM episode WHERE ({predicate}) AND $by_id[<string>id] IS NOT NONE;");
+    // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once.
+    let rows = super::hydrate(
+        "SELECT *, false AS lead_only, {
+            LET $hits = hits;
+            LET $tf = stats.tf;
+            LET $phrases = stats.phrases;
+            LET $norm = 1.2 * (0.25 + 0.75 * stats.size / $average);
             LET $phrase = math::sum(array::map($phrases, |$p|
                 ($idf[array::find_index($words, $p[0])] + $idf[array::find_index($words, $p[1])]) / 2.0));
             LET $literal = math::sum(array::map(literals, |$value|
@@ -274,17 +315,19 @@ pub(super) fn statement(
             RETURN $phrase + $literal + (IF aligned { $context_weight } ELSE { 0 }) + math::sum(array::map($hits, |$hit, $i|
                 $idf[array::find_index($words, $hit)] * 2.2 * $tf[$i] / ($tf[$i] + $norm)));
          } AS score
-         FROM $pool ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
+         FROM $rankable ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
     );
     Some(format!(
         "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
             {prepare_terms}
+            {prepare_stems}
             {pool}
             IF array::len($pool) = 0 {{ RETURN []; }};
             LET $pairs = array::filter(array::distinct(array::flatten(array::map(
                 $hint_runs, |$run| array::windows(search::analyze('memory_fts', $run), 2)
             ))), |$pair| $pair[0] != $pair[1] AND $words CONTAINSALL $pair);
-            LET $average = math::mean($pool.size);
+            {statistics}
+            LET $average = math::mean($rankable.stats.size);
             LET $context_weight = math::ln((array::len($pool) + 1.0) / (count($pool.aligned) + 0.5));
             LET $value_count = math::max([1, array::len($hint_values)]);
             LET $features = array::concat($words, array::distinct(array::flatten($pool.literals)));
