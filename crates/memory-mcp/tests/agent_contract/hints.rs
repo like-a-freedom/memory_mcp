@@ -1617,3 +1617,36 @@ async fn recall_identifies_an_array_instead_of_a_hint_string() {
     assert_eq!(error["field"], "hints");
     assert_eq!(error["message"], "Supply hints as one non-empty string.");
 }
+
+#[tokio::test]
+async fn required_topic_keeps_last_hint_and_ranks_only_a_whole_number() {
+    let mut client = Client::new().await;
+    let exact = "Juniper ventilation 37.";
+    let near = "Juniper ventilation 370.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":exact},
+                {"content":near},
+                {"content":"Juniper 37."},
+                {"content":"Maple ventilation 37."}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "query":"Juniper",
+                "hints":"junipers timing garden schedule summer shade frost ventilation 37"
+            }),
+        )
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 2, "{response}");
+    assert_eq!(items[0]["content"], exact);
+    assert_eq!(items[1]["content"], near);
+}

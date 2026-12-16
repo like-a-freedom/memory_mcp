@@ -187,6 +187,16 @@ async def measure(binary, home, cid, password, clients, rounds, concurrent_start
             ("absent", {"hints": "lighthouse ferry coastal departure"}),
         ]
         if not rounds:
+            cases.append(
+                (
+                    "subject",
+                    {
+                        "query": "archive",
+                        "hints": "workshop garden climate manual inspection",
+                    },
+                )
+            )
+            cases.append(("number", {"hints": TOPIC + " 41225010"}))
             # Most records share the subject and just one descriptor.
             cases.append(
                 ("sparse", {"query": TOPIC + " lighthouse ferry coastal departure"})

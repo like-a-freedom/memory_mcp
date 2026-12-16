@@ -176,12 +176,18 @@ pub(super) fn statement(
              LET $code_mask = <regex>$hint_pattern;",
         )
     };
+    // A code can contain a topic word. Such matches need the masked
+    // source to establish independent support. Plain numbers do not.
+    let indexed_words = codes.is_empty() && terms.len() <= query::MAX_INDEXED_WORDS;
     let ((mut predicate, next_slot), support, prepare_terms) = if let Some(binding) = &binding {
-        (
-            (format!("content @0,OR@ $hints AND {binding}"), 0),
-            "array::len(hits) >= 1",
-            prepare_codes,
-        )
+        // The subject and its alternate spelling occupy slots 1 and 2.
+        // indexed_hits supplies the OR over the individual hint words.
+        let filter = if indexed_words {
+            binding.clone()
+        } else {
+            format!("content @0,OR@ $hints AND {binding}")
+        };
+        ((filter, 3), "array::len(hits) >= 1", prepare_codes)
     } else if codes.is_empty() {
         if terms.len() < 2 {
             return None;
@@ -206,17 +212,12 @@ pub(super) fn statement(
     };
     let literals = literal_matches(vars, &values);
     vars["hint_values"] = json!(values);
-    // Bound the extra match slots. Codes require independent evidence
-    // outside their spelling and cannot be verified from postings alone.
     let mut prepare_stems = "";
-    let projection = if binding.is_none()
-        && terms.len() <= query::MAX_INDEXED_WORDS
-        && values.is_empty()
-    {
+    let projection = if indexed_words {
         prepare_stems = query::PREPARE_STEMS;
         let indexed = query::indexed_hits(vars, &terms, &mut predicate, next_slot);
         format!(
-            "id, episode_id, known_revision, {aligned} AS aligned, [] AS literals, {indexed} AS hits"
+            "id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals, {indexed} AS hits"
         )
     } else {
         format!(
