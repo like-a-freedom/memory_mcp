@@ -4,23 +4,20 @@
 [![Edition](https://img.shields.io/badge/edition-2024-blue.svg)](https://doc.rust-lang.org/edition-guide/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Upgrading from v3.2.0 to v3.2.1** requires no new migration or re-embedding.
-Refresh [installed skills](skills/README.md) for the updated
-[recall guidance](skills/memory-recall/SKILL.md).
+Memory MCP stores evidence for AI agents in SurrealDB. Agents use
+[`remember`, `recall` and `retract`](#mcp-tools) over stdio or Streamable
+HTTP. Operators have a separate catalog and CLI.
 
-**Upgrading from v3.0 or v3.1** requires a maintenance window. Migration
-075 rebuilds four full-text indexes per memory database. Follow the
-[upgrade and rollback guide](docs/operations/CYRILLIC_FTS_UPGRADE.md)
-before starting the new binary. Refresh tool discovery and installed skills.
+[Quick start](#quick-start) · [Guides](docs/README.md) ·
+[Evaluation status](docs/evals/README.md) · [Changes](CHANGELOG.md)
 
-For v2 deployments, follow the [offline upgrade](#offline-agent-memory-upgrade)
-before switching to the [v3 contract](docs/adr/0087-minimal-agent-memory-interface.md).
-The [release decision](docs/adr/0090-v3-release-boundary.md) leaves comparative
-quality and deployment qualification open.
+**Upgrading to v3.2.1**
 
-`memory_mcp` is a Rust-based Model Context Protocol (MCP) server that gives AI agents a structured long-term memory layer backed by SurrealDB.
-
-It is designed for workflows where agents need more than short-lived chat context: episodic memory, extracted entities and facts, bi-temporal validity, ranked context assembly, and graph-style relationships between people, companies, tasks, and decisions.
+| Current version | Required action |
+| --- | --- |
+| 3.2.0 | Refresh [installed skills](skills/README.md) for updated [recall guidance](skills/memory-recall/SKILL.md). No migration or re-embedding is needed |
+| 3.0 or 3.1 | Schedule maintenance. [Migration 075](docs/operations/CYRILLIC_FTS_UPGRADE.md) rebuilds four full-text indexes per memory database. Refresh discovery and skills |
+| 2.x | Keep the old binary and guides together until the [offline upgrade](#offline-agent-memory-upgrade). Review [the v3 contract](docs/adr/0087-minimal-agent-memory-interface.md) |
 
 ## Table of contents
 
@@ -50,15 +47,14 @@ It is designed for workflows where agents need more than short-lived chat contex
 
 ## Overview
 
-Memory MCP is a memory system for AI agents with these goals:
+For a local agent, start [the stdio server](#run). For remote users,
+configure [HTTP](#remote-deployment) with separate credentials and tenant
+storage. The server selects one active namespace at startup.
 
-- preserve important source material as episodes
-- extract entities, facts, and links in a deterministic way
-- track knowledge over both valid time and transaction time
-- assemble compact, relevant context for downstream reasoning
-- support policy-tag-aware retrieval and access filtering within one Active Namespace
-
-An agent can ingest emails, notes, or working documents, resolve entities consistently, store facts with provenance, and later ask for ranked context instead of replaying entire histories.
+Save a statement with its source and time. Inspect the receipt, then read
+the returned ID. When searching later, distinguish required terms from
+optional clues and check the matching passage before acting. A withdrawal
+preserves the audit trail.
 
 ## What it provides
 
@@ -77,10 +73,9 @@ An agent can ingest emails, notes, or working documents, resolve entities consis
 
 ## Architecture
 
-Memory MCP is a layered system with a narrow service seam between protocol
-adapters and domain logic. The MCP and CLI interfaces share the same
-protocol-agnostic capabilities, so behavior does not diverge between an agent
-calling a tool and an operator running a command locally.
+The CLI and MCP adapters share domain capabilities. Agent requests use
+the v3 operations. The diagrams below also show the episode, extraction
+and context pipelines available to operators and imports.
 
 ### Runtime layers
 
@@ -170,7 +165,7 @@ telemetry.
 
 ### Read path: context assembly
 
-The read path fuses several retrieval strategies, then applies policy,
+The lower-level context pipeline combines several retrieval strategies, then applies policy,
 temporal, provenance, and budget constraints before returning a compact
 context pack.
 
@@ -349,8 +344,8 @@ The process owner can restrict stdio tools before startup. For example,
 `MEMORY_MCP_STDIO_GRANTS=memory:read memory_mcp serve` exposes only read tools.
 Use a comma-separated subset of `memory:read`, `memory:write` and
 `memory:retract`. An empty or unknown grant stops startup. Leaving the variable
-unset retains all local tools. App sessions combine several permissions and
-require all three. Restart to change grants. The policy covers tool discovery,
+unset enables all three agent operations. [Operator connections](#operator-connections)
+use a separate catalog. Stdio operator sessions require all three grants. Restart to change grants. The policy covers tool discovery,
 calls and task submission. It does not configure filesystem ingestion, background
 workers, CLI commands or HTTP credentials.
 
@@ -760,9 +755,16 @@ request validation, and release gates live in the
 
 ### Control plane and web UI
 
-The Streamable HTTP profile mounts the data plane, control plane, and compiled web UI together. The `POST /mcp` route, browser sign-in, sessions, account management, API-key management, and operator routes are all part of the supported profile. The old `MEMORY_MCP_HTTP_ENABLE_CONTROL_PLANE` and `MEMORY_MCP_HTTP_ENABLE_CONTROL_PLANE_UI` variables are removed; remove them from deployment manifests.
+`streamable-http` enables `POST /mcp`, browser sign-in, sessions, account
+and operator APIs, and UI support. **The Docker image contains the
+browser console. Native download archives serve the APIs only.**
+To embed the console in a local build, [supply a UI bundle](#control-plane-ui-asset-packaging).
+Remove the obsolete `MEMORY_MCP_HTTP_ENABLE_CONTROL_PLANE` and
+`MEMORY_MCP_HTTP_ENABLE_CONTROL_PLANE_UI` settings.
 
-The web UI is the browser client for the control-plane API. It lets users sign in through the enabled browser authentication methods and manage API keys. On the OIDC account page, choose permissions at creation or use **Edit permissions** to update an active key without rotating it. The default grants are Recall and Remember. Retract requires account permission and recent authentication. See [account key permissions](docs/operations/CREDENTIAL_ROTATION.md#change-permissions-without-rotating-an-account-key). The binary must be built with the `streamable-http` profile, which embeds the UI assets; the UI is served from `/`.
+In the OIDC console, create a key or choose **Edit permissions**.
+Read and write are the defaults. Withdrawal requires account permission
+and recent authentication. See [account key permissions](docs/operations/CREDENTIAL_ROTATION.md#change-permissions-without-rotating-an-account-key).
 
 The browser session and the MCP API key are separate credentials. A user signs
 in through the UI, creates an API key, and configures that key in the MCP
@@ -783,65 +785,31 @@ and `oidc`; an enabled control plane mounts one surface per enabled method
 | `oidc` | `/auth/oidc/*`, `/api/v1/account/*` and `/api/v1/operator/*`: browser sign-in through the identity provider. |
 | `local,oidc` | both, and each stays available while the other is used. Adding the provider is one environment change and a restart. |
 
-A method that is not enabled mounts nothing, not an unauthenticated route.
-Material for a method the set omits is refused, and the three OIDC-typed HMAC
-keys (`MEMORY_MCP_HTTP_IDENTITY_INDEX_KEY`, `..._OIDC_STATE_KEY`,
-`..._OIDC_NONCE_KEY`) are derived from `MEMORY_MCP_HTTP_SESSION_KEY` only while
-`local` is the whole set; supplying one there is an error. Every secret slot
-additionally derives from `MEMORY_MCP_HTTP_SECRET_KEY` when its variable is
-unset.
+Each method mounts its own routes. Omit settings for disabled methods.
+If you enable `local`, supply the plan version and all seven
+[plan limits](docs/operations/LOCAL_ADMIN.md#33-the-seven-plan-limits-and-the-default-plan).
+Use HTTPS outside loopback. Create or recover administrators with
+`memory_mcp admin create` or `memory_mcp admin recover`.
 
-A set that omits a method the deployment has already enabled fails startup.
-Removing a method is an explicit operation, not a startup reconciliation, and it
-is the only path to "SSO only":
+The CLI and server use the same [key settings](docs/operations/CREDENTIAL_ROTATION.md).
+An explicit key takes precedence. `MEMORY_MCP_HTTP_SECRET_KEY` derives
+missing keys. In local-only mode, leave all three OIDC-specific keys
+unset. The loader derives those slots from the root secret or, if
+absent, the session key.
 
-```bash
-# 1. Add the provider beside the door, and declare the operator who will
-#    administer the narrowed deployment.
-export MEMORY_MCP_HTTP_AUTH_METHODS=local,oidc
-export MEMORY_MCP_HTTP_OPERATOR_IDENTITIES='<issuer>|<hex(subject_verifier)>'
-export MEMORY_MCP_HTTP_OIDC_ISSUER=... MEMORY_MCP_HTTP_OIDC_CLIENT_ID=...
-# Everything else derives when unset: audience <- the client id, redirect URI
-# <- {public base URL}/auth/oidc/callback, algorithms <- 'auto', signup <-
-# invite_only. The individual *_KEY variables work instead of the root secret.
-export MEMORY_MCP_HTTP_SECRET_KEY=...
-docker compose up -d
-
-# 2. Narrow the durable policy to the target set: one audited operation.
-export MEMORY_MCP_HTTP_AUTH_METHODS=oidc
-memory_mcp admin auth-methods remove --method local
-
-# 3. Restart with the set the command printed.
-docker compose up -d
-```
-
-In container deployments run it through the image's entrypoint override shown
-above. The command refuses a method the configuration still enables, because
-startup reconciliation would add it straight back. It also refuses to remove `local`
-while no operator identity is configured, because that would leave the
-deployment with no route to its own administration. The store applies a third
-rule: a policy may not be narrowed to nothing, so the provider has to be serving
-beside the door before the door can be removed. Configuration is what declares
-the set, which is why removal is a command and not a console control; a browser
-action would be undone by the next restart. Removal advances the policy epoch,
-which invalidates every browser session of either method, and writes the
-operator's action to the audit log.
-
-Local-only deployments additionally require all seven `MEMORY_MCP_HTTP_*`
-plan-limit variables and a public base URL that is HTTPS (or loopback for
-development), and the `memory_mcp admin create` / `admin recover` CLI is the only
-path that creates an administrator or resets a password. See the
-[local administrator authentication runbook](docs/operations/LOCAL_ADMIN.md)
-for the complete environment contract, the end-to-end evidence, and the
-remaining unverified areas (a live identity provider, the amd64 image, and
-forced-order transaction interleavings).
+To add a method, configure both methods and restart. To remove `local`,
+first verify OIDC operator access. Then follow the
+[removal procedure](docs/operations/LOCAL_ADMIN.md#removing-the-local-method-sso-only)
+on every replica, running the removal command once per registry. Editing
+the environment alone cannot narrow the stored policy. Removal invalidates
+all browser sessions.
 
 ### Build and run
 
-Build with the single `streamable-http` feature, the one coarse switch for
-the whole SaaS server. It implies the control plane (OIDC and local-admin auth,
-plus the account API) and the embedded web UI. Add `mcp-apps` only if you want
-the durable app-session surface; the published image already includes it.
+This example starts the HTTP APIs. Build with `streamable-http` and
+add `mcp-apps` for durable app sessions. The Docker image includes both
+features and the console. Use your deployment's actual credentials and
+a root secret of at least 32 bytes.
 
 ```bash
 cargo build --release --locked --features streamable-http
@@ -880,7 +848,7 @@ MEMORY_MCP_HTTP_REPLICA_ID=node-a \
 | `/api/v1/admin/*` | Local administrator session + CSRF | Client provisioning, key issuance and revocation, suspend and resume; optional, expensive `GET /api/v1/admin/heap` allocator report when `MEMORY_MCP_HTTP_HEAP_DUMP_ENABLED=true` |
 | `/health/live`, `/health/ready` | Public | Process liveness and admission readiness |
 | `/metrics` | Public (no app auth) | Prometheus scrape (enabled by the `streamable-http` profile). Restrict at the reverse proxy or network layer. |
-| `/` and SPA fallback | Public | Control-plane web UI embedded by the `streamable-http` build |
+| `/` and SPA fallback | Public | Browser console when the build includes a UI bundle |
 
 Which of these exist depends on the configured method set, and a disabled method mounts nothing. `/auth/oidc/*`, `/api/v1/account/*` and `/api/v1/operator/*` appear only while `oidc` is enabled; `/api/v1/auth/local/*` and `/api/v1/admin/*` only while `local` is. The paths of a disabled method return `404`, not an unauthenticated route.
 
@@ -929,9 +897,11 @@ need recent authentication, an Account's last identity cannot be removed, and
 every change is written to the audit log. The embedded console does not expose
 this, so it is an API-only surface.
 
-Operator access is granted only through `MEMORY_MCP_HTTP_OPERATOR_IDENTITIES`,
-an immutable allowlist of `issuer|hex(subject_verifier)` entries. Operators
-audit, retry, suspend, resume, purge, and inspect recovery status.
+The browser operator API uses `MEMORY_MCP_HTTP_OPERATOR_IDENTITIES`,
+an allowlist of `issuer|hex(subject_verifier)` entries. Operators
+audit, retry, suspend, resume, purge and inspect recovery status.
+The [MCP operator catalog](#operator-connections) has a separate API key
+allowlist.
 
 ### Reverse proxy
 
@@ -1086,7 +1056,10 @@ Use the separate procedure below for the older SurrealDB engine transition.
 
 ## Upgrade to v1.40.0
 
-Memory MCP 1.40.0 replaces embedded RocksDB (`kv-rocksdb` and `RocksDb`) with
+This procedure covers the historical **SurrealDB 3** storage transition.
+For current deployments use the [agent upgrade](#offline-agent-memory-upgrade).
+
+Memory MCP 1.40.0 replaced embedded RocksDB (`kv-rocksdb` and `RocksDb`) with
 SurrealKV (`kv-surrealkv` and `SurrealKv`). This breaks source integrations
 that configure SurrealDB directly; replace those feature and type names. The
 application-level `rocksdb://` URL remains accepted as a compatibility alias,
@@ -1107,7 +1080,7 @@ First decide which physical stores the running profile uses:
   targets do not need local conversion. The stdio `SURREALDB_DATA_DIR` does not
   select either HTTP target.
 
-Before converting any embedded v3 store:
+Before converting an embedded SurrealDB 3 store, follow these steps.
 
 1. Schedule downtime and stop every process that can write to each store,
    including stdio servers, HTTP servers, filesystem ingestion, admin commands,
@@ -1121,7 +1094,7 @@ Before converting any embedded v3 store:
    to coexist. The first conversion can take a long time. Increase the process
    and supervisor restart timeouts so they do not kill and restart it repeatedly.
 4. Keep the application offline and run the pre-start maintenance command
-   before starting the service. For an embedded v3 store, set
+   before starting the service. For an embedded SurrealDB 3 store, set
    `SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X=true` on this command so SurrealDB can
    convert the store and the command can finish schema and index maintenance:
 
@@ -1159,7 +1132,7 @@ Before converting any embedded v3 store:
 5. Keep the external backup. Do not delete `_rocksdb_backup/`; it is not a
    substitute for the coordinated backup set.
 
-Conversion is one-way for the old v3 SDK. Never point v1.39.0 or another v3
+Conversion is one-way for the old SurrealDB 3 SDK. Never point v1.39.0 or another SurrealDB 3
 binary at a converted directory. If you need to roll back, stop every v4 process
 and restore the complete pre-upgrade backup set into clean, separate directories,
 then configure the old binary to use those restored paths. Do not overlay a
@@ -1319,6 +1292,7 @@ still marked `No`.
 | `MEMORY_MCP_HTTP_OIDC_ALLOWED_ALG` | HTTP auth | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_OIDC_REDIRECT_URI` | HTTP auth | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_OPERATOR_IDENTITIES` | HTTP auth | No | [Streamable HTTP](#streamable-http-environment-variables) |
+| `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS` | HTTP MCP catalog | No | [Operator connections](#operator-connections) |
 | `MEMORY_MCP_HTTP_POOL_CAP` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_PREFLIGHT_BYTES` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_PREFLIGHT_REQUEST_LIMIT` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
@@ -1340,6 +1314,8 @@ still marked `No`.
 | `MEMORY_MCP_MEM_LIMIT` | Docker Compose | No | [Docker Compose](#docker-compose-streamable-http-linux-x64); server container `mem_limit`, default `768m` |
 | `MEMORY_MCP_SERVER_CMD` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_MCP_SERVER_CWD` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
+| `MEMORY_MCP_STDIO_CATALOG` | Stdio | No | [Operator connections](#operator-connections) |
+| `MEMORY_MCP_STDIO_GRANTS` | Stdio | No | [Local grants](#run) |
 | `MEMORY_PROMETHEUS_LISTEN_ADDR` | Metrics | No | [Advanced runtime overrides](#advanced-runtime-overrides) |
 | `MEMORY_QUERY_EMBEDDING_CACHE_BYTES` | Memory cache | No | [Advanced runtime overrides](#advanced-runtime-overrides) |
 | `NER_CACHE_DIR` | NER | No | [Advanced runtime overrides](#advanced-runtime-overrides) |
@@ -1395,7 +1371,7 @@ and not by the same code path — check the row before assuming one applies:
 | `SURREALDB_URL` | URL | unset (embedded) | Conditional | Remote `ws`, `wss`, `http`, or `https` URL, or local file-backed `surrealkv://` URL. The legacy `rocksdb://` alias also opens SurrealKV |
 | `SURREALDB_EMBEDDED` | boolean | inferred from `SURREALDB_URL` | No | Explicit `true`/`false`; remote URLs select remote mode and all other URLs select embedded mode when unset |
 | `SURREALDB_DATA_DIR` | path | local URL path; else `$XDG_DATA_HOME/memory_mcp`; else `$HOME/.local/share/memory_mcp`; else `./.memory_mcp` (embedded); unset (remote config) | No | Explicit embedded data directory; takes precedence over a local `SURREALDB_URL`. An existing executable-relative `data/surrealdb` directory may be reused for compatibility, and the effective default root also backs local model caches |
-| `SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X` | boolean | `false` | No | Allows embedded SurrealDB 4 to convert an existing v3 store. Set during conversion and any retry; fresh stores and remote servers do not need it. See [Upgrade to v1.40.0](#upgrade-to-v1400) |
+| `SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X` | boolean | `false` | No | Allows embedded SurrealDB 4 to convert an existing SurrealDB 3 store. Set during conversion and any retry; fresh stores and remote servers do not need it. See [Upgrade to v1.40.0](#upgrade-to-v1400) |
 | `SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD` | boolean | `false` | Conditional | Explicit acknowledgement for remote v4 catalog and index maintenance. Remote-only; see [Streamable HTTP environment variables](#streamable-http-environment-variables) |
 | `SURREALDB_V4_MAINTENANCE_TIMEOUT_SECS` | unsigned integer | `1800` | No | Time limit in seconds for each migration script, each separate SurrealDB 4 maintenance rebuild and each wait for a build. Size it for the slowest whole script, which can rebuild several indexes. A shorter request deadline still applies. Zero or an invalid value selects the default. |
 | `SURREALDB_EMBEDDING_DIMENSION` | unsigned integer | unset | No | Existing vector dimension override; the provider fallback is `384` for `local-candle` and `1536` for other embedding providers |
@@ -1546,6 +1522,7 @@ form startup fails — material is never invented.
 | `MEMORY_MCP_HTTP_OIDC_AUDIENCE` | URL string | client id | Optional; derived from `MEMORY_MCP_HTTP_OIDC_CLIENT_ID` when unset (OIDC Core: `aud` is the RP's client id). Refused when `oidc` is not enabled. Exact audience match is enforced against the ID token's `aud` claim; supply a single audience identifier (the server does not currently parse a list) |
 | `MEMORY_MCP_HTTP_OIDC_REDIRECT_URI` | URL | `{MEMORY_MCP_HTTP_PUBLIC_BASE_URL}/auth/oidc/callback` | Optional; derived from the public base URL when unset — this deployment's own callback. Refused when `oidc` is not enabled. Must match the redirect URI registered at the provider exactly |
 | `MEMORY_MCP_HTTP_OIDC_ALLOWED_ALG` | enum | `auto` | JWT algorithm allowlist. `auto` accepts the algorithms the provider advertises in discovery (`id_token_signing_alg_values_supported`), intersected with `RS256`, `RS384`, `RS512`, `ES256`, `EdDSA`; a provider advertising only algorithms outside the safe set fails startup, while a provider that advertises none at all falls back to the full safe set. An explicit value is a single-algorithm pin and must equal the signing algorithm of the provider's ID tokens (Rauthy >= 0.35 signs new clients' tokens with `EdDSA`/Ed25519 by default). Tokens signed outside the accepted set are rejected. Values outside `auto` and the five algorithms fail startup with `ConfigInvalid`. Unlike the four provider variables above, setting it without the `oidc` method is accepted — it is inert policy, and only its value is checked |
+| `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS` | comma-separated public key IDs | unset | Selects the [operator MCP catalog](#operator-connections) on an `mcp-apps` instance. Supply IDs only |
 | `MEMORY_MCP_HTTP_OPERATOR_IDENTITIES` | comma-separated `issuer\|hex(subject_verifier)` list | unset | Immutable operator allowlist; requires the `oidc` method. Account APIs cannot grant operator status. The `issuer` component must spell the issuer exactly as the provider publishes it (the ID token's `iss`, trailing slash included where the provider emits one) |
 | `MEMORY_MCP_HTTP_LOCAL_DEFAULT_PLAN_VERSION` | positive `u32` | unset | Required when `local` is enabled: the version of the plan this deployment publishes for the clients the administrator provisions |
 
@@ -1893,7 +1870,7 @@ grouped by what reads them:
 | `DIOXUS_CLI_VERSION`, `WASM_TARGET` | Dockerfile | Image build args |
 | `MEMORY_MCP_HTTP_TEST_BOOTSTRAP`, `MEMORY_MCP_HTTP_TEST_SEED_RESERVED`, `MEMORY_MCP_HTTP_TEST_SEED_SESSION`, `MEMORY_MCP_HTTP_TEST_FAULT_POINT`, `MEMORY_MCP_HTTP_TEST_FAULT_AT` | memory-mcp tests | Bootstrap, seeding, and fault injection behind the `test-fixtures` feature; a startup error outside a test build |
 | `LOCAL_ADMIN_TEST_CONTROL_URL`, `LOCAL_ADMIN_TEST_CONTROL_USERNAME`, `LOCAL_ADMIN_TEST_CONTROL_PASSWORD` | memory-mcp tests | Control-registry endpoint for the local-admin tests |
-| `MEMORY_MCP_TEST_PROXY_BIN` | memory-mcp tests | Proxy command for the release-gate streaming test (ignored by default `cargo test`; the test panics if it runs without this variable) |
+| `MEMORY_MCP_TEST_PROXY_BIN` | memory-mcp tests | Command for the [optional proxy tests](docs/operations/HTTP_RELEASE_GATE.md#proxy-streaming). Use `PROXY_BLOCK_METRICS=1` with the bundled proxy |
 | `MEMORY_RELEASE_BINARY` | memory-mcp tests | Release binary for the fs-watch release test; skips when unset |
 | `HTTP_MEMORY_TEST_DESTRUCTIVE_STAGING`, `HTTP_MEMORY_TEST_BASE_URL`, `HTTP_MEMORY_TEST_API_KEY` | memory-mcp tests | Target of the destructive HTTP memory-workload run |
 | `MEMORY_MCP_MAINTENANCE_WS_URL`, `MEMORY_MCP_MAINTENANCE_WS_USERNAME`, `MEMORY_MCP_MAINTENANCE_WS_PASSWORD` | memory-mcp tests | SurrealDB endpoint for the maintenance-session tests |
@@ -1910,7 +1887,8 @@ grouped by what reads them:
 | `STORAGE_RELEASE_PAIR_SET`, `STORAGE_RELEASE_BASELINE_QUALITY`, `STORAGE_RELEASE_CANDIDATE_QUALITY` | eval-harness tests | Storage release-gate artifacts |
 | `MEMORY_PERF_HOST_TAG` | `make perf-smoke` | Host tag in perf artifacts (default `local`) |
 | `PROXY_LISTEN`, `PROXY_UPSTREAM`, `PROXY_READ_TIMEOUT`, `PROXY_BLOCK_METRICS` | `scripts/test_proxy.py` | Proxy listener, upstream, timeout, and `/metrics` blocking |
-| `MEMORY_MCP_BINARY` | `evals/longmemeval_v2/run_pinned.sh` | Binary the pinned harness drives |
+| `MEMORY_MCP_BINARY` | Native v3 capture, participant tests and legacy pinned runner | Absolute path to a trusted, separately built `memory_mcp` |
+| `DOLPHINBENCH_RECEIPT_SHA256` | [Offline import](docs/evals/DOLPHINBENCH_IMPORT.md) | Controller receipt digest obtained independently of the submitted archive |
 | `LONGMEMEVAL_V2_REPO_COMMIT`, `LONGMEMEVAL_V2_HF_REVISION` | `evals/longmemeval_v2/pins.env` | Pinned corpus revisions |
 
 See [Performance benchmarks](#performance-benchmarks) for how the benchmark
@@ -1923,51 +1901,45 @@ The package ships two coarse build profiles plus a few orthogonal opt-in axes.
 | Feature | Effect |
 | --- | --- |
 | `default = ["fs-watch"]` | **Local personal profile**: the stdio MCP server + CLI, embedded SurrealDB, and filesystem ingestion (`fs-watch`). This is the default build; run `cargo build --release` with no flags. |
-| `streamable-http` | **SaaS profile**: the single coarse switch for the whole Streamable HTTP server. It implies the control plane (OIDC + local-admin auth + account API), the embedded web UI, and Prometheus. See [Build and run](#build-and-run) below. |
+| `streamable-http` | [HTTP server](#build-and-run) with control plane, OIDC, local administration, account API and Prometheus. The [browser console](#control-plane-ui-asset-packaging) needs a bundle at build time |
 | `mcp-apps` | Enable the optional interactive MCP app-session surface (inspector / diff / graph / lifecycle resources and tools). It is an orthogonal axis usable in both profiles: in-memory sessions in local/stdio, durable sessions in HTTP. It is not required for the eight core tools or the zero-config first-value path. Build: `cargo build --release --features mcp-apps` or `cargo build --release --features mcp-apps,streamable-http`. The published image and the released binaries are built with it. |
 | `mimalloc` | Use the mimalloc global allocator instead of the system allocator. This remains an explicit experiment: the fresh macOS matrix reduced physical footprint after GLiNER unload but increased observed RSS to about 2.56 GB, so it is not the server default. Build: `cargo build --release --features mimalloc`. |
 | `accelerate` | Enable Candle's Apple Accelerate CPU backend. This is an explicit Apple-specific feature, not a portable package default; the current A/B did not pass the no-degradation gate, so do not present it as a production speedup. Build: `cargo build --release --features accelerate`. |
 | `metal` | Enable Candle's Metal backend for explicit macOS GPU experiments. It is not a production default. Build: `cargo build --release --features metal`. |
-| `eval-support` | Enable the evaluation harness support surface (used by `eval-harness`). Not a runtime profile. |
+| `eval-support` | Product fixtures and legacy evaluator support. Native v3 evaluation starts the ordinary server without this feature. |
 | `test-fixtures` | Test-only bootstrap helpers; not used in normal builds. |
 
 The allocator evidence is recorded in [`docs/performance/MEMORY_PROFILE.md`](docs/performance/MEMORY_PROFILE.md), the CPU-backend result in [`docs/performance/NER_PERFORMANCE.md`](docs/performance/NER_PERFORMANCE.md), and the policy in [ADR-0034](docs/adr/0034-allocator-and-accelerator-default-policy.md). For infrequent local GLiNER extraction, `NER_IDLE_UNLOAD_SECS=30` is the measured workload-specific memory recommendation; the runtime compatibility default remains `0`.
 
 ### Control-plane UI asset packaging
 
-The `streamable-http` profile embeds the separately built Dioxus 0.7 web bundle
-into the `memory_mcp_http` binary at compile time. The runtime does not read a
-filesystem asset directory, and the build never fetches UI assets from the
-network.
+Use Dioxus CLI 0.7.10, the version pinned in the
+[Dockerfile](Dockerfile) and the [UI crate](crates/ui/Cargo.toml).
+Run from the **workspace root**. Use a fresh directory so a previous
+build cannot contribute obsolete assets.
 
-Build the UI with the Dioxus CLI 0.7; the Docker build pins the verified
-0.7.10. `dx bundle` writes the web assets to `<out-dir>/public/`, so the backend
-variable must name the absolute `public` directory:
-
-```bash
-dx bundle --platform web --release --package ui \
-  --base-path /__memory_mcp_base__ \
-  --out-dir "$PWD/target/ui-dist"
-MEMORY_MCP_UI_DIST="$PWD/target/ui-dist/public" \
-  cargo build --release --features streamable-http
+```sh
+mkdir -p target
+bundle="$(mktemp -d "$PWD/target/ui-dist.XXXXXX")"
+dx bundle --platform web --release --package ui --locked \
+  --base-path /__memory_mcp_base__ --out-dir "$bundle"
+cargo run --locked -p xtask -- check-ui-bundle "$bundle/public"
+MEMORY_MCP_UI_DIST="$bundle/public" \
+  cargo build --locked --release -p memory_mcp --features streamable-http --bin memory_mcp_http
 ```
 
-`--base-path` must always be the sentinel `/__memory_mcp_base__` — never a
-deployment prefix. The bundle carries the sentinel in every prefix-dependent
-URL (the `index.html` asset URLs, the JS loader's hashed WASM URL) and in its
-`DIOXUS_ASSET_ROOT` meta; `memory_mcp_http` replaces it with
-the path of `MEMORY_MCP_HTTP_PUBLIC_BASE_URL` at startup (see *Deploying under
-a path prefix*). The same literal lives in `crates/ui/index.html`, `crates/ui/src/base.rs` and `BASE_PATH_SENTINEL`
-(`crates/memory-mcp/src/ui/assets.rs`), the `Dockerfile`, and
-`crates/xtask/src/bundle.rs`; changing it means changing all five
-sites together.
+Use the literal `/__memory_mcp_base__` for `--base-path`. At startup,
+`memory_mcp_http` replaces it with the path from `MEMORY_MCP_HTTP_PUBLIC_BASE_URL`
+in asset links, the JavaScript loader and the `DIOXUS_ASSET_ROOT` tag.
+Keep the placeholder in sync across [the page](crates/ui/index.html),
+[the console](crates/ui/src/base.rs), [the server](crates/memory-mcp/src/ui/assets.rs),
+[the Dockerfile](Dockerfile) and [the bundle check](crates/xtask/src/bundle.rs).
 
-The named directory must contain a non-empty `index.html`. All regular files are copied
-in deterministic path order into Cargo's `OUT_DIR` and embedded with
-`include_bytes!`; symlinks, non-UTF-8 paths, and invalid bundle entries are
-rejected.
-
-Providing the bundle is **optional** for developer and test builds: if `MEMORY_MCP_UI_DIST` is absent, the `streamable-http` binary compiles with an empty UI catalog and does not serve a UI. Release images must provide a real bundle.
+The [build script](crates/memory-mcp/build.rs) needs the absolute path
+to `public` and a nonempty `index.html`. It embeds regular files in stable
+path order and rejects symlinks and non-UTF-8 paths. Without `MEMORY_MCP_UI_DIST`,
+the server has an empty UI catalog. At runtime it never fetches missing assets or reads a bundle
+from disk. The Docker job verifies that the image serves the console.
 
 #### Developing the console
 
@@ -2281,11 +2253,13 @@ If you only use lexical (BM25/FTS) retrieval and graph-expanded context assembly
 
 ### Retrieval behavior
 
-`assemble_context` remains lexical/BM25-first, but now applies deterministic query-mode routing before ranking results:
+For agent requests, follow the [recall guide](skills/memory-recall/SKILL.md).
+Product settings for the lower-level `assemble-context` CLI command apply
+to the lexical and BM25 context pipeline. Before ranking, it selects a view.
 
-- explicit `view_mode` still wins;
-- temporal-history queries such as `timeline of Atlas changes in Q1 2026` automatically resolve to timeline ordering when `view_mode` is omitted;
-- named entity anchors can expand into 1-hop graph context (2 hops for explicit connection/path questions) without requiring semantic retrieval.
+- An explicit `view_mode` wins.
+- Without it, temporal queries such as `timeline of Atlas changes in Q1 2026` use timeline ordering.
+- Named entities can add one graph hop, or two for connection and path questions. This works without semantic retrieval.
 
 ### Query analytics logging
 
@@ -2412,7 +2386,8 @@ The limit is local to each runtime, not shared across replicas or restarts.
 Build with `mcp-apps` and use a separate connection for interactive work.
 The operator catalog contains `open_app`, `app_command` and `resolve`.
 
-* For stdio launch `MEMORY_MCP_STDIO_CATALOG=operator memory_mcp serve`.
+* For stdio leave `MEMORY_MCP_STDIO_CATALOG` unset for agents. To start
+  the operator catalog, run `MEMORY_MCP_STDIO_CATALOG=operator memory_mcp serve`.
   Keep all three local grants. Never open the same embedded directory
   concurrently from two processes.
 * For HTTP include `streamable-http`. Set `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS`
@@ -2432,6 +2407,9 @@ The operator catalog contains `open_app`, `app_command` and `resolve`.
 
 ### Daily commands
 
+Run these commands from the workspace root. The [local contributor guide](AGENTS.md#local-cargo-commands)
+uses `cargo gc`. CI uses the equivalent Cargo commands below.
+
 ```bash
 cargo check
 cargo fmt -p memory_mcp -p ui -p xtask --check
@@ -2441,8 +2419,11 @@ cargo doc --no-deps
 
 ### Performance benchmarks
 
-Performance measurements live under `crates/eval-harness/benches/` and use
-Criterion. They are not part of `cargo test`.
+[Criterion benchmarks](docs/performance/CRITERION_MATRIX.md) run separately
+from correctness tests. The commands keep the default `legacy` feature and
+enable `bench`. [Extended evaluations](docs/operations/CI.md#extended-evaluations)
+runs manually. Absolute [performance gates](docs/performance/PERF_HARNESS.md)
+need a fixed runner.
 
 ```bash
 # Pipeline stages (ingest, extraction, claims, retrieval, end-to-end)
@@ -2473,9 +2454,10 @@ terminal state and inspect the result. A task handle alone confirms no writes.
 Without negotiation, reduce oversized batches. Request cancellation with
 `tasks/cancel` and check the final status before retrying.
 
-CPU is the production default. Metal remains an experimental, explicit opt-in until its
-candidate parity, latency, contention, and memory gates are recorded for the deployment
-hardware.
+### Apple acceleration
+
+CPU is the default. Check parity, latency, contention and memory on the
+target hardware before enabling Metal in production.
 
 ```bash
 # Run with Metal GPU (requires --features metal)
@@ -2489,7 +2471,7 @@ GLINER_DEVICE=auto cargo run --release --features metal -- serve
 
 - `crates/memory-mcp/src/main.rs`: main MCP server binary (`memory_mcp`); stdio profile, CLI, and lifecycle hooks
 - `crates/memory-mcp/src/bin/memory_mcp_http.rs`: Streamable HTTP SaaS binary (`memory_mcp_http`); built when the `streamable-http` feature is enabled
-- `crates/eval-harness/src/main.rs`: evaluation harness binary (`memory-eval`); never linked into the production binary
+- [`memory-agent-eval`](crates/eval-harness/src/agent_main.rs) runs v3 suites. The optional legacy binaries are [`memory-eval`](crates/eval-harness/src/main.rs) and [`memory-perf`](crates/eval-harness/src/perf_main.rs).
 - `crates/ui/src/main.rs`: Dioxus web SPA build target; built with the Dioxus CLI and embedded by the backend when the `streamable-http` profile is enabled
 
 MCP input/output schemas are exposed by the server itself through the protocol's
@@ -2498,27 +2480,18 @@ tool metadata and remain regression-covered by the schema tests under
 
 ## Testing
 
-Run the production crate's test suite:
+Choose the smallest test target that covers the change. To check the
+agent contract and HTTP adapter together, use the CI feature set.
 
-```bash
-cargo test
+```sh
+cargo test -p memory_mcp --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked \
+  --test agent_wire --test agent_recall --test agent_memory_lifecycle_release_gate -- --test-threads=1
 ```
 
-Run every workspace member, including the private evaluation harness:
-
-```bash
-cargo test --workspace --exclude eval-harness
-```
-
-Useful narrower runs:
-
-```bash
-cargo test --test service_integration
-cargo test --test service_acceptance
-cargo test --test tools_e2e
-```
-
-Coverage output is stored under `coverage/` when generated with Tarpaulin.
+Run `cargo test -p memory_mcp --locked` for the default product suite.
+[CI](docs/operations/CI.md) also checks optional features, remote storage
+and the [isolated evaluator](#evaluation). Product workspace checks use
+`--exclude eval-harness` to keep the legacy features separate.
 
 ## Project layout
 
@@ -2528,25 +2501,26 @@ Coverage output is stored under `coverage/` when generated with Tarpaulin.
 ├── Cargo.toml              # workspace root
 ├── Makefile                # thin eval profile adapters
 ├── crates/
-│   ├── memory-mcp/         # production package (std and HTTP binaries)
+│   ├── memory-mcp/         # production package (stdio and HTTP binaries)
 │   │   ├── migrations/
 │   │   ├── src/            # library, two binary entry points, MCP/HTTP, control plane, and domain services
 │   │   └── tests/          # production integration and release-gate tests
-│   ├── ui/             # Dioxus 0.7 web SPA (embedded by the streamable-http profile)
+│   ├── ui/                 # Dioxus 0.7 web SPA (embedded by the streamable-http profile)
 │   │   └── src/            # SPA routes, API client, OIDC and local-admin pages
 │   ├── eval-harness/       # private evaluation package
 │   │   ├── benches/        # Criterion benchmark families
-│   │   ├── src/            # domain, artifact, metrics, gate, suites, runner, CLI
+│   │   ├── participants/   # private DolphinBench participant and verifier
+│   │   ├── src/            # v3 suite registry, native runner, import and legacy modules
 │   │   └── tests/          # harness integration tests and fixtures
 │   └── xtask/              # build automation: package, UI bundle check, observability check, toolchain pin
 ├── evals/
 │   ├── baselines/          # checked-in regression baselines (one-active-namespace pr/release)
 │   ├── corpora/            # immutable corpus manifests + NER corpora
-│   ├── longmemeval_v2/     # prepared LoCoMo/LongMemEval corpora
+│   ├── longmemeval_v2/     # historical LongMemEval-V2 adapter and evidence
 │   ├── models/             # pinned model manifests (E5, mMARCO, Qwen3 reranker)
 │   ├── perf/               # perf baselines, profiles, results
 │   ├── performance/        # pinned-runner config
-│   ├── profiles/           # pr.json, release.json, nightly.json, ner_quality.json
+│   ├── profiles/           # v3 smoke profiles and historical workloads
 │   ├── results/            # recorded comparison results (e.g. NER)
 │   └── schema/             # eval-artifact-v1.json
 ├── hooks/                  # lifecycle capture scripts (stop, precompact, profile)
@@ -2556,67 +2530,34 @@ Coverage output is stored under `coverage/` when generated with Tarpaulin.
 
 ## Evaluation
 
-The existing `eval-harness` targets the previous protocol. Its redesign is
-separate work. Historical scores below cannot establish v3 quality.
+Start with [evaluation status](docs/evals/README.md) for working suites,
+local DolphinBench results and remaining work. The
+[findings](docs/evals/FINDINGS.md) separate source retrieval from task
+completion. The [v3 release decision](docs/adr/0090-v3-release-boundary.md)
+left comparative qualification open.
 
-The `eval-harness` crate (`memory-eval` binary) provides a profile-driven,
-truthful evaluation system. It is never linked into the production binary.
-
-```bash
-# PR profile, including native retrieval-quality evaluation
-mkdir -p target/evals
-cargo run -p eval-harness --locked --bin memory-eval -- run \
-  --profile evals/profiles/pr.json \
-  --artifact target/evals/pr.json \
-  --baseline evals/baselines/one-active-namespace-pr.json
-
-# Release profile, including native retrieval-quality evaluation
-cargo run -p eval-harness --locked --bin memory-eval -- run \
-  --profile evals/profiles/release.json \
-  --artifact target/evals/release.json \
-  --baseline evals/baselines/one-active-namespace-release.json
-
-# Nightly profile (full end-to-end)
-cargo run -p eval-harness --locked --bin memory-eval -- run \
-  --profile evals/profiles/nightly.json \
-  --artifact target/evals/nightly.json
-
-# Smaller correctness profiles
-make eval-response-size
-make eval-ner-quality
-
-# Corpus preparation (one-time, requires network)
-cargo run -p eval-harness --locked --bin memory-eval -- prepare-corpus \
-  --manifest evals/corpora/longmemeval.json \
-  --output-root data/corpora
+```sh
+cargo build -p memory_mcp --bin memory_mcp --locked
+cargo build -p eval-harness --no-default-features --bin memory-agent-eval --locked
+export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
+ev="$PWD/target/debug/memory-agent-eval"
+"$ev" list
+"$ev" run --profile evals/profiles/agent-memory-smoke.json --output "$(mktemp -d)/agent"
 ```
 
-The PR and release profiles require the corresponding checked-in baseline
-because they enforce regression budgets. Native retrieval-quality runs also
-require the pinned E5 and mMARCO model files, `MEMORY_CLAIM_ROLLOUT_STAGE=evidence`,
-and reranker admission floor `0`. Follow the [retrieval-quality corpus runbook](evals/corpora/retrieval-quality-v1/README.md)
-for model preparation and the full environment configuration. A missing or
-incompatible provider makes those cases `invalid` and does not count as a
-passing evaluation.
-
-Profiles, modes, outcome semantics, artifact schema, and baseline governance
-are documented in the design spec at
-`docs/superpowers/specs/2026-07-28-truthful-evaluation-system-design.md`
-and the supporting ADRs under `docs/adr/`.
+* **Native suites** run synthetic trials against the ordinary stdio server.
+  [Add a suite, replay or merge results](docs/evals/ADDING_A_SUITE.md).
+* **DolphinBench** uses an external runner. [Set up the participant](docs/evals/DOLPHINBENCH_P0.md)
+  or [verify a complete submission offline](docs/evals/DOLPHINBENCH_IMPORT.md).
+  The local paired studies supply no official 600-task score.
+* **Legacy suites** retain the default `legacy` feature. Reproduce earlier
+  runs with their [original profiles and contracts](docs/evals/LEGACY_PROFILES.md).
 
 ## Documentation
 
-- [`docs/superpowers/specs/2026-08-27-streamable-http-saas.md`](docs/superpowers/specs/2026-08-27-streamable-http-saas.md): Streamable HTTP SaaS design specification
-- [`docs/superpowers/specs/2026-07-28-truthful-evaluation-system-design.md`](docs/superpowers/specs/2026-07-28-truthful-evaluation-system-design.md): evaluation architecture and design
-- [`docs/superpowers/specs/2026-07-30-token-efficient-responses-design.md`](docs/superpowers/specs/2026-07-30-token-efficient-responses-design.md): compact tool responses design
-- [`docs/adr/`](docs/adr/): Architecture Decision Records (including ADR-0038 one Active Namespace, ADR-0052 Streamable HTTP SaaS profile, ADR-0056 two build profiles, and ADR-0057 additive browser authentication methods)
-- [`docs/compatibility/one-active-namespace-identities.md`](docs/compatibility/one-active-namespace-identities.md): scope/namespace compatibility contract
-- [`docs/operations/`](docs/operations/): operator runbooks, including the [local administrator runbook](docs/operations/LOCAL_ADMIN.md), protocol conformance, credential rotation, known limitations, and the SurrealDB restore drill
-- [`docs/performance/`](docs/performance/): memory profile and NER performance measurements
-- [Evaluation guide](docs/evals/README.md) and [memory quality results](docs/evals/DETERMINISTIC_MEMORY_QUALITY.md)
-- [Temporal context compatibility](docs/compatibility/TEMPORAL_CONTEXT.md)
-- [Agent memory follow-up design](docs/superpowers/specs/2026-11-24-agent-memory-follow-up-design.md)
-- [`hooks/README.md`](hooks/README.md): lifecycle hooks contract and editor-by-editor configuration
+[Documentation index](docs/README.md) · [Embedded guides](skills/README.md) ·
+[Operator runbooks](docs/operations/) · [Architecture decisions](docs/adr/) ·
+[Lifecycle hooks](hooks/README.md)
 
 ## Contributing
 

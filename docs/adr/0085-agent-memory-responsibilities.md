@@ -1,7 +1,9 @@
 # ADR-0085. Assign memory lifecycle decisions to the server
 
-Accepted on 2026-12-13 for the target design. [ADR-0087](0087-minimal-agent-memory-interface.md)
-settles tool names and count. The deployed eight-tool contract remains in effect.
+Accepted on 2026-12-13. [ADR-0087](0087-minimal-agent-memory-interface.md)
+defines the three agent operations shipped in v3. Under
+[ADR-0090](0090-v3-release-boundary.md), an existing v2 deployment keeps its
+eight-tool contract until its own cutover.
 
 An agent can supply evidence without knowing every earlier claim or alias.
 Requiring each client to reconstruct history before writing makes correctness

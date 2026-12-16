@@ -1,11 +1,21 @@
 # Memory MCP 3 skills
 
-Use skill discovery on the agent connection. The server exposes memory-recall
-and its temporal reference with read access. It adds memory-capture for writers
-and memory-maintenance for authorized withdrawals. Without read access it
-does not advertise skills. Each connection lists its own tools.
+On the agent connection, check `tools/list` for granted operations. With
+read access, use `skills/list` and `resources/read` to load the relevant
+guides. Without read access the server advertises no skills.
 
-For clients without discovery install memory-mcp and only the applicable
-operation guides. Install memory-cli for shell use. The memory-apps and
-memory-identity guides cover a separate operator connection. Installing a guide
-does not change permissions. Remove installed 2.x guides before switching.
+| Task | Guide | Access |
+| --- | --- | --- |
+| Find and verify evidence | [Recall](memory-recall/SKILL.md) and [time selection](memory-recall/references/temporal.md) | `memory:read` |
+| Store observations and inspect receipts | [Capture](memory-capture/SKILL.md) | `memory:write` |
+| Withdraw an authorized source or claim | [Maintenance](memory-maintenance/SKILL.md) | `memory:retract` |
+
+For clients without skill discovery, install [Memory MCP](memory-mcp/SKILL.md)
+and only the applicable guides. A guide grants no permissions. Use the
+[CLI guide](memory-cli/SKILL.md) for shell commands. [Apps](memory-apps/SKILL.md)
+and [identity resolution](memory-identity/SKILL.md) require a separate
+operator connection.
+
+Keep 2.x deployments paired with their own guides. Refresh installed copies
+and tool discovery after the switch to v3. For 3.2.1, refresh the recall
+guide for optional clues, repeated words and source verification.

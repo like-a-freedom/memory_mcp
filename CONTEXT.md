@@ -4,11 +4,6 @@
 > and `retract`. Operator connections use a separate catalog. Keep any v2
 > deployment paired with its own guides until the offline cutover.
 
-
-> Shared context document for the memory_mcp codebase. This file records the
-> canonical vocabulary, architectural seams, and non-negotiable constraints
-> that every contributor and agent must follow.
-
 ## Public surface
 
 [ADR-0090](docs/adr/0090-v3-release-boundary.md) puts the
@@ -410,25 +405,41 @@ _Avoid_: feature flag, module, deployment mode
 
 ## Evaluation domain language
 
-This section defines the language used by evaluation ADRs, profiles, artifacts,
-and implementation plans.
+Use [evaluation status](docs/evals/README.md) to choose the right evidence
+and [the suite guide](docs/evals/ADDING_A_SUITE.md) to implement a check.
 
-**Eval Profile**:
-A named execution and gating policy for a particular feedback horizon:
-`pr`, `release`, or `nightly`. It declares suites, modes, corpus coverage,
-resources, and a time budget.
-_Avoid_: Test group, ad hoc Make target
+**Native suite** — A registered experiment that configures cases, grants
+and trials and grades observations. The v3 evaluator owns the stdio process,
+the isolated store and the capture. A fresh reader receives no writer state
+outside memory.
 
-**Eval Mode**:
-The system path whose behavior is being measured: `retrieval-only`,
-`end-to-end`, `lifecycle`, or `performance`. Results from different modes are
-reported separately.
-_Avoid_: Benchmark type, hidden setup variant
+**External verifier** — A registered importer for an independently produced
+run. The benchmark owns execution and grading. A valid import can contain
+failed tasks. A synthetic archive tests the verifier.
 
-**Eval Case Outcome**:
-Exactly one of `passed`, `quality_failed`, or `invalid`. Invalid means that the
-intended measurement could not be made; it never means skipped or passed.
-_Avoid_: Skipped failure, infrastructure pass
+**Profile** — The native v2 profile format selects v3 suites, budgets and
+optional gates. The historical `pr`, `release` and `nightly` workloads
+belong to [the legacy evaluator](docs/evals/LEGACY_PROFILES.md).
+
+**Trial** — One scheduled execution for a suite, case and trial index.
+Partitioning assigns each key to one shard. A shard has no final verdict.
+
+**Outcome** — A valid trial can pass or fail on quality. An invalid
+measurement lacks usable evidence. Keep unobserved trials in the expected
+count. Missing evidence cannot satisfy a gate.
+
+**Replay** — Recompute scores from verified observations without starting
+a server. Reissuing old queries to a new server measures retrieval changes.
+Only new agent actions can establish a new task outcome.
+
+**Source coverage** — The share of task facts with a listed source at the
+specified rank or time. A full read requires one complete source. A source
+arriving after an action request cannot inform that request.
+
+**Task completion** — All required checks passed for the recorded actions.
+A source hit, a partial read and a successful import each measure something
+different. Keep [local comparisons](docs/evals/README.md#confirmed-task-completions)
+separate from upstream benchmark results.
 
 **Evaluation Corpus**:
 An immutable dataset revision identified by a manifest containing its source,
@@ -446,8 +457,9 @@ coverage, thresholds, fingerprints, retries, and durations for one run.
 _Avoid_: Console log, stdout baseline
 
 **Quality Gate**:
-A declared release decision combining use-case-derived hard floors with an
-allowed regression budget against an approved baseline.
+A declared decision based on measured evidence. Native profiles can set
+hard floors. Historical gates can also compare against an approved baseline.
+A synthetic smoke gate establishes no general product quality claim.
 _Avoid_: Printed target, best-effort threshold
 
 **Baseline**:

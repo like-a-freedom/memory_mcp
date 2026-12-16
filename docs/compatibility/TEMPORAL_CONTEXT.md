@@ -1,6 +1,12 @@
 # Temporal context and knowledge revisions
 
-Implemented on the working tree based on `1ae1da4a`; see [deterministic quality evidence](../evals/DETERMINISTIC_MEMORY_QUALITY.md) for measured scope. This contract does not claim that all historical retrieval channels are versioned.
+For v3 `recall` use the [temporal guide](../../skills/memory-recall/references/temporal.md).
+Set `valid_at` for applicability and `known_at` for the knowledge cutoff.
+To reuse both clocks, send the returned `snapshot` and repeat any window.
+Keep internal knowledge revisions out of agent requests.
+
+The contract below describes the lower-level context pipeline and the
+earlier MCP interface at `1ae1da4a`. See the [original quality evidence](../evals/DETERMINISTIC_MEMORY_QUALITY.md).
 
 ## Read contract
 

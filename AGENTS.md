@@ -76,6 +76,15 @@ Paths like `src/…` below are relative to `crates/memory-mcp/src/`.
 - Add tests for new functionality
 - Follow the design principles below
 
+## Evaluation
+
+Use [`memory-agent-eval`](crates/eval-harness/README.md) for v3. Build the
+ordinary stdio binary separately. Follow the [suite guide](docs/evals/ADDING_A_SUITE.md)
+to run with `--no-default-features` and `MEMORY_MCP_BINARY`. Cargo defaults
+include historical suites. Keep their fixtures and results with their original
+contracts. See [verified findings and gaps](docs/evals/README.md) before
+interpreting retrieval replays or local DolphinBench trials.
+
 ## Testing
 
 - **Run the smallest test set that covers your change.** The suite is large and
@@ -193,7 +202,7 @@ Read on demand:
 - [`docs/evals/`](docs/evals/) — evaluation results, benchmark reports, claim reconciliation baselines, and procedural memory evidence
 - [`hooks/README.md`](hooks/README.md) — lifecycle hooks contract and editor-by-editor configuration
 - [`crates/memory-mcp/src/`](crates/memory-mcp/src/) — production source tree; `identity/`, `tenancy/`, `provisioning/`, `operations/`, `knowledge/`, `memory/` and `embedding/` are the bounded contexts, while `mcp/`, `http/`, `control/` and `service/` hold transport adapters. A context takes narrow injected ports. `MemoryService` is confined to the composition edge: `service/memory_container_shims/`, `service/capability_deps.rs`, `service/retrieval_deps_from_container.rs`, `service/cli/`, `service/core/`, `bootstrap/`, `runner.rs`, and the transport/worker modules that construct or drive one (`mcp/`, `cli/`, `tools/`, `http/`, `platform/`, `eval_support/`, `service/apps/`, `service/fs_watch/`). No bounded context uses it in production code (test modules inside contexts construct one). See [ADR-0058](docs/adr/0058-bounded-contexts-modular-monolith.md).
-- [`crates/eval-harness/`](crates/eval-harness/) — private evaluation package (Criterion benches, profiles, corpora references)
+- [`crates/eval-harness/`](crates/eval-harness/) — native v3 checks, external verification, legacy profiles and Criterion benches
 - [`crates/xtask/`](crates/xtask/) — build automation: `cargo run -p xtask -- package <build-dir> <target>` produces the release artifacts, `-- check-ui-bundle <dist>` asserts the console bundle's shape before it is embedded, and `-- check-observability` regenerates the dashboards and checks the recording rules, alerts and panels against the metrics the crate exports. `-- check-toolchain-pin` requires the `Dockerfile` tags and the CI setup action to name the channel `rust-toolchain.toml` pins, which rustup would otherwise override silently. CI's build, lint and test gates are `cargo` commands; the observability checkers are Python behind `xtask check-observability`, qualified by [ADR-0070](docs/adr/0070-observability-checkers-through-cargo.md) (see [ADR-0064](docs/adr/0064-run-ci-on-cargo-only.md)), and the docker job asserts image behaviour with shell steps.
 
 ## Local Cargo commands

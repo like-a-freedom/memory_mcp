@@ -1,13 +1,12 @@
 # One-Active-Namespace Identity Compatibility
 
-> **Status:** implemented compatibility contract. The checked-in tests in
-> `crates/memory-mcp/tests/` track any remaining release-gate work. The ADR
-> records the accepted product decision and the hard-break boundaries.
->
-> This document is the compatibility slice of ADR-0038. It defines how
-> pre-change identity inputs are looked up after the server becomes scope-free.
-> It does not authorize source rewriting, data transfer, or destructive
-> migration.
+Here `v1` and `v2` refer to stored identity formats. A v3 agent uses
+[public IDs and grants](../../README.md#mcp-tools). Use
+[offline preparation](../operations/RESTORE_DRILL.md#automatic-offline-preparation)
+to upgrade a store.
+
+This contract describes how to look up earlier identities within the
+active namespace. It authorizes no data transfer or rewriting of sources.
 
 ## 1. Terms and invariants
 

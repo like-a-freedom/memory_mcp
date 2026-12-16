@@ -3,6 +3,20 @@
 Domain vocabulary for the Memory MCP server. Terms are canonical: when a decision,
 ADR, or conversation uses a different word for one of these concepts, this file wins.
 
+## Versions and evaluation
+
+* **Memory MCP v3** names the [agent contract](README.md#mcp-tools).
+  The previous eight-tool catalog belongs to Memory MCP v2. Both protocol
+  eras below can carry v3 tools.
+* **Profile v2** names the JSON format for native suites in
+  [`memory-agent-eval`](crates/eval-harness/README.md). A v2 profile can
+  exercise a v3 server. The Cargo feature `legacy` retains older evaluators.
+* **SurrealDB 4** names the database series. [CI](docs/operations/CI.md#remote-database-checks)
+  exercises 4.1.0. Migration 075 is a Memory MCP schema change.
+
+See [evaluation terms](CONTEXT.md#evaluation-domain-language) for trials,
+validity, source coverage and task completion.
+
 ## Protocol eras
 
 Terms defined by the MCP specification's versioning page. They describe **what a

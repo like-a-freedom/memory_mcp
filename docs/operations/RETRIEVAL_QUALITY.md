@@ -1,4 +1,28 @@
-# Retrieval quality contract
+# Check a missing or incomplete recall result
+
+For a v3 agent, start with [`recall`](../../skills/memory-recall/SKILL.md).
+Check the credential's catalog and read grant. Record the server version,
+result counts, coverage and limitation codes. Keep raw memory, private
+queries, tokens and credentials out of diagnostics.
+
+| Observation | Next check |
+| --- | --- |
+| Call refused or timed out | Resolve the tool error before drawing any conclusion about the records |
+| Empty result | Verify required names, codes and values. Move optional words to `hints`. If all clues are optional, use `hints` alone |
+| Only partial matches or `search_hints` | Inspect the actual source for each condition. A lead can omit a required detail |
+| Many long items | Scan with `detail: "overview"` and reopen selected `ids` at full detail. Check quotes, attribution and conflicts |
+| More pages | Send `cursor` alone. With `selection_limit`, narrow the request or split the time window |
+| Unexpected time range | Check the returned window and axis. Reuse the same `snapshot` for a related read, repeat the window and omit both clocks |
+| Existing Russian terms miss inflections | Check [migration 075](CYRILLIC_FTS_UPGRADE.md) for the affected database |
+
+A partial search cannot establish absence. [Time selection](../../skills/memory-recall/references/temporal.md)
+also affects reads by ID. The [evaluation findings](../evals/FINDINGS.md)
+distinguish a missing source from an incorrect action after reading it.
+
+## Lower-level context assembly
+
+This section covers the operator context pipeline and historical tool
+responses. Use the v3 guide above for agent requests.
 
 `assemble_context` returns a bounded set of evidence for the caller to assess.
 The selected IDs, source provenance, and current access rules define the
@@ -39,17 +63,13 @@ mode: lexical retrieval remains available and the outage is logged at WARN.
 
 ## Verification
 
-The wire contract and score semantics have focused regression coverage:
+Run the public catalog, recall and lower-level context checks separately
+from [paired quality studies](../evals/README.md).
 
 ```sh
-cargo test -p memory_mcp --locked --features test-fixtures --test assemble_context_wire_contract -- --test-threads=1
-cargo test -p memory_mcp --locked --features test-fixtures,eval-support --test assemble_context_semantic_quality -- --test-threads=1
-cargo test -p memory_mcp --locked --features test-fixtures,eval-support,streamable-http --lib assembled_context_item
+cargo gc test -p memory_mcp --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked \
+  --test agent_wire --test agent_recall --test assemble_context_wire_contract -- --test-threads=1
 ```
 
-Component and embedded-store tests establish the mechanics of retrieval,
-serialization, access filtering, and error propagation. They are not a
-source-reviewed workload acceptance result. A release-quality claim still
-requires the frozen native corpus, independent labels, pinned provider/index
-signatures, and the fail-closed eval-harness run described in the retrieval
-quality plan.
+These tests cover contracts and storage behavior. A quality claim also
+needs fixed inputs, reviewed evidence and the appropriate end-to-end comparison.
