@@ -36,6 +36,12 @@ the smallest affected regression set. Requalify any changed release artifact.
 
 ## 01. Establish the observable baseline
 
+**16 December.** The [catalog check](../../evals/AGENT_MEMORY_CATALOG_2026-12-16.md)
+covered both transports and protocol versions. The [development export](../../../evals/paired/agent-interface-v1/README.md)
+preserved ten inputs. Both arms still name the same v2 binary. These
+checks cover part of 01.1 and 01.3. Capture each catalog from its actual
+binary, then collect model traces and test independent cases.
+
 - [ ] **01.1** Run `python3 -m unittest discover -s scripts -p test_measure_memory_catalog.py`
   and `python3 scripts/measure_memory_catalog.py target/debug/memory_mcp`. Compare the
   [diagnostic](../../evals/AGENT_MEMORY_CATALOG_2026-12-13.json) only for the same binary hash.

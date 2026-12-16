@@ -2,6 +2,11 @@
 
 Pinned before any handler, schema, or catalog edits on branch `feat/agent-memory-interface` (base commit `c67953d5`, planning baseline `6fee1ec8`).
 
+The [older catalog diagnostic](AGENT_MEMORY_CATALOG_2026-12-13.json)
+used a different stdio executable. Keep it separate from these hashes.
+See [catalog verification](AGENT_MEMORY_CATALOG_2026-12-16.md#fingerprints)
+for the scope of the later measurements.
+
 ## Toolchain & Lockfile
 
 - `rustc`: `1.100.1 (20ddd0171 2026-11-25)`

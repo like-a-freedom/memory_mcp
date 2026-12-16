@@ -6,7 +6,9 @@ No new model scores or production migration results are claimed.
 
 The [v3 decision](../adr/0090-v3-release-boundary.md) and
 [later studies](README.md) postdate this review. The proposed controlled
-comparison below remains a separate experiment.
+comparison below remains a separate experiment. See the [v3 catalog
+check](AGENT_MEMORY_CATALOG_2026-12-16.md) for measurements on both
+transports and the limits of the original v2 capture.
 
 ## Accepted design and open experiment
 

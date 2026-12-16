@@ -88,9 +88,27 @@ The original task grades stand.
    interactions and 600 tasks, then [verify its evidence](DOLPHINBENCH_IMPORT.md).
    Local panels and synthetic imports cannot fill those rows.
 
-The [v3 release decision](../adr/0090-v3-release-boundary.md) left broader
-comparative qualification open. LongMemEval-V2 and the other historical
-suites still need separate migration and validation.
+### Separate qualification work
+
+The [v3 release decision](../adr/0090-v3-release-boundary.md) left 17
+checks open at publication. The [controlled study](AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation)
+needs a pinned [v2 control](AGENT_MEMORY_INCUMBENT_2026-12-13.md),
+a comparison on the same engine, independent tasks, fixed decision rules
+and measurements on both transports. The local DolphinBench trials
+cannot isolate the effect of replacing eight tools with three.
+
+* [Catalog check](AGENT_MEMORY_CATALOG_2026-12-16.md) · With matching grants,
+  stdio and HTTP returned identical tool arrays on both protocols. The
+  old diagnostic used a different binary from the pinned v2 control.
+  Model input costs remain unmeasured.
+* [Development cases](../../evals/paired/agent-interface-v1/README.md) ·
+  The export preserved all ten inputs without their answers. Both arms
+  name the same v2 binary. A v2 versus v3 comparison still needs distinct
+  builds, verified catalogs and an independent sample.
+
+LongMemEval-V2 and the other historical suites still need separate
+migration and validation. Neither HTTP support for the native evaluator
+nor a new product release gate follows from the current smoke tests.
 
 ## Historical profiles
 

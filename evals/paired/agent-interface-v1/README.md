@@ -1,11 +1,21 @@
-# Agent Interface Evaluation Development Fixtures (`agent-interface-v1`)
+# Agent interface development fixtures
 
-Development-only paired evaluation manifest, oracle, independent probes, provider profiles, and plan derived from the [contract walkthrough](../../docs/evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#contract-walkthrough).
+These ten public cases exercise the [contract examples](../../../docs/evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#contract-walkthrough).
+Export the [plan](plan.json) (`memory-mcp-agent-plan/v2`) with the legacy
+`memory-eval` CLI. See [current v3 tests](../../../docs/evals/README.md).
 
-## Separation of Hidden Holdout
+**Both arms name the same v2 binary.** The [protocol description](protocol-config.json)
+lists three candidate tools, but the plan and the exported inputs give
+both arms revision `bba15eda` and binary `d92dc21f…`. The catalog hash
+comes from a [different executable](../../../docs/evals/AGENT_MEMORY_CATALOG_2026-12-16.md#fingerprints).
+Before a comparison, register a separate plan with verified control and
+candidate binaries and their actual catalogs. Preserve this fixture for
+development.
 
-- Repository files in `evals/paired/agent-interface-v1/` contain **development pilot cases only**.
-- Hidden holdout histories, oracles, and independent probes live strictly outside the repository (referenced at runtime via `MEMORY_EVAL_HOLDOUT_DIR`, see `holdout-policy.json`) and use disjoint families, entities, and target values.
+Keep any hidden evaluation outside this repository. The [holdout policy](holdout-policy.json)
+requires separate families, entities and values. It names `MEMORY_EVAL_HOLDOUT_DIR`
+for a future runner. Setting it does not activate a hidden test in either
+evaluator.
 
 ## Development Strata (10 Independent Families)
 
@@ -22,13 +32,22 @@ Development-only paired evaluation manifest, oracle, independent probes, provide
 | `unsupported_inference` | `meridian-selection-vs-production` | `[]` (abstention) | — | ADR selection != prod deployment |
 | `contaminated_sources` | `sable-primary-over-circular-copy` | `dev-sable-primary-01` | `dev-sable-laundered-02` | 2026-11-10..2026-11-11 |
 
-## Verification Commands
+## Export the development cases
 
-Validate plan and export oracle-free runner inputs:
+Run from the workspace root with Cargo defaults. The export validates
+the plan and writes the runner inputs without the oracle. The output
+path must be new.
 
 ```sh
+out="$(mktemp -d)"
 cargo gc run -p eval-harness --locked --bin memory-eval -- export-paired-inputs \
   --plan evals/paired/agent-interface-v1/plan.json \
   --tasks evals/paired/agent-interface-v1/tasks.json \
-  --output /tmp/agent-interface-v1-inputs.json
+  --output "$out/agent-interface-v1-inputs.json"
 ```
+
+On 16 December 2026 the `memory-mcp-agent-inputs/v1` export preserved
+10 distinct case keys and 17 seed episodes. Only the historical correction
+kept a `knowledge_before_event_id`. All inputs matched [the manifest](tasks.json)
+after removing each oracle. The keys matched [the probes](probes.json)
+and the [separate oracles](oracle.json). Export alone gives no agent grades.
