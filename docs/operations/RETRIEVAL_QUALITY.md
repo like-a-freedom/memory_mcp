@@ -64,7 +64,9 @@ python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 
 ```
 
 The oldest source has the strongest evidence. Check that it ranks first for
-broad clues, a strict miss with fallback, and a required identifier. An absent
+broad clues, a strict miss with fallback, and a required identifier.
+Single-case waves also check a long query where most rows match just one
+descriptor. An absent
 topic must return an empty page. By default clients initialize one at a time, then issue
 each wave together against the same database. The check compares ordered
 content hashes, reports each latency in ms and samples Docker after each wave.
@@ -74,6 +76,18 @@ initialization against the seeded database. With `--mixed-rounds N`, clients
 rotate through the four cases. Each wave waits for the previous one to finish.
 `--scale` multiplies the number of rows while retaining the oldest positive
 control. Use an isolated host for timing comparisons.
+
+Use `--seed-binary /path/to/previous/memory_mcp` to write the fixture with
+a compatible pre-076 binary. The current reader then upgrades that local
+catalog. Compare ordered hashes with a fresh run before comparing times.
+Seed time includes process startup and all writes.
+
+[Migration 076](../../crates/memory-mcp/migrations/076_episode_fts_length.surql)
+adds an optional analyzer token count. It neither rewrites old episodes nor
+rebuilds the index. Reads compute missing counts on demand without persisting
+them. New writes and ordinary updates compute the count in SurrealDB, including
+metadata-only updates. Expect little benefit on an untouched history. No manual
+backfill is required. Earlier migrations retain their own upgrade requirements.
 
 For isolated 4.1.0 experiments, vary one parameter at a time. The optional
 `--scan-batch-kib` targets decoded scan batches and `--transaction-cache-size`

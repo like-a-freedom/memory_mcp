@@ -103,7 +103,7 @@ analyzed token counts. A 256-character prefix probe took 23 ms for the
 opening alone. The implementation uses it only when a seventeenth word
 proves the sixteenth is complete. Otherwise it splits the full source.
 This preserves phrase and identifier boundaries. Exact analyzed length
-remains the dominant cost because it breaks ties in ranking.
+was the dominant cost because it breaks ties in ranking.
 
 ### Mixed load on twice the history
 
@@ -123,6 +123,59 @@ The control completed 32/32 calls and the candidate completed 64/64.
 Ordered content hashes matched. Neither container was OOM-killed.
 Host build and test load varied and the wave counts differed. These are
 observations of concurrent correctness and latency, not a causal speedup
-estimate or a sustained production capacity test. The next performance
-question is how to obtain exact analyzed lengths without expanding every
-matching source at read time.
+estimate or a sustained production capacity test.
+
+## Descriptive fallback and schema 076
+
+The two changes address different distributions.
+
+* When explicit descriptor pairs exceed the match-slot budget, split
+  positions by each bit and intersect the postings of the two groups.
+  Any two positions differ in at least one bit. This eliminates single-clue
+  rows before text analysis. Distinct stems still determine admission.
+* For up to eight alphabetic descriptors, reuse indexed matches to count
+  distinct stems and use the exact token count for ties. Longer queries
+  keep row-local analysis. Broad hints still need frequencies and adjacent
+  pairs, so a length alone cannot replace their second pass.
+
+The existing full-text index can identify hits. Its public score and match
+offsets do not supply the exact document token count. Character counts or
+whitespace splits can reverse ties. A second index on length would not
+resolve query-dependent scores. A stored SurrealDB `VALUE` keeps all writers
+consistent at the cost of one additional analysis per write. A virtual
+calculation would repeat that work on every read. Version the field whenever
+the analyzer changes token counts. See [upgrade behavior](../operations/RETRIEVAL_QUALITY.md#database-pressure).
+
+On 576 rows the isolated projection returned identical IDs, sizes and scores.
+`EXPLAIN FULL` changed from `UnionIndexScan` (1,885 ms) to `BitmapScan`
+(15 ms). End-to-end single-reader times in milliseconds follow.
+
+| Build and history | Dense fallback | Sparse long query |
+| --- | ---: | ---: |
+| Before grouped predicates | 2,044 | 2,253 |
+| Grouped predicates only (`dcf5d66f`) | 2,002 | 80 |
+| Both changes, fresh writes | 272 | 80 |
+| Both changes, history written by `dcf5d66f` | 2,412 | 81 |
+
+The same ordered content hashes passed in all five cases, including broad
+hints, required ID and absent topic. These single runs shared the build host.
+The older history still incurs on-read analysis. Do not infer a write cost
+or an old-history regression from one timing.
+
+### Concurrent reads with fresh writes
+
+Repeated the 1,152-row mixed run above at `08d11445` with eight concurrent
+starts and eight waves. Each case had 16 observations. Both runs completed
+64/64 reads with identical ordered content hashes and no OOM kill.
+
+| Case | Previous median, ms | New median, ms | New max, ms |
+| --- | ---: | ---: | ---: |
+| Broad | 7,878.5 | 2,960.5 | 3,490 |
+| Fallback | 9,617 | 493.5 | 522 |
+| Required ID | 381 | 293 | 332 |
+| Absent | 132.5 | 90 | 203 |
+
+The broad hints query did not gain a new scoring strategy. It competed
+with cheaper fallback reads, and host load varied. Isolate that query
+before attributing any gain to it. These measurements do not establish
+a production latency target or a change in retrieval accuracy.
