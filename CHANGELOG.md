@@ -2,12 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## [3.2.2] - 2026-12-16
+
+### Changed
+
+- Recall ranks large descriptive searches using indexed candidate filters and
+  a database-derived token count. Migration 076 adds the optional count on
+  writes. Existing records remain readable and are not rewritten in bulk.
+- Keep one deadline across recall prerequisite reads and ranking, and stop
+  retrying database work after the request budget expires.
+
+### Fixed
+
+- Avoid losing the strongest source in broad recall and concurrent reads under
+  memory pressure. Keep access, temporal filters and ordered evidence checks.
+- Return stable retry and timeout errors when storage operations cannot be
+  confirmed within their request budget.
+
+### Validation
 
 - CI checks remote compatibility, admin transactions and storage allocations
-  on [SurrealDB 4.1.0](docs/operations/CI.md#remote-database-checks).
-- The [evaluation guide](docs/evals/README.md) separates v3 smoke tests,
-  local DolphinBench results, retrieval findings and historical profiles.
+  on SurrealDB 4.1.0.
+- Evaluation guidance separates v3 smoke tests, local DolphinBench results,
+  retrieval findings and historical profiles.
 
 ## [3.2.1] - 2026-12-16
 

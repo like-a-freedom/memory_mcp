@@ -11,10 +11,11 @@ HTTP. Operators have a separate catalog and CLI.
 [Quick start](#quick-start) · [Guides](docs/README.md) ·
 [Evaluation status](docs/evals/README.md) · [Changes](CHANGELOG.md)
 
-**Upgrading to v3.2.1**
+**Upgrading to v3.2.2**
 
 | Current version | Required action |
 | --- | --- |
+| 3.2.1 | No manual index rebuild or re-embedding. Migration 076 adds a derived token count on writes without rewriting existing records |
 | 3.2.0 | Refresh [installed skills](skills/README.md) for updated [recall guidance](skills/memory-recall/SKILL.md). No migration or re-embedding is needed |
 | 3.0 or 3.1 | Schedule maintenance. [Migration 075](docs/operations/CYRILLIC_FTS_UPGRADE.md) rebuilds four full-text indexes per memory database. Refresh discovery and skills |
 | 2.x | Keep the old binary and guides together until the [offline upgrade](#offline-agent-memory-upgrade). Review [the v3 contract](docs/adr/0087-minimal-agent-memory-interface.md) |
