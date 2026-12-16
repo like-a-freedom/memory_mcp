@@ -261,3 +261,42 @@ async fn replay_of_an_earlier_crash_can_reach_the_analyzer_upgrade() {
         json!([["log"], ["note"], ["note"], ["team"]])
     );
 }
+
+#[tokio::test]
+async fn fallback_length_upgrade_leaves_history_untouched_and_tracks_written_content() {
+    let db = SurrealDbClient::connect_in_memory("fts_length", NAMESPACE, "warn")
+        .await
+        .unwrap();
+    db.apply_migrations(NAMESPACE).await.unwrap();
+    execute(
+        &db,
+        "REMOVE FIELD IF EXISTS fts_length_v1 ON episode;
+         DELETE script_migration:⟨076_episode_fts_length_surql⟩;",
+    )
+    .await;
+    execute(
+        &db,
+        "CREATE episode:old SET episode_id='old', source_type='document', source_id='old',
+        content='Датчики и café 1234!', t_ingested=d'2025-01-01T00:00:00Z', policy_tags=[]",
+    )
+    .await;
+    db.apply_migrations(NAMESPACE).await.unwrap();
+    assert_eq!(
+        execute(&db, "SELECT VALUE fts_length_v1 IS NONE FROM episode:old").await,
+        json!([true])
+    );
+    execute(&db, "UPDATE episode:old SET status='archived'").await;
+    assert_eq!(
+        execute(&db, "SELECT VALUE fts_length_v1 FROM episode:old").await,
+        json!([5])
+    );
+    execute(
+        &db,
+        "UPDATE episode:old SET content='Garden garden.', fts_length_v1=99",
+    )
+    .await;
+    assert_eq!(
+        execute(&db, "SELECT VALUE fts_length_v1 FROM episode:old").await,
+        json!([3])
+    );
+}

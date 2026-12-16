@@ -230,6 +230,10 @@ pub fn versioned_migrations() -> &'static [MigrationScript] {
             file_name: "075_cyrillic_stemming.surql",
             sql: include_str!("../../../migrations/075_cyrillic_stemming.surql"),
         },
+        MigrationScript {
+            file_name: "076_episode_fts_length.surql",
+            sql: include_str!("../../../migrations/076_episode_fts_length.surql"),
+        },
         // NOTE: SaaS-specific migrations (040–045) are NOT registered here.
         // They are applied separately by the HTTP profile's provisioning
         // path (SurrealRegistryStore::connect / connect_in_memory).
@@ -318,6 +322,7 @@ pub(crate) fn ready_schema_catalog_digest() -> String {
                 | "073_claim_withdrawal.surql"
                 | "074_recall_handles.surql"
                 | "075_cyrillic_stemming.surql"
+                | "076_episode_fts_length.surql"
         )
     }) {
         hasher.update(migration.file_name.as_bytes());

@@ -131,30 +131,88 @@ pub(super) fn focused_candidates(eligible: &str) -> (&'static str, String) {
     (terms, from)
 }
 
+pub(super) const MAX_INDEXED_WORDS: usize = 8;
+const MAX_PAIR_SLOTS: usize = 2 * MAX_INDEXED_WORDS;
+pub(super) const PREPARE_STEMS: &str =
+    "LET $stems = array::map($surface, |$term| search::analyze('memory_fts', $term)[0]);";
+
+// Project the same match slots that participate in the index scan. A
+// standalone @n@ in a nested block has no index context in SurrealDB 4.
+// Intersect stems, not slots: two inflections can represent just one clue.
+pub(super) fn indexed_hits(
+    vars: &mut Value,
+    terms: &[String],
+    predicate: &mut String,
+    first_slot: usize,
+) -> String {
+    vars["surface"] = json!(terms);
+    let mut slots = Vec::new();
+    let mut hits = Vec::new();
+    for (i, term) in terms.iter().enumerate() {
+        vars[format!("word{i}")] = json!(term);
+        let slot = format!("content @{}@ $word{i}", first_slot + i);
+        hits.push(format!("IF {slot} THEN $stems[{i}] END"));
+        slots.push(slot);
+    }
+    predicate.push_str(&format!(" AND ({})", slots.join(" OR ")));
+    format!("array::intersect($words, [{}])", hits.join(", "))
+}
+
 /// The index can collapse distinct words to a single stem. Remove both
 /// subject spellings again after analysis so an inflection of the subject
 /// cannot count as a second independent constraint. Intersect each distinct
 /// descriptor once before hydrating dependencies or ranking the result.
 /// A lead must also open on the topic and meet the 25% term support floor
 /// used for context admission. Keep leads separate from ordinary matches.
-pub(super) fn descriptive_candidates(eligible: &str) -> (&'static str, String) {
+pub(super) fn descriptive_candidates(
+    vars: &mut Value,
+    descriptors: &[String],
+    mut predicate: String,
+    eligible: impl FnOnce(&str) -> String,
+) -> (String, String) {
+    let mut prepare_stems = "";
     let terms = "LET $required = search::analyze('memory_fts', $topic);
             LET $other = IF $alias != NULL { search::analyze('memory_fts', $alias) };
             LET $words = array::complement(array::distinct(search::analyze('memory_fts', $terms)),
                 array::concat($required, $other ?? []));";
+    // The pair filter uses slots 1..=16. With up to eight descriptors
+    // the grouped alternative uses at most two subjects and six group slots.
+    let focused = format!(
+        "{{
+        LET $opening = search::analyze('memory_fts', {OPENING});
+        ($opening CONTAINSALL $required OR ($other != NONE AND $opening CONTAINSALL $other))
+    }}"
+    );
+    let projection = if descriptors.len() <= MAX_INDEXED_WORDS
+        && descriptors
+            .iter()
+            .all(|word| word.chars().all(char::is_alphabetic))
+    {
+        prepare_stems = PREPARE_STEMS;
+        let hits = indexed_hits(vars, descriptors, &mut predicate, MAX_PAIR_SLOTS + 1);
+        format!(
+            "id, episode_id,
+            fts_length_v1 ?? array::len(search::analyze('memory_fts', content)) AS size,
+            array::len({hits}) AS score, {focused} AS focused"
+        )
+    } else {
+        // For unbounded queries keep the token stream local to each row.
+        format!(
+            "VALUE {{
+            LET $tokens = search::analyze('memory_fts', content);
+            RETURN {{id: id, episode_id: episode_id, size: array::len($tokens),
+                score: array::len(array::intersect($words, $tokens)), focused: {focused} }};
+        }}"
+        )
+    };
+    let from = eligible(&predicate);
     let from = format!(
         "(SELECT id, episode_id, score, size, focused, (score * 2 < array::len($words)) AS lead_only
-             FROM (SELECT VALUE {{
-                LET $tokens = search::analyze('memory_fts', content);
-                LET $opening = search::analyze('memory_fts', {OPENING});
-                RETURN {{ id: id, episode_id: episode_id, size: array::len($tokens),
-                    score: array::len(array::intersect($words, $tokens)),
-                    focused: ($opening CONTAINSALL $required OR ($other != NONE AND $opening CONTAINSALL $other)) }};
-             }} FROM {eligible})
-             WHERE score >= 2 AND (score * 2 >= array::len($words)
+            FROM (SELECT {projection} FROM {from})
+            WHERE score >= 2 AND (score * 2 >= array::len($words)
                 OR ($allow_leads AND focused AND score * 4 >= array::len($words))))"
     );
-    (terms, from)
+    (format!("{prepare_stems} {terms}"), from)
 }
 
 /// Bind the two possible spellings independently. A numeric alias must not
@@ -216,7 +274,6 @@ pub(super) fn predicate(
 ) -> String {
     // A small union of exact pairs is selective. Above that budget,
     // intersect descriptor groups once across both subject spellings.
-    const MAX_PAIR_SLOTS: usize = 16;
     let spellings = if literal.is_some() { 2 } else { 1 };
     let alphabetic = description.filter(|d| {
         d.terms

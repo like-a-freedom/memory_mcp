@@ -631,10 +631,11 @@ impl EpisodeStoreClient {
             vars["alias"] = json!(description.alias);
             vars["allow_leads"] = json!(rows.is_empty());
             // Ties favor a topic in the opening, then a shorter note.
-            let candidates = query::descriptive_candidates(&eligible(&predicate));
+            let (terms, candidates) =
+                query::descriptive_candidates(&mut vars, &description.terms, predicate, eligible);
             let partial = select(
                 "id, episode_id, score, focused, size, lead_only",
-                candidates,
+                (&terms, candidates),
                 "focused DESC, size ASC,",
             );
             let mut more = self.ranked_rows(&partial, vars).await?;

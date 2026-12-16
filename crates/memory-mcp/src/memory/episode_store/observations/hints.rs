@@ -132,28 +132,6 @@ const INDEPENDENT_WORD_HITS: &str = "{
     }
 }";
 
-// Project the same match slots that participate in the index scan. A
-// standalone @n@ in a nested block has no index context in SurrealDB 4.
-// Intersect stems, not slots: two inflections can represent just one clue.
-fn indexed_hits(
-    vars: &mut Value,
-    terms: &[String],
-    predicate: &mut String,
-    first_slot: usize,
-) -> String {
-    vars["surface"] = json!(terms);
-    let mut slots = Vec::new();
-    let mut hits = Vec::new();
-    for (i, term) in terms.iter().enumerate() {
-        vars[format!("word{i}")] = json!(term);
-        let slot = format!("content @{}@ $word{i}", first_slot + i);
-        hits.push(format!("IF {slot} THEN $stems[{i}] END"));
-        slots.push(slot);
-    }
-    predicate.push_str(&format!(" AND ({})", slots.join(" OR ")));
-    format!("array::intersect($words, [{}])", hits.join(", "))
-}
-
 /// One statement keeps identity, withdrawals and relevance on the same
 /// database view. Carry only the counts and references past text matching.
 pub(super) fn statement(
@@ -230,12 +208,13 @@ pub(super) fn statement(
     vars["hint_values"] = json!(values);
     // Bound the extra match slots. Codes require independent evidence
     // outside their spelling and cannot be verified from postings alone.
-    const MAX_INDEXED_WORDS: usize = 8;
     let mut prepare_stems = "";
-    let projection = if binding.is_none() && terms.len() <= MAX_INDEXED_WORDS && values.is_empty() {
-        prepare_stems =
-            "LET $stems = array::map($surface, |$term| search::analyze('memory_fts', $term)[0]);";
-        let indexed = indexed_hits(vars, &terms, &mut predicate, next_slot);
+    let projection = if binding.is_none()
+        && terms.len() <= query::MAX_INDEXED_WORDS
+        && values.is_empty()
+    {
+        prepare_stems = query::PREPARE_STEMS;
+        let indexed = query::indexed_hits(vars, &terms, &mut predicate, next_slot);
         format!(
             "id, episode_id, known_revision, {aligned} AS aligned, [] AS literals, {indexed} AS hits"
         )

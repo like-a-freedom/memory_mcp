@@ -245,7 +245,13 @@ def main():
     parser.add_argument(
         "--concurrent-start", action="store_true", help="Also overlap catalog startup"
     )
+    parser.add_argument(
+        "--seed-binary",
+        type=Path,
+        help="Seed with an earlier compatible binary to exercise a catalog upgrade",
+    )
     args = parser.parse_args()
+    writer = (args.seed_binary or args.binary).resolve(strict=True)
     binary = args.binary.resolve(strict=True)
     password = secrets.token_hex(24)
     host = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
@@ -290,12 +296,14 @@ def main():
             "surrealkv:///tmp/diag",
         )
         try:
+            started = time.monotonic()
             asyncio.run(
                 asyncio.wait_for(
-                    seed(binary, home, cid, password, COUNT * args.scale),
+                    seed(writer, home, cid, password, COUNT * args.scale),
                     180 * args.scale,
                 )
             )
+            print("seed ms", round(1000 * (time.monotonic() - started)), flush=True)
             docker("stop", cid)
             limit = f"{args.memory_mib}m"
             docker("update", "--memory", limit, "--memory-swap", limit, cid)

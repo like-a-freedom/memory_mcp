@@ -113,6 +113,7 @@ async fn ready_legacy_fixture() -> ReadyFixture {
         "REMOVE INDEX episode_source_context ON TABLE episode",
         "REMOVE FIELD source_group ON TABLE episode",
         "REMOVE FIELD source_position ON TABLE episode",
+        "REMOVE FIELD fts_length_v1 ON TABLE episode",
         "REMOVE FIELD kind ON TABLE tenant_task",
         "REMOVE TABLE recall_handle",
         "REMOVE TABLE recall_admission",
@@ -140,6 +141,7 @@ async fn ready_legacy_fixture() -> ReadyFixture {
         "script_migration:055_episode_source_context_surql",
         "script_migration:056_knowledge_revisions_surql",
         "script_migration:074_recall_handles_surql",
+        "script_migration:076_episode_fts_length_surql",
     ] {
         db.query(
             &format!("DELETE {record_id}"),
@@ -226,6 +228,7 @@ async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission()
         .to_string();
     assert!(!before_episode.contains("episode_episode_id"));
     assert!(!before_episode.contains("source_group"));
+    assert!(!before_episode.contains("fts_length_v1"));
     assert!(!before_task.contains("kind"));
 
     let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
@@ -298,6 +301,7 @@ async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission()
     assert!(after_episode.contains("episode_t_ref"));
     assert!(after_episode.contains("source_group"));
     assert!(after_episode.contains("source_position"));
+    assert!(after_episode.contains("fts_length_v1"));
     assert!(after_fact.contains("fact_source_episode"));
     assert!(after_fact.contains("fact_t_valid"));
     assert!(after_task.contains("kind"));

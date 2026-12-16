@@ -2484,3 +2484,48 @@ async fn long_fallback_accepts_distant_descriptor_positions_but_requires_distinc
     assert_eq!(items.len(), 1, "{response}");
     assert_eq!(items[0]["content"], lead);
 }
+
+#[tokio::test]
+async fn fallback_beyond_indexed_score_budget_keeps_majority_match() {
+    let mut client = Client::new().await;
+    let lead = "Juniper greenhouse ventilation summer timing override.";
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":lead},{"content":"Juniper greenhouse."}]}),
+        )
+        .await;
+    let response = client.call("recall", json!({
+        "query":"Juniper greenhouse ventilation summer timing override exceptions weekend autumn evening"
+    })).await;
+    assert_eq!(
+        response["structuredContent"]["items"][0]["content"], lead,
+        "{response}"
+    );
+}
+
+#[tokio::test]
+async fn fallback_ties_prefer_fewer_analyzed_tokens_even_with_more_characters() {
+    let mut client = Client::new().await;
+    let compact = "Juniper greenhouse ventilation supercalifragilisticexpialidocious.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":compact},
+                {"content":"Juniper greenhouse ventilation a b c d."}
+            ]}),
+        )
+        .await;
+    let response = client
+        .call(
+            "recall",
+            json!({"query":"Juniper greenhouse ventilation summer"}),
+        )
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 2, "{response}");
+    assert_eq!(items[0]["content"], compact);
+}
