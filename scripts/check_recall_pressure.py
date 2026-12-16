@@ -18,6 +18,24 @@ from measure_memory_catalog import LEGACY_PROTOCOL, encode
 IMAGE = "surrealdb/surrealdb@sha256:815b6c5014bba3d4056cceae3f2cd5bfe0264fb55033ee2298978a190b91d56e"
 TOPIC = "archive workshop garden climate manual inspection"
 COUNT = 576
+MIXED = ("broad", "fallback", "required", "absent")
+CASES = {
+    "broad": {"hints": TOPIC},
+    "fallback": {"query": "archive workshop garden oak lighthouse"},
+    "required": {"query": "41225010", "hints": TOPIC},
+    "absent": {"hints": "lighthouse ferry coastal departure"},
+    "subject": {
+        "query": "archive",
+        "hints": "workshop garden climate manual inspection",
+    },
+    "number": {"hints": TOPIC + " 41225010"},
+    # Most records share the subject and just one descriptor.
+    "sparse": {"query": TOPIC + " lighthouse ferry coastal departure"},
+}
+
+
+def usage(cid):
+    return docker("stats", "--no-stream", "--format", "{{.MemUsage}} {{.BlockIO}}", cid)
 
 
 def docker(*args):
@@ -163,7 +181,9 @@ async def timed_recall(call, label, fields):
     return elapsed, hashlib.sha256(encode([row["content"] for row in rows])).hexdigest()
 
 
-async def measure(binary, home, cid, password, clients, rounds, concurrent_start):
+async def measure(
+    binary, home, cid, password, clients, rounds, concurrent_start, sequence
+):
     address = endpoint(cid)
     async with AsyncExitStack() as stack:
 
@@ -180,27 +200,8 @@ async def measure(binary, home, cid, password, clients, rounds, concurrent_start
             calls = [reader.result() for reader in readers]
         else:
             calls = [await open_reader(i) for i in range(clients)]
-        cases = [
-            ("broad", {"hints": TOPIC}),
-            ("fallback", {"query": "archive workshop garden oak lighthouse"}),
-            ("required", {"query": "41225010", "hints": TOPIC}),
-            ("absent", {"hints": "lighthouse ferry coastal departure"}),
-        ]
-        if not rounds:
-            cases.append(
-                (
-                    "subject",
-                    {
-                        "query": "archive",
-                        "hints": "workshop garden climate manual inspection",
-                    },
-                )
-            )
-            cases.append(("number", {"hints": TOPIC + " 41225010"}))
-            # Most records share the subject and just one descriptor.
-            cases.append(
-                ("sparse", {"query": TOPIC + " lighthouse ferry coastal departure"})
-            )
+        print("before reads", usage(cid), flush=True)
+        cases = [(name, CASES[name]) for name in sequence]
         expected = {}
         for wave in range(rounds or len(cases)):
             assignments = [
@@ -218,10 +219,7 @@ async def measure(binary, home, cid, password, clients, rounds, concurrent_start
                 if expected.setdefault(label, digest) != digest:
                     raise AssertionError(f"{label} returned inconsistent results")
                 times.setdefault(label, []).append(ms)
-            stats = docker(
-                "stats", "--no-stream", "--format", "{{.MemUsage}} {{.BlockIO}}", cid
-            )
-            print("wave", wave + 1, "ms", times, stats, flush=True)
+            print("wave", wave + 1, "ms", times, usage(cid), flush=True)
         print(
             "ordered content",
             {label: digest[:16] for label, digest in expected.items()},
@@ -246,7 +244,14 @@ def main():
         help="Override the disposable database's per-transaction cache entry limit",
     )
     parser.add_argument("--scale", type=int, choices=[1, 2, 4], default=1)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--cases",
+        nargs="+",
+        choices=list(CASES),
+        help="Ordered single-case waves, including repeats",
+    )
+    mode.add_argument(
         "--mixed-rounds",
         type=int,
         choices=range(4, 33),
@@ -261,6 +266,7 @@ def main():
         help="Seed with an earlier compatible binary to exercise a catalog upgrade",
     )
     args = parser.parse_args()
+    sequence = MIXED if args.mixed_rounds else args.cases or list(CASES)
     writer = (args.seed_binary or args.binary).resolve(strict=True)
     binary = args.binary.resolve(strict=True)
     password = secrets.token_hex(24)
@@ -329,8 +335,9 @@ def main():
                             args.clients,
                             args.mixed_rounds,
                             args.concurrent_start,
+                            sequence,
                         ),
-                        40 + 35 * (args.mixed_rounds or 4),
+                        40 + 35 * (args.mixed_rounds or len(sequence)),
                     )
                 )
             finally:

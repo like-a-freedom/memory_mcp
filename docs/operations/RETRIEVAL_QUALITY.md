@@ -75,6 +75,11 @@ These samples cannot establish peak RAM. Check OOM status and correctness
 before timings. Use `--concurrent-start` to overlap reader
 initialization against the seeded database. With `--mixed-rounds N`, clients
 rotate through the four cases. Each wave waits for the previous one to finish.
+To isolate a workload, use `--cases number number broad subject number`
+instead of mixed rounds. Each name runs all clients together. Compare the
+first Docker sample after startup with subsequent cumulative block counters.
+A counter includes reads from preceding waves. Repeat on a fresh container
+and change one setting at a time before attributing a spike to a query.
 `--scale` multiplies the number of rows while retaining the oldest positive
 control. Use an isolated host for timing comparisons.
 
