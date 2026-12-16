@@ -182,7 +182,9 @@ impl From<MemoryError> for ApiError {
         match err {
             MemoryError::NotFound(_) => ApiError::NotFound,
             MemoryError::Conflict(_) => ApiError::Conflict,
-            MemoryError::Unavailable(_) | MemoryError::Transient(_) => ApiError::Unavailable,
+            MemoryError::DatabaseTimeout
+            | MemoryError::Unavailable(_)
+            | MemoryError::Transient(_) => ApiError::Unavailable,
             MemoryError::Validation(_) | MemoryError::ConfigInvalid(_) => ApiError::Internal(err),
             other => ApiError::Internal(other),
         }

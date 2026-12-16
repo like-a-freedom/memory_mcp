@@ -7,6 +7,8 @@ Start with the actual tool list. The connection fixes the storage binding. Never
 
 Before choosing an action, check relevant prior decisions, preferences, exceptions and corrections with `recall`. Live state may omit them. Verify current state in the relevant application.
 
+On `database_timeout`, do not replay the same call automatically. A failed read cannot establish absence. Narrow recall with a required identifier in `query` or a known time window. Verify an uncertain write before submitting another one.
+
 Pass `hints` as one string of distinct clues to discover earlier decisions. Keep the original word order in phrases. Word forms may count as one clue. A topic word and a complete alphanumeric code can be enough. Use `query` to look up a specific source or require an identifier, as in `{"query":"Hoist L-4","hints":"maximum load inspection"}`. After a partial result, keep mandatory terms in `query` and put optional clues in `hints` on the same snapshot and window. Omit `include_partial` with `hints`. Verify every `search_hints` lead, including the subject and values. Check newly proposed values separately.
 
 * Use `recall` for evidence. Distinguish a source from an assertion. Related sources may follow scattered matches. Verify missing details on `partial_match` items. With `partial_matches_only`, every result needs that check. With `selection_limit`, narrow the query or window on the same snapshot. For long matches, scan with `detail: "overview"`, then verify selected IDs with the same snapshot, window and `detail: "full"`. To reuse an applied window, copy only `axis` and the supplied bounds (`from`, `before`). Omit `inferred`.

@@ -9,6 +9,8 @@ Before choosing an action, identify which details depend on prior decisions, pre
 
 ## Choose a search
 
+On `database_timeout`, do not replay the same call automatically. A failed read cannot establish absence. Narrow recall with a required identifier in `query` or a known time window. Verify an uncertain write before submitting another one.
+
 On `rate_limited`, wait before retrying the same selection. A refused call says nothing about whether evidence exists.
 
 * To discover prior context, pass `hints` as one string of distinctive words, for example `{"hints":"ceramics workshop studio rental reimbursement"}`.

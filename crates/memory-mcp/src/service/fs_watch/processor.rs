@@ -420,7 +420,7 @@ fn classify_failure(err: &MemoryError) -> InboxFailureClass {
             InboxFailureClass::Storage
         }
         MemoryError::Storage(message) if message.contains("table") => InboxFailureClass::Storage,
-        MemoryError::Storage(_) => InboxFailureClass::Storage,
+        MemoryError::DatabaseTimeout | MemoryError::Storage(_) => InboxFailureClass::Storage,
         MemoryError::Transient(message) if message.contains("model") => InboxFailureClass::Model,
         MemoryError::Transient(message) if message.contains("timeout") => {
             InboxFailureClass::Timeout

@@ -212,13 +212,15 @@ pub fn mcp_error(err: MemoryError) -> ErrorData {
         // returns the response directly). The wildcard arm keeps
         // the match exhaustive without mapping a body shape
         // that the spec forbids leaking.
-        MemoryError::Auth(_) | MemoryError::Unavailable(_) => ErrorData::internal_error(
-            "request not served".to_string(),
-            Some(json!({
-                "guidance": "The request could not be served. Consult server-side logs for the original error.",
-                "retryable": true,
-            })),
-        ),
+        MemoryError::Auth(_) | MemoryError::DatabaseTimeout | MemoryError::Unavailable(_) => {
+            ErrorData::internal_error(
+                "request not served".to_string(),
+                Some(json!({
+                    "guidance": "The request could not be served. Consult server-side logs for the original error.",
+                    "retryable": true,
+                })),
+            )
+        }
     }
 }
 

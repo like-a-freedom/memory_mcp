@@ -23,6 +23,9 @@ pub enum MemoryError {
     #[error("storage error: {0}")]
     Storage(String),
 
+    #[error("database operation timed out")]
+    DatabaseTimeout,
+
     #[error("transient error: {0}")]
     Transient(String),
 
@@ -76,6 +79,7 @@ impl MemoryError {
             MemoryError::ConfigMissing(_) => "config_missing",
             MemoryError::ConfigInvalid(_) => "config_invalid",
             MemoryError::Storage(_) => "storage",
+            MemoryError::DatabaseTimeout => "database_timeout",
             MemoryError::Transient(_) => "transient",
             MemoryError::NotFound(_) => "not_found",
             MemoryError::Validation(_) => "validation",
@@ -101,7 +105,8 @@ impl MemoryError {
     pub fn log_level(&self) -> crate::logging::LogLevel {
         use crate::logging::LogLevel;
         match self {
-            MemoryError::Storage(_)
+            MemoryError::DatabaseTimeout
+            | MemoryError::Storage(_)
             | MemoryError::Transient(_)
             | MemoryError::ConfigMissing(_)
             | MemoryError::ConfigInvalid(_)

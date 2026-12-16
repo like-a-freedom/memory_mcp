@@ -104,6 +104,11 @@ pub(crate) struct WithdrawalReceipt {
 impl From<MemoryError> for AgentError {
     fn from(error: MemoryError) -> Self {
         let (code, message, field) = match &error {
+            MemoryError::DatabaseTimeout => (
+                "database_timeout",
+                "Database deadline exceeded. Do not retry the same request automatically.",
+                None,
+            ),
             MemoryError::RateLimited => {
                 return Self {
                     code: error.code().into(),
@@ -179,4 +184,16 @@ pub(crate) async fn withdraw(
         .map(|(id, status)| WithdrawalReceipt { id, status })
         .collect();
     Ok(Receipts { results })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn database_timeout_is_distinct_and_does_not_authorize_replay() {
+        let error = AgentError::from(MemoryError::DatabaseTimeout);
+        assert_eq!(error.code, "database_timeout");
+        assert!(!error.retryable);
+    }
 }

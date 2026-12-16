@@ -498,3 +498,19 @@ async fn scope_free_records_are_writable_after_expand_migration() {
     assert!(fact.get("scope").is_none());
     assert!(fact.get("visibility_scope").is_none());
 }
+
+#[tokio::test]
+async fn statement_deadline_is_reported_as_a_database_timeout() {
+    let client = SurrealDbClient::connect_in_memory("deadline", "test", "warn")
+        .await
+        .expect("isolated store");
+    let error = client
+        .query(
+            "SELECT VALUE { SLEEP 50ms; RETURN 1; } FROM [true] TIMEOUT 1ms",
+            None,
+            "test",
+        )
+        .await
+        .expect_err("the statement must be cancelled");
+    assert_eq!(error.code(), "database_timeout", "{error}");
+}

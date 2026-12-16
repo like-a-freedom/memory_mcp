@@ -146,7 +146,8 @@ fn report_cli_error(err: MemoryError) -> ExitCode {
 fn error_exit_code(err: &MemoryError) -> u8 {
     match err {
         MemoryError::Validation(_) | MemoryError::NotFound(_) => 2,
-        MemoryError::Storage(_)
+        MemoryError::DatabaseTimeout
+        | MemoryError::Storage(_)
         | MemoryError::Transient(_)
         | MemoryError::ConfigMissing(_)
         | MemoryError::ConfigInvalid(_)
@@ -165,6 +166,7 @@ fn error_kind(err: &MemoryError) -> &'static str {
         MemoryError::ConfigMissing(_) => "ConfigMissing",
         MemoryError::ConfigInvalid(_) => "ConfigInvalid",
         MemoryError::Storage(_) => "Storage",
+        MemoryError::DatabaseTimeout => "DatabaseTimeout",
         MemoryError::Transient(_) => "Transient",
         MemoryError::NotFound(_) => "NotFound",
         MemoryError::Validation(_) => "Validation",

@@ -470,17 +470,28 @@ impl SurrealDbClient {
                 Ok(value)
             }
             Err(err) => {
-                self.logger.log(
-                    build_db_execute_event(
-                        "db.execute_query.error",
-                        namespace,
-                        sql,
-                        vars.as_ref(),
-                        Some(timer.elapsed()),
-                        Some(&err),
-                    ),
-                    LogLevel::Debug,
-                );
+                if matches!(err, MemoryError::DatabaseTimeout) {
+                    self.logger.log(
+                        HashMap::from([
+                            ("op".into(), json!("db.execute_query.error")),
+                            ("duration_ms".into(), json!(duration_ms(timer.elapsed()))),
+                            ("error_code".into(), json!(err.code())),
+                        ]),
+                        err.log_level(),
+                    );
+                } else {
+                    self.logger.log(
+                        build_db_execute_event(
+                            "db.execute_query.error",
+                            namespace,
+                            sql,
+                            vars.as_ref(),
+                            Some(timer.elapsed()),
+                            Some(&err),
+                        ),
+                        LogLevel::Debug,
+                    );
+                }
                 Err(err)
             }
         }
@@ -605,6 +616,14 @@ async fn run_query_take(
     let mut statement_errors = response.take_errors().into_iter().collect::<Vec<_>>();
     if !statement_errors.is_empty() {
         statement_errors.sort_by_key(|(index, _)| *index);
+        if matches!(
+            statement_errors[0].1.details(),
+            surrealdb::types::ErrorDetails::Query(Some(
+                surrealdb::types::QueryError::TimedOut { .. }
+            ))
+        ) {
+            return Err(MemoryError::DatabaseTimeout);
+        }
         let details = statement_errors
             .into_iter()
             .map(|(index, error)| format!("statement {index}: {error}"))

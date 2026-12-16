@@ -209,10 +209,7 @@ where
             Err(_elapsed) => {
                 attempt += 1;
                 if attempt >= policy.timeout_attempts {
-                    return Err(MemoryError::Storage(format!(
-                        "db.{op_name}: timed out after {}s ({attempt} attempts)",
-                        budget.as_secs_f64()
-                    )));
+                    return Err(MemoryError::DatabaseTimeout);
                 }
                 let delay = backoff_delay(policy, attempt);
                 log_retry_and_backoff(
@@ -343,11 +340,7 @@ mod tests {
                 }
             })
             .await;
-        let message = match result {
-            Err(MemoryError::Storage(message)) => message,
-            other => panic!("expected a timeout storage error, got {other:?}"),
-        };
-        assert!(message.contains("timed out"), "{message}");
+        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
         assert_eq!(
             calls.load(Ordering::SeqCst),
             2,
@@ -420,11 +413,7 @@ mod tests {
             }),
         )
         .await;
-        let message = match result {
-            Err(MemoryError::Storage(message)) => message,
-            other => panic!("expected a timeout storage error, got {other:?}"),
-        };
-        assert!(message.contains("timed out"), "{message}");
+        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
         assert!(
             started.elapsed() < Duration::from_secs(2),
             "must stop at the ambient deadline, not the 30s per-attempt cap: {:?}",
