@@ -1,11 +1,15 @@
 # Local DolphinBench diagnostics
 
-These studies measure agent behavior over a frozen raw history. They cannot
-be submitted as official results. The participant neither chooses what to
-remember during ingestion nor runs the pinned Azure judge. No leaderboard
-claim or estimate of the full 600-task pass rate follows from these panels.
-The [paired results and response ledger](DOLPHINBENCH_RESULTS.md) include
-the failed preparations and the separate, offline retrieval replay.
+Use this protocol to compare task completion over a frozen raw history.
+The [four closed comparisons](README.md#confirmed-task-completions)
+used GPT-6 Luna for the actor and a separate local judge through Codex CLI.
+Azure is unnecessary for these runs. Only [15 of the 600 tasks](DOLPHINBENCH_PILOT.md#frozen-history-agent-diagnostic)
+can be scored by direct checks alone.
+
+The agent did not choose what to save during ingestion. The local judge
+differs from the upstream judge. Keep the results out of official submissions
+and [offline imports](DOLPHINBENCH_IMPORT.md). Historical commands below
+record the original budgets. Any further paid run requires its own limit.
 
 ## Controls
 
@@ -27,8 +31,7 @@ do
 done
 ```
 
-Use `--verify-only`
-for an existing store. Each session is a single unmodified user statement
+Use `--verify-only` for an existing store. Each session is a single unmodified user statement
 with its narrative timestamp. Use batches of 32 via remember, regex NER and
 no embeddings. Retain rejections. Compare every accepted source by ID at
 the last observation time, including all continuations and whitespace, then
@@ -244,8 +247,14 @@ changing CLI versions.
 ```sh
 DOLPHINBENCH_TEST_CODEX="$(command -v codex)" PYTHONPATH="$P:$D/upstream" \
   "$PY" -B -m unittest test_native_live
+```
+
+Only the original private run directories support the following replay.
+Write the report to a fresh file.
+
+```sh
 "$PY" -I -B "$P/study_report.py" --output "$D/memory-3" \
-  --stores "$D/raw-2" > "$D/memory-3-evidence.csv"
+  --stores "$D/raw-2" > "$(mktemp "$D/memory-3-evidence.XXXXXXXX")"
 ```
 
 The report only accepts an already graded panel. It rechecks the receipts,

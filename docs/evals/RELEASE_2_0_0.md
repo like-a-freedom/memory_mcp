@@ -60,5 +60,4 @@ new preregistered independent study succeed.
 
 Remaining work includes inference-attempt accounting, reader refusal/escaping,
 the unresolved long-history case, durable access-update cost, independent entity
-quality, citation usability and behavioural skill evaluation. The detailed [post-release implementation plan](../superpowers/plans/2026-11-26-post-release-memory-quality.md)
-was added after publication, separately from the immutable release tag.
+quality, citation usability and behavioural skill evaluation. The [follow-up report](MEMORY_QUALITY_FOLLOWUP_2026-11-27.md) records work after publication.

@@ -1,19 +1,27 @@
-# DolphinBench offline feasibility
+# DolphinBench offline setup
 
-2026-12-14 · Engineering evidence only. No official score, paid model, live judge, archive or upload.
+Use this setup to run the [participant](../../crates/eval-harness/participants/dolphinbench/participant.py)
+against the pinned upstream runner. It exercises a synthetic history,
+simulated actions and recorded judge fixtures. The [importer](DOLPHINBENCH_IMPORT.md)
+requires a separate complete archive. See [evaluation status](README.md)
+for agent results.
 
-The [private participant](../../crates/eval-harness/participants/dolphinbench/participant.py) drives the unmodified upstream Runner with a deterministic script and synthetic data. Only the validation step reads the full release. The separate [external import](DOLPHINBENCH_IMPORT.md) accepts only full evidence bundles. These small histories are ineligible.
+## First checkout
 
-## Reproduce
-
-Run from the repository root on macOS with Git, uv and the ordinary local binary. Use an empty disposable directory. Installation, Git and a cold tokenizer cache can require downloads. The script makes no inference requests. Do not supply provider credentials.
+Start at the repository root on macOS with Git and uv. Use a fresh
+`target/dolphin-p0`. If you have one already, [reuse it](#repeat-the-offline-checks).
+Git, installation and a cold tokenizer cache may require downloads.
+Leave provider credentials unset.
 
 ```sh
-cargo gc build --locked -p memory_mcp --bin memory_mcp
+(
+set -eu
+umask 077
 P="$PWD/crates/eval-harness/participants/dolphinbench"
 D="$PWD/target/dolphin-p0"
 UP="$D/upstream"
-mkdir -p "$D"
+mkdir -p target
+mkdir "$D"
 git init "$UP"
 git -C "$UP" remote add origin https://github.com/mem0ai/dolphinbench
 git -C "$UP" config remote.origin.promisor true
@@ -24,14 +32,40 @@ git -C "$UP" checkout --detach 81cb6f8405b40a9e76089cef650806a80af06ea2
 uv venv --python 3.13.18 "$D/venv"
 PY="$D/venv/bin/python"
 uv pip sync --python "$PY" "$P/requirements-p0.txt"
-export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
-export PYTHONPATH="$P:$UP" PYTHONDONTWRITEBYTECODE=1
-(cd "$P" && "$PY" -m unittest -v test_contract test_grading test_live)
+)
 ```
 
-For repeat runs reuse the checkout and environment. The live test checks the [pin](DOLPHINBENCH_RELEASE.json), environment, all 637 manifest files, ingestion baselines and upstream construction validator before launching the servers. The checkout must be trusted. The validator imports upstream Python code. Tests use temporary directories and discard private transcripts, controller logs, app state and stores on completion. The printed test metrics contain phase, persona, task, copy milliseconds and server startup milliseconds.
+## Repeat the offline checks
 
-## Observations
+Use the default debug paths. The [full import test](../../crates/eval-harness/participants/dolphinbench/test_import_live.py)
+starts `target/debug/memory-agent-eval`. The Python checks validate the
+[release pin](DOLPHINBENCH_RELEASE.json), environment, manifest, upstream
+construction and a synthetic archive. They do not need a model or Azure.
+
+```sh
+cargo gc build --locked -p memory_mcp --bin memory_mcp
+cargo gc build --locked -p eval-harness --no-default-features --bin memory-agent-eval
+D="$PWD/target/dolphin-p0"
+P="$PWD/crates/eval-harness/participants/dolphinbench"
+PY="$D/venv/bin/python"
+export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
+(
+  set -eu
+  test "$(git -C "$D/upstream" rev-parse HEAD)" = 81cb6f8405b40a9e76089cef650806a80af06ea2
+  cd "$P"
+  unset DOLPHINBENCH_TEST_CODEX OPENAI_API_KEY AZURE_OPENAI_API_KEY
+  export PYTHONPATH="$P:$D/upstream" GIT_NO_LAZY_FETCH=1
+  "$PY" -B -m unittest discover -v -p 'test_*.py'
+)
+```
+
+On 16 December, 252 tests passed and two skipped by design. Both
+[CLI transport tests](DOLPHINBENCH_LOCAL.md#verification-and-visibility)
+passed separately with the pinned CLI and a loopback provider that refused
+inference. For a shorter lifecycle check, replace the last command inside
+the subshell with `"$PY" -B -m unittest -v test_contract test_grading test_live`.
+
+## Initial observations on 14 December
 
 * The construction validator reported 11,147 original sessions, 1,500,265 user tokens and 1,920 checks. The participant loader verified 3,400 / 5,011 / 5,128 single-message sessions and 200 tests per persona. A changed history, changed ingestion baseline and missing task each failed preflight on a disposable copy.
 * Two synthetic histories used the same subject and different colors. Each had a mixed batch, a correction linked by `based_on` and a no-action turn. Ordinary sources cannot replace projections with `corrects`. A separate probe returned `correction_unavailable`. Both source IDs remained readable. The scripted agent selected the correction and sent the corresponding color in the simulated app.
@@ -42,4 +76,8 @@ For repeat runs reuse the checkout and environment. The live test checks the [pi
 
 ## Limits
 
-Only the short synthetic messages, simulated SMS results and local read/write profile are supported. The probe aborts on incomplete discovery, incomplete evidence or an interrupted ingestion prefix. It does not resume a partial store. Before a larger run, validate long-source pagination, observer throughput, configuration and asset identity, cost accounting and enforced spend limits separately. No production-sized qualification follows from this experiment.
+The initial check covered short synthetic messages and a simulated SMS
+app. Interrupted ingestion requires reconciliation. The [later raw-history
+checks](DOLPHINBENCH_RESULTS.md#history-integrity) verified long histories
+separately. Agent-driven ingestion, upstream judging and full-run billing
+remain open.

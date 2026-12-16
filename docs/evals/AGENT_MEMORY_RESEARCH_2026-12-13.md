@@ -4,6 +4,10 @@ Research cutoff 13 December 2026. Project baseline `c67953d5`. This is a
 targeted review of 2026 conference research and a proposed local experiment.
 No new model scores or production migration results are claimed.
 
+The [v3 decision](../adr/0090-v3-release-boundary.md) and
+[later studies](README.md) postdate this review. The proposed controlled
+comparison below remains a separate experiment.
+
 ## Accepted design and open experiment
 
 Keep the three-tool candidate. Evaluate support for a specific proposition
@@ -172,8 +176,8 @@ keys, compact separators and literal UTF-8. Transport framing is excluded.
 This supports testing compact output contracts and separate app discovery.
 Hosts may filter tools or omit output schemas. No model token savings,
 selection improvement, task success or HTTP result follows from these bytes.
-Repeat with each pinned binary, host and actual provider trace under
-[qualification tasks 01–02](../superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md).
+Repeat with each pinned binary, host and actual provider trace during
+[local validation](#local-validation).
 
 ## Local validation
 

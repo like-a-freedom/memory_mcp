@@ -59,10 +59,12 @@
 
 ### 9. Verify CI scope and publish author guidance
 
-- [x] Add `agent-evaluation` in `repo/.github/workflows/ci.yml`. Use the target triple supplied by the setup action. Keep the existing manual historical workflow unchanged. Document the isolated path in `repo/docs/operations/CI.md` and `repo/docs/evals/ADDING_A_SUITE.md`.
+- [x] Add isolated checks to the Linux quality job in `repo/.github/workflows/ci.yml`. Build the ordinary stdio server separately. Retain the manual historical workflow. Document [CI scope](../../operations/CI.md) and [suite registration](../../evals/ADDING_A_SUITE.md).
 - [x] Run the isolated tests and all-target Clippy. Run workspace Clippy with the product feature matrix and the existing evaluator exclusion. Keep formatting checks scoped to new sources because full package formatting reports existing differences in three historical files.
-- [ ] Observe the Linux job on the next authorized CI run. Local checks cannot establish hosted status. No push or branch protection change is part of this work.
+- [x] The [16 December Linux job](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576/job/153136804462) passed evaluator lint and offline synthetic checks against the default server binary.
 
-## P2 · Separate future decisions
+## P2 · Separate decisions
 
-Dolphin Bench requires its own dataset, oracle, scoring policy and model execution decisions. Historical migrations, real-model qualification, HTTP parity and release gates remain outside this implementation.
+[DolphinBench](../../evals/README.md#dolphinbench) now uses the external
+import route. Historical suite migrations, HTTP parity, full participant
+qualification and new product gates remain separate decisions.

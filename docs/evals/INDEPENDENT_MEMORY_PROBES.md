@@ -1,5 +1,8 @@
 # Independent memory probes and deterministic acceptance
 
+> Historical evaluation. The profiles, gates and tool names below belong
+> to the recorded builds. See [v3 status and results](README.md) for current checks.
+
 Status: standalone stdio/HTTP capture, generic paired integration, portable verification and deterministic candidate acceptance are implemented. Measured product results are separate in [the evidence report](DETERMINISTIC_MEMORY_QUALITY.md). Agent outcome confirmation remains optional and open.
 
 ## Contract

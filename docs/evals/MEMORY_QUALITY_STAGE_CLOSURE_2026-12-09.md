@@ -9,8 +9,7 @@ Later user-authorized [native-tool compatibility diagnostics](../../evals/result
 Status: bounded stage closed with an autonomous **FAIL** and a native source
 qualification **PASS**. The user-requested reconfiguration and fallback checks
 also failed the reader action contract. No production-readiness or independent-benefit
-claim is admitted. This is the current execution record for the
-[next-stage plan](../superpowers/plans/2026-11-30-memory-quality-next-stage.md).
+claim follows. See the [later v3 studies](README.md) for separate evidence.
 
 ## Autonomous workflow
 

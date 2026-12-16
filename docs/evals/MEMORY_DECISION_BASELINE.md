@@ -1,4 +1,7 @@
-# Memory decision baseline on master
+# Historical memory decision baseline
+
+> Historical evaluation. The profiles, gates and tool names below belong
+> to the recorded builds. See [v3 status and results](README.md) for current checks.
 
 > **Historical default note (2026-11-21):** The frozen runs below correctly
 > describe the then-default `shadow` behavior. Product default is now

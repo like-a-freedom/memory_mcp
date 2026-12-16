@@ -1,6 +1,10 @@
 # Extensible agent memory evaluation
 
-2026-12-14 · Implemented native stdio smoke suites and external verification · No v3 benchmark result or release gate is established.
+14 December 2026 · Reviewed 16 December 2026
+
+The [isolated evaluator](../../evals/ADDING_A_SUITE.md) runs two native
+stdio suites and verifies external evidence. The [current results](../../evals/README.md)
+distinguish integration checks, local agent studies and product qualification.
 
 ## Decision and scope
 
@@ -83,7 +87,7 @@ The [suite author guide](../../evals/ADDING_A_SUITE.md) lists commands, limits a
 
 ## Acceptance
 
-* A clean v3 build and named CI checks run independently of legacy adapters and without credentials, paid models or external corpora. Preserve existing independent performance jobs. Scheduled legacy evaluations cannot publish v3 evidence.
+* A clean v3 build and named CI checks run independently of legacy adapters and without credentials, paid models or external corpora. Preserve existing independent performance jobs. Manual historical runs remain separate from v3 evidence.
 * Lifecycle smoke uses a real isolated stdio server. Capture a valid item alongside an invalid sibling, read by the returned ID, withdraw it and verify unavailability. Another trial cannot read it.
 * Agent smoke is added second through the extension contract. A scripted agent stores a synthetic fact, starts a fresh session, queries memory and derives its answer from the returned evidence. Withhold the fact in a controlled negative case and the scorer must detect failure. This proves wiring only.
 * A fresh offline process reproduces scores from saved evidence. Tampering, incompatible replay, leakage, cancellation, wrong reducers and incomplete coverage have executable negative cases.

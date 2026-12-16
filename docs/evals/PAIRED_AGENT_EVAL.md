@@ -1,5 +1,8 @@
 # Paired agent-memory evaluation
 
+> Historical evaluation. The profiles, gates and tool names below belong
+> to the recorded builds. See [v3 status and results](README.md) for current checks.
+
 > **2026-11-24 typed-probe update:** independent fixed-query oracles can now
 > require returned claim annotations (`evidence_status` and compact
 > reconciliation outcome/role pairs) in addition to sufficient source IDs.
@@ -11,7 +14,7 @@
 
 > Audit correction (2026-11-21): existing paired direct-memory scores are agent-observed source coverage, not independent fixed-query probes. Untyped forbidden sources now receive `prohibited_evidence`; historical `temporal_mismatch` receipts may include unrelated evidence. See the [current follow-up design](../superpowers/specs/2026-11-24-agent-memory-follow-up-design.md).
 
-Use [the deterministic memory-decision profiles](README.md#deterministic-memory-decisions)
+Use [the deterministic memory-decision profiles](LEGACY_PROFILES.md#deterministic-memory-decisions)
 to evaluate memory behavior directly. For downstream task and interaction
 metrics, use a fixed agent runner to capture trials and score the observations
 locally. The scorer uses fixed rules and accepts the same data contract from

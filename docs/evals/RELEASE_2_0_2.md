@@ -67,6 +67,5 @@ Local release preflight and hosted publication are separate observations. The
 post-publication artifact verification record is added after all hosted gates and
 uploads finish; a published release page alone does not establish asset availability.
 
-The [post-release memory-quality plan](../superpowers/plans/2026-11-26-post-release-memory-quality.md)
-remains in effect. These repairs do not establish independent agent benefit or
-close its outstanding quality work.
+These repairs left independent agent benefit unverified. The
+[follow-up report](MEMORY_QUALITY_FOLLOWUP_2026-11-27.md) records the remaining work.

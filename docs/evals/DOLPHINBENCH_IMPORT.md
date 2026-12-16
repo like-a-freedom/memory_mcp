@@ -4,14 +4,18 @@ The [external suite](../../crates/eval-harness/src/agent_eval/suites/dolphinbenc
 
 ## Run
 
+For a credential-free test, follow the [synthetic round trip](DOLPHINBENCH_P0.md#repeat-the-offline-checks).
+The commands below assume a complete archive and an independently trusted receipt.
+The [local agent panels](DOLPHINBENCH_LOCAL.md) have a different protocol.
+
 Use the trusted project checkout and the Python environment described in [setup](DOLPHINBENCH_P0.md). The verifier looks only in `target/dolphin-p0/venv` and `target/dolphin-p0/upstream` under that checkout. Keep submissions separate from code, virtual environments and release files. From the project root, set `RUN` to the input directory and `NEW_DIR` to a nonexistent path under an existing parent. Obtain the expected SHA-256 of the receipt from the trusted controller through a separate channel.
 
 ```sh
 cargo gc build --locked -p eval-harness --no-default-features --bin memory-agent-eval
 ev="$PWD/target/debug/memory-agent-eval"
 "$ev" list
-DOLPHINBENCH_RECEIPT_SHA256="$TRUSTED_RECEIPT_SHA256" \
-  "$ev" import --suite dolphinbench --input "$RUN" --output "$NEW_DIR"
+DOLPHINBENCH_RECEIPT_SHA256="${TRUSTED_RECEIPT_SHA256:?supply the controller pin}" \
+  "$ev" import --suite dolphinbench --input "${RUN:?}" --output "${NEW_DIR:?}"
 ```
 
 Exit 0 means the evidence validated. Exit 2 means invalid input or infrastructure failure. An existing output is refused. Re-import into another directory to reproduce the report. Native rescore, merge, profiles, shards and release gates do not apply.

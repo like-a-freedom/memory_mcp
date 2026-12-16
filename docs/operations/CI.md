@@ -2,7 +2,8 @@
 
 ## v3 evaluation scope
 
-The Linux quality job builds the default stdio server and passes its path in
+The [Linux quality job](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576/job/153136804462)
+builds the default stdio server and passes its path in
 `MEMORY_MCP_BINARY` to the [isolated evaluator](../evals/ADDING_A_SUITE.md).
 It formats, lints and tests the evaluator with the legacy feature disabled.
 Synthetic sessions exercise the live MCP contract. Rust fixtures check the
@@ -36,8 +37,9 @@ test uses the image in [Compose](../../docker-compose.yml), which tracks
 The [v3.2.1 run](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576)
 tested 4.0.1. The new pin applies to subsequent runs. On 16 December 2026,
 all nine compatibility tests and six admin tests passed locally against
-a fresh 4.1.0 container. This covers one server with separate connections.
-It does not establish mixed-version cluster support.
+a fresh 4.1.0 container. All 16 allocation tests passed with the pinned
+image. These checks cover separate connections to one server. Mixed-version
+clusters remain untested.
 
 ## Everyday flow
 
@@ -200,8 +202,8 @@ smoke checks as well and skip compiling a second test profile.
 Run [Extended evaluations](../../.github/workflows/evaluations.yml) manually.
 Its `nightly` profile name describes a historical workload. There is no
 schedule. The workflow retains v2 evaluation, response-size checks, benchmark
-compilation, linting and CPU Criterion runs. The `bench` feature enables the
-Criterion targets. NER quality and CPU or Metal benchmarks require provisioned
+compilation, linting and CPU Criterion runs. The `bench` feature alongside the
+default `legacy` feature enables Criterion. NER quality and CPU or Metal benchmarks require provisioned
 fixtures. A skipped fixture check supplies no score. Use the
 [v3 evaluator](../evals/ADDING_A_SUITE.md) for the current agent contract.
 

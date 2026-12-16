@@ -1,10 +1,15 @@
-# Adding an agent evaluation suite
+# Run or extend the v3 evaluator
 
-The private `memory-agent-eval` binary exercises ordinary v3 stdio servers with synthetic inputs. Its two local suites check integration. They establish neither a benchmark score nor a model comparison. See the [extension contract](../superpowers/specs/2026-12-14-extensible-agent-evaluation-design.md) and [CI scope](../operations/CI.md).
+Use a **native suite** when the evaluator owns the MCP sessions and scores
+recorded observations. Use an **external verifier** when a benchmark owns
+the runner and grading. Both register in [one place](../../crates/eval-harness/src/agent_eval.rs).
+The [extension contract](../superpowers/specs/2026-12-14-extensible-agent-evaluation-design.md)
+defines the boundary. See [current results](README.md) and [CI scope](../operations/CI.md).
 
 ## Run locally
 
-From the repository root, use a fresh output directory for each command. The executable must be a trusted local build. Build the product separately so the evaluator cannot activate product test features.
+Start at the repository root with a trusted server. Build it separately
+to keep test features out of the product. Use a fresh path for each output.
 
 ```sh
 cargo gc build -p memory_mcp --bin memory_mcp --locked
@@ -13,6 +18,7 @@ export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
 ev="$PWD/target/debug/memory-agent-eval"
 out="$(mktemp -d)"
 "$ev" list
+"$ev" validate --profile evals/profiles/agent-lifecycle.json
 "$ev" validate --profile evals/profiles/agent-memory-smoke.json
 "$ev" run --profile evals/profiles/agent-lifecycle.json --output "$out/lifecycle"
 "$ev" run --profile evals/profiles/agent-memory-smoke.json --output "$out/agent"
@@ -21,11 +27,28 @@ cargo gc test -p eval-harness --no-default-features --locked
 cargo gc clippy -p eval-harness --no-default-features --all-targets --locked -- -D warnings
 ```
 
-With a custom Cargo target directory or target triple, use the corresponding binary paths. Standard package defaults retain the historical evaluator. Use `--no-default-features` for the isolated build.
+Adjust the binary paths if you use a custom target directory or triple.
+Only native capture and live integration checks need `MEMORY_MCP_BINARY`.
+`list`, `validate`, `rescore` and `merge` work without a running server.
+The [example profile](../../evals/profiles/agent-memory-smoke.json) is v2
+and targets v3 tools. Legacy profiles use a different runner.
 
-A complete capture writes an incremental `events.jsonl`, canonical `trace.json` and `result.json`. Replay reads the last two files without starting a server. It verifies the trace digest and frozen definitions, then derives a new result with parent digests. Retain the original directory. These hashes detect accidental changes within trusted runs. Never load submissions from untrusted producers. Only synthetic public requests and observations are suitable for recording. No resume or model-provider integration is implied.
+## Read and replay a capture
 
-Exit 0 means pass for a complete evaluation, or successful capture for a shard. Exit 1 means measured quality failure. Exit 2 means invalid execution or input. Inspect invalid reasons and coverage before interpreting scores. A missing metric cannot pass a gate. A shard has no final verdict.
+Keep `events.jsonl` (incremental log), `trace.json` (canonical observations)
+and `result.json` together. Replay verifies the last two files against their
+digests and frozen definitions, then writes a new result with parent digests.
+Use trusted synthetic inputs. Digests detect edits but cannot establish authorship.
+
+| Exit | Native command | External import |
+| --- | --- | --- |
+| 0 | Valid selection, passing run or captured shard | Evidence verified, even if some tasks failed |
+| 1 | A valid measurement missed a quality threshold | No product threshold applies |
+| 2 | Invalid input, execution or evidence | Invalid input, execution or evidence |
+
+Check coverage and invalid reasons before using a metric. Missing metrics
+cannot satisfy a gate. A shard has no final verdict. To verify the split,
+continue in the shell above.
 
 ```sh
 profile=evals/profiles/agent-memory-smoke.json
@@ -38,7 +61,15 @@ The sorted (suite, case, trial) position modulo the shard count selects a partit
 
 ## Add an external suite
 
-The second column of `list` is the execution kind. Register an [external verifier](../../crates/eval-harness/src/agent_eval/external.rs) in the shared registry when an upstream runner owns capture and grading. Implement a stable ID and async verification from an input directory to a versioned report. Keep trusted executable selection, evidence checks and reduction in the suite. Follow [DolphinBench](DOLPHINBENCH_IMPORT.md) for a complete example. Use `import --suite ID --input RUN --output NEW_DIR`. The dispatcher refuses native suites and existing output paths. Exit zero attests to successful validation only.
+1. Implement [the verifier](../../crates/eval-harness/src/agent_eval/external.rs)
+   for a stable suite ID. Validate the input directory and return a versioned
+   report. Keep trusted executable selection, evidence checks and score
+   aggregation in the suite.
+2. Register it as `external`. Check `list` and test valid failures separately
+   from invalid evidence. Follow [DolphinBench](DOLPHINBENCH_IMPORT.md) for
+   input files, trust pins and replay.
+3. Run `import --suite ID --input RUN --output NEW_DIR`. The dispatcher
+   rejects native suites and existing output paths.
 
 ## Add a native case or suite
 
@@ -49,4 +80,15 @@ The second column of `list` is the execution kind. Register an [external verifie
 5. Declare the module and add one definition in `registry()`. Add its own profile in `evals/profiles/` and tests. No shared dispatch branch is necessary. Validate the full selection before starting subprocesses. All new integration targets are discovered automatically.
 6. Cover a correct observation, incorrect behavior, invalid infrastructure, an absent required grant, fresh-session isolation, offline replay, and shard equivalence. Confirm the new suite cannot alter existing scores. Check that the CLI and generic metric/report code need no suite-specific change.
 
-Current bounds are 1–86,400 seconds per profile, 60 seconds per trial within that budget, 10,000 trials per run, 16 agent steps per session, a 32-event limit on tool dispatch per trial, 16 discovery continuations and a 1 MiB frame limit. Cleanup has a separate five-second child shutdown bound. Trials run sequentially. There is one attempt per trial. A failed trial stops further execution. Unobserved trials remain in the expected set.
+## Execution limits
+
+| Resource | Bound |
+| --- | --- |
+| Profile | 1–86,400 seconds, up to 10,000 trials |
+| Trial | 60 seconds within the profile budget, up to 32 tool events |
+| Agent session | 16 steps |
+| Transport | 16 discovery continuations, 1 MiB per frame |
+| Child shutdown | Separate five-second deadline |
+
+Trials run sequentially, once each. A capture failure stops the run.
+Unobserved trials stay in the expected set.

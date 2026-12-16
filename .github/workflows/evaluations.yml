@@ -63,9 +63,8 @@ jobs:
         target: x86_64-unknown-linux-gnu
         cache-key: benchmark-nightly
     - name: Lint benchmark targets behind the bench feature
-      # The weekly job is where criterion benches are compiled and linted:
-      # ordinary quality runs skip them (required-features) to keep the gate
-      # free of the Criterion tree.
+      # This manual job compiles and lints Criterion benches.
+      # The ordinary quality run omits Criterion.
       run: cargo clippy -p eval-harness --benches --features eval-harness/bench --locked -- -D warnings
     - name: Compile all benchmark targets
       run: make bench-check

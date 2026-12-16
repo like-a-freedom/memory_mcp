@@ -1,10 +1,13 @@
 # Deterministic memory quality — 2026-11-21
 
-> **Current gate, 2026-11-26:** The historical rollout evidence below remains
+> Historical evaluation. The profiles, gates and tool names below belong
+> to the recorded builds. See [v3 status and results](README.md) for current checks.
+
+> **Gate on 26 November 2026.** The historical rollout evidence below remains
 > archived. Routine acceptance now runs one full primary capture and compares
 > each case/dimension/reason with an independently reviewed immutable baseline.
 > The final Apple Silicon run had 0 regressions, 5 passed, 3 known quality failures
-> and 0 invalid/unobserved cases. See the [current runbook](README.md#fast-deterministic-development)
+> and 0 invalid/unobserved cases. See the [current runbook](LEGACY_PROFILES.md#fast-deterministic-development)
 > and [verified capture and review](../../evals/paired/harness-simplification-current-2026-11-26/README.md).
 
 Status: development and frozen-candidate confirmation both accepted. This report concerns deterministic public-MCP memory behavior in explicitly selected temporal/evidence mode. It does not claim improved agent productivity or an official external-benchmark score.
@@ -24,8 +27,7 @@ Status: development and frozen-candidate confirmation both accepted. This report
 > finite deterministic outcomes, not population or agent-utility claims. See
 > the [C3 characterization](../../evals/paired/c3-history-characterization-2026-11-25-v6/report.md),
 > [scale registration](../../evals/paired/c3-historical-scale-2026-11-25/registration.json),
-> [rollout acceptance](../../evals/paired/native-quality-candidate-2026-11-25/claim-rollout-default-acceptance.json),
-> and [qualification plan](../superpowers/plans/2026-11-24-memory-evaluation-qualification-implementation-plan.md).
+> and [rollout acceptance](../../evals/paired/native-quality-candidate-2026-11-25/claim-rollout-default-acceptance.json).
 
 > **Later rollout update (2026-11-21):** This report's statement that the
 > default remained `shadow` was accurate at its capture. The product default

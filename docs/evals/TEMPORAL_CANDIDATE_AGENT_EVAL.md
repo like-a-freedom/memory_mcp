@@ -1,5 +1,8 @@
 # Temporal candidate paired-agent feasibility
 
+> Historical evaluation. The profiles, gates and tool names below belong
+> to the recorded builds. See [v3 status and results](README.md) for current checks.
+
 > **Rollout status update (2026-11-21):** This agent study's no-go applies to
 > claims of downstream agent benefit and to confirmatory agent-study
 > promotion. It does not contradict the later deterministic memory-stage

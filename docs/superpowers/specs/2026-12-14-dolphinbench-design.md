@@ -1,10 +1,11 @@
 # DolphinBench integration for Memory MCP v3
 
-2026-12-14 · Updated 2026-12-15 · Offline participant, evidence import and local paired diagnostics · No official score
+14 December 2026 · Reviewed 16 December 2026
 
-See [offline evidence and reproduction](../../evals/DOLPHINBENCH_P0.md) for the tested configuration and its limits. The [import contract](../../evals/DOLPHINBENCH_IMPORT.md) covers completed evidence. The [pilot guide](../../evals/DOLPHINBENCH_PILOT.md) separates offline rehearsal from an explicitly authorized Codex CLI diagnostic.
-
-The [paired diagnostic](../../evals/DOLPHINBENCH_LOCAL.md) compares frozen raw history and empty memory. Its [results](../../evals/DOLPHINBENCH_RESULTS.md) keep local judge decisions and offline search replays separate from official evidence.
+The [participant](../../evals/DOLPHINBENCH_P0.md) and [offline importer](../../evals/DOLPHINBENCH_IMPORT.md)
+are implemented. The [local comparisons](../../evals/README.md#dolphinbench)
+use frozen histories and GPT-6 Luna for both roles. The full upstream
+protocol below remains unqualified. No official score is available.
 
 ## Decision
 

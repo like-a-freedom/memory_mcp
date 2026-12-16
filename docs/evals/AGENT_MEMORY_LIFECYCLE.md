@@ -1,8 +1,8 @@
 # Agent Memory Lifecycle — Evaluation
 
-> This document records the before-state baseline and release-gate results for
-> agent-memory lifecycle integration. It is the single place where quality,
-> latency, capacity, and security claims cite local results.
+This report covers the original lifecycle corpus. The current
+[stdio lifecycle check](README.md#what-runs-today) exercises a different
+contract and has no historical quality or latency gate.
 
 ## Corpus
 

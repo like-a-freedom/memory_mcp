@@ -1,5 +1,10 @@
 # Observation search on long histories
 
+The [verification record](#verification-record--2026-12-15) covers
+the original Morgan experiment. The [later investigations](../../evals/FINDINGS.md)
+measure three histories and independent corpora. Use the
+[current priorities](../../evals/README.md#what-remains) for follow-up.
+
 ## P0 — Reduce work after a strict miss
 
 1. Build the unchanged checkout and run the 33 fixed Morgan probes on a clone of the frozen store. Keep the fixture, policy, extraction, query order seeds and first-response measurement identical.

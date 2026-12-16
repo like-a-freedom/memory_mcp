@@ -1,6 +1,9 @@
 # Claim Reconciliation Evaluation
 
-## Current rollout status (2026-11-22)
+> Historical evaluation. The profiles, gates and tool names below belong
+> to the recorded builds. See [v3 status and results](README.md) for current checks.
+
+## Rollout on 22 November 2026
 
 The product default is `evidence` in both local and HTTP composition roots;
 `shadow` is an explicit rollback/control setting. The earlier promotion gate

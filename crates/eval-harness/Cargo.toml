@@ -29,13 +29,8 @@ memory_mcp = { optional = true, path = "../memory-mcp", features = ["eval-suppor
 async-trait.workspace = true
 chrono.workspace = true
 clap.workspace = true
-# Criterion is an optional dependency behind the `bench` feature: the four
-# `[[bench]]` targets declare `required-features = ["bench"]`, so ordinary
-# lint and test runs (`cargo clippy --all-targets`, `cargo test --workspace`)
-# never compile the Criterion tree — it would otherwise build as an
-# unconditional dev-dependency of every test target of this package.
-# Weekly Extended evaluations compile, lint and run the benches with the
-# feature enabled (see .github/workflows/evaluations.yml).
+# All four Criterion targets require both `legacy` and `bench`. The manual
+# Extended evaluations workflow enables `bench` alongside Cargo defaults.
 criterion = { workspace = true, optional = true }
 csv = { workspace = true, optional = true }
 hex.workspace = true

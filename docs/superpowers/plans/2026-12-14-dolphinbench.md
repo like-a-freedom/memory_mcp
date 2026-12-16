@@ -2,7 +2,9 @@
 
 **Goal** — Connect Memory MCP v3 to the published participant runner and admit verified external results to the private evaluator.
 
-**Scope** — Offline feasibility, import and pilot rehearsal completed. Paid evaluation remains separate. Retain the native smoke paths, existing benchmark suites, public product contract and upstream release. No model calls, credentials, uploads or production data in offline checks. Obtain separate authorization for spend, dependency changes and external publication. Use local `cargo gc` and plain Cargo in CI. Keep setup outside the product crate.
+**Status on 16 December 2026.** P0 and P1 are complete. P2 includes
+[local task comparisons](../../evals/README.md#confirmed-task-completions).
+The official protocol and cost qualification remain open. No budget is active.
 
 ## P0 · Establish feasibility without paid calls
 
@@ -22,5 +24,7 @@
 
 - [x] Pin an offline candidate model, local memory configuration and historical pricing. Exercise the Chat Completions boundary with a local transport, independent zero spending limits and no retries. Reconcile per-turn reservations, usage and phase projections on one history message and one task per persona.
 - [x] Isolate the explicitly authorized GPT-6 Luna CLI diagnostic to up to two Morgan sessions and one task with fifteen CLI turns maximum and no judge.
-- [ ] Before estimating costs, confirm the model and judge deployments, actual usage and pricing, enforce approved budgets independently, and qualify longer histories. Run a separately authorized small pilot to estimate phase costs and runtime. It cannot establish a full result.
-- [ ] After a separate spending decision, start a clean production-sized benchmark run using the frozen configuration. Reconcile all interactions, checkpoint identities, actions, grades and both phase ledgers. Revalidate offline before reporting 600-task accuracy. Keep any control run separate. Stop before external submission.
+- [x] Compare history against empty memory and run three paired server comparisons on new tasks. Preserve failures, incomplete attempts, response counts and the [limits of each hypothesis](../../evals/FINDINGS.md).
+- [x] Verify the offline participant, CLI isolation and a 600-task synthetic import. Replay stored search requests separately from task grading.
+- [ ] Before a cost pilot, pin actual rates and deployments. Verify participant-driven ingestion, upstream grading, phase accounting, checkpoint capacity and independent stop limits. Obtain a separate spending decision.
+- [ ] For a full result, start clean with frozen inputs and a new authorization. Reconcile all 13,539 history interactions and 600 tasks. Verify the complete evidence offline. Treat external submission as a separate decision.

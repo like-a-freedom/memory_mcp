@@ -1,10 +1,12 @@
 # DolphinBench development pilots
 
-The selected agent is `gpt-6-luna` through Codex CLI with low reasoning effort. Only the explicit Codex diagnostic spends model usage. Neither path produces an official score or a cost forecast.
+The early pilots tested the controller and search on selected examples.
+See [paired results](README.md#confirmed-task-completions) for the later
+three-history studies and [retrieval controls](DOLPHINBENCH_RETRIEVAL.md)
+for fixed searches. The pilots establish no full-run score or cost estimate.
 
-For an offline comparison of search versions on full histories, see the [long-history retrieval check](DOLPHINBENCH_RETRIEVAL.md).
-
-For paired, read-only memory trials with GPT-6 Luna as both agent and local judge, see the [local diagnostic protocol](DOLPHINBENCH_LOCAL.md) and [results](DOLPHINBENCH_RESULTS.md). The earlier pilots below used different controls.
+The rehearsal uses no provider. Commands that invoke a real model spend
+usage. All recorded diagnostic budgets are closed.
 
 ## Offline rehearsal
 
