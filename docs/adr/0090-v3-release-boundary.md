@@ -16,10 +16,10 @@ admission aligned. This is a breaking client change. Refresh tool caches,
 approval policies and skills together. The [research assessment](../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md)
 motivates the design. It does not measure parity on this project.
 
-The owner accepted the risk of publishing before the [17 remaining
-checks](../superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md).
-These checks remain open. Prior benchmark results and the v2 evaluator do
-not establish v3 quality. This decision changes publication order only.
+At publication, 17 qualification checks remained open. The
+[current evaluation record](../evals/README.md) separates v3 integration
+checks and local comparisons from the sealed study. The decision changes
+publication order only.
 It authorizes no production writes, conversion, rollout or data deletion.
 Keep the prior executable, guides and stopped source store together.
 Follow the [offline preparation and rollback procedure](../operations/RESTORE_DRILL.md#automatic-offline-preparation)

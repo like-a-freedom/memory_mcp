@@ -8,8 +8,6 @@
 **Goal:** Bound execution, preserve reproducible evidence, and remove redundant scenario execution.
 **Architecture:** Extend existing adapters and graders in vertical TDD slices; retain historical evaluation contracts.
 **Tech Stack:** Rust, Python standard library, public MCP, native Apple Silicon.
-**Spec:** [Approved design](../specs/2026-11-26-eval-harness-simplification-design.md).
-
 ## Global Constraints
 
 - Run evals locally on native Apple Silicon only; no model/provider dependencies for deterministic checks.

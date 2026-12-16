@@ -318,4 +318,4 @@ could close the first key's session. Session state now includes the
 opening actor digest inside the flexible payload. Check it in the storage
 predicate on load, update and close, including the outbox transaction.
 The tenant-wide quota remains shared. Unbound control sessions cannot
-be claimed by operators. See [connection settings](../../README.md#candidate-operator-connections).
+be claimed by operators. See [connection settings](../../README.md#operator-connections).

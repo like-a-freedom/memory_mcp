@@ -8,8 +8,6 @@
 
 **Tech Stack:** Python standard library; existing provider-neutral local inference client; native Apple Silicon MLX runtime.
 
-**Spec:** [Source graph design](../specs/2026-11-27-reader-source-graph-design.md)
-
 ## Global Constraints
 
 - No new dependency, tool, product route or provider feature.

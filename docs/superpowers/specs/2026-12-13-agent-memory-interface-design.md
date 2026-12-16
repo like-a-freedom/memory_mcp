@@ -636,7 +636,8 @@ and [ADR-0089](../../adr/0089-agent-observation-storage.md#offline-readiness-bel
 ## Qualification
 
 Follow the [paired comparisons](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation)
-and [qualification and cutover plan](../plans/2026-12-14-agent-memory-qualification-and-cutover.md).
+and the decision rule below. The [v3 release decision](../../adr/0090-v3-release-boundary.md)
+leaves comparative qualification open.
 Measure evidence delivery and correct final actions separately, as motivated
 by [UTILMEM (EMNLP)](https://aclanthology.org/2026.emnlp-main.1639.pdf).
 Ship a public support label only after its incremental benefit is shown

@@ -14,8 +14,6 @@ unmeasured and C2 remains NO_GO.
 
 **Tech Stack:** Rust, Cargo, serde JSON, MCP stdio, native Apple Silicon, optional provider-neutral capture, pinned Python upstream adapter for LongMemEval-V2.
 
-**Spec:** [Agent memory follow-up, Tasks 4–5 and independent backlog](../specs/2026-11-24-agent-memory-follow-up-design.md#task-4-qualify-workflows-and-confirm-only-eligible-effects) · [Agent outcome acceptance](../specs/2026-11-09-agent-memory-outcome-evaluation-design.md#promotion-decision)
-
 ## Global Constraints
 
 - The sole required eval target for this plan is native `aarch64-apple-darwin`. Run the deterministic gate locally with locked Cargo, without a model server, vendor login or provider keys. Existing CI jobs stay in place.
@@ -39,9 +37,9 @@ unmeasured and C2 remains NO_GO.
 | `crates/eval-harness/src/{paired,paired_power}.rs`, `src/paired_agent/managed.rs`, `tests/paired_comparison_cli.rs` | Offline CLI on frozen plan and receipts. Asserts eligibility, denominator, replay and resource policy. Provider-dependent workflow outcomes require live evidence. |
 | `evals/paired/`, `docs/evals/PAIRED_AGENT_EVAL.md` | Exact runner/workflow registrations, qualification results and evidence scope. |
 | `crates/eval-harness/tests/deterministic_quality_gate.rs`, `evals/{corpora,profiles}/`, `docs/evals/DETERMINISTIC_MEMORY_QUALITY.md` | Native public MCP replay, v9 compatibility and new frozen case families. |
-| `evals/longmemeval_v2/` and [official run spec](../specs/2026-11-09-longmemeval-v2-official-run-design.md) | Upstream lifecycle, text cohort and official run receipts. |
+| `evals/longmemeval_v2/` and the pinned upstream protocol | Upstream lifecycle, text cohort and official run receipts. |
 | `crates/memory-mcp/src/tools/explain.rs`, `crates/eval-harness/src/suites/response_size.rs`, `crates/eval-harness/tests/response_size_public_tool.rs` | D1. Actual public tool envelope and lossless excerpt reconstruction. |
-| [Extraction baseline](../specs/2026-11-02-extract-quality-and-cost.md) and [latency design](../specs/2026-11-14-assemble-context-latency-design.md) | D2/D3. Existing evidence and conditional follow-up. |
+| Extraction baseline and latency design | D2/D3. Existing evidence and conditional follow-up. |
 
 ## Task C1. Qualify workflows under independent gates
 
@@ -305,7 +303,7 @@ and [scale registration](../../../evals/paired/c3-historical-scale-2026-11-25/re
 
 ## Task C4. Qualify official LongMemEval-V2 in its own slice
 
-**Files.** Use the [official spec and acceptance sequence](../specs/2026-11-09-longmemeval-v2-official-run-design.md#acceptance-sequence). The current smoke wrapper cannot run the scored cohort.
+**Files.** Verify the pinned release and validation sequence first. The current smoke wrapper cannot run the scored cohort.
 
 - [x] Repin upstream and data hashes, verify actual harness paths and freeze the text cohort with a per-case modality manifest before inspecting model outcomes. Capture longest-input and private-metadata preflights. Include a deliberate unmapped modality and assert visible exclusion under the preregistered rule.
 - [x] At the upstream adapter boundary, use separate RED → GREEN tests for same-trajectory retry/restart, restored state or equivalent reset, reversed query order, and failed shared-haystack build. For the last case register two question IDs for one failing haystack and assert both are affected, neither can appear as a successful empty-context read, and the native score remains unavailable when the official harness aborts.
@@ -413,7 +411,7 @@ rule is exhausted; no third capture was run. Replay artifacts are in the
 
 ## Task D1. Bound and reconstruct public explain citations
 
-**Files.** `crates/memory-mcp/src/tools/explain.rs`, `src/memory/api.rs` or its owning explain module, `crates/eval-harness/src/suites/response_size.rs`, `tests/response_size_public_tool.rs` under the harness. Use the [bounded explain spec](../specs/2026-11-13-explain-bounded-citation-output-design.md) and ratify the compatibility decision in a newly allocated ADR before changing public continuation parameters.
+**Files.** `crates/memory-mcp/src/tools/explain.rs`, `src/memory/api.rs` or its owning explain module, `crates/eval-harness/src/suites/response_size.rs`, `tests/response_size_public_tool.rs` under the harness. Bound citation output and ratify the compatibility decision in a newly allocated ADR before changing public continuation parameters.
 
 **Interfaces.** `async fn explain<T: ToolContext>(ctx: &T, params: ExplainParams) -> Result<ToolResponse<Value>, MemoryError>`. The current response-size suite serializes capability items. The plan measures the returned `ToolResponse<Value>` using the public tool twice, once per mode.
 
@@ -426,7 +424,7 @@ rule is exhausted; no third capture was run. Replay artifacts are in the
 
 - [x] Capture the currently available production aggregates read-only and retain the exact query window and denominators in the [2026-11-25 observation](../../performance/extract-quality-production-observation-2026-11-25.md). It records two successful extracts in five days, a 1.295 s mean, 28 facts, 54 entities, 54 links and zero warnings; only the `embedding_provider` stage series was present. This is a low-volume operational snapshot, not a before/after or semantic-quality result.
 - [x] Audit claim metric semantics against call sites and a fixed 22-day production aggregate. The receipt records 229 project events with `outcome="other"`, one reconciliation page duration with `outcome="other"`, and one candidate observation. Source inspection found known lifecycle statuses being collapsed by the label mapper and successful projection/backfill duplicating the outcome in `reason_code`. It also found the backfill counter called a successful idempotent job ensure `completed`, although projection may not have completed and repeats may count the same fact. RED → GREEN tests now require distinct bounded statuses, `reason_code="none"` for success, `ensured` for successful job ensure, truthful HELP text, and production exposition coverage. Critical review then aligned the recording rule and dashboard panel with job-ensure attempts for identified facts, not worker throughput. The read-only receipt and limits are in the [production observation](../../performance/extract-quality-production-observation-2026-11-25.md). Historical series cannot be reclassified; the fix is local and has not been deployed.
-- [ ] Establish a qualified production comparison against the fixed [extract baseline](../specs/2026-11-02-extract-quality-and-cost.md): attest the deployed image/source digest and non-sensitive configuration fingerprint, use comparable revision/configuration windows with adequate eligible-operation denominators, and measure per-stage query/latency cost. Production reported 1.41.0, a tag descending from local fix `3baafb94`, but its metric label does not attest the deployed artifact/configuration; the Nov 2 window and current Nov 25 snapshot are also not matched and contain 9 versus 2 calls. Aggregate counters cannot label false relations or eligible entity misses; those quality gates must use the fixed source-grounded deterministic eval corpus. Any population claim about production semantic quality also needs an approved reviewed sample.
+- [ ] Establish a qualified production comparison against the fixed extract baseline: attest the deployed image/source digest and non-sensitive configuration fingerprint, use comparable revision/configuration windows with adequate eligible-operation denominators, and measure per-stage query/latency cost. Production reported 1.41.0, a tag descending from local fix `3baafb94`, but its metric label does not attest the deployed artifact/configuration; the Nov 2 window and current Nov 25 snapshot are also not matched and contain 9 versus 2 calls. Aggregate counters cannot label false relations or eligible entity misses; those quality gates must use the fixed source-grounded deterministic eval corpus. Any population claim about production semantic quality also needs an approved reviewed sample.
 - [x] Preserve the fresh-write side of the reproduced dated-record misattribution with a fixed-time `ingest → extract → assemble_context` integration case. It first requires each extraction to return evidence containing its independent expected date and duration, then asserts zero contradiction relations and exact direct source coverage for both records. The targeted test passed; a negative control that removes the first extraction's returned facts fails at the new assertion. This does not hide or repair the separately reproduced stale derived rows in the restored legacy snapshot.
 - [ ] Obtain an approved read-only inventory for any affected historical rows. Follow the append-only B6 recovery design only if a repair is separately approved; preserve the existing append-only history and source facts.
 
@@ -436,7 +434,7 @@ deployed semantic-quality gain or historical repair is claimed.
 
 ## Task D3. Re-establish the latency baseline
 
-- [x] Follow the [performance design](../specs/2026-11-14-assemble-context-latency-design.md) using SDK 4.0.1 on a disposable profile. Reproduce normalized row digests, ordering/cutoff correctness and query count. Use the spec's twenty alternating AB/BA pairs and median candidate/incumbent target at most 0.50 for the eligible costly empty case, with no material positive-case regression. Keep `memory-512m` unavailable until it passes its own preflight.
+- [x] Use SDK 4.0.1 on a disposable profile. Reproduce normalized row digests, ordering/cutoff correctness and query count. Use twenty alternating AB/BA pairs and median candidate/incumbent target at most 0.50 for the eligible costly empty case, with no material positive-case regression. Keep `memory-512m` unavailable until it passes its own preflight.
 - [x] On a proven bottleneck and accepted candidate, write the public result/policy regression, run RED, make the smallest owner change and repeat the same performance comparison. Preserve correctness and resource evidence even when the candidate misses the threshold. Commit only the eligible change and record the tested environment.
 
 The production-path comparison measured 207.1–207.7 ms before the

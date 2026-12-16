@@ -1,7 +1,7 @@
 # Protocol Conformance Coverage Map
 
 > Historical v2 coverage. The eight-tool results below do not qualify v3.
-> Use [the v3 contract](../../README.md#mcp-tools) and the [remaining checks](../superpowers/plans/2026-12-14-agent-memory-qualification-and-cutover.md)
+> Use [the v3 contract](../../README.md#mcp-tools) and the [qualification limits](../adr/0090-v3-release-boundary.md)
 > when assessing a v3 deployment.
 
 ## Audit boundaries (2026-12-12)

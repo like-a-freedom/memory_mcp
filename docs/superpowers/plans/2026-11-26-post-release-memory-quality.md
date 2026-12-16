@@ -129,7 +129,7 @@ The plan remains until testing and user acceptance. Full source restoration, phy
 
 ## Task 7 — Decide whether an independent benefit study is warranted (P3)
 
-**Files:** new spec/protocol under `docs/superpowers/specs/` and frozen independent plan/probes under `evals/paired/`; reuse current paired runner and power calculation rather than add new machinery.
+**Files:** a standalone protocol and frozen independent probes under `evals/paired/`; reuse current paired runner and power calculation rather than add new machinery.
 
 - [x] Check Task 1 fault accounting and the required targeted/autonomous qualification from Tasks 2/6: the latter is not qualified. The admission decision is NO-GO; exposed fixed-reply results do not establish autonomous query/time/formation success.
 - Not admitted: full unseen-history pilot registration requires the qualification gate; see the separate NO-GO decision. No synthetic power result replaces a pilot.

@@ -8,8 +8,6 @@
 
 **Tech stack:** Python standard library, existing local inference client, native Memory MCP binary; no new dependencies.
 
-**Spec:** `docs/superpowers/specs/2026-11-27-source-bound-reader-design.md`.
-
 ## Global constraints
 
 - Native local Apple Silicon evals only; portable deterministic controls; no LM Studio service or remote inference.

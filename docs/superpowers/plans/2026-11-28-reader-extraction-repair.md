@@ -2,7 +2,7 @@
 
 ## Current boundary — source-grounded memory, 29 November 2026
 
-The user clarified that the product under evaluation is agent memory, not exact NER labels. This supersedes any older requirement below to replace the default extractor merely to match an inventory. Keep frozen component gold and failures unchanged; qualify a new model only if a measured memory-task defect requires it. Current public memory repairs return required evidence in 24/24 exposed conditions (formerly 14/24), plus 8/8 new authored controls; numeric fuzzy identity isolation has a public RED→GREEN regression. These are evidence-availability results, not final autonomous answer accuracy or independent benefit. The initial six public regressions are now thirteen after the entity-linked slice; 11 portable grader controls cover the source oracle. See [current report and concrete remaining actions](../../evals/MEMORY_SOURCE_OUTCOMES_2026-11-29.md) and [design](../specs/2026-11-29-source-grounded-memory-outcomes-design.md).
+The user clarified that the product under evaluation is agent memory, not exact NER labels. This supersedes any older requirement below to replace the default extractor merely to match an inventory. Keep frozen component gold and failures unchanged; qualify a new model only if a measured memory-task defect requires it. Current public memory repairs return required evidence in 24/24 exposed conditions (formerly 14/24), plus 8/8 new authored controls; numeric fuzzy identity isolation has a public RED→GREEN regression. These are evidence-availability results, not final autonomous answer accuracy or independent benefit. The initial six public regressions are now thirteen after the entity-linked slice; 11 portable grader controls cover the source oracle. See [current report and concrete remaining actions](../../evals/MEMORY_SOURCE_OUTCOMES_2026-11-29.md).
 
 Remaining obligations: deployed-profile and conversation/temporal task qualification, persisted numeric-collision audit, fresh autonomous workflow qualification, D2 attested comparison, and independent-benefit admission. C2 remains NO_GO. The historical metrics below retain their original scope and are not fresh reruns.
 
@@ -300,8 +300,7 @@ D2/B6 external inputs and original extraction errors remain open.
 
 ### Executable next slice: intent-first v5
 
-Spec: `docs/superpowers/specs/2026-11-27-source-bound-reader-design.md`,
-“Intent before source exposure”. No commits requested. Existing public
+Record intent before source exposure. Existing public
 messages/classify/freeze/capture/replay seams remain the test boundaries.
 
 - [x] RED→GREEN at execute/classify: a selected adjacent-control operation cannot

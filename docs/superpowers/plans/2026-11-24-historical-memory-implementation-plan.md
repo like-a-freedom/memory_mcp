@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, Cargo, embedded SurrealDB, MCP stdio, deterministic synthetic cases.
 
-**Spec:** [Agent memory follow-up, Task 3](../specs/2026-11-24-agent-memory-follow-up-design.md#task-3-establish-historical-retrieval-and-identity-boundaries) · [ADR-0083](../../adr/0083-revision-bounded-temporal-context.md) · [Temporal context compatibility](../../compatibility/TEMPORAL_CONTEXT.md)
+**Evidence.** [ADR-0083](../../adr/0083-revision-bounded-temporal-context.md) · [Temporal context compatibility](../../compatibility/TEMPORAL_CONTEXT.md)
 
 ## Global Constraints
 
@@ -135,6 +135,5 @@ The B4 read-admission failure involved correctly stored attribution. A
 separate B6 experiment recovered a durable false relation and graph
 links from a synthetic pre-change store. The public read of its restored
 copy reproduced both symptoms. The legacy store had no committed
-revision provenance. See the [repair spec](../specs/2026-11-24-legacy-evidence-repair-design.md)
-for the exact inventory, verified recovery and approval required before
-repair implementation.
+revision provenance. Record the exact inventory, verify recovery and obtain approval before
+implementing a repair.

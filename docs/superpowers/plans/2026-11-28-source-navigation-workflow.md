@@ -10,8 +10,6 @@
 
 **Tech Stack:** Python stdlib; optional existing MLX native local profile only for inference. No dependencies, migrations, public MCP tools or defaults change.
 
-**Spec:** ../specs/2026-11-28-source-navigation-workflow-design.md
-
 ## Global constraints
 
 - Evals only on local native Apple Silicon. No LM Studio service or remote inference.

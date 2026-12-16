@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing Rust memory/eval-harness crates, Python standard-library replay, optional local OpenAI-compatible inference profile.
 
-**Spec:** [Source-grounded memory outcomes](../specs/2026-11-29-source-grounded-memory-outcomes-design.md); [current evidence and limitations](../../evals/MEMORY_READINESS_2026-11-30.md).
+**Evidence.** [current evidence and limitations](../../evals/MEMORY_READINESS_2026-11-30.md).
 
 **Execution update — 9 December 2026:** [current record](../../evals/MEMORY_QUALITY_STAGE_CLOSURE_2026-12-09.md). The user explicitly superseded the no-LM-Studio constraint: use `qwen4-35b-a3b-splash` at localhost:1234, and approved its observed MLX1.16 engine. New registrations change only model and endpoint; earlier attempts remain separate.
 

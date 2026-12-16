@@ -2,29 +2,24 @@
 
 ## Release decision on 2026-12-14
 
-[ADR-0090](../../adr/0090-v3-release-boundary.md) moves the catalog switch
-and stable version designation ahead of qualification. The 17 checks below
-remain open for evidence and production deployment. Use a pinned v2 control,
-since the v3 build no longer selects a catalog through a test flag.
+[ADR-0090](../../adr/0090-v3-release-boundary.md) authorized publication
+before comparative qualification. The three-tool interface shipped in v3.
+This checklist covers the evidence and deployment decisions left open at
+cutover. The [local studies](../../evals/README.md) do not close those gates.
 
 ## Scope
 
-Candidate implementation closed on 2026-12-14 at `f66a85ce`. All 44 implementation
-and offline rehearsal items were reviewed. The same revision preserves the itemized
-evidence in Git. These 17 open items retain their original identifiers. No release,
-quality equivalence or production conversion is implied by integration into master.
+Revision `f66a85ce` records the 44 implementation and offline rehearsal
+items reviewed on 14 December. The 17 checks below keep their original IDs.
+Use a pinned v2 control with matching guides. A v3 test flag cannot restore
+the old catalog. Keep each deployment paired with its own skill bundle.
 
-Use the [contract](../specs/2026-12-13-agent-memory-interface-design.md),
-[incumbent record](../../evals/AGENT_MEMORY_INCUMBENT_2026-12-13.md) and
-[local validation cases](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation).
-The deployed eight-tool build and guidance stay paired until qualification.
-Keep each deployment paired with its own skill bundle. Never mix catalogs within a request.
-
-The legacy `eval-harness` assumes the old contracts. Its redesign is a separate
-work package outside the completed product implementation. Existing probes and
-fixtures from `dd223a95` need independent review. Do not extend the legacy adapter
-or count its results toward release. No changes to the evaluator are authorized
-by closing the implementation plan.
+Use the [incumbent record](../../evals/AGENT_MEMORY_INCUMBENT_2026-12-13.md)
+and [local validation cases](../../evals/AGENT_MEMORY_RESEARCH_2026-12-13.md#local-validation).
+The [v3 evaluator](../../evals/ADDING_A_SUITE.md) now supports synthetic
+stdio runs and external import. Revalidate legacy fixtures before reuse.
+Neither the smoke suites nor the local DolphinBench panels implement the
+sealed comparison below.
 
 ## Order and evidence
 
@@ -83,7 +78,7 @@ the smallest affected regression set. Requalify any changed release artifact.
   workflows. Retain arm, transport, evidence sets and interaction costs. Preserve historical
   artifact readers separately. Report fixed replay separately from agent-managed histories.
 
-- [ ] **02.4** Implement the [decision rule](../specs/2026-12-13-agent-memory-interface-design.md#decision-rule-before-the-sealed-run). Use one
+- [ ] **02.4** Freeze the decision rule before the sealed run. Use one
   independent history as the cluster. For bounded history-level paired differences in [-1,1], a
   conservative fallback lower bound is mean minus sqrt(2 ln(K/0.05)/n) for K frozen one-sided
   comparisons and n independent histories per comparison. Normalize bounded repair-turn gains by the

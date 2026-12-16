@@ -8,7 +8,7 @@
 
 **Tech Stack:** Rust, Cargo, serde, MCP stdio, scripted loopback Chat Completions, offline JSON replay.
 
-**Spec:** [Agent memory follow-up, Tasks 1–2](../specs/2026-11-24-agent-memory-follow-up-design.md#task-1-attribute-failures-on-the-actual-agent-read) · [Paired artifact contract](../../evals/PAIRED_AGENT_EVAL.md)
+**Evidence.** [Paired artifact contract](../../evals/PAIRED_AGENT_EVAL.md)
 
 **Starting point.** `5595e0d1a8126612dd861b341bed4a8952a1a1ac`. The frozen ordinary probe passed 4/4 and the agent completed 0/4 in each pilot capture. The existing scorer consumes the union of returned source IDs, so this result alone cannot distinguish a failed read from an answer error.
 
