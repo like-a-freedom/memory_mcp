@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## [3.2.1] - 2026-12-16
+
+### Changed
+
+- Topic search checks which indexed words occur together before loading
+  source text. It still checks each candidate against the caller's access
+  and time window.
+
+### Fixed
+
+- Recall recognizes complete codes and values inside quotation marks and
+  brackets. A word inside a matching code can no longer satisfy a separate
+  topic clue on its own. Phrase ranking follows the original word order,
+  including repeated words.
+- Search previews can locate inflected English and Russian terms when
+  spelling alone finds no match. The guides explain when to keep required
+  terms in `query` and which details to verify in the original source.
+- Recall fits complete responses into the page budget without reserving
+  space for unused cursors or preview warnings. Clients can keep following
+  the returned cursor until they have the evidence they need.
+
+### Upgrade
+
+- Stores already upgraded to 3.2.0 need no new migration or re-embedding.
+  Refresh [installed skills](skills/README.md). For earlier v3 stores,
+  follow the [full-text upgrade guide](docs/operations/CYRILLIC_FTS_UPGRADE.md).
+
 ## [3.2.0] - 2026-12-15
 
 ### Added

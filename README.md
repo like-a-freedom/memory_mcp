@@ -4,12 +4,14 @@
 [![Edition](https://img.shields.io/badge/edition-2024-blue.svg)](https://doc.rust-lang.org/edition-guide/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Upgrading to v3.2.0** requires a maintenance window for existing stores.
-Migration 075 rebuilds four full-text indexes per memory database. Follow the
+**Upgrading from v3.2.0 to v3.2.1** requires no new migration or re-embedding.
+Refresh [installed skills](skills/README.md) for the updated
+[recall guidance](skills/memory-recall/SKILL.md).
+
+**Upgrading from v3.0 or v3.1** requires a maintenance window. Migration
+075 rebuilds four full-text indexes per memory database. Follow the
 [upgrade and rollback guide](docs/operations/CYRILLIC_FTS_UPGRADE.md)
-before starting the new binary. Refresh tool discovery and
-[installed skills](skills/README.md) to use the new
-[recall options](skills/memory-recall/SKILL.md).
+before starting the new binary. Refresh tool discovery and installed skills.
 
 For v2 deployments, follow the [offline upgrade](#offline-agent-memory-upgrade)
 before switching to the [v3 contract](docs/adr/0087-minimal-agent-memory-interface.md).
