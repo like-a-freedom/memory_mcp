@@ -107,6 +107,8 @@ fn period_match(vars: &mut Value, text: &str) -> &'static str {
     }
 }
 
+// These fragments are expressions in the per-row projection. A nested
+// RETURN would exit that projection before assembling the candidate.
 /// Every exact numeric spelling contains a complete run of ASCII digits.
 /// Only test patterns whose run occurs in the source. Pick the longest run
 /// to avoid checking a long list of unrelated identifiers for each row.
@@ -133,8 +135,8 @@ fn literal_matches(vars: &mut Value, values: &BTreeSet<String>) -> &'static str 
         LET $source = string::lowercase(content);
         LET $numbers = array::intersect($hint_numbers, string::words(string::replace($source, /[^0-9]+/, ' ')));
         LET $possible = array::flatten(array::map($numbers, |$n| $hint_literals[$n]));
-        RETURN array::filter($possible, |$entry| string::contains($source, $entry.spelling)
-            AND string::matches($source, $entry.pattern)).spelling;
+        array::filter($possible, |$entry| string::contains($source, $entry.spelling)
+            AND string::matches($source, $entry.pattern)).spelling
     }"#
 }
 
@@ -144,12 +146,14 @@ fn literal_matches(vars: &mut Value, values: &BTreeSet<String>) -> &'static str 
 // A match consumes both delimiters. Preserve a space for each neighbour
 // so a second pass can mask every skipped code in a run such as A1 A1 A1 A1.
 const INDEPENDENT_WORD_HITS: &str = "{
-    LET $hits = array::intersect($words, tokens);
-    IF array::intersect($hits, $code_parts) = [] { RETURN $hits; };
-    IF array::intersect(literals, $hint_codes) = [] { RETURN $hits; };
-    LET $rest = string::replace(string::lowercase(id.content), $code_mask, '  ');
-    LET $other = string::replace($rest, $code_mask, ' ');
-    RETURN array::intersect($hits, search::analyze('memory_fts', $other));
+    LET $hits = array::intersect($words, $tokens);
+    IF array::intersect($hits, $code_parts) = [] OR array::intersect($literals, $hint_codes) = [] {
+        $hits
+    } ELSE {
+        LET $rest = string::replace(string::lowercase(content), $code_mask, '  ');
+        LET $other = string::replace($rest, $code_mask, ' ');
+        array::intersect($hits, search::analyze('memory_fts', $other))
+    }
 }";
 
 /// One statement keeps identity, withdrawals and relevance on the same
@@ -184,7 +188,7 @@ pub(super) fn statement(
     // A binding changes how much evidence is required, never whether a
     // fragment of a supplied code counts as an independent word.
     let (hits, prepare_codes) = if codes.is_empty() {
-        ("array::intersect($words, tokens)", "")
+        ("array::intersect($words, $tokens)", "")
     } else {
         // Prefer a complete outer spelling before any shorter alternative.
         codes.sort_unstable_by_key(|s| std::cmp::Reverse(s.len()));
@@ -227,13 +231,19 @@ pub(super) fn statement(
     let literals = literal_matches(vars, &values);
     vars["hint_values"] = json!(values);
     let from = eligible(&predicate);
+    // Keep tokens row-local. A nested SELECT projecting the full token stream
+    // retains every matched source's expanded text until the outer projection.
+    // Only compact evidence crosses this boundary, so the global ordering
+    // still considers an older, stronger match beyond the first 512 rows.
     let matched = format!(
         "(SELECT *, array::len(hits) + (IF aligned OR literals != [] {{ 1 }} ELSE {{ 0 }}) AS support FROM (
-            SELECT id, episode_id, known_revision, aligned, literals, array::len(tokens) AS size,
-                {hits} AS hits
-            FROM (SELECT id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals,
-                search::analyze('memory_fts', content) AS tokens
-                FROM {from})
+            SELECT VALUE {{
+                LET $tokens = search::analyze('memory_fts', content);
+                LET $literals = {literals};
+                LET $matched = {hits};
+                RETURN {{ id: id, episode_id: episode_id, known_revision: known_revision,
+                    aligned: {aligned}, literals: $literals, size: array::len($tokens), hits: $matched }};
+            }} FROM {from}
         ) WHERE {support})"
     );
     let pool = super::authorized_pool(
