@@ -29,6 +29,7 @@ agent uses it or makes the right application call.
 
 | Hypothesis | Observation | Limit |
 | --- | --- | --- |
+| [Search at the time of the story](DOLPHINBENCH_RETRIEVAL.md#correction-to-the-first-run) | All 17 future targets were absent at the host date. Supplying `valid_at` restored 9 in the first five results | Eight still missed. This fixed the test setup. The server clock policy stayed the same |
 | [Match complete numbers before limiting results](DOLPHINBENCH_RESULTS.md#offline-retrieval-replay) | Nine empty searches returned records. First-page coverage rose from 33 to 37 of 61 facts | 24 facts still lacked a listed source. [Some numbers describe a new request](RECALL_QUERY_EVIDENCE.md) |
 | [Use overview to scan long records](DOLPHINBENCH_DIAGNOSIS.md#delivery-experiment) | The first overview exposed 41/61 source references, as many as following all original cursors on that build | A source ID or excerpt can require another read to verify the text |
 | [Keep optional clues separate from required terms](DOLPHINBENCH_DISCOVERY.md#fresh-retrieval-results) | On 60 other tasks, short searches found 30/138 facts in the first five with `query` and 67/138 with `hints`. There were 43 gains and 6 losses | Handwritten searches. Median time rose from 101 to 326 ms. [More alternatives appeared without the target](DOLPHINBENCH_DISCOVERY.md#transfer-results) |

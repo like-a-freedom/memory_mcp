@@ -1,15 +1,15 @@
 # Perf harness runbook
 
-How to run, read, and update the perf evaluation introduced by
-[ADR-0082](../adr/0082-perf-evaluation-surface-in-eval-harness.md). One-line
-summary: `memory-perf` runs committed profiles against an embedded
-in-process stack, writes one artifact per run, and compares gates against a
-committed baseline of the same host identity.
+[`memory-perf`](../../crates/eval-harness/src/perf_main.rs) measures an
+embedded stack under the default `legacy` feature. Compare timings only
+with a baseline from the same host. [ADR-0082](../adr/0082-perf-evaluation-surface-in-eval-harness.md)
+describes the method. See [v3 agent evaluation](../evals/README.md)
+for task completion and source coverage.
 
 ## Commands
 
 ```bash
-make perf-smoke    # PR integrity profile (gates: []), any host; CI runs this
+make perf-smoke    # local execution check without performance thresholds
 make perf-weekly   # weekly gates vs evals/perf/baselines/perf-weekly-local.json
 ```
 
@@ -36,11 +36,10 @@ cargo run --release -p eval-harness --bin memory-perf --locked -- run \
 
 ## Where weekly runs happen
 
-Locally, on the maintainer's machine. There is no CI job and no dedicated
-perf machine (decision 2026-10-10, recorded in ADR-0082): absolute latency
-is never measured on GitHub-hosted runners, and nothing waits for a
-self-hosted one. `ci.yml` only runs the gate-free `perf-smoke` profile as an
-execution-integrity step.
+Both Make targets run locally. The name `weekly` identifies the profile.
+No workflow schedules it. Use the machine that produced the baseline.
+[Extended evaluations](../operations/CI.md#extended-evaluations) runs
+Criterion separately.
 
 ## Host-tag policy
 
@@ -144,7 +143,7 @@ Known gaps and measurement notes:
 ## Profile files
 
 - `evals/perf/profiles/perf-pr-smoke.json` — integrity-only (`gates: []`),
-  runs in CI and via `make perf-smoke`.
+  runs locally via `make perf-smoke`.
 - `evals/perf/profiles/perf-weekly.json` — the gated weekly profile
   (ingest/assemble at scales 10 and 100, `p95_us` and `throughput_eps`
   gates, `max_ratio` 1.25). Pins `NER_EXTRACTOR=regex` because the

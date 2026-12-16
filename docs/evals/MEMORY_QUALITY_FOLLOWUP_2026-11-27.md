@@ -1,6 +1,13 @@
 # Качество памяти: проверка и доработки 27 ноября 2026
 
-V21 compact JSON reader qualifies24/24 pilot and unchanged68/68, with no previous49 loss; value/source/proof68/68 and136/136 successful calls. Original seven histories retain extended semantic/value/source/proof/presentation7/7; original exact-query strict remains4/7. All21calls succeed,0faults/missing/retries. Actual full7 binder prompt91549→73917tokens (-19.26%), exceeding the preregistered15% reduction; total97396→79764tokens. Outer266.898→284.328s: no latency non-regression or general speedup established. Portable476tests/11skipped/0failure,optimized62/62; independent replay/artifact checks pass. Broader goal remains incomplete: extraction historical typed16/20,names18/20, fresh autonomous qualification, D2 attested matched production comparison/inventory and independent benefit. B6 is complete; historical C1/C2 cycles are complete, C2 closed NO_GO. Details: SOURCE_BINDING_QUALIFICATION_2026-11-29.md. Dated older sections retain historical results.
+В отчёте используются [навыки ноября 2026 года](https://github.com/like-a-freedom/memory_mcp/tree/f59b449a04625a5764a5c659fb268b62af0990f3/skills).
+Для v3 см. [действующие навыки](../../skills/README.md) и
+[результаты проверок](README.md).
+
+В этом испытании V21 прошёл 24 из 24 пилотных и 68 из 68 повторных
+заданий. Все 49 ранее пройденных заданий сохранили результат.
+Значение, источник и подтверждающий фрагмент совпали в 68 случаях.
+Все 136 вызовов завершились успешно. Original seven histories retain extended semantic/value/source/proof/presentation7/7; original exact-query strict remains4/7. All21calls succeed,0faults/missing/retries. Actual full7 binder prompt91549→73917tokens (-19.26%), exceeding the preregistered15% reduction; total97396→79764tokens. Outer266.898→284.328s: no latency non-regression or general speedup established. Portable476tests/11skipped/0failure,optimized62/62; independent replay/artifact checks pass. Broader goal remains incomplete: extraction historical typed16/20,names18/20, fresh autonomous qualification, D2 attested matched production comparison/inventory and independent benefit. B6 is complete; historical C1/C2 cycles are complete, C2 closed NO_GO. Details: SOURCE_BINDING_QUALIFICATION_2026-11-29.md. Dated older sections retain historical results.
 
 ## Исторический этап —27-Nov2026
 

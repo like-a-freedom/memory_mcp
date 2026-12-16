@@ -8,6 +8,10 @@
   [ADR-0064](0064-run-ci-on-cargo-only.md) (CI is cargo-only), truthful-eval
   (§5: invalid ≠ pass)
 
+This decision describes the original in-process benchmarks. Use the
+[performance guide](../performance/PERF_HARNESS.md) for current commands.
+The [v3 evaluator](../evals/README.md) runs separate agent checks.
+
 The product needs a committed, comparable record of how the memory engine
 behaves under scale: latency and throughput of the six public capabilities
 (`ingest`, `extract`, `assemble_context`, `explain`, `resolve`, `invalidate`),

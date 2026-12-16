@@ -27,13 +27,14 @@ Every release-gate expectation is human reviewed.
 
 ## Verified baseline
 
-The lifecycle evaluation is now part of the `eval-harness` profile-driven
-system. The `LifecycleReleaseSuite` implements the ADR-0017 release gate
-through wired `LifecycleCapture` and `LifecycleRecall` entry points.
+The legacy `LifecycleReleaseSuite` exercised lifecycle capture and recall
+on `fa57d49b` on 28 July 2026. [ADR-0017](../adr/0017-defer-agent-memory-lifecycle-baseline-harness.md)
+deferred the separate four-mode simulation. Its ignored placeholder,
+`run_agent_memory_lifecycle_baseline`, produces no evidence. The
+[active product tests](../../crates/memory-mcp/tests/agent_memory_lifecycle_release_gate.rs)
+check the CLI, registry and core lifecycle behavior.
 
-**Baseline:** `fa57d49b` (master) on 2026-07-28 — recorded at the time of the original gate run; master has since advanced.
-
-The lifecycle suite exercises:
+The historical suite covered the following checks.
 - Action grounding through all three modes (always_recall, selective_shadow, selective_enforced)
 - Persisted capacity measurements (rows, bytes, zero growth for ignored/duplicate)
 - Poisoning replay from capture through attempted action

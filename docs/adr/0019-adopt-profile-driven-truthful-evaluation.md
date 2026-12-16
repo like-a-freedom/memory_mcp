@@ -3,6 +3,10 @@
 > Status: Accepted (2026-07-29)
 > Related: ADR-0017 (agent-memory lifecycle release evidence)
 
+See [historical profiles](../evals/LEGACY_PROFILES.md) for this runner.
+For new v3 trials, follow [suite registration](../evals/ADDING_A_SUITE.md)
+and check [evaluation status](../evals/README.md).
+
 ## Context
 
 Evaluation currently consists mainly of independent ignored integration tests

@@ -10,6 +10,15 @@ The [manual workflow](../operations/CI.md#extended-evaluations) retains legacy j
 See [2.0.0 qualification](RELEASE_2_0_0.md) and [2.0.2 recovery](RELEASE_2_0_2.md)
 for release-specific limits.
 
+## Earlier evidence by question
+
+| Question | Record |
+| --- | --- |
+| Which baselines were frozen? | [July run and coverage](BENCHMARK_RUN_REPORT_2026-07-29-v5.md) · [One active namespace](BASELINE_REVIEW_2026-08-13-one-active-namespace.md) |
+| What did the reader verify? | [Source binding](SOURCE_BINDING_QUALIFICATION_2026-11-29.md) · [Identity boundaries](DECLARED_IDENTITY_BOUNDARIES_2026-11-29.md) · [Entity labels](EXTRACTION_ENTITY_LABEL_POLICY_V2.md) |
+| What could an agent complete? | [Workflow readiness and failures](MEMORY_READINESS_2026-11-30.md) · [Lifecycle checks](AGENT_MEMORY_LIFECYCLE.md) |
+| Which product preceded v3? | [2.1.5 build fingerprints](AGENT_MEMORY_INCUMBENT_2026-12-13.md) · [Interface research](AGENT_MEMORY_RESEARCH_2026-12-13.md) |
+
 ## LongMemEval-V2
 
 The [pinned adapter and scoring contract](../../evals/longmemeval_v2/README.md)

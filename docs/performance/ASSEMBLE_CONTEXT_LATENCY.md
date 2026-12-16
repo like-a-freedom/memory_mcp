@@ -1,5 +1,11 @@
 # assemble_context latency runbook
 
+**Historical experiment.** The [latency test](../../crates/memory-mcp/tests/retrieval_latency_remote.rs)
+pins SurrealDB 3.3.5. Its v4 label refers to the measurement protocol.
+The November timings apply to the lower-level context assembler. For
+today's server version, see [remote CI](../operations/CI.md#remote-database-checks).
+For agent reads, see [recall checks](../evals/RECALL_RELEASE_VERIFICATION.md).
+
 ## SDK 4.0.1 follow-up on Apple Silicon — 2026-11-24
 
 The disposable local server used the pinned SurrealDB 3.3.5 arm64 image,
@@ -35,7 +41,7 @@ above. The 512 MiB mode remains unavailable.
 · [Production A/B](assemble-context-latency-2026-11-24/production-guard-ab.json)
 · [Retrieval regression](assemble-context-latency-2026-11-24/retrieval-quality.json)
 
-## Current protocol: descriptive v4 baseline
+## Latency protocol v4
 
 The user approved replacing the calibration experiment with a descriptive baseline and removing additional work that does not decide whether a guard is useful. Spec B is authoritative. Measure empty-table, populated-no-match, and positive-match at limit 40 on a reused connection: five warmups, twenty timed queries. Keep all raw durations, median/min/max, stable row digests, and one SQL call per measurement. No new-connection timing, calibration, confidence intervals, timer-resolution probe, speedup flag, quiescence gate, or host/Engine monitoring is used.
 
@@ -51,7 +57,7 @@ Supply all four variables with a freshly inspected disposable endpoint/image and
 
 For an optional candidate, preserve the semantic/read-view gates in Spec C. Compare A/B on one prepared database and reused connection with alternating acquisition order. Require a clear material benefit and no clear positive-case regression; inconclusive results leave the guard out.
 
-## Current results
+## November results
 
 Task 2 is complete under the user-approved descriptive protocol, with a completed docker-default report and an explicitly unavailable memory-512m mode. Historical v1–v3 reports below retain their original INVALID classifications and are not reinterpreted under v4.
 

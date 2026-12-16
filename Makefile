@@ -1,6 +1,5 @@
-# Every target here is either invoked by a workflow or is the local
-# equivalent of one. A target nothing runs is a target that rots: the profile
-# it names stops matching what CI executes, and nothing notices.
+# Local performance profiles and the manual Extended evaluations workflow.
+# For native v3 checks see docs/evals/ADDING_A_SUITE.md.
 #
 # Environment:
 #
@@ -14,10 +13,9 @@
 #     Must equal the profile's host_tag (perf-pr-smoke.json: local);
 #     memory-perf rejects a mismatch with exit 2.
 #
-# Invoked by a workflow:
+# Invoked by the manual workflow:
 #
-#   perf-smoke           ci.yml `quality` (the pr-smoke perf profile)
-#   eval-response-size   ci.yml `quality`, evaluations.yml
+#   eval-response-size   evaluations.yml
 #   eval-ner-quality     evaluations.yml
 #   bench-check          evaluations.yml (compiles every bench target)
 #   bench-cpu-core       evaluations.yml (the Criterion run)
@@ -25,6 +23,7 @@
 # Invoked by a maintainer on the local machine — never in CI, there is no
 # dedicated perf host (ADR-0082):
 #
+#   perf-smoke           local integrity check without thresholds
 #   perf-weekly          weekly gates vs evals/perf/baselines/perf-weekly-local.json
 #
 # Named in a workflow's skip message, so a person following the message runs
@@ -33,13 +32,7 @@
 #   bench-cpu            bench-cpu-core plus the NER CPU bench
 #   bench-metal          the NER Metal bench, macOS arm64 only
 #
-# `eval-pr`, `eval-release`, `eval-nightly` and the four `eval-external-*`
-# targets were one-line `cargo run` invocations that `evaluations.yml` already
-# inlined, and `prepare-eval-corpora` had no caller at all. Run the profile
-# directly:
-#
-#   cargo run -p eval-harness --bin memory-eval -- run \
-#     --profile evals/profiles/<name>.json --artifact target/evals/<name>.json
+# See docs/evals/LEGACY_PROFILES.md for historical memory-eval profiles.
 
 MEMORY_PERF_HOST_TAG ?= local
 

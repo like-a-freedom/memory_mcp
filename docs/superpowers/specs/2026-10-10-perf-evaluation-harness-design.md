@@ -5,6 +5,10 @@
 > drivers, `/metrics` scrape, `DECLARED_STAGES` extension, contention
 > scenarios, deterministic embedding provider, RocksDB internals.
 
+Use the [performance guide](../../performance/PERF_HARNESS.md) for
+current invocation and CI scope. The [v3 task results](../../evals/README.md)
+measure agent outcomes separately.
+
 ## Goal
 
 A profile-driven perf run measures end-to-end capability latency, SQL

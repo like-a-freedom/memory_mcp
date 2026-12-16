@@ -1,7 +1,14 @@
 # Full memory-quality goal: completion audit
 
-Current 29-Nov entity-linked slice: public alias/multi-episode/graph read checks qualify 13/13; unchanged source recall 24/24. Fresh-value autonomous development capture is rejected: final 4/12, current 2/6, no retry; overlapping compilation precludes causal performance conclusions. Whole-goal completion, independent new task families, D2 and independent benefit remain open. See [current report and action plan](MEMORY_ENTITY_LINKS_2026-11-29.md).
+**November 2026 archive.** The [29 November checks](MEMORY_ENTITY_LINKS_2026-11-29.md)
+passed 13/13 public entity cases and 24/24 source reads. Autonomous
+capture on fresh values failed its gate at 4/12 overall and 2/6 for
+the then-current approach. Concurrent compilation limits timing claims.
 
+The repository retains a [summary of the rejected navigation run](../../evals/longmemeval_v2/results/2026-11-28-navigation-workflow/README.md).
+Its raw acceptance file and the seven-history inventory cited below
+are absent from this checkout. See [current evaluation status](README.md)
+for reproducible v3 checks.
 
 V21 compact JSON reader qualifies24/24 pilot and unchanged68/68, with no previous49 loss; value/source/proof68/68 and136/136 successful calls. Original seven histories retain extended semantic/value/source/proof/presentation7/7; original exact-query strict remains4/7. All21calls succeed,0faults/missing/retries. Actual full7 binder prompt91549→73917tokens (-19.26%), exceeding the preregistered15% reduction; total97396→79764tokens. Outer266.898→284.328s: no latency non-regression or general speedup established. Portable476tests/11skipped/0failure,optimized62/62; independent replay/artifact checks pass. Broader goal remains incomplete: extraction historical typed16/20,names18/20, fresh autonomous qualification, D2 attested matched production comparison/inventory and independent benefit. B6 is complete; historical C1/C2 cycles are complete, C2 closed NO_GO. Details: SOURCE_BINDING_QUALIFICATION_2026-11-29.md. Dated older sections retain historical results.
 

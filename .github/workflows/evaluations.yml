@@ -90,11 +90,7 @@ jobs:
     name: Metal NER benchmark
     runs-on: macos-15
     timeout-minutes: 120
-    # A separate job from `benchmark-nightly`, not a matrix row: that one runs
-    # on a Linux runner and cannot execute a Metal bench at all, so a matrix
-    # would compile the target on Linux and report success without measuring
-    # anything. The `ner_metal` bench was therefore reachable from no
-    # workflow, though `make bench-check` compiled it every week.
+    # Compiling the target on Linux cannot exercise Metal. Run it on macOS.
     steps:
     - uses: actions/checkout@v7.0.1
     - uses: ./.github/actions/setup

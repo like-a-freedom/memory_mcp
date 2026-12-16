@@ -1,10 +1,10 @@
 # Truthful Evaluation System Design
 
-**Status:** Implemented  
-> The design shipped as ADR-0019 and ADR-0020; the current eval-harness
-> profiles are the evidence.
-Date: 2026-07-28  
-Scope: evaluation architecture and migration planning; no production API changes
+28 July 2026. Implemented under [ADR-0019](../../adr/0019-adopt-profile-driven-truthful-evaluation.md)
+and [ADR-0020](../../adr/0020-pin-evaluation-corpora-and-label-trust.md).
+The profiles below describe the [legacy runner](../../evals/LEGACY_PROFILES.md).
+For new v3 suites use the [agent evaluator](2026-12-14-extensible-agent-evaluation-design.md).
+See [current evidence](../../evals/README.md) for what each route checks.
 
 ## 1. Purpose
 
