@@ -92,6 +92,19 @@ fn literal_matches(vars: &mut Value, values: &BTreeSet<String>) -> &'static str 
     if values.is_empty() {
         return "[]";
     }
+    // A single case-invariant literal needs no lowercase copy or digit
+    // inventory. Keep the same whole-spelling check for signs and units.
+    if values.len() == 1
+        && let Some(value) = values.first()
+        && value.is_ascii()
+        && !value.bytes().any(|b| b.is_ascii_alphabetic())
+    {
+        vars["literal_value"] = json!(value);
+        vars["literal_pattern"] = json!(observation_literal_pattern([value.as_str()]));
+        return "IF string::contains(content, $literal_value)
+            AND string::matches(content, $literal_pattern)
+            THEN [$literal_value] ELSE [] END";
+    }
     let mut by_number = BTreeMap::<_, Vec<Value>>::new();
     for spelling in values {
         if let Some(number) = spelling

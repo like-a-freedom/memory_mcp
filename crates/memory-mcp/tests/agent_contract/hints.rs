@@ -1650,3 +1650,29 @@ async fn required_topic_keeps_last_hint_and_ranks_only_a_whole_number() {
     assert_eq!(items[0]["content"], exact);
     assert_eq!(items[1]["content"], near);
 }
+
+#[tokio::test]
+async fn single_decimal_hint_rewards_exact_spelling_inside_unicode_brackets() {
+    let mut client = Client::new().await;
+    let exact = "Chamber calibration «-2.5».";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":exact},
+                {"content":"Chamber calibration -2.50."},
+                {"content":"Chamber calibration 2.5."},
+                {"content":"Chamber calibration -2.5%."}
+            ]}),
+        )
+        .await;
+
+    let response = client
+        .call("recall", json!({"hints":"chamber calibration -2.5"}))
+        .await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("leads");
+    assert_eq!(items.len(), 4, "{response}");
+    assert_eq!(items[0]["content"], exact, "{response}");
+}
