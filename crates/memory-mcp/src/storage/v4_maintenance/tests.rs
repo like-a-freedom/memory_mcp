@@ -296,7 +296,7 @@ fn maintenance_timeout_honours_an_explicit_override() {
 
 #[async_trait]
 impl V4MaintenancePort for FakePort {
-    async fn acquire_embedding_catalog_lock(&self) -> Result<String, MemoryError> {
+    async fn acquire_embedding_catalog_lock(&self, _wait: bool) -> Result<String, MemoryError> {
         Ok("fake-owner".into())
     }
     async fn release_embedding_catalog_lock(&self, _owner: &str) -> Result<(), MemoryError> {
@@ -1469,4 +1469,38 @@ fn registry_datetime_index_is_audited_but_not_rebuilt() {
     assert_eq!(index.name, "idx_audit_event_account");
     assert_eq!(index.table, "audit_event");
     assert!(managed_indexes_for_role(DatabaseRole::Registry).is_empty());
+}
+
+#[tokio::test]
+async fn remote_startup_waits_for_the_current_owner_to_finish_without_taking_over() {
+    let port = FakePort::with_preexisting_database();
+    let role = DatabaseRole::PrimaryMemory;
+    run_v4_catalog_maintenance(
+        &port,
+        role,
+        false,
+        false,
+        RecoveryAuthorization::None,
+        || async { Ok(()) },
+    )
+    .await
+    .expect("seed completed catalog");
+    let completed = port.claim().expect("completed claim");
+    let mut active = completed.clone();
+    active.state = ClaimState::Active;
+    port.state.lock().expect("port").claim = Some(active);
+    let events = port.events();
+    let check = preflight_v4_catalog(&port, role, true, true);
+    tokio::pin!(check);
+    tokio::select! {
+        biased;
+        result = &mut check => panic!("startup must wait for the active claim: {result:?}"),
+        () = std::future::ready(()) => {}
+    }
+    port.state.lock().expect("port").claim = Some(completed);
+    tokio::time::timeout(Duration::from_secs(2), check)
+        .await
+        .expect("bounded wait")
+        .expect("owner finished");
+    assert_eq!(port.events(), events);
 }

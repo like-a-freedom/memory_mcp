@@ -185,7 +185,7 @@ pub(super) fn rebuild_timeout() -> Duration {
 
 #[async_trait]
 pub(crate) trait V4MaintenancePort: Send + Sync {
-    async fn acquire_embedding_catalog_lock(&self) -> Result<String, MemoryError> {
+    async fn acquire_embedding_catalog_lock(&self, _wait: bool) -> Result<String, MemoryError> {
         Err(MemoryError::Unavailable(
             "database adapter cannot coordinate catalog and reembedding".into(),
         ))
@@ -376,7 +376,18 @@ async fn preflight_v4_catalog_inner<P: V4MaintenancePort>(
     };
 
     let key = MaintenanceKey::new(identity);
-    let prior_claim = port.read_claim(&key).await?;
+    let mut prior_claim = port.read_claim(&key).await?;
+    if is_remote && intent == V4CatalogIntent::Startup && recovery == RecoveryAuthorization::None {
+        for delay in super::coordination::startup_backoff() {
+            if !prior_claim.as_ref().is_some_and(|claim| {
+                claim.state == ClaimState::Active && claim.role == role_name(role)
+            }) {
+                break;
+            }
+            tokio::time::sleep(delay).await;
+            prior_claim = port.read_claim(&key).await?;
+        }
+    }
     if let Some(claim) = &prior_claim {
         // A CLI recovery may target a SaaS tenant: both memory roles have the
         // same managed index catalog. Admit only an already completed tenant
@@ -570,7 +581,9 @@ where
         recovery,
     )
     .await?;
-    let owner = port.acquire_embedding_catalog_lock().await?;
+    let wait =
+        is_remote && intent == V4CatalogIntent::Startup && recovery == RecoveryAuthorization::None;
+    let owner = port.acquire_embedding_catalog_lock(wait).await?;
     let compatibility = match preflight_v4_catalog_with_recovery(
         port,
         role,

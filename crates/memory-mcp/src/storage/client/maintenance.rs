@@ -12,8 +12,12 @@ use super::super::v4_maintenance::{
 
 #[async_trait]
 impl V4MaintenancePort for SurrealDbClient {
-    async fn acquire_embedding_catalog_lock(&self) -> Result<String, MemoryError> {
-        super::super::coordination::acquire(self, &self.active_namespace).await
+    async fn acquire_embedding_catalog_lock(&self, wait: bool) -> Result<String, MemoryError> {
+        if wait {
+            super::super::coordination::acquire_catalog(self, &self.active_namespace).await
+        } else {
+            super::super::coordination::acquire(self, &self.active_namespace).await
+        }
     }
 
     async fn release_embedding_catalog_lock(&self, owner: &str) -> Result<(), MemoryError> {

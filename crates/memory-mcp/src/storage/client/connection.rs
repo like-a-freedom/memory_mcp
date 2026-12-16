@@ -140,10 +140,7 @@ impl SurrealDbClient {
         })
         .await
         .map_err(|err| MemoryError::Storage(format!("SurrealDB signin failed: {err}")))?;
-        db.use_ns(target.namespace.as_str())
-            .use_db(target.database.as_str())
-            .await
-            .map_err(|err| MemoryError::Storage(format!("SurrealDB use_failed: {err}")))?;
+        Self::select_remote(&db, &target.namespace, &target.database, log_level).await?;
         Ok(Self {
             engine: DbEngine::Remote(Arc::new(db)),
             active_namespace: target.namespace.clone(),
@@ -353,6 +350,28 @@ impl SurrealDbClient {
         result.map_err(|err| MemoryError::Storage(format!("SurrealDB connect failed: {err}")))
     }
 
+    // Concurrent first use can race to create the namespace or database.
+    // Retry just the idempotent binding, never catalog DDL.
+    async fn select_remote(
+        db: &Surreal<Client>,
+        namespace: &str,
+        database: &str,
+        log_level: &str,
+    ) -> Result<(), MemoryError> {
+        crate::platform::persistence::transactions::with_db_retry(
+            "select_database",
+            &StdoutLogger::new(log_level),
+            || async {
+                db.use_ns(namespace)
+                    .use_db(database)
+                    .await
+                    .map_err(|err| MemoryError::Storage(format!("SurrealDB use_failed: {err}")))
+            },
+        )
+        .await
+        .map(|_| ())
+    }
+
     /// Connects to remote WebSocket instance.
     async fn connect_remote(config: &SurrealConfig) -> Result<DbEngine, MemoryError> {
         let db = Self::connect_remote_endpoint(config.url.as_deref().unwrap_or("")).await?;
@@ -364,10 +383,13 @@ impl SurrealDbClient {
         .await
         .map_err(|err| MemoryError::Storage(format!("SurrealDB signin failed: {err}")))?;
 
-        db.use_ns(config.active_namespace().as_str())
-            .use_db(&config.db_name)
-            .await
-            .map_err(|err| MemoryError::Storage(format!("SurrealDB use_failed: {err}")))?;
+        Self::select_remote(
+            &db,
+            config.active_namespace().as_str(),
+            &config.db_name,
+            &config.log_level,
+        )
+        .await?;
 
         Ok(DbEngine::Remote(Arc::new(db)))
     }
