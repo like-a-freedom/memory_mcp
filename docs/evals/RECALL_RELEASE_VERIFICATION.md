@@ -105,6 +105,39 @@ explains why additional source appearances need not increase the evidence
 available to the agent. Keep the [paired task results](DOLPHINBENCH_DISCOVERY.md#agent-results)
 separate.
 
+### What changed from the agent trial?
+
+The comparison above isolates the patch from an intermediate build.
+For the [last paired trial](DOLPHINBENCH_DISCOVERY.md#offline-follow-up),
+also compare each original server with the local `88fa6223` build.
+Replay each arm's own openings on its frozen history. Use the same
+two timestamps, detail and window. Never reuse a cursor across builds.
+
+| Original searches | Openings | Changed primary ID lists on page one | First page | All pages | With expansion |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | 57 | 0 | 30/67 | 32/67 | 33/67 |
+| Discovery | 63 | 7 | 40/67 | 41/67 | 43/67 |
+
+**Each build reached the same number of task–fact pairs at every stage
+of each attempt.** Seven openings across six discovery attempts changed
+order or membership. The two additional query–fact matches both occurred
+in one attempt. Other openings already covered those facts. No opening
+lost a listed fact or changed from empty to nonempty.
+
+The original servers returned 699 pages through exhaustion and another
+546 under eligible strict-query expansion. These counts include offline
+reads the agent never requested. A listed ID need not expose the relevant
+passage. This replay measures neither full text before action nor new
+task completions. The 120 openings overlap the larger replay above.
+
+Join the [patch counts](dolphinbench-discovery-patch-2026-12-16.csv) to the
+[original counts](dolphinbench-discovery-replay-2026-12-15.csv) on `persona`,
+`task` and `arm`. Keep leading zeros. Compare `patch_facts_*` to `facts_*`
+on each row. Sum `changed_queries` by arm. The [diagnostic](../../crates/eval-harness/participants/dolphinbench/study_diagnostics.py)
+counts gains and losses per opening, then counts each fact once per
+attempt at each stage. The [replay procedure](DOLPHINBENCH_LOCAL.md)
+requires private stores, binaries and receipts.
+
 ## Rechecking the numbers
 
 The [question rows](recall-release-3-2-2026-12-16.csv) use the corpus

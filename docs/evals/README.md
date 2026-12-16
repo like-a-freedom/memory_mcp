@@ -34,8 +34,8 @@ CI runs the Rust checks. The upstream Python environment is separate.
 
 **P0 and P1 are complete.** The participant can drive the upstream runner,
 isolate histories, verify checkpoints and replay grading. The importer
-rejects partial, inconsistent or untrusted evidence. A failed task can
-still be a valid measurement.
+rejects partial archives, inconsistent results and missing or mismatched
+controller pins. A failed task can still be a valid measurement.
 
 **P2 has local results.** GPT-6 Luna through Codex CLI acted and judged
 in separate sessions. This gives no independent judge agreement. Each
@@ -66,7 +66,9 @@ attempts visible and exclude pilot schedules.
 access to sources before action. Its six split decisions give a two-sided
 exact *p* of 0.6875. Task improvement remains uncertain. The subsequent
 [3.2.1 checks](RECALL_RELEASE_VERIFICATION.md) tested search and pagination
-with fixed inputs. They preserve the original grades.
+with fixed inputs. [Replaying 120 searches](RECALL_RELEASE_VERIFICATION.md#what-changed-from-the-agent-trial)
+from the last trial left source coverage unchanged in every attempt.
+The original task grades stand.
 
 ## What remains
 

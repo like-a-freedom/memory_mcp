@@ -62,6 +62,10 @@ agent uses it or makes the right application call.
   first-five hits. The [3.2.1 patch comparison](RECALL_RELEASE_VERIFICATION.md)
   kept all 1,900 ordinary lists unchanged. With `hints`, TyDi stayed at
   860/1,252 and reduced FiQA went from 358 to 361/648. Neither test ran an agent.
+* **Changing the order of earlier results.** In [120 replayed agent searches](RECALL_RELEASE_VERIFICATION.md#what-changed-from-the-agent-trial),
+  seven first-page lists changed. Two extra query–fact matches gave
+  the same task access to facts its other searches already covered.
+  No attempt gained coverage at any of the three measured stages.
 
 ## Still a hypothesis
 
