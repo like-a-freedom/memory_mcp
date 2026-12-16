@@ -70,13 +70,13 @@ def fixture(i):
 
 
 @asynccontextmanager
-async def client(binary, home, cid, password):
+async def client(binary, home, address, password):
     env = {
         "HOME": str(home),
         "TMPDIR": str(home),
         "SURREALDB_EMBEDDED": "false",
         "SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD": "true",
-        "SURREALDB_URL": "ws://" + endpoint(cid) + "/rpc",
+        "SURREALDB_URL": "ws://" + address + "/rpc",
         "SURREALDB_USERNAME": "root",
         "SURREALDB_PASSWORD": password,
         "SURREALDB_NAMESPACE": "diagnostic",
@@ -140,14 +140,14 @@ async def client(binary, home, cid, password):
                 await proc.wait()
 
 
-async def seed(binary, home, cid, password):
-    async with client(binary, home, cid, password) as call:
-        for start in range(0, COUNT, 16):
+async def seed(binary, home, cid, password, count):
+    async with client(binary, home, endpoint(cid), password) as call:
+        for start in range(0, count, 16):
             items = [{"content": fixture(j)} for j in range(start, start + 16)]
             batch = await call("remember", {"items": items})
             if [x["status"] for x in batch["results"]] != ["stored"] * len(items):
                 raise RuntimeError("incomplete seed")
-        print(f"Seeded {COUNT} synthetic observations", flush=True)
+        print(f"Seeded {count} synthetic observations", flush=True)
 
 
 async def timed_recall(call, label, fields):
@@ -163,43 +163,54 @@ async def timed_recall(call, label, fields):
     return elapsed, hashlib.sha256(encode([row["content"] for row in rows])).hexdigest()
 
 
-async def measure(binary, home, cid, password, clients):
+async def measure(binary, home, cid, password, clients, rounds, concurrent_start):
+    address = endpoint(cid)
     async with AsyncExitStack() as stack:
-        # Serialize schema bootstrap, then launch each wave on ready clients.
-        calls = []
-        for i in range(clients):
+
+        async def open_reader(i):
             directory = Path(home) / f"client-{i}"
             directory.mkdir()
-            calls.append(
-                await stack.enter_async_context(
-                    client(binary, directory, cid, password)
-                )
+            return await stack.enter_async_context(
+                client(binary, directory, address, password)
             )
-        for label, fields in [
+
+        if concurrent_start:
+            async with asyncio.TaskGroup() as group:
+                readers = [group.create_task(open_reader(i)) for i in range(clients)]
+            calls = [reader.result() for reader in readers]
+        else:
+            calls = [await open_reader(i) for i in range(clients)]
+        cases = [
             ("broad", {"hints": TOPIC}),
             ("fallback", {"query": "archive workshop garden oak lighthouse"}),
             ("required", {"query": "41225010", "hints": TOPIC}),
             ("absent", {"hints": "lighthouse ferry coastal departure"}),
-        ]:
+        ]
+        expected = {}
+        for wave in range(rounds or len(cases)):
+            assignments = [
+                cases[(wave + i if rounds else wave) % len(cases)]
+                for i in range(clients)
+            ]
             async with asyncio.TaskGroup() as group:
                 tasks = [
                     group.create_task(timed_recall(call, label, fields))
-                    for call in calls
+                    for call, (label, fields) in zip(calls, assignments, strict=True)
                 ]
-            batch = [task.result() for task in tasks]
-            if len({digest for _, digest in batch}) != 1:
-                raise AssertionError(f"{label} returned inconsistent results")
+            times = {}
+            for task, (label, _) in zip(tasks, assignments, strict=True):
+                ms, digest = task.result()
+                if expected.setdefault(label, digest) != digest:
+                    raise AssertionError(f"{label} returned inconsistent results")
+                times.setdefault(label, []).append(ms)
             stats = docker(
                 "stats", "--no-stream", "--format", "{{.MemUsage}} {{.BlockIO}}", cid
             )
-            print(
-                label,
-                "ms",
-                sorted(ms for ms, _ in batch),
-                batch[0][1][:16],
-                stats,
-                flush=True,
-            )
+            print("wave", wave + 1, "ms", times, stats, flush=True)
+        print(
+            "ordered content",
+            {label: digest[:16] for label, digest in expected.items()},
+        )
 
 
 def main():
@@ -218,6 +229,16 @@ def main():
         type=int,
         choices=[32, 128, 512],
         help="Override the disposable database's per-transaction cache entry limit",
+    )
+    parser.add_argument("--scale", type=int, choices=[1, 2, 4], default=1)
+    parser.add_argument(
+        "--mixed-rounds",
+        type=int,
+        choices=range(4, 33),
+        help="Rotate four cases across readers each wave",
+    )
+    parser.add_argument(
+        "--concurrent-start", action="store_true", help="Also overlap catalog startup"
     )
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
@@ -264,7 +285,12 @@ def main():
             "surrealkv:///tmp/diag",
         )
         try:
-            asyncio.run(asyncio.wait_for(seed(binary, home, cid, password), 180))
+            asyncio.run(
+                asyncio.wait_for(
+                    seed(binary, home, cid, password, COUNT * args.scale),
+                    180 * args.scale,
+                )
+            )
             docker("stop", cid)
             limit = f"{args.memory_mib}m"
             docker("update", "--memory", limit, "--memory-swap", limit, cid)
@@ -272,7 +298,16 @@ def main():
             try:
                 asyncio.run(
                     asyncio.wait_for(
-                        measure(binary, home, cid, password, args.clients), 140
+                        measure(
+                            binary,
+                            home,
+                            cid,
+                            password,
+                            args.clients,
+                            args.mixed_rounds,
+                            args.concurrent_start,
+                        ),
+                        40 + 35 * (args.mixed_rounds or 4),
                     )
                 )
             finally:
