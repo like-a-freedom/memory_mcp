@@ -563,7 +563,7 @@ impl EpisodeStoreClient {
                 (None, None) => hints::Search::Topic(query),
             };
             if let Some(statement) = hints::statement(&mut hint_vars, search, eligible) {
-                let rows = self.db.query_rows(&statement, Some(hint_vars)).await?;
+                let rows = self.db.query_rows_once(&statement, Some(hint_vars)).await?;
                 // The analyzer can request the strict fallback. An empty
                 // list is a completed search and must not broaden the read.
                 if !matches!(rows.as_slice(), [Value::Null]) {

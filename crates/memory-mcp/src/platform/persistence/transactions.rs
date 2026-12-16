@@ -56,6 +56,16 @@ pub(crate) struct DbRetryPolicy {
     pub(crate) per_attempt_timeout: Duration,
 }
 
+impl DbRetryPolicy {
+    pub(crate) fn single_attempt() -> Self {
+        Self {
+            attempts: 1,
+            timeout_attempts: 1,
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for DbRetryPolicy {
     fn default() -> Self {
         Self {
@@ -324,6 +334,23 @@ mod tests {
             initial_delay: Duration::from_millis(1),
             per_attempt_timeout: Duration::from_millis(50),
         }
+    }
+
+    #[tokio::test]
+    async fn expensive_read_does_not_resubmit_a_stalled_query() {
+        let calls = AtomicU32::new(0);
+        let policy = DbRetryPolicy {
+            per_attempt_timeout: Duration::from_millis(10),
+            ..DbRetryPolicy::single_attempt()
+        };
+        let result: Result<(), _> =
+            with_db_retry_policy("execute_query", &policy, &logger(), || {
+                calls.fetch_add(1, Ordering::SeqCst);
+                std::future::pending()
+            })
+            .await;
+        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

@@ -19,6 +19,7 @@ use surrealdb::types::Value as SurrealValue;
 
 use crate::error::MemoryError;
 use crate::logging::{LogLevel, StdoutLogger};
+use crate::platform::persistence::transactions::{DbRetryPolicy, with_db_retry_policy};
 
 use super::helpers::is_missing_table_error;
 use super::json_conversion::surreal_records_to_json;
@@ -88,6 +89,16 @@ pub trait DbClient: Send + Sync {
         vars: Option<Value>,
         namespace: &str,
     ) -> Result<Value, MemoryError>;
+
+    /// Submit one read. Adapters implementing retries must bypass them here.
+    async fn query_once(
+        &self,
+        sql: &str,
+        vars: Option<Value>,
+        namespace: &str,
+    ) -> Result<Value, MemoryError> {
+        self.query(sql, vars, namespace).await
+    }
 
     /// Executes all statements inside one database transaction. Implementors
     /// that cannot provide atomic transactions fail closed rather than falling
@@ -191,7 +202,19 @@ impl BoundDbClient {
         sql: &str,
         vars: Option<Value>,
     ) -> Result<Vec<Value>, MemoryError> {
-        match self.db.query(sql, vars, &self.namespace).await {
+        Self::rows(self.db.query(sql, vars, &self.namespace).await)
+    }
+
+    pub(crate) async fn query_rows_once(
+        &self,
+        sql: &str,
+        vars: Option<Value>,
+    ) -> Result<Vec<Value>, MemoryError> {
+        Self::rows(self.db.query_once(sql, vars, &self.namespace).await)
+    }
+
+    fn rows(result: Result<Value, MemoryError>) -> Result<Vec<Value>, MemoryError> {
+        match result {
             Ok(Value::Array(rows)) => Ok(rows),
             Ok(_) => Ok(Vec::new()),
             Err(MemoryError::Storage(message)) if is_missing_table_error(&message) => Ok(vec![]),
@@ -425,6 +448,17 @@ impl SurrealDbClient {
         vars: Option<Value>,
         namespace: &str,
     ) -> Result<SurrealValue, MemoryError> {
+        self.execute_with_policy(sql, vars, namespace, &DbRetryPolicy::default())
+            .await
+    }
+
+    async fn execute_with_policy(
+        &self,
+        sql: &str,
+        vars: Option<Value>,
+        namespace: &str,
+        policy: &DbRetryPolicy,
+    ) -> Result<SurrealValue, MemoryError> {
         let timer = Instant::now();
         self.logger.log(
             build_db_execute_event(
@@ -439,11 +473,9 @@ impl SurrealDbClient {
         );
 
         let vars_for_retry = vars.clone();
-        let result = crate::platform::persistence::transactions::with_db_retry(
-            "execute_query",
-            &self.logger,
-            || self.execute_sql_with_timing(sql, vars_for_retry.clone(), namespace),
-        )
+        let result = with_db_retry_policy("execute_query", policy, &self.logger, || {
+            self.execute_sql_with_timing(sql, vars_for_retry.clone(), namespace)
+        })
         .await;
 
         match result {
@@ -505,8 +537,6 @@ impl SurrealDbClient {
         sql: &str,
         namespace: &str,
     ) -> Result<(), MemoryError> {
-        use crate::platform::persistence::transactions::{DbRetryPolicy, with_db_retry_policy};
-
         let timer = Instant::now();
         self.logger.log(
             build_db_execute_event(
@@ -521,10 +551,8 @@ impl SurrealDbClient {
         );
 
         let policy = DbRetryPolicy {
-            attempts: 1,
-            timeout_attempts: 1,
             per_attempt_timeout: super::v4_maintenance::rebuild_timeout(),
-            ..DbRetryPolicy::default()
+            ..DbRetryPolicy::single_attempt()
         };
         let result = with_db_retry_policy("execute_raw_query", &policy, &self.logger, || {
             sql_query_take(self, namespace, sql, None)
@@ -916,6 +944,18 @@ impl DbClient for SurrealDbClient {
         );
 
         Ok(Value::Array(results))
+    }
+
+    async fn query_once(
+        &self,
+        sql: &str,
+        vars: Option<Value>,
+        namespace: &str,
+    ) -> Result<Value, MemoryError> {
+        let value = self
+            .execute_with_policy(sql, vars, namespace, &DbRetryPolicy::single_attempt())
+            .await?;
+        Ok(Value::Array(surreal_records_to_json(value)))
     }
 
     async fn transaction_query(

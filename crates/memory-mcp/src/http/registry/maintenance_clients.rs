@@ -153,6 +153,15 @@ impl DbClient for MaintenanceDbClient {
         self.observe(self.delegate.query(sql, vars, namespace).await)
     }
 
+    async fn query_once(
+        &self,
+        sql: &str,
+        vars: Option<serde_json::Value>,
+        namespace: &str,
+    ) -> Result<serde_json::Value, MemoryError> {
+        self.observe(self.delegate.query_once(sql, vars, namespace).await)
+    }
+
     async fn transaction_query(
         &self,
         sql: &str,
