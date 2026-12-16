@@ -235,7 +235,10 @@ impl MemoryMcp {
             Ok(request) => request,
             Err((field, message)) => return Ok(invalid(field, message)),
         };
-        let result = async {
+        // Snapshot, search, continuation and grant checks share a DB budget.
+        // A stalled prerequisite must not trigger a second 30s attempt.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        let result = crate::platform::request_budget::scope(deadline, async {
             self.require("recall").await?;
             let page = self
                 .recall
@@ -243,7 +246,7 @@ impl MemoryMcp {
                 .await;
             self.require("recall").await?;
             crate::mcp::recall_payload(&page?)
-        }
+        })
         .await;
         Ok(result.map_or_else(failure, CallToolResult::structured))
     }

@@ -18,14 +18,14 @@ tokio::task_local! {
 }
 
 /// Runs `future` with `deadline` as the ambient request deadline.
-///
-/// Only a request-serving path installs a deadline, so this is compiled where
-/// the HTTP surface is (and for the tests here).
-#[cfg(any(test, feature = "streamable-http"))]
+/// Nested operations may narrow the caller's deadline but never extend it.
 pub(crate) async fn scope<F>(deadline: Instant, future: F) -> F::Output
 where
     F: std::future::Future,
 {
+    let deadline = REQUEST_DEADLINE
+        .try_with(|outer| deadline.min(*outer))
+        .unwrap_or(deadline);
     REQUEST_DEADLINE.scope(deadline, future).await
 }
 
@@ -57,6 +57,17 @@ mod tests {
         let budget = budget.expect("a deadline is set inside the scope");
         assert!(budget <= Duration::from_secs(5));
         assert!(budget > Duration::from_secs(4));
+    }
+
+    #[tokio::test]
+    async fn inner_operation_cannot_extend_the_callers_deadline() {
+        let now = Instant::now();
+        let budget = scope(
+            now,
+            scope(now + Duration::from_secs(30), async { remaining() }),
+        )
+        .await;
+        assert_eq!(budget, Some(Duration::ZERO));
     }
 
     #[tokio::test]

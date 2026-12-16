@@ -197,6 +197,11 @@ where
     let mut attempt = 0u32;
     loop {
         let budget = attempt_budget(policy);
+        // Tokio polls a ready future even with a zero timeout. Never hand a
+        // new operation to the driver after the request deadline.
+        if budget.is_zero() {
+            return Err(MemoryError::DatabaseTimeout);
+        }
         match tokio::time::timeout(budget, f()).await {
             Ok(Ok(value)) => return Ok(value),
             Ok(Err(err)) => {
@@ -218,7 +223,7 @@ where
             }
             Err(_elapsed) => {
                 attempt += 1;
-                if attempt >= policy.timeout_attempts {
+                if attempt >= policy.timeout_attempts || budget < policy.per_attempt_timeout {
                     return Err(MemoryError::DatabaseTimeout);
                 }
                 let delay = backoff_delay(policy, attempt);
@@ -418,6 +423,16 @@ mod tests {
             other => panic!("expected the last storage error, got {other:?}"),
         }
         assert_eq!(calls.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn expired_request_does_not_dispatch_even_a_ready_query() {
+        let result = crate::platform::request_budget::scope(
+            std::time::Instant::now(),
+            with_db_retry("execute_query", &logger(), || async { Ok(42) }),
+        )
+        .await;
+        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
     }
 
     #[tokio::test]
