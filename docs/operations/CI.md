@@ -2,13 +2,42 @@
 
 ## v3 evaluation scope
 
-The [isolated evaluator](../evals/ADDING_A_SUITE.md) builds with `--no-default-features`. The Linux quality job reuses the default integration-test binary and checks synthetic stdio behavior against an ordinary server binary and fast Rust import fixtures for routing, valid scores and rejected measurements. The [full DolphinBench round trip](../evals/DOLPHINBENCH_IMPORT.md) runs separately with the pinned Python environment and upstream checkout. It provides no evidence of model quality or comparative performance.
+The Linux quality job builds the default stdio server and passes its path in
+`MEMORY_MCP_BINARY` to the [isolated evaluator](../evals/ADDING_A_SUITE.md).
+It formats, lints and tests the evaluator with the legacy feature disabled.
+Synthetic sessions exercise the live MCP contract. Rust fixtures check the
+DolphinBench importer, including invalid evidence. The [Python round trip](../evals/DOLPHINBENCH_IMPORT.md)
+requires a separate pinned checkout. CI runs no actor or judge.
 
-The legacy portion of `eval-harness`, model comparisons, deterministic decision
-job and its performance smoke are suspended pending a separate redesign.
-Product tests using `eval-support` remain enabled. A green build establishes
-no comparative memory score. Restore workspace inclusion, the legacy evaluation job
-and its required status together after the evaluator migration. See [ADR-0090](../adr/0090-v3-release-boundary.md).
+See [evaluation status](../evals/README.md) for measured outcomes. The
+[manual workflow](#extended-evaluations) retains the v2 profiles. Product
+tests that use `eval-support` still run in CI under [ADR-0090](../adr/0090-v3-release-boundary.md).
+
+## Remote database checks
+
+The [compatibility job](../../.github/workflows/ci.yml) starts SurrealDB
+**4.1.0** on loopback. `MEMORY_SURREALDB_EXPECTED_VERSION` comes from the
+matrix. An authenticated query checks the server version before the results
+can qualify a build.
+
+| Selection | What it exercises |
+| --- | --- |
+| [Remote compatibility](../../crates/memory-mcp/tests/surrealdb_remote_compat.rs) | Catalog migration and recovery, re-embedding, HTTP tenancy, full-text and vector retrieval, time filters and page order |
+| [Local admin](../../crates/memory-mcp/src/http/registry/surreal_store/local_admin_remote.rs) | Two independent connections, session rotation and revocation, rate limits and reconnects |
+| [Storage allocations](../../crates/memory-mcp/tests/storage_materialization_memory.rs) | The Linux quality job starts its own containers and checks allocation bounds |
+
+When changing the matrix, check the locked SDK and update the
+[allocation fixture](../../crates/memory-mcp/tests/common/storage_memory.rs)
+with the multi-platform digest from
+`docker buildx imagetools inspect surrealdb/surrealdb:v4.1.0`. The Docker smoke
+test uses the image in [Compose](../../docker-compose.yml), which tracks
+`latest`. It cannot certify a specific server version.
+
+The [v3.2.1 run](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576)
+tested 4.0.1. The new pin applies to subsequent runs. On 16 December 2026,
+all nine compatibility tests and six admin tests passed locally against
+a fresh 4.1.0 container. This covers one server with separate connections.
+It does not establish mixed-version cluster support.
 
 ## Everyday flow
 
@@ -19,8 +48,7 @@ and its required status together after the evaluator migration. See [ADR-0090](.
    permission.
 2. Require **CI passed** in branch protection. It fails on a failed, cancelled
    or unexpectedly skipped prerequisite, including Windows builds and the
-   SurrealDB remote compatibility tests. From 2.0 the remote matrix tests only
-   SurrealDB 4.0.1; older servers are outside the supported CI contract.
+   [remote database checks](#remote-database-checks).
 3. Push-triggered CI is currently disabled. Pull requests and manual CI runs
    validate changes; a plain branch or tag push publishes nothing.
 4. For a release, bump and push the release commit on `master`, then dispatch
@@ -68,15 +96,10 @@ monotonic update protects publishers using this workflow, not external manual
 tag overwrites. Do not bypass its lock and policy. Pushing a tag or publishing
 a draft by hand does not dispatch **Release** automatically.
 
-The Docker smoke owns a fresh disposable SurrealDB 4 instance and explicitly
-sets `SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD=true` in its private generated
-environment file. Without that acknowledgement the server refuses remote v4
-catalog changes, including a fresh control database. This is not an operator
-default: existing deployments must satisfy the documented maintenance
-preconditions before enabling it. The 2.1.0 candidate exposed this missing smoke
-configuration; a native 2.1.0 process against an isolated local 4.0.1 instance
-reproduced exit 2 without the acknowledgement and liveness with it. Hosted
-image/startup/UI qualification is still required.
+The Docker smoke test sets `SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD=true`
+for its disposable database. Remote v4 catalog changes require this
+acknowledgement even on a fresh database. For existing deployments, first
+follow the [maintenance procedure](../../README.md#remote-servers-and-v4-index-maintenance).
 
 Normally manual **Release** selects the existing release tag under **Run workflow**
 and supplies the same tag as input. A repaired orchestrator on `master` may recover
@@ -90,41 +113,16 @@ is rebuilt. The read-only ref job cannot inspect drafts, as observed in the firs
 dispatch. Draft inspection is the first step of the existing write-authorized
 publisher, before uploads or registry/release mutations. Job permissions are
 unchanged. Any already public release needs explicit recovery authorization,
-including a new dispatch after partial publication. Old tags retain their old workflows: rerunning
-an old release does not retroactively use this design. Create a new version/tag
-after merging these workflow changes.
+including a new dispatch after partial publication. Old tags keep their original workflows.
 
 ## CI improvement completion record — 2026-11-27
 
-Local implementation is complete; hosted release acceptance remains pending.
-No commit, push, workflow dispatch or registry/release mutation was performed
-as part of this CI-only change.
-
-| Work item | Local status and evidence |
-|---|---|
-| Overlap native/Docker builds with quality | Implemented; publication still requires every gate. Executed gate script rejects 54 failure/cancellation/skip controls and accepts three event controls. |
-| Remove pre-4 SurrealDB CI support | Matrix is 4.0.1 only; removed the 3.x conversion/rollback row. Preserved 35 other check/build/smoke command bodies (native build adds timings). |
-| Reuse caches without competing writers | Existing native key namespace retained; quality owns the shared Linux dev key. Docker exports installer layers; source copies exclude unrelated repository material. |
-| Build once and qualify exact bytes | Source/run-bound image handoff and release bundle; explicit candidate-run provenance; no rebuild in the publisher. |
-| Publish only verified release assets | Draft upload/download/hash verification precedes publication. Version/SHA image aliases reject different digests. |
-| Protect stable channels | Independent GitHub/GHCR version checks, serialized publishers, no downgrade/prerelease promotion; both promoted pointers are read back. |
-| Recover partial publication | Same-run retry reuses its artifacts; a fresh dispatch needs explicit recovery. Existing public bytes cannot be replaced; missing assets can be repaired. |
-| Keep runbook and release skill consistent | Both describe draft/manual dispatch, seven-day artifact expiry, recovery and hosted verification. |
-
-Verification: `cargo test -p xtask --locked` passed 78 existing/policy tests and
-22 publisher process-integration scenarios. They exercise real qualification
-policies through controlled GitHub/Docker transports, without external writes.
-The new final-readback regression failed before the fix (a false-success GitHub
-update was accepted), then passed with remote-state verification. Required
-workspace Clippy, formatting, Bash syntax and workflow validation also pass.
-The exact actionlint compatibility exception is documented below.
-
-**Remaining acceptance on the next authorized release:** use the build-once
-path above, verify every hosted gate and published binary/image, then compare
-completed critical-path durations, compiler timings and cache hit/export logs
-with the preceding comparable release. Record cold/warm cache and runner
-differences; no measured speedup is claimed from local tests or DAG changes.
-Unmeasured LTO/profile changes are outside this change.
+The November change let platform builds run alongside product checks and
+introduced the verified artifact handoff. The local verification at the time
+covered 78 xtask checks and 22 publisher scenarios. See the [v3.2.1 CI run](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576)
+and its [publication](https://github.com/like-a-freedom/memory_mcp/actions/runs/49734772589)
+for hosted evidence. The run times include runner and cache differences.
+They do not measure the effect of this change alone.
 
 ## Platforms
 
@@ -199,15 +197,13 @@ smoke checks as well and skip compiling a second test profile.
 
 ## Extended evaluations
 
-**Extended evaluations** is manual only while the v2 evaluator is suspended. It retains the nightly
-evaluation profile, response-size checks, benchmark compilation, benchmark
-linting and CPU Criterion runs without blocking ordinary builds. The Criterion
-targets live behind the `bench` feature of `eval-harness` (`required-features`
-on each `[[bench]]`), so the ordinary quality gate never compiles them; this
-workflow enables the feature for both the clippy pass over the bench targets
-and `make bench-check`. NER model quality checks
-still require provisioned fixtures; missing fixtures are reported explicitly.
-Historical reports do not qualify the v3 interface.
+Run [Extended evaluations](../../.github/workflows/evaluations.yml) manually.
+Its `nightly` profile name describes a historical workload. There is no
+schedule. The workflow retains v2 evaluation, response-size checks, benchmark
+compilation, linting and CPU Criterion runs. The `bench` feature enables the
+Criterion targets. NER quality and CPU or Metal benchmarks require provisioned
+fixtures. A skipped fixture check supplies no score. Use the
+[v3 evaluator](../evals/ADDING_A_SUITE.md) for the current agent contract.
 
 ## Filesystem and extended stdio tests
 

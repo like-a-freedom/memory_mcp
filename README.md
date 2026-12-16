@@ -1168,21 +1168,16 @@ restored copy.
 
 ### Remote servers and v4 index maintenance
 
-For 2.x, remote release qualification tests SurrealDB 4.0.1 only; SurrealDB 3.x
-is outside the supported CI matrix. The following describes the historical
-v1.40.0 migration, not a 2.x compatibility guarantee.
+The [remote compatibility job](docs/operations/CI.md#remote-database-checks)
+tests SurrealDB 4.1.0. The v3.2.1 release used 4.0.1 for that check.
+The historical v1.40.0 migration also tested 3.3.5. Current CI excludes
+3.x. The embedded conversion setting has no effect on a remote server.
 
-The v1.40.0 SDK was compatible with stable SurrealDB 3.x and 4.x servers; the
-release was tested against 3.3.5 and 4.0.1. You do not need to upgrade a remote
-server for SDK compatibility. Remote v3 servers do not use the embedded
-conversion setting.
-
-Before v1.40.0 applies its catalog to a remote v4 database, coordinate a
-maintenance window: every node sharing that datastore must run v4, and older
-writers must be stopped. This applies to fresh v4 databases too. The application
-cannot enforce a cluster-wide write pause. Set
-`SURREALDB_ALLOW_REMOTE_V4_INDEX_REBUILD=true` separately from the embedded
-conversion flag, then run the role-specific pre-start command:
+Before applying the catalog to a remote v4 database, schedule a maintenance
+window. Stop older writers and check that all nodes sharing the store run v4.
+The application cannot pause writers across the cluster. Even a fresh v4
+database requires explicit permission to rebuild indexes. Run the command
+for each role you operate.
 
 ```bash
 # Stdio primary database

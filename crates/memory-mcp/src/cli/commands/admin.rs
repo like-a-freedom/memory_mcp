@@ -357,7 +357,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires an isolated loopback SurrealDB 4.0.1 server and admin config env"]
+    #[ignore = "requires an isolated loopback SurrealDB 4 server and admin config env"]
     async fn admin_connection_honors_remote_v4_rebuild_acknowledgement() {
         let config = AdminCliConfig::from_env().expect("admin environment is valid");
 

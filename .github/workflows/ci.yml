@@ -166,9 +166,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # BREAKING since Memory MCP 2.0: only SurrealDB 4.x and newer are
-        # supported; legacy 3.x compatibility and conversion are not CI gates.
-        version: [4.0.1]
+        # Also update the image digest in crates/memory-mcp/tests/common/storage_memory.rs.
+        version: [4.1.0]
     env:
       MEMORY_SURREALDB_EXPECTED_VERSION: ${{ matrix.version }}
       SURREALDB_URL: ws://127.0.0.1:8000/rpc

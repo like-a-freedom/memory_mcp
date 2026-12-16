@@ -196,7 +196,7 @@ async fn catalog_waits_for_reembedding_and_explicitly_recovers_abandoned_lock() 
 }
 
 #[tokio::test]
-#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn catalog_replay_leaves_reembedding_index_absent_on_remote_server() {
     let (config, _) = isolated_remote_config();
     let maintenance = run_primary_maintenance(&config, true);
@@ -260,7 +260,7 @@ async fn catalog_replay_leaves_reembedding_index_absent_on_remote_server() {
 }
 
 #[tokio::test]
-#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn upgraded_catalog_recovers_after_reembedding_removes_index() {
     let (config, _) = isolated_remote_config();
     let client = SurrealDbClient::connect(&config)
@@ -328,7 +328,7 @@ async fn upgraded_catalog_recovers_after_reembedding_removes_index() {
 }
 
 #[tokio::test]
-#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn authenticated_remote_client_reports_the_pinned_server_version() {
     let (config, expected_version) = isolated_remote_config();
     let client = SurrealDbClient::connect(&config)
@@ -344,7 +344,7 @@ async fn authenticated_remote_client_reports_the_pinned_server_version() {
 }
 
 #[tokio::test]
-#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn primary_catalog_maintenance_is_version_aware_and_migrates_the_remote_database() {
     let (config, expected_version) = isolated_remote_config();
     let client = SurrealDbClient::connect(&config)
@@ -462,7 +462,7 @@ async fn primary_catalog_maintenance_is_version_aware_and_migrates_the_remote_da
 
 #[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
 #[tokio::test]
-#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn http_maintenance_migrates_registry_and_a_ready_tenant() {
     use std::process::Command;
 
@@ -685,7 +685,7 @@ async fn add_remote_fact(service: &MemoryService, content: &str, day: u32) -> St
 }
 
 #[tokio::test]
-#[ignore = "requires an isolated loopback SurrealDB 3.3.5 or 4.0.1 server"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn remote_retrieval_preserves_bm25_temporal_vector_and_page_ordering() {
     let (config, expected_version) = isolated_remote_config();
     let maintenance = run_primary_maintenance(&config, expected_version.starts_with('4'));

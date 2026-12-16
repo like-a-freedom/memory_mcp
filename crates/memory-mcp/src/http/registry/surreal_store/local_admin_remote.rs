@@ -1,25 +1,15 @@
-//! Remote replica race tests (plan §6, Task 10).
+//! Local admin transactions on two independent SurrealDB connections.
 //!
-//! These are **inline adapter tests**: they live inside the crate so a run can
-//! reach the private local-admin contracts, and so the documented command
+//! A shared in-process engine also shares a lock. Run these tests against a
+//! disposable loopback server to exercise concurrent replicas and reconnects.
+//! Each run creates a fresh namespace and database. Set
+//! `LOCAL_ADMIN_TEST_CONTROL_URL`, `LOCAL_ADMIN_TEST_CONTROL_USERNAME` and
+//! `LOCAL_ADMIN_TEST_CONTROL_PASSWORD` before running the CI selection.
 //!
 //! ```text
-//! cargo test -p memory_mcp --lib --features control-plane,test-fixtures \
-//!   --locked local_admin_remote_replica_races -- --ignored
+//! cargo test -p memory_mcp --lib --features streamable-http,test-fixtures \
+//!   surreal_store::local_admin_remote --locked -- --ignored --test-threads=1
 //! ```
-//!
-//! actually selects them. An explicitly selected test **fails** when its
-//! environment is missing — it never skips and never passes vacuously.
-//!
-//! They require an isolated SurrealDB 3.3.5 or 4.0.1 server and read
-//! `LOCAL_ADMIN_TEST_CONTROL_URL`, `LOCAL_ADMIN_TEST_CONTROL_USERNAME` and
-//! `LOCAL_ADMIN_TEST_CONTROL_PASSWORD`. The URL must point to loopback. Every
-//! run uses a fresh random namespace and database, so a production target cannot
-//! be touched by accident.
-//!
-//! The `Mem` engine cannot demonstrate replica behaviour: two handles over one
-//! in-process engine share the same lock. These tests therefore use **two
-//! independent remote connections**.
 
 use std::sync::Arc;
 
@@ -138,7 +128,7 @@ async fn activated_remote_admin() -> (
 /// the loser fails with a typed error, never a partial write. Both replicas
 /// then observe the same single row.
 #[tokio::test]
-#[ignore = "requires isolated loopback SurrealDB 3.3.5 or 4.0.1"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn local_admin_remote_replica_races() {
     let target = remote_target();
     let (first, second) = two_replicas(&target).await;
@@ -216,7 +206,7 @@ async fn local_admin_remote_replica_races() {
 /// The revocation must be durable and the untouched session must stay
 /// resolvable; neither transaction may raise a statement error.
 #[tokio::test]
-#[ignore = "requires isolated loopback SurrealDB 3.3.5 or 4.0.1"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn local_admin_session_revocation_race() {
     let target = remote_target();
     let (first, second) = two_replicas(&target).await;
@@ -329,7 +319,7 @@ async fn local_admin_session_revocation_race() {
 /// sees the spent budget instead of silently resetting it. Plan §5 lists
 /// "restart" alongside the two-handle rate cases.
 #[tokio::test]
-#[ignore = "requires isolated loopback SurrealDB 3.3.5 or 4.0.1"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn local_admin_rate_window_survives_a_store_reconnect() {
     use crate::service::local_admin::contracts::{
         AttemptDecision, AttemptDomain, AttemptInput, LocalAdminStore,
@@ -394,7 +384,7 @@ async fn count_rows(store: &SurrealRegistryStore, table: &str) -> Vec<serde_json
 }
 
 #[tokio::test]
-#[ignore = "requires isolated loopback SurrealDB 3.3.5 or 4.0.1"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn local_admin_remote_resolve_session_returns_and_persists_one_session() {
     let (store, authority, principal) = activated_remote_admin().await;
     let verifier = cookie_verifier(&principal.fence.session_id);
@@ -417,7 +407,7 @@ async fn local_admin_remote_resolve_session_returns_and_persists_one_session() {
 }
 
 #[tokio::test]
-#[ignore = "requires isolated loopback SurrealDB 3.3.5 or 4.0.1"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn local_admin_remote_rotate_session_commits_exactly_one_replacement() {
     let (store, authority, principal) = activated_remote_admin().await;
     let credential = store
@@ -475,7 +465,7 @@ async fn local_admin_remote_rotate_session_commits_exactly_one_replacement() {
 }
 
 #[tokio::test]
-#[ignore = "requires isolated loopback SurrealDB 3.3.5 or 4.0.1"]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
 async fn local_admin_remote_reserve_attempt_keeps_one_saturated_bucket() {
     let target = remote_target();
     let store = Arc::new(connect_maintained(&target).await);
