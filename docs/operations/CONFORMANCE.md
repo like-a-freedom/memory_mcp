@@ -291,39 +291,16 @@ specification sections they cover.
 
 ## Running Conformance Tests
 
-```bash
-cargo test -p memory_mcp --features streamable-http,test-fixtures \
-  --test http_proto_conformance -- --nocapture
-```
+For the current feature set and command, see [HTTP validation](HTTP_RELEASE_GATE.md).
+Each test starts `memory_mcp_http` on an ephemeral port with disposable
+bootstrap credentials. Passing the local target covers only its scenarios.
 
 ## Control-plane UI asset packaging
 
-The `streamable-http` profile embeds the compiled Dioxus 0.7 SPA from
-inside the backend binary. Build the bundle with the matching Dioxus CLI and
-provide its absolute output directory when compiling `memory_mcp`:
-
-```bash
-cd crates/ui
-dx bundle --platform web --release --out-dir "$PWD/../../target/ui-dist"
-cd ../..
-MEMORY_MCP_UI_DIST="$PWD/target/ui-dist/public" \
-  cargo build --release --features streamable-http
-```
-
-The directory must contain a non-empty `index.html`. Asset paths are sorted and
-embedded at compile time; the backend does not read the directory at runtime or
-fetch missing assets. Providing the bundle is optional: when
-`MEMORY_MCP_UI_DIST` is absent the binary still compiles with an
-empty UI catalog and does not serve a UI. If the variable is set but the bundle
-is malformed (no `index.html`, a symlink, an invalid entry), the build fails
-fast rather than silently shipping a UI-less image. The Dioxus CLI is not part
-of the Rust workspace dependencies and must be installed separately.
-
-## Notes
-
-- Tests spawn the `memory_mcp_http` binary on an ephemeral port
-- Each test is independent and cleans up after itself
-- The bootstrap API key is `mem_sk_ak_01234567-89ab-4cde-8f01-23456789abcd_conformancesuite0123456789abcdef`
+Follow the [packaging guide](../../README.md#control-plane-ui-asset-packaging)
+from the workspace root and run the [separate console checks](LOCAL_ADMIN.md#22-packaged-ui).
+The native server can serve the API with no UI assets. The Docker
+job also verifies the embedded bundle.
 
 ## Test-fixtures builds
 

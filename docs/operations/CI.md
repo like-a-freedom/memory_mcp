@@ -36,9 +36,10 @@ test uses the image in [Compose](../../docker-compose.yml), which tracks
 
 The [v3.2.1 run](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576)
 tested 4.0.1. The new pin applies to subsequent runs. On 16 December 2026,
-all nine compatibility tests and six admin tests passed locally against
-a fresh 4.1.0 container. All 16 allocation tests passed with the pinned
-image. These checks cover separate connections to one server. Mixed-version
+all nine compatibility and six admin tests passed against each Linux
+4.1.0 image locally (ARM64 and emulated AMD64). The clients ran on macOS
+ARM64. All 16 allocation tests passed with the pinned ARM64 image.
+These checks cover separate connections to one server. Mixed-version
 clusters remain untested.
 
 ## Everyday flow
@@ -147,12 +148,16 @@ not freeze the stable compiler version, which can advance upstream. The same job
 runs `cargo run -p xtask -- check-observability` to keep the recording rules,
 alerts and dashboards in step with the exported metrics.
 
-Each archive contains `memory_mcp` and `memory_mcp_http` with `fs-watch`,
-`mcp-apps`, `streamable-http` and `control-plane`. It excludes the browser UI
-and test fixtures. macOS Metal is linted separately; it is not enabled in the
-portable release binaries. Windows uses ZIP; Unix uses tar.gz. Each download
-has a SHA-256 sidecar. Standalone CLI filenames are retained when no adjacent
-runtime library is required.
+The native job builds `memory_mcp` and `memory_mcp_http` with `fs-watch`,
+`mcp-apps` and `streamable-http`. The latter enables the control plane,
+Prometheus and UI support. Only the Docker job [supplies the console
+bundle](../../README.md#control-plane-ui-asset-packaging). Native archives
+contain no UI assets or test fixtures. The macOS job checks Metal
+separately. Portable binaries use the default CPU path.
+
+Windows downloads use ZIP and Unix downloads use tar.gz. Each download
+has a SHA-256 sidecar. Standalone CLI filenames are retained when no
+adjacent runtime library is required.
 
 Before upload, the actual packaged executables must pass CLI version/init,
 both ordinary NER selector ingestion paths, MCP initialization with an inbox,

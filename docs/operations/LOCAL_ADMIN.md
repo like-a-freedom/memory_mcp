@@ -51,8 +51,7 @@ content security policy. To exercise browser interactions, use the
 with the pinned Dioxus CLI, Playwright and Chromium.
 
 ```sh
-bundle="$(mktemp -d)"
-(cd crates/ui && dx bundle --platform web --package ui --locked --out-dir "$bundle")
+# Use the same shell and $bundle as in the packaging guide.
 node crates/ui/tests/api_keys.browser.mjs "$bundle/public"
 ```
 
@@ -519,19 +518,21 @@ one, then issue a new one with a fresh idempotency key.
 
 ### 6.5 One-time secret rule
 
-`POST .../keys` body:
+Send one JSON object to `POST /api/v1/admin/clients/{account_id}/keys`.
+To issue a key without an expiry, choose `never` explicitly.
 
 ```json
 {"name": "worker-a", "expiry": {"kind": "never"}}
-{"name": "worker-b", "expiry": {"kind": "days", "days": 30}}
 ```
 
-`expiry` is a required tagged object. `{"kind":"days"}` with `days` outside
-`1..=3650` is `400 bad_request`; a missing, null, or additional/unknown expiry
-value is rejected by the strict DTO (`400`). There is no "blank means never"
-behaviour — a deliberate choice is mandatory.
+To limit the lifetime, set `expiry` to `{"kind":"days","days":30}`.
+Use an integer from 1 to 3,650. Missing, null or invalid expiry values
+and unknown fields return HTTP 400. The [request](../../crates/memory-mcp/src/control/local_admin/handlers/clients.rs)
+does not accept a grant list. The [store](../../crates/memory-mcp/src/http/registry/surreal_store/local_admin.rs)
+assigns [read and write access](../../crates/memory-mcp/src/models/registry.rs).
 
-Response `201`:
+A successful request returns HTTP 201. For the example above, the body
+has this form.
 
 ```json
 {"id": "ak_<uuid>", "name": "worker-a", "secret": "mem_sk_ak_<uuid>_<64 hex>", "expires_at": null}
