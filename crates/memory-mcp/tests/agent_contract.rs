@@ -2437,3 +2437,25 @@ async fn required_code_delimiters_preserve_a_parenthesized_suffix_inside_an_oute
     assert_eq!(items.len(), 1, "{response}");
     assert_eq!(items[0]["content"], source);
 }
+
+#[tokio::test]
+async fn fallback_keeps_the_sixteenth_word_when_the_opening_exceeds_a_short_prefix() {
+    let mut client = Client::new().await;
+    let lead = format!(
+        "{}Juniper greenhouse ventilation.",
+        "extraordinarylongword ".repeat(15)
+    );
+    let late = format!("{}Juniper greenhouse ventilation.", "note ".repeat(16));
+    client
+        .call(
+            "remember",
+            json!({"items":[{"content":lead},{"content":late}]}),
+        )
+        .await;
+    let response = client.call("recall",json!({"query":"Juniper greenhouse ventilation summer timing override exceptions weekend"})).await;
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("query");
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["content"], lead);
+}

@@ -58,7 +58,16 @@ pub(super) struct DescriptiveQuery {
     pub(super) terms: Vec<String>,
 }
 
-const OPENING: &str = "array::join(string::words(content)[0..16], ' ')";
+// Do not split the entire source to read the first sixteen words. Seeing
+// a seventeenth word proves that the prefix did not cut the sixteenth.
+const OPENING: &str = "{
+    LET $prefix = string::words(string::slice(content, 0, 256));
+    IF array::len($prefix) > 16 {
+        array::join($prefix[0..16], ' ')
+    } ELSE {
+        array::join(string::words(content)[0..16], ' ')
+    }
+}";
 
 /// A compact strict passage is enough even when it occurs late. The
 /// indexed opening also recognizes inflected forms and numeric aliases.
