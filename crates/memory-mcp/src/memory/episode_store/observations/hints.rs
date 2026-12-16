@@ -276,10 +276,8 @@ pub(super) fn statement(
          } AS score
          FROM $pool ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
     );
-    // Bound the entire read on the database, including candidate collection.
-    // Leave headroom before the 30s transport deadline for error delivery.
     Some(format!(
-        "SELECT * FROM (RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
+        "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
             {prepare_terms}
             {pool}
             IF array::len($pool) = 0 {{ RETURN []; }};
@@ -294,6 +292,6 @@ pub(super) fn statement(
             LET $idf = array::map($features, |$term| math::ln((array::len($pool) + 1.0) /
                 (count(array::matches($all, $term)) + 0.5)));
             {rows}
-        }}) TIMEOUT 20s"
+        }}"
     ))
 }

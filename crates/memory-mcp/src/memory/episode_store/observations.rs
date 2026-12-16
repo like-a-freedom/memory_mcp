@@ -483,6 +483,18 @@ impl EpisodeStoreClient {
         Ok(sources)
     }
 
+    // Keep collection, authorization and ranking inside one server deadline.
+    // Leave headroom for error delivery before the transport deadline.
+    async fn ranked_rows(&self, statement: &str, vars: Value) -> Result<Vec<Value>, MemoryError> {
+        let bounded = format!("SELECT * FROM ({statement}) TIMEOUT 20s");
+        match self.db.query_once(&bounded, Some(vars)).await? {
+            Value::Array(rows) => Ok(rows),
+            _ => Err(MemoryError::Storage(
+                "source search returned invalid rows".into(),
+            )),
+        }
+    }
+
     /// Internal lexical lookup under current source and dependency visibility.
     /// The caller still enforces the operation grant.
     async fn search_agent_observations(
@@ -563,7 +575,7 @@ impl EpisodeStoreClient {
                 (None, None) => hints::Search::Topic(query),
             };
             if let Some(statement) = hints::statement(&mut hint_vars, search, eligible) {
-                let rows = self.db.query_rows_once(&statement, Some(hint_vars)).await?;
+                let rows = self.ranked_rows(&statement, hint_vars).await?;
                 // The analyzer can request the strict fallback. An empty
                 // list is a completed search and must not broaden the read.
                 if !matches!(rows.as_slice(), [Value::Null]) {
@@ -588,11 +600,9 @@ impl EpisodeStoreClient {
             candidates_from,
             ties,
         );
-        let mut rows = self.db.query(&strict, Some(vars.clone())).await?;
-        let invalid_rows = || MemoryError::Storage("source search returned invalid rows".into());
-        let rows = rows.as_array_mut().ok_or_else(invalid_rows)?;
+        let mut rows = self.ranked_rows(&strict, vars.clone()).await?;
         if matches!(policy, ObservationMatch::Hints(_)) {
-            return candidates(rows, 0);
+            return candidates(&rows, 0);
         }
         let strict_count = rows.len();
         // A nonempty strict selection always owns the first positions. Only
@@ -601,7 +611,7 @@ impl EpisodeStoreClient {
         if rows.len() < limit
             && (rows.is_empty() || *policy != ObservationMatch::OnMiss)
             && let Some(description) = query::descriptive_query(query, binding, literal)
-            && (!supplement || query::scattered(rows, query, alternate))
+            && (!supplement || query::scattered(&rows, query, alternate))
         {
             let mut predicate =
                 query::predicate(&mut vars, query, literal, None, Some(&description));
@@ -627,8 +637,7 @@ impl EpisodeStoreClient {
                 candidates,
                 "focused DESC, size ASC,",
             );
-            let mut more = self.db.query(&partial, Some(vars)).await?;
-            let more = more.as_array_mut().ok_or_else(invalid_rows)?;
+            let mut more = self.ranked_rows(&partial, vars).await?;
             // A weak lead never displaces a regular result, even a derived
             // one. Decide only after source and dependency checks and LIMIT.
             let leads_only = more.first().is_some_and(|row| row["lead_only"] == true);
@@ -636,11 +645,11 @@ impl EpisodeStoreClient {
                 more.retain(|row| row["lead_only"] != true);
             }
             if supplement || leads_only {
-                query::bound_supplement(more)?;
+                query::bound_supplement(&mut more)?;
             }
-            rows.append(more);
+            rows.append(&mut more);
         }
-        candidates(rows, strict_count)
+        candidates(&rows, strict_count)
     }
 }
 

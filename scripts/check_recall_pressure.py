@@ -12,15 +12,20 @@ from pathlib import Path
 
 from measure_memory_catalog import LEGACY_PROTOCOL, encode
 
-IMAGE = "surrealdb/surrealdb:v4.1.0"
+# Same multi-platform 4.1.0 digest as tests/common/storage_memory.rs.
+IMAGE = "surrealdb/surrealdb@sha256:815b6c5014bba3d4056cceae3f2cd5bfe0264fb55033ee2298978a190b91d56e"
 TOPIC = "archive workshop garden climate manual inspection"
 COUNT = 576
 
 
 def docker(*args):
-    return subprocess.run(
-        ["docker", *args], check=True, capture_output=True, timeout=35, text=True
-    ).stdout.strip()
+    result = subprocess.run(
+        ["docker", *args], check=False, capture_output=True, timeout=35, text=True
+    )
+    if result.returncode:
+        # Never include the launch command with its temporary password.
+        raise RuntimeError(f"Docker {args[0]} failed (exit {result.returncode})")
+    return result.stdout.strip()
 
 
 def endpoint(cid):
@@ -131,6 +136,7 @@ async def run(binary, home, cid, password, seed):
             return
         for label, fields in [
             ("broad", {"hints": TOPIC}),
+            ("fallback", {"query": "archive workshop garden oak lighthouse"}),
             ("required", {"query": "41225010", "hints": TOPIC}),
             ("absent", {"hints": "lighthouse ferry coastal departure"}),
         ]:
@@ -173,10 +179,10 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     password = secrets.token_hex(24)
-    host = os.environ.get("DOCKER_HOST") or docker(
-        "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"
-    )
-    if not host.startswith("unix://"):
+    host = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+    if not host.startswith("unix://") or not os.environ.get(
+        "DOCKER_HOST", host
+    ).startswith("unix://"):
         raise RuntimeError("Use a local Docker socket")
     with tempfile.TemporaryDirectory(prefix="recall-pressure-") as home:
         cid = docker(

@@ -1005,3 +1005,27 @@ async fn concurrent_failed_reembed_retries_join_the_same_remote_task() {
         TaskState::Failed
     );
 }
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback SurrealDB 4 server"]
+async fn remote_deadline_cancels_nested_work_and_preserves_the_connection() {
+    let (config, _) = isolated_remote_config();
+    let client = SurrealDbClient::connect(&config)
+        .await
+        .expect("remote database");
+    let namespace = config.namespace.as_str();
+    let error = client
+        .query_once(
+            "SELECT * FROM (RETURN { SLEEP 1s; RETURN [{ok:true}]; }) TIMEOUT 5ms",
+            None,
+            namespace,
+        )
+        .await
+        .expect_err("the database should cancel the nested statement");
+    assert_eq!(error.code(), "database_timeout", "{error}");
+    let rows = client
+        .query("SELECT * FROM [{ok:true}]", None, namespace)
+        .await
+        .expect("read after cancellation");
+    assert_eq!(rows[0]["ok"], true);
+}

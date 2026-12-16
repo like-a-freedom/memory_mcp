@@ -135,11 +135,13 @@ pub(super) fn descriptive_candidates(eligible: &str) -> (&'static str, String) {
                 array::concat($required, $other ?? []));";
     let from = format!(
         "(SELECT id, episode_id, score, size, focused, (score * 2 < array::len($words)) AS lead_only
-             FROM (SELECT id, episode_id, array::len(array::intersect($words, tokens)) AS score,
-                    array::len(tokens) AS size,
-                    (opening CONTAINSALL $required OR ($other != NONE AND opening CONTAINSALL $other)) AS focused
-                FROM (SELECT id, episode_id, search::analyze('memory_fts', content) AS tokens,
-                    search::analyze('memory_fts', {OPENING}) AS opening FROM {eligible}))
+             FROM (SELECT VALUE {{
+                LET $tokens = search::analyze('memory_fts', content);
+                LET $opening = search::analyze('memory_fts', {OPENING});
+                RETURN {{ id: id, episode_id: episode_id, size: array::len($tokens),
+                    score: array::len(array::intersect($words, $tokens)),
+                    focused: ($opening CONTAINSALL $required OR ($other != NONE AND $opening CONTAINSALL $other)) }};
+             }} FROM {eligible})
              WHERE score >= 2 AND (score * 2 >= array::len($words)
                 OR ($allow_leads AND focused AND score * 4 >= array::len($words))))"
     );

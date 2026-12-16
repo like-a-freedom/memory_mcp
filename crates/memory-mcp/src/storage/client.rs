@@ -202,24 +202,20 @@ impl BoundDbClient {
         sql: &str,
         vars: Option<Value>,
     ) -> Result<Vec<Value>, MemoryError> {
-        Self::rows(self.db.query(sql, vars, &self.namespace).await)
-    }
-
-    pub(crate) async fn query_rows_once(
-        &self,
-        sql: &str,
-        vars: Option<Value>,
-    ) -> Result<Vec<Value>, MemoryError> {
-        Self::rows(self.db.query_once(sql, vars, &self.namespace).await)
-    }
-
-    fn rows(result: Result<Value, MemoryError>) -> Result<Vec<Value>, MemoryError> {
-        match result {
+        match self.db.query(sql, vars, &self.namespace).await {
             Ok(Value::Array(rows)) => Ok(rows),
             Ok(_) => Ok(Vec::new()),
             Err(MemoryError::Storage(message)) if is_missing_table_error(&message) => Ok(vec![]),
             Err(err) => Err(err),
         }
+    }
+
+    pub(crate) async fn query_once(
+        &self,
+        sql: &str,
+        vars: Option<Value>,
+    ) -> Result<Value, MemoryError> {
+        self.db.query_once(sql, vars, &self.namespace).await
     }
 
     /// Runs one query that returns an ordered array of independent row groups.
