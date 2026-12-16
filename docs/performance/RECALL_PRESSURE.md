@@ -207,3 +207,36 @@ The post-subject sample reached 478.1 MiB of 512 MiB. Cumulative block
 reads rose from 49.7 MB to 2.21 GB during the numeric wave. Repeat that
 case in isolation to separate numeric matching from preceding cache
 pressure. These samples do not establish peak memory or the cause of I/O.
+
+## Numeric hints and index offsets
+
+In a disposable 4.1.0 database the current index returned `NONE` for
+`search::offsets(1)`. Recreating it with `BM25 HIGHLIGHTS` returned one
+span per occurrence for a single search term. Two records illustrate why
+these spans cannot replace the analyzer's pair check.
+
+| Source | Start of workshop | Analyzed terms |
+| --- | ---: | --- |
+| `archive, workshop` | 9 | archiv, comma, workshop |
+| `archive  workshop` (two spaces) | 9 | archiv, workshop |
+
+The offsets agree, but only the second record earns the phrase bonus.
+Exact adjacency would require checking intervening text or storing token
+positions separately. No index change was made.
+
+Use `--clients 8 --concurrent-start --cases number number broad subject number`
+on 576 rows. Before the single-literal change, cumulative block reads at
+512 MiB reached 25.2 MB after both the first and second waves and 47.4 MB
+after the last. At 1 GiB the final sample was 53.4 MB. With the new query
+at 512 MiB it was 119 MB. All three runs completed 40/40 reads each with
+matching ordered hashes and no OOM kill. The original 2.21 GB spike did
+not recur in this order. Its cause remains unknown. Some runs overlapped
+on the host, so these numbers do not isolate the effect of memory size.
+
+For a single ASCII numeric spelling without letters, check containment
+and the original boundary regex directly. This avoids lowercasing and
+extracting all digit runs. With two MCP binaries sharing one disposable
+database and taking turns in ABBA order twice, the four paired single-reader
+times in ms were 3128/2963, 3041/2874, 3029/2933 and 2877/2824 (old/new).
+The observed median fell from 3035 to 2903.5 ms. This small sample does
+not establish a concurrent speedup. The second BM25 pass is unchanged.
