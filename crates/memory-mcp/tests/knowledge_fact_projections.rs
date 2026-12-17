@@ -697,7 +697,9 @@ async fn nonsemantic_scan_omits_vectors_without_truncating_history() {
     let scan_queries = observer
         .observations()
         .into_iter()
-        .filter(|observation| observation.sql.contains("FROM fact"))
+        .filter(|observation| {
+            observation.sql.starts_with("SELECT id, ") && observation.sql.contains(" FROM fact")
+        })
         .collect::<Vec<_>>();
     assert_eq!(
         scan_queries.len(),
