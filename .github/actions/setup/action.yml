@@ -103,10 +103,15 @@ runs:
         # the lint policy in the quality job.
         rustflags: ""
         cache: true
-        # Retain the existing namespace so this change does not force cold
-        # dependency builds. The caller selects exactly one writer per key.
-        cache-key: native-v3-${{ inputs.target }}-${{ inputs.cache-key }}
-        cache-shared-key: ${{ inputs.cache-shared-key != '' && format('native-v3-{0}-{1}', inputs.target, inputs.cache-shared-key) || '' }}
+        # ort-sys stores downloaded ONNX Runtime archives here and embeds this
+        # path in Cargo's build-script output. Cache it alongside target/ so a
+        # restored target never points at a missing native library.
+        cache-directories: ~/.cache/ort.pyke.io
+        # Version the namespace because adding a required native cache changes
+        # which restored build-script outputs are valid. The caller selects
+        # exactly one writer per key.
+        cache-key: native-v4-${{ inputs.target }}-${{ inputs.cache-key }}
+        cache-shared-key: ${{ inputs.cache-shared-key != '' && format('native-v4-{0}-{1}', inputs.target, inputs.cache-shared-key) || '' }}
         cache-on-failure: true
         # The owning job saves on every event, PRs included; readers only
         # restore. Caches are scoped to

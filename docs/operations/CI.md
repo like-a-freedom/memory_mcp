@@ -181,7 +181,8 @@ smoke checks as well and skip compiling a second test profile.
   remote compatibility and native dev builds. Quality is its sole
   writer; concurrent readers restore an existing cache, not the current run's
   unfinished build. Other targets and release profiles own separate keys. The
-  `native-v3` namespace is retained to reuse existing compatible caches. A
+  `native-v4` namespace includes the ONNX Runtime archive cache used by
+  `ort-sys`; its build-script output records the extracted archive path. A
   failed owning job still saves what it
   compiled (`cache-on-failure: true`), so the next run reuses the dependency
   tree and rebuilds only what changed. This covers a job that fails but runs
@@ -191,8 +192,8 @@ smoke checks as well and skip compiling a second test profile.
   requests restore caches and save their own branch-scoped cache, so later
   pushes of the same PR reuse the first build; GitHub expires these caches on
   inactivity. Rust, lockfile and Cargo config
-  changes invalidate Rust caches. Bump `native-v3` if changing native compiler
-  policy outside Cargo configuration.
+  changes invalidate Rust caches. Bump `native-v4` if changing native compiler
+  policy or the cached native inputs outside Cargo configuration.
 - Docker exports/imports a BuildKit GHA cache for `docker-linux-amd64`, including
   the expensive Dioxus installer layer. Cache export failure is nonfatal and
   bounded to five minutes. External layer caching does not export mutable Cargo
