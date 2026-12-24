@@ -69,9 +69,11 @@ naming the prior decision being superseded.
   survives across requests and processes. Identified by `session_id` and minted by
   the server. Unaffected by the absence of a protocol session: the two are
   independent, and removing protocol sessions does not remove this.
-- **Tenant** — the storage and isolation boundary, selected at startup as the one
-  Active Namespace. A request's tenant derives from the verified API key, never
-  from MCP arguments, URL paths, or client-supplied headers.
+- **Tenant** — the private storage and isolation boundary in the SaaS HTTP
+  profile. A request's tenant derives from the verified credential and
+  control-plane binding, never from MCP arguments, URL paths, or client-supplied
+  headers. Local stdio deployments use one **Active Namespace** selected at
+  startup instead.
 - **Tenant binding** — the association between a Tenant and its database and
   namespace. A change in plan or lifecycle status is not a change in binding.
 - **Tenant runtime** — the active execution environment for a Tenant's bound
@@ -158,8 +160,9 @@ _Avoid_: observation time, recording time
 _Avoid_: assertion, fact, statement
 
 - **Fact** — a stored retrieval unit that may carry multiple claims.
-  The deployed interface can expose a fact directly. The target interface
-  addresses sources and claims and keeps internal fact IDs private.
+  Operator and CLI interfaces can expose a fact directly. The v3 agent
+  interface (`remember`, `recall`, `retract`) addresses public source and
+  claim IDs and keeps internal fact IDs private.
 _Avoid_: memory, record
 
 - **Reconciliation** — the process of comparing claims about the same subject

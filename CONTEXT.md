@@ -210,7 +210,7 @@ procedure candidate
 procedure version
 ```
 
-"Do not use 'discipline' as a domain noun or public feature name."
+Do not use "discipline" as a domain noun or public feature name.
 
 ## Embedding lifecycle vocabulary
 
@@ -301,7 +301,7 @@ A bounded, process-local activation of services for exactly one Tenant Namespace
 _Avoid_: Active Namespace, transport session, user connection, mutable tenant context
 
 **Account API Key**:
-A named, independently revocable credential owned by an Account and presented as a Bearer credential. Its secret is shown only when issued; durable state contains an identifier and irreversible verifier, never the recoverable secret. In the initial SaaS model every valid key authorizes the full public MCP capability set of its Account.
+A named, independently revocable credential owned by an Account and presented as a Bearer credential. Its secret is shown only when issued; durable state contains an identifier and irreversible verifier, never the recoverable secret. Keys carry explicit grants (`memory:read`, `memory:write`, `memory:retract`) that scope the v3 agent operations they authorize; operator connections require separate opt-in via `MEMORY_MCP_HTTP_OPERATOR_KEY_IDS`.
 _Avoid_: OAuth identity, Tenant selector, stored secret
 
 **Authenticated Principal**:

@@ -163,7 +163,7 @@ error and kills/reaps the CLI child; it does not become an empty memory result.
 The conservative default exceeds the roughly 991-second maximum observed in
 the frozen seven-case capture. It is a per-command bound, not a whole-run
 deadline, and does not bound snapshot copying. Whole-run deadline propagation
-is tracked in the [simplification plan](../../docs/superpowers/plans/2026-11-26-eval-harness-simplification.md).
+is described in the [simplification spec](../../docs/superpowers/specs/2026-11-26-eval-harness-simplification-design.md).
 
 Each query copies the configured store while the adapter holds its store lock.
 The product reads and updates access counters in the temporary copy, which is

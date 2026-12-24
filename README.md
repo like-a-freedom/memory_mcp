@@ -107,9 +107,10 @@ flowchart TD
 - `main.rs` is thin: it starts `runner::run()`. Argument parsing lives in
   `cli.rs`, mode dispatch in `runner.rs`.
 - `mcp/` is a protocol adapter; business logic lives in the owning context's
-  `api.rs`. `service/` is a legacy bridge pending expiry.
+  `api.rs`. `service/` holds container-edge shims, CLI runners, workers, and
+  transport adapters.
 - Each use case takes the narrow ports it needs, not a shared service
-  container. Capabilities adapt the legacy context into those ports.
+  container. Container-edge shims adapt `MemoryService` into those ports.
 - `tools/` and the owning context's `capabilities/` are reusable from both MCP and CLI.
 - Storage is selected once at startup. Requests do not choose a namespace.
 - Facts and claims are never deleted. They are invalidated while preserving
@@ -2283,6 +2284,19 @@ Old `query_log` rows are pruned with a best-effort retention pass after successf
 
 This switch only controls database-backed query analytics. Regular runtime logs still follow `RUST_LOG`.
 
+## Logging
+
+Events are one line each, on stderr (or in `MEMORY_LOG_FILE`);
+[Configuration](#configuration) lists the variables that steer them. Two facts
+are worth knowing at a glance. An `op` is a pinned registry name, so
+`RUST_LOG=extract=debug` or `RUST_LOG=http=error` is a complete dial rather than
+a guess at a module path. And every unit of work carries one correlation id, so
+its access line and every event it caused share a `req=`.
+
+The operator contract — the level policy, the registry, the configuration table,
+and how to follow one request — is
+[`docs/operations/LOGGING.md`](docs/operations/LOGGING.md).
+
 ### Logging levels and what they cover
 
 `memory_mcp` emits structured logs at the standard levels:
@@ -2310,7 +2324,7 @@ Recommended presets:
 - `RUST_LOG=debug` when validating new ingest/view-mode/graph behavior
 - `RUST_LOG=trace` when debugging retrieval tiers, cache behavior, or filesystem-ingestion revision decisions
 
-An `.env` file already exists in the repository root, so you can keep local values there if your MCP host or shell loads it.
+Copy `.env.example` to `.env` if you want to keep local values there and your MCP host or shell loads it.
 
 #### Log line format
 
@@ -2342,19 +2356,6 @@ comma-separated `module::path=level` list — for example
 diagnosis.
 
 When `MEMORY_LOG_FILE` is set to a non-empty path, all structured log events are written to that file instead of stderr. This is useful for MCP hosts that do not expose the server's stderr. The file is opened in append mode (no rotation); the parent directory must already exist. If the file cannot be opened, a warning is emitted to stderr and logging continues there.
-
-## Logging
-
-Events are one line each, on stderr (or in `MEMORY_LOG_FILE`);
-[Configuration](#configuration) lists the variables that steer them. Two facts
-are worth knowing at a glance. An `op` is a pinned registry name, so
-`RUST_LOG=extract=debug` or `RUST_LOG=http=error` is a complete dial rather than
-a guess at a module path. And every unit of work carries one correlation id, so
-its access line and every event it caused share a `req=`.
-
-The operator contract — the level policy, the registry, the configuration table,
-and how to follow one request — is
-[`docs/operations/LOGGING.md`](docs/operations/LOGGING.md).
 
 ## MCP tools
 
@@ -2513,7 +2514,7 @@ and the [isolated evaluator](#evaluation). Product workspace checks use
 │   │   ├── participants/   # private DolphinBench participant and verifier
 │   │   ├── src/            # v3 suite registry, native runner, import and legacy modules
 │   │   └── tests/          # harness integration tests and fixtures
-│   └── xtask/              # build automation: package, UI bundle check, observability check, toolchain pin
+│   └── xtask/              # build automation: package, UI/Dioxus/toolchain/observability checks, release handoffs, memory sampling
 ├── evals/
 │   ├── baselines/          # checked-in regression baselines (one-active-namespace pr/release)
 │   ├── corpora/            # immutable corpus manifests + NER corpora
@@ -2525,7 +2526,7 @@ and the [isolated evaluator](#evaluation). Product workspace checks use
 │   ├── results/            # recorded comparison results (e.g. NER)
 │   └── schema/             # eval-artifact-v1.json
 ├── hooks/                  # lifecycle capture scripts (stop, precompact, profile)
-├── scripts/                # time-to-value harness, parity checks
+├── scripts/                # time-to-value harness, catalog/recall pressure checks, proxy and ONNX parity checks
 └── docs/
 ```
 
@@ -2583,6 +2584,7 @@ The three agent operations share use cases with the CLI. Operator commands also 
 |---------|-------------|
 | `remember`, `recall`, `retract` | Pass one JSON envelope on stdin or with `--file PATH`. See [CLI examples](skills/memory-cli/SKILL.md). |
 | `agent-upgrade prepare` | Prepare a stopped store for a separate, verified cutover. |
+| `surrealdb-v4-maintenance` | Run explicit pre-start SurrealDB 4 maintenance for stdio storage (`--role primary`). |
 | `serve` (default) | Run the stdio MCP server. Set `MEMORY_INGESTION_INBOX` to enable filesystem ingestion (`fs-watch` feature) |
 | `reembed` | Rebuild all fact embeddings after a provider switch. Flags: `--max-failures N`, `--retry-failed` |
 | `lifecycle` | Inspect or run lifecycle maintenance: `dashboard`, `archive-candidates`, `restore-archived`, `recompute-decay`, `rebuild-communities` |

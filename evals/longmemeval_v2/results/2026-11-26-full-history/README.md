@@ -104,5 +104,6 @@ for scoring or the normal provider-neutral test suite.
    existing native memory gate without regressions; report timeout as timeout.
    Check the seven frozen answers only after usable full contexts exist.
 
-The implementation ledger and acceptance details are in the
-[follow-up plan](../../../../docs/superpowers/plans/2026-11-26-memory-quality-repairs.md).
+The recorded outcomes and repairs are summarized in
+[MEMORY_QUALITY_REPAIRS_2026-11-26.md](../../../../docs/evals/MEMORY_QUALITY_REPAIRS_2026-11-26.md)
+(the working implementation plan was removed after completion).
