@@ -15,9 +15,9 @@ use surrealdb::Surreal;
 use surrealdb::engine::remote::ws::{Client, Ws};
 use surrealdb::opt::auth::Root;
 
-// Pin the multi-platform index for the SurrealDB 4.1.0 release tested in ci.yml.
+// Pin the multi-platform index for the SurrealDB 4.1.5 release tested in ci.yml.
 const SURREALDB_IMAGE: &str =
-    "surrealdb/surrealdb@sha256:815b6c5014bba3d4056cceae3f2cd5bfe0264fb55033ee2298978a190b91d56e";
+    "surrealdb/surrealdb@sha256:e6be8b4861a993cf2a6214723540c090716efb95c205e8be10904d56327467dc";
 const SURREALDB_CONTAINER_PORT: &str = "8000/tcp";
 const CHILD_TIMEOUT: Duration = Duration::from_mins(2);
 const REPORT_TIMEOUT: Duration = Duration::from_secs(30);

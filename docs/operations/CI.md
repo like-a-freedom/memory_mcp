@@ -17,7 +17,7 @@ tests that use `eval-support` still run in CI under [ADR-0090](../adr/0090-v3-re
 ## Remote database checks
 
 The [compatibility job](../../.github/workflows/ci.yml) starts SurrealDB
-**4.1.0** on loopback. `MEMORY_SURREALDB_EXPECTED_VERSION` comes from the
+**4.1.5** on loopback. `MEMORY_SURREALDB_EXPECTED_VERSION` comes from the
 matrix. An authenticated query checks the server version before the results
 can qualify a build.
 
@@ -30,8 +30,8 @@ can qualify a build.
 When changing the matrix, check the locked SDK and update the
 [allocation fixture](../../crates/memory-mcp/tests/common/storage_memory.rs)
 with the multi-platform digest from
-`docker buildx imagetools inspect surrealdb/surrealdb:v4.1.0`. The Docker smoke
-test uses the image in [Compose](../../docker-compose.yml), which tracks
+`docker buildx imagetools inspect surrealdb/surrealdb:v4.1.5`. The Docker smoke
+test uses the image in [Compose](../../compose.yaml), which tracks
 `latest`. It cannot certify a specific server version.
 
 The [v3.2.1 run](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576)

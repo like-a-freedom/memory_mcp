@@ -48,7 +48,7 @@ scrape_configs:
     # assumed_base_path: ""
     metrics_path: /metrics
     static_configs:
-      # The bundled docker-compose.yml publishes 8080, so a Prometheus on the
+      # The bundled compose.yaml publishes 8080, so a Prometheus on the
       # host reaches the exposition directly. From another container use the
       # compose service name (`memory_mcp:8080`) on a shared network.
       - targets: ["localhost:8080"]

@@ -12,7 +12,7 @@ ADR, or conversation uses a different word for one of these concepts, this file 
   [`memory-agent-eval`](crates/eval-harness/README.md). A v2 profile can
   exercise a v3 server. The Cargo feature `legacy` retains older evaluators.
 * **SurrealDB 4** names the database series. [CI](docs/operations/CI.md#remote-database-checks)
-  exercises 4.1.0. Migration 075 is a Memory MCP schema change.
+  exercises 4.1.5. Migration 075 is a Memory MCP schema change.
 
 See [evaluation terms](CONTEXT.md#evaluation-domain-language) for trials,
 validity, source coverage and task completion.

@@ -51,7 +51,7 @@ on, and the two configurations below are the shapes deployments actually run.
 collector scrapes and remote-writes, the store only stores):
 
 ```
-docker compose -f docker-compose.yml -f observability/vmagent/compose.yml up -d
+docker compose -f compose.yaml -f observability/vmagent/compose.yml up -d
 ```
 
 Both files on one compose project share a network, so the target in
@@ -88,7 +88,7 @@ prometheus --config.file=observability/prometheus.yml
 
 `rule_files` paths resolve relative to the config file's own directory, so the
 two above are named as siblings and Prometheus has to be pointed at this file
-rather than at a copy of it elsewhere; its working directory does not matter. The bundled `docker-compose.yml` publishes
+rather than at a copy of it elsewhere; its working directory does not matter. The bundled `compose.yaml` publishes
 `8080`, which is what the scrape target points at; from outside that network it
 is `localhost:8080` for a service on the host, or
 `host.docker.internal:8080` for a container reaching the host.

@@ -167,7 +167,7 @@ jobs:
       fail-fast: false
       matrix:
         # Also update the image digest in crates/memory-mcp/tests/common/storage_memory.rs.
-        version: [4.1.0]
+        version: [4.1.5]
     env:
       MEMORY_SURREALDB_EXPECTED_VERSION: ${{ matrix.version }}
       SURREALDB_URL: ws://127.0.0.1:8000/rpc

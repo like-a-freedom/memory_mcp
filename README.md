@@ -360,7 +360,7 @@ namespace/database bindings in the same SurrealDB instance. The image is built
 with the `streamable-http` profile and the `mcp-apps` axis, so the app-session
 surface is available in the container.
 
-One file, one runtime: `docker-compose.yml`. The browser authentication methods
+One file, one runtime: `compose.yaml`. The browser authentication methods
 are a runtime value, so nothing is chosen at build time and no overlay has to be
 merged ([ADR-0057](docs/adr/0057-additive-browser-auth-methods.md)).
 `MEMORY_MCP_HTTP_AUTH_METHODS` is a comma-separated set:
@@ -1144,7 +1144,7 @@ restored copy.
 ### Remote servers and v4 index maintenance
 
 The [remote compatibility job](docs/operations/CI.md#remote-database-checks)
-tests SurrealDB 4.1.0. The v3.2.1 release used 4.0.1 for that check.
+tests SurrealDB 4.1.5. The v3.2.1 release used 4.0.1 for that check.
 The historical v1.40.0 migration also tested 3.3.5. Current CI excludes
 3.x. The embedded conversion setting has no effect on a remote server.
 
@@ -1181,7 +1181,7 @@ Switch readers and writers together; mixed old and new writers are unsupported.
 Configuration is loaded from environment variables. There is no config file and no
 `.env` is loaded automatically. The process reads the environment it was started
 with, so a variable must be exported into it (or placed in the container's
-`environment:` block, as `docker-compose.yml` does).
+`environment:` block, as `compose.yaml` does).
 
 ### Environment variable index
 
@@ -1516,7 +1516,7 @@ form startup fails — material is never invented.
 
 | Variable | Type | Default | Description |
 | --- | --- | --- | --- |
-| `MEMORY_MCP_HTTP_AUTH_METHODS` | comma-separated set of `local` \| `oidc` | `oidc` | The browser authentication methods this deployment serves. Each enabled method mounts its own surface and each disabled method mounts nothing. Supplying neither this nor `MEMORY_MCP_HTTP_AUTH_MODE` keeps the historical default of `oidc` alone. A set that omits a method the deployment has already enabled fails startup: removing a method is an explicit guarded operation, `memory_mcp admin auth-methods remove --method local`. Note that the shipped `docker-compose.yml` sets this to `local` — that is a deliberate opinionated override for zero-input local startup, not the binary default |
+| `MEMORY_MCP_HTTP_AUTH_METHODS` | comma-separated set of `local` \| `oidc` | `oidc` | The browser authentication methods this deployment serves. Each enabled method mounts its own surface and each disabled method mounts nothing. Supplying neither this nor `MEMORY_MCP_HTTP_AUTH_MODE` keeps the historical default of `oidc` alone. A set that omits a method the deployment has already enabled fails startup: removing a method is an explicit guarded operation, `memory_mcp admin auth-methods remove --method local`. Note that the shipped `compose.yaml` sets this to `local` — that is a deliberate opinionated override for zero-input local startup, not the binary default |
 | `MEMORY_MCP_HTTP_AUTH_MODE` | one of `local` \| `oidc` | unset | Deprecated alias for a one-element `MEMORY_MCP_HTTP_AUTH_METHODS`, accepted for one release. Supplying both is an error unless they agree |
 | `MEMORY_MCP_HTTP_SIGNUP_MODE` | enum: `invite_only` \| `open` | `invite_only` | Optional. The default `invite_only` rejects self-service sign-up; `open` must be explicit, requires the seven plan seed variables below, and is rejected without the `oidc` method. The first identity under `invite_only` arrives through an identity invitation: `POST /api/v1/admin/clients/{account_id}/identity_invitation` (local administrator) returns the authorize URL to hand to the user |
 | `MEMORY_MCP_HTTP_OIDC_ISSUER` | URL | unset | Required when `oidc` is enabled, refused when it is not. May be written with or without a trailing slash: comparison against the provider's published issuer is normalized on both sides (providers such as Rauthy >= 0.35 always publish a trailing slash), and the published form from the discovery document is authoritative for ID-token `iss` validation and identity keying. The discovery document is fetched at startup, so an unreachable issuer is a startup failure |

@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1.7
+# syntax=docker/dockerfile:1.29
 #
 # Builds the two binaries that share the `memory_mcp` package:
 #
@@ -113,7 +113,7 @@ FROM rust:slim-trixie AS builder
 
 WORKDIR /src
 
-# RocksDB and ONNX Runtime are compiled/downloaded by Cargo during the build.
+# SurrealKV and ONNX Runtime are compiled/downloaded by Cargo during the build.
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
         build-essential \

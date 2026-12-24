@@ -55,15 +55,15 @@ services:
     mem_limit: "${SURREALDB_MEM_LIMIT:-512m}"
     # Docker creates named volumes as root-owned. The official image defaults
     # to nonroot, so run this single stateful service as root to initialize and
-    # maintain the mounted RocksDB directory.
+    # maintain the mounted SurrealKV directory.
     user: "0:0"
     command:
       - start
       - --user
       - "${SURREALDB_USERNAME:?SURREALDB_USERNAME is required; supply an operator-generated value}"
       - --pass
-      - "${SURREALDB_PASSWORD:?SURREALDB_PASSWORD is required; supply an operator-generated value}"
-      - rocksdb:/data/memory.db
+      - "${SURREALDB_PASSWORD:-[SECRET] is required; supply an operator-generated value}"
+      - surrealkv:/data/memory.db
     # The database port is intentionally NOT published. `memory_mcp` reaches
     # SurrealDB over this compose network (`ws://surrealdb:8000/rpc`), so a host
     # port mapping had no consumer and only widened the attack surface.

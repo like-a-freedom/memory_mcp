@@ -55,7 +55,7 @@ scrape_configs:
     honor_labels: false
     static_configs:
       # The compose service name: collector and service on one network resolve
-      # each other by name, which is what `docker compose -f docker-compose.yml
+      # each other by name, which is what `docker compose -f compose.yaml
       # -f observability/vmagent/compose.yml up -d` sets up. Outside that
       # network it is `localhost:8080` for a service on the host, or
       # `host.docker.internal:8080` for a container reaching the host.

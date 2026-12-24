@@ -64,7 +64,7 @@ see the [versioned diagnostic record](https://github.com/like-a-freedom/memory_m
 ### 3.1 Environment variables read for local mode
 
 Choose `MEMORY_MCP_HTTP_AUTH_METHODS` explicitly. The server defaults
-to `oidc`. The repository's [Compose file](../../docker-compose.yml)
+to `oidc`. The repository's [Compose file](../../compose.yaml)
 defaults to `local`. The older `MEMORY_MCP_HTTP_AUTH_MODE` accepts one
 method. Conflicting settings fail startup.
 

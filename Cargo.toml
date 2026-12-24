@@ -41,14 +41,14 @@ lopdf = "0.48.0"
 lru = "0.19.2"
 metrics = "0.25.1"
 metrics-exporter-prometheus = { version = "0.19.0", default-features = false, features = ["http-listener"] }
-mimalloc = "0.1.52"
-notify = "9.0.0"
+mimalloc = "3.7.3"
+notify = "9.0.1"
 oauth2 = { version = "5", features = ["reqwest"] }
 proptest = "1.12.0"
 rand = "0.10.5"
 regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
-rmcp = { version = "3.13.0", features = ["macros", "transport-io", "server"] }
+rmcp = { version = "3.17.0", features = ["macros", "transport-io", "server"] }
 roxmltree = "0.21.3"
 rust-stemmers = "1.2.0"
 schemars = "1.2.3"
@@ -57,12 +57,12 @@ serde_json = "1.0.157"
 sha2 = "0.11"
 strsim = "0.11.1"
 subtle = "2.6.1"
-surrealdb = { version = "4.1.0", features = ["kv-surrealkv", "kv-mem"] }
+surrealdb = { version = "4.1.5", features = ["kv-surrealkv", "kv-mem"] }
 tar = { version = "0.4", default-features = false }
 tempfile = "3.27.0"
-thiserror = "2.0.21"
+thiserror = "2.0.24"
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
-tokio = { version = "1.54.1", features = [
+tokio = { version = "1.55.0", features = [
     "rt-multi-thread",
     "macros",
     "io-std",
@@ -77,8 +77,8 @@ tower-service = "0.3.3"
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "ansi", "registry", "std"] }
 unicode-normalization = "0.1.26"
-uuid = { version = "1.29.3", features = ["v4"] }
-zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+uuid = { version = "1.30.0", features = ["v4"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [workspace.lints.rust]
 unexpected_cfgs = "warn"

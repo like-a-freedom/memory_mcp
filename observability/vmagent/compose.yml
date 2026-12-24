@@ -3,9 +3,9 @@
 #
 # Two ways to run it, and which is right depends on where the service is:
 #
-#   # with the bundled docker-compose.yml, on one network (the target in
+#   # with the bundled compose.yaml, on one network (the target in
 #   # vmagent.yml is the service name, which only resolves there):
-#   docker compose -f docker-compose.yml -f observability/vmagent/compose.yml up -d
+#   docker compose -f compose.yaml -f observability/vmagent/compose.yml up -d
 #
 #   # this stack alone, against a service running on the host — point the
 #   # config at this directory, because the project directory is then the file's
