@@ -1,9 +1,9 @@
 # Evaluation status
 
-**16 December 2026 · Latest verified run: Memory MCP 3.2.1 (current crate: 3.2.2).** The v3 evaluator runs two synthetic
+**24 December 2026 · Latest verified run: Memory MCP 3.2.1 (current crate: 3.3.0).** The v3 evaluator runs two synthetic
 suites and verifies complete DolphinBench submissions offline. We have
 local agent comparisons and retrieval tests. **There is no official
-600-task score or measured task completion rate for 3.2.1 or 3.2.2.**
+600-task score or measured task completion rate for 3.2.1, 3.2.2, or 3.3.0.**
 
 [Run or add a suite](ADDING_A_SUITE.md) · [What worked and what failed](FINDINGS.md) ·
 [CI scope](../operations/CI.md#v3-evaluation-scope) · [Previous profiles](LEGACY_PROFILES.md)
