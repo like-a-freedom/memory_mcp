@@ -99,6 +99,10 @@ async fn candidate_malformed_item_preserves_sibling_and_retry_identity() {
         conflict["result"]["structuredContent"]["field"],
         "idempotency_key"
     );
+    assert_eq!(
+        conflict["result"]["structuredContent"]["message"],
+        "The key is bound to the original request. Resend it unchanged or use a fresh key."
+    );
     assert_eq!(conflict["result"]["structuredContent"]["retryable"], false);
     worker.abort();
 }

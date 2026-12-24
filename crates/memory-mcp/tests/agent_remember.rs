@@ -782,6 +782,50 @@ async fn batch_observation_time_rejects_only_the_invalid_position_and_preserves_
 }
 
 #[tokio::test]
+async fn fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used() {
+    use memory_mcp::memory::api::{RememberBatch, RememberItem, remember_batch};
+    use memory_mcp::memory::episode_store::AgentItemOutcome;
+
+    let db = request_database().await;
+    let service =
+        memory_mcp::service::MemoryService::new(db, "tenant".into(), "warn".into(), 50, 100)
+            .expect("service");
+    let rejected = RememberBatch {
+        items: vec![RememberItem {
+            observed_at: Some("2026-12-24".into()),
+            .."dated".into()
+        }],
+        idempotency_key: Some("facts-v1".into()),
+    };
+    let first = remember_batch(&service, &TestAuthority::default(), &rejected)
+        .await
+        .expect("admit batch");
+    assert!(matches!(
+        first.as_slice(),
+        [AgentItemOutcome::Rejected(reason)] if reason.code == "invalid_timestamp"
+    ));
+    let corrected = RememberBatch {
+        items: vec![RememberItem {
+            observed_at: Some("2026-12-24T09:00:00Z".into()),
+            .."dated".into()
+        }],
+        idempotency_key: Some("facts-v1".into()),
+    };
+    assert!(matches!(
+        remember_batch(&service, &TestAuthority::default(), &corrected).await,
+        Err(memory_mcp::MemoryError::Conflict(_))
+    ));
+    let fresh = RememberBatch {
+        idempotency_key: Some("facts-v2".into()),
+        ..corrected
+    };
+    let stored = remember_batch(&service, &TestAuthority::default(), &fresh)
+        .await
+        .expect("corrected retry with a fresh key");
+    assert!(matches!(stored.as_slice(), [AgentItemOutcome::Stored(_)]));
+}
+
+#[tokio::test]
 async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
     use memory_mcp::memory::api::{
         PolicyTagVisibility, RememberBatch, RememberItem, remember_batch, search_observations,
@@ -1752,7 +1796,7 @@ async fn rejected_item_replay_preserves_the_original_reason_without_a_source() {
     let store = EpisodeStoreClient::new(db.clone(), "tenant");
     let original = ItemRejection {
         code: "invalid_timestamp".into(),
-        message: "Supply a valid observation time.".into(),
+        message: "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.".into(),
         field: Some("observed_at".into()),
     };
     let first = store

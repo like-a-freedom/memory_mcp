@@ -106,13 +106,23 @@ async fn observation_contract() {
     assert_eq!(results[0]["status"], "stored", "{receipt}");
     assert_eq!(
         results[1]["error"],
-        json!({"code":"invalid_timestamp","field":"observed_at","message":"Supply a valid observation time.","retryable":false})
+        json!({
+            "code": "invalid_timestamp",
+            "field": "observed_at",
+            "message": "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.",
+            "retryable": false
+        })
     );
     assert_eq!(results[2]["error"]["code"], "invalid_origin");
     assert_eq!(results[3]["error"]["code"], "invalid_identity");
     assert_eq!(results[4]["error"]["code"], "invalid_item");
-    let schema = &client.tool("remember").await["inputSchema"];
+    let remember = client.tool("remember").await;
+    let schema = &remember["inputSchema"];
     assert_eq!(schema["properties"]["items"]["minItems"], 1);
+    assert_eq!(
+        schema["properties"]["idempotency_key"]["description"],
+        "Binds the exact batch, including rejected items. Reuse only for an identical resend; after edits use a fresh key."
+    );
     let properties = &schema["$defs"]["RememberItem"]["properties"];
     assert_eq!(
         properties["origin"]["enum"],
@@ -124,6 +134,18 @@ async fn observation_contract() {
         ])
     );
     assert_eq!(properties["observed_at"]["type"], "string");
+    assert_eq!(
+        properties["observed_at"]["description"],
+        "RFC 3339 instant with offset (not a calendar date); omit when the time is unknown."
+    );
+    assert_eq!(
+        properties["valid_from"]["description"],
+        "Start of validity as an RFC 3339 instant with offset (not a calendar date)."
+    );
+    assert_eq!(
+        remember["description"],
+        "Store a batch of observations. Reuse idempotency_key only for an identical resend; after any edit use a fresh key. Rules: skill://memory-capture/SKILL.md."
+    );
 }
 
 #[tokio::test]

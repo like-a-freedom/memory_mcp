@@ -29,6 +29,7 @@ pub struct RememberItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default, with = "Vec<String>", extend("maxItems"=64,"items"={"type":"string","pattern":r"\S","maxLength":128}))]
     pub based_on: Option<Vec<String>>,
+    /// RFC 3339 instant with offset (not a calendar date); omit when the time is unknown.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String", extend("format"="date-time"))]
     pub observed_at: Option<String>,
@@ -41,6 +42,7 @@ pub struct RememberItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default, with = "String", extend("maxLength"=MAX_ATTRIBUTION_FIELD))]
     pub source_ref: Option<String>,
+    /// Start of validity as an RFC 3339 instant with offset (not a calendar date).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String", extend("format"="date-time"))]
     pub valid_from: Option<String>,
@@ -110,12 +112,12 @@ impl RememberItem {
         let observed_at = optional_time(
             self.observed_at.as_deref(),
             "observed_at",
-            "Supply a valid observation time.",
+            "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.",
         )?;
         let valid_from = optional_time(
             self.valid_from.as_deref(),
             "valid_from",
-            "Supply a valid start of validity.",
+            "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.",
         )?;
         let references = self.based_on.as_deref().unwrap_or_default();
         if references.iter().any(|id| !visible.contains(id)) {
@@ -172,6 +174,7 @@ impl From<&str> for RememberItem {
 pub struct SubmittedBatch<T> {
     #[schemars(extend("minItems"=1,"maxItems"=64))]
     pub items: Vec<T>,
+    /// Binds the exact batch, including rejected items. Reuse only for an identical resend; after edits use a fresh key.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     pub idempotency_key: Option<String>,
 }

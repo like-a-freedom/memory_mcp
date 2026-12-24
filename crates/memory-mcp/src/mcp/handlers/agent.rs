@@ -214,7 +214,7 @@ pub(super) fn failure(error: MemoryError) -> CallToolResult {
 
 #[tool_router(router=agent_router,vis="pub(super)")]
 impl MemoryMcp {
-    #[tool(description="Store a batch of observations. Use a stable idempotency_key for safe retries.",input_schema=schema_for_type::<RememberBatch>(),output_schema=schema_for_output::<AgentOutput<Receipts<WriteReceipt>>>(),annotations(read_only_hint=false,destructive_hint=false,idempotent_hint=false))]
+    #[tool(description="Store a batch of observations. Reuse idempotency_key only for an identical resend; after any edit use a fresh key. Rules: skill://memory-capture/SKILL.md.",input_schema=schema_for_type::<RememberBatch>(),output_schema=schema_for_output::<AgentOutput<Receipts<WriteReceipt>>>(),annotations(read_only_hint=false,destructive_hint=false,idempotent_hint=false))]
     async fn remember(
         &self,
         Parameters(raw): Parameters<Value>,

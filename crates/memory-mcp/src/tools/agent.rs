@@ -119,7 +119,7 @@ impl From<MemoryError> for AgentError {
             }
             error if crate::memory::api::is_retry_conflict(error) => (
                 "idempotency_conflict",
-                "Use the original request or a fresh key.",
+                "The key is bound to the original request. Resend it unchanged or use a fresh key.",
                 Some("idempotency_key"),
             ),
             MemoryError::Validation(reason) if reason == "cursor_invalidated" => (
