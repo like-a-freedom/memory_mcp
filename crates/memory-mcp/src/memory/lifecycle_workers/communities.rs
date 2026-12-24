@@ -267,6 +267,13 @@ async fn build_communities_from_active_edges(
     Ok(rebuilt)
 }
 
+#[derive(Debug, Clone)]
+struct RebuiltCommunity {
+    community_id: String,
+    member_entities: Vec<String>,
+    summary: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -391,11 +398,4 @@ mod tests {
             ]
         );
     }
-}
-
-#[derive(Debug, Clone)]
-struct RebuiltCommunity {
-    community_id: String,
-    member_entities: Vec<String>,
-    summary: String,
 }

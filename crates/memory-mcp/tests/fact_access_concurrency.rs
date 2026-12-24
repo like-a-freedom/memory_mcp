@@ -93,7 +93,7 @@ async fn public_read_awaits_four_access_writes_before_starting_the_next_wave() {
         json!({"query":"Archive","budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let mut read = Box::pin(AssembleContextCapability::assemble_context_from_service(
+    let mut read = std::pin::pin!(AssembleContextCapability::assemble_context_from_service(
         &service, req,
     ));
     let mut cx = Context::from_waker(Waker::noop());

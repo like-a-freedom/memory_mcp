@@ -1162,7 +1162,7 @@ mod tests {
         );
         assert_eq!(pool.snapshot().evictions, 1);
 
-        let mut reuse = Box::pin(pool.acquire(identity));
+        let mut reuse = std::pin::pin!(pool.acquire(identity));
         let Poll::Ready(Ok(reused)) = poll_once(reuse.as_mut()) else {
             panic!("stale binding must not retire its replacement");
         };
