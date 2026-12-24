@@ -17,7 +17,7 @@ For results, start with [evaluation status](evals/README.md) and
 
 | Goal | Guide |
 | --- | --- |
-| Choose a version and upgrade path | [Release changes](../CHANGELOG.md) · [Upgrade paths](../README.md) · [Cyrillic index rebuild](operations/CYRILLIC_FTS_UPGRADE.md) |
+| Choose a version and upgrade path | [Releases](https://github.com/like-a-freedom/memory_mcp/releases) · [Upgrade paths](../README.md) · [Cyrillic index rebuild](operations/CYRILLIC_FTS_UPGRADE.md) |
 | Prepare and restore a store | [Offline preparation](operations/RESTORE_DRILL.md#automatic-offline-preparation) · [Restore drill](operations/RESTORE_DRILL.md) · [Namespace compatibility](compatibility/one-active-namespace-identities.md) |
 | Operate HTTP | [Deployment](../README.md#remote-deployment) · [Local administrators](operations/LOCAL_ADMIN.md) · [Credential rotation](operations/CREDENTIAL_ROTATION.md) · [Limits](operations/LIMITATIONS.md) |
 | Investigate a failure | [Logs](operations/LOGGING.md) · [Metrics and alerts](../observability/README.md) · [Re-embedding](operations/REEMBED_COORDINATION.md) · [Extraction recovery](operations/EXTRACT_QUALITY_RECOVERY.md) |

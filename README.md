@@ -9,7 +9,7 @@ Memory MCP stores evidence for AI agents in SurrealDB. Agents use
 HTTP. Operators have a separate catalog and CLI.
 
 [Quick start](#quick-start) · [Guides](docs/README.md) ·
-[Evaluation status](docs/evals/README.md) · [Changes](CHANGELOG.md)
+[Evaluation status](docs/evals/README.md) · [Releases](https://github.com/like-a-freedom/memory_mcp/releases)
 
 **Upgrading to v3.2.2**
 
