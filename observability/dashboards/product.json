@@ -1,1835 +1,2373 @@
 {
-  "annotations": {
-    "list": []
-  },
-  "description": "Agent writes, evidence delivery and withdrawals. For latency and failures, see the technical dashboard: /d/memory_mcp-technical.",
-  "editable": true,
-  "fiscalYearStartMonth": 0,
-  "graphTooltip": 1,
-  "links": [
-    {
-      "asDropdown": false,
-      "icon": "external link",
-      "includeVars": false,
-      "keepTime": true,
-      "tags": [],
-      "targetBlank": false,
-      "title": "Technical metrics",
-      "type": "link",
-      "url": "/d/memory_mcp-technical"
-    }
-  ],
-  "panels": [
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Missing scopes are checked before dispatch. If a tool is absent, verify tools/list with that credential. A quiet client may never attempt a denied call.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 0,
-            "y": 1
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "sum by (tool) (memory:agent_calls:increase1h)",
-              "legendFormat": "{{tool}} \u00b7 dispatched",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_scope_denials:increase1h",
-              "legendFormat": "{{tool}} \u00b7 denied",
-              "range": true,
-              "refId": "B"
-            }
-          ],
-          "title": "Tool access \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Replays can return stored receipts without a new commit. Warnings overlap stored positions. Do not subtract these counters to estimate duplicates.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 8,
-            "y": 1
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_commits:increase1h",
-              "legendFormat": "new observations",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_results:increase1h{tool=\"remember\"}",
-              "legendFormat": "{{result}} receipts",
-              "range": true,
-              "refId": "B"
-            }
-          ],
-          "title": "New writes and receipts \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Tasks can finish in a later window. Inspect worker attempts and completion latency in Agent dispatch.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 16,
-            "y": 1
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_task_enqueued:increase1h",
-              "legendFormat": "new tasks",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_tasks:increase1h",
-              "legendFormat": "{{outcome}}",
-              "range": true,
-              "refId": "B"
-            }
-          ],
-          "title": "Remember tasks \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Each signal counts once per page. An accessible item may be irrelevant. An empty search does not prove absence.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 0,
-            "y": 8
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_recall_pages:increase1h{signal=~\"all|empty|evidence|unavailable\"}",
-              "legendFormat": "{{selector}} \u00b7 {{signal}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Evidence returned \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Bytes in one serialized JSON result. This excludes duplicate protocol representation, transport framing and model-specific tokenization.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "bytes"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 8,
-            "y": 8
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_recall_payload_bytes:mean1h",
-              "legendFormat": "{{selector}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Recall payload \u00b7 mean over 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Unavailable covers missing and hidden targets. Verify search visibility with the isolated round-trip probe.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 16,
-            "y": 8
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_results:increase1h{tool=\"retract\"}",
-              "legendFormat": "{{result}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Withdrawals \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Signals overlap. Addressed reads can have unversioned sources. Count partial once per page.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 0,
-            "y": 15
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_recall_pages:increase1h{signal!~\"all|empty|evidence|unavailable|has_more|conflict\"}",
-              "legendFormat": "{{selector}} \u00b7 {{signal}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Coverage and citation limits \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Conflicts may be the correct evidence. A cursor offers another page. Requests can cross windows or repeat, so these counts cannot establish abandonment.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 12,
-            "y": 15
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_recall_pages:increase1h{signal=~\"conflict|has_more\"}",
-              "legendFormat": "{{selector}} \u00b7 {{signal}}",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:agent_recall_pages:increase1h{selector=\"cursor\",signal=\"all\"}",
-              "legendFormat": "continuations read",
-              "range": true,
-              "refId": "B"
-            }
-          ],
-          "title": "Conflicts and continuation \u00b7 1h",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Agent outcomes",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 22
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Latest local lifecycle sample. Successive readings can represent different namespaces. No fleet inventory or growth rate can be inferred.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 16,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory_operation_stock{result=~\"active_facts|communities|archival_candidates\"}",
-              "legendFormat": "{{instance}} \u00b7 {{operation}} \u00b7 {{result}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Latest stock by reporting process",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Only observed pipeline projections contribute. This is not a count of agent observations.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 8,
-            "x": 16,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:claim_relations:active",
-              "legendFormat": "reported relations",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Reported claim relations",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Pipeline samples",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 23
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Latest observed write across reporting processes. Quiet periods and replays are normal.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "dtdurations"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:knowledge:age_seconds",
-              "legendFormat": "age",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Time since last knowledge write",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Last write",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 24
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Rolling operator results. Reprocessing can contribute repeatedly. Agent commits and retrieval quality are measured separately.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_results:increase1h",
-              "legendFormat": "{{result}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Pipeline results \u00b7 1h",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Rolling operator results. Reprocessing can contribute repeatedly. Agent commits and retrieval quality are measured separately.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 7,
-            "w": 12,
-            "x": 12,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_results:increase1d",
-              "legendFormat": "{{result}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Pipeline results \u00b7 1d",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Operator pipeline output",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 25
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Re-extraction and inline input skew this ratio. It is not a measure of truth or usefulness.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 6,
-            "w": 12,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_results:facts_per_episode1d",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Facts per ingested episode \u00b7 24h",
-          "type": "stat"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Graph output depends on input type and extraction settings. Compare like workloads only.",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "text",
-                    "value": null
-                  }
-                ]
-              }
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 6,
-            "w": 12,
-            "x": 12,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "colorMode": "value",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "orientation": "auto",
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "textMode": "auto"
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:operation_results:links_per_entity1d",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Links per extracted entity \u00b7 24h",
-          "type": "stat"
-        }
-      ],
-      "title": "Operator extraction ratios",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 26
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Warnings raised during extraction, per second. These are the interesting failures: the operation succeeded, but something about the input was worth flagging. A flat zero across a busy day is a sign the warnings are not being raised, not that the input is clean.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "sum(rate(memory_operation_results_total{result=\"warnings\"}[15m])) or vector(0)",
-              "legendFormat": "warnings",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Extraction warnings",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Extraction warnings",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 27
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "What reconciliation found when comparing claims. `supersession` and `contradiction` are the policy working \u2014 two claims about the same thing that disagree, caught and resolved. A sudden rise in either is worth a look: it means the knowledge is becoming less consistent, not more.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:claim_pipeline:rate15m{stage=\"reconcile\"} or vector(0)",
-              "legendFormat": "{{outcome}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Claim outcomes",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Claim outcomes",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 28
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "Sign-ins that completed and issued a session.\n\nThe other half of the refusal row below this one: sign-ins through the OIDC browser flow that completed and issued a session. **It counts arrivals and nothing about who they are** \u2014 no account, no subject, no tenant label, because a metric carrying an identifier is a disclosure rather than a measurement.\n\nTwo honest limits, both deliberate. A first sign-up and a returning user are the same number, so activation and retention are not on this dashboard at all. And the local-admin sign-in path mints the same session cookie without being counted here, so this panel covers only the OIDC flow.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:auth_signins:rate15m",
-              "legendFormat": "sign-ins",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Sign-ins, per second",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Access and automation",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 29
-      },
-      "id": 0,
-      "panels": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "description": "The identity callback declining a sign-in, by reason.\n\nRead against the *Access and automation* row above this one: refusals without sign-ins mean a deployment nobody is getting into, and refusals *with* sign-ins mean a specific reason is turning away people who would otherwise have arrived.\n\n`signup_invite_only` is a policy, not a fault: a deployment closed to self-service sign-up refuses every one of them, correctly and indefinitely, which is why that alert is a ticket rather than a page.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "min": 0,
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 24,
-            "x": 0,
-            "y": 0
-          },
-          "id": 0,
-          "options": {
-            "legend": {
-              "calcs": [
-                "mean",
-                "max"
-              ],
-              "displayMode": "table",
-              "placement": "right",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "pluginVersion": "13.2.4",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "editorMode": "code",
-              "expr": "memory:auth_refusals:rate15m",
-              "legendFormat": "{{branch}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Sign-in refusals by reason",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Sign-in refusals by reason",
-      "type": "row"
-    }
-  ],
-  "preload": false,
-  "refresh": "1m",
+  "uid": "memory_mcp-product",
+  "title": "memory_mcp — product",
+  "description": "Follow tool use through new observations and returned evidence. Page counts measure delivery, not correctness or task success.",
   "schemaVersion": 39,
+  "version": 1,
   "tags": [
     "memory_mcp",
     "product"
   ],
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "refresh": "1m",
+  "editable": true,
+  "links": [
+    {
+      "type": "link",
+      "title": "Technical metrics",
+      "url": "/d/memory_mcp-technical/memory-mcp-e28094-technical",
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
   "templating": {
     "list": [
       {
-        "current": {
-          "text": "victoriametrics",
-          "value": "edr4onptd6hogd"
-        },
-        "hide": 0,
-        "includeAll": false,
-        "label": "Data source",
-        "multi": false,
         "name": "datasource",
-        "options": [],
+        "label": "Data source",
+        "type": "datasource",
         "query": "prometheus",
         "refresh": 1,
-        "regex": "",
-        "skipUrlSync": false,
-        "type": "datasource"
+        "options": [],
+        "current": {}
+      },
+      {
+        "name": "instance",
+        "label": "Instance",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(up{job=\"memory_mcp\"}, instance)",
+        "query": {
+          "query": "label_values(up{job=\"memory_mcp\"}, instance)",
+          "refId": "instances"
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "sort": 1
       }
     ]
   },
-  "time": {
-    "from": "now-6h",
-    "to": "now"
-  },
-  "timepicker": {},
-  "timezone": "browser",
-  "title": "memory_mcp \u2014 product",
-  "uid": "memory_mcp-product",
-  "version": 1,
-  "weekStart": ""
+  "panels": [
+    {
+      "type": "row",
+      "id": 100,
+      "title": "Agent activity · selected range",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 101,
+      "title": "Tool calls",
+      "type": "stat",
+      "description": "Estimated increase during the selected range. Recognized dispatches including refused and interrupted calls. Excludes grant denials before dispatch.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(memory_agent_calls_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+          "legendFormat": "Tool calls",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "textMode": "value",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 38
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 102,
+      "title": "New writes",
+      "type": "stat",
+      "description": "Estimated increase during the selected range. New committed observations only. Replayed receipts do not add writes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(memory_agent_commits_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+          "legendFormat": "New writes",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "textMode": "value",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 38
+        }
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 103,
+      "title": "Search pages",
+      "type": "stat",
+      "description": "Estimated increase during the selected range. Successful first pages from query or hints. Excludes ID lookups and cursor reads.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"all\"}[$__range]))",
+          "legendFormat": "Search pages",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "textMode": "value",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 38
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 104,
+      "title": "With results",
+      "type": "stat",
+      "description": "Share of search pages with at least one available item. Partial matches count. No ratio without search pages. This does not measure relevance.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "decimals": 1,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "((sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"evidence\"}[$__range])) or (0 * sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"all\"}[$__range]))))) / (sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"all\"}[$__range])) > 0)",
+          "legendFormat": "With results",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        },
+        "textMode": "value",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {
+          "valueSize": 38
+        }
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": 105,
+      "title": "Calls by tool",
+      "type": "bargauge",
+      "description": "Estimated increase during the selected range. A batch counts once. An accepted task can finish later.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool) (increase(memory_agent_calls_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+          "legendFormat": "{{tool}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 18
+        },
+        "minVizHeight": 18,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "id": 106,
+      "title": "Remember receipts",
+      "type": "bargauge",
+      "description": "Estimated increase during the selected range. Item positions including replays. Warnings overlap results and are shown separately.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(topk(6, sum by (result) (increase(memory_agent_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",tool=\"remember\",result!=\"warning\"}[$__range]))))",
+          "legendFormat": "{{result}}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 18
+        },
+        "minVizHeight": 18,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "id": 107,
+      "title": "Search outcomes",
+      "type": "bargauge",
+      "description": "Estimated increase during the selected range. First pages only. Results include partial matches and previews. An empty answer can be correct.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "teal"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"evidence\"}[$__range])) or (0 * sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"all\"}[$__range]))))",
+          "legendFormat": "With results",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"empty\"}[$__range])) or (0 * sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"all\"}[$__range]))))",
+          "legendFormat": "Empty",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 18
+        },
+        "minVizHeight": 18,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "values": false,
+          "fields": ""
+        }
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 5
+      }
+    },
+    {
+      "id": 108,
+      "title": "Tool calls · trailing hour",
+      "type": "timeseries",
+      "description": "Rolling counts show bursts of use. Do not sum consecutive points.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 6,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(2xx|Success|Committed|remember)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(3xx|retract)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(4xx)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(5xx|Server error|1 hour)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(6 hours)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(recall)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (tool) (increase(memory_agent_calls_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[1h]))",
+          "legendFormat": "{{tool}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "id": 109,
+      "title": "New observations · trailing hour",
+      "type": "timeseries",
+      "description": "Rolling number of new observations. Replays, warnings and rejected positions do not increase it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "lineInterpolation": "linear",
+            "fillOpacity": 6,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisPlacement": "auto",
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(2xx|Success|Committed|remember)$/"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(memory_agent_commits_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[1h]))",
+          "legendFormat": "Committed",
+          "instant": false,
+          "range": true,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
+      "id": 200,
+      "title": "Access and incomplete calls",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 201,
+          "title": "Grant denials",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Blocked before dispatch, outside the tool call total.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum by (tool) (increase(memory_agent_scope_denials_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+              "legendFormat": "{{tool}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "left",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 17,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 202,
+          "title": "Incomplete calls",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Includes mixed batches, refusals, server errors and interruptions.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(8, sum by (outcome) (increase(memory_agent_calls_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",outcome!~\"ok|accepted\"}[$__range]))))",
+              "legendFormat": "{{outcome}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 17,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 203,
+          "title": "Browser sign-in",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. OIDC sessions only. Repeated sign-ins, not unique or returning users.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_auth_signins_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+              "legendFormat": "Sessions issued",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "left",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 17,
+            "w": 8,
+            "h": 8
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 300,
+      "title": "Remember · delivery and warnings",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 301,
+          "title": "Calls by outcome",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Accepted means a task handle was returned. Reuse does not enqueue a new task.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(8, sum by (outcome) (increase(memory_agent_calls_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",tool=\"remember\"}[$__range]))))",
+              "legendFormat": "{{outcome}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 18,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 302,
+          "title": "Durable tasks",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. New and terminal events can belong to different cohorts. Do not subtract to infer backlog.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_task_enqueued_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+              "legendFormat": "New tasks",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum by (outcome) (increase(memory_agent_tasks_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))",
+              "legendFormat": "{{outcome}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 18,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 303,
+          "title": "Item warnings",
+          "type": "stat",
+          "description": "Estimated increase during the selected range. A warning can accompany a stored item. It is not another receipt.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",tool=\"remember\",result=\"warning\"}[$__range]))",
+              "legendFormat": "Item warnings",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            },
+            "textMode": "value",
+            "graphMode": "none",
+            "colorMode": "value",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "text": {
+              "valueSize": 38
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 18,
+            "w": 8,
+            "h": 8
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 400,
+      "title": "Recall · evidence and cost",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 401,
+          "title": "Pages by selector",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Query includes hints. Cursor counts fetched continuations, regardless of original selector.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum by (selector) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",signal=\"all\"}[$__range]))",
+              "legendFormat": "{{selector}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "left",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 19,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 402,
+          "title": "Pages with evidence",
+          "type": "bargauge",
+          "description": "Each selector uses its own successful page count as denominator. No ratio for idle selectors.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "teal"
+              },
+              "decimals": 1,
+              "max": 1
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "((sum by (selector) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",signal=\"evidence\"}[$__range])) or (0 * sum by (selector) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",signal=\"all\"}[$__range]))))) / (sum by (selector) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",signal=\"all\"}[$__range])) > 0)",
+              "legendFormat": "{{selector}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 19,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 403,
+          "title": "Mean response size",
+          "type": "bargauge",
+          "description": "Total bytes divided by page count for each selector. JSON payload only, excluding protocol framing.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 1
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "(sum by (selector) (increase(memory_agent_recall_payload_bytes_sum{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))) / (sum by (selector) (increase(memory_agent_recall_payload_bytes_count{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range])) > 0)",
+              "legendFormat": "{{selector}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "left",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 19,
+            "w": 8,
+            "h": 8
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 450,
+      "title": "Recall · search mode and result limits",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 451,
+          "title": "Search mode and matches",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Hints are approximate clues. Partial matches only means that no item matched all criteria. These flags can overlap.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"search_hints\"}[$__range]))",
+              "legendFormat": "Hint search",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"partial_matches_only\"}[$__range]))",
+              "legendFormat": "Partial matches only",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 20,
+            "w": 12,
+            "h": 7
+          }
+        },
+        {
+          "id": 452,
+          "title": "Result limits",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. A preview can be followed by an ID lookup. A capped selection omits additional eligible sources.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"source_preview\"}[$__range]))",
+              "legendFormat": "Previews",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"selection_limit\"}[$__range]))",
+              "legendFormat": "Selection capped",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            },
+            {
+              "refId": "C",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal=\"truncated\"}[$__range]))",
+              "legendFormat": "Truncated",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 20,
+            "w": 12,
+            "h": 7
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 500,
+      "title": "Recall · limits and continuation",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 501,
+          "title": "Other coverage limits",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Top six flags on query pages. Several limits can apply to one page.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(6, sum by (signal) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"query\",signal!~\"all|empty|evidence|unavailable|has_more|conflict|source_preview|selection_limit|truncated|search_hints|partial_matches_only\"}[$__range]))))",
+              "legendFormat": "{{signal}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 21,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 502,
+          "title": "Conflicts and continuation",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Across all selectors. Offers and reads are not matched pairs. Conflicts can be the right result.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum by (signal) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",signal=~\"has_more|conflict\"}[$__range]))",
+              "legendFormat": "{{signal}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum(increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"cursor\",signal=\"all\"}[$__range]))",
+              "legendFormat": "Cursor reads",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 21,
+            "w": 8,
+            "h": 8
+          }
+        },
+        {
+          "id": 503,
+          "title": "ID lookup outcomes",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Flags overlap. Unavailable does not distinguish missing from inaccessible sources.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum by (signal) (increase(memory_agent_recall_pages_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",selector=\"ids\",signal=~\"evidence|unavailable|partial\"}[$__range]))",
+              "legendFormat": "{{signal}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 21,
+            "w": 8,
+            "h": 8
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 600,
+      "title": "Retraction and write recency",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 601,
+          "title": "Retract receipts",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Item positions including repeated retractions. Hidden and missing IDs remain indistinguishable.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sum by (result) (increase(memory_agent_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",tool=\"retract\"}[$__range]))",
+              "legendFormat": "{{result}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 22,
+            "w": 12,
+            "h": 7
+          }
+        },
+        {
+          "id": 602,
+          "title": "Time since last write",
+          "type": "stat",
+          "description": "Most recent knowledge write reported at range end. Quiet periods are normal.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              },
+              "decimals": 1
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "time() - max(memory_knowledge_last_write_timestamp_seconds{job=\"memory_mcp\",instance=~\"${instance:regex}\"} > 0)",
+              "legendFormat": "Time since last write",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            },
+            "textMode": "value",
+            "graphMode": "none",
+            "colorMode": "value",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "text": {
+              "valueSize": 38
+            }
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 22,
+            "w": 12,
+            "h": 7
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 650,
+      "title": "Operator extraction and claims",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 651,
+          "title": "Facts per episode",
+          "type": "stat",
+          "description": "Observed output divided by ingested episodes. Repeated extraction and inline input can skew the ratio.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              },
+              "decimals": 2
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "(sum(increase(memory_operation_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",operation=\"extract\",result=\"facts\"}[$__range]))) / (sum(increase(memory_operation_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",operation=\"ingest\",result=\"episodes\"}[$__range])) > 0)",
+              "legendFormat": "Facts per episode",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            },
+            "textMode": "value",
+            "graphMode": "none",
+            "colorMode": "value",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "text": {
+              "valueSize": 38
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 23,
+            "w": 8,
+            "h": 6
+          }
+        },
+        {
+          "id": 652,
+          "title": "Links per entity",
+          "type": "stat",
+          "description": "Output ratio for extraction in this range. No observations means no ratio.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "text"
+              },
+              "decimals": 2
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "(sum(increase(memory_operation_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",operation=\"extract\",result=\"links\"}[$__range]))) / (sum(increase(memory_operation_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",operation=\"extract\",result=\"entities\"}[$__range])) > 0)",
+              "legendFormat": "Links per entity",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            },
+            "textMode": "value",
+            "graphMode": "none",
+            "colorMode": "value",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "text": {
+              "valueSize": 38
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 23,
+            "w": 8,
+            "h": 6
+          }
+        },
+        {
+          "id": 653,
+          "title": "Claim relations by process",
+          "type": "bargauge",
+          "description": "Latest reported samples by process. Incomplete schemas and overlapping namespaces prevent a fleet total.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(6, sum by (instance) (memory_claim_relations_active{job=\"memory_mcp\",instance=~\"${instance:regex}\"})))",
+              "legendFormat": "{{instance}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 23,
+            "w": 8,
+            "h": 6
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "id": 700,
+      "title": "Operator pipeline · separate from agent calls",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 701,
+          "title": "Outputs by type",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Top eight reported results. Reprocessing can contribute repeatedly.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(8, sum by (result) (increase(memory_operation_results_total{job=\"memory_mcp\",instance=~\"${instance:regex}\"}[$__range]))))",
+              "legendFormat": "{{result}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 24,
+            "w": 8,
+            "h": 9
+          }
+        },
+        {
+          "id": 702,
+          "title": "Claim decisions",
+          "type": "bargauge",
+          "description": "Estimated increase during the selected range. Contradiction and supersession can reflect successful reconciliation.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(6, sum by (outcome) (increase(memory_claim_pipeline_total{job=\"memory_mcp\",instance=~\"${instance:regex}\",stage=\"reconcile\"}[$__range]))))",
+              "legendFormat": "{{outcome}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 24,
+            "w": 8,
+            "h": 9
+          }
+        },
+        {
+          "id": 703,
+          "title": "Latest inventory samples",
+          "type": "bargauge",
+          "description": "Latest process samples at range end. Samples can represent different namespaces. Do not sum them into a fleet total.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "No data",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              },
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "${datasource}"
+              },
+              "editorMode": "code",
+              "expr": "sort_desc(topk(6, memory_operation_stock{job=\"memory_mcp\",instance=~\"${instance:regex}\",result=~\"active_facts|communities|archival_candidates\"}))",
+              "legendFormat": "{{instance}} · {{operation}} · {{result}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "basic",
+            "valueMode": "text",
+            "namePlacement": "top",
+            "showUnfilled": true,
+            "sizing": "auto",
+            "text": {
+              "titleSize": 14,
+              "valueSize": 18
+            },
+            "minVizHeight": 18,
+            "maxVizHeight": 34,
+            "reduceOptions": {
+              "calcs": [
+                "last"
+              ],
+              "values": false,
+              "fields": ""
+            }
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 24,
+            "w": 8,
+            "h": 9
+          }
+        }
+      ]
+    }
+  ]
 }

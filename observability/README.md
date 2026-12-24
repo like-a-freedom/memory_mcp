@@ -1,32 +1,29 @@
 # Observability
 
-Two Grafana dashboards, 54 recording rules in ten groups and 17
-alerts over the metrics the `streamable-http` profile exports on `/metrics`, plus
-the scrape configuration that gets those metrics to a collector in the first
-place.
+For the `streamable-http` deployment, start with the question you need to answer.
 
-**These artifacts describe the HTTP SaaS profile, and only that profile.** The
-stdio deployment is a local single process with no metrics backend of its own, so
-a panel it cannot populate is not a panel that is useful in both places — it is a
-panel that is empty in the one place it is deployed. Anything the HTTP profile
-cannot produce is therefore absent from these files rather than conditional
-inside them: filesystem ingestion, the stdio-only watcher, is the worked example,
-and the seven `memory_fs_watch_*` families are named in the checker with that
-reason instead of being quietly skipped.
+| Question | Open first | Follow up |
+| --- | --- | --- |
+| Can I trust the data? | Technical → Scrape status | Collection and releases, then the selected data source and instance |
+| Are clients seeing failures or delays? | Technical → Service health | Availability for the MCP budget, Tool failures for application errors, Remember workers for durable work |
+| What did agents accomplish? | Product → Agent activity | Compare calls, new writes and item receipts. Inspect rejections and warnings in Remember. Replays can repeat receipts |
+| What did recall return? | Product → Search pages and With results | Check search mode, result limits, payload size, IDs and continuations separately |
+| What is under pressure? | Technical → Peak in flight | Runtime refusals, body limits, reservations, caches, embedding and allocator accounting |
+| Is the scheduler progressing? | Technical → Schedulers and maintenance | Compare job age and failures on the affected instance with lifecycle cadence and pool occupancy |
 
-Everything here is generated or checked. `build_dashboards.py` regenerates the
-JSON, three checkers validate the rules, alerts and panels against Rust exports,
-and a standard-library `unittest` suite exercises the external metric contract.
-Run `cargo run -p xtask -- check-observability` to execute the full gate.
+Each dashboard opens on one overview. Expand a detail row to investigate.
+The dashboard link retains the time range, source and selected instances.
+[Audit findings and verification](AUDIT.md) explain the scope and limitations.
 
 ```
 observability/
 ├── recording_rules.yml     54 rules in 10 groups
-├── alerts.yml              17 alerts in 7 groups
+├── alerts.yml              19 alerts in 7 groups
 ├── prometheus.yml          scrape + rule_files, for Prometheus
 ├── vmagent/
 │   ├── vmagent.yml         what to scrape, for vmagent
 │   └── compose.yml         vmagent + VictoriaMetrics, one command
+├── AUDIT.md                findings, design choices and validation
 ├── dashboards/
 │   ├── technical.json      RED, for whoever is on call
 │   └── product.json        for whoever owns the product
@@ -34,9 +31,10 @@ observability/
 ├── check_rules.py          every rule reads a metric and a label value that exist
 ├── check_alerts.py         every alert is routable and names a real metric
 ├── check_dashboards.py     every panel reads a real series, external selectors
-                            fail closed, and no family is read by nothing
+                            fail closed, unused families require an explicit reason
 └── tests/
-    └── test_external_metrics.py  synthetic contract and nested-row regressions
+    ├── agent.yml                  recording rules and alert transitions
+    └── test_external_metrics.py  panel outcomes, layout and metric contracts
 ```
 
 ## Getting it running
@@ -101,12 +99,20 @@ the clock that expires old observations. On shutdown, the process cancels and
 joins this upkeep task alongside detached embedding work after the HTTP server
 drain.
 
-Then import the two dashboards (Dashboards → New → Import → upload the JSON).
-Alerting is deliberately not configured here — where alerts go is a
-deployment's decision (Alertmanager for Prometheus, vmalert for the vmagent
-stack), and both consume `alerts.yml` as it stands.
+Import both JSON files with their existing UIDs. Choose a Prometheus-compatible
+**Data source** and check that the job is `memory_mcp` and each target has an
+`instance` label. The default is all instances and the last 24 hours. Select
+one deployment per data source. Dashboard queries read raw series directly.
 
-Regenerating the dashboards after changing a rule name:
+The supplied rules assume one deployment per evaluator. Scope the input
+before using a shared store so unrelated environments cannot mask failures.
+Prometheus evaluates both rule files. A vmagent installation needs an
+evaluator such as vmalert for rules and alerts. Route notifications separately
+through Alertmanager. The dashboard links in alerts are relative to Grafana
+and use its `viewPanel=panel-<id>` format. Set the Grafana base URL and
+appropriate data source in the notification integration.
+
+To rebuild or check individual files, run the following from the repository root.
 
 ```
 python3 observability/build_dashboards.py
@@ -132,17 +138,19 @@ access failure does not establish that a series is absent from VictoriaMetrics.
 
 ## Agent dashboards
 
-**Technical → Agent dispatch** shows calls by tool and outcome, the worst
-instance p95, worker progress, MCP HTTP responses, target health and the
-availability comparison. A protocol request can succeed at the HTTP layer
-while the tool returns a refusal or a server error. A request blocked before
-dispatch stays outside tool calls. HTTP grant denials for known agent tools also have a separate counter. An interrupted future
-does not establish that a write rolled back.
+**Technical** separates transport from agent and worker outcomes. An HTTP
+success may contain a tool refusal or application error. Grant denials before
+dispatch have their own counter. An interrupted future does not establish
+that a write rolled back. The in-flight peak is a sampled per-process maximum.
 
-**Product → Agent outcomes** shows new observations, receipts, withdrawals
-and recall pages. Pipeline stock, extraction, claims and sign-ins are separate
-diagnostics. Use these signals to investigate delivery problems. Retrieval
-accuracy and citation fidelity require independently judged examples.
+**Product** separates agent activity from operator extraction, claims and
+inventory. A call may contain multiple item positions. Several calls may
+return the same receipt. A task may finish in a later window. Treat these
+as related measurements with different units, never as a conversion funnel.
+The search percentage is the share of query or hints pages containing at
+least one available item. Preview or partial results count. Inspect
+`search_hints`, `partial_matches_only`, `source_preview` and `selection_limit`
+to understand the scope. Relevance and citation fidelity require judged examples.
 
 | Exported family (prefix `memory_agent_`) | Interpretation |
 |---|---|
@@ -156,10 +164,17 @@ accuracy and citation fidelity require independently judged examples.
 | `task_attempts_total`, `task_dispatch_age_seconds` | Initial or subsequent worker execution and seconds since creation at dispatch. A stalled queue with no dispatch gives no new samples. |
 | `tasks_total`, `task_duration_seconds` | Committed terminal transitions, including queued cancellation, and seconds since creation. Completed tasks may contain rejected positions. Repeated polling adds nothing. |
 
-Hourly increases are extrapolated estimates. Counters appear lazily, so the
-first event before two samples can be missed. Never fill gaps for another
-binary version with zero. No per-tenant, source, argument, credential or
-request identifiers enter agent labels. No namespace scan runs on scrape.
+Counters use `increase` per series before aggregation. Stat and bar counts
+cover the selected range. A trailing-hour chart uses overlapping windows
+even when the dashboard range is shorter. Never add its points. End-of-range
+gauges show the latest measurement at that time. A peak covers the whole range.
+
+The HTTP router registers 123 bounded MCP traffic and agent counter series
+per process with one mount path. The zero baseline makes a first event after the baseline scrape visible. Events before
+the first sample, short-lived processes and old lazy counters can still be
+missed. Latency observations are never synthesized. No tenant, source,
+argument, credential or request identifier enters agent labels. Scraping
+does not scan namespaces.
 
 ## Availability and response
 
@@ -188,7 +203,16 @@ request IDs in access logs. Keep raw prompts and credentials out of alerts.
   saturation and limits before increasing capacity.
 - For ScrapeTargetDown check the configured prefix, network and readiness.
   For ScrapeTargetMissing check discovery, job naming and remote write.
-  Monitor the evaluator and collector externally. Idle users need no alert.
+  For ScrapePayloadMissing compare the returned payload with
+  `memory_build_info` and check relabeling. Monitor the evaluator and
+  collector externally. A single target disappearing from discovery
+  while other targets remain requires a separate expected target inventory.
+- For BackgroundJobsFailing inspect the instance and pass from the alert.
+  A degraded pass updates the last-run timestamp even when some work fails.
+  SchedulerStalled checks frequent passes after two hours. MaintenanceNotRunning
+  allows 25 hours for daily work. Neither alert observes a never-started job.
+- For OidcProviderUnavailable compare readiness with refresh outcomes in
+  Sign-in and OIDC. Check the provider and cached metadata before rotating keys.
 - AgentServerFailures and RememberWorkerFailures use provisional ticket
   thresholds of three failures over 15 minutes. Check grants, worker logs,
   scheduler progress and database health before replaying a keyed write.
@@ -203,7 +227,9 @@ request IDs in access logs. Keep raw prompts and credentials out of alerts.
 2. Import both dashboards with the Prometheus-compatible data source.
    Keep the previous dashboards and rules for independent rollback.
 3. Switch notification routing only after calibration and an approved
-   delivery test. Remove obsolete lifecycle alerts from the evaluator.
+   delivery test. Replace the obsolete lease alert and check routing
+   for the new scheduler, payload and OIDC tickets. The background age
+   recording now preserves `instance` as well as `pass`.
    For rollback restore previous rules and dashboards as a pair.
 
 On 2026-12-14 a read-only four-hour sample in VictoriaMetrics showed 963
@@ -223,7 +249,7 @@ or agent series were returned. Neither scheduler passes nor HTTP requests
 can recover the number of agent writes. Never join these windows into a
 before/after estimate.
 
-## Ten figures that mislead if read naively
+## Interpreting the metrics
 
 Each of these is a place where the obvious query returns a number that is
 plausible and wrong. Every one is also stated in the metric's own `# HELP`
@@ -241,12 +267,12 @@ defaults to three buckets of twenty seconds — about a minute — which is shor
 enough that a percentile decays to nothing within a minute of the last
 request. A sustained regression would read as a series of spikes, and a long
 one cannot be reconstructed at all because the observations behind it are gone.
-Every latency rule is named `_5m` because that is the window it actually has.
+A p95 maximum is the worst reported series. Quantiles cannot be combined
+into a fleet percentile. Empty summary values are excluded from latency charts.
 
-**2. `memory_operation_results_total` counts work produced, not a level.**
-`rate()` on it is meaningless — "facts per second" is a number nobody asks for.
-The product dashboard reads `increase()` over a window, which answers "how much
-did we learn today".
+**2. `memory_operation_results_total` counts outputs.** The product
+dashboard estimates output over the selected range. Reprocessing can count
+the same input repeatedly. Use agent commits to measure new observations.
 
 **3. `memory_operation_stock` and `memory_claim_relations_active` are levels.**
 They are set rather than accumulated, so they are read as they stand. The
@@ -284,13 +310,9 @@ that instant", not "the server is idle". Read the trend across scrapes, never
 one sample: a single non-zero is one request caught mid-flight, and a value that
 *sticks* across consecutive scrapes is how many were in flight at once.
 
-**8. `memory_knowledge_last_write_timestamp_seconds` is a timestamp.** The age
-of the knowledge is `time()` minus it — a difference, in a query or in the rule
-that already does it. Read as a duration it is wrong by decades: 1.7 billion
-seconds is not "no age", it is a moment in 2026, and a `seconds` unit in a panel
-renders it as an elapsed time that looks entirely plausible. It is also absent
-until the first completed capture, which means *nothing has ever been learned* —
-not zero age.
+**8. `memory_knowledge_last_write_timestamp_seconds` is a timestamp.**
+Subtract the latest reported timestamp from `time()` to get write age.
+A restart can erase this in-process sample while stored knowledge persists.
 
 **9. A label named `job` is the collector's, not the application's.** A scrape
 attaches its own `job_name` to every series, so an exposition that also emits
@@ -319,8 +341,8 @@ export those process-wide series. Host and container exporters own the host and
 container views; duplicating those measurements here would create competing
 copies. The HTTP profile does emit one-off process RSS/swap/high-water-mark
 startup logs for phase attribution, and allocator accounting is the narrow
-exception described below. The *Saturation* row carries the application-level
-signal those exporters do not have — in-flight requests.
+exception described below. The *Runtime and registry* row shows in-flight
+requests alongside application refusals.
 
 **Allocator attribution is the one process-memory exception.** Six
 `memory_alloc_*` gauges report glibc's own accounting of this process's heap —
@@ -406,36 +428,33 @@ showing it would invite exactly the wrong conclusion.
 
 **`memory_claim_relations_active` under-reports.** A series appears only after
 its first write, so a schema with no relations of some outcome is absent from
-the exposition rather than zero. A sudden drop in the total is real; a missing
-contribution is not a measurement.
+the exposition rather than zero. A drop can reflect a restart or a
+change in reporting processes. Inspect samples per process.
 
 ## When a panel is empty
 
-In order of likelihood:
-
-1. **The rule has not been evaluated yet.** Recording rules run on their group's
-   interval, 30 s. A freshly started Prometheus shows gaps until each rule has
-   fired once.
-2. **The feature or platform is unavailable.** The HTTP families need the
-   `streamable-http` profile; the six allocator families additionally require
-   Linux/glibc and a readable allocator signal. An absent allocator family is
-   not a zero reading. For the other HTTP families, absence may mean the feature
-   is off, not that it is idle. Filesystem ingestion is stdio-only and has no
-   panel in this set.
-3. **The series has never been written.** Prometheus series are created lazily
-   per label set, so `outcome="5xx"` does not exist on a service that has never
-   returned a 5xx. The rules that care use `or vector(0)`, so a recorded rule
-   shows a flat zero rather than a gap — but a *raw* query will show nothing.
-4. **The scrape is not reaching the service.** `curl http://<host>:8080/metrics`
-   should return an exposition. If it does not, nothing downstream of it works
-   and the dashboards are the least of it — the *Collection health* row is the
-   same check as a panel, and `ScrapeTargetDown` is it as an alert.
+1. Check **Scrape status** in Technical. Down means a failed scrape.
+   Partial means a successful scrape without a build marker. No data means
+   there is no matching target sample. Check the data source, job, instance,
+   prefix and time range. No recording rule is needed to populate these panels.
+2. Allow at least two scrapes for counter increases. The first event in a
+   lazily created series may be invisible. For a known subset such as 5xx,
+   only a measured parent series permits a fallback to zero.
+3. Ratios require positive denominators. A search period with no pages has
+   no percentage. A measured page without results contributes to a real 0%.
+   Latency gaps occur when there are no positive observations in the window.
+4. Confirm version and feature support. OIDC can be disabled. Allocator
+   gauges require Linux/glibc. Operator activity and filesystem ingestion
+   cannot be inferred from agent calls. Newly added flags have no history
+   on older builds. Check the release timeline before comparing versions.
 
 ## Checking the configuration
 
 Run the static checks and [Prometheus rule tests](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)
-from the repository root. CI supplies the pinned promtool executable. Omitting
-PROMTOOL runs only the static checks and dashboard regressions.
+from the repository root with Python and PyYAML available. CI supplies the
+pinned promtool executable. The gate regenerates JSON, checks layout and
+links, parses the dashboard expressions and evaluates sample scenarios.
+Omitting PROMTOOL skips the PromQL parser and execution tests.
 
 ```sh
 PROMTOOL="$(command -v promtool)" cargo gc run --locked -p xtask -- check-observability
@@ -459,8 +478,8 @@ middleware and one calling the rest, and assert that each declared family is in
 a real exposition. The second one found a family that had no named recorder at
 all, which is why the registry's reconciliation counter has one now.
 
-They also check the *label values* an expression filters on, against the
-`KNOWN_OPERATIONS` and `KNOWN_RESULTS` vocabulary in `observability.rs`. That
+The checks also validate operation, result and recall signal filters using
+the bounded vocabularies in the Rust recorder and telemetry handlers. That
 one is quieter than a missing metric: `{operation="extrakt"}` parses, evaluates,
 matches nothing, and renders an empty panel that looks exactly like a subsystem
 that is off — with no name anywhere that could be wrong.
@@ -473,14 +492,14 @@ what lets a bounded context say what a measurement means without acquiring
 infrastructure, per ADR-0058.
 
 That file is the reference to read when a number on a dashboard is not what you
-expected. Its 45 `DESCRIPTIONS` entries each carry a `# HELP` line that names
+expected. Its `DESCRIPTIONS` entries each carry a `# HELP` line that names
 the measurement's semantics and limitations; those families render in
 `/metrics`. Source-level checker counts can also include references and test
 strings, so the registry is the family inventory.
 
 ## OIDC diagnostics
 
-Query `memory_oidc_provider_ready` by `component` (`metadata`, `jwks`) and `memory_oidc_provider_requests_total` by `stage` (`discovery`, `jwks`, `token`) and `outcome` (`success`, `unavailable`, `invalid_response`, `refused`). Readiness measures usable provider material, not overall HTTP health; JWKS expires at 300 seconds despite refresh failures. Disabled OIDC emits no series. These bounded families are available for operator triage; dedicated dashboards and alerts are deferred. See [the outage runbook](../docs/operations/LIMITATIONS.md) and [transition logs](../docs/operations/LOGGING.md).
+Query `memory_oidc_provider_ready` by `component` (`metadata`, `jwks`) and `memory_oidc_provider_requests_total` by `stage` (`discovery`, `jwks`, `token`) and `outcome` (`success`, `unavailable`, `invalid_response`, `refused`). Readiness measures usable provider material, not overall HTTP health; JWKS expires at 300 seconds despite refresh failures. Disabled OIDC emits no series. Use Technical → Sign-in and OIDC. OidcProviderUnavailable watches the readiness gauge. A failed refresh alone does not trigger it. See [the outage runbook](../docs/operations/LIMITATIONS.md) and [transition logs](../docs/operations/LOGGING.md).
 
 ### Limits of the agent signals
 

@@ -385,6 +385,8 @@ pub fn build_router(
     // `request_log` stays outermost, which is why a request the allowlist refuses
     // is still logged.
     let base_path = state.config.base_path.clone();
+    #[cfg(feature = "prometheus")]
+    super::metrics::register_counters(&base_path);
     let app = router.with_state(state.clone());
     // Under a mount base the whole router is nested: axum registers every
     // route *and the fallback* under the prefix and strips it from the

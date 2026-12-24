@@ -54,6 +54,22 @@ pub const METRIC_AGENT_COMMITS: &str = "memory_agent_commits_total";
 pub const METRIC_AGENT_RESULTS: &str = "memory_agent_results_total";
 /// Authorized recall pages by selector and signal. Each signal counts at most once per page.
 pub const METRIC_AGENT_PAGES: &str = "memory_agent_recall_pages_total";
+/// Only these public limitation codes may become labels. The recorder and
+/// HTTP startup share the vocabulary so the first observed page is measurable.
+pub(crate) const RECALL_LIMITATION_SIGNALS: &[&str] = &[
+    "truncated",
+    "incomplete_citation",
+    "unversioned_sources",
+    "ambiguous_subject",
+    "ambiguous_axis",
+    "explicit_occurrence_days_only",
+    "dated_observations_only",
+    "unverified_basis",
+    "source_preview",
+    "partial_matches_only",
+    "search_hints",
+    "selection_limit",
+];
 /// New durable remember tasks, excluding reuse of a retained task handle.
 pub const METRIC_AGENT_ENQUEUED: &str = "memory_agent_task_enqueued_total";
 /// Durable remember committed terminal transitions, by outcome.

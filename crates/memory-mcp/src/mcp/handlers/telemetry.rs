@@ -134,16 +134,7 @@ fn record_page(body: &Value, selector: &'static str) {
         signal("conflict");
     }
     if let Some(reasons) = body["limitations"].as_array() {
-        for name in [
-            "truncated",
-            "incomplete_citation",
-            "unversioned_sources",
-            "ambiguous_subject",
-            "ambiguous_axis",
-            "explicit_occurrence_days_only",
-            "dated_observations_only",
-            "unverified_basis",
-        ] {
+        for &name in RECALL_LIMITATION_SIGNALS {
             if reasons.iter().any(|v| v == name) {
                 signal(name);
             }

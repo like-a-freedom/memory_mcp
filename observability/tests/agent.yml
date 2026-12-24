@@ -157,3 +157,91 @@ tests:
       - expr: round(memory:agent_recall_payload_bytes:mean1h)
         eval_time: 60m
         exp_samples: [{labels: '{selector="query"}', value: 250}]
+  - name: Empty summaries, idle counters and absent data cannot establish performance
+    interval: 1m
+    input_series:
+      - series: 'memory_http_request_duration_seconds{route="/mcp",outcome="2xx",quantile="0.95"}'
+        values: '0x6'
+      - series: 'memory_operation_calls_total{operation="extract",outcome="ok"}'
+        values: '4x6'
+      - series: 'memory_operation_results_total{operation="extract",result="facts"}'
+        values: '0+1x6'
+      - series: 'memory_operation_results_total{operation="ingest",result="episodes"}'
+        values: '2x6'
+    promql_expr_test:
+      - expr: 'memory:mcp:worst_p95 or memory:http_requests:error_ratio5m or memory:operation_calls:error_ratio15m or memory:operation_results:facts_per_episode1d or memory:claim_candidates:mean15m or memory:auth_refusals:rate15m'
+        eval_time: 5m
+        exp_samples: []
+  - name: The first 5xx after a zero baseline spends the budget
+    interval: 1m
+    input_series:
+      - series: 'memory_http_requests_total{route="/prefix/mcp",outcome="5xx"}'
+        values: '0 1 1 1 1'
+      - series: 'memory_http_requests_total{route="/prefix/mcp",outcome="2xx"}'
+        values: '0 0 0 0 0'
+    promql_expr_test:
+      - expr: sum(memory:mcp:error_ratio5m)
+        eval_time: 4m
+        exp_samples: [{labels: '{}', value: 1}]
+  - name: The healthy scheduler on a second replica cannot hide a stalled task pass
+    interval: 1m
+    input_series:
+      - series: 'memory_background_job_last_run_timestamp_seconds{instance="a",pass="task"}'
+        values: '1x141'
+      - series: 'memory_background_job_last_run_timestamp_seconds{instance="b",pass="task"}'
+        values: '1+60x141'
+    promql_expr_test:
+      - expr: count by (instance) (ALERTS{alertname="SchedulerStalled",alertstate="firing"})
+        eval_time: 140m
+        exp_samples: [{labels: '{instance="a"}', value: 1}]
+  - name: Repeated task degradation clears after the same worker recovers
+    interval: 1m
+    input_series:
+      - series: 'memory_background_jobs_total{instance="a",pass="task",outcome="degraded"}'
+        values: '0+1x10 10x10'
+      - series: 'memory_background_jobs_total{instance="a",pass="task",outcome="ok"}'
+        values: '0x10 1+1x9'
+      - series: 'memory_background_jobs_total{instance="b",pass="task",outcome="ok"}'
+        values: '0+1x20'
+    promql_expr_test:
+      - expr: count by (instance, pass) (ALERTS{alertname="BackgroundJobsFailing",alertstate="firing"})
+        eval_time: 9m
+        exp_samples: [{labels: '{instance="a",pass="task"}', value: 1}]
+      - expr: ALERTS{alertname="BackgroundJobsFailing"}
+        eval_time: 13m
+        exp_samples: []
+  - name: A 200 response with no build marker is not a healthy metrics endpoint
+    interval: 1m
+    input_series:
+      - series: 'up{job="memory_mcp",instance="a"}'
+        values: '1x10'
+      - series: 'up{job="memory_mcp",instance="b"}'
+        values: '1x10'
+      - series: 'memory_build_info{job="memory_mcp",instance="b",version="3"}'
+        values: '1x10'
+      - series: 'memory_build_info{job="memory_mcp",instance="a",version="3"}'
+        values: '_x7 1x2'
+    promql_expr_test:
+      - expr: count by (instance) (ALERTS{alertname="ScrapePayloadMissing",alertstate="firing"})
+        eval_time: 6m
+        exp_samples: [{labels: '{instance="a"}', value: 1}]
+      - expr: ALERTS{alertname="ScrapePayloadMissing"}
+        eval_time: 10m
+        exp_samples: []
+  - name: OIDC retry failures alone do not imply unusable keys
+    interval: 1m
+    input_series:
+      - series: 'memory_oidc_provider_requests_total{stage="jwks",outcome="unavailable"}'
+        values: '0+2x20'
+      - series: 'memory_oidc_provider_ready{component="jwks"}'
+        values: '1x7 0x8 1x4'
+    promql_expr_test:
+      - expr: ALERTS{alertname="OidcProviderUnavailable"}
+        eval_time: 7m
+        exp_samples: []
+      - expr: count(ALERTS{alertname="OidcProviderUnavailable",alertstate="firing"})
+        eval_time: 15m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: ALERTS{alertname="OidcProviderUnavailable"}
+        eval_time: 18m
+        exp_samples: []

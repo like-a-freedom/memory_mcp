@@ -119,7 +119,11 @@ pub(crate) async fn request_log(mut req: Request, next: Next) -> Response {
     // The route arrives from `capture_route`, which runs inside the router where
     // the match exists. Unset means the request matched nothing and axum's
     // fallback answered it — a fact worth its own series, not a gap.
-    let route = route_cell.0.get().copied().unwrap_or(UNMATCHED_ROUTE);
+    let route = route_cell
+        .0
+        .get()
+        .cloned()
+        .unwrap_or_else(|| UNMATCHED_ROUTE.into());
     // The same facts the log line carries, as metrics: the traffic count, the
     // latency distribution, and — through `outcome` — the error ratio. Taken
     // from the same values, so a graph and a log line can never disagree about
@@ -134,7 +138,7 @@ pub(crate) async fn request_log(mut req: Request, next: Next) -> Response {
     // which is the one signal the dashboard explains is *mostly zero,
     // correctly*. The line is still logged, so a scrape is visible as a request
     // and only absent as a metric.
-    if !is_scrape(route) {
+    if !is_scrape(&route) {
         record_request_metric(method_category, outcome, route, elapsed.as_secs_f64());
     }
     let event = RequestLog {
@@ -171,16 +175,12 @@ fn inflight_requests(delta: i64) {
 
 /// Record one served request: the traffic count and the latency observation.
 ///
-/// The labels are `&'static str` because a metrics registry outlives the
-/// request, and a label borrowed from a request would dangle after it returned.
-/// `route_label` returns exactly that, and for a more important reason: it is
-/// read from the router's own match, so the label set is bounded by the routes
-/// the server declares. A raw URI would put tenant ids and episode ids into
-/// label values — unbounded, and a disclosure.
+/// Only router templates can reach the label. Shared ownership keeps the
+/// template alive through both emissions without leaking each request.
 fn record_request_metric(
     method_category: &'static str,
     outcome: &'static str,
-    route: &'static str,
+    route: metrics::SharedString,
     seconds: f64,
 ) {
     crate::observability::count_timed(
@@ -188,8 +188,8 @@ fn record_request_metric(
         crate::shared::observability::METRIC_HTTP_REQUEST_DURATION_SECONDS,
         seconds,
         &[
-            ("method", method_category),
-            ("outcome", outcome),
+            ("method", method_category.into()),
+            ("outcome", outcome.into()),
             ("route", route),
         ],
     );
@@ -223,7 +223,7 @@ fn is_scrape(route: &str) -> bool {
 /// between threads at every `await`, so a thread-local could be read by a
 /// different request than the one that wrote it.
 #[derive(Clone, Default)]
-struct RouteCell(std::sync::Arc<std::sync::OnceLock<&'static str>>);
+struct RouteCell(std::sync::Arc<std::sync::OnceLock<metrics::SharedString>>);
 
 /// Capture the matched route, and raise the saturation gauge around the handler.
 ///
@@ -240,13 +240,13 @@ struct RouteCell(std::sync::Arc<std::sync::OnceLock<&'static str>>);
 pub(crate) async fn capture_route(req: Request, next: Next) -> Response {
     let route = route_label(req.extensions().get::<axum::extract::MatchedPath>());
     if let Some(cell) = req.extensions().get::<RouteCell>() {
-        let _ = cell.0.set(route);
+        let _ = cell.0.set(route.clone());
     }
     // A guard, not a call after the `await`: a handler that unwinds past a
     // plain decrement leaves the gauge up for the rest of the process, and a
     // saturation signal reading "one request permanently in flight" on an idle
     // service is worse than one reading zero — it looks like load.
-    let _guard = (!is_scrape(route)).then(|| {
+    let _guard = (!is_scrape(&route)).then(|| {
         inflight_requests(1);
         InflightGuard
     });
@@ -268,17 +268,14 @@ const PARAMETER_SEGMENT: &str = "{param}";
 /// The matched route as a bounded label value.
 ///
 /// Each path parameter collapses to one segment, so `/api/v1/facts/{id}` is a
-/// single series instead of one per fact. The result is interned with `leak`
-/// because a metrics label outlives the request while `MatchedPath` borrows
-/// from it; in practice the router serves a fixed set, so the leak saturates
-/// on the first few requests and then costs one copy per distinct route.
-fn route_label(matched: Option<&axum::extract::MatchedPath>) -> &'static str {
+/// single series instead of one per fact.
+fn route_label(matched: Option<&axum::extract::MatchedPath>) -> metrics::SharedString {
     let Some(matched) = matched else {
-        return UNMATCHED_ROUTE;
+        return UNMATCHED_ROUTE.into();
     };
     let pattern = matched.as_str();
     if !pattern.contains('{') && !pattern.contains(':') {
-        return pattern.to_string().leak();
+        return metrics::SharedString::from_shared(pattern.into());
     }
     let mut normalized = String::with_capacity(pattern.len());
     for (index, segment) in pattern.split('/').enumerate() {
@@ -295,7 +292,7 @@ fn route_label(matched: Option<&axum::extract::MatchedPath>) -> &'static str {
             segment
         });
     }
-    normalized.leak()
+    metrics::SharedString::from_shared(normalized.into())
 }
 
 /// Bounded request log event. The serialize order is the

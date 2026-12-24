@@ -14,12 +14,12 @@ groups:
           owner: memory-operations
           slo: availability
         annotations:
-          summary: Server errors are burning the availability budget 14× too fast
+          summary: Server errors are burning the availability budget 14.4× too fast
           description: >-
             2% of the 30-day error budget would be spent in an hour, and the
             spend is still under way over the last five minutes. The SLO is
             99.9% over 30 days; at this rate it is gone in about two days.
-          dashboard: /d/memory_mcp-technical/traffic-and-errors
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-303
           runbook: observability/README.md
       - alert: SustainedErrorRate
         expr: |
@@ -36,13 +36,14 @@ groups:
           description: >-
             5% of the 30-day error budget would be spent in six hours, and the
             spend continues over the last half hour.
-          dashboard: /d/memory_mcp-technical/traffic-and-errors
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-303
           runbook: observability/README.md
       - alert: ErrorBudgetBurn
         expr: memory:mcp:error_ratio3d > 0.001 and memory:mcp:error_ratio6h > 0.001
         for: 30m
         labels:
           severity: ticket
+          owner: memory-operations
           slo: availability
         annotations:
           summary: The service is spending its error budget faster than the SLO allows
@@ -50,7 +51,7 @@ groups:
             Sustained at or above the 99.9% SLO threshold: 10% of the 30-day
             budget is on track to be spent in three days. This is not an outage;
             it is a trend that will become one if nothing changes.
-          dashboard: /d/memory_mcp-technical/overview-the-four-golden-signals
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-302
           runbook: observability/README.md
   - name: memory-liveness
     rules:
@@ -70,7 +71,21 @@ groups:
             downstream of the scrape goes empty with it, which is why this
             alert exists — without it a dead service and an idle one both read
             as silence. Missing series are handled by ScrapeTargetMissing.
-          dashboard: /d/memory_mcp-technical/collection-health
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-201
+          runbook: observability/README.md
+
+      - alert: ScrapePayloadMissing
+        expr: |
+          up{job="memory_mcp"} == 1
+          unless on (job, instance) memory_build_info{job="memory_mcp"} == 1
+        for: 5m
+        labels:
+          severity: ticket
+          owner: memory-operations
+        annotations:
+          summary: Scrape succeeded without the Memory MCP build marker
+          description: Check the scrape path, metric relabeling and the HTTP recorder on {{ $labels.instance }}.
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-203
           runbook: observability/README.md
 
       - alert: ScrapeTargetMissing
@@ -78,10 +93,11 @@ groups:
         for: 10m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: No memory_mcp target is registered
           description: Check service discovery, job name and remote write before investigating the application.
-          dashboard: /d/memory_mcp-technical/collection-health
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-201
           runbook: observability/README.md
 
   - name: memory-latency
@@ -100,9 +116,8 @@ groups:
           description: >-
             The worst MCP instance and outcome's p95 is {{ $value | humanizeDuration }}. Two
             seconds is past the point where an interactive request feels broken
-            to a person waiting on it. Which route is the cause is on the
-            technical dashboard's latency row.
-          dashboard: /d/memory_mcp-technical/http-latency
+            to a person waiting on it. Compare successful and failed responses on the MCP latency panel.
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-108
           runbook: observability/README.md
 
       - alert: LatencyDegraded
@@ -113,13 +128,15 @@ groups:
         for: 15m
         labels:
           severity: ticket
+          owner: memory-operations
           slo: latency
         annotations:
           summary: p95 request latency has been above 1s for fifteen minutes
           description: >-
             Degrading rather than broken — the service is answering, and slowly.
             Worth a look before it becomes the page above.
-          dashboard: /d/memory_mcp-technical/http-latency
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-108
+          runbook: observability/README.md
 
 
   - name: memory-agent-failures
@@ -132,10 +149,11 @@ groups:
         for: 2m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: Repeated server failures during agent calls
           description: Compare MCP HTTP errors and worker failures. Inspect request logs and storage availability.
-          dashboard: /d/memory_mcp-technical/agent-dispatch
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-401
           runbook: observability/README.md
 
       - alert: RememberWorkerFailures
@@ -143,10 +161,11 @@ groups:
         for: 2m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: Repeated failed remember tasks
           description: Check worker error logs, scheduler progress and database connectivity before resubmitting work.
-          dashboard: /d/memory_mcp-technical/agent-dispatch
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-502
           runbook: observability/README.md
 
       # Detect sustained demand without a single observed terminal event.
@@ -155,88 +174,58 @@ groups:
         expr: |
           sum(increase(memory_agent_task_enqueued_total[15m])) >= 3
           unless sum(increase(memory_agent_tasks_total[15m])) > 0
+          unless min(up{job="memory_mcp"}) == 0
         for: 10m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: New remember tasks without observed completions
           description: Check worker execution, lease renewal and scrape continuity. Replayed handles do not count as new work.
-          dashboard: /d/memory_mcp-technical/agent-dispatch
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-501
           runbook: observability/README.md
 
   # ─── Background work ────────────────────────────────────────────────────────
   #
-  # Two rules, because these passes do not share a cadence and one threshold
-  # cannot serve both ends of that. Lease renewal runs every second and
-  # embedding recovery every minute; archival runs every *day* by default. A
-  # single "two hours" budget would fire on the daily pass for all but two hours
-  # of every day, which is an alert that cries wolf on a healthy deployment and
-  # is therefore an alert nobody reads.
+  # Separate frequent schedulers from configurable daily maintenance.
   - name: memory-background-work
     interval: 30s
     rules:
-      # A frequent scheduler that stopped.
-      #
-      # The failure this catches emits nothing at all: no error, no refusal, no
-      # latency, because nothing is running to produce any. A pass counter cannot
-      # see it either — a scheduler running every minute and one that ran two
-      # hours ago both report the same total — so the age is the only series that
-      # can.
-      #
-      # Two hours against a one-second and a one-minute cadence is a wide margin
-      # on purpose: this fires when a scheduler has missed a hundred rounds, not
-      # when it was slow once.
-      #
-      # No `or vector(0)`, deliberately. A pass with no series has never run at
-      # all, and "has never run" is a deployment's configuration rather than a
-      # pass that went stale. It also means the first pass after a restart is
-      # silent for up to one interval — the trade for not alerting on every
-      # deployment where a scheduler is simply not enabled.
+      # A process starts reporting age after its first completed pass.
+      # Disabled jobs and jobs that never ran have no age.
       - alert: SchedulerStalled
         expr: |
-          memory:background_job:run_age_seconds{pass=~"task|lease|embedding_backfill"} > 7200
+          memory:background_job:run_age_seconds{pass=~"task|provisioning|deletion_recovery|runtime_eviction|subscription_outbox|embedding_backfill"} > 7200
         for: 15m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: A frequently-scheduled background job has not run for two hours
           description: >-
-            Lease renewal, durable tasks or embedding recovery last completed
-            over two hours ago, against cadences of seconds and a minute. Nothing
-            else reports this: the job is silent when it stops, its pass counter
-            is unchanged rather than wrong, and no request is failing because
-            nothing is being asked of it. Leases not renewed means requests
-            eventually find their lease gone; durable tasks not drained means the
-            work queue stops moving.
-          dashboard: /d/memory_mcp-technical/helicopter-view-is-it-still-running
+            Check {{ $labels.pass }} on {{ $labels.instance }}. Look for stuck
+            workers, storage errors or repeated pass failures. A degraded
+            pass still advances its timestamp.
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-601
+          runbook: observability/README.md
 
-      # Maintenance that runs on a clock, judged against that clock.
-      #
-      # Decay defaults to hourly and archival to daily, so this budget is a day
-      # and a quarter-hour: enough that a healthy daily pass never reaches it,
-      # little enough that a maintenance pass dead for a day is an alert. A
-      # deployment that set a longer archival interval should widen this rule
-      # rather than silence it — the thing being reported is a promise the
-      # product makes, quietly broken.
+      # Allow 25 hours for the default daily archival cadence. Adjust
+      # when the deployment configures a longer interval.
       - alert: MaintenanceNotRunning
         expr: |
           memory:background_job:run_age_seconds{pass=~"lifecycle_.*"} > 90000
         for: 15m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: A maintenance pass has not run in more than a day
           description: >-
-            Archival or decay last completed over a day ago. Nothing else reports
-            this, and nothing else would: the pass is silent when it stops, its
-            counter is unchanged rather than wrong, and no request is failing
-            because no request is involved. Archival not running means episodes
-            accumulate forever and the retention policy is a claim; decay not
-            running means superseded facts are never retired. Absent after a
-            restart until the pass first runs — for a daily pass that is up to a
-            day of silence, which is the honest cost of measuring the age from
-            inside the process that has to run it.
-          dashboard: /d/memory_mcp-technical/helicopter-view-is-it-still-running
+            Check the configured cadence and scheduler logs for {{ $labels.pass }}
+            on {{ $labels.instance }}. No completed pass in 25 hours can delay
+            archival or decay. A restart resets the in-process timestamp.
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-604
+          runbook: observability/README.md
 
   # ─── Subsystems ─────────────────────────────────────────────────────────────
   - name: memory-subsystems
@@ -244,17 +233,21 @@ groups:
     rules:
       - alert: BackgroundJobsFailing
         expr: |
-          memory:background_jobs:unhealthy_rate15m{pass="lease"} > 0
-        for: 15m
+          sum by (instance, pass) (increase(memory_background_jobs_total{outcome=~"error|degraded"}[15m])) >= 3
+          unless on (instance, pass)
+          sum by (instance, pass) (increase(memory_background_jobs_total{outcome="ok"}[15m])) > 0
+        for: 2m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
-          summary: The lease scheduler has failed or degraded every pass for 15 minutes
+          summary: Repeated unhealthy scheduler passes without a healthy run
           description: >-
-            A lease that is neither taken nor released is a tenant runtime that
-            is not being cleaned up. Nothing user-visible fails immediately;
-            this accrues.
-          dashboard: /d/memory_mcp-technical/background-jobs
+            {{ $labels.pass }} on {{ $labels.instance }} has at least three
+            failed or degraded runs and no healthy run in the last 15 minutes.
+            Inspect scheduler logs and dependency availability.
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-602
+          runbook: observability/README.md
 
       - alert: RuntimeRefusals
         expr: |
@@ -269,7 +262,7 @@ groups:
             Quota, lease, task or registry failures, above 0.1 per second. These
             answer 5xx with a generic body, so the client is told nothing and a
             report from them carries only a request id.
-          dashboard: /d/memory_mcp-technical/runtime-refusals
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-801
           runbook: observability/README.md
 
       - alert: RegistryInconsistent
@@ -280,6 +273,7 @@ groups:
         for: 30m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: Tenant namespaces are inconsistent with the registry
           description: >-
@@ -287,7 +281,8 @@ groups:
             most once a minute, so a sustained rate means a standing
             inconsistency rather than a transient one — a tenant exists that
             cannot be served.
-          dashboard: /d/memory_mcp-technical/runtime-refusals
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-802
+          runbook: observability/README.md
 
       # Selected by `reason_code`, not by `outcome`. The outcome vocabulary is
       # the reconciliation outcomes — duplicate, supersession, correction,
@@ -304,6 +299,7 @@ groups:
         for: 15m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: Claim projection is failing
           description: >-
@@ -311,12 +307,25 @@ groups:
             over facts, so this does not stop facts being stored — but the claim
             derived from a failing projection is missing, and the graph is
             quietly less complete than the facts it was built from.
-          dashboard: /d/memory_mcp-technical/claims
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-1601
+          runbook: observability/README.md
 
   # ─── Access ─────────────────────────────────────────────────────────────────
   - name: memory-access
     interval: 30s
     rules:
+      - alert: OidcProviderUnavailable
+        expr: memory_oidc_provider_ready == 0
+        for: 5m
+        labels:
+          severity: ticket
+          owner: memory-operations
+        annotations:
+          summary: OIDC provider data is unavailable
+          description: Check {{ $labels.component }} on {{ $labels.instance }}. Other authentication paths may still work.
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-902
+          runbook: observability/README.md
+
       # Deliberately not a page. A closed sign-up policy refuses every
       # self-service attempt, correctly and indefinitely, and paging an operator
       # about a configured setting is how a page channel stops being read.
@@ -328,6 +337,7 @@ groups:
         for: 30m
         labels:
           severity: ticket
+          owner: memory-operations
         annotations:
           summary: Sign-ups are being refused by the invite-only policy
           description: >-
@@ -335,4 +345,5 @@ groups:
             because it is also what a *user* sees, and "nobody can sign up" is
             worth knowing about before they say so. If this is intentional,
             silence it — the branch is a configuration fact, not a fault.
-          dashboard: /d/memory_mcp-technical/authentication
+          dashboard: /d/memory_mcp-technical/memory-mcp-e28094-technical?viewPanel=panel-901
+          runbook: observability/README.md

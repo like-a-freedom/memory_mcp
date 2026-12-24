@@ -11,10 +11,11 @@ HTTP. Operators have a separate catalog and CLI.
 [Quick start](#quick-start) · [Guides](docs/README.md) ·
 [Evaluation status](docs/evals/README.md) · [Releases](https://github.com/like-a-freedom/memory_mcp/releases)
 
-**Upgrading to v3.3.0**
+**Upgrading to v3.4.0**
 
 | Current version | Required action |
 | --- | --- |
+| 3.3.0 | No migration or re-embedding required. HTTP observability counters and dashboard coverage improve after deploying this release |
 | 3.2.2 | No migration or re-embedding required. Refresh [installed skills](skills/README.md) for updated [capture guidance](skills/memory-capture/SKILL.md). Compose deployments now use `compose.yaml` with `surrealkv:` |
 | 3.2.1 | No manual index rebuild or re-embedding. Migration 076 adds a derived token count on writes without rewriting existing records |
 | 3.2.0 | Refresh [installed skills](skills/README.md) for updated [recall guidance](skills/memory-recall/SKILL.md). No migration or re-embedding is needed |

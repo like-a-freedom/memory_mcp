@@ -17,8 +17,10 @@ Run:
 """
 
 import json
+import os
 import pathlib
 import re
+import subprocess
 import sys
 from dataclasses import dataclass
 
@@ -42,15 +44,11 @@ class ExternalMetricContract:
     metrics: dict[str, MetricSpec]
 
 
-EXTERNAL_METRIC_NAME = re.compile(
-    r"\b(?:container_memory_[a-zA-Z0-9_]+|node_memory_[a-zA-Z0-9_]+)"
-)
+EXTERNAL_METRIC_NAME = re.compile(r"\b(?:container_memory_[a-zA-Z0-9_]+|node_memory_[a-zA-Z0-9_]+)")
 EXTERNAL_MATCHER = re.compile(
     r'\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(=|!=|=~|!~)\s*("(?:[^"\\\\]|\\\\.)*")'
 )
-EXTERNAL_NAME_SELECTOR = re.compile(
-    r'__name__\s*(=|!=|=~|!~)\s*("(?:[^"\\\\]|\\\\.)*")'
-)
+EXTERNAL_NAME_SELECTOR = re.compile(r'__name__\s*(=|!=|=~|!~)\s*("(?:[^"\\\\]|\\\\.)*")')
 ZERO_VECTOR_FALLBACK = re.compile(r"\bor\s+vector\s*\(\s*0(?:\.0+)?\s*\)", re.IGNORECASE)
 LEGEND_LABEL = re.compile(r"\s*(?:\$labels\.)?([a-zA-Z_][a-zA-Z0-9_]*)\s*")
 IDENTIFYING_EXTERNAL_LABELS = frozenset(
@@ -155,9 +153,8 @@ def load_external_metric_contract(
     return ExternalMetricContract(metrics=metrics)
 
 
-
 sys.path.insert(0, str(ROOT / "observability"))
-from check_rules import (  # noqa: E402
+from check_rules import (
     bounded_vocabulary,
     exported_families,
     strip_strings,
@@ -173,11 +170,7 @@ def recorded_series() -> set[str]:
 def panel_expressions(panel: dict) -> list[str]:
     """Every PromQL expression on a panel, including inside collapsed rows."""
     if isinstance(panel.get("panels"), list):
-        return [
-            expr
-            for child in panel["panels"]
-            for expr in panel_expressions(child)
-        ]
+        return [expr for child in panel["panels"] for expr in panel_expressions(child)]
     return [target.get("expr", "") for target in panel.get("targets", [])]
 
 
@@ -223,9 +216,7 @@ def _external_selector(
     return matchers, None
 
 
-def validate_external_expression(
-    expr: str, contract: ExternalMetricContract | None
-) -> list[str]:
+def validate_external_expression(expr: str, contract: ExternalMetricContract | None) -> list[str]:
     errors = []
     for name_match in EXTERNAL_NAME_SELECTOR.finditer(expr):
         operator, quoted_name = name_match.groups()
@@ -238,18 +229,14 @@ def validate_external_expression(
             or "container_memory_" in selected_name
             or "node_memory_" in selected_name
         ):
-            errors.append(
-                "external metric family selector via `__name__` is unsupported"
-            )
+            errors.append("external metric family selector via `__name__` is unsupported")
 
     scanned = strip_strings(expr)
     has_zero_fallback = ZERO_VECTOR_FALLBACK.search(scanned) is not None
     for match in EXTERNAL_METRIC_NAME.finditer(scanned):
         metric_name = match.group(0)
         if has_zero_fallback:
-            errors.append(
-                f"{metric_name}: external metric query must not add a zero fallback"
-            )
+            errors.append(f"{metric_name}: external metric query must not add a zero fallback")
         if contract is None or metric_name not in contract.metrics:
             errors.append(f"unverified external metric family `{metric_name}`")
             continue
@@ -270,26 +257,19 @@ def validate_external_expression(
                 and actual_matcher[1] in spec.allowed_matchers.get(label, frozenset())
             ):
                 errors.append(
-                    f'{metric_name}: required matcher `{label}` must equal '
-                    f'"{expected_value}"'
+                    f'{metric_name}: required matcher `{label}` must equal "{expected_value}"'
                 )
         for label, (operator, value) in matchers.items():
             if label in IDENTIFYING_EXTERNAL_LABELS:
-                errors.append(
-                    f"{metric_name}: identifying selector label `{label}` is forbidden"
-                )
+                errors.append(f"{metric_name}: identifying selector label `{label}` is forbidden")
                 continue
             if operator != "=":
-                errors.append(
-                    f"{metric_name}: external selector requires exact equality"
-                )
+                errors.append(f"{metric_name}: external selector requires exact equality")
             allowed_values = spec.allowed_matchers.get(label)
             if allowed_values is None:
                 errors.append(f"{metric_name}: unverified selector label `{label}`")
             elif value not in allowed_values:
-                errors.append(
-                    f"{metric_name}: unverified selector value for `{label}`"
-                )
+                errors.append(f"{metric_name}: unverified selector value for `{label}`")
     return errors
 
 
@@ -310,8 +290,7 @@ def validate_dashboard_external_metrics(
             expr = target.get("expr", "")
             errors.extend(validate_external_expression(expr, contract))
             metric_names = {
-                match.group(0)
-                for match in EXTERNAL_METRIC_NAME.finditer(strip_strings(expr))
+                match.group(0) for match in EXTERNAL_METRIC_NAME.finditer(strip_strings(expr))
             }
             if not metric_names:
                 continue
@@ -328,9 +307,7 @@ def validate_dashboard_external_metrics(
                 label = label_match.group(1)
                 for name in sorted(metric_names):
                     if label in IDENTIFYING_EXTERNAL_LABELS:
-                        errors.append(
-                            f"{name}: identifying legend label `{label}` is forbidden"
-                        )
+                        errors.append(f"{name}: identifying legend label `{label}` is forbidden")
                     elif (
                         contract is None
                         or name not in contract.metrics
@@ -345,15 +322,16 @@ def check_ref_ids(path: pathlib.Path, panel: dict, failures: list[str]) -> None:
 
     Grafana keys query results, query status and per-query transformations by
     RefId, so two queries called `A` collide: the query editor reports on one
-    of them and a query inspector cannot tell them apart. The generator's
-    `target()` defaults to `A`, which is how a three-query panel shipped three
-    queries named `A`.
+    of them and a query inspector cannot tell them apart.
     """
     if isinstance(panel.get("panels"), list):
         for child in panel["panels"]:
             check_ref_ids(path, child, failures)
         return
     ref_ids = [target.get("refId") for target in panel.get("targets", [])]
+    if not ref_ids or not all(ref_ids):
+        failures.append(f"{path.name} / {panel.get('title')}: missing target or RefId")
+        return
     shared = sorted({ref_id for ref_id in ref_ids if ref_ids.count(ref_id) > 1})
     if shared:
         failures.append(
@@ -363,138 +341,84 @@ def check_ref_ids(path: pathlib.Path, panel: dict, failures: list[str]) -> None:
 
 
 def check_layout(path: pathlib.Path, document: dict, failures: list[str]) -> None:
-    """Rows and their panels must fit the dashboard's shared grid.
-
-    Collapsed rows own a local grid and take one top-level grid line. An
-    expanded row's children use absolute dashboard coordinates, so the next
-    row starts after the last child rather than one line after the header.
-    product.json expands only its first, overview row: the product summary
-    must be visible when the dashboard opens, and the sections below it keep
-    the collapsed behavior. technical.json expands the rows whose layout needs
-    the shared grid; every other row stays collapsed.
-    """
-    top = document["panels"]
-    non_rows = [panel for panel in top if panel["type"] != "row"]
-    if non_rows:
-        failures.append(
-            f"{path.name}: {len(non_rows)} panel(s) sit at the top level rather "
-            f"than inside a row; keep panels grouped by their row"
-        )
-    if path.name == "product.json" and (
-        not top or top[0]["type"] != "row" or top[0].get("collapsed", True)
-    ):
-        failures.append(
-            "product.json: the first overview row must be expanded so the "
-            "product summary is visible when the dashboard opens"
-        )
-
-    positions: list[tuple[int, int]] = []
-    next_y = 0
-    for index, panel in enumerate(top):
-        if panel["type"] != "row":
+    """Check Grafana classic layout, including the two row representations."""
+    panels = document["panels"]
+    if not panels or panels[0]["type"] != "row" or panels[0].get("collapsed", True):
+        failures.append(f"{path.name}: missing expanded overview")
+        return
+    ids = set()
+    y = 0
+    i = 0
+    while i < len(panels):
+        row = panels[i]
+        i += 1
+        if row["type"] != "row":
+            failures.append(f"{path.name}: ungrouped panel {row['title']}")
             continue
-        grid = panel["gridPos"]
-        collapsed = panel.get("collapsed", True)
-        if not collapsed and index != 0 and path.name == "product.json":
-            failures.append(
-                f"{path.name} / {panel['title']}: only the first overview row "
-                f"may be expanded"
-            )
-        if grid["y"] != next_y:
-            failures.append(
-                f"{path.name} / {panel['title']}: row y={grid['y']}; expected "
-                f"y={next_y} after the preceding row's occupied grid"
-            )
-        if grid["x"] + grid["w"] > 24:
-            failures.append(
-                f"{path.name} / {panel['title']}: x+w={grid['x'] + grid['w']} "
-                f"exceeds the 24-column grid"
-            )
-        positions.append((grid["y"], grid["x"]))
-        expanded = not collapsed
-        check_row_contents(path, panel, failures, expanded=expanded)
+        if row["gridPos"] != {"x": 0, "y": y, "w": 24, "h": 1}:
+            failures.append(f"{path.name}: misplaced row {row['title']}")
+        y += 1
+        collapsed = row["collapsed"]
+        children = list(row.get("panels", []))
+        if not collapsed:
+            if children:
+                failures.append(f"{path.name}: expanded row must use sibling panels")
+            while i < len(panels) and panels[i]["type"] != "row":
+                children.append(panels[i])
+                i += 1
+        if not children:
+            failures.append(f"{path.name}: empty row {row['title']}")
+        cells = set()
+        bottom = y
+        for panel in [row, *children]:
+            label = f"{path.name} / {panel['title']}"
+            pid = panel.get("id", 0)
+            if pid <= 0 or pid in ids:
+                failures.append(f"{label}: invalid or duplicate ID {pid}")
+            ids.add(pid)
+            if panel is row:
+                continue
+            if panel["type"] == "row":
+                failures.append(f"{label}: nested row")
+            g = panel["gridPos"]
+            x, top, w, h = (g[key] for key in ("x", "y", "w", "h"))
+            if x < 0 or top < y or w <= 0 or h <= 0 or x + w > 24:
+                failures.append(f"{label}: outside the row")
+            if collapsed and top != y:
+                failures.append(f"{label}: collapsed detail must occupy one band")
+            occupied = {(col, line) for col in range(x, x + w) for line in range(top, top + h)}
+            if cells & occupied:
+                failures.append(f"{label}: overlapping panels")
+            cells.update(occupied)
+            bottom = max(bottom, top + h)
+            instant = panel["type"] in ("stat", "bargauge")
+            for target in panel.get("targets", []):
+                if target.get("instant") != instant or target.get("range") != (not instant):
+                    failures.append(f"{label}: expected {'instant' if instant else 'range'} query")
+                if not instant and "topk(" in target["expr"]:
+                    failures.append(f"{label}: range topk does not bound series count")
+        if not collapsed:
+            y = bottom
 
-        row_bottom = grid["y"] + grid["h"]
-        if expanded:
-            child_bottoms = [
-                child["gridPos"]["y"] + child["gridPos"]["h"]
-                for child in panel.get("panels", [])
-                if child["type"] != "row"
-            ]
-            next_y = max([row_bottom, *child_bottoms])
-        else:
-            next_y = row_bottom
 
-    if positions != sorted(positions):
-        failures.append(f"{path.name}: rows are not in ascending y order")
-
-
-def check_row_contents(
-    path: pathlib.Path,
-    row: dict,
-    failures: list[str],
-    *,
-    expanded: bool = False,
-) -> None:
-    """Check row children for bounds and collisions.
-
-    Collapsed rows use a local coordinate space and must stay on one band;
-    Grafana renders a multi-band collapsed row as a diagonal staircase. An
-    expanded row uses the shared dashboard grid and may have multiple
-    bands, but its children must start below the row header.
-
-    A row must not contain another row: Grafana's schema has a single row
-    level, and panels nested inside a row are dropped on import — which is
-    how a dashboard ships empty rows with its widgets missing. A subsection
-    is a top-level row of its own.
-    """
-    children = [child for child in row.get("panels", []) if child["type"] != "row"]
-    bands = sorted({child["gridPos"]["y"] for child in children})
-    if not expanded and len(bands) > 1:
-        failures.append(
-            f"{path.name} / {row['title']}: children sit on {len(bands)} grid "
-            f"bands (y={bands}); Grafana renders a multi-band collapsed row as "
-            f"a diagonal staircase — give the row a single band, or split it "
-            f"into one row per band"
-        )
-
-    row_bottom = row["gridPos"]["y"] + row["gridPos"]["h"]
-    occupied: dict[tuple[int, int], str] = {}
-    for child in row.get("panels", []):
-        child_grid = child["gridPos"]
-        if child["type"] == "row":
-            failures.append(
-                f"{path.name} / {row['title']}: nested row "
-                f"{child['title']!r} — rows cannot contain rows, and Grafana "
-                f"drops nested panels on import; make it a top-level row"
-            )
-            continue
-        if child_grid["x"] + child_grid["w"] > 24:
-            failures.append(
-                f"{path.name} / {row['title']} / {child['title']}: "
-                f"x+w={child_grid['x'] + child_grid['w']} exceeds the "
-                f"24-column grid"
-            )
-        if expanded and child_grid["y"] < row_bottom:
-            failures.append(
-                f"{path.name} / {row['title']} / {child['title']}: y="
-                f"{child_grid['y']} overlaps the expanded row header ending "
-                f"at y={row_bottom}"
-            )
-        # Expanded children use absolute dashboard coordinates; collapsed-row
-        # children use the row's local coordinate space. In both cases a cell is
-        # occupied by one panel at most.
-        for row_offset in range(child_grid["h"]):
-            for column in range(child_grid["x"], child_grid["x"] + child_grid["w"]):
-                cell = (child_grid["y"] + row_offset, column)
-                if cell in occupied:
-                    failures.append(
-                        f"{path.name} / {row['title']}: "
-                        f"{child['title']!r} overlaps {occupied[cell]!r} "
-                        f"at x={column} y={cell[0]}"
-                    )
-                    break
-                occupied[cell] = child["title"]
+def check_promql(promtool: str, expressions: list[str]) -> None:
+    """Parse the actual shipped queries as temporary rules, without storing data."""
+    rules = [
+        {
+            "record": f"dashboard:query_{i}",
+            "expr": expr.replace("${instance:regex}", ".+").replace("$__range", "24h"),
+        }
+        for i, expr in enumerate(expressions)
+    ]
+    # JSON is a YAML subset. stdin avoids touching the checkout or relying
+    # on a temporary directory shared with a containerized promtool.
+    subprocess.run(
+        [promtool, "check", "rules"],
+        check=True,
+        timeout=7,
+        text=True,
+        input=json.dumps({"groups": [{"name": "dashboards", "rules": rules}]}),
+    )
 
 
 # Families the crate records and deliberately does not chart, each with the
@@ -507,16 +431,6 @@ _STDIO_ONLY = (
     "every deployment it is deployed to"
 )
 UNREAD_BY_DECISION = {
-    "memory_oidc_provider_ready": (
-        "OIDC-only incident diagnostic, read with /health/ready. Independent auth "
-        "paths remain available, so it is intentionally not an HTTP readiness/SLO "
-        "panel. Provider-specific dashboards are deferred by the resilience spec."
-    ),
-    "memory_oidc_provider_requests_total": (
-        "Raw bounded counters for OIDC incident triage and retry verification. "
-        "Provider-specific rate panels and alert baselines are deferred by the "
-        "resilience spec; operator queries are documented in observability/README.md."
-    ),
     # Filesystem ingestion is the stdio-only path. `MEMORY_INGESTION_INBOX` is
     # refused at startup in the HTTP profile, and the HTTP binary never wires a
     # watcher, so a panel or rule over `memory_fs_watch_*` is empty in every
@@ -536,8 +450,7 @@ UNREAD_BY_DECISION = {
     "memory_fs_watch_inflight": _STDIO_ONLY,
     "memory_fs_watch_degraded": _STDIO_ONLY,
     "memory_fs_watch_queue_depth": (
-        _STDIO_ONLY
-        + " It is also set once at startup from a recovery pass and never "
+        _STDIO_ONLY + " It is also set once at startup from a recovery pass and never "
         "updated again, so a panel of it would draw a snapshot as if it were a "
         "queue"
     ),
@@ -560,16 +473,17 @@ def families_with_no_reader(recorded: set[str], families: set[str]) -> list[str]
     """
     charted = _charted_names(recorded, families)
     prefix_of_a_family = {
-        name for name in families
+        name
+        for name in families
         if any(other != name and other.startswith(name) for other in families)
     }
     unread = [
-        family for family in sorted(families)
+        family
+        for family in sorted(families)
         if family not in charted and family not in prefix_of_a_family
     ]
     return [
-        f"{family} — {UNREAD_BY_DECISION[family]}"
-        if family in UNREAD_BY_DECISION else family
+        f"{family} — {UNREAD_BY_DECISION[family]}" if family in UNREAD_BY_DECISION else family
         for family in unread
     ]
 
@@ -617,7 +531,7 @@ def main() -> int:
     known = recorded | families
 
     failures: list[str] = []
-    panels_checked = 0
+    expressions = []
 
     for path in sorted(DASHBOARDS.glob("*.json")):
         document = json.loads(path.read_text())
@@ -627,17 +541,16 @@ def main() -> int:
         for panel in document["panels"]:
             check_ref_ids(path, panel, failures)
         for panel in document["panels"]:
-            for expr in panel_expressions(panel):
+            for title, expr in panel_titles(panel):
                 if not expr:
                     continue
-                panels_checked += 1
+                expressions.append(expr)
                 # Quoted strings are label values, not series: a panel that
                 # filters `up{job="memory_mcp"}` must not be read as naming a
                 # metric called `memory_mcp`.
                 scanned = strip_strings(expr)
                 for name in re.findall(r"\b(memory:[a-z0-9_:]+)", scanned):
                     if name not in known:
-                        title = panel.get("title", "<untitled>")
                         failures.append(
                             f"{path.name} / {title}: reads `{name}`, which is "
                             f"neither a recorded series nor an exported metric"
@@ -649,7 +562,6 @@ def main() -> int:
                             base = metric[: -len(suffix)]
                             break
                     if base not in known:
-                        title = panel.get("title", "<untitled>")
                         failures.append(
                             f"{path.name} / {title}: reads `{metric}`, which is "
                             f"neither a recorded series nor an exported metric"
@@ -659,13 +571,14 @@ def main() -> int:
                 # a subsystem that is off, which is the failure this whole file
                 # exists to catch.
                 for value in unknown_label_values(expr, declared):
-                    title = panel.get("title", "<untitled>")
                     failures.append(
                         f"{path.name} / {title}: filters on `{value}`, which "
                         f"the crate cannot emit, so this panel can only render "
                         f"empty"
                     )
 
+    if tool := os.environ.get("PROMTOOL"):
+        check_promql(tool, expressions)
     for orphan in families_with_no_reader(recorded, families):
         family = orphan.split(" — ")[0]
         if family in UNREAD_BY_DECISION:
@@ -677,7 +590,7 @@ def main() -> int:
             f"in UNREAD_BY_DECISION with the reason it is left unread"
         )
     print(f"{len(recorded)} recorded series, {len(families)} exported families")
-    print(f"{panels_checked} panel expressions checked")
+    print(f"{len(expressions)} panel expressions checked")
     for failure in failures:
         print(f"  FAIL {failure}")
     if failures:

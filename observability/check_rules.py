@@ -9,8 +9,8 @@ drift from the code the way a hand-maintained list would.
 
 import os
 import pathlib
-import subprocess
 import re
+import subprocess
 import sys
 
 import yaml
@@ -72,7 +72,7 @@ def strip_strings(expr: str) -> str:
 
 
 def bounded_vocabulary() -> dict[str, set[str]]:
-    """The `operation` and `result` label values the crate can emit.
+    """Bounded operation, result and recall signal labels the crate can emit.
 
     Read out of the same source that declares them, because a filter on a value
     the crate never emits is the quietest failure in this file: the expression
@@ -103,9 +103,24 @@ def bounded_vocabulary() -> dict[str, set[str]]:
                 f"label-value check would accept every value; update this check"
             )
         declared[label] = values
+    # Agent receipt statuses and operator output categories are distinct
+    # vocabularies even though both metrics call their label "result".
+    telemetry = (ROOT / "crates/memory-mcp/src/mcp/handlers/telemetry.rs").read_text()
+    _, _, receipts = telemetry.partition("fn record_receipts(")
+    receipts, _, page = receipts.partition("fn record_page(")
+    statuses = set(re.findall(r'=>\s*"([a-z_]+)"', receipts))
+    if not statuses:
+        raise SystemExit("cannot find the agent receipt vocabulary")
+    shared = (ROOT / "crates/memory-mcp/src/shared/observability.rs").read_text()
+    limitations = re.search(r"const RECALL_LIMITATION_SIGNALS: .*?= &\[(.*?)\];", shared, re.DOTALL)
+    direct_signals = set(re.findall(r'signal\("([a-z_]+)"\)', page))
+    if not limitations or not direct_signals:
+        raise SystemExit("cannot find the recall page vocabulary")
     return {
+        "signal": direct_signals | set(re.findall(r'"([a-z_]+)"', limitations[1])),
         "operation": declared["KNOWN_OPERATIONS"],
         "result": declared["KNOWN_RESULTS"],
+        "agent_result": statuses,
     }
 
 
@@ -123,16 +138,21 @@ def unknown_label_values(expr: str, declared: dict[str, set[str]]) -> list[str]:
     should teach this function about it rather than removing the values.
     """
     unknown: list[str] = []
-    for label, known in declared.items():
-        if not known:
-            continue
-        for alternatives in re.findall(rf'{label}=~"([^"]*)"', expr):
+    # Check each selector independently. Grafana variable braces inside a
+    # quoted matcher must not terminate the selector prematurely.
+    for family, selectors in re.findall(r'([a-z_:][a-z0-9_:]*)\s*\{((?:[^"}]|"[^"]*")*)}', expr):
+        for label, alternatives in re.findall(
+            r'\b(operation|result|signal)\s*(?:=~?|!=|!~)\s*"([^"]*)"', selectors
+        ):
+            if label == "result" and (
+                family == "memory_agent_results_total" or family.startswith("memory:agent_results:")
+            ):
+                known = declared["agent_result"]
+            else:
+                known = declared[label]
             for value in alternatives.split("|"):
                 if value and value not in known:
-                    unknown.append(f"{label}=\"{value}\"")
-        for value in re.findall(rf'{label}="([^"]*)"', expr):
-            if value and value not in known:
-                unknown.append(f"{label}=\"{value}\"")
+                    unknown.append(f'{label}="{value}"')
     return unknown
 
 
@@ -162,9 +182,7 @@ def main() -> int:
                         base = metric[: -len(suffix)]
                         break
                 if base not in families:
-                    failures.append(
-                        f"{name}: reads `{metric}`, which the crate does not export"
-                    )
+                    failures.append(f"{name}: reads `{metric}`, which the crate does not export")
             for value in unknown_label_values(expr, declared):
                 failures.append(
                     f"{name}: filters on `{value}`, which the crate cannot emit — "
@@ -172,7 +190,7 @@ def main() -> int:
                 )
 
             # A recording rule that records itself is a cycle.
-            if name in referenced_metrics(expr):
+            if name in re.findall(r"\bmemory:[a-z0-9_:]+", strip_strings(expr)):
                 failures.append(f"{name}: reads its own output")
 
     # A name collision means one rule silently overwrites another.
@@ -188,7 +206,9 @@ def main() -> int:
     if tool := os.environ.get("PROMTOOL"):
         subprocess.run(
             [tool, "test", "rules", "tests/agent.yml"],
-            cwd=ROOT / "observability", check=True, timeout=7,
+            cwd=ROOT / "observability",
+            check=True,
+            timeout=7,
         )
     return 0
 

@@ -29,7 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 ALERTS = ROOT / "observability/alerts.yml"
 
 sys.path.insert(0, str(ROOT / "observability"))
-from check_rules import (  # noqa: E402
+from check_rules import (
     bounded_vocabulary,
     exported_families,
     strip_strings,
@@ -48,54 +48,17 @@ def recorded_series() -> set[str]:
     return {rule["record"] for group in document["groups"] for rule in group["rules"]}
 
 
-def _slug(text: str) -> str:
-    """A row title as a link fragment, normalised.
-
-    Grafana lowercases the title and turns whitespace into dashes; runs of
-    dashes are collapsed here for the same reason the dashboard generator
-    collapses them in a uid, so a title containing an em dash compares equal
-    whichever side of the collapse a hand-written link landed on. What this
-    check is for is a *renamed or deleted* row, and that survives the
-    normalisation; the exact dash run a given Grafana version emits is not
-    something a rule file can be authoritative about.
-    """
-    return re.sub(r"-+", "-", re.sub(r"[^a-z0-9]+", "-", text.lower())).strip("-")
-
-
-def _normalized_anchor(anchor: str) -> str:
-    """The anchor as this file compares it.
-
-    The row fragment is dropped (a link may carry `#panel-title`) and both the
-    uid and the row are put through [`_slug`], so a link written by hand and one
-    derived from the dashboard file land on the same string. A target that is
-    not a `/d/uid/row` shape at all is returned as written, which then fails the
-    membership test rather than being quietly reinterpreted.
-    """
-    target = anchor.split("#")[0]
-    parts = [part for part in target.split("/") if part]
-    if len(parts) == 3 and parts[0] == "d":
-        return f"/d/{_slug(parts[1])}/{_slug(parts[2])}"
-    return target
-
-
 def dashboard_anchors() -> set[str]:
-    """Every `/d/<uid>/<row>` an alert may point a responder at.
-
-    Derived from the dashboard files rather than kept in a list here — a list
-    would go stale the moment a row was renamed, which is exactly the failure
-    this catches.
-    """
-    anchors: set[str] = set()
+    """Grafana uses viewPanel to open a panel, including inside a collapsed row."""
+    anchors = set()
     for path in sorted((ROOT / "observability/dashboards").glob("*.json")):
         document = json.loads(path.read_text())
-        uid = document["uid"]
-        for panel in document["panels"]:
-            if panel.get("type") != "row":
-                continue
-            slug = _slug(panel["title"])
-            anchors.add(f"/d/{_slug(uid)}/{slug}")
-            for child in panel.get("panels", []):
-                anchors.add(f"/d/{_slug(uid)}/{slug}#{_slug(child['title'])}")
+        for entry in document["panels"]:
+            for panel in [entry, *entry.get("panels", [])]:
+                if panel["type"] != "row":
+                    anchors.add(
+                        f"/d/{document['uid']}/memory-mcp-e28094-{path.stem}?viewPanel=panel-{panel['id']}"
+                    )
     return anchors
 
 
@@ -110,6 +73,10 @@ def check(expr: str, alert: str, known: set[str], failures: list[str]) -> None:
                 break
         if base not in known:
             failures.append(f"{alert}: reads `{metric}`, which is not exported")
+
+    for name in re.findall(r"\bmemory:[a-z0-9_:]+", strip_strings(expr)):
+        if name not in known:
+            failures.append(f"{alert}: unknown recording rule {name}")
 
     # A filter on a value the crate cannot emit never matches, so the alert can
     # only ever be silent — the failure nobody notices until it should have
@@ -153,7 +120,9 @@ def main() -> int:
             # guard against a series that was never written, not a second
             # window, and flagging those would make the check cry wolf on every
             # well-formed rule.
-            queries = re.findall(r"[A-Za-z_:][A-Za-z0-9_:]*[^\[\]()]*\[[\dsmhd]+\]", strip_strings(expr))
+            queries = re.findall(
+                r"[A-Za-z_:][A-Za-z0-9_:]*[^\[\]()]*\[[\dsmhd]+\]", strip_strings(expr)
+            )
             repeated = sorted({query for query in queries if queries.count(query) > 1})
             if repeated:
                 failures.append(
@@ -168,11 +137,13 @@ def main() -> int:
 
             # And has to say where to look — and the link has to land. A
             # dashboard annotation is the one thing in this file that points
-            # outside the repository, so a renamed row or a changed dashboard
+            # outside the repository, so a changed panel ID or dashboard
             # uid turns it into a 404 that no rule evaluation would ever
             # report, and the responder finds it out at the moment they least
             # want to be looking for it.
             annotations = rule.get("annotations", {})
+            if not rule.get("labels", {}).get("owner") or not annotations.get("runbook"):
+                failures.append(f"{name}: missing owner or runbook")
             if not annotations.get("summary"):
                 failures.append(f"{name}: no `summary` to put in a notification")
             target = annotations.get("dashboard")
@@ -181,11 +152,11 @@ def main() -> int:
                     f"{name}: no `dashboard` link, so the responder has to go "
                     f"and find the panel themselves"
                 )
-            elif _normalized_anchor(target) not in anchors:
+            elif target not in anchors:
                 failures.append(
-                    f"{name}: `dashboard: {target}` names no dashboard row that "
+                    f"{name}: `dashboard: {target}` names no dashboard panel that "
                     f"exists; the anchors are derived from the dashboard files, "
-                    f"so this is a renamed row or a changed uid"
+                    f"so this is a changed panel ID or dashboard UID"
                 )
 
             # A page on a configuration fact is the failure mode the SRE
@@ -217,8 +188,10 @@ def main() -> int:
             # "the feature is off" — which is the distinction the guard exists
             # to express. The marker is not a claim that the metric exists in
             # every build.
-            if re.search(r"==\s*0", expr) and "or vector(0)" in expr and "unconditional" not in (
-                rule.get("labels", {}).get("note", "")
+            if (
+                re.search(r"==\s*0", expr)
+                and "or vector(0)" in expr
+                and "unconditional" not in (rule.get("labels", {}).get("note", ""))
             ):
                 failures.append(
                     f"{name}: `or vector(0)` turns an absent series into a "

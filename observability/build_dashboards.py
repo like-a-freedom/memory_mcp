@@ -1,1637 +1,1615 @@
-"""Generate the two Grafana dashboards.
+"""Generate the Grafana classic JSON dashboards for the HTTP deployment.
 
-Both are JSON, and both are generated rather than written by hand. A dashboard
-is a few hundred lines of near-identical panel objects; typing them means a typo
-in a PromQL selector is invisible in review, and adding a row means copying a
-block and hoping every `gridPos` still lines up. Generating them makes the
-metric name a parameter, so a rule that changes shows up as a one-line diff.
-
-Run:
-
-    python3 observability/build_dashboards.py
-
-The output is committed, so Grafana imports the same JSON on every machine and
-nobody needs this script to read a dashboard. Regenerate after changing a
-recorded series name in `recording_rules.yml`.
+Use raw samples so a vmagent-only installation works without a rule evaluator.
+Each row has an explicit ID range. Keep existing panel IDs when moving panels:
+alerts and bookmarks use them. Rebuild with python3 observability/build_dashboards.py.
 """
 
 import json
 import pathlib
-import re
-from typing import Any
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "observability/dashboards"
-
-DATASOURCE = {"type": "prometheus", "uid": "${datasource}"}
-REPO = "memory_mcp"
-VERSION = 1
-
-# Grafana's 24-column grid. A row is 24 wide and its panels are laid out inside
-# it, so the coordinates below are relative to the row.
-W_FULL, W_HALF, W_THIRD = 24, 12, 8
-
-
-def target(expr: str, legend: str, ref_id: str = "A") -> dict:
-    """One PromQL query on a panel.
-
-    `legendFormat` is not decoration: with `{{route}}` and `{{outcome}}` in it,
-    a panel distinguishes its own lines, and without them a dozen series stack
-    into one indistinguishable blob.
-    """
-    return {
-        "datasource": DATASOURCE,
-        "editorMode": "code",
-        "expr": expr,
-        "legendFormat": legend,
-        "range": True,
-        "refId": ref_id,
-    }
+OUT = pathlib.Path(__file__).resolve().parent / "dashboards"
+DS = {"type": "prometheus", "uid": "${datasource}"}
+SCOPE = 'job="memory_mcp",instance=~"${instance:regex}"'
+MCP = 'route=~"(.*/)?mcp"'
+ELIGIBLE = MCP + ',outcome=~"2xx|3xx|5xx"'
+RANGE = "$__range"
+P95 = 'quantile="0.95"'
+COUNT = "Estimated increase during the selected range. "
+TAIL = "Highest five-minute summary across matching series. Gaps mean no positive observation. "
+SAMPLED = "Sampled at scrape time. Brief peaks between scrapes may be missed. "
+AGENT = "agent_calls_total"
+PAGES = "agent_recall_pages_total"
+RESULTS = "agent_results_total"
+REQUESTS = "http_requests_total"
 
 
-def unique_ref_ids(targets: list[dict]) -> list[dict]:
-    """One RefId per query on a panel, no matter what `target()` was given.
-
-    Results, query status and per-query transformations are keyed by RefId, so
-    two queries called `A` are one query as far as Grafana's machinery is
-    concerned — the second one's result is the one the query editor reports on,
-    and a query inspector cannot tell them apart. `target()` defaults to `A`,
-    so a panel built from three `target(...)` calls shipped three queries named
-    `A` until this ran over them.
-    """
-    used: set[str] = set()
-    unique: list[dict] = []
-    for index, item in enumerate(targets):
-        ref_id = item.get("refId") or ""
-        if not ref_id or ref_id in used:
-            ref_id = _first_free_ref_id(used, index)
-        used.add(ref_id)
-        unique.append({**item, "refId": ref_id})
-    return unique
+def metric(name, match=""):
+    family = "up" if name == "up" else "memory_" + name
+    return family + "{" + SCOPE + ("," + match if match else "") + "}"
 
 
-def _first_free_ref_id(used: set[str], index: int) -> str:
-    for code in range(ord("A"), ord("Z") + 1):
-        candidate = chr(code)
-        if candidate not in used:
-            return candidate
-    # Twenty-seven queries on one panel is a bug in the generator, not a
-    # layout; keep it unique rather than reusing a RefId the panel already has.
-    return f"Q{index}"
+def aggregate(op, expr, by=""):
+    return f"{op} by ({by}) ({expr})" if by else f"{op}({expr})"
 
 
-def stat(
-    title: str,
-    expr: str,
-    unit: str,
-    grid: tuple[int, int, int, int],
-    description: str,
-    y: int = 0,
-    thresholds: list[dict] | None = None,
-    decimals: int | None = None,
-    links: list[dict] | None = None,
-    legend: str = "",
-    graph_mode: str = "none",
-    orientation: str = "auto",
-    text_options: dict | None = None,
-) -> dict:
-    """A single number, read at a glance.
+def events(name, match="", by="", window=RANGE):
+    # Detect resets per process before dropping instance and other labels.
+    return aggregate("sum", f"increase({metric(name, match)}[{window}])", by)
 
-    `textMode` and `colorMode` are set explicitly because the defaults are not
-    the ones wanted here: a stat that shows a sparkline is a stat nobody can
-    read across a row, and one that colours by value paints a healthy service
-    green and a broken one the same green.
 
-    `graph_mode` opts a tile into the sparkline (`"area"`) and `legend` names
-    the per-series label when one query returns several series; both default to
-    the flat single-number tile. `text_options` carries the optional
-    `titleSize`-style sizing Grafana exports for a few tiles.
-    """
-    field_defaults: dict[str, Any] = {
+def peak(name, match="", by=""):
+    return aggregate("max", f"max_over_time({metric(name, match)}[{RANGE}])", by)
+
+
+def tail(name, match="", by=""):
+    series = metric(name, P95 + ("," + match if match else ""))
+    return aggregate("max", series + " > 0", by)
+
+
+def ratio(num, den):
+    # Do not turn no denominator, idle traffic or a missing family into 0%.
+    return f"({num}) / ({den} > 0)"
+
+
+def subset(part, total):
+    # Older builds create sparse event counters on demand. Only supply a
+    # zero for an unobserved subset when its parent is actually measured.
+    return f"({part} or (0 * {total}))"
+
+
+def ranked(expr, limit=6):
+    # Instant only. topk on a range can return a different set at each step.
+    return f"sort_desc(topk({limit}, {expr}))"
+
+
+def panel(pid, kind, title, description, series, unit, decimals=None):
+    instant = kind != "timeseries"
+    fields = {
         "unit": unit,
-        "color": {"mode": "thresholds"},
-        "mappings": [],
+        "min": 0,
+        "noValue": "No data",
+        "color": {"mode": "fixed", "fixedColor": "text"},
     }
-    panel: dict[str, Any] = {
-        "datasource": DATASOURCE,
-        "description": description,
-        "fieldConfig": {
-            "defaults": field_defaults,
-            "overrides": [],
-        },
-        "gridPos": {"h": grid[1], "w": grid[2], "x": grid[0], "y": y},
-        "id": 0,
-        "options": {
-            "colorMode": "value",
-            "graphMode": graph_mode,
-            "justifyMode": "auto",
-            "orientation": orientation,
-            "reduceOptions": {
-                "calcs": ["lastNotNull"],
-                "fields": "",
-                "values": False,
-            },
-            "textMode": "auto",
-        },
-        "pluginVersion": "13.2.4",
-        "targets": [target(expr, legend)],
-        "title": title,
-        "type": "stat",
-    }
-    if thresholds is not None:
-        field_defaults["thresholds"] = {
-            "mode": "absolute",
-            "steps": thresholds,
-        }
-    else:
-        field_defaults["thresholds"] = {
-            "mode": "absolute",
-            "steps": [{"color": "text", "value": None}],
-        }
     if decimals is not None:
-        field_defaults["decimals"] = decimals
-    if text_options is not None:
-        panel["options"]["text"] = text_options
-    if links:
-        panel["links"] = links
-    return panel
-
-
-def timeseries(
-    title: str,
-    targets: list[dict],
-    grid: tuple[int, int, int, int],
-    description: str,
-    y: int = 0,
-    unit: str = "short",
-    stack: bool = False,
-    min_: float | None = 0,
-    fill: int = 8,
-    legend_calcs: list[str] | None = None,
-    links: list[dict] | None = None,
-) -> dict:
-    """A line or area over time.
-
-    `stack` is off by default and that is deliberate. Grafana's own dashboard
-    guide warns that stacking hides data: with a stacked area the middle series
-    is not readable, and the top line is a sum that no single query returned. It
-    stays available for the two panels where the total genuinely is the point.
-    """
-    panel = {
-        "datasource": DATASOURCE,
-        "description": description,
-        "fieldConfig": {
-            "defaults": {
-                "color": {"mode": "palette-classic"},
-                "custom": {
-                    "axisBorderShow": False,
-                    "axisCenteredZero": False,
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": fill,
-                    "gradientMode": "none",
-                    "hideFrom": {"legend": False, "tooltip": False, "viz": False},
-                    "insertNulls": False,
-                    "lineInterpolation": "linear",
-                    "lineWidth": 1,
-                    "pointSize": 5,
-                    "scaleDistribution": {"type": "linear"},
-                    "showPoints": "never",
-                    "spanNulls": False,
-                    "stacking": {
-                        "group": "A",
-                        "mode": "normal" if stack else "none",
-                    },
-                    "thresholdsStyle": {"mode": "off"},
-                },
-                "mappings": [],
-                "min": min_,
-                "unit": unit,
-            },
-            "overrides": [],
-        },
-        "gridPos": {"h": grid[1], "w": grid[2], "x": grid[0], "y": y},
-        "id": 0,
-        "options": {
-            "legend": {
-                "calcs": legend_calcs if legend_calcs else ["mean", "max"],
-                "displayMode": "table",
-                "placement": "right",
-                "showLegend": True,
-            },
-            "tooltip": {"mode": "multi", "sort": "desc"},
-        },
-        "pluginVersion": "13.2.4",
-        "targets": unique_ref_ids(targets),
-        "title": title,
-        "type": "timeseries",
-    }
-    if links:
-        panel["links"] = links
-    return panel
-
-
-# A section handed to `rows()`: `(title, panels)` stacks as a collapsed row;
-# `(title, panels, False)` expands it onto the shared dashboard grid.
-Section = tuple[str, list[dict]] | tuple[str, list[dict], bool]
-
-
-def row(
-    title: str,
-    panels: list[dict],
-    *,
-    collapsed: bool = True,
-    y: int = 0,
-) -> dict:
-    """A row owning the panels beneath it.
-
-    Collapsed rows own a local grid and take one dashboard grid line. An
-    expanded row shares the dashboard grid: its children need absolute `y`
-    positions below the row header, and the next top-level row must start after
-    the last child. `rows()` handles that cursor for following sections.
-    """
+        fields["decimals"] = decimals
+    if unit == "percentunit":
+        fields["max"] = 1
     return {
-        "collapsed": collapsed,
-        "gridPos": {"h": 1, "w": W_FULL, "x": 0, "y": y},
-        "id": 0,
-        "panels": panels,
+        "id": pid,
         "title": title,
-        "type": "row",
-    }
-
-
-def rows(
-    sections: list[Section],
-    *,
-    start_y: int = 0,
-) -> list[dict]:
-    """Stack rows from `start_y`, advancing the grid for each one.
-
-    A collapsed row owns a local grid: its panels keep the `y` they were
-    written with, and the row takes one dashboard line. A section may pass
-    `collapsed=False` for a layout that needs the shared grid; its panels are
-    rebased below the row header in absolute coordinates, and the cursor moves
-    past the last child so the next row starts after the section rather than
-    one line under its header.
-    """
-    stacked: list[dict] = []
-    cursor = start_y
-    for section in sections:
-        title, panels = section[0], section[1]
-        collapsed = True if len(section) == 2 else section[2]
-        if collapsed:
-            stacked.append(row(title, panels, y=cursor))
-            cursor += 1
-            continue
-        children = [
+        "type": kind,
+        "description": description,
+        "datasource": DS,
+        "fieldConfig": {"defaults": fields, "overrides": []},
+        "targets": [
             {
-                **panel,
-                "gridPos": {
-                    **panel["gridPos"],
-                    "y": cursor + 1 + panel["gridPos"]["y"],
-                },
+                "refId": chr(65 + i),
+                "datasource": DS,
+                "editorMode": "code",
+                "expr": expr,
+                "legendFormat": legend,
+                "instant": instant,
+                "range": not instant,
+                "format": "time_series",
             }
-            for panel in panels
-        ]
-        stacked.append(row(title, children, collapsed=False, y=cursor))
-        cursor = max(
-            [cursor + 1, *(child["gridPos"]["y"] + child["gridPos"]["h"] for child in children)]
-        )
-    return stacked
-
-
-def text(title: str, body: str, grid: tuple[int, int, int, int], y: int = 0) -> dict:
-    return {
-        "datasource": DATASOURCE,
-        "description": "",
-        "gridPos": {"h": grid[1], "w": grid[2], "x": grid[0], "y": y},
-        "id": 0,
-        "options": {
-            "code": {"language": "plaintext", "showLineNumbers": False, "showMiniMap": False},
-            "content": body,
-            "mode": "markdown",
-        },
-        "pluginVersion": "13.2.4",
-        "title": title,
-        "type": "text",
+            for i, (legend, expr) in enumerate(series)
+        ],
+        "options": {},
     }
 
 
-def link(title: str, url_path: str) -> dict:
-    """A panel link — to a row on this dashboard, or to the other one."""
-    return {"targetBlank": False, "title": title, "url": url_path}
+def stat(pid, title, expr, description, unit="short", decimals=0, *, issue=False):
+    p = panel(pid, "stat", title, description, [(title, expr)], unit, decimals)
+    p["options"] = {
+        "reduceOptions": {"calcs": ["last"], "values": False, "fields": ""},
+        "textMode": "value",
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "text": {"valueSize": 38},
+    }
+    if issue:
+        fields = p["fieldConfig"]["defaults"]
+        fields["color"] = {"mode": "thresholds"}
+        fields["thresholds"] = {
+            "mode": "absolute",
+            "steps": [{"color": "text", "value": None}, {"color": "red", "value": 0.5}],
+        }
+    return p
 
 
-# A link from one dashboard to the other, so neither is a dead end. The
-# README claims the pair cross-reference, so it is part of the deliverable
-# rather than a nicety.
-# (url, title) — in that order, matching Grafana's own field names.
-CROSS_LINK = {
-    "technical": ("/d/memory_mcp-product", "Product metrics"),
-    "product": ("/d/memory_mcp-technical", "Technical metrics"),
-}
+def bars(
+    pid, title, series, description, unit="short", decimals=0, color="blue", *, multiline=False
+):
+    p = panel(pid, "bargauge", title, description, series, unit, decimals)
+    p["fieldConfig"]["defaults"]["color"]["fixedColor"] = color
+    p["options"] = {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": True,
+        "sizing": "auto",
+        "text": {"titleSize": 14, "valueSize": 18},
+        "minVizHeight": 18,
+        "maxVizHeight": 34,
+        "reduceOptions": {"calcs": ["last"], "values": False, "fields": ""},
+    }
+    if multiline:
+        p["options"]["namePlacement"] = "top"
+    return p
 
 
-def technical() -> dict:
-    """The on-call dashboard. RED: rate, errors, duration, then saturation.
+def trend(pid, title, series, description, unit="short", *, points=False):
+    p = panel(pid, "timeseries", title, description, series, unit)
+    fields = p["fieldConfig"]["defaults"]
+    fields["color"] = {"mode": "palette-classic-by-name"}
+    fields["custom"] = {
+        "drawStyle": "line",
+        "lineWidth": 2,
+        "lineInterpolation": "linear",
+        "fillOpacity": 6 if len(series) == 1 else 0,
+        "showPoints": "always" if points else "auto",
+        "pointSize": 5,
+        "spanNulls": False,
+        "stacking": {"mode": "none", "group": "A"},
+        "axisPlacement": "auto",
+        "scaleDistribution": {"type": "linear"},
+    }
+    for name, color in [
+        ("2xx|Success|Committed|remember", "blue"),
+        ("3xx|retract", "purple"),
+        ("4xx", "orange"),
+        ("5xx|Server error|1 hour", "red"),
+        ("6 hours", "orange"),
+        ("recall", "teal"),
+    ]:
+        if not any(
+            label in name.split("|") or label in ("{{outcome}}", "{{tool}}") for label, _ in series
+        ):
+            continue
+        p["fieldConfig"]["overrides"].append(
+            {
+                "matcher": {"id": "byRegexp", "options": f"/^({name})$/"},
+                "properties": [{"id": "color", "value": {"mode": "fixed", "fixedColor": color}}],
+            }
+        )
+    p["options"] = {
+        "legend": {"displayMode": "list", "placement": "bottom", "showLegend": True},
+        "tooltip": {"mode": "multi", "sort": "desc"},
+    }
+    return p
 
-    The order is the point. A panel that answers "is the service broken" is
-    above the fold, and every row below it explains one of those answers. A
-    dashboard ordered by subsystem forces the reader to know which subsystem is
-    responsible before they know whether anything is.
+
+def dashboard(kind, description, sections):
+    """Expanded children are siblings in Grafana classic JSON.
+
+    Each band is a (height, panels) pair. Collapsed detail belongs to its
+    row and consumes only the header until Grafana expands it.
     """
-    sections: list[Section] = []
-
-    sections.append(("Agent dispatch", [
-        timeseries("Calls by outcome · 1h", [
-            target("memory:agent_calls:increase1h", "{{tool}} · {{outcome}}")
-        ], (0, 8, 12, 8), "Tool responses, including application errors inside HTTP 200. Accepted means handed to a task."),
-        timeseries("Worst instance p95", [
-            target("memory:agent_call_duration:worst_p95", "{{tool}}"),
-            target("memory:agent_task_dispatch_age:worst_p95", "age at dispatch"),
-            target("memory:agent_task_duration:worst_p95", "creation to terminal"),
-            target("memory:mcp:worst_p95", "MCP HTTP"),
-        ], (12, 8, 12, 8), "Process summary quantiles. Dispatch age includes retries and excludes work still waiting.", unit="s"),
-        timeseries("Remember workers · 1h", [
-            target("memory:agent_task_enqueued:increase1h", "new tasks"),
-            target("memory:agent_task_attempts:increase1h", "{{attempt}} attempt"),
-            target("memory:agent_tasks:increase1h", "{{outcome}}"),
-        ], (0, 7, 8, 7), "Execution attempts and committed terminal transitions. Polling is excluded.", y=8),
-        timeseries("MCP transport · 5m", [
-            target("memory:mcp:traffic5m", "{{outcome}}"),
-        ], (8, 7, 8, 7), "Includes protocol requests. Client errors are excluded from the error budget.", y=8, unit="reqps"),
-        timeseries("Scrape health", [
-            target('up{job="memory_mcp"}', "{{instance}}")
-        ], (16, 7, 8, 7), "Zero means down. No series requires checking discovery and the collector.", y=8),
-        timeseries("Availability · 5xx fraction", [
-            target("memory:mcp:error_ratio5m", "MCP eligible"),
-            target("memory:http_requests:error_ratio5m", "all routes (legacy)"),
-        ], (0, 6, 24, 6), "MCP 5xx divided by MCP 2xx, 3xx and 5xx. Gaps indicate no eligible samples. Compare before switching alert routing.", y=15, unit="percentunit"),
-    ], False))
-
-    # ─── The helicopter view ──────────────────────────────────────────────────
-    #
-    # Everything above the fold exists to answer one question in about five
-    # seconds: is anything red, and if so where. It is first because that is the
-    # question an on-call engineer opens a dashboard with, and a dashboard that
-    # makes them read a chart to find out has already lost them.
-    #
-    # Three widgets, in the order the questions come:
-    #
-    #   1. Every stage's latency, one tile each. Slowness is what a stage does
-    #      while it is in trouble, and it shows before any failure does.
-    #   2. Failures — per operation, and across everything that is not an
-    #      operation. This is the "is it red" widget, and it has to be one
-    #      glance rather than a reading.
-    #   3. Whether the parts nobody is watching are still running, and how long
-    #      stage latency has looked like this. Both answer questions a current
-    #      value cannot, because their failure mode is *absence*.
-    #
-    # What this deliberately does not show: per-stage failures. The stage timers
-    # measure duration and nothing else, so a stage tile is a latency reading
-    # and never a pass/fail. Failures are counted one level up — at the
-    # operation, and in the subsystems below. A tile coloured like a health
-    # check but reading latency would be worse than saying which it is.
-    stage_budget = [
-        {"color": "green", "value": None},
-        {"color": "yellow", "value": 1},
-        {"color": "red", "value": 3},
-    ]
-
-    every_stage = [
-        stat(
-            "Every stage and operation, p95",
-            "",
-            "s",
-            (0, 10, 24, 10),
-            "One tile per stage of the pipeline and one per operation, coloured "
-            "by how long the slowest of them has been taking.\n\n"
-            "**This is the one widget that answers \"is anything red\", and it "
-            "is one widget on purpose.** Every tile is a duration in the same "
-            "unit, so they can be read in any order and the colour is the "
-            "verdict: under a second green, up to three amber, beyond that red.\n\n"
-            "**These tiles triage; they do not alert.** No alert reads an "
-            "operation or stage p95 — the page on slow requests is over HTTP "
-            "latency, at two seconds, and it is on the row below. So an amber "
-            "tile here means \"look at this\" rather than \"someone was "
-            "paged\", which is the distinction an overview row has to keep: "
-            "tiles that page are tiles people learn to ignore.\n\n"
-            "**Two families read as one pipeline.** The short names are the "
-            "inside of an operation — `query_embedding`, `ann_search`, "
-            "`extraction`, `embedding_provider`, `store_write` — and the longer "
-            "ones are the operations themselves. A red inner stage under a "
-            "green operation is the case worth looking at: something inside was "
-            "slow enough to matter and was absorbed anyway.\n\n"
-            "**A stage that has never run is absent, not zero.** A deployment "
-            "that never assembles context has no `query_embedding` tile, which "
-            "is a different thing from a fast one.",
-            thresholds=stage_budget,
-            decimals=3,
-        ),
-    ]
-    every_stage[0]["targets"] = [
-        target(
-            "memory:operation_duration:p95_5m",
-            "{{operation}}",
-            "A",
-        ),
-        target(
-            'max by (stage) (memory:pipeline_stage_duration:p95_5m)',
-            "{{stage}}",
-            "B",
-        ),
-    ]
-    every_stage[0]["options"]["textMode"] = "value_and_name"
-    sections.append(("Helicopter view — every stage at a glance", every_stage))
-
-    what_is_failing = [
-        stat(
-            "Every operation, failure rate",
-            "",
-            "percentunit",
-            (0, 10, 24, 10),
-            "One tile per operation: the share of its calls that failed over "
-            "fifteen minutes.\n\n"
-            "**The red/green widget of this dashboard**, and the first thing to "
-            "read after the stage tiles above. Green is exactly zero, so any "
-            "failure at all turns a tile red — a memory operation that fails "
-            "is a caller that lost context it was promised, and for that the "
-            "existence of the failure matters more than its size.\n\n"
-            "Read it against traffic rather than alone: a high ratio on an "
-            "operation nobody calls is a rounding error, and a low one on the "
-            "operation everyone depends on is an incident.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "red", "value": 0.0001},
-            ],
-            text_options={"titleSize": 14},
-        ),
-        stat(
-            "Everything else, failures per second",
-            "",
-            "ops",
-            (0, 9, 24, 9),
-            "The failures that do not belong to an operation: background passes "
-            "that failed or degraded, claim projection errors, sign-in "
-            "refusals, runtime refusals and registry drift.\n\n"
-            "**All of them per second, so they are comparable with each other "
-            "in a way the ratio tiles beside them are not** — a burst of "
-            "refusals and a slow registry drift are different "
-            "problems and sit side by side here. Registry drift is per kind, "
-            "because its two kinds are different faults.\n\n"
-            "**Amber means *something* failed, not that a lot did.** These "
-            "series sit next to alerts that fire at any non-zero rate — "
-            "`ClaimProjectionFailing` and `RegistryInconsistent` both fire at "
-            "`> 0` — so amber here is what a page looks like before it is one. "
-            "Red at a tenth per second is a sustained failure rather than a "
-            "threshold worth matching.\n\n"
-            "This is also the only place the whole service's failure surface "
-            "fits in one glance: an operation that fails 0.1% of the time and a "
-            "registry drift that never clears are both "
-            "visible from across the room.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "yellow", "value": 0.0001},
-                {"color": "red", "value": 0.1},
-            ],
-            y=10,
-            text_options={"titleSize": 12},
-        ),
-    ]
-    what_is_failing[0]["targets"] = [
-        target("memory:operation_calls:error_ratio15m", "{{operation}}", "A"),
-    ]
-    what_is_failing[1]["targets"] = [
-        target("memory:background_jobs:unhealthy_rate15m", "background {{pass}}", "A"),
-        target(
-            'sum(rate(memory_claim_pipeline_total{reason_code="internal"}[15m])) or vector(0)',
-            "claim projection",
-            "B",
-        ),
-        target("sum(memory:auth_refusals:rate15m)", "sign-in refusals", "C"),
-        target("sum(memory:runtime_refusals:rate15m)", "runtime refusals", "D"),
-        target(
-            "sum by (kind) (rate(memory_http_registry_reconciliation_total[15m])) or vector(0)",
-            "registry {{kind}}",
-            "E",
-        ),
-    ]
-    sections.append(("Helicopter view — what is failing", what_is_failing, False))
-
-    still_running = [
-        stat(
-            "Background jobs, since they last ran",
-            "memory:background_job:run_age_seconds",
-            "dtdurations",
-            (0, 9, 7, 9),
-            "How long since each background job last completed without "
-            "failing.\n\n"
-            "**The widget for the failure nobody sees.** A scheduler that stops "
-            "running produces no error, no refusal and no latency — nothing is "
-            "running to produce any — so no counter here can see it.\n\n"
-            "**One budget for every pass, and it is the lenient one**: a day "
-            "and a quarter of an hour, because archival runs daily by default "
-            "and a two-hour budget would leave its tile red for all but two "
-            "hours of every day. The three frequent schedulers get the budget "
-            "that actually suits them in the tile beside this one.\n\n"
-            "A failing pass does **not** refresh this clock, so a job that keeps "
-            "failing ages exactly like one that stopped — the same problem from "
-            "here, and the difference between them is on *Background jobs* "
-            "below.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "yellow", "value": 90000},
-                {"color": "red", "value": 108000},
-            ],
-        ),
-        stat(
-            "Frequent schedulers, since they last ran",
-            'memory:background_job:run_age_seconds{pass=~"task|provisioning|embedding_backfill"}',
-            "dtdurations",
-            (7, 9, 5, 9),
-            "Lease renewal, durable tasks and embedding recovery on the budget "
-            "their cadence deserves: red at eighty seconds, against intervals "
-            "of seconds and a minute.\n\n"
-            "**Without this tile, a stalled lease scheduler would take a day to "
-            "be noticed** — the lenient budget in the tile beside this one has "
-            "to clear a daily pass, and a budget loose enough for that is "
-            "useless for a per-second one. The three passes also appear in "
-            "that tile; this is the one that answers within minutes.\n\n"
-            "Absent when a pass has never run, which is a deployment that has "
-            "not enabled it rather than one that has lost it.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "red", "value": 80},
-            ],
-            graph_mode="area",
-            orientation="horizontal",
-        ),
-        stat(
-            "Stage latency, over time",
-            "max by (stage) (memory:pipeline_stage_duration:p95_5m)",
-            "s",
-            (12, 9, 12, 9),
-            "Every inner stage as one figure: its current p95, and the "
-            "sparkline of its recent run.\n\n"
-            "**What a current number cannot answer: for how long.** The figure "
-            "does not tell a stage that spiked and recovered from one that has "
-            "been slow since the deploy — the shape under it does, and that is "
-            "what an incident review reads.\n\n"
-            "Five stages, the inner stages only: adding the operations would "
-            "double the figures for a coarser reading of the same thing.\n\n"
-            "**Colour is a floor here, not the alarm.** Red starts at eighty "
-            "seconds; the triage budget of one and three seconds lives in the "
-            "stage tiles at the top of this dashboard, and this row answers "
-            "*which stage, and for how long* rather than *is anything red*.\n\n"
-            "Absent when a stage has never run, which is a switched-off "
-            "subsystem rather than a fast one.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "red", "value": 80},
-            ],
-            legend="{{stage}}",
-            graph_mode="area",
-            orientation="horizontal",
-        ),
-    ]
-    sections.append(("Helicopter view — is it still running", still_running))
-
-    overview = [
-        stat(
-            "Server errors",
-            "sum(memory:http_requests:server_error_rate5m)",
-            "reqps",
-            (0, 5, 4, 5),
-            "Requests per second answered 5xx. Across all routes, a 5xx is "
-            "a request the service failed to serve, whatever the client sent. "
-            "Read against the traffic panel beside it — a high rate on a quiet "
-            "service and a low rate on a busy one are different problems.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "yellow", "value": 0.01},
-                {"color": "red", "value": 0.1},
-            ],
-            links=[link("Errors over time ↓", "#traffic-and-errors")],
-        ),
-        stat(
-            "p95 latency",
-            "memory:http_request_duration:p95_5m_total",
-            "s",
-            (4, 5, 4, 5),
-            "The 95th percentile of request duration across every route, taken "
-            "as the worst route rather than an average of percentiles. Averages "
-            "of percentiles are not percentiles: one slow endpoint among many "
-            "fast ones is exactly the case an average hides.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "yellow", "value": 0.5},
-                {"color": "red", "value": 2},
-            ],
-            graph_mode="area",
-            links=[link("Latency by route ↓", "#http-latency")],
-        ),
-        stat(
-            "Traffic",
-            "memory:http_requests:rate5m_total",
-            "reqps",
-            (8, 5, 4, 5),
-            "Requests per second served, whole service. Traffic is the "
-            "denominator every other rate here is really a fraction of, and a "
-            "sudden drop is its own incident: nothing is arriving.",
-            thresholds=[
-                {"color": "text", "value": None},
-            ],
-            graph_mode="area",
-        ),
-        stat(
-            "Error ratio",
-            "memory:http_requests:error_ratio5m",
-            "percentunit",
-            (12, 5, 4, 5),
-            "Server errors over all requests. Includes scrapes and differs from the MCP objective. "
-            "A 0.1% ratio on a busy service is more failures than a "
-            "10% ratio on a quiet one, which is why the rate is beside it "
-            "rather than instead of it.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "yellow", "value": 0.001},
-                {"color": "red", "value": 0.01},
-            ],
-            decimals=0,
-            graph_mode="area",
-        ),
-        text(
-            "How to read this row",
-            "Four numbers, and they answer one question: **is the service "
-            "working?**\n\n"
-            "- **Server errors** — requests that failed. If it is red, go to the "
-            "*Traffic and errors* row.\n"
-            "- **p95 latency** — slow is a failure too, and often the earlier "
-            "one. If it is yellow while errors are green, the service is "
-            "degrading rather than broken.\n"
-            "- **Traffic** — a sudden collapse is its own incident, and no error "
-            "panel will show it: a service receiving nothing fails nothing.\n"
-            "- **Error ratio** — errors as a fraction of what arrived, which is "
-            "useful for transport diagnostics only.\n\n"
-            "Everything below explains one of these four. Read top to bottom "
-            "until something is non-zero, then stop — you have found it.",
-            (16, 5, 8, 5),
-        ),
-    ]
-    sections.append(("Overview — the four golden signals", overview))
-
-    traffic = [
-        timeseries(
-            "Requests per second, by route",
-            [
-                target(
-                    "memory:http_requests:rate5m",
-                    "{{route}} · {{method}}",
-                )
-            ],
-            (0, 8, 12, 8),
-            "Traffic per route, five-minute rate. A route is the router's own "
-            "pattern with path parameters collapsed, so this is bounded by what "
-            "the server declares — and a path parameter's value never reaches a "
-            "label.",
-            unit="reqps",
-            legend_calcs=["mean", "max", "sum"],
-        ),
-        timeseries(
-            "Responses by status class",
-            [
-                target(
-                    "memory:http_requests:rate5m_errors",
-                    "{{outcome}} · {{route}}",
-                )
-            ],
-            (12, 8, 12, 8),
-            "Failures per second, split by status class. `4xx` and `5xx` are "
-            "kept apart on purpose: a `4xx` is very often the service working "
-            "correctly — an unauthenticated request, a bad id — and folding it "
-            "into one error number makes a healthy service look broken.",
-            unit="reqps",
-            legend_calcs=["mean", "max"],
-        ),
-    ]
-    sections.append(("Traffic and errors", traffic))
-
-    latency = [
-        timeseries(
-            "Latency percentiles over time",
-            [
-                target("memory:http_request_duration:p50_5m_total", "p50"),
-                target("memory:http_request_duration:p95_5m_total", "p95"),
-                target("memory:http_request_duration:p99_5m_total", "p99"),
-            ],
-            (0, 8, 12, 8),
-            "p50, p95 and p99 per route, plus the service-wide worst. Read the "
-            "gap between p50 and p99: a wide gap means a minority of requests is "
-            "very slow, which is a different problem from everything being "
-            "uniformly slow.",
-            unit="s",
-            legend_calcs=["mean", "max", "lastNotNull"],
-        ),
-        timeseries(
-            "p95 by route",
-            [target("memory:http_request_duration:p95_5m", "{{route}} · {{outcome}}")],
-            (12, 8, 12, 8),
-            "The same percentile, one line per route. This is the panel that "
-            "answers *which* endpoint — every line here is a router pattern, so "
-            "a slow line names the endpoint rather than a class of requests.",
-            unit="s",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-    ]
-    sections.append(("HTTP latency", latency))
-
-    saturation = [
-        timeseries(
-            "Requests in flight",
-            [target("memory:http_requests:inflight", "in flight")],
-            (0, 7, 12, 7),
-            "Requests currently being served. The saturation signal, and an "
-            "honest one: the gauge is raised when a request enters a handler and "
-            "lowered when it leaves, so a scrape only sees a non-zero value when "
-            "it happened to land inside one. **A flat zero is the normal case "
-            "and is not evidence of an idle server** — read it as 'no request was "
-            "in flight at the instant of the scrape'.",
-            unit="short",
-            min_=0,
-        ),
-        text(
-            "Why this gauge is mostly zero",
-            "It is raised with `+1` on entry to a handler and `-1` on the way "
-            "out, with no `await` in between.\n\n"
-            "A scrape has to land in that window to see anything. For a service "
-            "handling a request per second, most scrapes miss.\n\n"
-            "What it *does* tell you, correctly:\n"
-            "- A value that never leaves zero across many scrapes, while traffic "
-            "is non-zero, means requests are fast enough to miss the window — "
-            "not that the server is idle.\n"
-            "- A value that *sticks* above zero across consecutive scrapes means "
-            "requests are slow enough to be caught, and the number is how many "
-            "were in flight at once.\n\n"
-            "So: read the trend across scrapes, never a single sample. Process CPU, "
-            "RSS and swap are not exported as continuous application series: "
-            "host and container readings belong on node_exporter and cAdvisor "
-            "dashboards. The HTTP memory diagnostics row is the narrow "
-            "exception for allocator-internal attribution; it is not a "
-            "replacement for process RSS or container accounting.",
-            (12, 7, 12, 7),
-        ),
-    ]
-    sections.append(("Saturation", saturation))
-
-    maintenance_pool = [
-        timeseries(
-            "Maintenance pool occupancy",
-            [
-                target("memory_http_maintenance_sessions", "resident sessions"),
-                target("memory_http_maintenance_bindings", "bindings in progress"),
-                target("memory_http_maintenance_active_leases", "active leases"),
-            ],
-            (0, 7, 8, 7),
-            "Sessions and binds share the configured capacity of 32. Active "
-            "leases pin their session while a pass is running; a rising binding "
-            "line that does not settle can indicate slow or repeatedly failing "
-            "namespace setup.",
-            unit="short",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-        stat(
-            "Pool metadata",
-            "memory_http_maintenance_metadata_bytes",
-            "bytes",
-            (8, 7, 4, 7),
-            "Owner-accounted key and slot metadata, capped at 1 MiB. This excludes "
-            "the SurrealDB SDK clients themselves, whose process memory is measured "
-            "by the workload sampler.",
-            thresholds=[
-                {"color": "green", "value": None},
-                {"color": "yellow", "value": 786432},
-                {"color": "red", "value": 1048576},
-            ],
-            decimals=0,
-        ),
-        timeseries(
-            "Session binds, reuse and evictions",
-            [
-                target("rate(memory_http_maintenance_binds_total[5m])", "binds / s"),
-                target("rate(memory_http_maintenance_reuse_total[5m])", "reuse / s"),
-                target("rate(memory_http_maintenance_evictions_total[5m])", "evictions / s"),
-            ],
-            (12, 7, 12, 7),
-            "After warmup, scheduler ticks should mostly reuse bound sessions. "
-            "Sustained bind or eviction rates show connection churn and explain "
-            "SurrealDB signin and attach traffic.",
-            unit="ops",
-            legend_calcs=["mean", "max", "lastNotNull"],
-        ),
-    ]
-    sections.append(("Maintenance client pool", maintenance_pool))
-
-    maintenance_events = [
-        timeseries(
-            "Maintenance scheduling and outcomes",
-            [
-                target(
-                    "sum by (category, event, outcome) "
-                    "(rate(memory_http_maintenance_events_total[5m]))",
-                    "{{category}} · {{event}} · {{outcome}}",
-                )
-            ],
-            (0, 8, 24, 8),
-            "Scheduler lifecycle by fixed maintenance category. Cadence skips are "
-            "expected for slower jobs; `runtime_shutdown` skips show work that was "
-            "dispatched but did not acquire a permit before shutdown. Categories "
-            "and outcomes are bounded; tenant, namespace and SQL values are not "
-            "labels.",
-            unit="ops",
-            legend_calcs=["mean", "max", "lastNotNull"],
-        )
-    ]
-    sections.append(("Maintenance cadence", maintenance_events))
-
-    # The layer beneath every panel above it. A scrape that has stopped makes
-    # all of them read empty, and empty is also what an idle service looks
-    # like — which is exactly the confusion the liveness alerts are split
-    # over, and this row is where a responder sees which one it is.
-    collection = [
-        stat(
-            "Scrape up",
-            'min(up{job="memory_mcp"})',
-            "short",
-            (0, 7, 6, 7),
-            "Whether the last scrape of `job=\"memory_mcp\"` succeeded: 1 "
-            "answered, 0 did not. `up` is generated by the collector, not by "
-            "the service, so this panel reads **No data** where no scrape "
-            "configuration is installed (`observability/vmagent/vmagent.yml` "
-            "or `observability/prometheus.yml`) — No data means 'not "
-            "collected', which is not the same as healthy.",
-            thresholds=[
-                {"color": "red", "value": None},
-                {"color": "green", "value": 1},
-            ],
-            decimals=0,
-        ),
-        timeseries(
-            "Target up over time",
-            [target('up{job="memory_mcp"}', "{{instance}}")],
-            (6, 7, 12, 7),
-            "One line per scraped instance. A drop to 0 is a failed scrape, "
-            "not a slow request: the collector could not reach `/metrics` at "
-            "all, and every other panel on this dashboard is blind while it "
-            "stays there. A *gap* rather than a zero means the collector "
-            "itself was not running — the target may have been fine the whole "
-            "time.",
-            unit="short",
-            min_=0,
-            legend_calcs=["lastNotNull", "min"],
-        ),
-    ]
-    build_version = stat(
-        "Build version",
-        'max by (version) (memory_build_info)',
-        "short",
-        (18, 7, 6, 7),
-        "The version this exposition was built from, collapsed to one series "
-        "per version — so a rollout in progress shows both versions rather "
-        "than one blended figure, and a deploy that did not take is visible "
-        "as a number that never moved. The value is a marker (always 1); the "
-        "label is the payload, so the panel shows the label.",
-    )
-    # The value carries nothing and the label carries everything, so the panel
-    # renders the series name instead of the number it is attached to.
-    build_version["targets"][0]["legendFormat"] = "{{version}}"
-    build_version["options"]["textMode"] = "name"
-    collection.append(build_version)
-    sections.append(("Collection health", collection))
-
-    preflight_panels = [
-        timeseries(
-            "Fully collected body size p95",
-            [
-                target(
-                    'memory_http_preflight_body_bytes{quantile="0.95"}',
-                    "p95",
-                )
-            ],
-            (0, 8, 12, 0),
-            "The 95th percentile of fully collected request body bytes. This is "
-            "an exporter summary, not a histogram: the family exposes quantile "
-            "lines plus `_sum` and `_count`, with no `_bucket` or `le` label. "
-            "Fully collected malformed JSON is included; partial, refused, "
-            "read-error and cancelled bodies are not.",
-            unit="bytes",
-            legend_calcs=["lastNotNull", "max"],
-        ),
-        timeseries(
-            "Preflight refusals by reason",
-            [
-                target(
-                    "sum by (reason) (rate(memory_http_preflight_refusals_total[5m]))",
-                    "{{reason}}",
-                )
-            ],
-            (12, 8, 12, 0),
-            "The rate of bounded preflight refusals. The only reasons are "
-            "`request_capacity`, `aggregate_byte_capacity` and `body_limit`; "
-            "body stream errors are not counted as capacity refusals.",
-            unit="ops",
-            legend_calcs=["mean", "max"],
-        ),
-    ]
-    reservation_panels = [
-        stat(
-            "Reserved preflight requests",
-            "memory_http_preflight_reserved_requests",
-            "short",
-            (0, 6, 8, 0),
-            "Request slots currently held while HTTP preflight collects bodies. "
-            "Refreshed by the existing upkeep worker, not by scrapes.",
-            decimals=0,
-        ),
-        stat(
-            "Reserved preflight bytes",
-            "memory_http_preflight_reserved_bytes",
-            "bytes",
-            (8, 6, 8, 0),
-            "Bytes charged to the process-wide preflight budget. This is the "
-            "reservation ledger, not exact resident body memory or RSS.",
-            decimals=0,
-        ),
-        stat(
-            "Resident tenant runtimes",
-            "memory_http_tenant_runtime_count",
-            "short",
-            (16, 6, 8, 0),
-            "Ready or draining runtimes resident in the bounded pool. Loading "
-            "slots and failed activations are not counted.",
-            decimals=0,
-        ),
-    ]
-    cache_panels = [
-        timeseries(
-            "Resident cache-accounted bytes",
-            [
-                target("memory_http_context_cache_accounted_bytes", "context cache"),
-                target("memory_http_query_cache_accounted_bytes", "query cache"),
-            ],
-            (0, 8, 24, 0),
-            "Owner-accounted context and query cache estimates summed over "
-            "resident runtimes. These owner estimates are not complete heap "
-            "accounting or process RSS.",
-            unit="bytes",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-    ]
-    background_panels = [
-        timeseries(
-            "Background embedding task counts",
-            [
-                target(
-                    "memory_http_background_embedding_admitted_tasks",
-                    "admitted",
-                ),
-                target(
-                    "memory_http_background_embedding_running_tasks",
-                    "running",
-                ),
-            ],
-            (0, 8, 12, 0),
-            "Admitted and currently running work from the one process-wide "
-            "background embedding coordinator. These are not summed per tenant.",
-            unit="short",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-        timeseries(
-            "Background embedding retained bytes",
-            [
-                target(
-                    "memory_http_background_embedding_retained_bytes",
-                    "retained input",
-                )
-            ],
-            (12, 8, 12, 0),
-            "Input bytes retained by admitted background embedding work in the "
-            "process-wide coordinator. This owner ledger is not full heap or RSS.",
-            unit="bytes",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-    ]
-    interpretation_panels = [
-        text(
-            "How to read these gauges",
-            "These are bounded owner-accounting gauges, not process memory. They "
-            "cover only the preflight budget, resident runtime caches and the "
-            "background task coordinator; allocator retention, SDK/database "
-            "internals and other heap are outside them. **Do not add them and "
-            "call the result RSS.** Use controlled `xtask` process sampling for "
-            "`VmRSS`/`VmSwap`, and keep host/container exporter values separate. "
-            "The *Allocator attribution* row is the one exception worth knowing "
-            "about: those gauges are glibc's accounting of the heap itself, so "
-            "they describe what the allocator holds rather than what an owner "
-            "charged — read them there, not here.",
-            (0, 8, 24, 0),
-        ),
-    ]
-    allocator_panels = [
-        timeseries(
-            "Allocator arena, in use and free",
-            [
-                target("memory_alloc_arena_bytes", "arena"),
-                target("memory_alloc_in_use_bytes", "in use"),
-                target("memory_alloc_free_bytes", "free"),
-            ],
-            (0, 8, 6, 0),
-            "Aggregate glibc mallinfo2 accounting across arenas; `arena`, "
-            "`in-use` and `free` share the same non-mmap scope. A large free "
-            "value is allocator-free space, not a guarantee that all of it can "
-            "be returned to the OS. Absent off Linux/glibc, never zero.",
-            unit="bytes",
-            legend_calcs=["lastNotNull", "max"],
-        ),
-        timeseries(
-            "Allocator mmap'd blocks and main-arena top chunk",
-            [
-                target("memory_alloc_mmap_bytes", "mmap'd"),
-                target("memory_alloc_keepcost_bytes", "keepcost"),
-            ],
-            (6, 8, 6, 0),
-            "`hblkhd` counts bytes in mmap allocations outside arena accounting. "
-            "`keepcost` is the main arena's top-chunk statistic, not a guarantee "
-            "of what `malloc_trim(0)` will return. `MALLOC_TRIM_THRESHOLD_` "
-            "controls when automatic trimming is attempted; it does not directly "
-            "force `keepcost` to zero.",
-            unit="bytes",
-            legend_calcs=["lastNotNull", "max"],
-        ),
-        stat(
-            "Heap extent",
-            "memory_alloc_heap_bytes",
-            "bytes",
-            (12, 8, 6, 0),
-            "The width of the main `[heap]` mapping in `/proc/self/maps`. This "
-            "virtual extent has a different scope from aggregate `mallinfo2` "
-            "accounting and is not resident memory by itself.",
-            decimals=0,
-        ),
-        stat(
-            "Arena in-use fraction",
-            "memory:alloc:arena_in_use_ratio",
-            "short",
-            (18, 8, 6, 0),
-            "Aggregate `mallinfo2.uordblks` divided by `mallinfo2.arena`. Both "
-            "values share the same non-mmap arena scope. A lower fraction means "
-            "a larger share of arena-accounted bytes are free; it does not "
-            "measure process RSS or the `[heap]` mapping extent.",
-            decimals=2,
-        ),
-    ]
-    # One top-level row each, never rows inside a row. Grafana's schema has a
-    # single row level: panels nested inside a row are dropped on import,
-    # which is how this section once shipped empty rows with its widgets
-    # missing. `check_dashboards.py` rejects nesting so it cannot come back.
-    sections.append(
-        ("HTTP memory diagnostics — Preflight body collection", preflight_panels)
-    )
-    sections.append(
-        (
-            "HTTP memory diagnostics — Preflight reservations and runtimes",
-            reservation_panels,
-        )
-    )
-    sections.append(
-        ("HTTP memory diagnostics — Resident runtime caches", cache_panels)
-    )
-    sections.append(
-        (
-            "HTTP memory diagnostics — Background embedding coordinator",
-            background_panels,
-        )
-    )
-    sections.append(
-        ("HTTP memory diagnostics — Allocator attribution", allocator_panels)
-    )
-    sections.append(
-        ("HTTP memory diagnostics — Accounting limits", interpretation_panels)
-    )
-
-    jobs = [
-        timeseries(
-            "Scheduler passes by outcome",
-            [target("memory:background_jobs:rate15m", "{{pass}} · {{outcome}}")],
-            (0, 8, 24, 8),
-            "Lease and task scheduler passes, by outcome. `degraded` is its own "
-            "value and means the pass itself succeeded while some tenant's step "
-            "was refused — neither a failure of the pass nor a healthy one, and "
-            "the reason it is not folded into `ok`.",
-            y=13,
-            unit="ops",
-            legend_calcs=["mean", "max"],
-        ),
-        timeseries(
-            "Unhealthy passes",
-            [target("memory:background_jobs:unhealthy_rate15m", "{{pass}}")],
-            (0, 9, 24, 9),
-            "Passes that failed or degraded, per scheduler. A steady non-zero "
-            "line here is a subsystem that has been failing quietly for a while.",
-            y=21,
-            unit="ops",
-            legend_calcs=["mean", "max"],
-        ),
-        timeseries(
-            "Job duration p95",
-            [target("memory:background_job_duration:p95_5m", "{{pass}}")],
-            (0, 13, 24, 13),
-            "How long one pass takes. Timed from when the job started running, "
-            "not when it was scheduled, so queue wait is not counted as work.",
-            unit="s",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-    ]
-    sections.append(("Background jobs", jobs, False))
-
-    refusals = [
-        timeseries(
-            "Refusals by operation",
-            [target("memory:runtime_refusals:rate15m", "{{op}}")],
-            (0, 8, 12, 8),
-            "The HTTP runtime refusing to serve: a quota registry that could not "
-            "be reached, a lease that could not be released, a tenant runtime "
-            "that would not activate. These answer `5xx` with a generic body, so "
-            "a client is told nothing and the log line's request id is the only "
-            "way their report reaches an operator. Counted at the one point "
-            "every warning passes through, so both logging entry points are "
-            "counted exactly once.",
-            unit="ops",
-            legend_calcs=["mean", "max", "sum"],
-        ),
-        timeseries(
-            "Registry reconciliation",
-            [
-                target(
-                    'sum by (kind) (rate(memory_http_registry_reconciliation_total[15m]))',
-                    "{{kind}}",
-                )
-            ],
-            (12, 8, 12, 8),
-            "Tenant namespaces reconciliation found wrong: registered but "
-            "unbound, or bound to nothing. One increment per affected namespace "
-            "per pass, and a pass runs at most once a minute — so a non-zero "
-            "rate is a standing inconsistency, not a transient.",
-            unit="ops",
-            legend_calcs=["mean", "max"],
-        ),
-    ]
-    sections.append(("Runtime refusals", refusals))
-
-    auth = [
-        timeseries(
-            "Refusals by branch",
-            [target("memory:auth_refusals:rate15m", "{{branch}}")],
-            (0, 8, 12, 8),
-            "The identity callback declining a sign-in, by reason. Branches are "
-            "a fixed set — state mismatch, nonce, id token, missing code, "
-            "provider error, and `signup_invite_only`.\n\n"
-            "**These are refusals only.** A successful sign-in is not counted, "
-            "so this cannot be read as a success rate, and the panel below says "
-            "so rather than inviting that reading.",
-            unit="ops",
-            legend_calcs=["mean", "max"],
-        ),
-        text(
-            "Reading `signup_invite_only`",
-            "The sign-up gate answering `403`, and the one branch that is a "
-            "*configuration* fact rather than a fault.\n\n"
-            "A deployment with `MEMORY_MCP_HTTP_SIGNUP_MODE=invite_only` and no "
-            "invitation issued refuses every self-service sign-up — correctly, "
-            "and indefinitely. Anyone seeing this branch has usually found the "
-            "chicken-and-egg: the administrator door is the way in, and "
-            "provisioning the first account through it is a one-time step.\n\n"
-            "**A rise here is not an outage.** Every other branch on the left is "
-            "worth investigating; this one means either an attack, or a "
-            "deployment whose policy closed without anyone noticing.",
-            (12, 8, 12, 8),
-        ),
-    ]
-    sections.append(("Authentication", auth))
-
-    stages = [
-        timeseries(
-            "Stage latency p95",
-            [target("memory:pipeline_stage_duration:p95_5m", "{{operation}} · {{stage}}")],
-            (0, 9, 24, 9),
-            "Where a memory operation spends its time, stage by stage. The five "
-            "measured stages are the embedding provider, the vector index, "
-            "extraction and the store write.\n\n"
-            "An operation's total says *that* something is slow. This says "
-            "*which part* — and the candidates need different fixes: a slow "
-            "embedding provider is someone else's problem, a slow vector index "
-            "is the index, a slow store write is the database.",
-            unit="s",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-        timeseries(
-            "Operation latency p95",
-            [target("memory:operation_duration:p95_5m", "{{operation}}")],
-            (0, 11, 24, 11),
-            "The total, per operation, for comparison with the stages beside it. "
-            "A stage that accounts for nearly all of the total is the stage to "
-            "look at; a set of stages that each account for a little is a "
-            "different kind of slow.",
-            y=9,
-            unit="s",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-    ]
-    sections.append(("Pipeline stages", stages, False))
-
-    claims = [
-        timeseries(
-            "Claim pipeline events",
-            [target("memory:claim_pipeline:rate15m", "{{stage}} · {{outcome}}")],
-            (0, 11, 24, 11),
-            "Claim projection and reconciliation, by stage and outcome. "
-            "Outcomes worth watching are `supersession` and `contradiction`: a "
-            "rise in either means the knowledge graph is finding claims that "
-            "disagree, which is the policy working rather than failing.",
-            y=8,
-            unit="ops",
-            legend_calcs=["mean", "max"],
-        ),
-        stat(
-            "Active relations",
-            "memory:claim_relations:active",
-            "short",
-            (0, 8, 4, 8),
-            "Claim relations currently stored, across schema and outcome. A "
-            "level, read as it stands.\n\n"
-            "**This under-reports.** A series only exists once it has been set at "
-            "least once, so a schema with no relations of some outcome is absent "
-            "from the exposition rather than zero. A sudden drop in the total is "
-            "real; a missing contribution is not a measurement.",
-            decimals=0,
-            graph_mode="area",
-        ),
-        stat(
-            "Mean candidates per slot",
-            "memory:claim_candidates:mean15m",
-            "short",
-            (4, 8, 4, 8),
-            "Candidates considered for one claim slot, averaged.\n\n"
-            "A **mean, deliberately** — the family is exported as a summary, so a "
-            "quantile would read zero for both 'no candidates' and 'a handful', "
-            "which is the exact distinction this number exists to show. A rising "
-            "mean means reconciliation is scanning more to place each claim.",
-            graph_mode="area",
-        ),
-        stat(
-            "Projection job ensure attempts, per second",
-            "memory:claim_backfill_job_ensure_attempts:rate15m",
-            "ops",
-            (8, 8, 4, 8),
-            "Rate of idempotent attempts to ensure a projection job for each "
-            "fact with an identifier, by outcome. An `ensured` attempt means "
-            "the job exists after the call; it may already have existed. A "
-            "`failed` attempt means ensuring the job failed.\n\n"
-            "This is scheduling activity, not completed fact projection, "
-            "unique facts processed, or worker throughput. Pair it with the "
-            "durable claim-job queue and active-relation level to assess whether "
-            "the background worker is keeping up.",
-            graph_mode="area",
-        ),
-        timeseries(
-            "Reconciliation latency p95",
-            [
-                target(
-                    'max(memory_claim_pipeline_duration_seconds{quantile="0.95"})',
-                    "p95",
-                )
-            ],
-            (12, 8, 12, 8),
-            "How long a claim reconciliation pass takes. Recorded for the "
-            "`reconcile` stage; projection is fast enough not to need a panel.",
-            unit="s",
-            legend_calcs=["max", "lastNotNull"],
-        ),
-    ]
-    sections.append(("Claims", claims, False))
-
-    sections.append((
-        "Reference",
-        [
-            text(
-                "Metric families on this dashboard",
-                "All figures come from recording rules in "
-                "`observability/recording_rules.yml`, so a derived number is "
-                "computed once per interval rather than once per panel refresh. "
-                "Every family is described at its source in "
-                "`crates/memory-mcp/src/shared/observability.rs`, and each "
-                "description names the trap that family has.\n\n"
-                "**The four that will mislead you if read naively:**\n\n"
-                "1. `memory_operation_results_total` counts work produced. Its "
-                "`rate()` is meaningless; `increase()` over a window is the "
-                "question. The product dashboard uses it that way.\n"
-                "2. `memory_operation_stock` and `memory_claim_relations_active` "
-                "are levels, set rather than accumulated, so they are read as "
-                "they stand.\n"
-                "3. **Every histogram is exported as a summary, not as "
-                "buckets** — there is no `le` label, and latency is read from "
-                "the `quantile=\"…\"` lines. Configuring buckets would switch the "
-                "exporter process-wide and cost every duration metric its "
-                "quantiles.\n"
-                "4. `4xx` is not availability. It is very often the service "
-                "working correctly.\n\n"
-                "**Known gaps, deliberately:**\n\n"
-                "- No process metrics (RSS, CPU, uptime). They are host and "
-                "container figures, not application ones: read them from "
-                "node_exporter and cAdvisor on their own dashboards, and use "
-                "the *Saturation* row here for what the application itself "
-                "can saturate on. The one exception is the *Allocator "
-                "attribution* row: glibc's `mallinfo2` accounting and the "
-                "`[heap]` extent describe this process's heap, which no "
-                "collector can see, and they are absent rather than zero off "
-                "Linux/glibc.\n"
-                "- `up` and `memory_build_info` come from the collection "
-                "layer rather than from a request — `up` is generated by the "
-                "collector and exists only where a scrape configuration is "
-                "installed, and the build stamp is written once at startup. "
-                "Both are on the *Collection health* row.\n"
-                "- No cross-tenant label. It would be unbounded; the tenant "
-                "fingerprint lives in the logs instead.",
-                (0, 12, 24, 12),
-            )
-        ],
-    ))
-
-    return dashboard(
-        "memory_mcp — technical",
-        "RED, from symptom to cause. Starts with the four golden signals and "
-        "descends into the subsystem explaining each one. Everything is read "
-        "from recording rules, not recomputed per panel. For what the system "
-        "holds rather than how it is behaving, see the product dashboard: "
-        f"{CROSS_LINK['technical'][0]}.",
-        rows(sections),
-        tags=["memory_mcp", "technical", "red"],
-        cross_link=(CROSS_LINK["technical"][0], CROSS_LINK["technical"][1]),
-    )
-
-
-def product() -> dict:
-    """Delivery outcomes first. Keep legacy pipeline diagnostics separate."""
-    sections: list[tuple[str, list[dict]]] = []
-
-    sections.append(("Pipeline samples", [
-        timeseries("Latest stock by reporting process", [
-            target('memory_operation_stock{result=~"active_facts|communities|archival_candidates"}',
-                   "{{instance}} · {{operation}} · {{result}}"),
-        ], (0, 7, 16, 7), "Latest local lifecycle sample. Successive readings can represent different namespaces. No fleet inventory or growth rate can be inferred."),
-        timeseries("Reported claim relations", [
-            target("memory:claim_relations:active", "reported relations"),
-        ], (16, 7, 8, 7), "Only observed pipeline projections contribute. This is not a count of agent observations."),
-    ]))
-    sections.append(("Last write", [
-        timeseries("Time since last knowledge write", [target("memory:knowledge:age_seconds", "age")],
-                   (0, 7, 24, 7), "Latest observed write across reporting processes. Quiet periods and replays are normal.", unit="dtdurations")
-    ]))
-    sections.append(("Operator pipeline output", [
-        timeseries(f"Pipeline results · {window}", [
-            target(f"memory:operation_results:increase{window}", "{{result}}")
-        ], (12 * index, 7, 12, 7), "Rolling operator results. Reprocessing can contribute repeatedly. Agent commits and retrieval quality are measured separately.",
-                   legend_calcs=["lastNotNull"])
-        for index, window in enumerate(("1h", "1d"))
-    ]))
-    sections.append(("Operator extraction ratios", [
-        stat("Facts per ingested episode · 24h", "memory:operation_results:facts_per_episode1d",
-             "short", (0, 6, 12, 6), "Re-extraction and inline input skew this ratio. It is not a measure of truth or usefulness."),
-        stat("Links per extracted entity · 24h", "memory:operation_results:links_per_entity1d",
-             "short", (12, 6, 12, 6), "Graph output depends on input type and extraction settings. Compare like workloads only."),
-    ]))
-
-    sections.append((
-        "Extraction warnings",
-        [
-            timeseries(
-                "Extraction warnings",
-                [
-                    target(
-                        'sum(rate(memory_operation_results_total{result="warnings"}[15m])) or vector(0)',
-                        "warnings",
-                    )
-                ],
-                (0, 8, 24, 8),
-                "Warnings raised during extraction, per second. These are the "
-                "interesting failures: the operation succeeded, but something about "
-                "the input was worth flagging. A flat zero across a busy day is a "
-                "sign the warnings are not being raised, not that the input is "
-                "clean.",
-                unit="ops",
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
-    sections.append((
-        "Claim outcomes",
-        [
-            timeseries(
-                "Claim outcomes",
-                [
-                    target(
-                        'memory:claim_pipeline:rate15m{stage="reconcile"} or vector(0)',
-                        "{{outcome}}",
-                    )
-                ],
-                (0, 8, 24, 8),
-                "What reconciliation found when comparing claims. "
-                "`supersession` and `contradiction` are the policy working — two "
-                "claims about the same thing that disagree, caught and resolved. A "
-                "sudden rise in either is worth a look: it means the knowledge is "
-                "becoming less consistent, not more.",
-                unit="ops",
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
-
-    sections.append((
-        "Access and automation",
-        [
-            timeseries(
-                "Sign-ins, per second",
-                [target("memory:auth_signins:rate15m", "sign-ins")],
-                (0, 8, 24, 8),
-                "Sign-ins that completed and issued a session.\n\n"
-                "The other half of the refusal row below this one: sign-ins "
-                "through "
-                "the OIDC browser flow that completed and issued a session. "
-                "**It counts arrivals and nothing about who they are** — no "
-                "account, no subject, no tenant label, because a metric carrying "
-                "an identifier is a disclosure rather than a measurement.\n\n"
-                "Two honest limits, both deliberate. A first sign-up and a "
-                "returning user are the same number, so activation and retention "
-                "are not on this dashboard at all. And the local-admin sign-in "
-                "path mints the same session cookie without being counted here, so "
-                "this panel covers only the OIDC flow.",
-                unit="ops",
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
-    sections.append((
-        "Sign-in refusals by reason",
-        [
-            timeseries(
-                "Sign-in refusals by reason",
-                [target("memory:auth_refusals:rate15m", "{{branch}}")],
-                (0, 8, 24, 8),
-                "The identity callback declining a sign-in, by reason.\n\n"
-                "Read against the *Access and automation* row above this one: "
-                "refusals without sign-ins "
-                "mean a deployment nobody is getting into, and refusals *with* "
-                "sign-ins mean a specific reason is turning away people who would "
-                "otherwise have arrived.\n\n"
-                "`signup_invite_only` is a policy, not a fault: a deployment "
-                "closed to self-service sign-up refuses every one of them, "
-                "correctly and indefinitely, which is why that alert is a ticket "
-                "rather than a page.",
-                unit="ops",
-                legend_calcs=["mean", "max"],
-            ),
-        ],
-    ))
-
-    sections.insert(0, ("Agent outcomes", [
-        timeseries("Tool access · 1h", [
-            target("sum by (tool) (memory:agent_calls:increase1h)", "{{tool}} · dispatched"),
-            target("memory:agent_scope_denials:increase1h", "{{tool}} · denied"),
-        ], (0, 7, 8, 7), "Missing scopes are checked before dispatch. If a tool is absent, verify tools/list with that credential. A quiet client may never attempt a denied call."),
-        timeseries("New writes and receipts · 1h", [
-            target("memory:agent_commits:increase1h", "new observations"),
-            target('memory:agent_results:increase1h{tool="remember"}', "{{result}} receipts"),
-        ], (8, 7, 8, 7), "Replays can return stored receipts without a new commit. Warnings overlap stored positions. Do not subtract these counters to estimate duplicates."),
-        timeseries("Remember tasks · 1h", [
-            target("memory:agent_task_enqueued:increase1h", "new tasks"),
-            target("memory:agent_tasks:increase1h", "{{outcome}}"),
-        ], (16, 7, 8, 7), "Tasks can finish in a later window. Inspect worker attempts and completion latency in Agent dispatch."),
-        timeseries("Evidence returned · 1h", [
-            target('memory:agent_recall_pages:increase1h{signal=~"all|empty|evidence|unavailable"}', "{{selector}} · {{signal}}"),
-        ], (0, 7, 8, 7), "Each signal counts once per page. An accessible item may be irrelevant. An empty search does not prove absence.", y=7),
-        timeseries("Recall payload · mean over 1h", [
-            target("memory:agent_recall_payload_bytes:mean1h", "{{selector}}"),
-        ], (8, 7, 8, 7), "Bytes in one serialized JSON result. This excludes duplicate protocol representation, transport framing and model-specific tokenization.", y=7, unit="bytes"),
-        timeseries("Withdrawals · 1h", [
-            target('memory:agent_results:increase1h{tool="retract"}', "{{result}}"),
-        ], (16, 7, 8, 7), "Unavailable covers missing and hidden targets. Verify search visibility with the isolated round-trip probe.", y=7),
-        timeseries("Coverage and citation limits · 1h", [
-            target('memory:agent_recall_pages:increase1h{signal!~"all|empty|evidence|unavailable|has_more|conflict"}', "{{selector}} · {{signal}}"),
-        ], (0, 7, 12, 7), "Signals overlap. Addressed reads can have unversioned sources. Count partial once per page.", y=14),
-        timeseries("Conflicts and continuation · 1h", [
-            target('memory:agent_recall_pages:increase1h{signal=~"conflict|has_more"}', "{{selector}} · {{signal}}"),
-            target('memory:agent_recall_pages:increase1h{selector="cursor",signal="all"}', "continuations read"),
-        ], (12, 7, 12, 7), "Conflicts may be the correct evidence. A cursor offers another page. Requests can cross windows or repeat, so these counts cannot establish abandonment.", y=14),
-    ], False))
-
-    return dashboard(
-        "memory_mcp — product",
-        "Agent writes, evidence delivery and withdrawals. For latency and failures, "
-        f"see the technical dashboard: {CROSS_LINK['product'][0]}.",
-        rows(sections),
-        tags=["memory_mcp", "product"],
-        cross_link=(CROSS_LINK["product"][0], CROSS_LINK["product"][1]),
-    )
-
-
-def dashboard(
-    title: str,
-    description: str,
-    panels: list[dict],
-    tags: list[str],
-    cross_link: tuple[str, str] | None = None,
-) -> dict:
-    """Wrap panels with the template variables and a text header.
-
-    Grafana's guide is explicit that a dashboard should answer a question, and
-    that the answer should be legible without hunting. The header says what the
-    dashboard is for; the variable lets one file serve every environment without
-    a copy per cluster, which is what keeps the dashboard count at two instead
-    of growing with deployments.
-    """
+    panels = []
+    y = 0
+    for rid, title, *bands in sections:
+        collapsed = bool(panels)
+        row = {
+            "type": "row",
+            "id": rid,
+            "title": title,
+            "collapsed": collapsed,
+            "gridPos": {"x": 0, "y": y, "w": 24, "h": 1},
+            "panels": [],
+        }
+        panels.append(row)
+        y += 1
+        line = y
+        for height, children in bands:
+            x = 0
+            for child in children:
+                width = child.pop("width", 24 // len(children))
+                child["gridPos"] = {"x": x, "y": line, "w": width, "h": height}
+                (row["panels"] if collapsed else panels).append(child)
+                x += width
+            assert x == 24
+            line += height
+        if not collapsed:
+            y = line
+    other = "product" if kind == "technical" else "technical"
+    instances = 'label_values(up{job="memory_mcp"}, instance)'
     return {
-        "annotations": {"list": []},
+        "uid": "memory_mcp-" + kind,
+        "title": "memory_mcp — " + kind,
         "description": description,
-        "editable": True,
-        "fiscalYearStartMonth": 0,
-        "graphTooltip": 1,
-        "links": (
-            [{"asDropdown": False, "icon": "external link", "includeVars": False,
-              "keepTime": True, "tags": [], "targetBlank": False,
-              "title": cross_link[1], "type": "link", "url": cross_link[0]}]
-            if cross_link
-            else []
-        ),
-        "panels": panels,
-        "preload": False,
-        "refresh": "1m",
         "schemaVersion": 39,
-        "tags": tags,
+        "version": 1,
+        "tags": ["memory_mcp", kind],
+        "graphTooltip": 1,
+        "time": {"from": "now-24h", "to": "now"},
+        "timezone": "browser",
+        "refresh": "1m",
+        "editable": True,
+        "links": [
+            {
+                "type": "link",
+                "title": other.capitalize() + " metrics",
+                "url": f"/d/memory_mcp-{other}/memory-mcp-e28094-{other}",
+                "includeVars": True,
+                "keepTime": True,
+                "targetBlank": False,
+            }
+        ],
         "templating": {
             "list": [
                 {
-                    "current": {"text": "victoriametrics", "value": "edr4onptd6hogd"},
-                    "hide": 0,
-                    "includeAll": False,
-                    "label": "Data source",
-                    "multi": False,
                     "name": "datasource",
-                    "options": [],
+                    "label": "Data source",
+                    "type": "datasource",
                     "query": "prometheus",
                     "refresh": 1,
-                    "regex": "",
-                    "skipUrlSync": False,
-                    "type": "datasource",
-                }
+                    "options": [],
+                    "current": {},
+                },
+                {
+                    "name": "instance",
+                    "label": "Instance",
+                    "type": "query",
+                    "datasource": DS,
+                    "definition": instances,
+                    "query": {"query": instances, "refId": "instances"},
+                    "refresh": 2,
+                    "multi": True,
+                    "includeAll": True,
+                    "allValue": ".+",
+                    "current": {"text": "All", "value": "$__all"},
+                    "options": [],
+                    "sort": 1,
+                },
             ]
         },
-        "time": {"from": "now-6h", "to": "now"},
-        "timepicker": {},
-        "timezone": "browser",
-        "title": title,
-        # A UID is a URL path segment, so it is restricted to Grafana's
-        # allowed characters. Collapsing runs of separators keeps the em dash
-        # from leaving a double hyphen behind.
-        "uid": re.sub(r"-+", "-", title.lower().replace(" ", "-").replace("—", "")).strip("-"),
-        "version": VERSION,
-        "weekStart": "",
+        "panels": panels,
     }
 
 
-def count_panels(panels: list[dict]) -> tuple[int, int]:
-    """(rows, panels) counting the panels nested inside collapsed rows too."""
-    rows = 0
-    found = 0
-    for panel in panels:
-        if panel["type"] == "row":
-            rows += 1
-            child_rows, child_panels = count_panels(panel.get("panels", []))
-            rows += child_rows
-            found += child_panels
-        else:
-            found += 1
-    return rows, found
+def technical():
+    up = metric("up")
+    # A successful scrape scores 1, plus 1 if it contains the application
+    # marker. Taking the minimum preserves the worst replica.
+    marker = metric("build_info")
+    status = (
+        f"min((({up} == 1) + 1 and on (job, instance) {marker} == 1) or on (job, instance) {up})"
+    )
+    health = stat(
+        101,
+        "Scrape status",
+        status,
+        "Worst selected target at range end. Partial means a scrape succeeded without the application marker. This check does not exercise the user path.",
+    )
+    health["fieldConfig"]["defaults"]["mappings"] = [
+        {
+            "type": "value",
+            "options": {
+                "2": {"text": "Up", "color": "green"},
+                "1": {"text": "Partial", "color": "orange"},
+                "0": {"text": "Down", "color": "red"},
+            },
+        }
+    ]
+    requests = events(REQUESTS, MCP)
+    failures = events(REQUESTS, MCP + ',outcome="5xx"')
+    eligible = events(REQUESTS, ELIGIBLE)
+    errors = events(AGENT, 'outcome="error"')
+
+    def burn(window):
+        total = events(REQUESTS, ELIGIBLE, window=window)
+        errors = events(REQUESTS, MCP + ',outcome="5xx"', window=window)
+        return ratio(subset(errors, total), total) + " / 0.001"
+
+    latency = "http_request_duration_seconds"
+    bad = 'outcome=~"error|degraded"'
+    jobs = 'pass=~"task|provisioning|deletion_recovery|runtime_eviction|subscription_outbox|embedding_backfill"'
+
+    def age(match):
+        return (
+            "time() - min by (pass) ("
+            + metric("background_job_last_run_timestamp_seconds", match)
+            + " > 0)"
+        )
+
+    return dashboard(
+        "technical",
+        "Check collection, MCP traffic, server failures, latency and pressure. Open a row to isolate the failing layer.",
+        [
+            (
+                100,
+                "Service health · selected range",
+                (
+                    3,
+                    [
+                        health,
+                        stat(
+                            102,
+                            "MCP requests",
+                            requests,
+                            COUNT
+                            + "All HTTP outcomes on the MCP route, including negotiation and 4xx.",
+                        ),
+                        stat(
+                            103,
+                            "MCP 5xx",
+                            subset(failures, requests),
+                            COUNT + "Server failures on the MCP route only.",
+                            issue=True,
+                        ),
+                        stat(
+                            104,
+                            "Tool errors",
+                            subset(errors, events(AGENT)),
+                            COUNT
+                            + "Internal and unavailable dispatch results. Refusals and task failures are separate.",
+                            issue=True,
+                        ),
+                    ],
+                ),
+                (
+                    7,
+                    [
+                        trend(
+                            107,
+                            "MCP responses · trailing hour",
+                            [("{{outcome}}", events(REQUESTS, MCP, "outcome", "1h"))],
+                            "Responses by status class. 4xx is outside the availability objective. Rolling windows overlap.",
+                        ),
+                        trend(
+                            108,
+                            "MCP latency · worst p95",
+                            [
+                                ("Success", tail(latency, MCP + ',outcome=~"2xx|3xx"')),
+                                ("Server error", tail(latency, MCP + ',outcome="5xx"')),
+                            ],
+                            TAIL
+                            + "Compare success and error paths separately. A slow tool can return HTTP 200.",
+                            "s",
+                            points=True,
+                        ),
+                    ],
+                ),
+                (
+                    6,
+                    [
+                        dict(
+                            stat(
+                                105,
+                                "Peak in flight",
+                                peak("http_requests_inflight"),
+                                SAMPLED
+                                + "Highest observed concurrency on one process, all application routes except scrapes.",
+                            ),
+                            width=6,
+                        ),
+                        dict(
+                            bars(
+                                109,
+                                "Tool calls by outcome",
+                                [("{{outcome}}", ranked(events(AGENT, by="outcome") + " > 0", 6))],
+                                COUNT
+                                + "Six most frequent outcomes across all tools. Open Tool failures to inspect rare events.",
+                            ),
+                            width=9,
+                        ),
+                        dict(
+                            bars(
+                                110,
+                                "Tool latency · peak p95",
+                                [
+                                    (
+                                        "{{tool}}",
+                                        ranked(
+                                            peak("agent_call_duration_seconds", P95, "tool")
+                                            + " > 0"
+                                        ),
+                                    )
+                                ],
+                                TAIL
+                                + "Peak per tool, including refusals. Durable execution is measured separately.",
+                                "s",
+                                1,
+                                "purple",
+                            ),
+                            width=9,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                200,
+                "Collection and releases",
+                (
+                    8,
+                    [
+                        trend(
+                            201,
+                            "Scrape failures",
+                            [("Down", f"count({up}) - sum({up})")],
+                            "Registered targets failing their last scrape. A vanished target is absent from both counts.",
+                        ),
+                        trend(
+                            203,
+                            "Missing app metrics",
+                            [
+                                (
+                                    "Targets",
+                                    f"sum(({up} unless on (job, instance) {marker} == 1) or 0 * {up})",
+                                )
+                            ],
+                            "Successful scrapes without the application build marker. Check the path and metric relabeling.",
+                        ),
+                        trend(
+                            202,
+                            "Processes by build",
+                            [("{{version}}", f"count by (version) ({metric('build_info')})")],
+                            "Overlapping versions can explain a break in series or changes in behavior.",
+                        ),
+                    ],
+                ),
+            ),
+            (
+                300,
+                "Availability · MCP only",
+                (
+                    8,
+                    [
+                        stat(301, "Eligible requests", eligible, COUNT + "2xx, 3xx and 5xx only."),
+                        stat(
+                            302,
+                            "5xx share",
+                            ratio(subset(failures, eligible), eligible),
+                            "5xx divided by eligible requests in this range. No ratio without traffic. The 30-day objective allows 0.1%.",
+                            "percentunit",
+                            3,
+                            issue=False,
+                        ),
+                        trend(
+                            303,
+                            "Budget burn rate",
+                            [("1 hour", burn("1h")), ("6 hours", burn("6h"))],
+                            "1× spends the 99.9% budget at the target rate. Compare with request counts before paging.",
+                            "suffix:×",
+                            points=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                310,
+                "MCP latency and HTTP outcomes",
+                (
+                    8,
+                    [
+                        bars(
+                            311,
+                            "Responses by status",
+                            [("{{outcome}}", events(REQUESTS, MCP, "outcome"))],
+                            COUNT + "All method categories including protocol negotiation.",
+                        ),
+                        bars(
+                            312,
+                            "Peak p95 by status",
+                            [
+                                (
+                                    "{{outcome}}",
+                                    ranked(peak(latency, MCP + "," + P95, "outcome") + " > 0"),
+                                )
+                            ],
+                            TAIL + "Peak during the selected range. Includes client refusals.",
+                            "s",
+                            1,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                400,
+                "Tool failures and access",
+                (
+                    8,
+                    [
+                        trend(
+                            401,
+                            "Server errors · trailing hour",
+                            [("{{tool}}", events(AGENT, 'outcome="error"', "tool", "1h"))],
+                            "Tool-level server failures can be invisible in HTTP status. Inspect storage and request logs.",
+                        ),
+                        bars(
+                            402,
+                            "Other incomplete calls",
+                            [
+                                (
+                                    "{{outcome}}",
+                                    ranked(
+                                        events(AGENT, 'outcome!~"ok|accepted|error"', "outcome"), 8
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "Includes interrupted and partially rejected calls. An interruption does not establish rollback.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        bars(
+                            403,
+                            "Denied before dispatch",
+                            [("{{tool}}", events("agent_scope_denials_total", by="tool"))],
+                            COUNT
+                            + "Known agent tools without required grants. Excludes authentication failures.",
+                            color="orange",
+                        ),
+                    ],
+                ),
+            ),
+            (
+                410,
+                "Dispatch by tool",
+                (
+                    10,
+                    [
+                        bars(
+                            411,
+                            "Most frequent outcomes",
+                            [
+                                (
+                                    "{{tool}} · {{outcome}}",
+                                    ranked(events(AGENT, by="tool, outcome") + " > 0"),
+                                )
+                            ],
+                            COUNT + "Top six tool and outcome combinations.",
+                            multiline=True,
+                        ),
+                        trend(
+                            412,
+                            "Dispatch latency · worst p95",
+                            [("{{tool}}", tail("agent_call_duration_seconds", by="tool"))],
+                            TAIL
+                            + "Includes interrupted and refused calls. Task execution after acceptance is separate.",
+                            "s",
+                            points=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                500,
+                "Remember workers",
+                (
+                    8,
+                    [
+                        trend(
+                            501,
+                            "Task flow · trailing hour",
+                            [
+                                ("New", events("agent_task_enqueued_total", window="1h")),
+                                ("Terminal", events("agent_tasks_total", window="1h")),
+                                (
+                                    "Retries",
+                                    events(
+                                        "agent_task_attempts_total", 'attempt="retry"', window="1h"
+                                    ),
+                                ),
+                            ],
+                            "New durable work versus all terminal transitions. Retries reuse tasks. Counts can cross window boundaries.",
+                        ),
+                        bars(
+                            502,
+                            "Terminal states",
+                            [("{{outcome}}", events("agent_tasks_total", by="outcome"))],
+                            COUNT
+                            + "Completed tasks can still have rejected items. Polling does not duplicate results.",
+                            multiline=True,
+                        ),
+                        trend(
+                            503,
+                            "Task age · worst p95",
+                            [
+                                ("Dispatch", tail("agent_task_dispatch_age_seconds")),
+                                ("Terminal", tail("agent_task_duration_seconds")),
+                            ],
+                            TAIL + "Dispatch includes retries. Undispatched work has no sample.",
+                            "s",
+                            points=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                600,
+                "Schedulers and maintenance",
+                (
+                    9,
+                    [
+                        bars(
+                            601,
+                            "Time since last run",
+                            [("{{pass}}", ranked(age(jobs)))],
+                            "Oldest reporting process per frequent pass at range end. Degraded runs advance the timestamp. Failed runs do not.",
+                            "s",
+                            1,
+                            multiline=True,
+                        ),
+                        bars(
+                            602,
+                            "Unhealthy passes",
+                            [("{{pass}}", ranked(events("background_jobs_total", bad, "pass")))],
+                            COUNT + "Failed or degraded passes, ranked across all jobs.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        bars(
+                            603,
+                            "Slowest passes · peak p95",
+                            [
+                                (
+                                    "{{pass}}",
+                                    ranked(peak("background_job_duration_seconds", P95, "pass")),
+                                )
+                            ],
+                            TAIL + "Top six background passes by peak duration.",
+                            "s",
+                            2,
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                610,
+                "Lifecycle and job activity",
+                (
+                    9,
+                    [
+                        bars(
+                            604,
+                            "Time since lifecycle run",
+                            [("{{pass}}", age('pass=~"lifecycle_.*"'))],
+                            "Oldest reporting process by job at range end. Compare with configured cadence.",
+                            "s",
+                            1,
+                            multiline=True,
+                        ),
+                        bars(
+                            605,
+                            "Most frequent jobs",
+                            [("{{pass}}", ranked(events("background_jobs_total", by="pass")))],
+                            COUNT
+                            + "Pass count measures scheduler activity. It cannot establish completed user work.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                700,
+                "Maintenance cadence and pool",
+                (
+                    8,
+                    [
+                        bars(
+                            701,
+                            "Scheduler decisions",
+                            [
+                                (
+                                    "{{event}} · {{outcome}}",
+                                    ranked(
+                                        events("http_maintenance_events_total", by="event, outcome")
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "A skip can be normal cadence or shutdown. An execution is one scheduler action.",
+                            multiline=True,
+                        ),
+                        trend(
+                            702,
+                            "Pool occupancy",
+                            [
+                                (label, "sum(" + metric("http_maintenance_" + name) + ")")
+                                for label, name in [
+                                    ("Sessions", "sessions"),
+                                    ("Binding", "bindings"),
+                                    ("Leases", "active_leases"),
+                                ]
+                            ],
+                            "Sampled across selected processes. Leases and sessions can overlap.",
+                        ),
+                        bars(
+                            703,
+                            "Session churn",
+                            [
+                                (label, events("http_maintenance_" + key + "_total"))
+                                for label, key in [
+                                    ("Binds", "binds"),
+                                    ("Reuse", "reuse"),
+                                    ("Evictions", "evictions"),
+                                ]
+                            ],
+                            COUNT + "Session lifecycle events.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                800,
+                "Runtime and registry",
+                (
+                    8,
+                    [
+                        bars(
+                            801,
+                            "Runtime refusals",
+                            [("{{op}}", ranked(events("runtime_refusals_total", by="op")))],
+                            COUNT
+                            + "Top six operations refusing work. Check quota, lease and registry logs.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        bars(
+                            802,
+                            "Registry inconsistencies",
+                            [("{{kind}}", events("http_registry_reconciliation_total", by="kind"))],
+                            COUNT + "Repeated detections can concern the same namespace.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        trend(
+                            803,
+                            "Requests in flight",
+                            [("Busiest process", f"max({metric('http_requests_inflight')})")],
+                            SAMPLED
+                            + "Scrapes are excluded. Compare with refusals before inferring saturation.",
+                        ),
+                    ],
+                ),
+            ),
+            (
+                900,
+                "Sign-in and OIDC",
+                (
+                    8,
+                    [
+                        bars(
+                            901,
+                            "Sign-in refusals",
+                            [("{{branch}}", ranked(events("auth_refusals_total", by="branch")))],
+                            COUNT
+                            + "Top six refusal reasons. Invite-only sign-up refusal may be intentional.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        trend(
+                            902,
+                            "Usable provider data",
+                            [
+                                (
+                                    "{{component}}",
+                                    f"min by (component) ({metric('oidc_provider_ready')})",
+                                )
+                            ],
+                            "1 means usable on every reporting process, 0 means unavailable on at least one. Disabled OIDC emits no data.",
+                        ),
+                        bars(
+                            903,
+                            "Provider requests",
+                            [
+                                (
+                                    "{{stage}} · {{outcome}}",
+                                    ranked(
+                                        events("oidc_provider_requests_total", by="stage, outcome")
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "Refresh failures can coexist with usable cached metadata or keys.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            *resources(),
+            *pipeline(),
+        ],
+    )
 
 
-def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    for name, built in (("technical.json", technical()), ("product.json", product())):
-        path = OUT / name
-        path.write_text(json.dumps(built, indent=2, sort_keys=False) + "\n")
-        rows, panels = count_panels(built["panels"])
-        print(f"{path.relative_to(ROOT)}: {rows} rows, {panels} panels")
+def resources():
+    def gauges(pid, title, names, description, unit="bytes"):
+        return trend(
+            pid,
+            title,
+            [(label, f"sum({metric(key)})") for label, key in names],
+            "Total across selected processes. " + description,
+            unit,
+        )
+
+    return [
+        (
+            1000,
+            "Request body and limits",
+            (
+                8,
+                [
+                    trend(
+                        1001,
+                        "Collected body size · p95",
+                        [("Worst process", tail("http_preflight_body_bytes"))],
+                        TAIL
+                        + "Includes malformed JSON. Excludes partial, refused and cancelled bodies.",
+                        "bytes",
+                        points=True,
+                    ),
+                    bars(
+                        1002,
+                        "Preflight refusals",
+                        [("{{reason}}", events("http_preflight_refusals_total", by="reason"))],
+                        COUNT
+                        + "Capacity limits and oversized bodies. Stream read failures are excluded.",
+                        color="orange",
+                        multiline=True,
+                    ),
+                ],
+            ),
+        ),
+        (
+            1010,
+            "Request reservations",
+            (
+                8,
+                [
+                    gauges(
+                        1003,
+                        "Reserved requests",
+                        [("Collectors", "http_preflight_reserved_requests")],
+                        SAMPLED,
+                        "short",
+                    ),
+                    gauges(
+                        1004,
+                        "Reserved bytes",
+                        [("Budget charged", "http_preflight_reserved_bytes")],
+                        SAMPLED + "Reservation accounting excludes allocator overhead.",
+                    ),
+                ],
+            ),
+        ),
+        (
+            1100,
+            "Resident runtimes and caches",
+            (
+                8,
+                [
+                    gauges(
+                        1101,
+                        "Resident runtimes",
+                        [("Ready or draining", "http_tenant_runtime_count")],
+                        "Counts runtime objects, not active users.",
+                        "short",
+                    ),
+                    gauges(
+                        1102,
+                        "Cache accounting",
+                        [
+                            ("Context", "http_context_cache_accounted_bytes"),
+                            ("Query", "http_query_cache_accounted_bytes"),
+                        ],
+                        "Owner estimates can overlap. Do not sum to estimate resident memory.",
+                    ),
+                    gauges(
+                        1103,
+                        "Maintenance metadata",
+                        [("Metadata", "http_maintenance_metadata_bytes")],
+                        "Estimated metadata held by the maintenance pool.",
+                    ),
+                ],
+            ),
+        ),
+        (
+            1200,
+            "Background embedding",
+            (
+                8,
+                [
+                    gauges(
+                        1201,
+                        "Embedding tasks",
+                        [
+                            ("Admitted", "http_background_embedding_admitted_tasks"),
+                            ("Running", "http_background_embedding_running_tasks"),
+                        ],
+                        "Running work is included in admitted work.",
+                        "short",
+                    ),
+                    gauges(
+                        1202,
+                        "Retained bytes",
+                        [("Background tasks", "http_background_embedding_retained_bytes")],
+                        "Only bytes attributed to admitted background embedding work.",
+                    ),
+                ],
+            ),
+        ),
+        (
+            1300,
+            "Allocator · Linux glibc",
+            (
+                8,
+                [
+                    gauges(
+                        1301,
+                        "Arena allocation",
+                        [
+                            ("Arena", "alloc_arena_bytes"),
+                            ("In use", "alloc_in_use_bytes"),
+                            ("Free", "alloc_free_bytes"),
+                        ],
+                        "Non-mmap arenas. Free bytes may remain resident.",
+                    ),
+                    gauges(
+                        1302,
+                        "Mappings and top chunk",
+                        [
+                            ("mmap", "alloc_mmap_bytes"),
+                            ("Heap", "alloc_heap_bytes"),
+                            ("Top chunk", "alloc_keepcost_bytes"),
+                        ],
+                        "Virtual heap extent, mapped allocations and main-arena top chunk have different scopes. None measures RSS.",
+                    ),
+                    trend(
+                        1303,
+                        "Arena in use",
+                        [
+                            (
+                                "In use",
+                                ratio(
+                                    f"sum({metric('alloc_in_use_bytes')})",
+                                    f"sum({metric('alloc_arena_bytes')})",
+                                ),
+                            )
+                        ],
+                        "Fraction of glibc non-mmap arena bytes allocated across selected processes. Excludes the separate heap mapping gauge.",
+                        "percentunit",
+                    ),
+                ],
+            ),
+        ),
+    ]
+
+
+def pipeline():
+    return [
+        (
+            1400,
+            "HTTP routes · all endpoints",
+            (
+                9,
+                [
+                    bars(
+                        1401,
+                        "Busiest routes",
+                        [("{{route}}", ranked(events(REQUESTS, by="route")))],
+                        COUNT + "Top six routes including probes. Scrapes are excluded.",
+                        multiline=True,
+                    ),
+                    bars(
+                        1402,
+                        "Failed routes",
+                        [("{{route}}", ranked(events(REQUESTS, 'outcome="5xx"', "route")))],
+                        COUNT + "Top six routes by 5xx count.",
+                        color="orange",
+                        multiline=True,
+                    ),
+                ],
+            ),
+        ),
+        (
+            1500,
+            "Operator pipeline",
+            (
+                9,
+                [
+                    bars(
+                        1501,
+                        "Operations",
+                        [
+                            (
+                                "{{operation}}",
+                                ranked(events("operation_calls_total", by="operation")),
+                            )
+                        ],
+                        COUNT + "Operator activity is separate from v3 agent dispatch.",
+                        multiline=True,
+                    ),
+                    bars(
+                        1502,
+                        "Operation errors",
+                        [
+                            (
+                                "{{operation}}",
+                                ranked(
+                                    events("operation_calls_total", 'outcome="error"', "operation")
+                                ),
+                            )
+                        ],
+                        COUNT + "Top six by failed operation count.",
+                        color="orange",
+                        multiline=True,
+                    ),
+                    bars(
+                        1503,
+                        "Slowest stages · peak p95",
+                        [
+                            (
+                                "{{stage}}",
+                                ranked(
+                                    peak("pipeline_stage_duration_seconds", P95, "stage") + " > 0"
+                                ),
+                            )
+                        ],
+                        TAIL + "Ranked by stage across operations.",
+                        "s",
+                        2,
+                        multiline=True,
+                    ),
+                ],
+            ),
+        ),
+        (
+            1550,
+            "Operation latency and claim candidates",
+            (
+                8,
+                [
+                    bars(
+                        1551,
+                        "Operations · peak p95",
+                        [
+                            (
+                                "{{operation}}",
+                                ranked(
+                                    peak("operation_duration_seconds", P95, "operation") + " > 0"
+                                ),
+                            )
+                        ],
+                        TAIL + "Ranked by operation for this range.",
+                        "s",
+                        2,
+                        multiline=True,
+                    ),
+                    stat(
+                        1552,
+                        "Candidates per slot",
+                        ratio(
+                            events("claim_candidates_considered_sum"),
+                            events("claim_candidates_considered_count"),
+                        ),
+                        "Mean number of candidates examined per observed slot. Idle periods contribute no samples.",
+                        "short",
+                        2,
+                    ),
+                ],
+            ),
+        ),
+        (
+            1600,
+            "Claim projection",
+            (
+                8,
+                [
+                    trend(
+                        1601,
+                        "Projection errors · 1h",
+                        [
+                            (
+                                "Internal",
+                                events(
+                                    "claim_pipeline_total", 'reason_code="internal"', window="1h"
+                                ),
+                            )
+                        ],
+                        "Internal errors in the last hour can leave claims incomplete even when facts were stored.",
+                    ),
+                    bars(
+                        1602,
+                        "Backfill attempts",
+                        [("{{outcome}}", events("claim_backfill_facts_total", by="outcome"))],
+                        COUNT
+                        + "Attempts to ensure a projection job. Retries can revisit the same fact.",
+                    ),
+                    trend(
+                        1603,
+                        "Reconciliation · worst p95",
+                        [
+                            (
+                                "Reconcile",
+                                tail("claim_pipeline_duration_seconds", 'stage="reconcile"'),
+                            )
+                        ],
+                        TAIL + "Reconciliation time across reported schemas and outcomes.",
+                        "s",
+                        points=True,
+                    ),
+                ],
+            ),
+        ),
+    ]
+
+
+def product():
+    query = 'selector="query",signal='
+    pages = events(PAGES, query + '"all"')
+    evidence = events(PAGES, query + '"evidence"')
+    cost = "agent_recall_payload_bytes"
+    selectors = 'signal="all"'
+    writes = 'tool="remember"'
+    return dashboard(
+        "product",
+        "Follow tool use through new observations and returned evidence. Page counts measure delivery, not correctness or task success.",
+        [
+            (
+                100,
+                "Agent activity · selected range",
+                (
+                    3,
+                    [
+                        stat(
+                            101,
+                            "Tool calls",
+                            events(AGENT),
+                            COUNT
+                            + "Recognized dispatches including refused and interrupted calls. Excludes grant denials before dispatch.",
+                        ),
+                        stat(
+                            102,
+                            "New writes",
+                            events("agent_commits_total"),
+                            COUNT
+                            + "New committed observations only. Replayed receipts do not add writes.",
+                        ),
+                        stat(
+                            103,
+                            "Search pages",
+                            pages,
+                            COUNT
+                            + "Successful first pages from query or hints. Excludes ID lookups and cursor reads.",
+                        ),
+                        stat(
+                            104,
+                            "With results",
+                            ratio(subset(evidence, pages), pages),
+                            "Share of search pages with at least one available item. Partial matches count. No ratio without search pages. This does not measure relevance.",
+                            "percentunit",
+                            1,
+                        ),
+                    ],
+                ),
+                (
+                    5,
+                    [
+                        bars(
+                            105,
+                            "Calls by tool",
+                            [("{{tool}}", events(AGENT, by="tool"))],
+                            COUNT + "A batch counts once. An accepted task can finish later.",
+                        ),
+                        bars(
+                            106,
+                            "Remember receipts",
+                            [
+                                (
+                                    "{{result}}",
+                                    ranked(
+                                        events(RESULTS, writes + ',result!="warning"', "result")
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "Item positions including replays. Warnings overlap results and are shown separately.",
+                            color="purple",
+                        ),
+                        bars(
+                            107,
+                            "Search outcomes",
+                            [
+                                ("With results", subset(evidence, pages)),
+                                ("Empty", subset(events(PAGES, query + '"empty"'), pages)),
+                            ],
+                            COUNT
+                            + "First pages only. Results include partial matches and previews. An empty answer can be correct.",
+                            color="teal",
+                        ),
+                    ],
+                ),
+                (
+                    7,
+                    [
+                        trend(
+                            108,
+                            "Tool calls · trailing hour",
+                            [("{{tool}}", events(AGENT, by="tool", window="1h"))],
+                            "Rolling counts show bursts of use. Do not sum consecutive points.",
+                        ),
+                        trend(
+                            109,
+                            "New observations · trailing hour",
+                            [("Committed", events("agent_commits_total", window="1h"))],
+                            "Rolling number of new observations. Replays, warnings and rejected positions do not increase it.",
+                        ),
+                    ],
+                ),
+            ),
+            (
+                200,
+                "Access and incomplete calls",
+                (
+                    8,
+                    [
+                        bars(
+                            201,
+                            "Grant denials",
+                            [("{{tool}}", events("agent_scope_denials_total", by="tool"))],
+                            COUNT + "Blocked before dispatch, outside the tool call total.",
+                            color="orange",
+                        ),
+                        bars(
+                            202,
+                            "Incomplete calls",
+                            [
+                                (
+                                    "{{outcome}}",
+                                    ranked(events(AGENT, 'outcome!~"ok|accepted"', "outcome"), 8),
+                                )
+                            ],
+                            COUNT
+                            + "Includes mixed batches, refusals, server errors and interruptions.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        bars(
+                            203,
+                            "Browser sign-in",
+                            [("Sessions issued", events("auth_signins_total"))],
+                            COUNT
+                            + "OIDC sessions only. Repeated sign-ins, not unique or returning users.",
+                        ),
+                    ],
+                ),
+            ),
+            (
+                300,
+                "Remember · delivery and warnings",
+                (
+                    8,
+                    [
+                        bars(
+                            301,
+                            "Calls by outcome",
+                            [("{{outcome}}", ranked(events(AGENT, writes, "outcome"), 8))],
+                            COUNT
+                            + "Accepted means a task handle was returned. Reuse does not enqueue a new task.",
+                            multiline=True,
+                        ),
+                        bars(
+                            302,
+                            "Durable tasks",
+                            [
+                                ("New tasks", events("agent_task_enqueued_total")),
+                                ("{{outcome}}", events("agent_tasks_total", by="outcome")),
+                            ],
+                            COUNT
+                            + "New and terminal events can belong to different cohorts. Do not subtract to infer backlog.",
+                            multiline=True,
+                        ),
+                        stat(
+                            303,
+                            "Item warnings",
+                            events(RESULTS, writes + ',result="warning"'),
+                            COUNT
+                            + "A warning can accompany a stored item. It is not another receipt.",
+                        ),
+                    ],
+                ),
+            ),
+            (
+                400,
+                "Recall · evidence and cost",
+                (
+                    8,
+                    [
+                        bars(
+                            401,
+                            "Pages by selector",
+                            [("{{selector}}", events(PAGES, selectors, "selector"))],
+                            COUNT
+                            + "Query includes hints. Cursor counts fetched continuations, regardless of original selector.",
+                        ),
+                        bars(
+                            402,
+                            "Pages with evidence",
+                            [
+                                (
+                                    "{{selector}}",
+                                    ratio(
+                                        subset(
+                                            events(PAGES, 'signal="evidence"', "selector"),
+                                            events(PAGES, selectors, "selector"),
+                                        ),
+                                        events(PAGES, selectors, "selector"),
+                                    ),
+                                )
+                            ],
+                            "Each selector uses its own successful page count as denominator. No ratio for idle selectors.",
+                            "percentunit",
+                            1,
+                            "teal",
+                            multiline=True,
+                        ),
+                        bars(
+                            403,
+                            "Mean response size",
+                            [
+                                (
+                                    "{{selector}}",
+                                    ratio(
+                                        events(cost + "_sum", by="selector"),
+                                        events(cost + "_count", by="selector"),
+                                    ),
+                                )
+                            ],
+                            "Total bytes divided by page count for each selector. JSON payload only, excluding protocol framing.",
+                            "bytes",
+                            1,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                450,
+                "Recall · search mode and result limits",
+                (
+                    7,
+                    [
+                        bars(
+                            451,
+                            "Search mode and matches",
+                            [
+                                ("Hint search", events(PAGES, query + '"search_hints"')),
+                                (
+                                    "Partial matches only",
+                                    events(PAGES, query + '"partial_matches_only"'),
+                                ),
+                            ],
+                            COUNT
+                            + "Hints are approximate clues. Partial matches only means that no item matched all criteria. These flags can overlap.",
+                            multiline=True,
+                        ),
+                        bars(
+                            452,
+                            "Result limits",
+                            [
+                                ("Previews", events(PAGES, query + '"source_preview"')),
+                                ("Selection capped", events(PAGES, query + '"selection_limit"')),
+                                ("Truncated", events(PAGES, query + '"truncated"')),
+                            ],
+                            COUNT
+                            + "A preview can be followed by an ID lookup. A capped selection omits additional eligible sources.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                500,
+                "Recall · limits and continuation",
+                (
+                    8,
+                    [
+                        bars(
+                            501,
+                            "Other coverage limits",
+                            [
+                                (
+                                    "{{signal}}",
+                                    ranked(
+                                        events(
+                                            PAGES,
+                                            'selector="query",signal!~"all|empty|evidence|unavailable|has_more|conflict|source_preview|selection_limit|truncated|search_hints|partial_matches_only"',
+                                            "signal",
+                                        )
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "Top six flags on query pages. Several limits can apply to one page.",
+                            color="orange",
+                            multiline=True,
+                        ),
+                        bars(
+                            502,
+                            "Conflicts and continuation",
+                            [
+                                (
+                                    "{{signal}}",
+                                    events(PAGES, 'signal=~"has_more|conflict"', "signal"),
+                                ),
+                                ("Cursor reads", events(PAGES, 'selector="cursor",signal="all"')),
+                            ],
+                            COUNT
+                            + "Across all selectors. Offers and reads are not matched pairs. Conflicts can be the right result.",
+                            multiline=True,
+                        ),
+                        bars(
+                            503,
+                            "ID lookup outcomes",
+                            [
+                                (
+                                    "{{signal}}",
+                                    events(
+                                        PAGES,
+                                        'selector="ids",signal=~"evidence|unavailable|partial"',
+                                        "signal",
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "Flags overlap. Unavailable does not distinguish missing from inaccessible sources.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                600,
+                "Retraction and write recency",
+                (
+                    7,
+                    [
+                        bars(
+                            601,
+                            "Retract receipts",
+                            [("{{result}}", events(RESULTS, 'tool="retract"', "result"))],
+                            COUNT
+                            + "Item positions including repeated retractions. Hidden and missing IDs remain indistinguishable.",
+                            multiline=True,
+                        ),
+                        stat(
+                            602,
+                            "Time since last write",
+                            f"time() - max({metric('knowledge_last_write_timestamp_seconds')} > 0)",
+                            "Most recent knowledge write reported at range end. Quiet periods are normal.",
+                            "s",
+                            1,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                650,
+                "Operator extraction and claims",
+                (
+                    6,
+                    [
+                        stat(
+                            651,
+                            "Facts per episode",
+                            ratio(
+                                events(
+                                    "operation_results_total", 'operation="extract",result="facts"'
+                                ),
+                                events(
+                                    "operation_results_total",
+                                    'operation="ingest",result="episodes"',
+                                ),
+                            ),
+                            "Observed output divided by ingested episodes. Repeated extraction and inline input can skew the ratio.",
+                            "short",
+                            2,
+                        ),
+                        stat(
+                            652,
+                            "Links per entity",
+                            ratio(
+                                events(
+                                    "operation_results_total", 'operation="extract",result="links"'
+                                ),
+                                events(
+                                    "operation_results_total",
+                                    'operation="extract",result="entities"',
+                                ),
+                            ),
+                            "Output ratio for extraction in this range. No observations means no ratio.",
+                            "short",
+                            2,
+                        ),
+                        bars(
+                            653,
+                            "Claim relations by process",
+                            [
+                                (
+                                    "{{instance}}",
+                                    ranked(
+                                        "sum by (instance) ("
+                                        + metric("claim_relations_active")
+                                        + ")"
+                                    ),
+                                )
+                            ],
+                            "Latest reported samples by process. Incomplete schemas and overlapping namespaces prevent a fleet total.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                700,
+                "Operator pipeline · separate from agent calls",
+                (
+                    9,
+                    [
+                        bars(
+                            701,
+                            "Outputs by type",
+                            [
+                                (
+                                    "{{result}}",
+                                    ranked(events("operation_results_total", by="result"), 8),
+                                )
+                            ],
+                            COUNT
+                            + "Top eight reported results. Reprocessing can contribute repeatedly.",
+                            multiline=True,
+                        ),
+                        bars(
+                            702,
+                            "Claim decisions",
+                            [
+                                (
+                                    "{{outcome}}",
+                                    ranked(
+                                        events(
+                                            "claim_pipeline_total", 'stage="reconcile"', "outcome"
+                                        )
+                                    ),
+                                )
+                            ],
+                            COUNT
+                            + "Contradiction and supersession can reflect successful reconciliation.",
+                            multiline=True,
+                        ),
+                        bars(
+                            703,
+                            "Latest inventory samples",
+                            [
+                                (
+                                    "{{instance}} · {{operation}} · {{result}}",
+                                    ranked(
+                                        metric(
+                                            "operation_stock",
+                                            'result=~"active_facts|communities|archival_candidates"',
+                                        )
+                                    ),
+                                )
+                            ],
+                            "Latest process samples at range end. Samples can represent different namespaces. Do not sum them into a fleet total.",
+                            multiline=True,
+                        ),
+                    ],
+                ),
+            ),
+        ],
+    )
 
 
 if __name__ == "__main__":
-    main()
+    OUT.mkdir(exist_ok=True)
+    for build in (technical, product):
+        path = OUT / (build.__name__ + ".json")
+        path.write_text(json.dumps(build(), indent=2, ensure_ascii=False) + "\n")
+        print(f"Built {path.name}")

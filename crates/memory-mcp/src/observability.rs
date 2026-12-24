@@ -243,20 +243,8 @@ pub(crate) fn observe(
     metrics::histogram!(metric, k0 => v0, k1 => v1).record(seconds);
 }
 
-/// Increment a counter and observe a histogram, for a caller outside this
-/// module.
-///
-/// It is the one export that carries labels, so the `metrics` macros are
-/// reached from exactly one place outside [`record_job_metric`] — a caller
-/// cannot grow a second, slightly different emission path that drifts from
-/// this one.
-///
-/// Takes a slice of alternating key and value rather than positional
-/// parameters: the `metrics` macros take labels as token pairs, so a variable
-/// count would otherwise need one macro per arity and a nine-argument
-/// function that clippy rightly refuses. Every side is `&'static str`, so no
-/// label borrows from a request — a registry outlives the request that
-/// produced it.
+/// Record a count and duration with identical bounded labels. Static tags and
+/// owned route templates can both outlive the request that emitted them.
 #[cfg_attr(
     not(feature = "streamable-http"),
     allow(
@@ -264,34 +252,18 @@ pub(crate) fn observe(
         reason = "recorders have no caller without the HTTP profile"
     )
 )]
-pub(crate) fn count_timed(
+pub(crate) fn count_timed<T: Clone + Into<metrics::SharedString>>(
     counter: &'static str,
     histogram: &'static str,
     seconds: f64,
-    labels: &[(&'static str, &'static str)],
+    labels: &[(&'static str, T)],
 ) {
-    // The slice is iterated by reference, so the arms bind references to
-    // references; the macros want the values.
-    match *labels {
-        [(k0, v0), (k1, v1)] => {
-            metrics::counter!(counter, k0 => v0, k1 => v1).increment(1);
-            metrics::histogram!(histogram, k0 => v0, k1 => v1).record(seconds);
-        }
-        [(k0, v0), (k1, v1), (k2, v2)] => {
-            metrics::counter!(counter, k0 => v0, k1 => v1, k2 => v2).increment(1);
-            metrics::histogram!(histogram, k0 => v0, k1 => v1, k2 => v2).record(seconds);
-        }
-        _ => {
-            // A label set this function does not know. Failing loudly beats
-            // recording a series with the wrong labels: the two families would
-            // drift apart and a panel would read one of them as missing.
-            debug_assert!(
-                false,
-                "a counter and histogram pair needs a known label arity, got {}",
-                labels.len()
-            );
-        }
-    }
+    debug_assert!(
+        matches!(labels.len(), 2 | 3),
+        "expected a known label arity"
+    );
+    metrics::counter!(counter, labels).increment(1);
+    metrics::histogram!(histogram, labels).record(seconds);
 }
 
 /// The bounded operation vocabulary. A name outside it becomes `other`, so a

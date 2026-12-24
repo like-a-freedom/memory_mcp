@@ -1,15 +1,8 @@
 //! Runs the observability checkers, so they stop drifting from the code.
 //!
-//! `observability/` holds 45 recording rules, 20 alerts, 2 dashboards and 4
-//! Python checkers. Nothing in the repository reached any of them: no
-//! workflow, no Makefile target, no cargo target. The checkers read local
-//! files and need no running Prometheus, so the only thing standing between
-//! them and CI was that nobody called them.
-//!
-//! They are Python, and ADR-0064 requires CI to run nothing outside cargo.
-//! That is not a reason to leave them unwired — it is the reason the entry
-//! point is a cargo subcommand. `cargo run -p xtask -- check-observability`
-//! is a cargo invocation, so a workflow that runs cargo runs this too.
+//! Runs the Python dashboard generator, metric contract checks and regression
+//! tests through the Cargo entry point required by ADR-0064. PROMTOOL enables
+//! parsing the generated queries and testing the rules against sample series.
 
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};

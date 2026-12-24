@@ -44,10 +44,20 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     )
     .await;
     let router = build_router(state.clone(), None).unwrap();
-    assert_eq!(
-        value(&scrape(&router).await, "memory_agent_calls_total", &[]),
-        0
+    // A missing series also sums to zero. A real sample before the first
+    // request is what lets increase() see the first event after this scrape.
+    let baseline = scrape(&router).await;
+    assert!(
+        baseline
+            .contains(r#"memory_http_requests_total{method="write",outcome="5xx",route="/mcp"} 0"#)
     );
+    assert!(baseline.contains(r#"memory_agent_calls_total{tool="recall",outcome="error"} 0"#));
+    assert!(
+        baseline.contains(r#"memory_agent_recall_pages_total{selector="query",signal="all"} 0"#)
+    );
+    assert!(baseline.contains("memory_agent_commits_total 0"));
+    assert!(baseline.contains(r#"memory_agent_tasks_total{outcome="failed"} 0"#));
+    assert!(!baseline.contains("memory_agent_call_duration_seconds{"));
     let call = async |tool: &str, args: serde_json::Value| {
         agent_http::request(
             &router,
@@ -312,8 +322,9 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     assert_eq!(value(&metrics, "memory_agent_commits_total", &[]), 3);
 
     let (readonly, _, reader) = agent_http::key_pair(&["memory:read"], None).await;
+    let reader_router = build_router(readonly, None).unwrap();
     let denied = agent_http::response(
-        &build_router(readonly, None).unwrap(),
+        &reader_router,
         &reader,
         "tools/call",
         "remember",
@@ -376,7 +387,29 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
             .as_array()
             .is_some_and(|rows| !rows.is_empty())
     );
+    let hints = agent_http::request(
+        &reader_router,
+        &reader,
+        "tools/call",
+        "recall",
+        json!({"name":"recall","arguments":{"hints":"private-hint","detail":"overview"}}),
+    )
+    .await;
+    assert!(
+        hints["result"]["structuredContent"]["limitations"]
+            .as_array()
+            .is_some_and(|limits| limits.iter().any(|v| v == "search_hints"))
+    );
     let rendered = scrape(&router).await;
+    assert!(!rendered.contains("private-hint"));
+    assert_eq!(
+        value(
+            &rendered,
+            "memory_agent_recall_pages_total",
+            &["selector=\"query\"", "signal=\"search_hints\""]
+        ),
+        1
+    );
     assert_eq!(
         value(
             &rendered,

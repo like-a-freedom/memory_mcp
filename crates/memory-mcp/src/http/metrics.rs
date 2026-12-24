@@ -44,6 +44,97 @@ pub fn install_recorder() -> Result<metrics_exporter_prometheus::PrometheusHandl
     Ok(handle)
 }
 
+/// Expose a zero baseline before the first scrape. A lazily created counter
+/// that starts at one hides that first event from rate() and increase().
+/// Register only bounded HTTP series, never synthetic latency observations.
+/// Rebuilding a router on the same recorder must not reset live counters.
+#[cfg(feature = "prometheus")]
+pub(super) fn register_counters(base_path: &str) {
+    use crate::shared::observability::*;
+
+    let route = metrics::SharedString::from_shared(format!("{base_path}/mcp").into());
+    for method in ["read", "write", "update", "delete", "other"] {
+        for outcome in ["2xx", "3xx", "4xx", "5xx"] {
+            metrics::counter!(METRIC_HTTP_REQUESTS_TOTAL, "method" => method,
+                "outcome" => outcome, "route" => route.clone())
+            .increment(0);
+        }
+    }
+    for tool in ["remember", "recall", "retract"] {
+        metrics::counter!(METRIC_AGENT_DENIALS, "tool" => tool).increment(0);
+        for outcome in [
+            "ok",
+            "invalid",
+            "error",
+            "interrupted",
+            "refused",
+            "forbidden",
+        ] {
+            metrics::counter!(METRIC_AGENT_CALLS, "tool" => tool, "outcome" => outcome)
+                .increment(0);
+        }
+    }
+    for (tool, outcomes) in [
+        ("remember", &["accepted", "mixed", "rejected"][..]),
+        ("retract", &["mixed", "rejected"][..]),
+        (
+            "recall",
+            &["cursor_invalidated", "snapshot_invalidated"][..],
+        ),
+    ] {
+        for &outcome in outcomes {
+            metrics::counter!(METRIC_AGENT_CALLS, "tool" => tool, "outcome" => outcome)
+                .increment(0);
+        }
+    }
+    for (tool, results) in [
+        (
+            "remember",
+            &["stored", "rejected", "unfinished", "warning", "other"][..],
+        ),
+        (
+            "retract",
+            &["retracted", "already_retracted", "unavailable", "other"][..],
+        ),
+    ] {
+        for &result in results {
+            metrics::counter!(METRIC_AGENT_RESULTS, "tool" => tool, "result" => result)
+                .increment(0);
+        }
+    }
+    for selector in ["query", "ids", "cursor"] {
+        for signal in [
+            "all",
+            "empty",
+            "evidence",
+            "unavailable",
+            "has_more",
+            "partial",
+            "conflict",
+        ]
+        .into_iter()
+        .chain(RECALL_LIMITATION_SIGNALS.iter().copied())
+        {
+            metrics::counter!(METRIC_AGENT_PAGES, "selector" => selector, "signal" => signal)
+                .increment(0);
+        }
+    }
+    metrics::counter!(METRIC_AGENT_COMMITS).increment(0);
+    metrics::counter!(METRIC_AGENT_ENQUEUED).increment(0);
+    for attempt in ["initial", "retry"] {
+        metrics::counter!(METRIC_AGENT_ATTEMPTS, "attempt" => attempt).increment(0);
+    }
+    for outcome in [
+        "completed",
+        "failed",
+        "cancelled",
+        "completed_before_cancel",
+        "rejected",
+    ] {
+        metrics::counter!(METRIC_AGENT_TASKS, "outcome" => outcome).increment(0);
+    }
+}
+
 /// Runs the Prometheus summary upkeep independently of `/metrics` scrapes.
 ///
 /// The scrape handler only renders current exporter state; it must not be the
