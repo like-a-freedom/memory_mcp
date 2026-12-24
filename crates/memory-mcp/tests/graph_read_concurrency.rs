@@ -133,7 +133,7 @@ async fn public_read_overlaps_four_graph_batches_without_starting_a_fifth() {
         json!({"query":"Falcon","budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let mut read = Box::pin(AssembleContextCapability::assemble_context_from_service(
+    let mut read = std::pin::pin!(AssembleContextCapability::assemble_context_from_service(
         &service, request,
     ));
     let mut cx = Context::from_waker(Waker::noop());
@@ -177,7 +177,7 @@ async fn later_graph_failure_cancels_an_earlier_pending_batch() {
         json!({"query":"Falcon","budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let mut read = Box::pin(AssembleContextCapability::assemble_context_from_service(
+    let mut read = std::pin::pin!(AssembleContextCapability::assemble_context_from_service(
         &service, request,
     ));
     let mut cx = Context::from_waker(Waker::noop());
@@ -209,13 +209,14 @@ async fn cancelling_public_read_drops_all_pending_graph_batches() {
         json!({"query":"Falcon","budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let mut read = Box::pin(AssembleContextCapability::assemble_context_from_service(
-        &service, request,
-    ));
-    let mut cx = Context::from_waker(Waker::noop());
-    assert!(read.as_mut().poll(&mut cx).is_pending());
-    assert_eq!(db.active.load(Ordering::SeqCst), 4);
-    drop(read);
+    {
+        let mut read = std::pin::pin!(AssembleContextCapability::assemble_context_from_service(
+            &service, request,
+        ));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(read.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(db.active.load(Ordering::SeqCst), 4);
+    }
     assert_eq!(db.active.load(Ordering::SeqCst), 0);
     assert_eq!(db.started.load(Ordering::SeqCst), 4);
 }
@@ -235,7 +236,7 @@ async fn reverse_batch_completion_preserves_the_first_sorted_graph_path() {
         json!({"query":"Falcon","budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let mut read = Box::pin(AssembleContextCapability::assemble_context_from_service(
+    let mut read = std::pin::pin!(AssembleContextCapability::assemble_context_from_service(
         &service, request,
     ));
     let mut cx = Context::from_waker(Waker::noop());

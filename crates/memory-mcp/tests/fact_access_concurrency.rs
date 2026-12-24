@@ -250,13 +250,14 @@ async fn cancellation_drops_all_pending_access_writes() {
         json!({"query":"Archive","budget":5,"compact":false,"as_of":"2026-05-01T00:00:00Z"}),
     )
     .unwrap();
-    let mut read = Box::pin(AssembleContextCapability::assemble_context_from_service(
-        &service, req,
-    ));
-    let mut cx = Context::from_waker(Waker::noop());
-    assert!(read.as_mut().poll(&mut cx).is_pending());
-    assert_eq!(db.active.load(Ordering::SeqCst), 4);
-    drop(read);
+    {
+        let mut read = std::pin::pin!(AssembleContextCapability::assemble_context_from_service(
+            &service, req,
+        ));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(read.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(db.active.load(Ordering::SeqCst), 4);
+    }
     assert_eq!(db.active.load(Ordering::SeqCst), 0);
     assert_eq!(db.started.load(Ordering::SeqCst), 4);
     assert_eq!(db.completed.load(Ordering::SeqCst), 0);
