@@ -8,6 +8,8 @@ pub use crate::knowledge::entity_resolution::IdentityAssertion;
 // Reserve the remaining half for reference IDs and the page envelope.
 const MAX_ATTRIBUTION_FIELD: usize = 8192;
 
+const INVALID_TIMESTAMP_MESSAGE: &str = "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.";
+
 const DECLARED_ORIGINS: [&str; 4] = [
     "user_statement",
     "external_source",
@@ -112,12 +114,12 @@ impl RememberItem {
         let observed_at = optional_time(
             self.observed_at.as_deref(),
             "observed_at",
-            "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.",
+            INVALID_TIMESTAMP_MESSAGE,
         )?;
         let valid_from = optional_time(
             self.valid_from.as_deref(),
             "valid_from",
-            "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.",
+            INVALID_TIMESTAMP_MESSAGE,
         )?;
         let references = self.based_on.as_deref().unwrap_or_default();
         if references.iter().any(|id| !visible.contains(id)) {

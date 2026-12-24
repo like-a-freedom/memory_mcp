@@ -28,7 +28,7 @@
 
 ---
 
-### Task 1: Update the agent-visible contract and regression tests
+### Task 1: Update the agent-visible contract and characterization tests
 
 **Files:**
 - Modify: `crates/memory-mcp/src/memory/capabilities/remember.rs`
@@ -36,12 +36,13 @@
 - Modify: `crates/memory-mcp/src/tools/agent.rs`
 - Modify: `crates/memory-mcp/tests/agent_contract.rs`
 - Modify: `crates/memory-mcp/tests/agent_remember.rs`
+- Modify: `crates/memory-mcp/tests/agent_wire.rs` (pin the `idempotency_conflict` message)
 
 **Interfaces:**
 - Consumes: existing `RememberItem`, `SubmittedBatch<T>`, `RememberBatch`, `MemoryService`, `remember_batch`, `TestAuthority`, `request_database`.
 - Produces: no new public API. Schema descriptions from doc comments and updated error messages in `MemoryError::Conflict` mapping and `RememberItem::validate`.
 
-- [ ] **Step 1: Write the failing schema and behavior tests**
+- [x] **Step 1: Write the failing schema and behavior tests**
 
 In `crates/memory-mcp/tests/agent_contract.rs`, update `observation_contract` expected error to:
 
@@ -123,18 +124,18 @@ async fn fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used() {
 
 Also update the fixture message at the existing replay test (around line 1755) from `"Supply a valid observation time."` to the new message so no stale contract text remains.
 
-- [ ] **Step 2: Run the targeted tests to verify they fail**
+- [x] **Step 2: Run the targeted tests to verify they fail**
 
 Run:
 
 ```bash
-cargo gc test -p memory_mcp --test agent_contract observation_contract
-cargo gc test -p memory_mcp --test agent_remember fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used
+cargo gc test -p memory_mcp --features test-fixtures --test agent_contract observation_contract
+cargo gc test -p memory_mcp --features test-fixtures --test agent_remember fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used
 ```
 
 Expected: compile succeeds; assertions fail on the old message, missing schema descriptions, old tool description, and (if behavior changed accidentally) conflict replay.
 
-- [ ] **Step 3: Implement the contract copy**
+- [x] **Step 3: Implement the contract copy**
 
 In `remember.rs`:
 
@@ -156,18 +157,18 @@ In `tools/agent.rs`, change the `idempotency_conflict` message to:
 "The key is bound to the original request. Resend it unchanged or use a fresh key."
 ```
 
-- [ ] **Step 4: Run the targeted tests to verify they pass**
+- [x] **Step 4: Run the targeted tests to verify they pass**
 
 Run:
 
 ```bash
-cargo gc test -p memory_mcp --test agent_contract observation_contract
-cargo gc test -p memory_mcp --test agent_remember fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used
+cargo gc test -p memory_mcp --features test-fixtures --test agent_contract observation_contract
+cargo gc test -p memory_mcp --features test-fixtures --test agent_remember fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used
 ```
 
 Expected: both pass.
 
-- [ ] **Step 5: Commit only the code and tests**
+- [x] **Step 5: Commit only the code and tests**
 
 ```bash
 git add -- crates/memory-mcp/src/memory/capabilities/remember.rs crates/memory-mcp/src/mcp/handlers/agent.rs crates/memory-mcp/src/tools/agent.rs crates/memory-mcp/tests/agent_contract.rs crates/memory-mcp/tests/agent_remember.rs
@@ -187,7 +188,7 @@ git commit -m "fix: surface remember contract rules progressively" -- crates/mem
 - Consumes: the layer-1 and layer-3 copy from Task 1.
 - Produces: matching skill and reference documentation; no code interfaces.
 
-- [ ] **Step 1: Update the capture skill**
+- [x] **Step 1: Update the capture skill**
 
 In `skills/memory-capture/SKILL.md`:
 
@@ -195,7 +196,7 @@ In `skills/memory-capture/SKILL.md`:
 - Line 22: state that a batch key is bound even when every item is rejected, and that corrected failures require a fresh key.
 - Line 24: give the RFC 3339 example, state that a calendar date alone is rejected, and say to omit `observed_at` when the time is unknown.
 
-- [ ] **Step 2: Update the reference example**
+- [x] **Step 2: Update the reference example**
 
 In `docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md`, replace the old `invalid_timestamp` message in the example receipt with:
 
@@ -203,11 +204,11 @@ In `docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md`, replace
 Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.
 ```
 
-- [ ] **Step 3: Update the README tool row only if it can be staged without touching existing local edits**
+- [x] **Step 3: Update the README tool row only if it can be staged without touching existing local edits**
 
 Update the `remember` row in `README.md` from "Use a batch `idempotency_key` for retries." to "Reuse a batch `idempotency_key` only for an identical resend; use a fresh key after edits." Stage only that hunk if possible; otherwise leave the working-tree edit unstaged and note it.
 
-- [ ] **Step 4: Verify no stale contract text remains in owned files**
+- [x] **Step 4: Verify no stale contract text remains in owned files**
 
 Run:
 
@@ -217,7 +218,7 @@ rg -n "Supply a valid observation time|Use a stable idempotency_key for safe ret
 
 Expected: no matches in the changed files (the old message may remain only in historical docs if any, which should be reported).
 
-- [ ] **Step 5: Commit the docs and skill updates**
+- [x] **Step 5: Commit the docs and skill updates**
 
 ```bash
 git add -- skills/memory-capture/SKILL.md docs/superpowers/specs/2026-12-13-agent-memory-interface-design.md

@@ -91,8 +91,10 @@ Update `skills/memory-capture/SKILL.md`:
 - Update the `remember` row in `README.md`.
 - Update the pinned `invalid_timestamp` assertion and add schema assertions
   for the three field descriptions and the tool description.
-- Add a regression test that a fully rejected batch binds the retry key: a
-  corrected retry under the same key conflicts.
+- Add a characterization test that a fully rejected batch binds the retry
+  key: a corrected retry under the same key conflicts and a fresh key stores.
+  The behavior is unchanged by this design; the test pins it against future
+  semantic drift, while the copy assertions detect contract-text drift.
 
 ## Constraints and trade-offs
 

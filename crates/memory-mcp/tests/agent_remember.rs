@@ -953,6 +953,10 @@ async fn batch_attribution_refuses_unsafe_or_invalid_metadata_before_writing() {
     assert_eq!(c.field.as_deref(), Some("origin"));
     assert_eq!(d.field.as_deref(), Some("valid_from"));
     assert_eq!(
+        d.message,
+        "Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected."
+    );
+    assert_eq!(
         db.query("SELECT VALUE id FROM episode", None, "tenant")
             .await
             .expect("read"),

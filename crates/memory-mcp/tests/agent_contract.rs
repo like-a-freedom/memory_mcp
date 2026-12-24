@@ -146,6 +146,11 @@ async fn observation_contract() {
         remember["description"],
         "Store a batch of observations. Reuse idempotency_key only for an identical resend; after any edit use a fresh key. Rules: skill://memory-capture/SKILL.md."
     );
+    assert!(
+        !remember["outputSchema"].to_string().contains("guidance"),
+        "remember output schema must not grow a guidance field: {}",
+        remember["outputSchema"]
+    );
 }
 
 #[tokio::test]
