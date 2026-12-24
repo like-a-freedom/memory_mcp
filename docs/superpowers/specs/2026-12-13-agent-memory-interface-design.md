@@ -614,7 +614,7 @@ The handles below stand for server-issued values.
 An admitted batch with one invalid observation.
 
 ```json
-{"results":[{"index":0,"id":"source_123","status":"stored"},{"index":1,"status":"rejected","error":{"code":"invalid_timestamp","message":"Supply a valid observation time.","field":"observed_at","retryable":false}}]}
+{"results":[{"index":0,"id":"source_123","status":"stored"},{"index":1,"status":"rejected","error":{"code":"invalid_timestamp","message":"Use an RFC 3339 instant with offset, for example 2026-12-24T09:00:00Z; a calendar date alone is rejected.","field":"observed_at","retryable":false}}]}
 ```
 
 ## Offline upgrade contract
