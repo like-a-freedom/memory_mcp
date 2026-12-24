@@ -394,45 +394,174 @@ pub(crate) async fn build_wake_up_view(
         .episode_context_store()
         .retain_recall_sources(&mut facts, params.access, None, |fact| &fact.source_episode)
         .await?;
-    facts.sort_by(|left, right| {
-        let left_persona = left.policy_tags.iter().any(|tag| tag == "persona");
-        let right_persona = right.policy_tags.iter().any(|tag| tag == "persona");
-        right_persona
-            .cmp(&left_persona)
-            .then_with(|| right.t_ingested.cmp(&left.t_ingested))
-            .then_with(|| right.t_valid.cmp(&left.t_valid))
-            .then_with(|| left.fact_id.cmp(&right.fact_id))
+
+    // `remember` and the write hooks persist observations as source episodes
+    // without synchronously deriving facts. Wake-up recall must therefore
+    // include recent visible observations alongside extracted facts; otherwise
+    // a SessionStart hook cannot recall what the previous session captured.
+    let fact_source_episodes = facts
+        .iter()
+        .map(|fact| fact.source_episode.clone())
+        .collect::<HashSet<_>>();
+    let episodes = if params.fact_types.is_empty() {
+        let episode_records = service
+            .episode_context_store()
+            .scan_episodes()
+            .await
+            .map_err(|err| MemoryError::Storage(format!("SurrealDB query error: {err}")))?;
+        let mut episodes = episode_records
+            .into_iter()
+            .filter(|record| episode_record_allowed(record, params.access))
+            .filter_map(|record| {
+                raw_object(&record).and_then(crate::memory::record_parsing::episode_from_record)
+            })
+            .filter(|episode| {
+                episode.t_ref.is_none_or(|time| time <= params.cutoff)
+                    && episode.t_ingested <= params.cutoff
+                    && !fact_source_episodes.contains(&episode.episode_id)
+            })
+            .collect::<Vec<_>>();
+
+        service
+            .episode_context_store()
+            .retain_recall_sources(&mut episodes, params.access, None, |episode| {
+                &episode.episode_id
+            })
+            .await?;
+        dedupe_episode_fallbacks(episodes)
+    } else {
+        Vec::new()
+    };
+
+    enum WakeUpCandidate {
+        Fact(Box<crate::models::Fact>),
+        Episode(Box<Episode>),
+    }
+
+    impl WakeUpCandidate {
+        fn is_persona(&self) -> bool {
+            match self {
+                Self::Fact(fact) => fact.policy_tags.iter().any(|tag| tag == "persona"),
+                Self::Episode(episode) => episode.policy_tags.iter().any(|tag| tag == "persona"),
+            }
+        }
+
+        fn t_ingested(&self) -> DateTime<Utc> {
+            match self {
+                Self::Fact(fact) => fact.t_ingested,
+                Self::Episode(episode) => episode.t_ingested,
+            }
+        }
+
+        fn t_valid(&self) -> DateTime<Utc> {
+            match self {
+                Self::Fact(fact) => fact.t_valid,
+                Self::Episode(episode) => episode.t_ref.unwrap_or(episode.t_ingested),
+            }
+        }
+
+        fn stable_id(&self) -> &str {
+            match self {
+                Self::Fact(fact) => &fact.fact_id,
+                Self::Episode(episode) => &episode.episode_id,
+            }
+        }
+    }
+
+    let mut candidates = facts
+        .into_iter()
+        .map(|fact| WakeUpCandidate::Fact(Box::new(fact)))
+        .chain(
+            episodes
+                .into_iter()
+                .map(|episode| WakeUpCandidate::Episode(Box::new(episode))),
+        )
+        .collect::<Vec<_>>();
+    let persona_count = candidates
+        .iter()
+        .filter(|candidate| candidate.is_persona())
+        .count();
+    let episode_count = candidates
+        .iter()
+        .filter(|candidate| matches!(candidate, WakeUpCandidate::Episode(_)))
+        .count();
+    candidates.sort_by(|left, right| {
+        right
+            .is_persona()
+            .cmp(&left.is_persona())
+            .then_with(|| right.t_ingested().cmp(&left.t_ingested()))
+            .then_with(|| right.t_valid().cmp(&left.t_valid()))
+            .then_with(|| left.stable_id().cmp(right.stable_id()))
     });
 
-    let persona_count = facts
-        .iter()
-        .filter(|fact| fact.policy_tags.iter().any(|tag| tag == "persona"))
-        .count();
-
-    let items = facts
+    let items = candidates
         .into_iter()
         .take(budget.max(1) as usize)
-        .map(|fact| {
-            let persona = fact.policy_tags.iter().any(|tag| tag == "persona");
-            let confidence = if persona {
-                fact.confidence.max(decayed_fn(&fact, params.cutoff))
-            } else {
-                decayed_fn(&fact, params.cutoff)
-            };
-            AssembledContextItem {
-                fact_id: fact.fact_id,
-                content: fact.content,
-                quote: fact.quote,
-                source_episode: fact.source_episode,
-                confidence,
-                ..AssembledContextItem {
-                    provenance: fact.provenance.to_json_value(),
+        .map(|candidate| match candidate {
+            WakeUpCandidate::Fact(fact) => {
+                let persona = fact.policy_tags.iter().any(|tag| tag == "persona");
+                let confidence = if persona {
+                    fact.confidence.max(decayed_fn(&fact, params.cutoff))
+                } else {
+                    decayed_fn(&fact, params.cutoff)
+                };
+                AssembledContextItem {
+                    fact_id: fact.fact_id,
+                    content: fact.content,
+                    quote: fact.quote,
+                    source_episode: fact.source_episode,
+                    confidence,
+                    ..AssembledContextItem {
+                        provenance: fact.provenance.to_json_value(),
+                        rationale: format!(
+                            "view_mode=wake_up persona={} recent_t_ingested={}",
+                            persona,
+                            normalize_dt_fn(fact.t_ingested)
+                        ),
+                        retrieval_tier: None,
+                        ..Default::default()
+                    }
+                }
+            }
+            WakeUpCandidate::Episode(episode) => {
+                let confidence = episode_fallback_confidence(&episode, &[], params.cutoff, 0.0);
+                let Episode {
+                    episode_id,
+                    source_type,
+                    source_id,
+                    content,
+                    source_context,
+                    t_ref,
+                    t_ingested,
+                    ..
+                } = *episode;
+                let mut provenance = json!({
+                    "source_episode": &episode_id,
+                    "source_type": &source_type,
+                    "source_id": &source_id,
+                    "wake_up_source": true,
+                });
+                if let Some(time) = t_ref {
+                    provenance["reference_time"] = json!(time);
+                }
+                if let Some(source_context) = &source_context {
+                    provenance["source_context"] = json!({
+                        "group": source_context.group,
+                        "position": source_context.position,
+                    });
+                }
+                AssembledContextItem {
+                    fact_id: format!("episode_fallback:{episode_id}"),
+                    quote: content.clone(),
+                    content,
+                    source_episode: episode_id,
+                    confidence,
+                    provenance,
                     rationale: format!(
-                        "view_mode=wake_up persona={} recent_t_ingested={}",
-                        persona,
-                        normalize_dt_fn(fact.t_ingested)
+                        "view_mode=wake_up source_episode recent_t_ingested={}",
+                        normalize_dt_fn(t_ingested)
                     ),
-                    retrieval_tier: None,
+                    retrieval_tier: Some(RetrievalTier::EpisodeFallback.as_str().to_string()),
                     ..Default::default()
                 }
             }
@@ -443,7 +572,11 @@ pub(crate) async fn build_wake_up_view(
         log_event(
             "assemble_context.wake_up_view",
             json!({"fact_type_count": params.fact_types.len()}),
-            json!({"count": items.len(), "persona_count": persona_count}),
+            json!({
+                "count": items.len(),
+                "persona_count": persona_count,
+                "episode_count": episode_count
+            }),
             Some(params.access),
             None,
             None,

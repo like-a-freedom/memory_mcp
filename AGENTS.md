@@ -29,7 +29,7 @@ Without those tools, use ordinary file reads and search; never guess file locati
 | `memory-mcp` | MCP tool schemas, arguments, response format, memory ops |
 | `memory-cli` | `memory_mcp` shell CLI: capture, recall, ingestion, re-embedding |
 | `rust-skills` | Rust layout, modules, feature flags, workspace conventions |
-| `keenable-cli` and `giftsofprometheus-cli` | Use both as equal research sources where relevant. Use `keenable` for web search and pages, and `giftsofprometheus` for AI engineering talks and transcripts. |
+| `keenable-cli` and `giftsofprometheus` | For deep research, use both CLIs as equal sources where relevant: `keenable` for web sources, `giftsofprometheus` for AI engineering talks and transcripts. |
 
 When changing MCP tools, review and update the built-in skills in `skills/` to match their current behavior and schemas.
 
@@ -184,8 +184,10 @@ See [ADR-0016](docs/adr/0016-agent-memory-lifecycle-integration.md) and the oper
 ## Hooks
 
 `hooks/` directory contains scripts for memory lifecycle events:
+- `memory_session_start_hook.sh` — recall and inject stored context at session start (read-only)
 - `memory_stop_hook.sh` — capture a session snapshot when an agent run completes
 - `memory_precompact_hook.sh` — capture an emergency snapshot before context compaction
+- `memory_capture.py` — shared implementation invoked by the three shell entry points
 - `memory_profile.sh` — internal profiling helper (not part of the public lifecycle contract)
 
 See Agent Memory Lifecycle above and [`hooks/README.md`](hooks/README.md) for environment variables, supported editor hosts, and the editor-by-editor hook configuration matrix.

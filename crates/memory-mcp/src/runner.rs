@@ -90,9 +90,14 @@ async fn dispatch(logger: &StdoutLogger, cli: Cli) -> Result<(), ExitCode> {
 /// See Risk R6 and Risk R7.
 async fn run_one_shot(logger: &StdoutLogger, command: Command) -> Result<(), ExitCode> {
     let mode = match &command {
-        Command::Remember(_) | Command::Recall(_) | Command::Retract(_) | Command::Import(_) => {
-            EmbeddingActivationMode::StorageOnly
-        }
+        // `lifecycle-recall` is a hook-only one-shot read: keep it out of model
+        // activation and background-worker startup so a SessionStart hook does
+        // not wait on embeddings or NER before injecting recall context.
+        Command::Remember(_)
+        | Command::Recall(_)
+        | Command::Retract(_)
+        | Command::Import(_)
+        | Command::LifecycleRecall(_) => EmbeddingActivationMode::StorageOnly,
         _ => EmbeddingActivationMode::Standard,
     };
     let service = build_memory_service(logger, mode)

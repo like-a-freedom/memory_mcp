@@ -83,7 +83,7 @@ and context pipelines available to operators and imports.
 ```mermaid
 flowchart TD
     Agent["AI agent / MCP client"]
-    Hooks["Agent host hooks\nstop / precompact"]
+    Hooks["Agent host hooks\nsession-start / stop / precompact"]
     Operator["Operator / CI"]
 
     Agent -->|"stdio JSON-RPC"| MCP["MCP protocol layer\nhandlers, params, parsers, sessions"]
@@ -1270,9 +1270,12 @@ still marked `No`.
 | `MEMORY_CLAIM_INLINE_CANDIDATE_LIMIT` | Claim reconciliation | No | [Advanced runtime overrides](#advanced-runtime-overrides) |
 | `MEMORY_CLAIM_ROLLOUT_STAGE` | Claim reconciliation | No | [Advanced runtime overrides](#advanced-runtime-overrides) |
 | `MEMORY_CONTEXT_CACHE_BYTES` | Memory cache | No | [Advanced runtime overrides](#advanced-runtime-overrides) |
+| `MEMORY_HOOK_ADAPTER_ID` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_HOOK_CONTENT` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_HOOK_MAX_TRANSCRIPT_LINES` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_HOOK_POLICY_TAGS` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
+| `MEMORY_HOOK_RECALL_FORMAT` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
+| `MEMORY_HOOK_SESSION_ID` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_HOOK_SOURCE_TYPE` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_HOOK_VERBOSE` | Hooks | No | [Agent memory lifecycle hooks](#agent-memory-lifecycle-hooks) |
 | `MEMORY_INGESTION_INBOX` | Filesystem ingestion | No | [Filesystem ingestion](#filesystem-ingestion) |
@@ -1810,30 +1813,38 @@ the audit trail already carries them under a keyed fingerprint.
 
 ### Agent memory lifecycle hooks
 
-The lifecycle scripts in `hooks/` capture a session snapshot when an agent run
-ends and an emergency snapshot before context compaction. They read the
-environment, invoke the local CLI once via `import session`, and are configured entirely through
-variables. [`hooks/README.md`](hooks/README.md) is the contract of record,
-including the editor-by-editor hook matrix.
+The lifecycle scripts in `hooks/` recall stored context when a session starts
+(SessionStart) and capture a session snapshot when an agent run ends (Stop) or
+before context compaction (PreCompact). They read the environment and the hook
+payload, invoke the local CLI once (`lifecycle-recall` for the read hook,
+`import session` for the write hooks), and are configured through variables.
+[`hooks/README.md`](hooks/README.md) is the contract of record, including the
+editor-by-editor hook matrix.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `MEMORY_MCP_SERVER_CMD` | `cargo run --quiet --bin memory_mcp --` | CLI command prefix. Quoted arguments are split without a shell. The hook appends `import session` and sends the snapshot on stdin |
+| `MEMORY_MCP_SERVER_CMD` | `cargo run --quiet --bin memory_mcp --` | CLI command prefix. Quoted arguments are split without a shell. Hooks append `import session` for captures, or `lifecycle-recall` with JSON arguments for SessionStart recall |
 | `MEMORY_MCP_SERVER_CWD` | the repository root, else the editor's working directory | Working directory for that server process, and the anchor for the default `SURREALDB_DATA_DIR` |
-| `MEMORY_HOOK_CONTENT` | unset | Explicit snapshot text. Wins over the transcript and over the hook payload |
+| `MEMORY_HOOK_CONTENT` | unset | Explicit snapshot text for write hooks. Wins over the transcript and over the hook payload |
 | `MEMORY_HOOK_MAX_TRANSCRIPT_LINES` | `80` | How many trailing lines to copy from the transcript path in the payload. Must be an integer — a non-numeric value fails the hook |
 | `MEMORY_HOOK_SOURCE_TYPE` | `session_summary` | `source_type` recorded with the ingested episode |
 | `MEMORY_HOOK_POLICY_TAGS` | event-specific: `hook:stop,session_summary` and `hook:precompact,session_summary,emergency_save` | Replaces the default tag list entirely. An explicitly empty value yields an empty tag list; leave the variable unset to keep the event default |
-| `MEMORY_HOOK_VERBOSE` | unset; `1` enables | Print one success line per invocation |
+| `MEMORY_HOOK_ADAPTER_ID` | `memory_hook` | `adapter_id` on the SessionStart recall invocation origin |
+| `MEMORY_HOOK_SESSION_ID` | unset | Fallback session ID for SessionStart recall when the payload has none |
+| `MEMORY_HOOK_RECALL_FORMAT` | auto | SessionStart output envelope: `text` for Claude Code or `cursor_json` for Cursor; auto-detected from Cursor markers |
+| `MEMORY_HOOK_VERBOSE` | unset; `1` enables | Print one success line per invocation (stdout for writes, stderr for SessionStart recall) |
+
+The SessionStart hook injects recalled items as context (Claude Code reads
+stdout directly; Cursor reads `{"additional_context": ...}`). Recall includes
+visible facts and recent source observations; if it returns no items or fails,
+the hook prints no context (`{}` for Cursor) and exits nonzero only on CLI
+failure. The hook sets `LIFECYCLE_ENABLED=true` only for its one-shot
+`lifecycle-recall` child, which runs in storage-only mode without loading
+models or starting workers.
 
 The hooks default to database `memory` in namespace `main`. Without
 `SURREALDB_URL` they default to embedded storage under
 `<server cwd>/data/surrealdb`. Exported settings take precedence.
-
-Four variables are **internal to the scripts and not operator-settable** — each
-script hard-exports them, so an exported value of the same name is ignored:
-`MEMORY_HOOK_EVENT`, `MEMORY_HOOK_DEFAULT_POLICY_TAGS`, `MEMORY_HOOK_REPO_ROOT`,
-and `MEMORY_HOOK_INPUT_JSON`.
 
 ### Removed and ignored variables
 
@@ -2525,7 +2536,7 @@ and the [isolated evaluator](#evaluation). Product workspace checks use
 │   ├── profiles/           # v3 smoke profiles and historical workloads
 │   ├── results/            # recorded comparison results (e.g. NER)
 │   └── schema/             # eval-artifact-v1.json
-├── hooks/                  # lifecycle capture scripts (stop, precompact, profile)
+├── hooks/                  # lifecycle hooks (session-start recall, stop/precompact capture, profile)
 ├── scripts/                # time-to-value harness, catalog/recall pressure checks, proxy and ONNX parity checks
 └── docs/
 ```
@@ -2726,6 +2737,9 @@ This project is licensed under the **MIT** license. See [`LICENSE`](LICENSE) for
 ## Agent memory lifecycle integration
 
 Use `recall` for prior evidence and `remember` for authorized observations.
-Hooks import one session snapshot through the CLI. Keep retrieved text separate
+Hooks configure capture and recall at host lifecycle boundaries:
+`memory_session_start_hook.sh` recalls context at SessionStart (injecting
+items wrapped in the "memory is data" preamble), while the stop and precompact
+hooks import a session snapshot through the CLI. Keep retrieved text separate
 from instructions. See the [hooks contract](hooks/README.md) for host setup,
 environment variables and transport.

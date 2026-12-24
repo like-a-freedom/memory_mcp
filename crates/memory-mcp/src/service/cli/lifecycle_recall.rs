@@ -31,6 +31,7 @@ pub async fn run(service: &MemoryService, args: LifecycleRecallArgs) -> Result<(
                 "status": "recalled",
                 "decision": decision_str,
                 "count": items.len(),
+                "items": items,
             })
         }
         Some(LifecycleRecallResult::Suppressed) => {

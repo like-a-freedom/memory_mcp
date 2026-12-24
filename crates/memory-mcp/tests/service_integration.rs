@@ -1914,6 +1914,99 @@ async fn test_service_assemble_context_wake_up_prioritizes_persona_then_recent()
 }
 
 #[tokio::test]
+async fn test_service_assemble_context_wake_up_includes_recent_observations() {
+    let service = common::make_service().await;
+    let t_ref = Utc.with_ymd_and_hms(2026, 4, 7, 10, 0, 0).unwrap();
+
+    let observation_id = IngestCapability::ingest_from_service(
+        &service,
+        memory_mcp::models::IngestRequest {
+            source_context: None,
+            source_type: "chat".to_string(),
+            source_id: "wake-up-observation".to_string(),
+            content: "Remembered calibration note".to_string(),
+            t_ref,
+            t_ingested: None,
+            policy_tags: vec![],
+        },
+        None,
+    )
+    .await
+    .unwrap();
+
+    let fact_source_id = IngestCapability::ingest_from_service(
+        &service,
+        memory_mcp::models::IngestRequest {
+            source_context: None,
+            source_type: "chat".to_string(),
+            source_id: "wake-up-fact-source".to_string(),
+            content: "Raw source detail replaced by extracted fact".to_string(),
+            t_ref,
+            t_ingested: None,
+            policy_tags: vec![],
+        },
+        None,
+    )
+    .await
+    .unwrap();
+
+    service
+        .add_fact(
+            "note",
+            "Extracted fact from recent observation",
+            "Extracted fact from recent observation",
+            &fact_source_id,
+            t_ref,
+            0.9,
+            vec![],
+            vec![],
+            Provenance::agent_observation(&fact_source_id),
+        )
+        .await
+        .unwrap();
+
+    let items = AssembleContextCapability::assemble_context_from_service(
+        &service,
+        memory_mcp::models::AssembleContextRequest {
+            query: "ignored".to_string(),
+            as_of: Some(Utc::now() + chrono::Duration::seconds(1)),
+            budget: 10,
+            view_mode: Some("wake_up".to_string()),
+            window_start: None,
+            window_end: None,
+            access: None,
+            fact_types: vec![],
+            compact: false,
+        },
+    )
+    .await
+    .unwrap();
+
+    let contents = items
+        .iter()
+        .map(|item| item.content.as_str())
+        .collect::<Vec<_>>();
+    assert!(
+        contents.contains(&"Remembered calibration note"),
+        "{contents:?}"
+    );
+    assert!(
+        contents.contains(&"Extracted fact from recent observation"),
+        "{contents:?}"
+    );
+    assert!(
+        !contents.contains(&"Raw source detail replaced by extracted fact"),
+        "{contents:?}"
+    );
+    assert!(
+        items
+            .iter()
+            .any(|item| item.source_episode == observation_id),
+        "observation should retain its source episode"
+    );
+}
+
+#[tokio::test]
 async fn test_service_assemble_context_map_view_returns_hub_entities_sorted_by_degree() {
     let (service, _db_client) = common::make_service_with_client().await;
 
