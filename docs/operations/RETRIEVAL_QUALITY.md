@@ -73,6 +73,33 @@ counters. Check OOM events and restarts separately. A container can stall
 on swap without a kill. Do not retry the same broad selection under pressure.
 Use a required identifier or an applicable time window.
 
+### If cAdvisor is missing
+
+On the Linux host, read the running database's cgroup v2 with
+[the pressure sampler](../../scripts/sample_surrealdb_pressure.py).
+This needs Python 3 and read access to that group. It sends no queries,
+requires no database credentials and makes no configuration changes.
+Sample during ordinary traffic. Do not replay a failed request to trigger it.
+
+```sh
+cid=$(docker compose ps -q surrealdb)
+docker inspect --format 'OOM={{.State.OOMKilled}} restarts={{.RestartCount}}' "$cid"
+python3 scripts/sample_surrealdb_pressure.py --docker-id "$cid" --samples 120 --interval-ms 500
+```
+
+Use `--cgroup /sys/fs/cgroup/...` for a custom parent or rootless layout.
+Match `unix_ms` with request timestamps. For the same container lifetime,
+compare adjacent samples of `pgmajfault`, `workingset_refault_file`, `max`,
+`oom`, `oom_kill`, pressure stall microseconds and `io[device].rbytes`.
+Use one device layer. A missing counter is unknown. A failed sample exits
+nonzero. Recheck Docker state if a group vanishes before the last sample.
+
+The `current` charge includes anonymous memory and file cache. Compare
+`anon`, `file` and `swap` separately. The kernel's `peak` spans the cgroup
+lifetime. Neither it nor a `max` event proves a kill. Sampled peaks can
+miss short bursts. Keep the samples with container events and host I/O
+pressure for the same window. No sampler can recover a past gap.
+
 ### Reproduce locally
 
 Use Python 3.11+ and a local Docker engine with the pinned SurrealDB 4.1.0 image cached.
