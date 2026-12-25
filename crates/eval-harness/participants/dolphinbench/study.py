@@ -17,7 +17,7 @@ if __name__ == "__main__":
 
 from agent_compare import prior_tasks
 from agent_panel import PanelCodex, run
-from codex_backend import LIMIT, MODEL, ConflictingPreview
+from codex_backend import LIMIT, MODEL, TERRA, ConflictingPreview
 from native_codex import NativeCodex, ToolLimit, action_prompt, dynamic_tools
 from native_transport import preflight
 from pilot import UPSTREAM
@@ -198,7 +198,7 @@ def prepare(
         ).strip(),
         "model": MODEL,
         "reasoning_effort": "low",
-        "judge": MODEL,
+        "judge": TERRA if contrast == "full" else MODEL,
     }
 
 

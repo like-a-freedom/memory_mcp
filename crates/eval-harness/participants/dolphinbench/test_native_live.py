@@ -34,7 +34,7 @@ class Endpoint(BaseHTTPRequestHandler):
 
 @unittest.skipUnless(CLI, "Set DOLPHINBENCH_TEST_CODEX to an isolation-capable CLI")
 class NativeCatalog(unittest.IsolatedAsyncioTestCase):
-    async def capture(self, tools):
+    async def capture(self, tools, *, model=None):
         with (
             tempfile.TemporaryDirectory() as tmp,
             HTTPServer(("127.0.0.1", 0), Endpoint) as server,
@@ -62,6 +62,8 @@ class NativeCatalog(unittest.IsolatedAsyncioTestCase):
                 return await spawn(*cmd, **params)
 
             settings = NativeCodex(None, None, None).settings(tools)
+            if model is not None:
+                settings["model"] = model
             settings["system_prompt"] = "Read the supplied request."
             try:
                 with patch("asyncio.create_subprocess_exec", side_effect=local_only):
@@ -94,6 +96,9 @@ class NativeCatalog(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_builtin_tools_or_duplicate_instructions_for_judging(self):
         self.assertEqual(await self.capture([]), [])
+
+    async def test_terra_has_the_same_tool_free_wire_contract(self):
+        self.assertEqual(await self.capture([], model="gpt-6.1-terra"), [])
 
     async def test_native_agent_only_sees_the_supplied_catalog(self):
         tool = {

@@ -6,7 +6,7 @@ import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from codex_backend import MODEL
+from codex_backend import MODEL, TERRA
 
 _DISABLED = [
     "apps",
@@ -118,6 +118,9 @@ class Connection:
                 raise ValueError("Unexpected event before turn")
 
     async def open_thread(self, settings):
+        model = settings["model"]
+        if model != MODEL and (model != TERRA or settings["tools"]):
+            raise ValueError("A different model is allowed only for tool-free judging")
         await self.request(
             1,
             "initialize",
@@ -131,7 +134,7 @@ class Connection:
             2,
             "thread/start",
             {
-                "model": MODEL,
+                "model": model,
                 "allowProviderModelFallback": False,
                 "ephemeral": True,
                 "approvalPolicy": "never",
@@ -149,7 +152,7 @@ class Connection:
         if thread.get("isolatedDynamicTools") is not True:
             raise ValueError("Codex did not confirm isolatedDynamicTools")
         if (
-            thread["model"] != MODEL
+            thread["model"] != model
             or thread["approvalPolicy"] != "never"
             or thread["instructionSources"]
             or thread["reasoningEffort"] != settings["reasoning_effort"]
@@ -178,11 +181,12 @@ class Connection:
         return thread_id, started["turn"]["id"]
 
 
-async def preflight(cli, auth):
+async def preflight(cli, auth, *, model=MODEL):
     """Check capabilities before reserving work. No turn or test input."""
     async with asyncio.timeout(30), isolated(cli, auth) as client:
         await client.open_thread(
             {
+                "model": model,
                 "system_prompt": "Check isolation.",
                 "tools": [],
                 "reasoning_effort": "low",

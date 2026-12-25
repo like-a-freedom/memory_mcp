@@ -2,6 +2,8 @@
 
 import io
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from study import charge
 from study_grade import local_grade, reconcile_transcript
@@ -213,6 +215,69 @@ class FullHistory(unittest.TestCase):
         from study_grade import check_plan
 
         check_plan(self.plan, self.data)
+
+    def test_single_terra_grade_keeps_actor_and_schedule_frozen(self):
+        from harness.runner import save
+        from release import sha
+        from study_grade import bind_judge, judge_model, read
+        from unittest.mock import patch
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            path = out / "schedule.json"
+            save(path, self.plan)
+            before = sha(path)
+            cli = out / "codex"
+            cli.write_text("test")
+            model = judge_model(out, self.plan, "gpt-6.1-terra")
+            with patch(
+                "study_grade.subprocess.check_output", return_value="codex test"
+            ):
+                bind_judge(out, cli, model=model)
+            self.assertEqual(sha(path), before)
+            self.assertEqual(read(path)["model"], "gpt-6-luna")
+            self.assertEqual(read(out / "judge-runtime.json")["model"], "gpt-6.1-terra")
+            self.assertEqual(judge_model(out, self.plan), "gpt-6.1-terra")
+
+    def test_journal_cannot_switch_judges(self):
+        from harness.runner import save
+        from study_grade import judge_model
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            save(out / "judge-runtime.json", {"model": "gpt-6-luna"})
+            with self.assertRaisesRegex(ValueError, "judge"):
+                judge_model(out, self.plan, "gpt-6.1-terra")
+
+    def test_paid_full_run_cannot_inherit_an_old_luna_judge(self):
+        from study_grade import judge_model
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            with self.assertRaisesRegex(ValueError, "Terra"):
+                judge_model(out, self.plan, paid=True)
+            self.assertEqual(
+                judge_model(out, self.plan, "gpt-6.1-terra", paid=True),
+                "gpt-6.1-terra",
+            )
+
+    def test_existing_luna_panel_still_replays_without_spend(self):
+        from harness.runner import save
+        from study_grade import judge_model
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            save(out / "judge-runtime.json", {"model": "gpt-6-luna"})
+            self.assertEqual(judge_model(out, self.plan), "gpt-6-luna")
+
+    def test_new_full_schedule_accepts_terra_only_as_judge(self):
+        from study_grade import check_plan
+
+        self.plan["judge"] = "gpt-6.1-terra"
+        check_plan(self.plan, self.data)
+        self.plan["model"] = "gpt-6.1-terra"
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            check_plan(self.plan, self.data)
 
     def test_a_partial_schedule_cannot_be_graded_as_full(self):
         from study_grade import check_plan

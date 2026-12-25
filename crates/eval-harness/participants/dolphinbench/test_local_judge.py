@@ -1,4 +1,4 @@
-"""Private Luna adjudication through the unmodified OpenAI-compatible grader."""
+"""Private CLI adjudication through the unmodified OpenAI-compatible grader."""
 
 import json
 import os
@@ -28,6 +28,74 @@ def envelope():
 
 
 class Verdict(unittest.TestCase):
+    def test_terra_records_once_for_duplicate_inputs_and_replays_offline(self):
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from test_native import USER, ANSWER, usage
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            request = {**envelope(), "model": "gpt-6.1-terra"}
+            args = {"model": request["model"]}
+            text = request["messages"][1]["content"]
+            user = {**USER, "content": [{"type": "text", "text": text}]}
+            answer = {**ANSWER, "text": '{"passed":false,"reason":"missing"}'}
+            transport = AsyncMock()
+            transport.start.return_value = ("T", "A")
+            transport.read.side_effect = [
+                {"method": "item/completed", "params": {"item": user}},
+                {"method": "item/completed", "params": {"item": answer}},
+                {
+                    "method": "thread/tokenUsage/updated",
+                    "params": {"tokenUsage": usage(1)},
+                },
+                {
+                    "method": "turn/completed",
+                    "params": {"turn": {"id": "A", "status": "completed"}},
+                },
+            ]
+            context = MagicMock()
+            context.__aenter__.return_value = transport
+            trial = LocalJudge(root, 1, None, None, paid=True, **args)
+            with patch("native_transport.isolated", return_value=context):
+                first = trial.answer(request)
+                self.assertEqual(trial.answer(request), first)
+            recorded = LocalJudge(root, 1, None, None, paid=False, **args)
+            self.assertEqual(recorded.answer(request), first)
+            self.assertEqual(recorded.votes, {trial.requests[0]: (False,)})
+            self.assertEqual(first["model"], "gpt-6.1-terra")
+            transport.start.assert_awaited_once()
+            settings, sent = transport.start.await_args.args
+            self.assertEqual(
+                (settings["model"], settings["tools"], sent),
+                ("gpt-6.1-terra", [], text),
+            )
+
+    def test_luna_request_cannot_be_charged_to_terra(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            judge = LocalJudge(root, 1, None, None, paid=True, model="gpt-6.1-terra")
+            with self.assertRaisesRegex(ValueError, "judge"):
+                judge.answer(envelope())
+            self.assertEqual(list(root.iterdir()), [])
+
+    def test_terra_must_not_reissue_an_uncertain_response(self):
+        from harness.runner import digest
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            request = {**envelope(), "model": "gpt-6.1-terra"}
+            (root / digest(request)).mkdir()
+            judge = LocalJudge(
+                root,
+                1,
+                None,
+                None,
+                paid=True,
+                model="gpt-6.1-terra",
+            )
+            with self.assertRaisesRegex(ValueError, "Uncertain"):
+                judge.answer(request)
+
     def test_string_false_is_not_true(self):
         with self.assertRaises(ValueError):
             parse_verdict(envelope(), '{"passed":"false","reason":"missing"}')
@@ -63,9 +131,15 @@ class Verdict(unittest.TestCase):
                 judge.answer(envelope())
 
     def test_live_grader_uses_local_backend_for_both_pinned_versions(self):
+        self.run_grader(MODEL)
+
+    def test_live_grader_routes_only_to_terra_for_a_terra_run(self):
+        self.run_grader("gpt-6.1-terra")
+
+    def run_grader(self, model):
         # The pinned grader reads its backend only once at import time.
         result = subprocess.run(
-            [sys.executable, "-I", "-B", "-c", TRIAL, str(HERE)],
+            [sys.executable, "-I", "-B", "-c", TRIAL, str(HERE), model],
             capture_output=True,
             check=False,
             env={"PATH": os.defpath},
@@ -83,10 +157,12 @@ from pilot import UPSTREAM
 from local_judge import local_backend
 sys.path.insert(0,str(UPSTREAM))
 class Fake:
+    model=sys.argv[2]
     def __init__(self):
         self.calls=0
     def answer(self, request):
         from graders.llm_judge import ACTION_JUDGE_SYSTEM_PROMPT, FIELD_JUDGE_SYSTEM_PROMPT
+        assert request['model'] == self.model
         system,user=request['messages']
         assert 'hidden_condition' not in str(request)
         assert system['content'] in (ACTION_JUDGE_SYSTEM_PROMPT,FIELD_JUDGE_SYSTEM_PROMPT)

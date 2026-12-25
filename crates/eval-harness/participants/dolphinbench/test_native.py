@@ -226,6 +226,24 @@ class Transport(unittest.IsolatedAsyncioTestCase):
             await self.client.start(self.settings, TEXT)
         self.assertEqual(self.client.request.await_count, 2)
 
+    async def test_judge_confirmed_as_a_different_model_never_receives_the_input(self):
+        self.thread["isolatedDynamicTools"] = True
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            await self.client.start(
+                {**self.settings, "model": "gpt-6.1-terra", "tools": []}, TEXT
+            )
+        self.assertEqual(self.client.request.await_count, 2)
+
+    async def test_tool_free_judge_starts_only_the_requested_model(self):
+        self.thread.update(isolatedDynamicTools=True, model="gpt-6.1-terra")
+        await self.client.start(
+            {**self.settings, "model": "gpt-6.1-terra", "tools": []}, TEXT
+        )
+        params = self.client.request.await_args_list[1].args[2]
+        self.assertEqual(params["model"], "gpt-6.1-terra")
+        self.assertIs(params["allowProviderModelFallback"], False)
+        self.assertEqual(params["dynamicTools"], [])
+
     async def test_only_declared_tools_and_one_prompt_go_to_an_isolated_thread(self):
         self.thread["isolatedDynamicTools"] = True
         self.assertEqual(await self.client.start(self.settings, TEXT), ("T", "A"))

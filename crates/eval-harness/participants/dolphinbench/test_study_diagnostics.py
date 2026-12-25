@@ -3,13 +3,13 @@
 import unittest
 from unittest.mock import Mock, call, patch
 
-from study_diagnostics import action_counts, replay_queries
+from study_diagnostics import action_counts, check_counts, replay_queries
 
 
-def detail(kind, verdicts, *, action="move", passed=False):
+def detail(kind, verdicts, *, action="move", passed=False, path="args.text"):
     return {
         "ok": passed,
-        "assertion": {"type": kind, "action_id": action},
+        "assertion": {"type": kind, "action_id": action, "path": path},
         "call_evaluations": [
             {"call_index": i, "ok": value} for i, value in enumerate(verdicts)
         ],
@@ -17,6 +17,133 @@ def detail(kind, verdicts, *, action="move", passed=False):
 
 
 class ActionCounts(unittest.TestCase):
+    def test_check_export_separates_field_match_from_action_and_excludes_payloads(self):
+        from study_diagnostics import check_rows
+
+        direct = detail("field_equals", [True, False], path="result.user")
+        semantic = detail("field_llm_judge", [False, False])
+        direct["assertion"].update(tool="send", value="hidden")
+        semantic["assertion"].update(tool="send", criterion="hidden")
+        rows = check_rows(
+            [semantic, direct],
+            ["text"],
+            {"text": (False,)},
+            [{"args": {"text": "hidden"}}] * 2,
+        )
+        self.assertEqual(rows[1]["matched"], 1)
+        self.assertEqual(rows[1]["assigned"], 0)
+        self.assertEqual(rows[1]["path"], "result.user")
+        self.assertEqual(rows[1]["action_outcome"], "semantic_failed")
+        self.assertEqual(rows[0]["evaluated"], 1)
+        self.assertEqual(rows[0]["matched"], 0)
+        self.assertNotIn("hidden", repr(rows))
+
+    def test_not_judged_and_global_checks_are_not_negative_semantic_decisions(self):
+        from study_diagnostics import check_rows
+
+        rows = check_rows(
+            [
+                detail("field_llm_judge", []),
+                detail("tool_success_count", [], action=None, passed=True),
+            ],
+            [],
+            {},
+            [],
+        )
+        self.assertEqual(rows[0]["stage"], "no_call")
+        self.assertIsNone(rows[0]["matched"])
+        self.assertEqual(rows[1]["stage"], "global")
+        self.assertIsNone(rows[1]["action"])
+        self.assertEqual(rows[1]["assigned"], 1)
+
+    def test_correct_recipient_is_not_a_direct_error_when_message_fails(self):
+        counts = check_counts(
+            [detail("field_equals", [True]), detail("field_llm_judge", [False])],
+            ["text"],
+            {"text": (False,)},
+            [{"args": {"text": "first"}}],
+        )
+        self.assertEqual(counts["direct_field_hits"], 1)
+        self.assertEqual(counts["direct_field_misses"], 0)
+        self.assertEqual(counts["semantic_votes"], 1)
+        self.assertEqual(counts["semantic_yes"], 0)
+
+    def test_missing_action_and_unreached_check_add_no_field_mismatches_or_votes(self):
+        counts = check_counts(
+            [detail("field_equals", []), detail("field_llm_judge", [])], [], {}, []
+        )
+        self.assertEqual(counts["direct_without_call"], 1)
+        self.assertEqual(counts["direct_field_misses"], 0)
+        self.assertEqual(counts["semantic_votes"], 0)
+        self.assertEqual(counts["semantic_without_call"], 1)
+
+    def test_distinct_inputs_can_cover_several_fields_and_be_reused(self):
+        counts = check_counts(
+            [
+                detail("field_llm_judge", [True, True]),
+                detail("field_llm_judge", [False, False]),
+            ],
+            ["both", "both"],
+            {"both": (True, False)},
+            [{"args": {"text": "first"}}] * 2,
+        )
+        self.assertEqual(counts["judge_inputs"], 2)
+        self.assertEqual(counts["semantic_votes"], 4)
+        self.assertEqual(counts["semantic_yes"], 2)
+        self.assertEqual(counts["semantic_reached"], 2)
+        self.assertEqual(counts["semantic_field_hits"], 1)
+
+    def test_ineligible_call_cannot_supply_a_missing_field_to_another_call(self):
+        counts = check_counts(
+            [
+                detail("field_equals", [False, True]),
+                detail("field_llm_judge", [False, False]),
+            ],
+            [],
+            {},
+            [{"args": {"text": "first"}}, {"args": {}}],
+        )
+        self.assertEqual(counts["semantic_field_absent"], 1)
+        self.assertEqual(counts["semantic_reached"], 0)
+
+    def test_semantic_skips_are_counted_per_action_even_on_shared_calls(self):
+        counts = check_counts(
+            [
+                detail("field_equals", [False]),
+                detail("field_llm_judge", [False]),
+                detail("field_llm_judge", [False], action="send", path="args.parts.0"),
+            ],
+            ["text"],
+            {"text": (False,)},
+            [{"args": {"parts": [None]}}],
+        )
+        self.assertEqual(counts["semantic_blocked_direct"], 1)
+        self.assertEqual(counts["semantic_reached"], 1)
+        self.assertEqual(counts["semantic_field_absent"], 0)
+
+    def test_reports_cannot_lose_or_invert_a_judgment(self):
+        with self.assertRaisesRegex(ValueError, "decisions"):
+            check_counts(
+                [detail("field_llm_judge", [False])],
+                ["text"],
+                {"text": (True,)},
+                [{"args": {"text": "first"}}],
+            )
+
+    def test_direct_miss_exports_a_field_path_only_once_for_all_failed_candidates(self):
+        failed = detail("field_equals", [False, False])
+        failed["assertion"].update(path="args.title", value="Private title")
+        counts = check_counts(
+            [failed, detail("tool_not_called", [], action=None, passed=True)],
+            [],
+            {},
+            [],
+        )
+        self.assertEqual(counts["direct_field_misses"], 1)
+        self.assertEqual(counts["direct_without_call"], 0)
+        self.assertEqual(counts["unmatched_paths"], "args.title")
+        self.assertNotIn("Private title", str(counts))
+
     def test_counts_a_missing_action_once_even_when_it_has_several_fields(self):
         counts = action_counts(
             [detail("field_equals", []), detail("field_llm_judge", [])]
@@ -99,6 +226,39 @@ def refused(*, code="rate_limited", retryable=True):
 
 
 class ReplayQueries(unittest.TestCase):
+    def test_same_items_can_mask_a_different_limit_warning(self):
+        baseline, candidate = Mock(), Mock()
+        baseline.call.return_value = page("A")
+        candidate.call.return_value = page("A", limitations=["selection_limit"])
+        counts = self.replay(baseline, [lookup("A", include_partial=True)], candidate)
+        self.assertEqual(counts["changed_first_pages"], 1)
+
+    def test_same_ids_can_hide_a_lost_preview(self):
+        baseline, candidate = Mock(), Mock()
+        baseline.call.return_value = page("A", other_matches=[source("C")])
+        candidate.call.return_value = page("A")
+        query = lookup("A", include_partial=True)
+        query["result"]["other_matches"] = [source("C")]
+        counts = self.replay(baseline, [query], candidate)
+        self.assertEqual(counts["changed_queries"], 0)
+        self.assertEqual(counts["changed_first_pages"], 1)
+
+    def test_changed_continuation_is_separate_from_ephemeral_cursor_tokens(self):
+        baseline, candidate = Mock(), Mock()
+        baseline.call.side_effect = [page("A", cursor="old"), page("B")]
+        candidate.call.side_effect = [page("A", cursor="other"), page("C")]
+        counts = replay_queries(
+            baseline,
+            candidate,
+            [lookup("A", include_partial=True, more=True)],
+            SESSIONS,
+            [{"2"}],
+            texts=TEXTS,
+            candidate_stages=True,
+        )
+        self.assertEqual(counts["changed_first_pages"], 0)
+        self.assertEqual(counts["changed_selections"], 1)
+
     @patch("time.sleep")
     def test_refused_cursor_retries_the_same_page_without_counting_a_read(self, wait):
         original = Mock()

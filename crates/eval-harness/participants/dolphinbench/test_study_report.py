@@ -27,6 +27,117 @@ def read(*pairs, start=0, **args):
 
 
 class Exposure(unittest.TestCase):
+    def individual(self, calls, prior):
+        from study_reads import read_rows
+
+        return list(
+            read_rows(
+                calls,
+                {"X": "1", "Y": "2"},
+                {"1": "αβγ", "2": "green"},
+                [{"1"}, {"2"}],
+                "2027-01-01",
+                prior=prior,
+            )
+        )
+
+    def test_reads_keep_tool_order_and_only_credit_new_primary_evidence(self):
+        first = read(("X", "α"), query="phrase-to-hide", hints="clue-to-hide")
+        first["result"]["other_matches"] = [
+            {"id": "Y", "content": "green", "preview_offset": 0}
+        ]
+        first["result"]["cursor"] = "private-cursor"
+        later = read(("X", "αβγ"), ("Y", "green"), cursor="private-cursor")
+        calls = [{"tool": "calendar"}, first, later]
+        opening, follow = self.individual(calls, calls[:2])
+        self.assertEqual(opening["order"], 2)
+        self.assertEqual(opening["when"], "before")
+        self.assertEqual(opening["selector"], "query_hints")
+        self.assertEqual(opening["new_facts"], 1)
+        self.assertEqual(opening["listed_previews"], 1)
+        self.assertEqual(opening["source_bytes"], len("α".encode()))
+        self.assertEqual(opening["more"], 1)
+        self.assertEqual(follow["when"], "not_before")
+        self.assertEqual(follow["linked_facts"], 2)
+        self.assertEqual(follow["new_facts"], 1)
+        self.assertEqual(follow["selector"], "cursor")
+        self.assertNotRegex(json.dumps([opening, follow]), "green|private|hide")
+
+    def test_refusals_do_not_become_empty_search_results_or_export_bad_input(self):
+        failed = {
+            "tool": "recall",
+            "args": {
+                "hints": "private",
+                "detail": "private",
+                "snapshot": "private",
+                "known_at": "private",
+            },
+            "result": {
+                "isError": True,
+                "structuredContent": {
+                    "code": "invalid_arguments",
+                    "message": "private",
+                },
+            },
+        }
+        (row,) = self.individual([failed], None)
+        self.assertEqual(row["when"], "no_action")
+        self.assertEqual(row["clock_conflict"], 1)
+        self.assertEqual(row["invalid_arguments"], 1)
+        self.assertEqual(row["failed"], 1)
+        self.assertNotIn("empty", row)
+        self.assertNotIn("private", json.dumps(row))
+
+    def test_repeated_search_does_not_inflate_attribution(self):
+        call = read(("X", "αβ"), hints="letters")
+        first, repeat = self.individual([call, call], [])
+        self.assertEqual(first["when"], "not_before")
+        self.assertEqual(repeat["new_facts"], 0)
+        self.assertEqual(repeat["linked_facts"], 1)
+
+    def test_one_statement_can_be_listed_for_two_facts(self):
+        from study_report import annotations
+
+        self.assertEqual(
+            annotations([{"1", "2"}, {"2"}], {"2", "3"}),
+            dict(
+                listed_sources=2,
+                stored_listed_sources=1,
+                facts_with_stored_source=2,
+                shared_source=1,
+            ),
+        )
+
+    def test_no_single_statement_covers_disjoint_lists(self):
+        from study_report import annotations
+
+        self.assertEqual(
+            annotations([{"1"}, {"2"}], {"1"}),
+            dict(
+                listed_sources=2,
+                stored_listed_sources=1,
+                facts_with_stored_source=1,
+                shared_source=0,
+            ),
+        )
+
+    def test_count_returned_listed_statements_once_even_when_facts_overlap(self):
+        page = read(("X", "αβγ"), ("Z", "orange"), hints="fruit")
+        page["result"]["other_matches"] = [
+            {"id": "Y", "content": "green", "preview_offset": 0}
+        ]
+        result = exposure(
+            [page, read(("X", "αβγ"), ids=["X"])],
+            {"X": "1", "Y": "2", "Z": "3"},
+            {"1": "αβγ", "2": "green", "3": "orange"},
+            [{"1"}, {"1", "2"}],
+            "2027-01-01",
+        )
+        self.assertEqual(result["facts_with_source"], 2)
+        self.assertEqual(result["listed_sources_seen"], 1)
+        self.assertEqual(result["listed_sources_with_previews"], 2)
+        self.assertEqual(result["listed_sources_full"], 1)
+
     def measure(self, calls):
         return exposure(
             calls,
@@ -66,6 +177,44 @@ class Exposure(unittest.TestCase):
             [read(("X", "α")), read(("X", "α")), read(("X", "γ"), start=2)]
         )
         self.assertEqual(result["facts_with_full_source"], 0)
+
+    def test_follow_up_can_supply_a_missing_source_after_an_empty_search(self):
+        lead = read(("Y", "green"), hints="color")
+        lead["result"]["limitations"] = ["selection_limit", "partial_matches_only"]
+        counts = self.measure(
+            [read(query="missing"), lead, read(("Z", "orange"), cursor="next")]
+        )
+        self.assertEqual(counts["empty_first_query"], 1)
+        self.assertEqual(counts["facts_first_query"], 0)
+        self.assertEqual(counts["facts_with_source"], 2)
+        self.assertEqual(counts["limited_queries"], 1)
+        self.assertEqual(counts["partial_only_queries"], 1)
+
+    def test_first_successful_opening_excludes_clock_refusals_and_preview_hits(self):
+        refused = {
+            "tool": "recall",
+            "args": {
+                "query": "fruit",
+                "snapshot": "token",
+                "valid_at": "2027-01-01T00:00:00Z",
+            },
+            "result": {"isError": True},
+        }
+        page = read(("X", "αβγ"), query="letters")
+        page["result"]["other_matches"] = [
+            {"id": "Z", "content": "orange", "preview_offset": 0}
+        ]
+        counts = self.measure([refused, page])
+        self.assertEqual(counts["failed_snapshot_clocks"], 1)
+        self.assertEqual(counts["queries"], 1)
+        self.assertEqual(counts["empty_first_query"], 0)
+        self.assertEqual(counts["facts_first_query"], 1)
+        self.assertEqual(counts["facts_with_previews"], 2)
+
+    def test_addressed_read_alone_has_no_first_search(self):
+        counts = self.measure([read(("X", "αβγ"), ids=["X"])])
+        self.assertIsNone(counts["empty_first_query"])
+        self.assertIsNone(counts["facts_first_query"])
 
     def test_unrelated_or_failed_reads_never_fill_a_fact(self):
         result = self.measure(
@@ -122,6 +271,7 @@ class ReplayReceipts(unittest.TestCase):
         plan = {
             "contrast": "server",
             "servers": {"baseline": self.binary_hash, "candidate": "other"},
+            "judge": "gpt-6-luna",
             "max_responses": 1,
         }
         (out / "schedule.json").write_text(json.dumps(plan))
@@ -139,6 +289,7 @@ class ReplayReceipts(unittest.TestCase):
             str(self.candidate),
         ]
         self.csv = io.StringIO()
+        self.progress = io.StringIO()
 
     def report(self, read_rows):
         runner = SimpleNamespace(run_lock=contextlib.nullcontext)
@@ -151,8 +302,52 @@ class ReplayReceipts(unittest.TestCase):
             patch("study_report.grade", return_value={}),
             patch("study_report.rows", side_effect=read_rows),
             contextlib.redirect_stdout(self.csv),
+            contextlib.redirect_stderr(self.progress),
         ):
             main()
+
+    def test_long_replay_shows_only_aggregate_progress_outside_the_csv(self):
+        self.report(
+            lambda *_a, **_kw: [
+                {"replayed_queries": 2, "task": "private-key"},
+                {"status": "incomplete"},
+                {"replayed_queries": 1},
+            ]
+        )
+        self.assertIn("3 rows | 3 searches", self.progress.getvalue())
+        self.assertNotIn("private-key", self.progress.getvalue())
+        self.assertEqual(len(list(csv.DictReader(io.StringIO(self.csv.getvalue())))), 3)
+
+    def test_per_read_route_cannot_mix_replayed_queries_with_actor_evidence(self):
+        self.argv.append("--by-read")
+        with self.assertRaises(SystemExit) as exc:
+            self.report(lambda *_a, **_kw: [])
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("--by-read", self.progress.getvalue())
+        self.assertIn("--replay-binary", self.progress.getvalue())
+
+    def test_check_export_is_an_independent_offline_view(self):
+        self.argv = self.argv[:5] + ["--by-check"]
+
+        def capture(*_args, **kw):
+            self.assertTrue(kw["by_check"])
+            self.assertFalse(kw["by_read"])
+            self.assertIsNone(kw["servers"])
+            return [{"stage": "blocked_direct", "matched": None}]
+
+        self.report(capture)
+        self.assertEqual(self.csv.getvalue(), "stage,matched\nblocked_direct,\n")
+
+    def test_per_read_route_exports_the_recorded_series(self):
+        self.argv = self.argv[:5] + ["--by-read"]
+
+        def capture(*_args, **kw):
+            self.assertTrue(kw["by_read"])
+            self.assertIsNone(kw["servers"])
+            return [{"selector": "query", "order": 2}]
+
+        self.report(capture)
+        self.assertEqual(self.csv.getvalue(), "selector,order\nquery,2\n")
 
     def test_records_the_two_executables_only_on_replayed_rows(self):
         self.report(

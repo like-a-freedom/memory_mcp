@@ -12,7 +12,7 @@ if __name__ == "__main__":
 
 from agent_panel import outcome
 from agent_trace import replay, summarize
-from codex_backend import LIMIT, MODEL
+from codex_backend import LIMIT, MODEL, TERRA
 from local_judge import LocalJudge, local_backend
 from native_transport import preflight
 from pilot import UPSTREAM
@@ -63,13 +63,29 @@ def reconcile_transcript(tools, trace, receipts, log, *, empty):
     return reconcile(actions, log, schemas)
 
 
-def bind_judge(out, cli):
+def judge_model(out, plan, requested=None, *, paid=False):
+    """Keep older grades replayable and never charge Luna for full-run grading."""
+    runtime = out / "judge-runtime.json"
+    bound = read(runtime)["model"] if runtime.exists() else None
+    model = requested or bound or plan["judge"]
+    if paid and plan["contrast"] == "full" and model != TERRA:
+        raise ValueError(
+            f"Full grading requires Terra. Select --judge-model {TERRA} before binding"
+        )
+    if (bound is not None and model != bound) or (
+        model != plan["judge"] and not (plan["contrast"] == "full" and model == TERRA)
+    ):
+        raise ValueError("Incompatible judge model")
+    return model
+
+
+def bind_judge(out, cli, *, model=MODEL):
     """Pin one independent grading runtime before the first paid request."""
     from harness.runner import save
 
     path = out / "judge-runtime.json"
     runtime = {
-        "model": MODEL,
+        "model": model,
         "cli": sha(cli),
         "version": subprocess.check_output(
             [cli, "--version"], text=True, timeout=10
@@ -166,7 +182,10 @@ def check_plan(plan, releases):
         plan["official"] is not False
         or plan["release"] != PIN["commit"]
         or plan["release_digest"] != digest(releases)
-        or plan["judge"] != MODEL
+        or not (
+            plan["judge"] == MODEL
+            or (plan["contrast"] == "full" and plan["judge"] == TERRA)
+        )
         or plan["model"] != MODEL
         or type(plan["limit"]) is not int
         or plan["limit"] < 2
@@ -396,10 +415,12 @@ def grade(out, plan, attempts, releases, judge, *, progress=None):
         "cases": results,
     }
     runtime = out / "judge-runtime.json"
+    if judge.model != MODEL:
+        report["judge_model"] = judge.model
     if runtime.exists():
         identity = read(runtime)
         if (
-            identity["model"] != MODEL
+            identity["model"] != judge.model
             or identity["schedule_sha256"] != report["schedule_sha256"]
             or identity["isolated_dynamic_tools"] is not True
             or any(
@@ -425,6 +446,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
+        "--judge-model",
+        choices=[TERRA],
+        help="Select Terra before the first grade of a full schedule created for Luna",
+    )
+    parser.add_argument(
         "--judge-cli", type=Path, help="Explicit separate Codex binary for grading"
     )
     mode = parser.add_mutually_exclusive_group()
@@ -435,6 +461,8 @@ def main():
         help="Permanently stop a partially executed schedule without grading it",
     )
     args = parser.parse_args()
+    if args.judge_model and not args.confirm_paid_codex:
+        parser.error("--judge-model requires --confirm-paid-codex")
     cli, auth = isolated_env()
     releases = verify(UPSTREAM)
     out = args.output.resolve(strict=True)
@@ -462,9 +490,10 @@ def main():
     )
     if cap < 0:
         parser.error("Budget exhausted")
+    model = judge_model(out, plan, args.judge_model, paid=paid)
     root = out / "judge"
     root.mkdir(exist_ok=True, mode=0o700)
-    judge = LocalJudge(root, cap, cli, auth, paid=paid)
+    judge = LocalJudge(root, cap, cli, auth, paid=paid, model=model)
     with local_backend(judge):
         from harness.runner import run_lock
 
@@ -476,8 +505,8 @@ def main():
                 raise ValueError("Attempt set changed")
             if paid:
                 check_plan(plan, releases)
-                asyncio.run(preflight(cli, auth))
-                bind_judge(out, cli)
+                asyncio.run(preflight(cli, auth, model=model))
+                bind_judge(out, cli, model=model)
             report = grade(out, plan, attempts, releases, judge, progress=sys.stderr)
     print(
         json.dumps(

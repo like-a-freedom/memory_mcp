@@ -43,7 +43,9 @@ labels, task IDs, reference answers or evaluation logs.
 
 ## Native Codex execution
 
-GPT-6 Luna runs at low effort through Codex CLI for both roles. Use a CLI
+GPT-6 Luna executes tasks. GPT-6.1 Terra alone judges semantic checks in
+the full study. Earlier paired trials used Luna for both roles. Each
+role runs at low reasoning effort through Codex CLI. Use a CLI
 on PATH that acknowledges [isolated dynamic tools](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md).
 The studies below tested 0.179.0-alpha.3 from the published OpenAI package in
 a private directory. Version 0.177.4 ignored the option and exposed built-ins
@@ -100,11 +102,23 @@ release-keyed order below. Use the same CLI on PATH for both roles. The
 
 The dry run verifies the release, histories and budget. It prints the
 schedule without creating a run. Paid execution requires an authorized
-budget and `--confirm-paid-codex`. When no tasks are pending, run
-[`study_grade.py`](#grading-boundary) with the same output directory.
-First grading needs its own opt-in. Repeat grading without that switch
-to verify the recorded decisions. Use `study_report.py --output "$D/full"
---stores "$D/raw-2"` for per-task diagnostics. Never submit this local run.
+budget and `--confirm-paid-codex`. Close every actor attempt before
+[grading](#grading-boundary). Both roles spend the same response budget.
+
+The 25 December run started before the judge changed. Its immutable
+schedule still names Luna. Supply `--judge-model gpt-6.1-terra` before
+the **first** paid grade to bind the new choice to that schedule. New
+full schedules already specify Terra. The runtime cannot change after
+the first binding. The last two commands replay the recorded decisions
+offline. Never submit this local run.
+
+```sh
+"$PY" -I -B "$P/study_grade.py" --output "$D/full" \
+  --judge-model gpt-6.1-terra --confirm-paid-codex
+"$PY" -I -B "$P/study_grade.py" --output "$D/full"
+"$PY" -I -B "$P/study_report.py" --output "$D/full" --stores "$D/raw-2" \
+  > "$(mktemp "$D/full-evidence.XXXXXXXX")"
+```
 
 ## Selection registered on 2026-12-15
 
@@ -221,14 +235,14 @@ agent calls stay failed. No agent or judge call is retried.
 The local judge uses the original explicit checks, same-call requirements,
 distinct action assignment and semantic prompts. The pinned OpenAI-compatible
 grader talks only to a short-lived authenticated loopback adapter. Each
-distinct semantic request gets one fresh tool-free Luna conversation with
+distinct semantic request gets one fresh tool-free judge conversation with
 the supplied system and user messages and a matching output schema. The CLI
 controls sampling. The grader's requested temperature is not guaranteed by
 the CLI. Both semantic versions are supported. A failed direct comparison
 can disqualify an action without a model call. Identical judge inputs reuse
 the same recorded answer. A malformed or interrupted decision cannot silently
-become a failed criterion. The same model in both roles creates correlated
-errors and is not an independent reference judge.
+become a failed criterion. A different judge model can still share biases
+with the agent. Neither model supplies an independent human reference.
 
 Checks use the reconciled simulator log, allowing only declared optional
 defaults added during application argument binding. Keep original proposed
@@ -298,6 +312,63 @@ its own offset. Those extra excerpts never fill gaps in a full read.
 action. A parallel read in the same model response is too late. Leave
 these columns blank when there was no such request.
 
+`empty_first_query` and `facts_first_query` describe the first successful
+search opening. They stay blank without one. The second counts facts
+with a listed source among its primary items. `limited_queries` and
+`partial_only_queries` count openings carrying the corresponding
+`selection_limit` and `partial_matches_only` signals. A single opening
+can have both. `failed_snapshot_clocks` counts refusals where the caller
+sent a snapshot and at least one explicit time cutoff together.
+
+Some required facts refer to the same message. `listed_sources` and
+`stored_listed_sources` count distinct annotated messages within a task.
+`facts_with_stored_source` counts facts linked to at least one accepted
+message. `shared_source` means a message occurs on every fact's list.
+It says nothing about whether that message alone answers the request.
+`listed_sources_seen` counts distinct listed messages returned in primary
+items. `listed_sources_with_previews` also includes leads in previews.
+`listed_sources_full` requires complete, gap-free primary text.
+
+Use the same report command with `--by-read` for one row per actual
+`recall` in graded tasks. Join on `persona,task,arm`. Tasks without
+a read have no row. `order` is the one-based tool reply position among
+all tools. `when` is `before`, `not_before` (including parallel calls)
+or `no_action`. Attempted selectors and detail use fixed labels. Refusals
+have blank result counters. `source_bytes` sums UTF-8 bytes of primary
+source fragments. `linked_facts` counts facts with a listed primary
+source on this page. `new_facts` credits the first such page in reply order.
+Do not infer which parallel call the agent relied on. `more` records a
+cursor offer. The command excludes offline replay probes and omits text,
+source IDs, opaque handles and error messages.
+
+Use `--by-check` instead for one row per required check on completed
+traces. `check` and `action` are one-based in rubric order, with
+actions numbered on first appearance. Global checks have no action.
+`assigned` records the released grader's final decision. `evaluated`
+and `positive` count candidate decisions before matching distinct calls.
+`matched` is one if any such decision passed. A blank means there was
+no field decision. Use `stage` to distinguish `no_call`, `blocked_direct`,
+`field_absent`, `direct`, `semantic` and `global`. The report omits
+payloads, expected values and judge instructions. Neither detail view
+allows search replay or new inference.
+
+Separate the following units when diagnosing failures.
+
+* **Actions.** A passing action requires one distinct call that satisfies
+  every check. A missing call, incompatible direct fields, a failed
+  semantic requirement and competition for a single valid call have
+  separate counts. Global checks sit outside these groups.
+* **Fields.** A field hit means at least one candidate passed that check.
+  Hits can belong to different calls. `unmatched_paths` lists direct
+  fields that failed on every available call. Missing calls count
+  separately. A semantic check can lack a call, be blocked by a direct
+  mismatch on every call or lack a value on all eligible calls.
+* **Judging.** `semantic_reached` counts required checks that reached
+  a judge at least once. `semantic_votes` and `semantic_yes` count
+  individual candidate decisions, including reuse. `judge_inputs` counts
+  requests before deduplication. A request can cover several fields.
+  Only distinct recorded inputs spend responses.
+
 ### Replay search on recorded queries
 
 Set `ORIGINAL` to the executable saved before the study and `CANDIDATE`
@@ -316,7 +387,8 @@ the last digit. Each server issues its own snapshot. A continuation or
 refinement must keep that snapshot and the applied axis and bounds.
 Only the separate partition diagnostic requests different date ranges.
 An original first page must reproduce its items, supplementary previews,
-window and cursor presence. Follow that server's
+limitations, window, cursor presence and all other visible fields. Only
+opaque handle values may change. Follow that server's
 own continuations and try `include_partial` after a nonempty strict result
 when applicable. Reject a changed strict prefix. A cursor or ID read never
 starts another query. Preserve both fields of a combined search, including
@@ -335,8 +407,11 @@ By default the candidate receives the same query and cutoffs for the first
 page only. Replayed rows carry `original_sha256` and, when comparing builds,
 `candidate_sha256`. The report checks both executables before and after the
 reads and stops before writing the CSV if either digest changes.
-Compare the ordered source IDs and the
-annotated facts reached per query and per task. The replay never consults
+Compare `changed_queries` (ordered primary IDs) with `changed_first_pages`
+(all visible first-page fields). With `--candidate-stages`,
+`changed_selections` also compares ordered distinct primary IDs across
+each server's own continuations. Stage probes use recorded query terms
+and timestamps. The replay never consults
 a model, changes a grade, or supplies annotations to the server.
 
 ### Closed 30-pair server comparison

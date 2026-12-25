@@ -3,7 +3,6 @@
 import argparse
 import csv
 import sys
-from collections import defaultdict
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -15,14 +14,16 @@ from local_judge import LocalJudge, local_backend
 from pilot import UPSTREAM
 from raw_history import inspect_history, open_read_only
 from release import sha, verify
-from replay_evidence import replay_binary, verified_fragments
+from replay_evidence import replay_binary
 from study import cells, isolated_env
 from study_diagnostics import (
     action_counts,
+    check_counts,
+    check_rows,
     replay_queries,
-    search_selector,
 )
-from study_grade import evaluate_trace, grade, read
+from study_grade import evaluate_trace, grade, judge_model, read
+from study_reads import exposure, read_rows
 
 
 def replay_arms(plan, binary_hash):
@@ -54,78 +55,14 @@ def before_action(messages, calls, checked_tools):
     return None
 
 
-def exposure(calls, mapping, texts, origins, anchor):
-    """Count evidence returned, without assuming that a fragment entails a fact."""
-    spans = defaultdict(list)
-    previews = set()
-    reads = failed = empty = dated = 0
-    queries = digit_queries = empty_digit_queries = 0
-    hint_queries = constrained_hint_queries = 0
-    overview = addressed = continued = partial = pinned = 0
-    for call in calls:
-        if call["tool"] != "recall":
-            continue
-        reads += 1
-        body = call["result"]
-        if body.get("isError"):
-            failed += 1
-            continue
-        dated += datetime.fromisoformat(body["valid_at"]).date().isoformat() == anchor
-        empty += not body["items"]
-        args = call["args"]
-        overview += args.get("detail") == "overview"
-        addressed += "ids" in args
-        continued += "cursor" in args
-        partial += args.get("include_partial") is True
-        pinned += "snapshot" in args
-        selector = search_selector(args)
-        if selector:
-            queries += 1
-            hint_queries += "hints" in selector
-            constrained_hint_queries += "hints" in selector and "query" in selector
-            if any(c.isdigit() for value in selector.values() for c in value):
-                digit_queries += 1
-                empty_digit_queries += not body["items"]
-        for key, start, end, extra in verified_fragments(
-            body, mapping, texts, allow_unavailable="ids" in args or "cursor" in args
-        ):
-            if extra:
-                previews.add(key)
-            else:
-                spans[key].append((start, end))
-    complete = set()
-    for key, parts in spans.items():
-        until = 0
-        for start, end in sorted(parts):
-            if start > until:
-                break
-            until = max(until, end)
-        if until == len(texts[key]):
-            complete.add(key)
+def annotations(origins, stored):
+    """Describe listed source overlap without assuming any passage suffices."""
+    listed = set().union(*origins)
     return {
-        "reads": reads,
-        "empty_reads": empty,
-        "failed_reads": failed,
-        "anchor_date_reads": dated,
-        "queries": queries,
-        "hint_queries": hint_queries,
-        "constrained_hint_queries": constrained_hint_queries,
-        "overview_reads": overview,
-        "id_reads": addressed,
-        "cursor_reads": continued,
-        "partial_queries": partial,
-        "snapshot_reads": pinned,
-        "digit_queries": digit_queries,
-        "empty_digit_queries": empty_digit_queries,
-        "distinct_sources": len(spans),
-        "facts_with_previews": sum(
-            not targets.isdisjoint(spans) or not targets.isdisjoint(previews)
-            for targets in origins
-        ),
-        "facts_with_source": sum(not targets.isdisjoint(spans) for targets in origins),
-        "facts_with_full_source": sum(
-            not targets.isdisjoint(complete) for targets in origins
-        ),
+        "listed_sources": len(listed),
+        "stored_listed_sources": len(listed & stored),
+        "facts_with_stored_source": sum(not ids.isdisjoint(stored) for ids in origins),
+        "shared_source": int(bool(origins and set.intersection(*origins))),
     }
 
 
@@ -136,10 +73,13 @@ def rows(
     report,
     releases,
     *,
+    votes,
     servers=None,
     arms=None,
     candidate_detail=None,
     candidate_stages=False,
+    by_read=False,
+    by_check=False,
 ):
     from harness.runner import digest
     from harness.submission import check_messages
@@ -165,6 +105,7 @@ def rows(
             raise ValueError("Wrong source mapping or store")
         histories[name] = (
             mapping,
+            set(mapping.values()),
             {row["id"]: row["messages"][0] for row in sessions},
             info["inventory"],
         )
@@ -173,8 +114,14 @@ def rows(
     }
     for label, name, key, arm in cells(plan):
         case = report["cases"][label]
+        if (by_read or by_check) and case["status"] != "complete":
+            continue
         task = tasks[name, key]
-        mapping, texts, inventory = histories[name]
+        checks = task["grade"]["config"]["assertions"]
+        tools = {
+            c["action_id"]: c["tool"] for c in checks if c.get("action_id") is not None
+        }
+        mapping, stored, texts, inventory = histories[name]
         origins = [
             set(releases[name]["facts"][k]["source_session_ids"])
             for k in task["load_bearing_facts"]
@@ -186,7 +133,11 @@ def rows(
             "status": case["status"],
             "reason": case.get("reason", ""),
             "facts": len(origins),
-            "checks": len(task["grade"]["config"]["assertions"]),
+            **annotations(origins, stored),
+            "checks": len(checks),
+            "required_actions": len(tools),
+            "required_tools": " ".join(tools.values()),
+            "semantic_checks": sum(c["type"] == "field_llm_judge" for c in checks),
             "responses_or_reserved": case.get("turns", case.get("reserved", 0)),
         }
         if case["status"] == "complete":
@@ -194,40 +145,48 @@ def rows(
             if digest(evidence) != case["evidence"]:
                 raise ValueError("Changed evidence")
             calls = check_messages(evidence["row"]["messages"], label)
+            prior = before_action(
+                evidence["row"]["messages"], calls, set(tools.values())
+            )
+            if by_read:
+                for event in read_rows(
+                    calls,
+                    mapping,
+                    texts,
+                    origins,
+                    task["narrative_anchor_date"],
+                    prior=prior,
+                ):
+                    yield {"persona": name, "task": key, "arm": arm, **event}
+                continue
             details = evaluate_trace(task, evidence["row"]["app_calls"])["details"]
             if [d["ok"] for d in details] != [c["passed"] for c in case["checks"]]:
                 raise ValueError("Diagnostic replay differs from the verified grade")
+            if by_check:
+                for event in check_rows(
+                    details, case["judge_requests"], votes, evidence["row"]["app_calls"]
+                ):
+                    yield {"persona": name, "task": key, "arm": arm, **event}
+                continue
             result.update(
                 passed=int(case["passed"]),
                 checks_passed=sum(c["passed"] for c in case["checks"]),
                 app_calls=case["app_calls"],
                 unfollowed_pages=case["trace"]["unfollowed_pages"],
                 **action_counts(details),
+                **check_counts(
+                    details, case["judge_requests"], votes, evidence["row"]["app_calls"]
+                ),
                 **exposure(
                     calls, mapping, texts, origins, task["narrative_anchor_date"]
                 ),
             )
-            checked_tools = {
-                d["assertion"]["tool"]
-                for d in details
-                if d["assertion"].get("action_id") is not None
-            }
-            prior = before_action(evidence["row"]["messages"], calls, checked_tools)
             result["checked_action_requested"] = int(prior is not None)
             if prior is not None:
                 early = exposure(
                     prior, mapping, texts, origins, task["narrative_anchor_date"]
                 )
-                for key in (
-                    "reads",
-                    "queries",
-                    "hint_queries",
-                    "constrained_hint_queries",
-                    "facts_with_source",
-                    "facts_with_previews",
-                    "facts_with_full_source",
-                ):
-                    result[f"prior_{key}"] = early[key]
+                result.update((f"prior_{key}", value) for key, value in early.items())
             if servers is not None and arm in arms:
                 original, candidate = servers(name, inventory)
                 result.update(
@@ -250,7 +209,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--stores", type=Path, required=True)
-    parser.add_argument(
+    detail = parser.add_mutually_exclusive_group()
+    detail.add_argument(
+        "--by-read",
+        action="store_true",
+        help="Emit one row per recorded recall in graded tasks without text or identifiers",
+    )
+    detail.add_argument(
+        "--by-check",
+        action="store_true",
+        help="Emit one row per check in graded tasks without field values or criteria",
+    )
+    detail.add_argument(
         "--replay-binary",
         type=Path,
         help="Reopen queries on the original server and follow cursors",
@@ -283,7 +253,14 @@ def main():
     if not (out / "grades.json").is_file():
         raise ValueError("Grade and close the study first")
     plan = read(out / "schedule.json")
-    judge = LocalJudge(out / "judge", plan["max_responses"], None, None, paid=False)
+    judge = LocalJudge(
+        out / "judge",
+        plan["max_responses"],
+        None,
+        None,
+        paid=False,
+        model=judge_model(out, plan),
+    )
     with local_backend(judge):
         from harness.runner import run_lock
 
@@ -321,22 +298,32 @@ def main():
                     )
                 return opened[name]
 
-            results = list(
-                rows(
-                    out,
-                    args.stores,
-                    plan,
-                    report,
-                    releases,
-                    servers=servers if args.replay_binary else None,
-                    arms=arms,
-                    candidate_detail=args.candidate_detail,
-                    candidate_stages=args.candidate_stages,
-                )
-            )
-    for result in results:
-        if "replayed_queries" in result:
-            result.update(pins)
+            results = []
+            searches = 0
+            for result in rows(
+                out,
+                args.stores,
+                plan,
+                report,
+                releases,
+                votes=judge.votes,
+                servers=servers if args.replay_binary else None,
+                arms=arms,
+                candidate_detail=args.candidate_detail,
+                candidate_stages=args.candidate_stages,
+                by_read=args.by_read,
+                by_check=args.by_check,
+            ):
+                if "replayed_queries" in result:
+                    result.update(pins)
+                    searches += result["replayed_queries"]
+                results.append(result)
+                if args.replay_binary:
+                    print(
+                        f"Replay {len(results)} rows | {searches} searches",
+                        file=sys.stderr,
+                        flush=True,
+                    )
     columns = dict.fromkeys(k for result in results for k in result)
     writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
     writer.writeheader()

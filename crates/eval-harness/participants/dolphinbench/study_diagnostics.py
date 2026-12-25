@@ -6,9 +6,118 @@ from collections import defaultdict
 from replay_evidence import applied_window, check_scope, verified_fragments
 
 
+def _present(value, path):
+    """A present null is distinct from an absent path in a candidate call."""
+    for key in path.split("."):
+        if isinstance(value, dict) and key in value:
+            value = value[key]
+        elif isinstance(value, list) and key.isdigit() and int(key) < len(value):
+            value = value[int(key)]
+        else:
+            return False
+    return True
+
+
+def _action_results(details):
+    groups = defaultdict(list)
+    for detail in details:
+        action = detail["assertion"].get("action_id")
+        if action is not None:
+            groups[action].append(detail)
+    return {
+        action: (i, action_outcome(checks))
+        for i, (action, checks) in enumerate(groups.items(), 1)
+    }
+
+
+def _values(check, candidates, blocked, calls):
+    if not candidates:
+        return "no_call", []
+    if check["type"] != "field_llm_judge":
+        return "direct", [v["ok"] for v in candidates]
+    eligible = [v for v in candidates if v["call_index"] not in blocked]
+    if not eligible:
+        return "blocked_direct", []
+    decisions = [
+        v["ok"] for v in eligible if _present(calls[v["call_index"]], check["path"])
+    ]
+    return ("semantic" if decisions else "field_absent"), decisions
+
+
+def check_rows(details, requests, votes, calls):
+    """Describe each check without expected values, instructions or observed payloads."""
+    actions = _action_results(details)
+    blocked = defaultdict(set)
+    for detail in details:
+        check = detail["assertion"]
+        action = check.get("action_id")
+        if action is not None and check["type"] != "field_llm_judge":
+            blocked[action].update(
+                v["call_index"] for v in detail["call_evaluations"] if not v["ok"]
+            )
+    observed = []
+    rows = []
+    for order, detail in enumerate(details, 1):
+        check = detail["assertion"]
+        action = check.get("action_id")
+        index, outcome = actions.get(action, (None, ""))
+        if action is None:
+            stage, values = "global", []
+        else:
+            stage, values = _values(
+                check, detail["call_evaluations"], blocked[action], calls
+            )
+        if stage == "semantic":
+            observed.extend(values)
+        rows.append(
+            {
+                "check": order,
+                "action": index,
+                "action_outcome": outcome,
+                "tool": check.get("tool", ""),
+                "kind": check["type"],
+                "path": check.get("path", ""),
+                "stage": stage,
+                "evaluated": len(values),
+                "positive": sum(values),
+                "matched": int(any(values)) if values else None,
+                "assigned": int(detail["ok"]),
+            }
+        )
+    decisions = [value for key in requests for value in votes[key]]
+    if sorted(decisions) != sorted(observed):
+        raise ValueError("Semantic decisions disagree with candidate evaluations")
+    return rows
+
+
+def check_counts(details, requests, votes, calls):
+    """Keep per-field evidence separate from all-or-nothing action assignment."""
+    rows = check_rows(details, requests, votes, calls)
+    semantic = [r for r in rows if r["kind"] == "field_llm_judge"]
+    direct = [r for r in rows if r["stage"] == "direct"]
+    missed_paths = [r["path"] or r["kind"] for r in direct if not r["matched"]]
+    no_call = sum(r["stage"] == "no_call" for r in semantic)
+    return {
+        "direct_without_call": sum(r["stage"] == "no_call" for r in rows) - no_call,
+        "direct_field_hits": len(direct) - len(missed_paths),
+        "direct_field_misses": len(missed_paths),
+        "unmatched_paths": " ".join(missed_paths),
+        "semantic_without_call": no_call,
+        "semantic_blocked_direct": sum(
+            r["stage"] == "blocked_direct" for r in semantic
+        ),
+        "semantic_field_absent": sum(r["stage"] == "field_absent" for r in semantic),
+        "semantic_reached": sum(r["stage"] == "semantic" for r in semantic),
+        "semantic_field_hits": sum(r["matched"] == 1 for r in semantic),
+        "judge_inputs": len(requests),
+        "semantic_votes": sum(r["evaluated"] for r in semantic),
+        "semantic_yes": sum(r["positive"] for r in semantic),
+    }
+
+
 def action_counts(details):
     """Classify whole actions after the pinned grader has assigned distinct calls."""
-    groups = defaultdict(list)
+    actions = _action_results(details)
     counts = dict.fromkeys(
         (
             "action_pass",
@@ -25,11 +134,9 @@ def action_counts(details):
         action = detail["assertion"].get("action_id")
         if action is None:
             counts["global_pass" if detail["ok"] else "global_fail"] += 1
-        else:
-            groups[action].append(detail)
-    for checks in groups.values():
-        counts[action_outcome(checks)] += 1
-    return {"actions": len(groups), **counts}
+    for _, outcome in actions.values():
+        counts[outcome] += 1
+    return {"actions": len(actions), **counts}
 
 
 def action_outcome(checks):
@@ -212,6 +319,15 @@ def selection_stages(server, request, first, clocks, observation_days):
     return selected, expanded, constrained, broad, windowed, pages
 
 
+def same_page(left, right):
+    """Only the opaque handles themselves can differ across isolated stores."""
+
+    def comparable(page):
+        return {**page, "snapshot": None, "cursor": bool(page.get("cursor"))}
+
+    return comparable(left) == comparable(right)
+
+
 def replay_queries(
     original,
     candidate,
@@ -252,6 +368,7 @@ def replay_queries(
             dict.fromkeys(
                 (
                     "changed_queries",
+                    "changed_first_pages",
                     "new_nonempty",
                     "prefix_losses",
                     "query_fact_gains",
@@ -260,6 +377,8 @@ def replay_queries(
                 0,
             )
         )
+        if candidate_stages:
+            stats["changed_selections"] = 0
     for call in calls:
         if call["tool"] != "recall" or call["result"].get("isError"):
             continue
@@ -270,12 +389,7 @@ def replay_queries(
         args = {k: v for k, v in call["args"].items() if k != "snapshot"}
         opener = {**args, **clocks}
         page = _page(original, opener, clocks)
-        if (
-            page["items"] != recorded["items"]
-            or page.get("other_matches", []) != recorded.get("other_matches", [])
-            or bool(page.get("cursor")) != bool(recorded.get("cursor"))
-            or page.get("window") != recorded.get("window")
-        ):
+        if not same_page(page, recorded):
             raise ValueError("Original first page changed")
         ids = [item["id"] for item in page["items"]]
         strict, pages = _all_ids(original, page, clocks)
@@ -302,6 +416,7 @@ def replay_queries(
                 raise ValueError("Candidate applied a different window")
             found = [item["id"] for item in other["items"]]
             stats["changed_queries"] += found != ids
+            stats["changed_first_pages"] += not same_page(page, other)
             stats["new_nonempty"] += not ids and bool(found)
             stats["prefix_losses"] += found[: len(ids)] != ids
             stats["query_fact_gains"] += len(facts(found) - facts(ids))
@@ -314,6 +429,7 @@ def replay_queries(
                 strict_ids, expanded_ids, codes, broad, dated, count = selection_stages(
                     candidate, request, other, clocks, observation_days
                 )
+                stats["changed_selections"] += strict_ids != strict
                 selected.update(facts(strict_ids))
                 supplemented.update(facts(expanded_ids))
                 literals.update(facts(codes))

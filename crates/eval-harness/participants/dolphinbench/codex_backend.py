@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 MODEL = "gpt-6-luna"
+TERRA = "gpt-6.1-terra"
 LIMIT = 5
 MAX_BYTES = 240000
 DECISION_PROTOCOL = (

@@ -12,18 +12,18 @@ import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from codex_backend import MAX_BYTES, MODEL
+from codex_backend import MAX_BYTES, MODEL, TERRA
 from native_codex import NativeCodex, replay_native
 
 
-def judge_settings(request):
+def judge_settings(request, *, model=MODEL):
     from graders.llm_judge import ACTION_JUDGE_SYSTEM_PROMPT, FIELD_JUDGE_SYSTEM_PROMPT
 
     system, user = request["messages"]
     if (
         {k: v for k, v in request.items() if k != "messages"}
         != {
-            "model": MODEL,
+            "model": model,
             "max_tokens": 8000,
             "temperature": 0.0,
             "response_format": {"type": "json_object"},
@@ -60,7 +60,7 @@ def judge_settings(request):
     else:
         schema = obj(fields)
     return {
-        "model": MODEL,
+        "model": model,
         "system_prompt": system["content"],
         "reasoning_effort": "low",
         "tools": [],
@@ -68,10 +68,10 @@ def judge_settings(request):
     }
 
 
-def parse_verdict(request, text):
+def parse_verdict(request, text, *, model=MODEL):
     from harness.submission import load_json
 
-    settings = judge_settings(request)
+    settings = judge_settings(request, model=model)
     data = load_json(text)
     if "results" in settings["output_schema"]["properties"]:
         checks = load_json(request["messages"][1]["content"])["checks"]
@@ -119,7 +119,10 @@ async def ask(cli, auth, folder, settings, text):
 class LocalJudge:
     """One reservation per distinct input. Interrupted requests remain spent."""
 
-    def __init__(self, root, limit, cli, auth, *, paid):
+    def __init__(self, root, limit, cli, auth, *, paid, model=MODEL):
+        if model not in (MODEL, TERRA):
+            raise ValueError("Unsupported local judge")
+        self.model = model
         self.root, self.limit, self.cli, self.auth, self.paid = (
             root,
             limit,
@@ -128,12 +131,13 @@ class LocalJudge:
             paid,
         )
         self.requests = []
+        self.votes = {}
 
     def answer(self, request):
         from harness.runner import digest, save
         from harness.submission import load_json
 
-        settings = judge_settings(request)
+        settings = judge_settings(request, model=self.model)
         text = request["messages"][1]["content"]
         key = digest(request)
         self.requests.append(key)
@@ -159,12 +163,13 @@ class LocalJudge:
         if names or turns != 1 or stop != "final" or len(messages) != 2:
             raise ValueError("Expected one tool-free judge response")
         answer = messages[-1]
-        parse_verdict(request, answer["content"])
+        verdict = parse_verdict(request, answer["content"], model=self.model)
         usage = answer["usage"]
         if usage["output_tokens"] > request["max_tokens"]:
             raise ValueError("Excessive judge output")
+        self.votes[key] = tuple(v["passed"] for v in verdict.get("results", [verdict]))
         return {
-            "model": MODEL,
+            "model": self.model,
             "choices": [
                 {"message": {"role": "assistant", "content": answer["content"]}}
             ],
@@ -220,7 +225,7 @@ def local_backend(judge):
         endpoint = f"http://127.0.0.1:{server.server_port}{path}"
         env = {
             "DOLPHINBENCH_JUDGE_BACKEND": "openai",
-            "DOLPHINBENCH_JUDGE_MODEL": MODEL,
+            "DOLPHINBENCH_JUDGE_MODEL": judge.model,
             "DOLPHINBENCH_JUDGE_ENDPOINT": endpoint,
             "DOLPHINBENCH_JUDGE_KEY_ENV": "LOCAL_GRADER_TOKEN",
             "DOLPHINBENCH_JUDGE_MAX_RETRIES": "0",
@@ -243,7 +248,7 @@ def local_backend(judge):
                 grader.OPENAI_DEFAULT_ENDPOINT,
                 grader.OPENAI_API_KEY_ENV,
                 grader.JUDGE_MAX_RETRIES,
-            ) != ("openai", MODEL, endpoint, "LOCAL_GRADER_TOKEN", 0):
+            ) != ("openai", judge.model, endpoint, "LOCAL_GRADER_TOKEN", 0):
                 raise ValueError("Expected fresh isolated grader process")
             try:
                 yield
