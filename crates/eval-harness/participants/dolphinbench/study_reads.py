@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from replay_evidence import verified_fragments
-from study_diagnostics import opening_pages, search_selector
+from study_diagnostics import continuation_pages, opening_pages, search_selector
 
 
 def _events(calls, mapping, texts, origins, anchor):
@@ -86,6 +86,26 @@ def read_rows(calls, mapping, texts, origins, anchor, *, prior):
         else:
             row["when"] = "before" if row["order"] <= len(prior) else "not_before"
         yield row
+
+
+def continuation_rows(server, prior, mapping, texts, origins, anchor):
+    """Keep earlier and later reads in the same pre-action comparison."""
+    before = exposure(prior, mapping, texts, origins, anchor)["facts_with_source"]
+    for order, call in continuation_pages(server, prior, mapping, texts):
+        args = prior[order - 1]["args"]
+        metric, _ = next(_events([call], mapping, texts, origins, anchor))
+        after = exposure([*prior, call], mapping, texts, origins, anchor)
+        added = after["facts_with_source"] - before
+        yield {
+            "order": order,
+            "selector": "_".join(search_selector(args)) or "cursor",
+            "primary_items": metric["primary_items"],
+            "source_bytes": metric["source_bytes"],
+            "continued": metric["more"],
+            "linked_facts": metric["linked_facts"],
+            "new_to_prior": added,
+            "closes_gap": int(added > 0 and before + added == len(origins)),
+        }
 
 
 def opening_rows(server, prior, mapping, texts, origins, anchor):

@@ -340,6 +340,53 @@ def same_page(left, right):
     return comparable(left) == comparable(right)
 
 
+def _reopen(reader, first):
+    recorded = first["result"]
+    clocks = {k: recorded[k] for k in ("valid_at", "known_at")}
+    args = {k: v for k, v in first["args"].items() if k != "snapshot"}
+    opening = _page(reader, {**args, **clocks}, clocks)
+    if not same_page(opening, recorded):
+        raise ValueError("Recorded opening changed")
+    return opening, clocks
+
+
+def continuation_pages(server, calls, mapping, texts):
+    """Follow one unused search cursor per chain, using only new handles."""
+    pending = {}
+    for order, call in enumerate(calls, 1):
+        if call["tool"] != "recall" or call["result"].get("isError"):
+            continue
+        args = call["args"]
+        if search_selector(args):
+            chain = []
+        else:
+            chain = pending.pop(args.get("cursor"), None)
+            if chain is None:  # Direct reads and their continuations.
+                continue
+        if cursor := call["result"].get("cursor"):
+            if cursor in pending:
+                raise ValueError("Ambiguous recorded search cursor")
+            pending[cursor] = [*chain, (order, call)]
+
+    reader = _ReplayReader(server, mapping, texts)
+    for chain in pending.values():
+        opening, clocks = _reopen(reader, chain[0][1])
+        seen = set()
+        current = opening
+        for order, call in chain:
+            if not same_page(current, call["result"]):
+                raise ValueError("Recorded continuation changed")
+            cursor = current["cursor"]
+            if cursor in seen:
+                raise ValueError("Repeated replay cursor")
+            seen.add(cursor)
+            args = {"cursor": cursor}
+            current = _page(reader, args, clocks, within=opening)
+        if current.get("cursor") in seen:
+            raise ValueError("Repeated replay cursor")
+        yield order, {"tool": "recall", "args": args, "result": current}
+
+
 def opening_pages(server, calls, mapping, texts):
     """Reopen one query, then vary only wording requirements, detail or page."""
     first = next(
@@ -355,14 +402,9 @@ def opening_pages(server, calls, mapping, texts):
     if first is None or set(search_selector(first["args"])) != {"query"}:
         return
     reader = _ReplayReader(server, mapping, texts)
-    recorded = first["result"]
-    clocks = {k: recorded[k] for k in ("valid_at", "known_at")}
-    args = {k: v for k, v in first["args"].items() if k != "snapshot"}
-    opening = _page(reader, {**args, **clocks}, clocks)
-    if not same_page(opening, recorded):
-        raise ValueError("Recorded opening changed")
+    opening, clocks = _reopen(reader, first)
     yield "original", first
-    pinned = {k: v for k, v in args.items() if k not in clocks}
+    pinned = {k: v for k, v in first["args"].items() if k not in clocks}
     pinned["snapshot"] = opening["snapshot"]
     optional = dict(pinned)
     optional["hints"] = optional.pop("query")

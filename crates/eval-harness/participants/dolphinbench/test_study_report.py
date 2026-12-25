@@ -325,6 +325,18 @@ class ReplayReceipts(unittest.TestCase):
         ):
             main()
 
+    def test_continuations_use_one_pinned_server(self):
+        self.argv = self.argv[:-4] + ["--probe-continuations", str(self.original)]
+
+        def capture(*_args, **kw):
+            self.assertTrue(kw["probe_continuations"])
+            return [{"order": 2, "selector": "cursor"}]
+
+        self.report(capture)
+        (row,) = csv.DictReader(io.StringIO(self.csv.getvalue()))
+        self.assertEqual(row["candidate_sha256"], self.binary_hash)
+        self.assertEqual(row["order"], "2")
+
     def test_openings_use_a_pinned_executable_without_a_second_server(self):
         self.argv = self.argv[:-4] + ["--probe-openings", str(self.candidate)]
 

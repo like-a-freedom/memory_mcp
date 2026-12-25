@@ -24,7 +24,7 @@ from study_diagnostics import (
     replay_queries,
 )
 from study_grade import evaluate_trace, grade, judge_model, read
-from study_reads import exposure, opening_rows, read_rows
+from study_reads import continuation_rows, exposure, opening_rows, read_rows
 
 
 def replay_arms(plan, binary_hash):
@@ -82,6 +82,7 @@ def rows(
     window_page_budget=DEFAULT_WINDOW_PAGES,
     replay_before_action=False,
     probe_openings=False,
+    probe_continuations=False,
     by_read=False,
     by_check=False,
 ):
@@ -116,9 +117,11 @@ def rows(
     tasks = {
         (n, str(t["id"]).zfill(3)): t for n, r in releases.items() for t in r["tests"]
     }
+    probe = continuation_rows if probe_continuations else opening_rows
+    probing = probe_openings or probe_continuations
     for label, name, key, arm in cells(plan):
         case = report["cases"][label]
-        if (by_read or by_check or probe_openings) and case["status"] != "complete":
+        if (by_read or by_check or probing) and case["status"] != "complete":
             continue
         task = tasks[name, key]
         checks = task["grade"]["config"]["assertions"]
@@ -152,10 +155,10 @@ def rows(
             prior = before_action(
                 evidence["row"]["messages"], calls, set(tools.values())
             )
-            if probe_openings:
+            if probing:
                 if prior:
                     _, server = servers(name, inventory)
-                    for event in opening_rows(
+                    for event in probe(
                         server,
                         prior,
                         mapping,
@@ -250,6 +253,12 @@ def main():
         help="Compare overview, optional clues and one cursor on first pre-action query openings",
     )
     detail.add_argument(
+        "--probe-continuations",
+        type=Path,
+        metavar="BINARY",
+        help="Take one extra page on each unfinished pre-action search",
+    )
+    detail.add_argument(
         "--replay-binary",
         type=Path,
         help="Reopen queries on the original server and follow cursors",
@@ -293,7 +302,7 @@ def main():
         parser.error("--candidate-detail requires --candidate-binary")
     if args.candidate_binary and not args.replay_binary:
         parser.error("--candidate-binary requires --replay-binary")
-    candidate = args.candidate_binary or args.probe_openings
+    candidate = args.candidate_binary or args.probe_openings or args.probe_continuations
     isolated_env()
     releases = verify(UPSTREAM)
     out = args.output.resolve(strict=True)
@@ -359,12 +368,15 @@ def main():
                 window_page_budget=args.window_page_budget or DEFAULT_WINDOW_PAGES,
                 replay_before_action=args.replay_before_action,
                 probe_openings=bool(args.probe_openings),
+                probe_continuations=bool(args.probe_continuations),
                 by_read=args.by_read,
                 by_check=args.by_check,
             ):
-                if args.probe_openings:
+                if args.probe_openings or args.probe_continuations:
                     result.update(pins)
-                    searches += result["probe"] == "original"
+                    searches += (
+                        bool(args.probe_continuations) or result["probe"] == "original"
+                    )
                 elif "replayed_queries" in result:
                     if args.replay_before_action:
                         result["replay_scope"] = "before_action"

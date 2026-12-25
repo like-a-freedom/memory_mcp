@@ -472,6 +472,31 @@ No alternative supplies context to the actor. Optional clues can drop
 a necessary condition. Inspect wrong matches as well as added sources
 before considering a change in behavior.
 
+### Follow one unused continuation
+
+Use the original executable for an analysis of what was available in
+the recorded run. A different trusted build must reproduce each page
+leading to the unused cursor.
+
+```sh
+"$PY" -I -B "$P/study_report.py" --output "$D/full" \
+  --stores "$D/raw-2" --probe-continuations "$MEMORY_MCP_BINARY" > "$D/next.csv"
+```
+
+For each unfinished search before the first checked request, reopen
+the original search at both clocks and follow its recorded path using
+fresh handles. Stop on a changed page, clock, window or repeated cursor.
+Take just one additional page. Exclude direct ID reads. A later call
+can have found the same source independently.
+
+Join the offering page to `--by-read` by persona, task, arm and `order`.
+`selector` describes that page. `new_to_prior` counts added links beyond
+all actual pre-action primary items. `closes_gap` requires at least one
+addition and coverage of every required fact. `continued` means yet
+another page is available. These probes are independent. To simulate a
+single extra call, choose by an observable rule such as latest offer.
+Choosing by the largest gain uses the answer key.
+
 ### Closed 30-pair server comparison
 
 The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md) used the following

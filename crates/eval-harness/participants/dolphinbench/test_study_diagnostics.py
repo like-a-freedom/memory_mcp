@@ -253,6 +253,86 @@ def refused(*, code="rate_limited", retryable=True):
     }
 
 
+class UnusedContinuation(unittest.TestCase):
+    def compare(self, server, calls):
+        from study_reads import continuation_rows
+
+        return list(
+            continuation_rows(
+                server, calls, SESSIONS, TEXTS, [{"1"}, {"2"}], "2026-02-01"
+            )
+        )
+
+    def test_followed_page_is_reopened_before_taking_one_more_step(self):
+        server = Mock()
+        server.call.side_effect = [
+            page("C", cursor="new-1"),
+            page("A", cursor="new-2"),
+            page("B", cursor="unread"),
+        ]
+        second = lookup("A")
+        second["args"] = {"cursor": "old"}
+        second["result"]["cursor"] = "old-2"
+        (row,) = self.compare(server, [lookup("C", more=True), second])
+        self.assertEqual(row["order"], 2)
+        self.assertEqual(row["selector"], "cursor")
+        self.assertEqual(row["new_to_prior"], 1)
+        self.assertEqual(row["closes_gap"], 1)
+        self.assertEqual(row["source_bytes"], len(TEXTS["2"].encode()))
+        self.assertEqual(row["continued"], 1)
+        self.assertEqual(
+            server.call.call_args_list,
+            [
+                call("recall", {"query": "mill", **WHEN}),
+                call("recall", {"cursor": "new-1"}),
+                call("recall", {"cursor": "new-2"}),
+            ],
+        )
+
+    def test_an_independent_read_can_already_have_found_the_next_page(self):
+        server = Mock()
+        server.call.side_effect = [page("A", cursor="new"), page("B")]
+        first = lookup("A", more=True)
+        first["args"] = {"hints": "mill lake", "snapshot": "recorded"}
+        (row,) = self.compare(server, [first, lookup("B")])
+        self.assertEqual(row["selector"], "hints")
+        self.assertEqual(row["linked_facts"], 1)
+        self.assertEqual(row["new_to_prior"], 0)
+        self.assertEqual(row["closes_gap"], 0)
+
+    def test_a_consumed_chain_without_another_page_needs_no_replay(self):
+        server = Mock()
+        last = lookup("A")
+        last["args"] = {"cursor": "old"}
+        self.assertEqual(self.compare(server, [lookup("B", more=True), last]), [])
+        server.call.assert_not_called()
+
+    def test_rejects_a_changed_intermediate_page(self):
+        server = Mock()
+        server.call.side_effect = [page("C", cursor="new"), page("D", cursor="new-2")]
+        second = lookup("B")
+        second["args"] = {"cursor": "old"}
+        second["result"]["cursor"] = "old-2"
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.compare(server, [lookup("C", more=True), second])
+
+    def test_a_repeated_handle_cannot_qualify_as_more_evidence(self):
+        server = Mock()
+        server.call.side_effect = [page("A", cursor="same"), page("B", cursor="same")]
+        with self.assertRaisesRegex(ValueError, "Repeated replay cursor"):
+            self.compare(server, [lookup("A", more=True)])
+
+    def test_an_id_read_and_its_continuation_are_not_searches(self):
+        server = Mock()
+        first = lookup("A", more=True)
+        first["args"] = {"ids": ["A", "B"]}
+        second = lookup("B")
+        second["args"] = {"cursor": "old"}
+        second["result"]["cursor"] = "old-2"
+        self.assertEqual(self.compare(server, [first, second]), [])
+        server.call.assert_not_called()
+
+
 class OpeningComparison(unittest.TestCase):
     def compare(self, server, calls):
         from study_reads import opening_rows
