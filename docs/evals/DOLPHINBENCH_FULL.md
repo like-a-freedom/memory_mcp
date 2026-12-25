@@ -53,6 +53,29 @@ Use [the full-release command](DOLPHINBENCH_LOCAL.md#full-release-with-one-histo
   Distinguish hypotheses from demonstrated defects. Freeze the original
   executable throughout, including while investigating database pressure.
 
+## Second judge · agreed before grading, 25 December
+
+The original Luna run remains the primary estimate. After the actor
+started and before either judge saw a case, the operator approved one
+additional diagnostic pass with GPT-6.1 Terra. Both judges and the agent
+share the original 7,200-response ceiling. Freeze all actor receipts and
+the first grade before opening the second pass. Keep the two journals
+separate. One distinct input per judge, no retries after uncertain calls.
+
+Use the same pinned CLI, low reasoning effort, tool-free isolation, exact
+released instructions, input fields and JSON schema. Give neither judge
+access to the other's decisions. The pinned grader can skip a semantic
+check when no call matches, a direct check fails or a field is missing.
+It can also group checks or assess more than one candidate call. Reconcile
+the actual inputs before comparing. Keep all skipped checks in the task
+denominator, outside the count of independent model decisions.
+
+Report agreement on common judged inputs and check IDs, task passes
+under each judge, both directions of task flips and unresolved cases.
+Inspect disagreements separately from deterministic failures. Preserve
+both outcomes. Agreement measures consistency, and disagreement alone
+cannot identify the more accurate judge.
+
 This single run estimates performance for this configuration on the
 released tasks. It cannot isolate the effect of memory, changes between
 versions, judge bias or the ranking of competing systems. Use separate
