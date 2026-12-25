@@ -438,6 +438,40 @@ for the entire run, for example `--window-page-budget 1024`.
 uses no model calls. It cannot change a grade or supply annotations to
 the server.
 
+### Compare one alternative opening
+
+For a closed study, pass a trusted local server to the following command.
+
+```sh
+"$PY" -I -B "$P/study_report.py" --output "$D/full" \
+  --stores "$D/raw-2" --probe-openings "$CANDIDATE" > "$D/openings.csv"
+```
+
+This mode uses one binary. It emits rows only when the first successful
+search before a checked request used `query` without `hints`. A later
+query cannot replace an ineligible first opening. The command checks
+the recorded first page at both original clocks. It stops on drift,
+ignoring only opaque handle values. Each alternative independently uses
+the fresh snapshot, or its cursor alone for the first continuation.
+
+* `original` is the recorded page. `overview` changes the detail only.
+  `hints` uses the exact same text as optional clues, dropping
+  `include_partial`. `hints_overview` combines these two changes.
+  A `cursor` row appears only for an offered continuation.
+* `linked_facts` and `full` count facts with any primary fragment and
+  complete primary text on that page. `unlisted_items` counts primary
+  items outside the annotated source list. `source_bytes` covers the
+  UTF-8 text in primary items only. An unlisted source can still help.
+* `gained` and `lost` compare fact sets against the original page.
+  For a cursor only additions are useful. `combined_full` counts facts
+  with a complete listed text across both pages, including contiguous
+  fragments. `new_to_prior` counts additions still missing after all
+  of the agent's actual earlier reads. Never add counts across probes.
+
+No alternative supplies context to the actor. Optional clues can drop
+a necessary condition. Inspect wrong matches as well as added sources
+before considering a change in behavior.
+
 ### Closed 30-pair server comparison
 
 The [30-pair trial](DOLPHINBENCH_RECALL_TRIAL.md) used the following

@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 
 from replay_evidence import verified_fragments
-from study_diagnostics import search_selector
+from study_diagnostics import opening_pages, search_selector
 
 
 def _events(calls, mapping, texts, origins, anchor):
@@ -86,6 +86,44 @@ def read_rows(calls, mapping, texts, origins, anchor, *, prior):
         else:
             row["when"] = "before" if row["order"] <= len(prior) else "not_before"
         yield row
+
+
+def opening_rows(server, prior, mapping, texts, origins, anchor):
+    """Compare replacement and one extra read at the same pre-action boundary."""
+
+    def counts(calls):
+        return exposure(calls, mapping, texts, origins, anchor)
+
+    listed = set().union(*origins)
+    before = counts(prior)["facts_with_source"]
+    first = None
+    initial = 0
+    for label, call in opening_pages(server, prior, mapping, texts):
+        metric, fragments = next(_events([call], mapping, texts, origins, anchor))
+        hits = metric["linked_facts"]
+        single = counts([call])
+        if first is None:
+            first, initial = call, hits
+            combined = single
+        else:
+            combined = counts([first, call])
+        union = combined["facts_with_source"]
+        yield {
+            "probe": label,
+            "primary_items": metric["primary_items"],
+            "unlisted_items": sum(
+                key not in listed for key, _, _, extra in fragments if not extra
+            ),
+            "source_bytes": metric["source_bytes"],
+            "linked_facts": hits,
+            "full": single["facts_with_full_source"],
+            "gained": union - initial,
+            "lost": union - hits,
+            "combined_full": combined["facts_with_full_source"],
+            "new_to_prior": counts([*prior, call])["facts_with_source"] - before,
+            "limited": metric["limited"],
+            "more": metric["more"],
+        }
 
 
 def exposure(calls, mapping, texts, origins, anchor):

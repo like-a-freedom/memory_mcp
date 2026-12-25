@@ -340,6 +340,45 @@ def same_page(left, right):
     return comparable(left) == comparable(right)
 
 
+def opening_pages(server, calls, mapping, texts):
+    """Reopen one query, then vary only wording requirements, detail or page."""
+    first = next(
+        (
+            c
+            for c in calls
+            if c["tool"] == "recall"
+            and not c["result"].get("isError")
+            and search_selector(c["args"])
+        ),
+        None,
+    )
+    if first is None or set(search_selector(first["args"])) != {"query"}:
+        return
+    reader = _ReplayReader(server, mapping, texts)
+    recorded = first["result"]
+    clocks = {k: recorded[k] for k in ("valid_at", "known_at")}
+    args = {k: v for k, v in first["args"].items() if k != "snapshot"}
+    opening = _page(reader, {**args, **clocks}, clocks)
+    if not same_page(opening, recorded):
+        raise ValueError("Recorded opening changed")
+    yield "original", first
+    pinned = {k: v for k, v in args.items() if k not in clocks}
+    pinned["snapshot"] = opening["snapshot"]
+    optional = dict(pinned)
+    optional["hints"] = optional.pop("query")
+    optional.pop("include_partial", None)
+    variants = [
+        ("overview", dict(pinned, detail="overview")),
+        ("hints", optional),
+        ("hints_overview", dict(optional, detail="overview")),
+    ]
+    if "cursor" in opening:
+        variants.append(("cursor", {"cursor": opening["cursor"]}))
+    for label, request in variants:
+        page = _page(reader, request, clocks, within=opening)
+        yield label, {"tool": "recall", "args": request, "result": page}
+
+
 def replay_queries(
     original,
     candidate,

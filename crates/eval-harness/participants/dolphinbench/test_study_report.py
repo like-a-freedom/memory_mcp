@@ -325,6 +325,21 @@ class ReplayReceipts(unittest.TestCase):
         ):
             main()
 
+    def test_openings_use_a_pinned_executable_without_a_second_server(self):
+        self.argv = self.argv[:-4] + ["--probe-openings", str(self.candidate)]
+
+        def capture(*_args, **kw):
+            self.assertTrue(kw["probe_openings"])
+            return [{"probe": "original"}, {"probe": "overview"}]
+
+        self.report(capture)
+        first, second = csv.DictReader(io.StringIO(self.csv.getvalue()))
+        self.assertEqual(
+            first["candidate_sha256"], hashlib.sha256(b"candidate").hexdigest()
+        )
+        self.assertEqual(second["candidate_sha256"], first["candidate_sha256"])
+        self.assertNotIn("original_sha256", first)
+
     def test_long_replay_shows_only_aggregate_progress_outside_the_csv(self):
         self.report(
             lambda *_a, **_kw: [

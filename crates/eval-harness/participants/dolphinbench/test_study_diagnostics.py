@@ -253,6 +253,137 @@ def refused(*, code="rate_limited", retryable=True):
     }
 
 
+class OpeningComparison(unittest.TestCase):
+    def compare(self, server, calls):
+        from study_reads import opening_rows
+
+        return list(
+            opening_rows(server, calls, SESSIONS, TEXTS, [{"1"}, {"2"}], "2026-02-01")
+        )
+
+    def test_only_the_selector_and_requested_detail_change_on_the_new_snapshot(self):
+        server = Mock()
+        server.call.return_value = page("A")
+        rows = self.compare(
+            server, [lookup("A", query="park  82", detail="full", include_partial=True)]
+        )
+        self.assertEqual(
+            [r["probe"] for r in rows],
+            ["original", "overview", "hints", "hints_overview"],
+        )
+        self.assertEqual(
+            server.call.call_args_list,
+            [
+                call(
+                    "recall",
+                    {
+                        "query": "park  82",
+                        "detail": "full",
+                        "include_partial": True,
+                        **WHEN,
+                    },
+                ),
+                call(
+                    "recall",
+                    {
+                        "snapshot": "local",
+                        "query": "park  82",
+                        "detail": "overview",
+                        "include_partial": True,
+                    },
+                ),
+                call(
+                    "recall",
+                    {"snapshot": "local", "hints": "park  82", "detail": "full"},
+                ),
+                call(
+                    "recall",
+                    {"snapshot": "local", "hints": "park  82", "detail": "overview"},
+                ),
+            ],
+        )
+
+    def test_replacement_counts_loss_even_when_number_of_hits_is_unchanged(self):
+        server = Mock()
+        server.call.side_effect = [page("A"), page("B", "C"), page("A"), page("A")]
+        rows = self.compare(server, [lookup("A")])
+        overview = rows[1]
+        self.assertEqual(
+            (overview["gained"], overview["lost"], overview["new_to_prior"]), (1, 1, 1)
+        )
+        self.assertEqual(overview["unlisted_items"], 1)
+        self.assertEqual(overview["source_bytes"], len("синее озероold mill".encode()))
+        self.assertNotIn("синее", str(rows))
+
+    def test_one_more_page_uses_only_the_new_cursor_and_credits_later_recovery_separately(
+        self,
+    ):
+        server = Mock()
+        server.call.side_effect = [
+            page("A", cursor="new"),
+            page(),
+            page(),
+            page(),
+            page("B", cursor="next"),
+        ]
+        rows = self.compare(server, [lookup("A", more=True), lookup("B")])
+        continuation = rows[-1]
+        self.assertEqual(continuation["probe"], "cursor")
+        self.assertEqual((continuation["gained"], continuation["new_to_prior"]), (1, 0))
+        self.assertEqual(continuation["combined_full"], 2)
+        self.assertEqual(server.call.call_count, 5)
+        server.call.assert_called_with("recall", {"cursor": "new"})
+
+    def test_fragments_are_not_complete_sources_and_previews_are_not_primary(self):
+        server = Mock()
+        lead = page("A", other_matches=[source("B")])
+        lead["structuredContent"]["items"][0]["content"] = "pal"
+        server.call.side_effect = [page(), lead, page(), page()]
+        row = self.compare(server, [lookup()])[1]
+        self.assertEqual((row["linked_facts"], row["full"], row["gained"]), (1, 0, 1))
+
+    def test_changed_recorded_page_stops_without_probes(self):
+        server = Mock()
+        server.call.return_value = page("B")
+        with self.assertRaisesRegex(ValueError, "opening"):
+            self.compare(server, [lookup("A")])
+        server.call.assert_called_once()
+
+    def test_multiple_public_ids_for_one_listed_message_are_all_listed_items(self):
+        from study_reads import opening_rows
+
+        server = Mock()
+        repeated = page("A")
+        repeated["structuredContent"]["items"].append({**source("A"), "id": "a2"})
+        server.call.side_effect = [page(), repeated, page(), page()]
+        rows = list(
+            opening_rows(
+                server,
+                [lookup()],
+                {**SESSIONS, "a2": "1"},
+                TEXTS,
+                [{"1"}],
+                "2026-02-01",
+            )
+        )
+        self.assertEqual(rows[1]["primary_items"], 2)
+        self.assertEqual(rows[1]["unlisted_items"], 0)
+        self.assertEqual(rows[1]["linked_facts"], 1)
+
+    def test_a_replacement_cannot_change_a_pinned_snapshot(self):
+        server = Mock()
+        server.call.side_effect = [page(), page("B", snapshot="different")]
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            self.compare(server, [lookup()])
+
+    def test_skips_other_first_selectors_even_if_a_later_query_is_present(self):
+        server = Mock()
+        first = lookup("A")
+        first["args"] = {"hints": "mill field"}
+        self.assertEqual(self.compare(server, [first, lookup("B")]), [])
+        server.call.assert_not_called()
+
+
 class ReplayQueries(unittest.TestCase):
     def test_same_items_can_mask_a_different_limit_warning(self):
         baseline, candidate = Mock(), Mock()

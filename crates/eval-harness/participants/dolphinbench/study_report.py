@@ -24,7 +24,7 @@ from study_diagnostics import (
     replay_queries,
 )
 from study_grade import evaluate_trace, grade, judge_model, read
-from study_reads import exposure, read_rows
+from study_reads import exposure, opening_rows, read_rows
 
 
 def replay_arms(plan, binary_hash):
@@ -81,6 +81,7 @@ def rows(
     candidate_stages=False,
     window_page_budget=DEFAULT_WINDOW_PAGES,
     replay_before_action=False,
+    probe_openings=False,
     by_read=False,
     by_check=False,
 ):
@@ -117,7 +118,7 @@ def rows(
     }
     for label, name, key, arm in cells(plan):
         case = report["cases"][label]
-        if (by_read or by_check) and case["status"] != "complete":
+        if (by_read or by_check or probe_openings) and case["status"] != "complete":
             continue
         task = tasks[name, key]
         checks = task["grade"]["config"]["assertions"]
@@ -151,6 +152,19 @@ def rows(
             prior = before_action(
                 evidence["row"]["messages"], calls, set(tools.values())
             )
+            if probe_openings:
+                if prior:
+                    _, server = servers(name, inventory)
+                    for event in opening_rows(
+                        server,
+                        prior,
+                        mapping,
+                        texts,
+                        origins,
+                        task["narrative_anchor_date"],
+                    ):
+                        yield {"persona": name, "task": key, "arm": arm, **event}
+                continue
             if by_read:
                 for event in read_rows(
                     calls,
@@ -230,6 +244,12 @@ def main():
         help="Emit one row per check in graded tasks without field values or criteria",
     )
     detail.add_argument(
+        "--probe-openings",
+        type=Path,
+        metavar="BINARY",
+        help="Compare overview, optional clues and one cursor on first pre-action query openings",
+    )
+    detail.add_argument(
         "--replay-binary",
         type=Path,
         help="Reopen queries on the original server and follow cursors",
@@ -273,6 +293,7 @@ def main():
         parser.error("--candidate-detail requires --candidate-binary")
     if args.candidate_binary and not args.replay_binary:
         parser.error("--candidate-binary requires --replay-binary")
+    candidate = args.candidate_binary or args.probe_openings
     isolated_env()
     releases = verify(UPSTREAM)
     out = args.output.resolve(strict=True)
@@ -303,10 +324,8 @@ def main():
                     replay_binary(args.replay_binary)
                 )
                 arms = replay_arms(plan, pins["original_sha256"])
-            if args.candidate_binary:
-                pins["candidate_sha256"] = stack.enter_context(
-                    replay_binary(args.candidate_binary)
-                )
+            if candidate:
+                pins["candidate_sha256"] = stack.enter_context(replay_binary(candidate))
             attempts = read(out / "attempts.json")
             report = grade(out, plan, attempts, releases, judge)
             opened = {}
@@ -320,7 +339,7 @@ def main():
                         )
                         if path
                         else None
-                        for path in (args.replay_binary, args.candidate_binary)
+                        for path in (args.replay_binary, candidate)
                     )
                 return opened[name]
 
@@ -333,22 +352,26 @@ def main():
                 report,
                 releases,
                 votes=judge.votes,
-                servers=servers if args.replay_binary else None,
+                servers=servers if pins else None,
                 arms=arms,
                 candidate_detail=args.candidate_detail,
                 candidate_stages=args.candidate_stages,
                 window_page_budget=args.window_page_budget or DEFAULT_WINDOW_PAGES,
                 replay_before_action=args.replay_before_action,
+                probe_openings=bool(args.probe_openings),
                 by_read=args.by_read,
                 by_check=args.by_check,
             ):
-                if "replayed_queries" in result:
+                if args.probe_openings:
+                    result.update(pins)
+                    searches += result["probe"] == "original"
+                elif "replayed_queries" in result:
                     if args.replay_before_action:
                         result["replay_scope"] = "before_action"
                     result.update(pins)
                     searches += result["replayed_queries"]
                 results.append(result)
-                if args.replay_binary:
+                if pins:
                     print(
                         f"Replay {len(results)} rows | {searches} searches",
                         file=sys.stderr,
