@@ -1492,6 +1492,21 @@ async fn every_pair_of_four_descriptors_can_recover_an_observation() {
 }
 
 #[tokio::test]
+async fn unindexed_description_finds_a_partial_match_without_losing_the_code() {
+    let note =
+        "Linden C-71 inspection station pump relay valve pressure filter outlet circuit wiring.";
+    let hits = search_notes(
+        &[note, "Linden C-72 inspection station pump relay valve pressure filter outlet circuit wiring."],
+        "Linden C-71 inspection station pump relay valve pressure filter outlet circuit wiring \
+         panel engine storage cooling drain gasket service",
+        1,
+    )
+    .await;
+
+    assert_eq!(hits, [note]);
+}
+
+#[tokio::test]
 async fn long_descriptions_keep_a_terminal_pair_of_inflected_words_and_the_code() {
     let note = "Lotus inspected batteries K-6.";
     let hits = search_notes(

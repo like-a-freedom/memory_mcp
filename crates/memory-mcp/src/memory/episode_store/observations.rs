@@ -504,17 +504,10 @@ impl EpisodeStoreClient {
     ) -> Result<Vec<Value>, MemoryError> {
         // Keep the basis walk outside nested matching projections. A local
         // predicate shares the query snapshot and SurrealDB's parser budget.
-        let links = crate::knowledge::queries::basis_edges("$public");
         let basis = crate::knowledge::queries::basis_check("$links");
         let bounded = format!(
             "SELECT * FROM {{
-                LET $derivation = |$public, $allowed_tags| {{
-                    IF $public IS NONE {{ RETURN NONE; }};
-                    LET $links = {links};
-                    IF $links = [] {{ RETURN false; }};
-                    IF {basis} {{ RETURN true; }};
-                    RETURN NONE;
-                }};
+                LET $readable = |$links, $allowed_tags| {basis};
                 {statement}
              }} TIMEOUT 20s"
         );
@@ -588,9 +581,8 @@ impl EpisodeStoreClient {
             let pool = authorized_pool(
                 fields,
                 &from,
-                &format!(
-                    "lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT {take}"
-                ),
+                &format!("score DESC, {ties} episode_id ASC"),
+                take,
             );
             let rows = hydrate("$pool");
             format!("{terms} {pool} {rows}")
@@ -698,16 +690,43 @@ impl EpisodeStoreClient {
     }
 }
 
-// Classify a matching source once. NONE excludes unreadable sources before
-// the ranked limit. Only the bounded selection needs the public references.
-fn authorized_pool(fields: &str, from: &str, order: &str) -> String {
+// A link changes a source's rank. Its ancestors determine visibility.
+// A page of direct, non-lead sources already in this order is final.
+// Otherwise rank the full match set unless the probe exhausted it.
+// Never let an unreadable winner displace a readable source or enter
+// corpus statistics. Repeat the ranking with the full visibility predicate
+// if a replacement might be needed, under the same statement snapshot.
+fn authorized_pool(fields: &str, from: &str, order: &str, take: usize) -> String {
+    let rank = format!("ORDER BY lead_only ASC, derived ASC, {order} LIMIT {take}");
+    let links = crate::knowledge::queries::basis_edges("$parent.public_id");
+    let classify = |columns: &str, input: &str| {
+        format!(
+            "SELECT *, array::len((SELECT VALUE id FROM agent_source_dependency
+                WHERE source_id = $parent.public_id LIMIT 1)) > 0 AS derived
+             FROM (SELECT {columns}, {SOURCE_ID} AS public_id FROM {input})
+             WHERE public_id IS NOT NONE"
+        )
+    };
+    let prefix = classify("*", "$probe");
+    let full = classify(fields, from);
+    let visible = format!("$readable({links}, $allowed_tags)");
     format!(
-        "LET $ranked = SELECT * FROM (
-            SELECT {fields}, $derivation({SOURCE_ID}, $allowed_tags) AS derived FROM {from}
-         ) WHERE derived IS NOT NONE ORDER BY {order};
+        "LET $probe = SELECT {fields} FROM {from} ORDER BY lead_only ASC, {order} LIMIT {take};
+         LET $first = {prefix} {rank};
+         LET $page = IF array::len($probe) < {take} OR (array::len($first) = {take} AND array::last($first).lead_only = false
+             AND array::last($first).derived = false) {{
+            $first
+         }} ELSE {{
+            {full} {rank}
+         }};
+         LET $verified = SELECT * FROM $page WHERE !derived OR {visible};
+         LET $ranked = IF array::len($page) < {take} OR array::len($verified) = {take} {{
+            $verified
+         }} ELSE {{
+            {full} AND {visible} {rank}
+         }};
          LET $pool = SELECT *, {{public_id:public_id, based_on:{CITATIONS}}} AS source_info
-            FROM (SELECT *, {SOURCE_ID} AS public_id FROM $ranked)
-            WHERE public_id IS NOT NONE;"
+            FROM $ranked;"
     )
 }
 

@@ -246,10 +246,11 @@ pub(super) fn statement(
     let from = eligible(&predicate);
     let matched = format!("(SELECT {projection} FROM {from}) WHERE {support}");
     let pool = super::authorized_pool(
-        "id, episode_id, known_revision, aligned, literals, hits,
+        "id, episode_id, known_revision, aligned, literals, hits, false AS lead_only,
          array::len(hits) + (IF aligned OR literals != [] { 1 } ELSE { 0 }) AS support",
         &matched,
-        "derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512",
+        "support DESC, known_revision DESC, episode_id ASC",
+        512,
     );
     // Keep only compact statistics per authorized candidate. The same
     // token stream supplies length, term frequencies and adjacent pairs.
@@ -269,7 +270,7 @@ pub(super) fn statement(
          }} FROM episode WHERE ({predicate}) AND $by_id[<string>id] IS NOT NONE;");
     // BM25 with k1 = 1.2 and b = 0.75. Credit each adjacent pair once.
     let rows = super::hydrate(
-        "SELECT *, false AS lead_only, {
+        "SELECT *, {
             LET $hits = hits;
             LET $tf = stats.tf;
             LET $phrases = stats.phrases;

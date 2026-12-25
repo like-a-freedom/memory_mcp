@@ -761,6 +761,55 @@ async fn synthesis(service: &MemoryService, parents: Vec<String>, text: &str) ->
 }
 
 #[tokio::test]
+async fn pinned_search_finds_direct_evidence_below_newer_summaries() {
+    let (db, service) = setup().await;
+    let (_, direct) = roster(&service).await;
+    derived_source(&service, &direct, "Solar review").await;
+    derived_source(&service, &direct, "Solar summary").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+
+    let found = search_observations(&view, &PolicyTagVisibility::new(vec![]), "solar", 1)
+        .await
+        .expect("search");
+
+    let [hit] = found.items.as_slice() else {
+        panic!("one match expected")
+    };
+    assert_eq!(hit.source_id, direct);
+}
+
+#[tokio::test]
+async fn pinned_search_replaces_an_entire_page_with_withdrawn_ancestry() {
+    let (db, service) = setup().await;
+    let (retired, active) = roster(&service).await;
+    let readable = derived_source(&service, &active, "Cooling forecast").await;
+    derived_source(&service, &retired, "Cooling estimate").await;
+    derived_source(&service, &retired, "Cooling summary").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    retract(&store, &Local, &[retired], "retired")
+        .await
+        .expect("withdraw");
+
+    let found = search_observations(&view, &PolicyTagVisibility::new(vec![]), "cooling", 1)
+        .await
+        .expect("search");
+
+    let [hit] = found.items.as_slice() else {
+        panic!("one readable match expected")
+    };
+    assert_eq!(hit.source_id, readable);
+    assert_eq!(hit.attribution.based_on, [active]);
+}
+
+#[tokio::test]
 async fn search_keeps_both_citations_when_their_paths_share_a_root() {
     let (db, service) = setup().await;
     let (_, root) = roster(&service).await;
