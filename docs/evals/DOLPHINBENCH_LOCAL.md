@@ -348,6 +348,10 @@ source IDs, opaque handles and error messages.
 Use `--by-check` instead for one row per required check on completed
 traces. `check` and `action` are one-based in rubric order, with
 actions numbered on first appearance. Global checks have no action.
+`tool_available` records whether the verified catalog offered the
+required action tool (1 or 0, blank for global checks). A missing
+tool leaves the original `no_call` outcome and grade intact. An
+offered tool can still lack the necessary state or permissions.
 `assigned` records the released grader's final decision. `evaluated`
 and `positive` count candidate decisions before matching distinct calls.
 `matched` is one if any such decision passed. A blank means there was

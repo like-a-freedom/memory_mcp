@@ -167,7 +167,11 @@ def rows(
                 raise ValueError("Diagnostic replay differs from the verified grade")
             if by_check:
                 for event in check_rows(
-                    details, case["judge_requests"], votes, evidence["row"]["app_calls"]
+                    details,
+                    case["judge_requests"],
+                    votes,
+                    evidence["row"]["app_calls"],
+                    offered={tool["name"] for tool in evidence["settings"]["tools"]},
                 ):
                     yield {"persona": name, "task": key, "arm": arm, **event}
                 continue

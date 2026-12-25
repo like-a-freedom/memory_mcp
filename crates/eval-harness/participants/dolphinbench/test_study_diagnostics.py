@@ -17,6 +17,34 @@ def detail(kind, verdicts, *, action="move", passed=False, path="args.text"):
 
 
 class ActionCounts(unittest.TestCase):
+    def test_unavailable_tool_is_a_missing_action_with_no_decision(self):
+        from study_diagnostics import check_rows
+
+        missing = detail("field_llm_judge", [])
+        missing["assertion"]["tool"] = "send"
+        (row,) = check_rows([missing], [], {}, [], offered={"draft"})
+        self.assertEqual(row["tool_available"], 0)
+        self.assertEqual(row["stage"], "no_call")
+        self.assertIsNone(row["matched"])
+        self.assertEqual(row["assigned"], 0)
+
+    def test_missed_opportunity_uses_the_offered_catalog_not_the_call_log(self):
+        from study_diagnostics import check_rows
+
+        missing = detail("field_equals", [])
+        missing["assertion"]["tool"] = "send"
+        (row,) = check_rows([missing], [], {}, [], offered={"send"})
+        self.assertEqual(row["tool_available"], 1)
+        self.assertEqual(row["action_outcome"], "no_call")
+
+    def test_global_rule_does_not_require_tool_access(self):
+        from study_diagnostics import check_rows
+
+        check = detail("tool_success_count", [], action=None, passed=True)
+        check["assertion"]["tool"] = "send"
+        (row,) = check_rows([check], [], {}, [], offered=set())
+        self.assertIsNone(row["tool_available"])
+
     def test_check_export_separates_field_match_from_action_and_excludes_payloads(self):
         from study_diagnostics import check_rows
 

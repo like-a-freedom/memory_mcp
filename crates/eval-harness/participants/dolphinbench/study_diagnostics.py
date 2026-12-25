@@ -44,7 +44,7 @@ def _values(check, candidates, blocked, calls):
     return ("semantic" if decisions else "field_absent"), decisions
 
 
-def check_rows(details, requests, votes, calls):
+def check_rows(details, requests, votes, calls, *, offered=None):
     """Describe each check without expected values, instructions or observed payloads."""
     actions = _action_results(details)
     blocked = defaultdict(set)
@@ -75,6 +75,11 @@ def check_rows(details, requests, votes, calls):
                 "action": index,
                 "action_outcome": outcome,
                 "tool": check.get("tool", ""),
+                "tool_available": (
+                    int(check["tool"] in offered)
+                    if action is not None and offered is not None
+                    else None
+                ),
                 "kind": check["type"],
                 "path": check.get("path", ""),
                 "stage": stage,
