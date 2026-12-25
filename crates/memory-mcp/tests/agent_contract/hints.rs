@@ -2,6 +2,45 @@
 use super::Client;
 use serde_json::json;
 
+async fn require_last_independent_clue(terms: &str) {
+    let mut client = Client::new().await;
+    let expected = "Engines near the lighthouse.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":expected},
+                {"content":"Engine and engines."},
+                {"content":"The lighthouse."}
+            ]}),
+        )
+        .await;
+
+    let response = client.call("recall", json!({"hints":terms})).await;
+
+    let items = response["structuredContent"]["items"]
+        .as_array()
+        .expect("matching sources");
+    assert_eq!(items.len(), 1, "{response}");
+    assert_eq!(items[0]["content"], expected);
+}
+
+#[tokio::test]
+async fn sixteen_hints_count_inflections_once_and_keep_the_final_word() {
+    require_last_independent_clue(
+        "engine engines orchard spindle crane alloy granite oyster walnut linen canvas pigment basalt ceramic timber lighthouse",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn seventeen_hints_count_inflections_once_and_keep_the_final_word() {
+    require_last_independent_clue(
+        "engine engines orchard spindle crane alloy granite oyster walnut linen canvas pigment basalt ceramic timber shelter lighthouse",
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn recall_hints_find_a_prior_rule_without_confirming_a_proposed_value() {
     let mut client = Client::new().await;

@@ -16,10 +16,17 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
     WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
     AND affected_record_ids[0] = $parent.episode_id";
 
+const SOURCE_ID: &str = "(SELECT VALUE public_id FROM agent_source_identity
+    WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0]";
+
 // The extra edge lets the basis check detect overflow above 64 and
 // fail closed. Only project links publicly after checking visibility.
-const SOURCE_LINKS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
-    WHERE source_id = $parent.public_id ORDER BY target_source_id LIMIT 65)";
+fn source_links(source: &str) -> String {
+    format!(
+        "(SELECT VALUE target_source_id FROM agent_source_dependency
+        WHERE source_id = {source} ORDER BY target_source_id LIMIT 65)"
+    )
+}
 
 fn observation_candidate(
     row: &Value,
@@ -388,8 +395,13 @@ impl EpisodeStoreClient {
             return Ok(HashMap::new());
         }
         let basis = BASIS_VISIBLE.as_str();
-        let rows = RecallStage::AddressedSources.measure(self.db.query_rows(
-                &format!("SELECT public_id, episode_id, {SOURCE_LINKS} AS based_on, ({RAW_VISIBLE}) AS raw_visible FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id IN $ids AND {basis}"),
+        let links = source_links("$parent.public_id");
+        let rows = RecallStage::AddressedSources
+            .measure(self.db.query_rows(
+                &format!(
+                    "SELECT public_id, episode_id, {links} AS based_on, ({RAW_VISIBLE}) AS raw_visible
+                     FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id IN $ids AND {basis}"
+                ),
                 Some(json!({"ids": ids, "allowed_tags":allowed_tags})),
             ))
             .await?;
@@ -496,7 +508,22 @@ impl EpisodeStoreClient {
         statement: &str,
         vars: Value,
     ) -> Result<Vec<Value>, MemoryError> {
-        let bounded = format!("SELECT * FROM ({statement}) TIMEOUT 20s");
+        // Keep the basis walk outside nested matching projections. A local
+        // predicate shares the query snapshot and SurrealDB's parser budget.
+        let links = source_links("$public");
+        let basis = crate::knowledge::queries::basis_check("$links");
+        let bounded = format!(
+            "SELECT * FROM {{
+                LET $derivation = |$public, $allowed_tags| {{
+                    IF $public IS NONE {{ RETURN NONE; }};
+                    LET $links = {links};
+                    IF $links = [] {{ RETURN false; }};
+                    IF {basis} {{ RETURN true; }};
+                    RETURN NONE;
+                }};
+                {statement}
+             }} TIMEOUT 20s"
+        );
         match stage
             .measure(self.db.query_once(&bounded, Some(vars)))
             .await?
@@ -522,7 +549,7 @@ impl EpisodeStoreClient {
         // A shared match is one source, not two independent pieces of evidence.
         let mut vars = json!({
             "allowed_tags": allowed_tags,
-            "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref()), "limit": limit
+            "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref())
         });
         let filter = temporal_filter(snapshot, &mut vars);
         // An explicit identity keeps both of its spellings and takes priority
@@ -561,20 +588,23 @@ impl EpisodeStoreClient {
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)"
         )
         };
-        let select = |fields: &str, (terms, from): (&str, String), ties: &str| {
+        // SurrealDB 4.1.5's BoundSortTopK requires a literal LIMIT. Render
+        // only the server's usize here. All caller text stays bound.
+        let select = |fields: &str, (terms, from): (&str, String), ties: &str, take: usize| {
             let pool = authorized_pool(
                 fields,
                 &from,
                 &format!(
-                    "lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT $limit"
+                    "lead_only ASC, derived ASC, score DESC, {ties} episode_id ASC LIMIT {take}"
                 ),
             );
             let rows = hydrate("$pool");
-            format!("RETURN {{ {terms} {pool} {rows} }}")
+            format!("{terms} {pool} {rows}")
         };
         let policy = snapshot.map_or(&ObservationMatch::OnMiss, |view| &view.observation_match);
         if let ObservationMatch::Hints(extra) = policy {
             let mut hint_vars = vars.clone();
+            hint_vars["limit"] = json!(limit);
             let search = match (extra, binding) {
                 (Some(terms), _) => hints::Search::Required {
                     predicate: &predicate,
@@ -614,6 +644,7 @@ impl EpisodeStoreClient {
             &format!("id, episode_id, known_revision, {score} AS score, false AS lead_only"),
             candidates_from,
             ties,
+            limit,
         );
         let mut rows = self
             .ranked_rows(RecallStage::StrictSearch, &strict, vars.clone())
@@ -632,15 +663,10 @@ impl EpisodeStoreClient {
         {
             let mut predicate =
                 query::predicate(&mut vars, query, literal, None, Some(&description));
+            let room = limit - rows.len();
             if !rows.is_empty() {
                 vars["excluded"] =
                     Value::Array(rows.iter().map(|row| row["episode_id"].clone()).collect());
-                let room = limit - rows.len();
-                vars["limit"] = json!(if supplement {
-                    room.min(query::SUPPLEMENT_LIMIT)
-                } else {
-                    room
-                });
                 predicate.push_str(" AND episode_id NOT IN $excluded");
             }
             vars["terms"] = json!(description.terms.join(" "));
@@ -654,6 +680,11 @@ impl EpisodeStoreClient {
                 "id, episode_id, score, focused, size, lead_only",
                 (&terms, candidates),
                 "focused DESC, size ASC,",
+                if supplement {
+                    room.min(query::SUPPLEMENT_LIMIT)
+                } else {
+                    room
+                },
             );
             let mut more = self
                 .ranked_rows(RecallStage::PartialSearch, &partial, vars)
@@ -673,20 +704,17 @@ impl EpisodeStoreClient {
     }
 }
 
-// Resolve each full-text hit through the unique episode key. A membership
-// filter on a projected list of candidates can rescan that list for every
-// source in the database. Keep dependency checks ahead of the ranked limit.
+// Classify a matching source once. NONE excludes unreadable sources before
+// the ranked limit. Only the bounded selection needs the public references.
 fn authorized_pool(fields: &str, from: &str, order: &str) -> String {
-    let basis = crate::knowledge::queries::basis_check("source_info.based_on");
+    let links = source_links("$parent.public_id");
     format!(
-        "LET $candidates = SELECT {fields},
-            (SELECT VALUE public_id FROM agent_source_identity
-             WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS public_id
-            FROM {from};
-         LET $pool = SELECT *, (array::len(source_info.based_on) > 0) AS derived FROM (
-            SELECT *, {{public_id:public_id, based_on:{SOURCE_LINKS}}} AS source_info
-            FROM $candidates WHERE public_id IS NOT NONE
-         ) WHERE source_info.based_on = [] OR {basis} ORDER BY {order};"
+        "LET $ranked = SELECT * FROM (
+            SELECT {fields}, $derivation({SOURCE_ID}, $allowed_tags) AS derived FROM {from}
+         ) WHERE derived IS NOT NONE ORDER BY {order};
+         LET $pool = SELECT *, {{public_id:public_id, based_on:{links}}} AS source_info
+            FROM (SELECT *, {SOURCE_ID} AS public_id FROM $ranked)
+            WHERE public_id IS NOT NONE;"
     )
 }
 

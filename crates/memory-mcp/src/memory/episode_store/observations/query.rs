@@ -131,8 +131,10 @@ pub(super) fn focused_candidates(eligible: &str) -> (&'static str, String) {
     (terms, from)
 }
 
-pub(super) const MAX_INDEXED_WORDS: usize = 8;
-const MAX_PAIR_SLOTS: usize = 2 * MAX_INDEXED_WORDS;
+// Cap per-word projections separately from the pair predicate budget.
+// Longer inputs still use all words via row-local analysis.
+pub(super) const MAX_INDEXED_WORDS: usize = 16;
+const MAX_PAIR_SLOTS: usize = 16;
 pub(super) const PREPARE_STEMS: &str =
     "LET $stems = array::map($surface, |$term| search::analyze('memory_fts', $term)[0]);";
 

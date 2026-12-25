@@ -244,13 +244,10 @@ pub(super) fn statement(
         )
     };
     let from = eligible(&predicate);
-    let matched = format!(
-        "(SELECT *, array::len(hits) + (IF aligned OR literals != [] {{ 1 }} ELSE {{ 0 }}) AS support FROM (
-            SELECT {projection} FROM {from}
-        ) WHERE {support})"
-    );
+    let matched = format!("(SELECT {projection} FROM {from}) WHERE {support}");
     let pool = super::authorized_pool(
-        "id, episode_id, known_revision, aligned, literals, hits, support",
+        "id, episode_id, known_revision, aligned, literals, hits,
+         array::len(hits) + (IF aligned OR literals != [] { 1 } ELSE { 0 }) AS support",
         &matched,
         "derived ASC, support DESC, known_revision DESC, episode_id ASC LIMIT 512",
     );
@@ -287,7 +284,7 @@ pub(super) fn statement(
          FROM $rankable ORDER BY derived ASC, score DESC, known_revision DESC, episode_id ASC LIMIT $limit"
     );
     Some(format!(
-        "RETURN {{ LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
+        "LET $words = array::complement(array::distinct(search::analyze('memory_fts', $hints)), {required});
             {prepare_terms}
             {prepare_stems}
             {pool}
@@ -303,7 +300,6 @@ pub(super) fn statement(
             LET $all = array::flatten(array::concat($pool.hits, $pool.literals));
             LET $idf = array::map($features, |$term| math::ln((array::len($pool) + 1.0) /
                 (count(array::matches($all, $term)) + 0.5)));
-            {rows}
-        }}"
+            {rows}"
     ))
 }
