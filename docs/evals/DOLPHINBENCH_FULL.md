@@ -98,3 +98,29 @@ Trace the first observable gap using the request, listed messages, actual
 evidence, simulator calls and recorded diagnostics. Record counterexamples
 and uncertainty by task key. This is a retrospective reading of traces.
 It adds no model calls and cannot change any grade.
+
+## Follow-up diagnostic · after grading, before probing alternatives
+
+The 482 tasks with a successful search before the first checked request
+all opened with `query` alone. Freeze these openings, including empty
+results. The agent chose the words. The task labels determine only what
+we count after reading. Keep the 78 tasks without a prior search, 36
+without a checked request and four incomplete attempts outside this
+comparison. Retain all of them in the task result.
+
+On `8cef1d14`, verify the recorded first page at both original clocks.
+From the resulting snapshot request each of these independently.
+
+* Keep the original search and switch only the detail to `overview`.
+* Pass the unchanged text as `hints` with the original detail and then
+  with `overview`. Omit `include_partial` as required for optional clues.
+* Follow just one continuation of the original response when offered.
+
+Compare first-page coverage of listed facts with the original search
+and report both gains and losses. Separately count additions from one
+extra call, including any that the agent later recovered on its own.
+Show complete sources, unlisted items and returned text bytes alongside
+the proxy. Split empty and nonempty openings and strings with digits.
+An optional clue can relax a necessary constraint. Additional leads
+cannot justify silently relaxing a requirement. This post hoc probe
+does not identify the best strategy or estimate completed tasks.
