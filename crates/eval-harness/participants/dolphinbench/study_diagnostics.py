@@ -3,6 +3,7 @@
 import time
 from collections import defaultdict
 
+from raw_history import BATCH
 from replay_evidence import applied_window, check_scope, verified_fragments
 
 
@@ -185,12 +186,15 @@ class _ReplayReader:
         self.throttles = 0
 
     def read(self, args):
+        body = self.request(args)
+        verified_fragments(body, self.mapping, self.texts)
+        return body
+
+    def request(self, args):
         while True:
             response = self.server.call("recall", args)
             if not response.get("isError"):
-                body = response["structuredContent"]
-                verified_fragments(body, self.mapping, self.texts)
-                return body
+                return response["structuredContent"]
             error = response.get("structuredContent")
             if not (
                 response.get("isError") is True
@@ -231,6 +235,94 @@ def _all_ids(server, first, clocks, *, budget=512):
 def search_selector(args):
     """Preserve both parts of a search, without detail or opaque handles."""
     return {key: args[key] for key in ("query", "hints") if key in args}
+
+
+def _addressed(reader, ids, clocks, window):
+    """Only a complete verified primary source establishes direct access."""
+    args = {"ids": ids, "detail": "full", **clocks}
+    if window:
+        args["window"] = window
+    expected = {reader.mapping[key] for key in ids}
+    offsets = {}
+    seen = set()
+    hidden = 0
+    first = None
+    while True:
+        page = reader.request(args)
+        check_scope(page, args, clocks, within=first)
+        if applied_window(page) != window:
+            raise ValueError("Addressed window changed")
+        for item in page["items"]:
+            if item.get("status") == "unavailable":
+                if "content" in item or "id" in item:
+                    raise ValueError("Identifiable unavailable source")
+                hidden += 1
+        for key, start, end, extra in verified_fragments(
+            page, reader.mapping, reader.texts, allow_unavailable=True
+        ):
+            if extra or key not in expected or offsets.get(key, 0) != start:
+                raise ValueError("Unexpected addressed fragment")
+            offsets[key] = end
+        cursor = page.get("cursor")
+        if cursor is None:
+            break
+        if cursor in seen or len(seen) >= 511:
+            raise ValueError("Invalid addressed continuation")
+        seen.add(cursor)
+        first = first or page
+        args = {"cursor": cursor}
+    if hidden != len(expected) - len(offsets):
+        raise ValueError("Missing or unexpected unavailable source")
+    if any(n != len(reader.texts[k]) for k, n in offsets.items()):
+        raise ValueError("Incomplete addressed source")
+    return set(offsets), 1 + len(seen)
+
+
+def reply_timing(order, prior):
+    """Classify a reply relative to the first checked request."""
+    if prior is None:
+        return "no_action"
+    return "before" if order <= len(prior) else "not_before"
+
+
+def _scopes(calls, anchor, prior):
+    yield 0, "anchor", {"valid_at": anchor + "T00:00:00Z"}, {}
+    for order, call in enumerate(calls, 1):
+        if call["tool"] != "recall" or not search_selector(call.get("args", {})):
+            continue
+        body = call["result"]
+        if body.get("isError"):
+            continue
+        clocks = {k: body[k] for k in ("valid_at", "known_at")}
+        yield order, reply_timing(order, prior), clocks, applied_window(body)
+
+
+def visibility_rows(server, calls, mapping, texts, origins, anchor, *, prior):
+    """Read annotated sources by ID after grading. Never expose the IDs."""
+    reader = _ReplayReader(server, mapping, texts)
+    listed = set().union(*origins)
+    ids = sorted(key for key, session in mapping.items() if session in listed)
+    for order, when, clocks, window in _scopes(calls, anchor, prior):
+        available = set()
+        pages = 0
+        for start in range(0, len(ids), BATCH):
+            visible, count = _addressed(
+                reader, ids[start : start + BATCH], clocks, window
+            )
+            available.update(visible)
+            pages += count
+        yield {
+            "order": order,
+            "when": when,
+            "same_day": int(clocks["valid_at"][:10] == anchor),
+            "filtered": int(bool(window)),
+            "listed_sources": len(listed),
+            "stored_sources": len(ids),
+            "readable_sources": len(available),
+            "facts": len(origins),
+            "readable_facts": sum(not available.isdisjoint(group) for group in origins),
+            "pages": pages,
+        }
 
 
 def can_expand(args):

@@ -325,6 +325,21 @@ class ReplayReceipts(unittest.TestCase):
         ):
             main()
 
+    def test_source_visibility_uses_one_pinned_server(self):
+        self.argv = self.argv[:-4] + ["--probe-visibility", str(self.candidate)]
+
+        def capture(*_args, **kw):
+            self.assertTrue(kw["probe_visibility"])
+            return [{"order": 0, "when": "anchor"}]
+
+        self.report(capture)
+        (row,) = csv.DictReader(io.StringIO(self.csv.getvalue()))
+        self.assertEqual(
+            row["candidate_sha256"],
+            hashlib.sha256(self.candidate.read_bytes()).hexdigest(),
+        )
+        self.assertEqual(row["when"], "anchor")
+
     def test_continuations_use_one_pinned_server(self):
         self.argv = self.argv[:-4] + ["--probe-continuations", str(self.original)]
 

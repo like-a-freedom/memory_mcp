@@ -253,6 +253,125 @@ def refused(*, code="rate_limited", retryable=True):
     }
 
 
+class SourceVisibility(unittest.TestCase):
+    def probe(self, server, calls=(), *, origins=None, prior=None):
+        from study_diagnostics import visibility_rows
+
+        return list(
+            visibility_rows(
+                server,
+                calls,
+                SESSIONS,
+                TEXTS,
+                origins or [{"1"}, {"2"}],
+                "2026-02-01",
+                prior=prior,
+            )
+        )
+
+    def test_anchor_does_not_need_a_completed_trajectory(self):
+        server = Mock()
+        server.call.return_value = page("A", "B")
+        (row,) = self.probe(server, origins=[{"1", "2"}, {"1"}, {"absent"}])
+        self.assertEqual(row["order"], 0)
+        self.assertEqual(row["listed_sources"], 3)
+        self.assertEqual(row["stored_sources"], 2)
+        self.assertEqual(row["readable_sources"], 2)
+        self.assertEqual(row["readable_facts"], 2)
+        server.call.assert_called_once_with(
+            "recall",
+            {"ids": ["A", "B"], "detail": "full", "valid_at": WHEN["valid_at"]},
+        )
+
+    def test_search_uses_received_clock_and_applied_window_without_query_or_handles(
+        self,
+    ):
+        window = {"axis": "observation", "before": "2026-01-21T00:00:00Z"}
+        first = lookup("A", snapshot="old", window=window)
+        calls = [
+            {"tool": "calendar"},
+            first,
+            {"tool": "recall", "args": {"query": "q"}, "result": {"isError": True}},
+        ]
+        second = page("A", window=window)
+        second["structuredContent"]["items"].append({"status": "unavailable"})
+        server = Mock()
+        server.call.side_effect = [page("A", "B"), second]
+        _, row = self.probe(server, calls, prior=calls[:2])
+        self.assertEqual(row["order"], 2)
+        self.assertEqual(row["when"], "before")
+        self.assertEqual(row["readable_facts"], 1)
+        self.assertEqual(row["readable_sources"], 1)
+        self.assertEqual(row["filtered"], 1)
+        server.call.assert_called_with(
+            "recall", {"ids": ["A", "B"], "detail": "full", **WHEN, "window": window}
+        )
+
+    def test_addressed_read_assembles_verified_unicode_continuations(self):
+        first = page("B", cursor="next")
+        first["structuredContent"]["items"][0]["content"] = "синее "
+        last = page("B", source_offset=6)
+        last["structuredContent"]["items"][0]["content"] = "озеро"
+        server = Mock()
+        server.call.side_effect = [first, last]
+        (row,) = self.probe(server, origins=[{"2"}])
+        self.assertEqual(row["pages"], 2)
+        self.assertEqual(row["readable_facts"], 1)
+        server.call.assert_called_with("recall", {"cursor": "next"})
+
+    def test_short_excerpt_does_not_establish_direct_readability(self):
+        reply = page("A", "B")
+        reply["structuredContent"]["items"][0]["content"] = "pale"
+        server = Mock()
+        server.call.return_value = reply
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            self.probe(server)
+
+    def test_dropped_id_does_not_look_like_a_withheld_source(self):
+        server = Mock()
+        server.call.return_value = page("A")
+        with self.assertRaisesRegex(ValueError, "unavailable"):
+            self.probe(server)
+
+    def test_inferred_axis_declined_by_the_server_stays_unfiltered(self):
+        first = lookup("A", window={"from": "2025-01-01"})
+        first["result"].pop("window")
+        first["result"]["limitations"] = ["ambiguous_axis"]
+        server = Mock()
+        server.call.return_value = page("A", "B")
+        _, row = self.probe(server, [first])
+        self.assertEqual(row["when"], "no_action")
+        self.assertEqual(row["filtered"], 0)
+        server.call.assert_called_with(
+            "recall", {"ids": ["A", "B"], "detail": "full", **WHEN}
+        )
+
+    def test_unavailable_placeholder_cannot_disclose_the_addressed_id(self):
+        bad = page("B")
+        bad["structuredContent"]["items"].append({"id": "A", "status": "unavailable"})
+        server = Mock()
+        server.call.return_value = bad
+        with self.assertRaisesRegex(ValueError, "Identifiable"):
+            self.probe(server)
+
+    def test_repeated_cursor_stops_even_with_an_empty_page(self):
+        server = Mock()
+        server.call.return_value = page(cursor="same")
+        with self.assertRaisesRegex(ValueError, "continuation"):
+            self.probe(server)
+        self.assertEqual(server.call.call_count, 2)
+
+    def test_changed_window_cannot_turn_a_hidden_source_into_a_hit(self):
+        first = lookup("A", window={"axis": "recording", "from": WHEN["valid_at"]})
+        server = Mock()
+        server.call.side_effect = [
+            page("A", "B"),
+            page("A", "B", window={"axis": "recording", "from": WHEN["known_at"]}),
+        ]
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.probe(server, [first])
+
+
 class UnusedContinuation(unittest.TestCase):
     def compare(self, server, calls):
         from study_reads import continuation_rows

@@ -22,6 +22,7 @@ from study_diagnostics import (
     check_counts,
     check_rows,
     replay_queries,
+    visibility_rows,
 )
 from study_grade import evaluate_trace, grade, judge_model, read
 from study_reads import continuation_rows, exposure, opening_rows, read_rows
@@ -83,6 +84,7 @@ def rows(
     replay_before_action=False,
     probe_openings=False,
     probe_continuations=False,
+    probe_visibility=False,
     by_read=False,
     by_check=False,
 ):
@@ -147,6 +149,7 @@ def rows(
             "semantic_checks": sum(c["type"] == "field_llm_judge" for c in checks),
             "responses_or_reserved": case.get("turns", case.get("reserved", 0)),
         }
+        calls, prior = [], None
         if case["status"] == "complete":
             evidence = read(out / label / "tests" / name / f"{key}.json")
             if digest(evidence) != case["evidence"]:
@@ -155,6 +158,21 @@ def rows(
             prior = before_action(
                 evidence["row"]["messages"], calls, set(tools.values())
             )
+        if probe_visibility:
+            if arm != "empty":
+                _, server = servers(name, inventory)
+                for event in visibility_rows(
+                    server,
+                    calls,
+                    mapping,
+                    texts,
+                    origins,
+                    task["narrative_anchor_date"],
+                    prior=prior,
+                ):
+                    yield {"persona": name, "task": key, "arm": arm, **event}
+            continue
+        if case["status"] == "complete":
             if probing:
                 if prior:
                     _, server = servers(name, inventory)
@@ -259,6 +277,12 @@ def main():
         help="Take one extra page on each unfinished pre-action search",
     )
     detail.add_argument(
+        "--probe-visibility",
+        type=Path,
+        metavar="BINARY",
+        help="Read listed sources by ID at each task date and successful search scope",
+    )
+    detail.add_argument(
         "--replay-binary",
         type=Path,
         help="Reopen queries on the original server and follow cursors",
@@ -302,7 +326,12 @@ def main():
         parser.error("--candidate-detail requires --candidate-binary")
     if args.candidate_binary and not args.replay_binary:
         parser.error("--candidate-binary requires --replay-binary")
-    candidate = args.candidate_binary or args.probe_openings or args.probe_continuations
+    candidate = (
+        args.candidate_binary
+        or args.probe_openings
+        or args.probe_continuations
+        or args.probe_visibility
+    )
     isolated_env()
     releases = verify(UPSTREAM)
     out = args.output.resolve(strict=True)
@@ -369,10 +398,14 @@ def main():
                 replay_before_action=args.replay_before_action,
                 probe_openings=bool(args.probe_openings),
                 probe_continuations=bool(args.probe_continuations),
+                probe_visibility=bool(args.probe_visibility),
                 by_read=args.by_read,
                 by_check=args.by_check,
             ):
-                if args.probe_openings or args.probe_continuations:
+                if args.probe_visibility:
+                    result.update(pins)
+                    searches += result["order"] != 0
+                elif args.probe_openings or args.probe_continuations:
                     result.update(pins)
                     searches += (
                         bool(args.probe_continuations) or result["probe"] == "original"

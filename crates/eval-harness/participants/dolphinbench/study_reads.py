@@ -4,7 +4,12 @@ from collections import defaultdict
 from datetime import datetime
 
 from replay_evidence import verified_fragments
-from study_diagnostics import continuation_pages, opening_pages, search_selector
+from study_diagnostics import (
+    continuation_pages,
+    opening_pages,
+    reply_timing,
+    search_selector,
+)
 
 
 def _events(calls, mapping, texts, origins, anchor):
@@ -81,10 +86,7 @@ def _events(calls, mapping, texts, origins, anchor):
 def read_rows(calls, mapping, texts, origins, anchor, *, prior):
     """Export counters only. A parallel call cannot influence the checked request."""
     for row, _ in _events(calls, mapping, texts, origins, anchor):
-        if prior is None:
-            row["when"] = "no_action"
-        else:
-            row["when"] = "before" if row["order"] <= len(prior) else "not_before"
+        row["when"] = reply_timing(row["order"], prior)
         yield row
 
 
