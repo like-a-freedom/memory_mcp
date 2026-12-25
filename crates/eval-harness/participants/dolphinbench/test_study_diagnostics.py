@@ -937,3 +937,115 @@ class ReplayQueries(unittest.TestCase):
                 observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
             )
         self.assertEqual(candidate.call.call_count, 257)
+
+    def test_explicit_window_budget_can_complete_a_large_diagnostic(self):
+        from datetime import date
+
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        left = {
+            "axis": "observation",
+            "from": "2025-01-01T00:00:00Z",
+            "before": "2025-01-02T00:00:00Z",
+        }
+        right = {**left, "from": left["before"], "before": "2025-01-03T00:00:00Z"}
+        candidate.call.side_effect = [
+            page("A", limitations=["selection_limit"]),
+            *(page("A", window=left, cursor=str(i)) for i in range(255)),
+            page("A", window=left),
+            page("B", window=right),
+        ]
+        counts = replay_queries(
+            original,
+            candidate,
+            [lookup(query="mill", include_partial=True)],
+            {"A": "1", "B": "2"},
+            [{"1"}, {"2"}],
+            texts=TEXTS,
+            candidate_stages=True,
+            observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
+            window_page_budget=257,
+        )
+        self.assertEqual(counts["candidate_window_pages"], 257)
+        self.assertEqual(counts["candidate_facts_after_windows"], 2)
+        self.assertEqual(counts["candidate_facts_after_pages"], 1)
+        self.assertEqual(counts["candidate_window_page_budget"], 257)
+
+    def test_custom_window_budget_stops_before_requesting_a_second_partition(self):
+        from datetime import date
+
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page()
+        candidate.call.side_effect = [
+            page("A", limitations=["selection_limit"]),
+            page(
+                "A",
+                window={
+                    "axis": "observation",
+                    "from": "2025-01-01T00:00:00Z",
+                    "before": "2025-01-02T00:00:00Z",
+                },
+            ),
+        ]
+        with self.assertRaisesRegex(ValueError, "budget"):
+            replay_queries(
+                original,
+                candidate,
+                [lookup(query="mill", include_partial=True)],
+                {"A": "1"},
+                [{"1"}],
+                texts=TEXTS,
+                candidate_stages=True,
+                observation_days=(date(2025, 1, 1), date(2025, 1, 3)),
+                window_page_budget=1,
+            )
+        self.assertEqual(candidate.call.call_count, 2)
+
+    def test_expansion_preserves_an_unapplied_range_and_skips_topic_probes(self):
+        params = {"from": "2026-01-01", "before": "2026-02-01"}
+        search = lookup("A", query="mill maintenance", window=params)
+        del search["result"]["window"]
+        search["result"]["limitations"] = ["ambiguous_axis"]
+        original, candidate = Mock(), Mock()
+        original.call.return_value = page("A", limitations=["ambiguous_axis"])
+        candidate.call.return_value = page("A", limitations=["ambiguous_axis"])
+        stats = replay_queries(
+            original,
+            candidate,
+            [search],
+            {"A": "1"},
+            [{"1"}],
+            texts=TEXTS,
+            candidate_stages=True,
+        )
+        self.assertEqual(stats["changed_first_pages"], 0)
+        self.assertEqual(candidate.call.call_count, 2)
+        self.assertEqual(candidate.call.call_args.args[1]["window"], params)
+
+    def test_ambiguity_cannot_cover_up_a_dropped_explicit_axis(self):
+        original = Mock()
+        original.call.return_value = page("A", limitations=["ambiguous_axis"])
+        search = lookup("A", window={"axis": "observation", "from": "2026-01-01"})
+        del search["result"]["window"]
+        search["result"]["limitations"] = ["ambiguous_axis"]
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.replay(original, [search])
+
+    def test_a_replay_cannot_report_both_an_applied_and_an_ambiguous_window(self):
+        original = Mock()
+        actual = {"axis": "event", "from": WHEN["valid_at"], "inferred": True}
+        original.call.return_value = page(
+            "A", window=actual, limitations=["ambiguous_axis"]
+        )
+        search = lookup("A", window={"from": WHEN["valid_at"]})
+        search["result"].update(window=actual, limitations=["ambiguous_axis"])
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.replay(original, [search])
+
+    def test_an_unacknowledged_missing_implicit_window_remains_an_error(self):
+        original = Mock()
+        original.call.return_value = page("A")
+        search = lookup("A", window={"from": WHEN["valid_at"]})
+        del search["result"]["window"]
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.replay(original, [search])

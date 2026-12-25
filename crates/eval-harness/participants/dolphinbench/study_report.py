@@ -17,6 +17,7 @@ from release import sha, verify
 from replay_evidence import replay_binary
 from study import cells, isolated_env
 from study_diagnostics import (
+    DEFAULT_WINDOW_PAGES,
     action_counts,
     check_counts,
     check_rows,
@@ -78,6 +79,8 @@ def rows(
     arms=None,
     candidate_detail=None,
     candidate_stages=False,
+    window_page_budget=DEFAULT_WINDOW_PAGES,
+    replay_before_action=False,
     by_read=False,
     by_check=False,
 ):
@@ -187,19 +190,21 @@ def rows(
                     prior, mapping, texts, origins, task["narrative_anchor_date"]
                 )
                 result.update((f"prior_{key}", value) for key, value in early.items())
-            if servers is not None and arm in arms:
+            selected = prior if replay_before_action else calls
+            if servers is not None and arm in arms and selected is not None:
                 original, candidate = servers(name, inventory)
                 result.update(
                     replay_queries(
                         original,
                         candidate,
-                        calls,
+                        selected,
                         mapping,
                         origins,
                         texts=texts,
                         candidate_detail=candidate_detail,
                         candidate_stages=candidate_stages,
                         observation_days=bounds.get(name),
+                        window_page_budget=window_page_budget,
                     )
                 )
         yield result
@@ -226,6 +231,11 @@ def main():
         help="Reopen queries on the original server and follow cursors",
     )
     parser.add_argument(
+        "--replay-before-action",
+        action="store_true",
+        help="Replay only search replies received before the first request for a checked action",
+    )
+    parser.add_argument(
         "--candidate-binary",
         type=Path,
         help="Also compare the first page from a different server",
@@ -240,7 +250,19 @@ def main():
         action="store_true",
         help="Diagnose selection, expansion and isolated first-word probes offline",
     )
+    parser.add_argument(
+        "--window-page-budget",
+        type=int,
+        help=f"Maximum pages per query for the offline time partition probe (default {DEFAULT_WINDOW_PAGES})",
+    )
     args = parser.parse_args()
+    if args.replay_before_action and not args.replay_binary:
+        parser.error("--replay-before-action requires --replay-binary")
+    if args.window_page_budget is not None:
+        if not args.candidate_stages:
+            parser.error("--window-page-budget requires --candidate-stages")
+        if args.window_page_budget < 1:
+            parser.error("--window-page-budget must be positive")
     if args.candidate_stages and not args.candidate_binary:
         parser.error("--candidate-stages requires --candidate-binary")
     if args.candidate_detail and not args.candidate_binary:
@@ -311,10 +333,14 @@ def main():
                 arms=arms,
                 candidate_detail=args.candidate_detail,
                 candidate_stages=args.candidate_stages,
+                window_page_budget=args.window_page_budget or DEFAULT_WINDOW_PAGES,
+                replay_before_action=args.replay_before_action,
                 by_read=args.by_read,
                 by_check=args.by_check,
             ):
                 if "replayed_queries" in result:
+                    if args.replay_before_action:
+                        result["replay_scope"] = "before_action"
                     result.update(pins)
                     searches += result["replayed_queries"]
                 results.append(result)

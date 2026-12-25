@@ -41,6 +41,25 @@ class Exposure(unittest.TestCase):
             )
         )
 
+    def test_declined_window_never_counts_as_an_applied_filter(self):
+        opener = read(("Y", "green"), hints="colour", window={"from": "2026-01-01"})
+        opener["result"]["limitations"] = ["ambiguous_axis"]
+        (event,) = self.individual([opener], [opener])
+        self.assertEqual(event["window_requested"], 1)
+        self.assertEqual(event["filtered"], 0)
+        self.assertEqual(event["ambiguous_axis"], 1)
+
+    def test_continuation_can_carry_a_filter_without_a_second_request_for_it(self):
+        follow = read(("Y", "green"), cursor="private")
+        follow["result"]["window"] = {
+            "axis": "recording",
+            "from": "2026-01-01T00:00:00Z",
+        }
+        (event,) = self.individual([follow], [follow])
+        self.assertEqual(event["window_requested"], 0)
+        self.assertEqual(event["filtered"], 1)
+        self.assertEqual(event["ambiguous_axis"], 0)
+
     def test_reads_keep_tool_order_and_only_credit_new_primary_evidence(self):
         first = read(("X", "α"), query="phrase-to-hide", hints="clue-to-hide")
         first["result"]["other_matches"] = [
@@ -348,6 +367,25 @@ class ReplayReceipts(unittest.TestCase):
 
         self.report(capture)
         self.assertEqual(self.csv.getvalue(), "selector,order\nquery,2\n")
+
+    def test_before_action_is_only_an_offline_replay_scope(self):
+        self.argv = self.argv[:5] + ["--replay-before-action"]
+        with self.assertRaises(SystemExit) as exc:
+            self.report(lambda *_a, **_kw: [])
+        self.assertEqual(exc.exception.code, 2)
+        self.assertIn("requires --replay-binary", self.progress.getvalue())
+
+    def test_before_action_labels_the_replayed_rows_only(self):
+        self.argv.append("--replay-before-action")
+
+        def capture(*_args, **kw):
+            self.assertTrue(kw["replay_before_action"])
+            return [{"replayed_queries": 0}, {"checked_action_requested": 0}]
+
+        self.report(capture)
+        before, missing = csv.DictReader(io.StringIO(self.csv.getvalue()))
+        self.assertEqual(before["replay_scope"], "before_action")
+        self.assertEqual(missing["replay_scope"], "")
 
     def test_records_the_two_executables_only_on_replayed_rows(self):
         self.report(

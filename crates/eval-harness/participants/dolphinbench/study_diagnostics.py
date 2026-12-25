@@ -232,7 +232,10 @@ def can_expand(args):
     return "hints" not in args and not args.get("include_partial")
 
 
-def split_observations(server, pinned, clocks, days):
+DEFAULT_WINDOW_PAGES = 256
+
+
+def split_observations(server, pinned, clocks, days, budget):
     """Partition dated history without changing query terms, order or cutoffs."""
     pending = [days]
     found = set()
@@ -243,7 +246,7 @@ def split_observations(server, pinned, clocks, days):
             raise ValueError("Selection exceeds a single observation day")
         mid = lo + (hi - lo) // 2
         for start, end in ((lo, mid), (mid, hi)):
-            if pages >= 256:
+            if pages >= budget:
                 raise ValueError("Observation partition budget exhausted")
             window = {
                 "axis": "observation",
@@ -263,7 +266,7 @@ def split_observations(server, pinned, clocks, days):
                 pages += 1
                 pending.append((start, end))
                 continue
-            ids, count = _all_ids(server, page, clocks, budget=256 - pages)
+            ids, count = _all_ids(server, page, clocks, budget=budget - pages)
             pages += count
             if not found.isdisjoint(ids):
                 raise ValueError("Observation partitions overlap")
@@ -271,12 +274,14 @@ def split_observations(server, pinned, clocks, days):
     return found, pages
 
 
-def selection_stages(server, request, first, clocks, observation_days):
+def selection_stages(
+    server, request, first, clocks, observation_days, window_page_budget
+):
     """Diagnostic counterfactuals only. Never return broadened evidence to an actor."""
     selected, _ = _all_ids(server, first, clocks)
     pinned = {"snapshot": first["snapshot"], "detail": "overview"}
     if "window" in request:
-        pinned["window"] = applied_window(first)
+        pinned["window"] = applied_window(first) or request["window"]
     search = dict(pinned, **search_selector(request))
     if "hints" not in request:
         search["include_partial"] = True
@@ -293,7 +298,9 @@ def selection_stages(server, request, first, clocks, observation_days):
         and "window" not in request
         and "selection_limit" in page.get("limitations", [])
     ):
-        windowed, pages = split_observations(server, search, clocks, observation_days)
+        windowed, pages = split_observations(
+            server, search, clocks, observation_days, window_page_budget
+        )
         if not windowed.issuperset(expanded):
             raise ValueError("Dated history lost selected IDs")
     if "hints" in request:
@@ -339,6 +346,7 @@ def replay_queries(
     candidate_detail=None,
     candidate_stages=False,
     observation_days=None,
+    window_page_budget=DEFAULT_WINDOW_PAGES,
 ):
     """Measure fixed query openings, independent of subsequent model behavior.
 
@@ -427,7 +435,12 @@ def replay_queries(
             )
             if candidate_stages:
                 strict_ids, expanded_ids, codes, broad, dated, count = selection_stages(
-                    candidate, request, other, clocks, observation_days
+                    candidate,
+                    request,
+                    other,
+                    clocks,
+                    observation_days,
+                    window_page_budget,
                 )
                 stats["changed_selections"] += strict_ids != strict
                 selected.update(facts(strict_ids))
@@ -452,6 +465,7 @@ def replay_queries(
                 candidate_facts_after_expansion=len(supplemented),
                 candidate_facts_after_windows=len(supplemented | windowed),
                 candidate_window_pages=window_pages,
+                candidate_window_page_budget=window_page_budget,
                 candidate_facts_topic_literals=len(literals - supplemented),
                 candidate_facts_topic_only=len(topic - supplemented - literals),
                 candidate_facts_after_probes=len(

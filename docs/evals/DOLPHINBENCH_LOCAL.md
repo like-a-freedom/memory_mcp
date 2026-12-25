@@ -333,7 +333,11 @@ Use the same report command with `--by-read` for one row per actual
 `recall` in graded tasks. Join on `persona,task,arm`. Tasks without
 a read have no row. `order` is the one-based tool reply position among
 all tools. `when` is `before`, `not_before` (including parallel calls)
-or `no_action`. Attempted selectors and detail use fixed labels. Refusals
+or `no_action`. Attempted selectors and detail use fixed labels.
+`window_requested` records a date range in the arguments. `filtered`
+records a range actually applied on this page, including a cursor page.
+`ambiguous_axis` means the server declined a range without an explicit
+axis. Older reports used `filtered` for the request alone. Refusals
 have blank result counters. `source_bytes` sums UTF-8 bytes of primary
 source fragments. `linked_facts` counts facts with a listed primary
 source on this page. `new_facts` credits the first such page in reply order.
@@ -396,6 +400,13 @@ in dated partitions. A search with `hints` has no strict expansion or
 first-word probe. Replay coverage by page counts primary items only.
 Omit `--candidate-binary` for this analysis alone.
 
+Add `--replay-before-action` to either replay to restrict it to searches
+whose results arrived before the first request for a checked action.
+The `replay_scope` of these rows is `before_action`. A checked action
+with no earlier searches has zero replayed queries. A task without that
+action keeps its grade and has blank replay fields. Original trace
+counters still cover the whole task. Compare with `prior_queries`.
+
 On both servers, check the text of every primary item and supplementary
 preview at its Unicode scalar offset in the mapped session. This includes
 pages reached only in replay. A missing source, wrong offset, empty
@@ -411,8 +422,17 @@ Compare `changed_queries` (ordered primary IDs) with `changed_first_pages`
 (all visible first-page fields). With `--candidate-stages`,
 `changed_selections` also compares ordered distinct primary IDs across
 each server's own continuations. Stage probes use recorded query terms
-and timestamps. The replay never consults
-a model, changes a grade, or supplies annotations to the server.
+and timestamps. Keep an ambiguous range unapplied. Stop on any loss of
+an explicit axis, change of applied window or inconsistent ambiguity.
+
+With `--candidate-stages`, `--window-page-budget` limits offline reads
+for one search across all its observation partitions and their cursors.
+The default is 256. Exhaustion stops the report. Record any higher limit
+for the entire run, for example `--window-page-budget 1024`.
+`candidate_window_page_budget` records that per-search limit and
+`candidate_window_pages` sums actual reads across the task. This replay
+uses no model calls. It cannot change a grade or supply annotations to
+the server.
 
 ### Closed 30-pair server comparison
 

@@ -28,7 +28,7 @@ def _events(calls, mapping, texts, origins, anchor):
             "detail": detail
             if detail in ("overview", "brief", "standard", "full", "default")
             else "other",
-            "filtered": int("window" in args),
+            "window_requested": int("window" in args),
             "bound": int("snapshot" in args),
             "dated": int("valid_at" in args),
             "clock_conflict": int(
@@ -52,6 +52,8 @@ def _events(calls, mapping, texts, origins, anchor):
         hits = {i for i, ids in enumerate(origins) if not ids.isdisjoint(primary)}
         limits = body.get("limitations", [])
         counters.update(
+            filtered=int(bool(body.get("window"))),
+            ambiguous_axis=int("ambiguous_axis" in limits),
             empty=int(not body["items"]),
             primary_items=len(body["items"]),
             listed_primary=len(primary & listed),

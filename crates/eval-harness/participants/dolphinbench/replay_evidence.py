@@ -69,7 +69,24 @@ def check_scope(body, args, clocks, *, within=None):
         not isinstance(body["cursor"], str) or not body["cursor"].strip()
     ):
         raise ValueError("Invalid replay cursor")
-    if "cursor" not in args and ("window" in args) != bool(applied_window(body)):
-        raise ValueError("Unexpected applied window")
-    if within is not None and applied_window(body) != applied_window(within):
+    # A range without an axis can be explicitly declined. It remains
+    # unapplied across continuations and must never count as a filter.
+    ambiguous = "ambiguous_axis" in body.get("limitations", [])
+    if ambiguous and "window" in body:
+        raise ValueError("Contradictory replay window")
+    if "cursor" not in args:
+        requested = args.get("window")
+        if ambiguous:
+            if (
+                not isinstance(requested, dict)
+                or requested.get("axis") is not None
+                or not any(k in requested for k in ("from", "before"))
+            ):
+                raise ValueError("Unexpected ambiguous window")
+        elif ("window" in args) != bool(applied_window(body)):
+            raise ValueError("Unexpected applied window")
+    if within is not None and (
+        applied_window(body) != applied_window(within)
+        or ambiguous != ("ambiguous_axis" in within.get("limitations", []))
+    ):
         raise ValueError("Replay window changed")
