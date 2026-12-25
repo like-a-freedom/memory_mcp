@@ -737,12 +737,16 @@ async fn claim_withdrawal_fences_a_leased_source_once_under_competing_retries() 
 }
 
 async fn derived_source(service: &MemoryService, basis: &str, text: &str) -> String {
+    synthesis(service, vec![basis.to_owned()], text).await
+}
+
+async fn synthesis(service: &MemoryService, parents: Vec<String>, text: &str) -> String {
     let receipts = remember_batch(
         service,
         &Local,
         &RememberBatch {
             items: vec![RememberItem {
-                based_on: Some(vec![basis.to_owned()]),
+                based_on: Some(parents),
                 ..text.into()
             }],
             idempotency_key: None,
@@ -754,6 +758,64 @@ async fn derived_source(service: &MemoryService, basis: &str, text: &str) -> Str
         panic!("expected derived source")
     };
     id.clone()
+}
+
+#[tokio::test]
+async fn search_keeps_both_citations_when_their_paths_share_a_root() {
+    let (db, service) = setup().await;
+    let (_, root) = roster(&service).await;
+    let a = derived_source(&service, &root, "Notes on current").await;
+    let b = derived_source(&service, &root, "Notes on voltage").await;
+    let mut parents = vec![a, b];
+    parents.sort();
+    let summary = synthesis(
+        &service,
+        parents.iter().rev().cloned().collect(),
+        "Inverter inspection",
+    )
+    .await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+
+    let result = search_observations(
+        &store,
+        &PolicyTagVisibility::new(vec![]),
+        "Inverter inspection",
+        1,
+    )
+    .await
+    .expect("search");
+
+    let [only] = result.items.as_slice() else {
+        panic!("one readable source expected")
+    };
+    assert_eq!(only.source_id, summary);
+    assert_eq!(only.attribution.based_on, parents);
+}
+
+#[tokio::test]
+async fn pinned_search_hides_a_synthesis_when_just_one_branch_loses_its_root() {
+    let (db, service) = setup().await;
+    let (first, second) = roster(&service).await;
+    let a = derived_source(&service, &first, "Initial estimate").await;
+    let b = derived_source(&service, &second, "Revised estimate").await;
+    // Keep the first branch in source ID order readable.
+    let withdrawn = if a < b { second } else { first };
+    synthesis(&service, vec![a, b], "Inverter inspection").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot before withdrawal");
+    retract(&store, &Local, &[withdrawn], "retired")
+        .await
+        .expect("withdraw");
+
+    let result = view
+        .search_sources(&PolicyTagVisibility::new(vec![]), "Inverter inspection", 1)
+        .await
+        .expect("search");
+
+    assert!(result.selection.items.is_empty());
 }
 
 #[tokio::test]

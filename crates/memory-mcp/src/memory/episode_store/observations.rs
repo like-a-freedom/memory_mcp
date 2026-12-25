@@ -19,14 +19,9 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
 const SOURCE_ID: &str = "(SELECT VALUE public_id FROM agent_source_identity
     WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0]";
 
-// The extra edge lets the basis check detect overflow above 64 and
-// fail closed. Only project links publicly after checking visibility.
-fn source_links(source: &str) -> String {
-    format!(
-        "(SELECT VALUE target_source_id FROM agent_source_dependency
-        WHERE source_id = {source} ORDER BY target_source_id LIMIT 65)"
-    )
-}
+// Give the caller a stable citation order after checking visibility.
+const CITATIONS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
+    WHERE source_id = $parent.public_id ORDER BY target_source_id LIMIT 65)";
 
 fn observation_candidate(
     row: &Value,
@@ -395,11 +390,10 @@ impl EpisodeStoreClient {
             return Ok(HashMap::new());
         }
         let basis = BASIS_VISIBLE.as_str();
-        let links = source_links("$parent.public_id");
         let rows = RecallStage::AddressedSources
             .measure(self.db.query_rows(
                 &format!(
-                    "SELECT public_id, episode_id, {links} AS based_on, ({RAW_VISIBLE}) AS raw_visible
+                    "SELECT public_id, episode_id, {CITATIONS} AS based_on, ({RAW_VISIBLE}) AS raw_visible
                      FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id IN $ids AND {basis}"
                 ),
                 Some(json!({"ids": ids, "allowed_tags":allowed_tags})),
@@ -510,7 +504,7 @@ impl EpisodeStoreClient {
     ) -> Result<Vec<Value>, MemoryError> {
         // Keep the basis walk outside nested matching projections. A local
         // predicate shares the query snapshot and SurrealDB's parser budget.
-        let links = source_links("$public");
+        let links = crate::knowledge::queries::basis_edges("$public");
         let basis = crate::knowledge::queries::basis_check("$links");
         let bounded = format!(
             "SELECT * FROM {{
@@ -707,12 +701,11 @@ impl EpisodeStoreClient {
 // Classify a matching source once. NONE excludes unreadable sources before
 // the ranked limit. Only the bounded selection needs the public references.
 fn authorized_pool(fields: &str, from: &str, order: &str) -> String {
-    let links = source_links("$parent.public_id");
     format!(
         "LET $ranked = SELECT * FROM (
             SELECT {fields}, $derivation({SOURCE_ID}, $allowed_tags) AS derived FROM {from}
          ) WHERE derived IS NOT NONE ORDER BY {order};
-         LET $pool = SELECT *, {{public_id:public_id, based_on:{links}}} AS source_info
+         LET $pool = SELECT *, {{public_id:public_id, based_on:{CITATIONS}}} AS source_info
             FROM (SELECT *, {SOURCE_ID} AS public_id FROM $ranked)
             WHERE public_id IS NOT NONE;"
     )
