@@ -77,7 +77,25 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     assert_eq!(first["result"], replay["result"]);
     let page = call("recall", json!({"query":"missing-marker"})).await;
     let size = page["result"]["content"][0]["text"].as_str().unwrap().len();
+    let search = scrape(&router).await;
+    let recall_stage = |metrics: &str, stage: &str| {
+        value(
+            metrics,
+            "memory_pipeline_stage_duration_seconds_count",
+            &["operation=\"recall\"", &format!("stage=\"{stage}\"")],
+        )
+    };
+    assert_eq!(recall_stage(&search, "strict_search"), 1);
+    assert_eq!(recall_stage(&search, "grant_check"), 1);
+    assert_eq!(recall_stage(&search, "grant_recheck"), 1);
+    assert_eq!(recall_stage(&search, "snapshot"), 1);
+    assert_eq!(recall_stage(&search, "addressed_sources"), 0);
+    assert!(!search.contains("missing-marker"));
     call("recall", json!({"ids":[id,"src_missing"]})).await;
+    let addressed = scrape(&router).await;
+    assert_eq!(recall_stage(&addressed, "addressed_sources"), 1);
+    assert_eq!(recall_stage(&addressed, "source_content"), 1);
+    assert_eq!(recall_stage(&addressed, "strict_search"), 1);
     call("recall", json!({"cursor":"cursor_B"})).await;
     call("retract", json!({"ids":[id],"reason":"secret-marker"})).await;
     call("retract", json!({"ids":[id],"reason":"secret-marker"})).await;
@@ -402,6 +420,9 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
     );
     let rendered = scrape(&router).await;
     assert!(!rendered.contains("private-hint"));
+    assert_eq!(recall_stage(&rendered, "hint_search"), 1);
+    assert!(recall_stage(&rendered, "handle_save") >= 1);
+    assert!(recall_stage(&rendered, "handle_lookup") >= 1);
     assert_eq!(
         value(
             &rendered,

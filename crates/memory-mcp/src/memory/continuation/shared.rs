@@ -2,6 +2,7 @@
 //! Only the client has the random key for a handle. Never persist plaintext
 //! query text, content, cursor credentials, or raw caller identifiers.
 use super::{CAP, Handle, PER_OWNER, TTL};
+use crate::logging::recall::RecallStage;
 use crate::{MemoryError, storage::BoundDbClient};
 use chacha20poly1305::{
     ChaCha20Poly1305, Key, KeyInit, Nonce,
@@ -78,7 +79,9 @@ impl TenantHandles {
             CREATE type::record('recall_handle',$key) SET actor=$actor, issuer=$issuer,
                 expires=$stamp + duration::from_secs($ttl), touched=$stamp, sealed=$sealed;
 ";
-        self.db.transaction_query(sql, Some(vars)).await?;
+        RecallStage::HandleSave
+            .measure(self.db.transaction_query(sql, Some(vars)))
+            .await?;
         Ok(hex::encode(key))
     }
 
@@ -99,13 +102,12 @@ impl TenantHandles {
         if token.len() != 64 || hex::decode_to_slice(token, &mut key).is_err() {
             return Ok(None);
         }
-        let rows = self
-            .db
-            .query_rows(
+        let rows = RecallStage::HandleLookup
+            .measure(self.db.query_rows(
                 "UPDATE type::record('recall_handle',$key) SET touched=time::now()
              WHERE actor=$actor AND expires>time::now() RETURN sealed",
                 Some(json!({"key":hex::encode(Sha256::digest(key)),"actor":self.actor(owner)})),
-            )
+            ))
             .await?;
         let Some(sealed) = rows.first().and_then(|r| r["sealed"].as_str()) else {
             return Ok(None);

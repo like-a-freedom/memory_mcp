@@ -4,6 +4,7 @@ mod query;
 use super::{EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id};
 use crate::error::MemoryError;
 use crate::knowledge::queries::BASIS_VISIBLE;
+use crate::logging::recall::RecallStage;
 use crate::memory::api::{EvidenceWindow, IdentityEvidence, ObservationCandidate, WindowAxis};
 use crate::memory::capabilities::recall::ObservationMatch;
 use serde_json::{Value, json};
@@ -114,14 +115,15 @@ impl ObservationSnapshot<'_> {
         ids: &[&str],
         tags: &[String],
     ) -> Result<Vec<crate::memory::episode_context_store::Assertion>, MemoryError> {
-        crate::memory::episode_context_store::visible_assertions(
-            lookup,
-            &self.store.db,
-            ids,
-            tags,
-            self,
-        )
-        .await
+        RecallStage::Assertions
+            .measure(crate::memory::episode_context_store::visible_assertions(
+                lookup,
+                &self.store.db,
+                ids,
+                tags,
+                self,
+            ))
+            .await
     }
 
     pub(in crate::memory) async fn conflicts(
@@ -134,15 +136,16 @@ impl ObservationSnapshot<'_> {
         };
         let mut vars = json!({"ids":ids,"allowed_tags":tags,"cutoff":self.snapshot.valid_at});
         let filter = temporal_filter(Some(self), &mut vars);
-        crate::memory::episode_context_store::source_conflicts(
-            &self.store.db,
-            reader,
-            self,
-            tags,
-            vars,
-            &filter,
-        )
-        .await
+        RecallStage::Conflicts
+            .measure(crate::memory::episode_context_store::source_conflicts(
+                &self.store.db,
+                reader,
+                self,
+                tags,
+                vars,
+                &filter,
+            ))
+            .await
     }
 
     pub fn with_window(
@@ -181,7 +184,9 @@ impl EpisodeStoreClient {
         temporal: crate::models::TemporalContextQuery,
     ) -> Result<ObservationSnapshot<'_>, MemoryError> {
         let knowledge = crate::knowledge::KnowledgeStoreClient::from_bound(self.db.clone());
-        let snapshot = crate::memory::api::resolve_snapshot(&knowledge, temporal).await?;
+        let snapshot = RecallStage::Snapshot
+            .measure(crate::memory::api::resolve_snapshot(&knowledge, temporal))
+            .await?;
         Ok(self.pinned_observations(snapshot))
     }
 
@@ -306,13 +311,13 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
         let filter = temporal_filter(self.pinned(), &mut vars);
         // The schema stores an optional string array. Match its elements
         // explicitly so the index can skip every source without a name.
-        let rows = self.store().db.query(
+        let rows = RecallStage::IdentityLookup.measure(self.store().db.query(
             &format!("SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
              FROM episode WHERE identity_keys.* CONTAINSANY $keys AND {RAW_VISIBLE} AND {filter}
              AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)) = 1
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
              ORDER BY source_id"),
-            Some(vars)).await?;
+            Some(vars))).await?;
         let bindings: Vec<IdentityEvidence> = serde_json::from_value(rows)
             .map_err(|_| MemoryError::Storage("invalid identity evidence".into()))?;
         if bindings
@@ -383,12 +388,10 @@ impl EpisodeStoreClient {
             return Ok(HashMap::new());
         }
         let basis = BASIS_VISIBLE.as_str();
-        let rows = self
-            .db
-            .query_rows(
+        let rows = RecallStage::AddressedSources.measure(self.db.query_rows(
                 &format!("SELECT public_id, episode_id, {SOURCE_LINKS} AS based_on, ({RAW_VISIBLE}) AS raw_visible FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id IN $ids AND {basis}"),
                 Some(json!({"ids": ids, "allowed_tags":allowed_tags})),
-            )
+            ))
             .await?;
         let mut mappings = HashMap::with_capacity(rows.len());
         for mut row in rows {
@@ -443,7 +446,9 @@ impl EpisodeStoreClient {
             let rows = with_creation_times(&format!("{projection} {selection}"));
             format!("RETURN {{ {rows} }}")
         };
-        let rows = self.db.query_rows(&statement, Some(vars)).await?;
+        let rows = RecallStage::SourceContent
+            .measure(self.db.query_rows(&statement, Some(vars)))
+            .await?;
         let mut sources = HashMap::with_capacity(rows.len());
         for mut source in rows {
             let (id, info, quote) = source
@@ -485,9 +490,17 @@ impl EpisodeStoreClient {
 
     // Keep collection, authorization and ranking inside one server deadline.
     // Leave headroom for error delivery before the transport deadline.
-    async fn ranked_rows(&self, statement: &str, vars: Value) -> Result<Vec<Value>, MemoryError> {
+    async fn ranked_rows(
+        &self,
+        stage: RecallStage,
+        statement: &str,
+        vars: Value,
+    ) -> Result<Vec<Value>, MemoryError> {
         let bounded = format!("SELECT * FROM ({statement}) TIMEOUT 20s");
-        match self.db.query_once(&bounded, Some(vars)).await? {
+        match stage
+            .measure(self.db.query_once(&bounded, Some(vars)))
+            .await?
+        {
             Value::Array(rows) => Ok(rows),
             _ => Err(MemoryError::Storage(
                 "source search returned invalid rows".into(),
@@ -575,7 +588,9 @@ impl EpisodeStoreClient {
                 (None, None) => hints::Search::Topic(query),
             };
             if let Some(statement) = hints::statement(&mut hint_vars, search, eligible) {
-                let rows = self.ranked_rows(&statement, hint_vars).await?;
+                let rows = self
+                    .ranked_rows(RecallStage::HintSearch, &statement, hint_vars)
+                    .await?;
                 // The analyzer can request the strict fallback. An empty
                 // list is a completed search and must not broaden the read.
                 if !matches!(rows.as_slice(), [Value::Null]) {
@@ -600,7 +615,9 @@ impl EpisodeStoreClient {
             candidates_from,
             ties,
         );
-        let mut rows = self.ranked_rows(&strict, vars.clone()).await?;
+        let mut rows = self
+            .ranked_rows(RecallStage::StrictSearch, &strict, vars.clone())
+            .await?;
         if matches!(policy, ObservationMatch::Hints(_)) {
             return candidates(&rows, 0);
         }
@@ -638,7 +655,9 @@ impl EpisodeStoreClient {
                 (&terms, candidates),
                 "focused DESC, size ASC,",
             );
-            let mut more = self.ranked_rows(&partial, vars).await?;
+            let mut more = self
+                .ranked_rows(RecallStage::PartialSearch, &partial, vars)
+                .await?;
             // A weak lead never displaces a regular result, even a derived
             // one. Decide only after source and dependency checks and LIMIT.
             let leads_only = more.first().is_some_and(|row| row["lead_only"] == true);

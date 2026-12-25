@@ -30,6 +30,7 @@ use tracing_subscriber::layer::{Context, Filter, Layer, SubscriberExt};
 use tracing_subscriber::registry::LookupSpan;
 
 pub mod correlation;
+pub(crate) mod recall;
 pub mod upgrade;
 
 mod redaction;

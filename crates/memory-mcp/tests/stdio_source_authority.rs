@@ -167,6 +167,32 @@ impl StdioServer {
 }
 
 #[test]
+fn stdio_recall_correlates_database_stages_per_call() {
+    let mut server = StdioServer::with_grants(Some("memory:read"));
+    server.initialize();
+    let args = json!({"query":"private-canary"});
+    let first = server.call_tool(2, "recall", args.clone());
+    let second = server.call_tool(3, "recall", args);
+    let log = server.close();
+    assert!(first["result"]["structuredContent"].is_object());
+    assert!(second["result"]["structuredContent"].is_object());
+    let ids = |stage: &str| {
+        log.lines()
+            .filter(|line| line.contains("op=db.execute_query.done") && line.contains(stage))
+            .map(|line| {
+                line.split_whitespace()
+                    .find_map(|field| field.strip_prefix("req=req_"))
+                    .expect("database event carries the stdio correlation id")
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let searches = ids("recall_stage=strict_search");
+    assert_eq!(searches.len(), 2);
+    assert_eq!(searches, ids("recall_stage=snapshot"));
+    assert!(!log.contains("private-canary"));
+}
+
+#[test]
 fn legacy_stdio_missing_resource_reports_not_found() {
     let mut server = StdioServer::start();
     server.initialize();

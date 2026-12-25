@@ -33,11 +33,38 @@ increased by one.
 A terminal query deadline emits `db.execute_query.error` with
 `error_code=database_timeout` and `duration_ms`. The client receives
 `retryable=false`. A timeout cannot establish absence or confirm a write.
+A successful recall database
+operation taking at least one second emits `db.execute_query.slow` at WARN.
+For both events, `recall_stage` locates the operation without logging SQL,
+binds, source IDs or search terms.
 Each strict, topical or fallback ranking statement runs once with a 20 s
 server-side deadline. MCP recall shares a 30 s database budget across grant
 checks, snapshot reads, search and continuation. A shorter HTTP deadline
 wins. This budget limits database waits. Network delivery and non-database
 work can add time. Disconnecting cannot guarantee immediate cancellation.
+
+| `recall_stage` | What to investigate |
+|---|---|
+| `grant_check`, `grant_recheck` | Authorization before dispatch and before disclosure |
+| `snapshot`, `identity_lookup` | Knowledge clock and resolution of names |
+| `strict_search`, `hint_search`, `partial_search` | Required terms, topical ranking or fallback |
+| `addressed_sources`, `source_content` | Visibility of source IDs and reading the selected episodes |
+| `assertions`, `conflicts` | Supporting evidence and contradictions |
+| `handle_save`, `handle_lookup` | Durable snapshot and cursor operations |
+
+Use the **first** slow or failed stage for the request. A later check can
+inherit an exhausted budget. A stage identifies the call site. It cannot
+identify a particular SQL operator or attribute concurrent disk I/O.
+Older builds omit the field. Inspect the rolling five-minute p95 by stage
+and instance. Quantiles cannot be added or averaged across replicas.
+
+```promql
+memory_pipeline_stage_duration_seconds{operation="recall",quantile="0.95"} > 0
+```
+
+Stage timers include error paths, dropped futures and waits inside the
+stage. Some stages include multiple SQL calls or nested checks. Do not
+sum them or infer a failed query from an empty result.
 
 Compare container memory usage with its cgroup limit, major page faults
 (`container_memory_failures_total{scope="container",failure_type="pgmajfault"}`),

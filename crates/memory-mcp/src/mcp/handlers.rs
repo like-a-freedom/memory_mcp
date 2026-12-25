@@ -414,7 +414,21 @@ impl ServerHandler for MemoryMcp {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let mut call = telemetry::AgentCall::start(&request);
-        let response = request_execution::RequestExecution::from_context(&context)
+        // rmcp dispatches on a separate task. Recover the HTTP access id or
+        // mint one for the entire stdio call, including authorization and
+        // negotiated task admission (ADR-0080).
+        #[cfg(feature = "streamable-http")]
+        let http_id = context
+            .extensions
+            .get::<http::request::Parts>()
+            .and_then(|parts| parts.extensions.get::<crate::http::logging::RequestId>())
+            .map(ToString::to_string);
+        #[cfg(not(feature = "streamable-http"))]
+        let http_id: Option<String> = None;
+        let id = http_id
+            .or_else(crate::logging::correlation::current)
+            .unwrap_or_else(crate::tools::request_id::next_request_id);
+        let dispatch = request_execution::RequestExecution::from_context(&context)
             .run(async {
                 // Task admission must observe the same router as tools/list.
                 if !self.tool_router.has_route(&request.name) {
@@ -458,31 +472,9 @@ impl ServerHandler for MemoryMcp {
                     return self.negotiated_remember(arguments).await;
                 }
 
-                // The HTTP transport runs each request on a task of its own, so the
-                // correlation scope the access-log middleware opens does not reach the
-                // tool. rmcp carries the HTTP request parts on the context, so recover
-                // the id there and run the dispatch under it: every event the tool
-                // emits then carries the same `req=` as the access line (ADR-0080).
-                // Under stdio there is no HTTP request, no id is recovered, and the tool
-                // mints its own per-call id as before.
-                #[cfg(feature = "streamable-http")]
-                let correlation_id = context
-                    .extensions
-                    .get::<http::request::Parts>()
-                    .and_then(|parts| parts.extensions.get::<crate::http::logging::RequestId>())
-                    .map(ToString::to_string);
-                #[cfg(not(feature = "streamable-http"))]
-                let correlation_id: Option<String> = None;
-
-                let tcc = ToolCallContext::new(self, request, context);
-                match correlation_id {
-                    Some(id) => {
-                        crate::logging::correlation::scope(id, self.tool_router.call(tcc)).await
-                    }
-                    None => self.tool_router.call(tcc).await,
-                }
-            })
-            .await;
+                self.tool_router.call(ToolCallContext::new(self, request, context)).await
+            });
+        let response = crate::logging::correlation::scope(id, dispatch).await;
         if let Some(call) = &mut call {
             call.finish(&response);
         }

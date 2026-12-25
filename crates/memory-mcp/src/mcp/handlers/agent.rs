@@ -1,6 +1,7 @@
 //! Agent catalog and per-connection authorization.
 use super::{CallToolResult, ErrorData, MemoryMcp, Parameters, RecallParams};
 use crate::MemoryError;
+use crate::logging::recall::RecallStage;
 use crate::memory::api::{PolicyTagVisibility, RememberAuthority, RememberBatch, RetractAuthority};
 use crate::memory::episode_store::EpisodeStoreClient;
 use crate::tools::agent::{
@@ -239,12 +240,16 @@ impl MemoryMcp {
         // A stalled prerequisite must not trigger a second 30s attempt.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
         let result = crate::platform::request_budget::scope(deadline, async {
-            self.require("recall").await?;
+            RecallStage::GrantCheck
+                .measure(self.require("recall"))
+                .await?;
             let page = self
                 .recall
                 .recall(self.owner(), &PolicyTagVisibility::new(vec![]), request)
                 .await;
-            self.require("recall").await?;
+            RecallStage::GrantRecheck
+                .measure(self.require("recall"))
+                .await?;
             crate::mcp::recall_payload(&page?)
         })
         .await;

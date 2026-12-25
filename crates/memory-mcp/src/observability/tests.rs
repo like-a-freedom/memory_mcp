@@ -1,6 +1,7 @@
 use super::*;
 
 const STAGE_SOURCES: &[&str] = &[
+    include_str!("../logging/recall.rs"),
     include_str!("../memory/retrieval/semantic.rs"),
     include_str!("../tools/extract.rs"),
     include_str!("../tools/ingest.rs"),

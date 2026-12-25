@@ -474,55 +474,74 @@ impl SurrealDbClient {
         })
         .await;
 
-        match result {
-            Ok(value) => {
-                self.logger.log(
-                    build_db_execute_event(
-                        "db.execute_query.done",
-                        namespace,
-                        sql,
-                        vars.as_ref(),
-                        Some(timer.elapsed()),
-                        None,
-                    ),
-                    LogLevel::Debug,
-                );
-                #[cfg(feature = "eval-support")]
-                if let Some(observer) = self.eval_query_observer.get() {
-                    observer.observe(&SqlObservation {
-                        op: "db.execute_query",
-                        sql: sql.to_owned(),
-                        micros: u64::try_from(timer.elapsed().as_micros()).unwrap_or(u64::MAX),
-                    });
-                }
-                Ok(value)
-            }
-            Err(err) => {
-                if matches!(err, MemoryError::DatabaseTimeout) {
-                    self.logger.log(
-                        HashMap::from([
-                            ("op".into(), json!("db.execute_query.error")),
-                            ("duration_ms".into(), json!(duration_ms(timer.elapsed()))),
-                            ("error_code".into(), json!(err.code())),
-                        ]),
-                        err.log_level(),
-                    );
-                } else {
-                    self.logger.log(
-                        build_db_execute_event(
-                            "db.execute_query.error",
-                            namespace,
-                            sql,
-                            vars.as_ref(),
-                            Some(timer.elapsed()),
-                            Some(&err),
-                        ),
-                        LogLevel::Debug,
-                    );
-                }
-                Err(err)
-            }
+        self.log_execution(
+            namespace,
+            sql,
+            vars.as_ref(),
+            timer.elapsed(),
+            result.as_ref().err(),
+        );
+        #[cfg(feature = "eval-support")]
+        if result.is_ok()
+            && let Some(observer) = self.eval_query_observer.get()
+        {
+            observer.observe(&SqlObservation {
+                op: "db.execute_query",
+                sql: sql.to_owned(),
+                micros: u64::try_from(timer.elapsed().as_micros()).unwrap_or(u64::MAX),
+            });
         }
+        result
+    }
+
+    fn log_execution(
+        &self,
+        namespace: &str,
+        sql: &str,
+        vars: Option<&Value>,
+        elapsed: Duration,
+        error: Option<&MemoryError>,
+    ) {
+        let stage = crate::logging::recall::current();
+        let slow_recall = stage.is_some() && elapsed >= Duration::from_secs(1);
+        // Keep slow reads and deadlines diagnosable at normal log levels.
+        // Never promote the debug event's SQL, bind information or namespace.
+        let (mut event, level) = match error {
+            Some(err @ MemoryError::DatabaseTimeout) => (
+                HashMap::from([
+                    ("op".into(), json!("db.execute_query.error")),
+                    ("duration_ms".into(), json!(duration_ms(elapsed))),
+                    ("error_code".into(), json!(err.code())),
+                ]),
+                err.log_level(),
+            ),
+            None if slow_recall => (
+                HashMap::from([
+                    ("op".into(), json!("db.execute_query.slow")),
+                    ("duration_ms".into(), json!(duration_ms(elapsed))),
+                ]),
+                LogLevel::Warn,
+            ),
+            _ => (
+                build_db_execute_event(
+                    if error.is_some() {
+                        "db.execute_query.error"
+                    } else {
+                        "db.execute_query.done"
+                    },
+                    namespace,
+                    sql,
+                    vars,
+                    Some(elapsed),
+                    error,
+                ),
+                LogLevel::Debug,
+            ),
+        };
+        if let Some(stage) = stage {
+            event.insert("recall_stage".into(), json!(stage));
+        }
+        self.logger.log(event, level);
     }
 
     /// Submit a schema script once. Earlier statements may already have
@@ -998,49 +1017,28 @@ impl DbClient for SurrealDbClient {
                 .await
             }
         };
-        match result {
-            Ok(()) => {
-                self.logger.log(
-                    build_db_execute_event(
-                        "db.execute_query.done",
-                        namespace,
-                        sql,
-                        vars.as_ref(),
-                        Some(timer.elapsed()),
-                        None,
-                    ),
-                    LogLevel::Debug,
-                );
-                #[cfg(feature = "eval-support")]
-                if let Some(observer) = self.eval_query_observer.get() {
-                    let transaction_micros =
-                        u64::try_from(timer.elapsed().as_micros()).unwrap_or(u64::MAX);
-                    observer.observe(&SqlObservation {
-                        op: "db.execute_query",
-                        sql: sql.to_owned(),
-                        micros: transaction_micros,
-                    });
-                    if sql.contains("knowledge_revision_clock:active") {
-                        observer.observe_revision_transaction(lock_wait_micros, transaction_micros);
-                    }
-                }
-                Ok(())
-            }
-            Err(error) => {
-                self.logger.log(
-                    build_db_execute_event(
-                        "db.execute_query.error",
-                        namespace,
-                        sql,
-                        vars.as_ref(),
-                        Some(timer.elapsed()),
-                        Some(&error),
-                    ),
-                    LogLevel::Debug,
-                );
-                Err(error)
+        self.log_execution(
+            namespace,
+            sql,
+            vars.as_ref(),
+            timer.elapsed(),
+            result.as_ref().err(),
+        );
+        #[cfg(feature = "eval-support")]
+        if result.is_ok()
+            && let Some(observer) = self.eval_query_observer.get()
+        {
+            let transaction_micros = u64::try_from(timer.elapsed().as_micros()).unwrap_or(u64::MAX);
+            observer.observe(&SqlObservation {
+                op: "db.execute_query",
+                sql: sql.to_owned(),
+                micros: transaction_micros,
+            });
+            if sql.contains("knowledge_revision_clock:active") {
+                observer.observe_revision_transaction(lock_wait_micros, transaction_micros);
             }
         }
+        result
     }
 
     async fn apply_migrations(&self, namespace: &str) -> Result<(), MemoryError> {

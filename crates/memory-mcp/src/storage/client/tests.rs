@@ -514,3 +514,37 @@ async fn statement_deadline_is_reported_as_a_database_timeout() {
         .expect_err("the statement must be cancelled");
     assert_eq!(error.code(), "database_timeout", "{error}");
 }
+
+// Integration: use the real adapter with an already exhausted request budget.
+#[tokio::test]
+async fn recall_timeout_identifies_the_stage_without_logging_the_namespace_or_sql() {
+    let client = SurrealDbClient::connect_in_memory("deadline", "private_namespace", "warn")
+        .await
+        .expect("isolated store");
+    let store = crate::memory::episode_store::EpisodeStoreClient::new(
+        Arc::new(client),
+        "private_namespace",
+    );
+    let capture = crate::logging::capture::install();
+    let read = store.observation_snapshot(crate::models::TemporalContextQuery {
+        valid_at: None,
+        known_at: None,
+        known_revision: None,
+    });
+    let result = crate::logging::correlation::scope(
+        "req_snapshot_deadline",
+        crate::platform::request_budget::scope(Instant::now(), read),
+    )
+    .await;
+    assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+    let line = capture
+        .lines()
+        .into_iter()
+        .find(|l| l.contains("req_snapshot_deadline") && l.contains("db.execute_query.error"))
+        .expect("database failure correlated to this recall");
+    assert!(line.contains("database_timeout"), "{line}");
+    assert!(line.contains("recall_stage=snapshot"), "{line}");
+    assert!(line.contains("duration_ms="), "{line}");
+    assert!(!line.contains("private_namespace"));
+    assert!(!line.contains("sql="));
+}
