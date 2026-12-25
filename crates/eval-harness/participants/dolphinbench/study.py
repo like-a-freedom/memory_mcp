@@ -1,4 +1,4 @@
-"""Preregister matched agent diagnostics. A separate local process grades the frozen evidence."""
+"""Preregister a full history run or a matched comparison. Grade separately."""
 
 import argparse
 import asyncio
@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from itertools import zip_longest
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -51,6 +52,9 @@ def agents(limit):
 
 
 def select_tasks(releases, contrast, excluded, per_persona):
+    if contrast == "full" and (excluded or per_persona is not None):
+        raise ValueError("A full run forbids exclusions and sampling")
+
     def rank(pair):
         return hashlib.sha256(":".join((PIN["commit"], *pair)).encode()).digest()
 
@@ -78,6 +82,8 @@ def select_tasks(releases, contrast, excluded, per_persona):
         if per_persona is not None:
             raise ValueError("Use the entire remaining deterministic set")
         tasks = sorted([p for group in groups for p in group], key=rank)
+    elif contrast == "full":
+        tasks = [pair for row in zip_longest(*groups) for pair in row if pair]
     elif contrast in ("memory", "server"):
         if (
             not per_persona
@@ -94,6 +100,8 @@ def select_tasks(releases, contrast, excluded, per_persona):
 
 
 def schedule(keys, contrast):
+    if contrast == "full":
+        return [{"task": list(key), "order": ["history"]} for key in keys]
     first, second = {
         "binding": ("flat", "native"),
         "memory": ("history", "empty"),
@@ -318,7 +326,7 @@ def main():
     parser.add_argument("--previous", type=Path, action="append", default=[])
     parser.add_argument("--exclude", action="append", default=[], metavar="PERSONA-ID")
     parser.add_argument(
-        "--contrast", choices=["memory", "binding", "server"], required=True
+        "--contrast", choices=["memory", "binding", "server", "full"], required=True
     )
     parser.add_argument("--per-persona", type=int)
     parser.add_argument("--stores", type=Path, required=True)

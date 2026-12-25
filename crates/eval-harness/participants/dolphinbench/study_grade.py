@@ -1,4 +1,4 @@
-"""Audit matched runs and grade recorded effects. No agent execution or submission."""
+"""Audit study evidence and grade recorded effects. No execution or submission."""
 
 import argparse
 import asyncio
@@ -17,7 +17,15 @@ from local_judge import LocalJudge, local_backend
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import PIN, sha, verify
-from study import cells, charge, code_identity, isolated_env, schedule, select_tasks
+from study import (
+    agents,
+    cells,
+    charge,
+    code_identity,
+    isolated_env,
+    schedule,
+    select_tasks,
+)
 
 
 def read(path):
@@ -150,7 +158,9 @@ def check_plan(plan, releases):
         releases,
         plan["contrast"],
         {tuple(x) for x in plan["excluded"]},
-        len(plan["tasks"]) // len(releases) if plan["contrast"] != "binding" else None,
+        len(plan["tasks"]) // len(releases)
+        if plan["contrast"] in ("memory", "server")
+        else None,
     )
     if (
         plan["official"] is not False
@@ -162,13 +172,21 @@ def check_plan(plan, releases):
         or plan["limit"] < 2
         or (plan["contrast"] == "binding" and plan["limit"] != LIMIT)
         or (
+            plan["contrast"] == "full"
+            and (
+                plan["reasoning_effort"] != "low"
+                or plan["prompts"]
+                != {"history": agents(plan["limit"])["history"].system_prompt}
+            )
+        )
+        or (
             plan["contrast"] == "memory"
             and plan["prompts"]["history"] != plan["prompts"]["empty"]
         )
         or [list(t) for t in tasks] != plan["tasks"]
         or plan["schedule"] != schedule(tasks, plan["contrast"])
         or type(plan["max_responses"]) is not int
-        or plan["max_responses"] < len(tasks) * 2 * plan["limit"]
+        or plan["max_responses"] < sum(plan["limit"] for _ in cells(plan))
     ):
         raise ValueError("Unexpected study configuration")
 

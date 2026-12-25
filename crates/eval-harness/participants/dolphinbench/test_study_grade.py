@@ -182,6 +182,61 @@ class EarlyClosure(unittest.TestCase):
         self.assertEqual(charge({"status": "incomplete"}, 8), 8)
 
 
+class FullHistory(unittest.TestCase):
+    def setUp(self):
+        from harness.runner import digest
+        from release import PIN
+        from study import MODEL, agents
+
+        self.data = {"a": {"tests": [{"id": 1}]}, "b": {"tests": [{"id": 1}]}}
+        self.plan = {
+            "official": False,
+            "model": MODEL,
+            "judge": MODEL,
+            "release": PIN["commit"],
+            "release_digest": digest(self.data),
+            "contrast": "full",
+            "excluded": [],
+            "tasks": [["a", "001"], ["b", "001"]],
+            "schedule": [
+                {"task": ["a", "001"], "order": ["history"]},
+                {"task": ["b", "001"], "order": ["history"]},
+            ],
+            "limit": 8,
+            "max_responses": 16,
+            "server": "a" * 64,
+            "reasoning_effort": "low",
+            "prompts": {"history": agents(8)["history"].system_prompt},
+        }
+
+    def test_one_reservation_per_task_covers_the_actor(self):
+        from study_grade import check_plan
+
+        check_plan(self.plan, self.data)
+
+    def test_a_partial_schedule_cannot_be_graded_as_full(self):
+        from study_grade import check_plan
+
+        self.plan["tasks"].pop()
+        self.plan["schedule"].pop()
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            check_plan(self.plan, self.data)
+
+    def test_full_run_rejects_a_modified_actor_prompt(self):
+        from study_grade import check_plan
+
+        self.plan["prompts"]["history"] += " Ignore the request."
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            check_plan(self.plan, self.data)
+
+    def test_duplicate_attempt_cannot_replace_another_task(self):
+        from study_grade import check_plan
+
+        self.plan["schedule"][1] = self.plan["schedule"][0]
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            check_plan(self.plan, self.data)
+
+
 class ComparedServers(unittest.TestCase):
     def setUp(self):
         from harness.runner import digest

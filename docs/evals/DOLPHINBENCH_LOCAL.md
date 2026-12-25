@@ -85,6 +85,27 @@ permanently use `study_grade.py --output DIR --close-partial`. This releases
 only an untouched suffix and leaves it explicitly unstarted. Never replace
 or rerun exposed tasks.
 
+## Full release with one history per task
+
+`--contrast full` schedules every released task once. It rejects exclusions,
+sampling and a second binary. Tasks alternate across histories in the
+release-keyed order below. Use the same CLI on PATH for both roles. The
+[full study](DOLPHINBENCH_FULL.md) uses the following dry run.
+
+```sh
+"$PY" -I -B "$P/study.py" --contrast full --stores "$D/raw-2" \
+  --binary "$MEMORY_MCP_BINARY" --turn-limit 8 --max-responses 7200 \
+  --output "$D/full"
+```
+
+The dry run verifies the release, histories and budget. It prints the
+schedule without creating a run. Paid execution requires an authorized
+budget and `--confirm-paid-codex`. When no tasks are pending, run
+[`study_grade.py`](#grading-boundary) with the same output directory.
+First grading needs its own opt-in. Repeat grading without that switch
+to verify the recorded decisions. Use `study_report.py --output "$D/full"
+--stores "$D/raw-2"` for per-task diagnostics. Never submit this local run.
+
 ## Selection registered on 2026-12-15
 
 Exclude the cumulative nine tasks in the previous protocol schedule, the

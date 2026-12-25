@@ -26,6 +26,22 @@ class Schedule(unittest.TestCase):
         self.assertNotIn(("b", "003"), keys)
         self.assertEqual([n for n, _ in keys], list("abc" * 4))
 
+    def test_full_run_assigns_every_task_once_to_its_history(self):
+        release = {
+            "b": {"tests": [{"id": 7}]},
+            "a": {"tests": [{"id": 2}, {"id": 1}]},
+        }
+        tasks = select_tasks(release, "full", set(), None)
+        plan = {"schedule": schedule(tasks, "full")}
+        self.assertCountEqual(
+            list(cells(plan)),
+            [
+                ("a-001/history", "a", "001", "history"),
+                ("a-002/history", "a", "002", "history"),
+                ("b-007/history", "b", "007", "history"),
+            ],
+        )
+
     def test_memory_selection_does_not_depend_on_rubrics_or_input_order(self):
         alternate = {
             name: {"tests": [{"id": i} for i in range(7, 0, -1)]} for name in "cba"
@@ -34,6 +50,14 @@ class Schedule(unittest.TestCase):
             select_tasks(self.data, "memory", set(), 4),
             select_tasks(alternate, "memory", set(), 4),
         )
+
+    def test_full_run_rejects_exclusions(self):
+        with self.assertRaisesRegex(ValueError, "exclusions"):
+            select_tasks(self.data, "full", {("b", "003")}, None)
+
+    def test_full_run_rejects_sampling(self):
+        with self.assertRaisesRegex(ValueError, "sampling"):
+            select_tasks(self.data, "full", set(), 1)
 
     def test_insufficient_tasks_does_not_drop_a_persona(self):
         with self.assertRaises(ValueError):
