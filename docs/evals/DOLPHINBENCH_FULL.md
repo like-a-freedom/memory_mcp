@@ -22,7 +22,7 @@ Use [the full-release command](DOLPHINBENCH_LOCAL.md#full-release-with-one-histo
   response and one slot per call. No replacements or best-of attempts.
 * **Grade.** Close the actor phase first. Reconcile simulator receipts,
   transcripts, server, history and model identities. Apply the pinned
-  direct and semantic rules to recorded actions. Use tool-free Luna
+  direct and semantic rules to recorded actions. Use tool-free GPT-6.1 Terra
   in separate sessions, once per distinct judge input. Replay decisions
   offline. Both roles share one ceiling of 7,200 responses including
   uncertain reservations. No Azure, submission or official score.
@@ -53,28 +53,22 @@ Use [the full-release command](DOLPHINBENCH_LOCAL.md#full-release-with-one-histo
   Distinguish hypotheses from demonstrated defects. Freeze the original
   executable throughout, including while investigating database pressure.
 
-## Second judge · agreed before grading, 25 December
+## Grading amendment · 25 December, before the first grade
 
-The original Luna run remains the primary estimate. After the actor
-started and before either judge saw a case, the operator approved one
-additional diagnostic pass with GPT-6.1 Terra. Both judges and the agent
-share the original 7,200-response ceiling. Freeze all actor receipts and
-the first grade before opening the second pass. Keep the two journals
-separate. One distinct input per judge, no retries after uncertain calls.
+The original schedule names Luna for both roles. During the actor run
+the operator considered dual grading and then selected **Terra alone**
+for every reachable semantic check. At that point there were no judge
+calls or reservations. Preserve the actor schedule and record the
+amendment in the linked judge runtime before spending the first response.
+Luna executes tasks only. No second grading pass or model substitution.
 
-Use the same pinned CLI, low reasoning effort, tool-free isolation, exact
-released instructions, input fields and JSON schema. Give neither judge
-access to the other's decisions. The pinned grader can skip a semantic
-check when no call matches, a direct check fails or a field is missing.
-It can also group checks or assess more than one candidate call. Reconcile
-the actual inputs before comparing. Keep all skipped checks in the task
-denominator, outside the count of independent model decisions.
-
-Report agreement on common judged inputs and check IDs, task passes
-under each judge, both directions of task flips and unresolved cases.
-Inspect disagreements separately from deterministic failures. Preserve
-both outcomes. Agreement measures consistency, and disagreement alone
-cannot identify the more accurate judge.
+Use the pinned CLI, low reasoning effort, tool-free isolation, exact
+released instructions, input fields and JSON schema. The released grader
+can skip a semantic check when no call matches, a direct check fails or
+a field is missing. It can group fields or assess multiple candidate
+calls. Report scheduled checks, observed decisions and distinct inputs
+separately. Keep skipped checks in the original task denominator. Preserve
+uncertain reservations and never repeat an ambiguous dispatch.
 
 This single run estimates performance for this configuration on the
 released tasks. It cannot isolate the effect of memory, changes between
