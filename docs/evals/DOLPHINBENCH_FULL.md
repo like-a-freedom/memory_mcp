@@ -74,3 +74,27 @@ This single run estimates performance for this configuration on the
 released tasks. It cannot isolate the effect of memory, changes between
 versions, judge bias or the ranking of competing systems. Use separate
 paired tests and independent adjudication for those questions.
+
+## Diagnostic sampling rule · before grading
+
+The fact lists in the pinned release overlap. Report both fact links
+and distinct listed messages per task. Split tasks where one message
+is listed for every required fact from those with no common message.
+Count completed text separately from fragments and previews.
+
+For a qualitative check of the proxy, use the primary items received
+before the first checked tool request. Inspect five groups separately.
+
+* Failed tasks with all, some or none of the required facts linked to
+  such an item (three groups).
+* Passed tasks with no such link.
+* Failed tasks without any request for a checked action.
+
+Take up to three tasks per group and history. Within each cell use the
+lowest SHA-256 digests of the UTF-8 string
+`<release commit>:<persona>:<three-digit task>:inspection`. Keep short
+cells. Do not substitute cases or pool these quotas to estimate rates.
+Trace the first observable gap using the request, listed messages, actual
+evidence, simulator calls and recorded diagnostics. Record counterexamples
+and uncertainty by task key. This is a retrospective reading of traces.
+It adds no model calls and cannot change any grade.
