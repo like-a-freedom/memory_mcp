@@ -5,8 +5,10 @@ Each row has an explicit ID range. Keep existing panel IDs when moving panels:
 alerts and bookmarks use them. Rebuild with python3 observability/build_dashboards.py.
 """
 
+import argparse
 import json
 import pathlib
+import re
 
 OUT = pathlib.Path(__file__).resolve().parent / "dashboards"
 DS = {"type": "prometheus", "uid": "${datasource}"}
@@ -138,7 +140,27 @@ def bars(
         "reduceOptions": {"calcs": ["last"], "values": False, "fields": ""},
     }
     if multiline:
-        p["options"]["namePlacement"] = "top"
+        # Grafana auto sizing can squeeze a two-line item below its text height.
+        p["options"].update(namePlacement="top", sizing="manual", minVizHeight=34, maxVizHeight=48)
+    return p
+
+
+def ranking_table(pid, title, series, description, color="blue"):
+    """Reserve one compact row per result, with a separate numeric column."""
+    p = panel(pid, "table", title, description, series, "short", 0)
+    p["options"] = {"showHeader": False, "cellHeight": "sm"}
+    p["transformations"] = [
+        {"id": "seriesToRows", "options": {}},
+        {"id": "organize", "options": {"excludeByName": {"Time": True}}},
+    ]
+    p["fieldConfig"]["defaults"]["color"]["fixedColor"] = color
+    p["fieldConfig"]["overrides"] = [{
+        "matcher": {"id": "byName", "options": "Value"},
+        "properties": [{
+            "id": "custom.cellOptions",
+            "value": {"type": "gauge", "mode": "basic", "valueDisplayMode": "text"},
+        }],
+    }]
     return p
 
 
@@ -512,7 +534,7 @@ def technical():
                 400,
                 "Tool failures and access",
                 (
-                    8,
+                    9,
                     [
                         trend(
                             401,
@@ -520,7 +542,7 @@ def technical():
                             [("{{tool}}", events(AGENT, 'outcome="error"', "tool", "1h"))],
                             "Tool-level server failures can be invisible in HTTP status. Inspect storage and request logs.",
                         ),
-                        bars(
+                        ranking_table(
                             402,
                             "Other incomplete calls",
                             [
@@ -534,7 +556,6 @@ def technical():
                             COUNT
                             + "Includes interrupted and partially rejected calls. An interruption does not establish rollback.",
                             color="orange",
-                            multiline=True,
                         ),
                         bars(
                             403,
@@ -1249,7 +1270,7 @@ def product():
                 200,
                 "Access and incomplete calls",
                 (
-                    8,
+                    9,
                     [
                         bars(
                             201,
@@ -1258,7 +1279,7 @@ def product():
                             COUNT + "Blocked before dispatch, outside the tool call total.",
                             color="orange",
                         ),
-                        bars(
+                        ranking_table(
                             202,
                             "Incomplete calls",
                             [
@@ -1270,7 +1291,6 @@ def product():
                             COUNT
                             + "Includes mixed batches, refusals, server errors and interruptions.",
                             color="orange",
-                            multiline=True,
                         ),
                         bars(
                             203,
@@ -1286,15 +1306,14 @@ def product():
                 300,
                 "Remember · delivery and warnings",
                 (
-                    8,
+                    9,
                     [
-                        bars(
+                        ranking_table(
                             301,
                             "Calls by outcome",
                             [("{{outcome}}", ranked(events(AGENT, writes, "outcome"), 8))],
                             COUNT
                             + "Accepted means a task handle was returned. Reuse does not enqueue a new task.",
-                            multiline=True,
                         ),
                         bars(
                             302,
@@ -1553,7 +1572,7 @@ def product():
                 (
                     9,
                     [
-                        bars(
+                        ranking_table(
                             701,
                             "Outputs by type",
                             [
@@ -1564,7 +1583,6 @@ def product():
                             ],
                             COUNT
                             + "Top eight reported results. Reprocessing can contribute repeatedly.",
-                            multiline=True,
                         ),
                         bars(
                             702,
@@ -1608,8 +1626,23 @@ def product():
 
 
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--datasource-uid", help="Pin all queries to this Grafana source")
+    parser.add_argument("--output-dir", type=pathlib.Path, default=OUT)
+    args = parser.parse_args()
+    if args.datasource_uid is not None:
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", args.datasource_uid):
+            parser.error("expected a literal Grafana datasource UID")
+        if args.output_dir.resolve() == OUT.resolve():
+            parser.error("use a separate --output-dir for site-specific dashboards")
+        # Panels, targets and the instance lookup all use this reference.
+        DS = {"type": "prometheus", "uid": args.datasource_uid}
+    args.output_dir.mkdir(parents=True, exist_ok=True)
     for build in (technical, product):
-        path = OUT / (build.__name__ + ".json")
-        path.write_text(json.dumps(build(), indent=2, ensure_ascii=False) + "\n")
+        document = build()
+        if args.datasource_uid:
+            variables = document["templating"]["list"]
+            variables[:] = [v for v in variables if v["name"] != "datasource"]
+        path = args.output_dir / (build.__name__ + ".json")
+        path.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n")
         print(f"Built {path.name}")

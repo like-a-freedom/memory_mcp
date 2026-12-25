@@ -104,6 +104,27 @@ Import both JSON files with their existing UIDs. Choose a Prometheus-compatible
 `instance` label. The default is all instances and the last 24 hours. Select
 one deployment per data source. Dashboard queries read raw series directly.
 
+For file provisioning, pin both dashboards to the UID of the source that
+returns `up{job="memory_mcp"}`. The plugin type alone cannot distinguish
+multiple Prometheus-compatible sources. Run this on each upgrade with
+`GRAFANA_DATASOURCE_UID` set to the verified UID from Grafana.
+
+```sh
+python3 observability/build_dashboards.py \
+  --datasource-uid "${GRAFANA_DATASOURCE_UID:?set the Grafana source UID}" \
+  --output-dir ./provisioned
+```
+
+Install the resulting `product.json` and `technical.json` under the filenames
+used by your provider. These files omit the source selector, so a saved
+`var-datasource` URL cannot override the binding. The instance filter remains
+available. Check the loaded dashboard's instance query and panel targets
+after provisioning. For individual Docker file mounts, confirm the container
+sees the new bytes. If Grafana still serves the old version, an administrator
+can reload dashboard providers with `POST /api/admin/provisioning/dashboards/reload`.
+Copying the portable JSON from `dashboards/` over these
+files restores the selector.
+
 The supplied rules assume one deployment per evaluator. Scope the input
 before using a shared store so unrelated environments cannot mask failures.
 Prometheus evaluates both rule files. A vmagent installation needs an

@@ -22,6 +22,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 
 import yaml
@@ -391,7 +392,13 @@ def check_layout(path: pathlib.Path, document: dict, failures: list[str]) -> Non
                 failures.append(f"{label}: overlapping panels")
             cells.update(occupied)
             bottom = max(bottom, top + h)
-            instant = panel["type"] in ("stat", "bargauge")
+            instant = panel["type"] in ("stat", "bargauge", "table")
+            options = panel.get("options", {})
+            if panel["type"] == "bargauge" and options.get("namePlacement") == "top":
+                if options.get("sizing") != "manual" or options.get("minVizHeight", 0) < 34:
+                    failures.append(f"{label}: stacked gauge labels can clip values")
+            if panel["type"] == "table" and h < 9:
+                failures.append(f"{label}: eight compact rows need nine grid units")
             for target in panel.get("targets", []):
                 if target.get("instant") != instant or target.get("range") != (not instant):
                     failures.append(f"{label}: expected {'instant' if instant else 'range'} query")
@@ -518,6 +525,29 @@ def _charted_names(recorded: set[str], families: set[str]) -> set[str]:
     return read
 
 
+def check_provisioning(failures: list[str]) -> None:
+    """A stale var-datasource URL must not redirect a provisioned query."""
+    uid = "fixture-vm"
+    expected = {"type": "prometheus", "uid": uid}
+    with tempfile.TemporaryDirectory() as output:
+        subprocess.run(
+            [sys.executable, str(DASHBOARDS.parent / "build_dashboards.py"),
+             "--datasource-uid", uid, "--output-dir", output],
+            check=True,
+        )
+        for name in ("product.json", "technical.json"):
+            doc = json.loads((pathlib.Path(output) / name).read_text())
+            variables = doc["templating"]["list"]
+            if [v["name"] for v in variables] != ["instance"] or variables[0]["datasource"] != expected:
+                failures.append(f"{name}: instance lookup must use the provisioned source")
+            for row in doc["panels"]:
+                for panel in row.get("panels", [row]):
+                    if panel.get("targets") and any(
+                        item.get("datasource") != expected for item in [panel, *panel["targets"]]
+                    ):
+                        failures.append(f"{name}: unbound panel {panel['title']}")
+
+
 def main() -> int:
     try:
         external_contract = load_external_metric_contract()
@@ -532,6 +562,7 @@ def main() -> int:
 
     failures: list[str] = []
     expressions = []
+    check_provisioning(failures)
 
     for path in sorted(DASHBOARDS.glob("*.json")):
         document = json.loads(path.read_text())
