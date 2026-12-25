@@ -13,6 +13,8 @@ On `database_timeout`, do not replay the same call automatically. A failed read 
 
 On `rate_limited`, wait before retrying the same selection. A refused call says nothing about whether evidence exists.
 
+HTTP 503 with the exact body `admission capacity exhausted` means the request was refused before search. Reduce concurrency, wait and limit retries. Keep the same snapshot and window when refining a search.
+
 * To discover prior context, pass `hints` as one string of distinctive words, for example `{"hints":"ceramics workshop studio rental reimbursement"}`.
 * To require a subject or identifier while exploring related details, use both fields, for example `{"query":"Hoist L-4","hints":"maximum load inspection"}`.
 * To find a specific record, use `query` alone. Put exact numbers and codes here.

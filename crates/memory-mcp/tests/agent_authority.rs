@@ -613,6 +613,70 @@ async fn candidate_writer_denied_indirect_withdrawal() {
     );
 }
 
+#[tokio::test]
+async fn full_request_gate_rejects_remember_without_spending_tenant_quota() {
+    use memory_mcp::http::{config::HttpConfig, router::build_router};
+    use serde_json::json;
+
+    let mut config = HttpConfig::default_for_test();
+    config.global_request_limit = 2;
+    let (state, _, key) = agent_http::configured_keys(&["memory:write"], config).await;
+    let router = build_router(state.clone(), None).expect("router");
+    let account = state
+        .registry
+        .api_keys()
+        .find_api_key(agent_http::SCOPED_ID)
+        .await
+        .expect("key lookup")
+        .expect("scoped key")
+        .account_id;
+    let tenant = state
+        .registry
+        .accounts()
+        .find_account_by_id(&account)
+        .await
+        .expect("account lookup")
+        .expect("account")
+        .tenant_id;
+    let _first = state.admission.try_acquire().expect("first slot");
+    let second = state.admission.try_acquire().expect("second slot");
+    let args = json!({"items":[{"content":"sample"}]});
+    let (status, body) = agent_http::response(
+        &router,
+        &key,
+        "tools/call",
+        "remember",
+        json!({"name":"remember","arguments":args}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body, "admission capacity exhausted");
+    let usage = state
+        .registry
+        .usage()
+        .load_usage(&tenant)
+        .await
+        .expect("usage");
+    assert_eq!(
+        (
+            usage.episode_count,
+            usage.ingested_bytes,
+            usage.ingest_current_minute
+        ),
+        (0, 0, 0)
+    );
+    drop(second);
+    let retry = invoke(&router, &key, "remember", args).await;
+    assert!(retry["results"][0]["id"].is_string(), "{retry}");
+    let usage = state
+        .registry
+        .usage()
+        .load_usage(&tenant)
+        .await
+        .expect("usage after retry");
+    assert_eq!((usage.episode_count, usage.ingested_bytes), (1, 6));
+}
+
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn operator_catalog_requires_explicit_key_for_manual_resolution() {

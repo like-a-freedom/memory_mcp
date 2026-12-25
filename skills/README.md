@@ -17,5 +17,6 @@ and [identity resolution](memory-identity/SKILL.md) require a separate
 operator connection.
 
 Keep 2.x deployments paired with their own guides. Refresh installed copies
-and tool discovery after the switch to v3. For 3.2.1, refresh the recall
-guide for optional clues, repeated words and source verification.
+and tool discovery after the switch to v3. Current guides cover optional
+clues, source verification and how to distinguish an HTTP admission
+refusal from a database timeout.

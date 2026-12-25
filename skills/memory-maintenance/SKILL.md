@@ -17,4 +17,6 @@ Check each result. `already_retracted` needs no repeat. `unavailable` does not r
 
 On a call-level `rate_limited` error, wait before retrying the unchanged, authorized withdrawal. No withdrawal was attempted by that call.
 
+HTTP 503 with the exact body `admission capacity exhausted` also precedes withdrawal. Reduce concurrency and limit retries. If delivery is uncertain, check the outcome before repeating a withdrawal.
+
 A retracted result confirms the withdrawal. Match results by ID. Never substitute internal fact or episode IDs.

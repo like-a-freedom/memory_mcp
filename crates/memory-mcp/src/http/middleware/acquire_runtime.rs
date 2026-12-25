@@ -26,9 +26,8 @@ pub async fn acquire_runtime(
     mut req: axum::extract::Request,
     next: Next,
 ) -> Response {
-    // Read once, here: the quota failures below answer 503 with no body, so
-    // the request id is the only thing that ties the operator's report to a
-    // line in the log.
+    // Keep quota failures correlated even when the response only carries
+    // a generic service error.
     let request_id = req
         .extensions()
         .get::<crate::http::logging::RequestId>()
@@ -65,9 +64,16 @@ pub async fn acquire_runtime(
     let is_subscription = validated
         .as_ref()
         .is_some_and(|request| request.subscription);
+    // Shed excess traffic before loading the plan or committing any
+    // quota. A client can retry a capacity refusal after a slot opens.
+    let Ok(permit) = state.admission.try_acquire_for(is_subscription) else {
+        return (
+            axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            "admission capacity exhausted",
+        )
+            .into_response();
+    };
     let ingest_cost = validated.and_then(|request| request.ingest_cost);
-    // The admission gate reads the tenant's plan, which is the whole of what
-    // it needs from the registry.
     let registry_plan = match state.registry.usage().load_plan(tenant.plan_version).await {
         Ok(plan) => plan,
         Err(error) => {
@@ -120,13 +126,6 @@ pub async fn acquire_runtime(
             return quota_denied_response(reason, retry_after_secs, guidance);
         }
     }
-    let Ok(permit) = state.admission.try_acquire_for(is_subscription) else {
-        return (
-            axum::http::StatusCode::SERVICE_UNAVAILABLE,
-            "admission capacity exhausted",
-        )
-            .into_response();
-    };
     let Ok(guard) = state
         .pool
         .acquire_spec_with_limit(&tenant, plan.per_tenant_request_concurrency)
