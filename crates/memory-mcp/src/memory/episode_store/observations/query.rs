@@ -181,7 +181,8 @@ pub(super) fn descriptive_candidates(
     // the grouped alternative uses at most two subjects and six group slots.
     let focused = format!(
         "{{
-        LET $opening = search::analyze('memory_fts', {OPENING});
+        LET $lead = {OPENING};
+        LET $opening = search::analyze('memory_fts', $lead);
         ($opening CONTAINSALL $required OR ($other != NONE AND $opening CONTAINSALL $other))
     }}"
     );
@@ -198,12 +199,14 @@ pub(super) fn descriptive_candidates(
             array::len({hits}) AS score, {focused} AS focused"
         )
     } else {
-        // For unbounded queries keep the token stream local to each row.
+        // Keep the token stream local to each row. Compute focus outside
+        // the object to keep long queries below the SQL parser depth limit.
         format!(
             "VALUE {{
             LET $tokens = search::analyze('memory_fts', content);
+            LET $focus = {focused};
             RETURN {{id: id, episode_id: episode_id, size: array::len($tokens),
-                score: array::len(array::intersect($words, $tokens)), focused: {focused} }};
+                score: array::len(array::intersect($words, $tokens)), focused: $focus }};
         }}"
         )
     };

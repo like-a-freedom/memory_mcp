@@ -554,17 +554,17 @@ impl EpisodeStoreClient {
         // Corpus-wide FTS scores change with later or inaccessible inserts.
         // A pinned search uses only the source itself and its revision.
         let focused = snapshot.is_some() && query.split_whitespace().nth(1).is_some();
-        let (score, ties) = if focused {
-            ("focused", "known_revision DESC,")
+        let (score, strict_order) = if focused {
+            ("focused", SourceOrder::Focused)
         } else if snapshot.is_some() {
-            ("known_revision", "")
+            ("known_revision", SourceOrder::Score)
         } else if alternate.is_some() {
             (
                 "math::max([search::score(1) ?? 0, search::score(2) ?? 0])",
-                "",
+                SourceOrder::Score,
             )
         } else {
-            ("search::score(1)", "")
+            ("search::score(1)", SourceOrder::Score)
         };
         // Rank small references first. Only the bounded page needs full
         // episode content and creation timestamps. A dependency is not a vote.
@@ -577,16 +577,12 @@ impl EpisodeStoreClient {
         };
         // SurrealDB 4.1.5's BoundSortTopK requires a literal LIMIT. Render
         // only the server's usize here. All caller text stays bound.
-        let select = |fields: &str, (terms, from): (&str, String), ties: &str, take: usize| {
-            let pool = authorized_pool(
-                fields,
-                &from,
-                &format!("score DESC, {ties} episode_id ASC"),
-                take,
-            );
-            let rows = hydrate("$pool");
-            format!("{terms} {pool} {rows}")
-        };
+        let select =
+            |fields: &str, (terms, from): (&str, String), order: SourceOrder, take: usize| {
+                let pool = authorized_pool(fields, &from, order, take);
+                let rows = hydrate("$pool");
+                format!("{terms} {pool} {rows}")
+            };
         let policy = snapshot.map_or(&ObservationMatch::OnMiss, |view| &view.observation_match);
         if let ObservationMatch::Hints(extra) = policy {
             let mut hint_vars = vars.clone();
@@ -629,7 +625,7 @@ impl EpisodeStoreClient {
         let strict = select(
             &format!("id, episode_id, known_revision, {score} AS score, false AS lead_only"),
             candidates_from,
-            ties,
+            strict_order,
             limit,
         );
         let mut rows = self
@@ -665,7 +661,7 @@ impl EpisodeStoreClient {
             let partial = select(
                 "id, episode_id, score, focused, size, lead_only",
                 (&terms, candidates),
-                "focused DESC, size ASC,",
+                SourceOrder::Partial,
                 if supplement {
                     room.min(query::SUPPLEMENT_LIMIT)
                 } else {
@@ -690,42 +686,118 @@ impl EpisodeStoreClient {
     }
 }
 
+enum SourceOrder {
+    Score,
+    Focused,
+    Partial,
+    Hints,
+}
+
+impl SourceOrder {
+    // All orders use the public ranking's leading flags, descending
+    // relevance, and a deterministic ascending tie-break. Swap operands
+    // for the descending keys when seeking the next tuple. This retains
+    // the last candidate instead of every ID skipped by the search.
+    fn order_and_boundary(self, derived: &str) -> (String, String) {
+        let (descending, ascending): (&[&str], &[&str]) = match self {
+            Self::Score => (&["score"], &["episode_id"]),
+            Self::Focused => (&["score", "known_revision"], &["episode_id"]),
+            Self::Partial => (&["score", "focused"], &["size", "episode_id"]),
+            Self::Hints => (&["support", "known_revision"], &["episode_id"]),
+        };
+        let order = format!(
+            "{} DESC, {} ASC",
+            descending.join(" DESC, "),
+            ascending.join(" ASC, ")
+        );
+        let after = format!(
+            "[lead_only, {derived}, $after.{}, {}] > [$after.lead_only, $after.derived, {}, $after.{}]",
+            descending.join(", $after."),
+            ascending.join(", "),
+            descending.join(", "),
+            ascending.join(", $after."),
+        );
+        (order, after)
+    }
+}
+
 // A link changes a source's rank. Its ancestors determine visibility.
 // A page of direct, non-lead sources already in this order is final.
 // Otherwise rank the full match set unless the probe exhausted it.
 // Never let an unreadable winner displace a readable source or enter
-// corpus statistics. Repeat the ranking with the full visibility predicate
-// if a replacement might be needed, under the same statement snapshot.
-fn authorized_pool(fields: &str, from: &str, order: &str, take: usize) -> String {
-    let rank = format!("ORDER BY lead_only ASC, derived ASC, {order} LIMIT {take}");
+// corpus statistics. A rejected candidate must have at least one edge,
+// so the edge count bounds how many more batches can be needed.
+// Integer division counts further batches after the first page, including
+// a partial last batch. Traverse the bound in square blocks. One range
+// for all edges can exhaust the engine limit even on a tiny search.
+fn authorized_pool(fields: &str, from: &str, order: SourceOrder, take: usize) -> String {
+    let derived = "array::len((SELECT VALUE id FROM agent_source_dependency
+                WHERE source_id = $parent.public_id LIMIT 1)) > 0";
+    let (order, after) = order.order_and_boundary(derived);
+    // Probe up to one extra page of compact references, capped at 64
+    // extras for large hint pools. A few summaries need not trigger the
+    // full sort. Only the probe is capped, never the eligible set.
+    let batch = take.saturating_add(take.min(64));
+    let last = take.saturating_sub(1);
+    let rank = format!("ORDER BY lead_only ASC, derived ASC, {order}");
     let links = crate::knowledge::queries::basis_edges("$parent.public_id");
     let classify = |columns: &str, input: &str| {
         format!(
-            "SELECT *, array::len((SELECT VALUE id FROM agent_source_dependency
-                WHERE source_id = $parent.public_id LIMIT 1)) > 0 AS derived
+            "SELECT *, {derived} AS derived
              FROM (SELECT {columns}, {SOURCE_ID} AS public_id FROM {input})
              WHERE public_id IS NOT NONE"
         )
     };
     let prefix = classify("*", "$probe");
     let full = classify(fields, from);
-    let visible = format!("$readable({links}, $allowed_tags)");
+    // Resolve shared single parents once per batch in the same snapshot.
+    // A synthesis must still satisfy the joint depth and breadth checks.
+    // Keep the link projection directly correlated. Wrapping the lookup in
+    // a per-row IF can force a scan for every candidate on SurrealDB 4.1.
     format!(
-        "LET $probe = SELECT {fields} FROM {from} ORDER BY lead_only ASC, {order} LIMIT {take};
+        "LET $probe = SELECT {fields} FROM {from} ORDER BY lead_only ASC, {order} LIMIT {batch};
          LET $first = {prefix} {rank};
-         LET $page = IF array::len($probe) < {take} OR (array::len($first) = {take} AND array::last($first).lead_only = false
-             AND array::last($first).derived = false) {{
+         LET $scan = |$after| {{ {full} AND ($after IS NONE OR {after}) {rank} LIMIT {batch} }};
+         LET $page = IF array::len($probe) < {batch} OR
+             ($first[{last}].lead_only = false AND $first[{last}].derived = false) {{
             $first
          }} ELSE {{
-            {full} {rank}
+            $scan(NONE)
          }};
-         LET $verified = SELECT * FROM $page WHERE !derived OR {visible};
-         LET $ranked = IF array::len($page) < {take} OR array::len($verified) = {take} {{
-            $verified
-         }} ELSE {{
-            {full} AND {visible} {rank}
+         LET $visible = |$candidates| {{
+            IF !array::any($candidates.derived) {{ RETURN $candidates; }};
+            LET $bound = SELECT *, {links} AS parents FROM $candidates;
+            LET $single = array::distinct(SELECT VALUE parents[0] FROM $bound WHERE array::len(parents) = 1);
+            LET $allowed = array::filter($single, |$source| $readable([$source], $allowed_tags));
+            RETURN (SELECT * FROM $bound WHERE !derived OR IF array::len(parents) = 1 {{
+                parents[0] IN $allowed
+            }} ELSE {{
+                $readable(parents, $allowed_tags)
+            }});
          }};
-         LET $pool = SELECT *, {{public_id:public_id, based_on:{CITATIONS}}} AS source_info
+         LET $verified = array::slice($visible($page),0,{take});
+         LET $ranked = IF array::len($page) = {batch} AND array::len($verified) < {take} {{
+            LET $edges = (SELECT VALUE count() FROM agent_source_dependency GROUP ALL)[0];
+            LET $rounds = ($edges + {take} - 1) / {batch};
+            LET $width = <int>math::ceil(math::sqrt($rounds));
+            LET $block = array::range(0,$width);
+            LET $refill = |$state,$step| {{
+                IF $state.last IS NONE {{ RETURN $state; }};
+                LET $next = $scan($state.last);
+                LET $fresh = $visible($next);
+                LET $kept = array::slice(array::concat($state.kept, $fresh),0,{take});
+                IF array::len($next) < {batch} OR array::len($kept) = {take} {{
+                    RETURN {{kept:$kept}};
+                }};
+                RETURN {{last:array::last($next), kept:$kept}};
+            }};
+            LET $result = array::fold($block, {{last:array::last($page), kept:$verified}}, |$state,$step| {{
+                IF $state.last IS NONE {{ RETURN $state; }};
+                RETURN array::fold($block, $state, $refill);
+            }});
+            $result.kept
+         }} ELSE {{ $verified }};
+         LET $pool = SELECT *, {{public_id:public_id, based_on:array::sort(parents ?? [])}} AS source_info
             FROM $ranked;"
     )
 }

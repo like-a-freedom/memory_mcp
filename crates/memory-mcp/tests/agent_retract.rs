@@ -783,11 +783,43 @@ async fn pinned_search_finds_direct_evidence_below_newer_summaries() {
 }
 
 #[tokio::test]
+async fn pinned_search_keeps_the_first_hit_when_refilling_a_partly_withdrawn_page() {
+    let (db, service) = setup().await;
+    let (retired, active) = roster(&service).await;
+    let earlier = derived_source(&service, &active, "Heating estimate").await;
+    derived_source(&service, &retired, "Heating assessment").await;
+    derived_source(&service, &retired, "Heating report").await;
+    let latest = derived_source(&service, &active, "Heating review").await;
+    derived_source(&service, &retired, "Heating summary").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    retract(&store, &Local, &[retired], "retired")
+        .await
+        .expect("withdraw");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+
+    let found = search_observations(&view, &PolicyTagVisibility::new(vec![]), "heating", 2)
+        .await
+        .expect("search");
+
+    let [first, second] = found.items.as_slice() else {
+        panic!("expected exactly two visible matches")
+    };
+    assert_eq!(first.source_id, latest);
+    assert_eq!(second.source_id, earlier);
+}
+
+#[tokio::test]
 async fn pinned_search_replaces_an_entire_page_with_withdrawn_ancestry() {
     let (db, service) = setup().await;
     let (retired, active) = roster(&service).await;
     let readable = derived_source(&service, &active, "Cooling forecast").await;
     derived_source(&service, &retired, "Cooling estimate").await;
+    derived_source(&service, &retired, "Cooling review").await;
+    derived_source(&service, &retired, "Cooling assessment").await;
+    derived_source(&service, &retired, "Cooling report").await;
     derived_source(&service, &retired, "Cooling summary").await;
     let store = EpisodeStoreClient::new(db, "tenant");
     let view = store
@@ -807,6 +839,174 @@ async fn pinned_search_replaces_an_entire_page_with_withdrawn_ancestry() {
     };
     assert_eq!(hit.source_id, readable);
     assert_eq!(hit.attribution.based_on, [active]);
+}
+
+#[tokio::test]
+async fn pinned_search_refills_across_equal_focus_by_revision() {
+    let (db, service) = setup().await;
+    let (retired, active) = roster(&service).await;
+    let visible = derived_source(&service, &active, "Marina access requires a badge.").await;
+    derived_source(&service, &retired, "Marina access requires a key.").await;
+    derived_source(&service, &retired, "Marina access requires a permit.").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    retract(&store, &Local, &[retired], "retired")
+        .await
+        .expect("withdraw");
+
+    let found = search_observations(&view, &PolicyTagVisibility::new(vec![]), "Marina access", 1)
+        .await
+        .expect("search");
+
+    let [hit] = found.items.as_slice() else {
+        panic!("one readable match expected")
+    };
+    assert_eq!(hit.source_id, visible);
+}
+
+#[tokio::test]
+async fn partial_search_refills_in_episode_order_when_relevance_and_length_tie() {
+    let (db, service) = setup().await;
+    let (root, _) = roster(&service).await;
+    let north = derived_source(&service, &root, "North inspection").await;
+    let south = derived_source(&service, &root, "South inspection").await;
+    let west = derived_source(&service, &root, "West inspection").await;
+    derived_source(&service, &north, "Pine backup restore north").await;
+    derived_source(&service, &south, "Pine backup restore south").await;
+    derived_source(&service, &west, "Pine backup restore west").await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    let tags = PolicyTagVisibility::new(vec![]);
+    let query = "Pine backup restore instructions";
+    let original = search_observations(&view, &tags, query, 3)
+        .await
+        .expect("read original order");
+    let [first, second, last] = original.items.as_slice() else {
+        panic!("three equal matches expected")
+    };
+    let withdrawn = [
+        first.attribution.based_on[0].clone(),
+        second.attribution.based_on[0].clone(),
+    ];
+    retract(&store, &Local, &withdrawn, "retired")
+        .await
+        .expect("withdraw");
+
+    let found = search_observations(&view, &tags, query, 1)
+        .await
+        .expect("search");
+
+    let [hit] = found.items.as_slice() else {
+        panic!("third match must fill the page")
+    };
+    assert_eq!(hit.source_id, last.source_id);
+}
+
+#[tokio::test]
+async fn a_visible_lead_survives_a_whole_page_of_withdrawn_stronger_matches() {
+    let (db, service) = setup().await;
+    let (retired, _) = roster(&service).await;
+    let receipts = remember_batch(
+        &service,
+        &Local,
+        &RememberBatch {
+            items: vec!["Juniper greenhouse ventilation".into()],
+            idempotency_key: None,
+        },
+    )
+    .await
+    .expect("remember the lead");
+    let [Stored(lead)] = receipts.as_slice() else {
+        panic!("expected a direct source")
+    };
+    derived_source(
+        &service,
+        &retired,
+        "Juniper greenhouse ventilation summer timing in May",
+    )
+    .await;
+    derived_source(
+        &service,
+        &retired,
+        "Juniper greenhouse ventilation summer timing in June",
+    )
+    .await;
+    let store = EpisodeStoreClient::new(db, "tenant");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+    retract(&store, &Local, &[retired], "retired")
+        .await
+        .expect("withdraw");
+
+    let found = search_observations(
+        &view,
+        &PolicyTagVisibility::new(vec![]),
+        "Juniper greenhouse ventilation summer timing override exceptions weekend",
+        1,
+    )
+    .await
+    .expect("search");
+
+    let [hit] = found.items.as_slice() else {
+        panic!("one visible lead expected")
+    };
+    assert_eq!(&hit.source_id, lead);
+}
+
+#[tokio::test]
+async fn unrelated_dependencies_cannot_exhaust_a_single_hit_replacement() {
+    let (db, service) = setup().await;
+    let (retired, active) = roster(&service).await;
+    let readable = derived_source(&service, &active, "Wind forecast").await;
+    derived_source(&service, &retired, "Wind report").await;
+    derived_source(&service, &retired, "Wind summary").await;
+    // Generate unrelated edges in small batches. One range entry per
+    // possible replacement batch would exceed the engine allocation cap.
+    db.query(
+        "FOR $offset IN 0..96 {
+            INSERT INTO agent_source_dependency
+                (SELECT VALUE {source_id: 'edge-' + <string>($offset * 512 + $this),
+                    target_source_id: 'other'} FROM array::range(0,512)) RETURN NONE;
+        }",
+        None,
+        "tenant",
+    )
+    .await
+    .expect("seed unrelated links");
+    let rows = db
+        .query(
+            "SELECT VALUE count() FROM agent_source_dependency GROUP ALL",
+            None,
+            "tenant",
+        )
+        .await
+        .expect("count edges");
+    assert_eq!(rows, json!([96 * 512 + 3]));
+    let store = EpisodeStoreClient::new(db, "tenant");
+    retract(&store, &Local, &[retired], "retired")
+        .await
+        .expect("withdraw");
+    let view = store
+        .observation_snapshot(Default::default())
+        .await
+        .expect("snapshot");
+
+    let found = search_observations(&view, &PolicyTagVisibility::new(vec![]), "wind", 1)
+        .await
+        .expect("search");
+
+    let [hit] = found.items.as_slice() else {
+        panic!("one readable match expected")
+    };
+    assert_eq!(hit.source_id, readable);
 }
 
 #[tokio::test]

@@ -249,7 +249,7 @@ pub(super) fn statement(
         "id, episode_id, known_revision, aligned, literals, hits, false AS lead_only,
          array::len(hits) + (IF aligned OR literals != [] { 1 } ELSE { 0 }) AS support",
         &matched,
-        "support DESC, known_revision DESC, episode_id ASC",
+        super::SourceOrder::Hints,
         512,
     );
     // Keep only compact statistics per authorized candidate. The same
