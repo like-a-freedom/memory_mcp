@@ -79,9 +79,11 @@ def verify_sources(server, ids, seconds=TIMEOUT):
 
 
 class Server:
-    def __init__(self, binary, store, write):
+    def __init__(self, binary, store, write, *, retract=False):
         started = monotonic()
         grants = "memory:read,memory:write" if write else "memory:read"
+        if retract:
+            grants += ",memory:retract"
         env = dict(
             ENV,
             SURREALDB_DATA_DIR=str(store),
@@ -114,6 +116,8 @@ class Server:
             response = self.rpc("tools/list", {})["result"]
             self.tools = response["tools"]
             expected = ["recall", "remember"] if write else ["recall"]
+            if retract:
+                expected.append("retract")
             if sorted(t["name"] for t in self.tools) != expected or response.get(
                 "nextCursor"
             ):
