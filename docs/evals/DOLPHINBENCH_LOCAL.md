@@ -107,14 +107,19 @@ preview selects 40 tasks per history from the release hash order. All
 calibration. The command creates no run and authorizes no spending.
 
 ```sh
+CSV=docs/evals/dolphinbench-calibration-2026-12-27.csv
+"$PY" -I -B "$P/calibration.py" | cmp - "$CSV"
 "$PY" -I -B "$P/study.py" --contrast memory --per-persona 40 \
-  --stores "$D/raw-2" --binary "$MEMORY_MCP_BINARY" \
-  --turn-limit 8 --max-responses 1920
+  --stores "$D/stores" --binary "$MEMORY_MCP_BINARY" \
+  --calibration "$CSV" --turn-limit 8 --max-responses 2400
 ```
 
 Check `model` and `judge` in the preview. The 1,920 responses cover
-the worst case for 240 actor attempts only. Set a separate approved
-combined ceiling before execution that also covers semantic judgments.
+the worst case for 240 actor attempts only. The [27 December registration](dolphinbench-calibration-2026-12-27.json)
+binds the [assignment](dolphinbench-calibration-2026-12-27.csv), 3.4.0
+binary, three freeze receipts and a single combined ceiling of 2,400.
+This leaves at least 480 slots for Terra after actor reservations.
+The ceiling applies to this study once. Another run needs separate approval.
 Both arms share the same dated prompt, low reasoning effort and judge.
 Use a fresh schedule for each new comparison. The grader rejects paid
 grading of historical Luna pairs and refuses a change of judge.
