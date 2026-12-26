@@ -144,6 +144,19 @@ class Verdict(unittest.TestCase):
     def test_live_grader_routes_only_to_terra_for_a_terra_run(self):
         self.run_grader("gpt-6.1-terra")
 
+    def test_loopback_timeout_is_recorded_before_http_translation(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "attempt.json"
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", "-c", TRIAL, str(HERE), MODEL, str(path)],
+                capture_output=True,
+                check=False,
+                env={"PATH": os.defpath},
+                timeout=30,
+            )
+            self.assertIn(b"TimeoutError", result.stderr)
+            self.assertEqual(json.loads(path.read_bytes())[0]["state"], "timeout")
+
     def run_grader(self, model):
         # The pinned grader reads its backend only once at import time.
         result = subprocess.run(
@@ -176,6 +189,8 @@ class Fake:
         assert system['content'] in (ACTION_JUDGE_SYSTEM_PROMPT,FIELD_JUDGE_SYSTEM_PROMPT)
         assert 'mentions yellow' in user['content']
         self.calls+=1
+        if len(sys.argv)>3:
+            raise TimeoutError("synthetic")
         data={'passed': True, 'reason': 'yellow'}
         if system['content']==ACTION_JUDGE_SYSTEM_PROMPT:
             data={'results':[{'check_id':'color',**data}]}
@@ -190,5 +205,9 @@ with local_backend(fake):
         ]}
         calls=[{'tool':'email','args':{'to':recipient,'body':'yellow'}}]
         return grade_tool_trace(calls,config,test_message='Send the color.')['passed']
+    if len(sys.argv)>3:
+        from study_timing import measure
+        with measure(Path(sys.argv[3]), judge=fake):
+            trial(2,'Robin')
     print(json.dumps([[trial(v,'Robin'),trial(v,'Sam')] for v in [1,2]]+[fake.calls]))
 """

@@ -5,7 +5,13 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from paired_metrics import measurement_digest, paired_report, partial_usage, summarize
+from paired_metrics import (
+    interrupted_report,
+    measurement_digest,
+    paired_report,
+    partial_usage,
+    summarize,
+)
 from release import sha
 from study import schedule
 from study_timing import measure
@@ -33,6 +39,109 @@ def usage():
 
 
 class Comparisons(unittest.TestCase):
+    def test_partial_actor_requires_matching_isolation_and_model(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            private = root / "demo-001/history/private/demo/001"
+            private.mkdir(parents=True)
+            (private / "native.json").write_text(
+                json.dumps(
+                    {
+                        "settings": {
+                            "model": "substituted",
+                            "reasoning_effort": "low",
+                            "system_prompt": "dated",
+                        },
+                        "response_limit": 8,
+                        "isolated_dynamic_tools": True,
+                        "events": [{"usage": {"last": usage(), "total": usage()}}],
+                    }
+                )
+            )
+            plan = {
+                "schedule": schedule([("demo", "001")], "memory"),
+                "limit": 8,
+                "model": "actor",
+            }
+            cases = {"demo-001/history": {"status": "incomplete", "reserved": 8}}
+            with self.assertRaisesRegex(ValueError, "identity"):
+                interrupted_report(root, plan, cases, root / "stores")
+
+    def test_negative_completed_duration_is_not_a_latency(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "demo-001/history/tests/demo"
+            folder.mkdir(parents=True)
+            (folder / "001.json").write_text('{"row":{"duration_ms":-1}}')
+            case = {
+                "status": "executed",
+                "turns": 1,
+                "usage": {"input_tokens": 8, "output_tokens": 3},
+            }
+            plan = {"schedule": schedule([("demo", "001")], "memory")}
+            with self.assertRaisesRegex(ValueError, "duration"):
+                interrupted_report(
+                    root, plan, {"demo-001/history": case}, root / "stores"
+                )
+
+    def test_interrupted_judge_costs_keep_unknown_tail_and_ungraded_pairs(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = root / "stores/demo"
+            store.mkdir(parents=True)
+            (store / "freeze.json").write_text("{}")
+            plan = {
+                "schedule": schedule([("demo", "001")], "memory"),
+                "histories": {"demo": {"freeze_sha256": sha(store / "freeze.json")}},
+                "limit": 8,
+                "max_responses": 20,
+                "model": "actor",
+                "judge": "judge",
+                "reasoning_effort": "low",
+                "prompts": {"history": "dated", "empty": "dated"},
+            }
+            for name in ("lost", "received"):
+                (root / "judge" / name).mkdir(parents=True)
+            journal = root / "judge/received/native.json"
+            journal.write_text(
+                json.dumps(
+                    {
+                        "isolated_dynamic_tools": True,
+                        "response_limit": 1,
+                        "settings": {
+                            "model": "judge",
+                            "reasoning_effort": "low",
+                            "tools": [],
+                        },
+                        "events": [{"usage": {"last": usage(), "total": usage()}}],
+                    }
+                )
+            )
+            case = {"status": "incomplete", "reason": "uncertain", "reserved": 8}
+            cases = {
+                "demo-001/history": case,
+                "demo-001/empty": {"status": "unstarted"},
+            }
+            result = interrupted_report(root, plan, cases, root / "stores")
+            self.assertEqual(result["judge"]["total_tokens"], 16)
+            self.assertEqual(result["unobserved_slots"], 9)
+            self.assertEqual(result["accounted"], 10)
+            self.assertEqual(result["summary"]["demo"]["pairs"], {"unresolved": 1})
+            self.assertFalse((root / "grades.json").exists())
+
+    def test_paid_resume_does_not_time_an_existing_verdict_twice(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "grading.json"
+            with measure(path):
+                pass
+            recorded = path.read_bytes()
+            with measure(path):
+                pass
+            self.assertEqual(path.read_bytes(), recorded)
+
+    def test_no_usage_event_means_unknown_cost(self):
+        self.assertIsNone(partial_usage([], limit=8))
+
     def test_partial_journal_cannot_disappear_after_grading(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

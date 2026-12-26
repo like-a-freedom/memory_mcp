@@ -5,7 +5,7 @@ from time import monotonic
 
 
 @contextmanager
-def measure(path, *, clock=monotonic):
+def measure(path, *, clock=monotonic, judge=None):
     if path is None:
         yield
         return
@@ -13,6 +13,9 @@ def measure(path, *, clock=monotonic):
     from harness.submission import load_json
 
     previous = load_json(path.read_bytes()) if path.exists() else []
+    if previous and previous[-1]["state"] == "complete":
+        yield
+        return
     started = clock()
     state = "failed"
     try:
@@ -27,4 +30,6 @@ def measure(path, *, clock=monotonic):
         raise
     finally:
         elapsed = (clock() - started) * 1000
+        if isinstance(getattr(judge, "failure", None), TimeoutError):
+            state = "timeout"
         save(path, [*previous, {"state": state, "ms": elapsed}])

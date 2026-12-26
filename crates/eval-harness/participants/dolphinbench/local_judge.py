@@ -211,7 +211,7 @@ def local_backend(judge):
                 response = judge.answer(load_json(self.rfile.read(length)))
                 data = json.dumps(response, allow_nan=False).encode()
             except (LookupError, OSError, TypeError, ValueError, RuntimeError) as exc:
-                self.server.failure = exc
+                judge.failure = exc
                 self.send_error(422)
                 return
             self.send_response(200)
@@ -221,7 +221,7 @@ def local_backend(judge):
             self.wfile.write(data)
 
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
-        server.failure = None
+        judge.failure = None
         endpoint = f"http://127.0.0.1:{server.server_port}{path}"
         env = {
             "DOLPHINBENCH_JUDGE_BACKEND": "openai",
@@ -253,11 +253,11 @@ def local_backend(judge):
             try:
                 yield
             except Exception:
-                if server.failure is not None:
-                    raise server.failure from None
+                if judge.failure is not None:
+                    raise judge.failure from None
                 raise
-            if server.failure is not None:
-                raise server.failure
+            if judge.failure is not None:
+                raise judge.failure
         finally:
             server.shutdown()
             worker.join(timeout=5)

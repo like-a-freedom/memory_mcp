@@ -340,14 +340,8 @@ def execution(path, plan, name, key, condition, attempt, spec):
     }
 
 
-def grade(out, plan, attempts, releases, judge, *, progress=None):
-    from harness.runner import digest, save
-
-    from study_timing import measure
-
+def verify_attempts(out, plan, attempts, releases):
     check_plan(plan, releases)
-    if judge.model != judge_model(out, plan, paid=judge.paid):
-        raise ValueError("Grader differs from registered judge")
     tasks = {
         (n, str(t["id"]).zfill(3)): t for n, d in releases.items() for t in d["tests"]
     }
@@ -382,13 +376,24 @@ def grade(out, plan, attempts, releases, judge, *, progress=None):
         )
         if catalogs.setdefault((name, key), details["catalog"]) != details["catalog"]:
             raise ValueError("Different tool catalogs for paired observations")
-        results[label] = details
+        results[label] = {"status": "executed", **details}
+    return results, tasks, app_logs
+
+
+def grade(out, plan, attempts, releases, judge, *, progress=None):
+    from harness.runner import digest, save
+
+    from study_timing import measure
+
+    if judge.model != judge_model(out, plan, paid=judge.paid):
+        raise ValueError("Grader differs from registered judge")
+    results, tasks, app_logs = verify_attempts(out, plan, attempts, releases)
 
     def show_progress(done):
         if progress is not None:
             print(
                 f"Grading {done}/{len(app_logs)} executed | {len(app_logs) - done} pending | "
-                f"{len(labels) - len(app_logs)} ungraded | {len(set(judge.requests))} distinct judge requests",
+                f"{len(results) - len(app_logs)} ungraded | {len(set(judge.requests))} distinct judge requests",
                 file=progress,
                 flush=True,
             )
@@ -404,7 +409,7 @@ def grade(out, plan, attempts, releases, judge, *, progress=None):
             if judge.paid and "calibration_sha256" in plan
             else None
         )
-        with measure(timing):
+        with measure(timing, judge=judge):
             verdict = local_grade(tasks[name, key], app_logs[label])
         results[label].update(
             status="complete", **verdict, judge_requests=judge.requests[start:]
@@ -495,10 +500,8 @@ def main():
     out = args.output.resolve(strict=True)
     plan = read(out / "schedule.json")
     attempts = read(out / "attempts.json")
-    if args.paired_costs and (
-        "calibration_sha256" not in plan or not (out / "grades.json").exists()
-    ):
-        parser.error("Paired costs need a closed calibration")
+    if args.paired_costs and "calibration_sha256" not in plan:
+        parser.error("Paired costs need a registered calibration")
     if args.close_partial:
         check_plan(plan, releases)
         close_partial(out, plan, attempts)
@@ -534,6 +537,17 @@ def main():
                 or read(out / "attempts.json") != attempts
             ):
                 raise ValueError("Attempt set changed")
+            if args.paired_costs and not (out / "grades.json").exists():
+                from paired_metrics import interrupted_report
+
+                cases, _, _ = verify_attempts(out, plan, attempts, releases)
+                print(
+                    json.dumps(
+                        interrupted_report(out, plan, cases, args.paired_costs),
+                        allow_nan=False,
+                    )
+                )
+                return
             if paid:
                 check_plan(plan, releases)
                 asyncio.run(preflight(cli, auth, model=model))

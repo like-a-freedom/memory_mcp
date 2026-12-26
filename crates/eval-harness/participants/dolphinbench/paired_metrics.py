@@ -45,7 +45,7 @@ def partial_usage(events, *, limit):
             or totals["cache_write_input_tokens"]
         ):
             raise ValueError("Invalid partial counters")
-    return _tokens(totals, responses)
+    return _tokens(totals, responses) if responses else None
 
 
 def _distribution(values):
@@ -70,6 +70,17 @@ def _groups(rows):
             "attempts": len(group),
             "interaction_ms": _distribution(r["interaction_ms"] for r in group),
             "grading_ms": _distribution(r["grading_ms"] for r in group),
+            "grading_failed_ms": _distribution(
+                ms for r in group for ms in r.get("grading_failed_ms", [])
+            ),
+            "grading_timeout_ms": _distribution(
+                ms for r in group for ms in r.get("grading_timeout_ms", [])
+            ),
+            "combined_tokens": _distribution(
+                r["actor"]["total_tokens"] + r["judge"]["total_tokens"]
+                for r in group
+                if r.get("actor") and r.get("judge") is not None
+            ),
             "actor_tokens": _distribution(
                 r["actor"]["total_tokens"] for r in group if r.get("actor")
             ),
@@ -169,16 +180,49 @@ def _sum(measurements):
     return totals
 
 
-def _attempt(path, case, name, key, limit):
+def _journal(path, plan, *, arm=None):
+    if not path.exists():
+        return None
+    data = _read(path)
+    limit = plan["limit"] if arm else 1
+    settings = data["settings"]
+    if (
+        settings["model"] != plan["model" if arm else "judge"]
+        or settings["reasoning_effort"] != plan["reasoning_effort"]
+        or data["response_limit"] != limit
+        or (arm and settings["system_prompt"] != plan["prompts"][arm])
+        or (not arm and settings["tools"] != [])
+        or (data["events"] and data.get("isolated_dynamic_tools") is not True)
+    ):
+        raise ValueError("Unconfirmed journal identity")
+    return partial_usage(data["events"], limit=limit)
+
+
+def _attempt(path, case, name, key, arm, plan):
     folder = path / "private" / name / key
     interaction = _phase(folder / "interaction.json")
     grading = _phase(path / "grading.json")
     elapsed = None
-    if case["status"] == "complete":
-        outcome = "pass" if case["passed"] else "fail"
+    if case["status"] in ("complete", "executed"):
+        outcome = (
+            "ungraded"
+            if case["status"] == "executed"
+            else ("pass" if case["passed"] else "fail")
+        )
         actor = _tokens(case["usage"], case["turns"])
         slots = case["turns"]
         elapsed = _read(path / "tests" / name / f"{key}.json")["row"]["duration_ms"]
+        if (
+            type(elapsed) not in (int, float)
+            or not math.isfinite(elapsed)
+            or elapsed < 0
+            or interaction
+            and (len(interaction) != 1 or interaction[0]["state"] != "complete")
+            or case["status"] == "complete"
+            and grading
+            and grading[-1]["state"] != "complete"
+        ):
+            raise ValueError("Invalid completed duration or phase")
     elif case["status"] == "incomplete":
         slots = case["reserved"]
         outcome = "incomplete"
@@ -187,12 +231,7 @@ def _attempt(path, case, name, key, limit):
             elapsed = record["ms"]
             if record["state"] == "timeout":
                 outcome = "timeout"
-        journal = folder / "native.json"
-        actor = (
-            partial_usage(_read(journal)["events"], limit=limit)
-            if journal.exists()
-            else None
-        )
+        actor = _journal(folder / "native.json", plan, arm=arm)
     elif case["status"] == "unstarted":
         outcome, actor, slots = "unstarted", None, 0
     else:
@@ -201,12 +240,43 @@ def _attempt(path, case, name, key, limit):
         "outcome": outcome,
         "reason": case.get("reason"),
         "interaction_ms": elapsed,
-        "grading_ms": sum(r["ms"] for r in grading) if grading else None,
+        "grading_ms": next(
+            (r["ms"] for r in grading if r["state"] == "complete"), None
+        ),
+        "grading_timeout_ms": [r["ms"] for r in grading if r["state"] == "timeout"],
+        "grading_failed_ms": [r["ms"] for r in grading if r["state"] == "failed"],
         "grading_retries": max(0, len(grading) - 1),
         "grading_timeouts": sum(r["state"] == "timeout" for r in grading),
         "actor": actor,
         "actor_slots": slots,
         "unobserved_slots": slots - (actor["responses"] if actor else 0),
+    }
+
+
+def interrupted_report(root, plan, cases, stores):
+    """Conservative costs only. No verdict is final without sealed grades."""
+    rows = []
+    for label, name, key, arm in cells(plan):
+        row = _attempt(root / label, cases[label], name, key, arm, plan)
+        rows.append({"persona": name, "task": key, "arm": arm, **row})
+    reservations = list((root / "judge").iterdir())
+    costs = [_journal(folder / "native.json", plan) for folder in reservations]
+    judge = _sum(c for c in costs if c)
+    actor = _sum(r["actor"] for r in rows if r["actor"])
+    accounted = sum(r["actor_slots"] for r in rows) + len(reservations)
+    if accounted > plan["max_responses"]:
+        raise ValueError("Excessive reservations")
+    return {
+        "closed": False,
+        "usd": None,
+        "import_ms": _imports(stores, plan),
+        "actor": actor,
+        "judge": judge,
+        "judge_slots": len(reservations),
+        "accounted": accounted,
+        "attempts": rows,
+        "summary": summarize(rows),
+        "unobserved_slots": accounted - actor["responses"] - judge["responses"],
     }
 
 
@@ -216,7 +286,7 @@ def paired_report(root, plan, verified, stores):
     rows = []
     for label, name, key, arm in cells(plan):
         case = verified["cases"][label]
-        row = _attempt(root / label, case, name, key, plan["limit"])
+        row = _attempt(root / label, case, name, key, arm, plan)
         requests = case.get("judge_requests", [])
         new = []
         for request in requests:
@@ -240,6 +310,9 @@ def paired_report(root, plan, verified, stores):
     ):
         raise ValueError("Unreconciled responses")
     return {
+        "closed": True,
+        "accounted": verified["accounted"],
+        "judge_slots": len(seen),
         "usd": None,
         "import_ms": _imports(stores, plan),
         "attempts": rows,

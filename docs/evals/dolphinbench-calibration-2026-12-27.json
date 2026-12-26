@@ -1,0 +1,10 @@
+{
+  "max_responses": 2400,
+  "assignment_sha256": "99231a17e0faa27f17df438155276aa9379a7f4a6bb5c8d54a1e70399c82a1ad",
+  "server": "0c973ebb8b44a086af6230f4a1bf0c5b9e6ec181e966d1e85351f62a792b660e",
+  "freeze_sha256": {
+    "alex": "287c0a3fa7e1ebb0cbc1ecdc2ad6669f686ad3ba1b029c381122f050b67a4cb5",
+    "morgan": "bbb86a8a676f19d90d0e8d4be9902b80b3987b8b2257751cb31cb8721ee3604b",
+    "riley": "bc2171c6191388d225f4f5efb269dff1d407d8c07ed4127f3d8640c886bc305b"
+  }
+}

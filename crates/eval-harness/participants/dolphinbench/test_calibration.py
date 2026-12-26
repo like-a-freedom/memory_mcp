@@ -6,7 +6,7 @@ import unittest
 
 from harness.runner import digest
 
-from calibration import manifest
+from calibration import check_assignment, manifest
 from release import PIN
 from study import MODEL, TERRA, actor_prompts, schedule, select_tasks
 from study_grade import check_plan
@@ -27,6 +27,29 @@ def release():
 
 
 class Assignment(unittest.TestCase):
+    def test_extra_choice_and_rubric_changes_do_not_affect_assignment(self):
+        data = release()
+        tests = data["demo"]["tests"]
+        tests.append({"id": 41, "load_bearing_facts": ["b"]})
+        original = manifest(data)
+        tests.reverse()
+        tests[0]["grade"] = {"type": "unavailable"}
+        self.assertEqual(original, manifest(data))
+
+    def test_assignment_alone_cannot_authorize_extra_spend(self):
+        data = release()
+        plan = {
+            "contrast": "memory",
+            "excluded": [],
+            "judge": TERRA,
+            "limit": 8,
+            "max_responses": 2401,
+            "schedule": schedule(select_tasks(data, "memory", set(), 40), "memory"),
+            "calibration_sha256": hashlib.sha256(manifest(data)).hexdigest(),
+        }
+        with self.assertRaisesRegex(ValueError, "ceiling"):
+            check_assignment(plan, data)
+
     def test_valid_but_shorter_memory_study_cannot_claim_frozen_assignment(self):
         data = release()
         tasks = [list(pair) for pair in select_tasks(data, "memory", set(), 39)]
