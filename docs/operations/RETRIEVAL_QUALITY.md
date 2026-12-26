@@ -141,6 +141,13 @@ need their own diagnosis.
 The standalone HTTP request limit stays at 256. Extra replicas, stdio clients
 and background jobs can still overlap at the same database.
 
+If one caller issues bursts, bound in-flight requests **before** sending
+them. Keep a finite queue, include its wait in the deadline and drop
+cancelled work. In a [single-client test](../performance/RECALL_PRESSURE_4_1_5.md#queue-the-burst-at-the-caller),
+all eight jobs completed with two in flight. Submitting all eight at
+once to that limit caused six capacity refusals. Coordinate the budget
+across clients and leave capacity for unrelated work.
+
 Four concurrent searches exhausted a [warmed 512 MiB container](../performance/RECALL_PRESSURE_4_1_5.md#linked-sources-and-low-io-timeouts)
 after earlier runs on the same data had succeeded. Before raising
 the limit, measure repeated bursts on an isolated copy. Count 503s,

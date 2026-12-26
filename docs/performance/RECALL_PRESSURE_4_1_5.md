@@ -196,6 +196,30 @@ prefix of direct sources first. The prefix is final only if the
 candidate set is exhausted or there are enough direct, strong
 matches in the requested order.
 
+### What a single-column index might buy
+
+On the same engine, temporary tables with 1,016 synthetic links
+reproduced the leading fields of three compound indexes. These are
+server times for a **whole batch** of scalar predicates, two repetitions
+per cell. We checked hit counts before comparing elapsed times.
+
+| Leading key | Predicates | Compound alone, ms | Also index the leading key, ms |
+|---|---|---:|---:|
+| `agent_source_dependency.source_id` | 89 misses | 31.8–32.0 | 0.7–1.1 |
+| `agent_claim_withdrawal.source_episode_id` | 130 hits | 36.0–36.5 | 1.4–1.8 |
+| Same key | 130 misses | 53.6–54.0 | 1.6–1.9 |
+| `agent_assertion_projection.public_id` | 130 hits | 44.9–46.0 | 1.7–1.9 |
+| Same key | 130 misses | 45.5–46.1 | 1.2–1.6 |
+
+With the extra index, a one-element `IN` predicate still took
+32.7–33.0 ms for the 89 misses. An equality on the second column
+also stayed slow. These are narrow probes on scratch tables, with
+no ranking, transport or ongoing writes. This change set leaves
+the schema intact. Before adopting an index, compare identical
+restores with and without it. Measure startup and upgrade duration,
+on-disk size, write p95, peak memory and whole recall p95 for both
+warm and cold runs. Keep the existing uniqueness constraints.
+
 ### Why two slots
 
 With 24,576 inspections including 6,136 linked sources and `8cef1d14`,
@@ -363,6 +387,82 @@ limit events count attempts to cross the memory limit, including
 repeated reclaim within one operation. They are neither request
 counts nor kills. The result supports testing cache pressure on a
 restored copy before changing a server's memory allocation.
+
+### Through the HTTP request limit
+
+We ran one debug `memory_mcp_http` at `62d0386c` against a warm
+ARM64 database on the 512 MiB Compose settings, two CPUs and no
+swap. A test account wrote 32 inspections per call. After the first
+batch, one in four records depended on a different earlier message.
+The two sizes contained 1,016 and 6,136 links. No production service,
+credential or request was involved.
+
+Each [block](recall-pressure-http-4.1.5.csv) started a fresh HTTP
+process. Four solo reads established ordered item arrays for two
+queries (`station`, `reassessment`) and two hints (`copper relay vibration`,
+`station inspection copper relay vibration`). All used
+`valid_at=2026-01-01T00:00:00Z`. For each query we started two clients together and
+then eight, reversing wave size order on the second cycle. Clients
+used one API key and a new connection per call. The timer covered
+the request through the response body after connection setup.
+Each wave finished before the next started. Paced blocks spaced
+the starts at least 1.1 s apart.
+
+**All 144 requests in two-client waves passed.** The paced eight-client
+waves show the cost of the gate. Each row combines two blocks. The
+p95 range covers **all accepted calls** per block, excluding the solo
+references. These figures exclude rejections and time spent waiting
+outside the server.
+
+| Records | Slots | Accepted at eight | HTTP 503 at eight | Accepted p95 ms | Peak anonymous MiB | Limit events by block |
+|---|---:|---:|---:|---:|---:|---:|
+| 4,096 | 2 | 32/128 | 96 | 606–621 | 253 | 0, 0 |
+| 4,096 | 4 | 64/128 | 64 | 1,009–1,114 | 275 | 0, 0 |
+| 24,576 | 2 | 32/128 | 96 | 1,698–1,826 | 320 | 5, 0 |
+| 24,576 | 4 | 64/128 | 64 | 3,321–3,387 | 380 | 427, 3 |
+
+One exploratory block stopped on an unexpected 401. We traced it to
+the per-key rate limit and added a separate unpaced block at 4,096
+records with two slots. Its eight-client waves returned 16 successes,
+40 capacity refusals and eight 401s. Every 401 matched a
+`rate_limited` authentication event by request ID.
+
+In the nine complete blocks, **352 of 720** requests returned the
+same items as their solo reference. **360** received
+`503 admission capacity exhausted` and eight hit the earlier key limit.
+Every capacity refusal matched one HTTP 5xx, one correlated warning
+and a unit increase in the refusal counter. Successful dispatches
+and snapshot counts agreed. There were no database kills or timeouts.
+One four-slot block read 109.6 MiB and the repeat read 3.6 MiB.
+The server limit cannot guarantee headroom or predict device reads.
+
+### Queue the burst at the caller
+
+On the same 24,576 records, eight jobs became ready together. A local
+semaphore let two or four issue requests, matching the server cap.
+Each worker freed its permit after reading the body. The next wave
+started when all eight finished. We ran each of the four queries twice
+per block, starting a fresh server and checking the same solo reference
+each time. The database stayed warm. There was no retry.
+
+**All 256 replies matched**, with no 401, 503, timeout or OOM.
+Each [block](recall-pressure-queue-4.1.5.csv) now includes the wait at
+the caller, connection setup and the complete HTTP exchange. Percentiles
+use nearest rank on 64 calls. Do not sum wait and wire percentiles.
+
+| Block | Slots | End-to-end p95 ms | Maximum ms | Peak anonymous MiB | Limit events |
+|---|---:|---:|---:|---:|---:|
+| 1 | 2 | 6,200 | 6,434 | 321 | 0 |
+| 2 | 4 | 6,862 | 7,020 | 385 | 64 |
+| 3 | 4 | 7,338 | 7,450 | 391 | 195 |
+| 4 | 2 | 6,690 | 7,322 | 328 | 2 |
+
+Two slots reduced peak anonymous memory and limit events in both
+comparisons. The queue lives in the test client. The server still
+refuses overflow promptly. A bounded client queue needs its own
+deadline and cancellation. Several independent queues can still
+overload a shared server. These short runs cover one tenant and one
+process, with no background writes during the reads.
 
 ## Limits of the fix
 
