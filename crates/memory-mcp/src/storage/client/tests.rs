@@ -515,6 +515,35 @@ async fn statement_deadline_is_reported_as_a_database_timeout() {
     assert_eq!(error.code(), "database_timeout", "{error}");
 }
 
+// Integration: fail one statement inside the real database adapter.
+#[tokio::test]
+async fn statement_failure_reports_the_error_level_without_sql_or_values() {
+    let client = SurrealDbClient::connect_in_memory("failure", "private_namespace", "warn")
+        .await
+        .expect("isolated store");
+    let capture = crate::logging::capture::install();
+    let result = crate::logging::correlation::scope(
+        "req_statement_failure",
+        client.query_once(
+            "THROW $secret",
+            Some(json!({"secret": "private value"})),
+            "private_namespace",
+        ),
+    )
+    .await;
+    let error = result.expect_err("the statement must fail");
+    let line = capture
+        .lines()
+        .into_iter()
+        .find(|l| l.contains("req_statement_failure") && l.contains("db.execute_query.error"))
+        .expect("correlated statement failure");
+    assert!(line.contains("ERROR"), "{line}");
+    assert!(line.contains(error.code()), "{line}");
+    assert!(!line.contains("private"));
+    assert!(!line.contains("vars_count"));
+    assert!(!line.contains("THROW"));
+}
+
 // Integration: use the real adapter with an already exhausted request budget.
 #[tokio::test]
 async fn recall_timeout_identifies_the_stage_without_logging_the_namespace_or_sql() {

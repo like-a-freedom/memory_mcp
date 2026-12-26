@@ -457,12 +457,11 @@ impl SurrealDbClient {
     ) -> Result<SurrealValue, MemoryError> {
         let timer = Instant::now();
         self.logger.log(
-            build_db_execute_event(
+            build_db_debug_event(
                 "db.execute_query.start",
                 namespace,
                 sql,
                 vars.as_ref(),
-                None,
                 None,
             ),
             LogLevel::Debug,
@@ -507,12 +506,8 @@ impl SurrealDbClient {
         // Keep slow reads and deadlines diagnosable at normal log levels.
         // Never promote the debug event's SQL, bind information or namespace.
         let (mut event, level) = match error {
-            Some(err @ MemoryError::DatabaseTimeout) => (
-                HashMap::from([
-                    ("op".into(), json!("db.execute_query.error")),
-                    ("duration_ms".into(), json!(duration_ms(elapsed))),
-                    ("error_code".into(), json!(err.code())),
-                ]),
+            Some(err) => (
+                db_failure_event("db.execute_query.error", elapsed, err),
                 err.log_level(),
             ),
             None if slow_recall => (
@@ -522,19 +517,8 @@ impl SurrealDbClient {
                 ]),
                 LogLevel::Warn,
             ),
-            _ => (
-                build_db_execute_event(
-                    if error.is_some() {
-                        "db.execute_query.error"
-                    } else {
-                        "db.execute_query.done"
-                    },
-                    namespace,
-                    sql,
-                    vars,
-                    Some(elapsed),
-                    error,
-                ),
+            None => (
+                build_db_debug_event("db.execute_query.done", namespace, sql, vars, Some(elapsed)),
                 LogLevel::Debug,
             ),
         };
@@ -554,14 +538,7 @@ impl SurrealDbClient {
     ) -> Result<(), MemoryError> {
         let timer = Instant::now();
         self.logger.log(
-            build_db_execute_event(
-                "db.execute_raw_query.start",
-                namespace,
-                sql,
-                None,
-                None,
-                None,
-            ),
+            build_db_debug_event("db.execute_raw_query.start", namespace, sql, None, None),
             LogLevel::Debug,
         );
 
@@ -578,13 +555,12 @@ impl SurrealDbClient {
         match result {
             Ok(()) => {
                 self.logger.log(
-                    build_db_execute_event(
+                    build_db_debug_event(
                         "db.execute_raw_query.done",
                         namespace,
                         sql,
                         None,
                         Some(timer.elapsed()),
-                        None,
                     ),
                     LogLevel::Debug,
                 );
@@ -600,15 +576,8 @@ impl SurrealDbClient {
             }
             Err(err) => {
                 self.logger.log(
-                    build_db_execute_event(
-                        "db.execute_raw_query.error",
-                        namespace,
-                        sql,
-                        None,
-                        Some(timer.elapsed()),
-                        Some(&err),
-                    ),
-                    LogLevel::Debug,
+                    db_failure_event("db.execute_raw_query.error", timer.elapsed(), &err),
+                    err.log_level(),
                 );
                 Err(err)
             }
@@ -765,13 +734,20 @@ fn record_id_log_detail(record_id: &str) -> (&'static str, Value) {
     )
 }
 
-fn build_db_execute_event(
+fn db_failure_event(op: &str, elapsed: Duration, error: &MemoryError) -> HashMap<String, Value> {
+    HashMap::from([
+        ("op".into(), json!(op)),
+        ("duration_ms".into(), json!(duration_ms(elapsed))),
+        ("error_code".into(), json!(error.code())),
+    ])
+}
+
+fn build_db_debug_event(
     op: &str,
     namespace: &str,
     sql: &str,
     vars: Option<&Value>,
     duration: Option<Duration>,
-    error: Option<&MemoryError>,
 ) -> HashMap<String, Value> {
     let mut event = HashMap::from([
         ("op".to_string(), json!(op)),
@@ -781,9 +757,6 @@ fn build_db_execute_event(
     ]);
     if let Some(duration) = duration {
         event.insert("duration_ms".to_string(), json!(duration_ms(duration)));
-    }
-    if let Some(error) = error {
-        event.insert("error_code".to_string(), json!(error.code()));
     }
     event
 }
@@ -988,12 +961,11 @@ impl DbClient for SurrealDbClient {
             u64::try_from(lock_wait_started.elapsed().as_micros()).unwrap_or(u64::MAX);
         let timer = Instant::now();
         self.logger.log(
-            build_db_execute_event(
+            build_db_debug_event(
                 "db.execute_query.start",
                 namespace,
                 sql,
                 vars.as_ref(),
-                None,
                 None,
             ),
             LogLevel::Debug,

@@ -208,8 +208,11 @@ The HTTP response echoes the id on `x-request-id`, and a control-plane error
 envelope carries it as `correlation_id` — a client quoting either names the same
 value the log line shows.
 
-For a slow or timed-out `recall`, follow the same ID to
-`db.execute_query.slow` or `db.execute_query.error`. See the
+For a slow or failed `recall`, follow the same ID to
+`db.execute_query.slow` or `db.execute_query.error`. Query and migration
+failures use the error's log level. The database error event records
+the code and elapsed time. It omits SQL, bindings, error text and
+namespace. A timeout has `error_code=database_timeout`. See the
 [stage guide](RETRIEVAL_QUALITY.md#database-pressure) for `recall_stage`,
 the shared deadline and the corresponding latency summary.
 
