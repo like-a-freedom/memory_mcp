@@ -23,6 +23,13 @@ def frame():
 
 
 class Sampling(unittest.TestCase):
+    def test_equal_control_matches_follow_release_hash_order_not_csv_position(self):
+        sample = select_cases(frame())
+        self.assertEqual(
+            [key[1] for key, row in sample.items() if row["group"] == "control"],
+            ["030", "029", "027", "028", "026", "032"],
+        )
+
     def test_refuses_to_tag_all_links_as_a_partial_failure(self):
         tables = frame()
         tables["effect"][6]["seen"] = "2"
