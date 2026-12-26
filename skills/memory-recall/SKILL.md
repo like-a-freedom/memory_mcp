@@ -23,6 +23,8 @@ Choose distinct clues. Preserve the wording of a phrase, including repeated word
 
 Different forms of one word can count as a single clue. With too few independent clues for an unbound topic, the search requires all supplied terms, including any numeric values. Add another descriptive word when a value may have changed.
 
+Double quotes and recognized negations in `hints` can also require all terms. Quotes do not enforce phrase order. Straight double quotes can match punctuation elsewhere in the source. Use plain words for topic discovery. Preserve exact codes and verify required wording and exclusions in the source.
+
 With `hints`, omit `include_partial`. Every page carries `search_hints`. Up to eight sources per page are leads, even if a source appears to match every word. Check the subject and each condition in the text. A recognized date may favor observations from that period. Check when the event actually happened. Use `window` for hard date limits.
 
 Use descriptive words alongside optional codes. For example, `{"hints":"mixer HX-4 inspection"}` can find a record with just “mixer” and “HX-4”, or one with both “mixer” and “inspection”. A code with letters and digits supplies at most one clue. A word inside that code counts separately only if it also appears outside it. This applies even with a required `query` or a resolved name. For a required code, put its exact spelling in `query`. Search for `HX-4` even if the source displays `type:(HX-4),ready`. A search for `（HX-4）` matches `HX-4`. Keep signs, units and punctuation inside the code. For example, `TS-9(4)` and `TS-9(4)0` are distinct.
