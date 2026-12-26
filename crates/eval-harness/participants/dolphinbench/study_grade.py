@@ -168,6 +168,10 @@ def local_grade(spec, calls):
 def check_plan(plan, releases):
     from harness.runner import digest
 
+    if "calibration_sha256" in plan:
+        from calibration import check_assignment
+
+        check_assignment(plan, releases)
     if plan["contrast"] == "server":
         arms = {"baseline", "candidate"}
         if (

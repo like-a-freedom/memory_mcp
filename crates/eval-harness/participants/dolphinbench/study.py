@@ -338,6 +338,11 @@ def main():
         "--contrast", choices=["memory", "binding", "server", "full"], required=True
     )
     parser.add_argument("--per-persona", type=int)
+    parser.add_argument(
+        "--calibration",
+        type=Path,
+        help="Require the frozen history/empty assignment CSV",
+    )
     parser.add_argument("--stores", type=Path, required=True)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument(
@@ -383,6 +388,11 @@ def main():
         limit=args.turn_limit,
         baseline=baseline,
     )
+    if args.calibration is not None:
+        from calibration import check_assignment
+
+        plan["calibration_sha256"] = sha(args.calibration)
+        check_assignment(plan, releases)
     worst_case = len(list(cells(plan))) * plan["limit"]
     if args.max_responses < worst_case:
         parser.error("Insufficient response budget for agent attempts")
@@ -393,6 +403,11 @@ def main():
                 "model": plan["model"],
                 "judge": None if args.contrast == "binding" else plan["judge"],
                 "agent_limit": worst_case,
+                **(
+                    {"calibration_sha256": plan["calibration_sha256"]}
+                    if args.calibration
+                    else {}
+                ),
                 "combined_limit": args.max_responses,
             }
         ),

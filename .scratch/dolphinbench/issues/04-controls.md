@@ -1,7 +1,8 @@
 # What does history access add over empty memory and simple search?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 01, 02
 
 ## Question
