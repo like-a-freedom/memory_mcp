@@ -1,0 +1,38 @@
+{
+  "tide": {
+    "request": "Draft the May ferry notice for Bellport. Give the regular Friday departure and the final low tide departure for May, not April. Ignore provisional times.",
+    "base": "Bellport regular Friday departure in May",
+    "qualifier": "Bellport final May low tide departure",
+    "anchor": "Bellport"
+  },
+  "ceramics": {
+    "request": "For kiln K42 list the standard firing temperature and the corrected temperature for porcelain. Use the last correction if two porcelain notes disagree on the same day.",
+    "base": "K42 standard firing temperature",
+    "qualifier": "K42 corrected porcelain temperature",
+    "anchor": "K42"
+  },
+  "caption": {
+    "request": "Prepare a proof for Maren's orchard exhibit. Find the agreed caption length and Maren's standing preference for credit lines across all projects.",
+    "base": "Maren orchard caption length",
+    "qualifier": "Maren general credit line preference",
+    "anchor": "Maren"
+  },
+  "rental": {
+    "request": "Для павильона «Лотос» укажи обычную ставку аренды и окончательную ставку на фестиваль в июне. Не используй майский тариф или предварительную смету.",
+    "base": "Лотос обычная ставка аренды",
+    "qualifier": "Лотос окончательная ставка на июньский фестиваль",
+    "anchor": "Лотос"
+  },
+  "freight": {
+    "request": "Собери памятку для склада Б17. Укажи обычные ворота приёмки и уточнённые ворота для хрупких грузов. Учти исправление в тот же день.",
+    "base": "Б17 обычные ворота приёмки",
+    "qualifier": "Б17 исправленные ворота для хрупких грузов",
+    "anchor": "Б17"
+  },
+  "printing": {
+    "request": "Подготовь макет афиши для Инги. Найди согласованный размер афиши выставки и личное правило Инги для подписи фотографий во всех проектах.",
+    "base": "Инга размер афиши выставки",
+    "qualifier": "Инга общее правило подписи фотографий",
+    "anchor": "Инга"
+  }
+}
