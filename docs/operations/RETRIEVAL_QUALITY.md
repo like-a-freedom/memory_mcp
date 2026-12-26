@@ -33,6 +33,8 @@ increased by one.
 A terminal query deadline emits `db.execute_query.error` with
 `error_code=database_timeout` and `duration_ms`. The client receives
 `retryable=false`. A timeout cannot establish absence or confirm a write.
+Other database failures during recall use the same event with their
+own code and severity. Filter by code before counting timeouts.
 A successful database operation during recall that takes at least one
 second emits `db.execute_query.slow` at WARN.
 For both events, `recall_stage` locates the operation without logging SQL,
@@ -203,6 +205,7 @@ python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile co
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 4 --inspections --with-dependencies --scale 2 --warm --cases derived all hints wide
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 2 --inspections --with-dependencies --withdraw-basis --scale 6 --warm
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 2 --inspections --with-dependencies dense --withdraw-basis --scale 6 --warm
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 2 --inspections --with-dependencies dense --withdraw-basis --large-catalog
 ```
 
 With `--inspections`, each scale unit adds 4,096 shorter observations.
@@ -229,6 +232,13 @@ one citation and withdraws that basis before the timed reads. Check the
 `derived` wave. It must return readable alternatives. No measured item,
 preview or citation may name the withdrawn root or any of its 192
 children.
+
+`--large-catalog` grows four lookup tables without adding any searchable
+observations. It inserts 65,536 unrelated synthetic rows into each table
+for source identities, dependencies, withdrawals and assertion projections.
+Check the first wave and `OOMKilled` even if startup succeeded. Repeat
+with `--warm` to read immediately after writes. See the
+[restored-copy measurements](../performance/RECALL_PRESSURE_4_1_5.md#large-lookup-tables).
 
 To check an upgrade, add `--seed-binary /path/to/compatible/older/server`.
 To compare the returned pages, add `--reference-binary /path/to/reference`.
@@ -301,6 +311,9 @@ follows a source. Each key can match several rows.
 The existing indexes and uniqueness rules stay in place. SurrealDB
 builds the new indexes from existing rows. It needs time, disk space and
 memory for the build. No re-embedding or manual backfill is required.
+On a [test copy with 65,536 rows per indexed table](../performance/RECALL_PRESSURE_4_1_5.md#migration-077-on-restored-databases)
+the build reached the 512 MiB limit including file cache. Test the
+upgrade and steady reads separately. Leave room for index construction.
 
 1. Finish any interrupted re-embedding with the matching binary. Stop
    older writers and take a coordinated backup. Rehearse on a

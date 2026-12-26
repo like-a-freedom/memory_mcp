@@ -9,18 +9,20 @@ to one container or infer an OOM kill. The experiments below used only
 synthetic data. No production query was repeated.
 
 **Decision.** Bound the data carried through ranking and limit the number
-of ordinary requests sharing a small database. Keep the 20 s statement
+of ordinary requests sharing a small database. Use [indexed scalar
+lookups](#large-lookup-tables) for source checks. Keep the 20 s statement
 and 30 s shared database deadlines. Use the
 [diagnostic procedure](../operations/RETRIEVAL_QUALITY.md#database-pressure)
 to check the first slow stage and the database cgroup together.
 
 We paused a disposable 4.1.5 container after a successful stdio read.
 The next request returned `database_timeout`, `retryable=false`, in
-30.004 s. One event carried the same request ID, `duration_ms=30002`
-and `recall_stage=snapshot`. The search text and database password were
-absent from the log. A different read succeeded after unpausing.
-This tests attribution when the whole database stops responding.
-The production stage remains unknown.
+30.004 s. A repeat with migration 077 took 30.005 s. At WARN the second
+run logged one `db.execute_query.error` with a request ID,
+`duration_ms=30000` and `recall_stage=snapshot`. The search text and
+database password were absent from the log. A different read succeeded
+after the database resumed. This tests attribution when the whole
+database stops responding. The production stage remains unknown.
 
 ## What failed and what fixed it
 
@@ -214,11 +216,8 @@ per cell. We checked hit counts before comparing elapsed times.
 With the extra index, a one-element `IN` predicate still took
 32.7–33.0 ms for the 89 misses. An equality on the second column
 also stayed slow. These are narrow probes on scratch tables, with
-no ranking, transport or ongoing writes. This change set leaves
-the schema intact. Before adopting an index, compare identical
-restores with and without it. Measure startup and upgrade duration,
-on-disk size, write p95, peak memory and whole recall p95 for both
-warm and cold runs. Keep the existing uniqueness constraints.
+no ranking, transport or ongoing writes. We later measured the
+[full cost of the indexes on restored databases](#migration-077-on-restored-databases).
 
 ### Why two slots
 
@@ -463,6 +462,128 @@ refuses overflow promptly. A bounded client queue needs its own
 deadline and cancellation. Several independent queues can still
 overload a shared server. These short runs cover one tenant and one
 process, with no background writes during the reads.
+
+## Migration 077 on restored databases
+
+We compared `520634df` (076) with `492082c2` (077, indexes only).
+Each run started from the same stopped SurrealKV files. We verified
+the copy by hash. The small database had 4,096 observations and
+4,064 links. One retired root hid the newest 192 summaries. We added
+4,096 unrelated withdrawals and 4,096 assertion projections, in pairs
+sharing each lookup key. The 4.1.5 container used the Compose settings,
+two CPUs and 512 MiB with no swap.
+
+We ran four pairs in order (AB, BA, BA, AB), with 076 as A. We rotated the
+12 searches by three places each time. After startup we restarted
+the database, made one pass and repeated it three times with one reader.
+All **384 pages** agreed on ordered evidence, previews, citations, warnings,
+explicit cutoffs and the presence of continuation and snapshot handles.
+Private tokens and automatic clocks differ. These tests compare first
+pages. They do not prove equivalence of every possible continuation.
+
+| Small database | 076 | 077, indexes only |
+|---|---:|---:|
+| Median time to MCP initialization, first start | 120.8 ms | 180.0 ms |
+| Median time to MCP initialization, restart | 120.6 ms | 121.9 ms |
+| Files after first shutdown | 33,324 KiB | 34,628 KiB |
+| Highest startup cgroup peak | 163.2 MiB | 189.6 MiB |
+| Highest read cgroup peak | 252.8 MiB | 253.3 MiB |
+| First pass median / p95, 48 reads per build | 318.5 / 613 ms | 233 / 522 ms |
+| Repeat median / p95, 144 reads per build | 313.5 / 574 ms | 221.5 / 524 ms |
+| Write p95, 48 batches of 16 linked observations per build | 620 ms | 454 ms |
+| SQL write p95, 128 batches of 32 rows per indexed table | 26.1 ms | 18.3 ms |
+
+The three new non-unique indexes cost 1,304 KiB on this copy. The old
+uniqueness constraints still rejected duplicates. The three tables
+retained the same row hashes. Startup preserved the earlier ledger.
+On isolated copies we checked clean installation, restart, recovery
+after only the first index existed and rejection of missing or incompatible
+definitions. The previous binary refused the new ledger. See the
+[upgrade and restore procedure](../operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077).
+
+Median database time per **130 equality probes**, 20 batches per cell,
+dropped from 176.1 to 1.2 ms for link hits, 90.3 to 1.2 ms for withdrawal
+hits and 175.4 to 1.3 ms for projection hits. We checked row counts.
+Those probes explain only part of the end-to-end time. Faster writes in
+this sample do not guarantee lower write cost on another workload.
+
+On a larger copy we filled each indexed table to **65,536** rows without
+adding searchable observations. First startup took 120 ms on 076 and
+1,223 ms on 077. The migration ledger recorded 1,093 ms for 077.
+Files grew from 116,020 to 135,284 KiB. Startup reached 512 MiB including
+cache, with 141.4 MiB of sampled anonymous memory and no OOM kill.
+
+### Large lookup tables
+
+**The indexes alone did not prevent OOM.** After restart two simultaneous
+readers searched for the same common word. Both 076 and the index-only
+build lost the database in the first wave (exit 137, `OOMKilled=true`).
+Growing the dependency or withdrawal table alone increased the peak.
+Growing just the projection table did not reproduce that rise.
+
+We changed how the subquery received each lookup key. For 4,096
+withdrawal checks, both the correlated subquery and a named scalar
+lookup returned the same counts. The container peak fell from 201.8 to
+121.1 MiB. An inline block timed out. For links alone the named lookup
+also returned the same counts but showed no peak reduction. We used
+complete calls to decide. In `248e51ee`, observation reads bind individual
+keys in named closures. Ranking, authorization, withdrawal and ancestry
+checks still share a database snapshot. No candidate limit or timeout
+changed.
+
+We repeated the comparison with the revised queries. The [12 runs](recall-pressure-lookup-4.1.5.csv)
+use the rotation above. Each row gives one restart. The first eight
+use the small copy, with one first pass and three repeats. The last
+four use the larger copy, two readers and one repeat. We pooled individual
+call durations for the table below. P95 uses nearest rank. Peak refers
+to the whole read phase after restart, including cache. The last two
+CSV columns contain the individual durations in milliseconds, separated
+by spaces. Read them in [`LINKED` order](../../scripts/check_recall_pressure.py),
+starting at the zero-based rotation and wrapping around. Times from
+concurrent readers appear side by side for each search.
+
+| Database and build | Matched reads | Peak / sampled anonymous MiB | First pass median / p95 ms | Repeat median / p95 ms |
+|---|---:|---:|---:|---:|
+| Small, 076 | 192/192 | 265.4 / 175.8 | 345 / 602 | 324.5 / 588 |
+| Small, 077 with scalar reads | 192/192 | 233.9 / 144.9 | 350 / 713 | 347.5 / 659 |
+| Large, 077 with scalar reads | 192/192 | 275.1 / 181.0 | 359.5 / 634 | 398.5 / 647 |
+
+On the small copy repeat p95 rose **71 ms** while peak memory fell
+**31.5 MiB**. First-pass timings include host cache effects and varied
+by run. We cannot claim a general speedup. On the large copy all 192
+reads matched the small reference. No run in the CSV hit the cgroup
+limit, used swap or recorded an OOM kill.
+
+### Mixed traffic on the large copy
+
+One reader overlapped 12 writes of 16 linked observations each. The new
+observations came after the requested cutoff. Two readers then repeated
+the 12 searches. The [first of five runs](recall-pressure-lookup-mixed-4.1.5.csv)
+peaked at 467.0 MiB, with 181.7 MiB of sampled anonymous memory.
+All 192 writes and 36 reads succeeded.
+
+We repeated this on four independent restores with `590d65ea` after
+the logging changes. The database stored all **768 observations**.
+All **144 first pages** matched the reference. P95 reached 821 ms for
+the 48 overlapping reads, 646.2 ms for the 48 write batches and
+681 ms for the next 96 reads.
+
+Peaks ranged from **450.9 to 472.1 MiB** including file cache. Sampled
+anonymous memory reached 196.1 MiB. The container recorded no limit
+events, swap or kills. The highest peak left only 39.9 MiB below the
+cap. Keep the admission limit and test the intended traffic mix on
+a restore before deployment.
+
+### Repeat the check with four large tables
+
+The [pressure script](../operations/RETRIEVAL_QUALITY.md#reproduce-locally)
+uses a separate stress case. It adds 65,536 unrelated rows to each
+of **four** tables, including source identity. The index-only build
+failed in the first wave. With the new queries, both runs completed
+24/24 reads without an OOM kill. One started after a restart and an
+upgrade from 076. Its 12 distinct first pages matched a second reader
+on the same database. The other started immediately after writes with
+the 512 MiB limit in place throughout.
 
 ## Limits of the fix
 
