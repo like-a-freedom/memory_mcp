@@ -51,34 +51,29 @@ and exclusions, and no new partial matches. Review the
 The [public Hermes results](DOLPHINBENCH_FULL_RESULTS.md#how-the-public-results-compare)
 give useful context. They cannot isolate the value of this store. The
 earlier [30-pair pilot](DOLPHINBENCH_RESULTS.md) also used a different
-judge. **Implemented and checked offline.** The
+judge. The
 [scheduler](../../crates/eval-harness/participants/dolphinbench/study.py)
 uses Luna as agent and Terra for new semantic comparisons. Old paired
 Luna grades remain replayable. See the [paired preview](DOLPHINBENCH_LOCAL.md#paired-calibration-without-model-calls).
-No new paired outcomes have been measured.
 
-1. **Calibrate on 120 pairs.** Freeze 40 keys per history by the
-   scheduler's existing release-hash order, without using outcomes.
-   Record the three source layouts and prior exposure for analysis.
-   All keys are exposed. These pairs can estimate disagreement and
-   cost for planning, with no claim of generalization or five-point power.
-2. **Measure history access.** Compare full and empty stores via
-   `--contrast memory`. Use the same dated prompt, binary, grants, tool
-   schemas, application state, seven calls, eight responses, Luna at low
-   effort and Terra. Alternate order within each history. Reset both
-   arms and keep incomplete pairs. Report wins, losses, ties and unresolved
-   outcomes per history. If the history arm rarely wins, check whether
-   the client reads and uses evidence before changing ranking.
-3. **Measure retrieval separately.** On independent histories compare the
+**Measured 27 December.** In [120 registered pairs](DOLPHINBENCH_CALIBRATION.md#results)
+on 3.4.0, 78 passed only with history, one only with the empty store,
+32 tied and nine lacked a grade on one side. The two arms recorded
+at least 3,107,005 tokens. All keys were exposed. Use the disagreement
+and cost estimates for planning. These data cannot establish performance
+on new histories or the power to detect a five-point gain.
+
+1. **Measure retrieval separately.** On independent histories compare the
    full system with a simple lexical search over the same raw messages.
    Match clocks, permissions, withdrawal rules, tool description, payload
-   and call limits. Verify equivalent visibility before running. A win
-   over an empty store alone cannot show an advantage over basic search.
-4. **Account for both arms.** Keep [separate token counters](dolphinbench-2026-12-25/README.md#tokens-and-time)
+   and call limits. The [offline control](DOLPHINBENCH_CALIBRATION.md#separate-lexical-control)
+   checks visibility for a bounded set of IDs. A client adapter and
+   equivalent pagination and evidence budgets are still required.
+2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
    and timed phases for import, interaction and grading. Record median
    and p95 on completed attempts, failures and timeouts separately.
    Quote dollars only with verified rates or billing records. Require
-   a new spending limit before either comparison.
+   a new spending limit before any further live comparison.
 
 ### Check the multi-source diagnosis
 

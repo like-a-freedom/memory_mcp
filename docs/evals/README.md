@@ -6,6 +6,14 @@ There were 279 graded failures and four unresolved attempts. This
 measures one agent, memory configuration, simulator and judge. We have
 no official submission or paired estimate of the latest server changes.
 
+**27 December · [What history added](DOLPHINBENCH_CALIBRATION.md#results).**
+Both arms shared a client and the 3.4.0 executable. The client and CLI
+changed between dates. On 120 previously attempted assignments, Luna
+passed **80 with history and two with an empty store**. Of 111 pairs
+with both grades, 78 passed only with history and one only without it.
+Nine pairs remain unresolved. The comparison recorded at least
+3,107,005 tokens. An equivalent simple-search comparison is still open.
+
 [Recount the data](dolphinbench-2026-12-25/README.md) ·
 [Trace multi-source failures](DOLPHINBENCH_SOURCE_AUDIT.md) ·
 [Investigate the losses](DOLPHINBENCH_STUDIES.md) ·
@@ -90,8 +98,8 @@ The original task grades stand.
 
 1. **Verify the controls.** Two missing tools were reproducible. Recheck
    the catalog on any new simulator. Review ambiguous cases blind to
-   verdicts. Freeze [matched controls](DOLPHINBENCH_STUDIES.md#matched-controls)
-   before comparing alternatives.
+   verdicts. Match [simple search](DOLPHINBENCH_STUDIES.md#matched-controls)
+   to the same visible sources, permissions, pagination and payload limits.
 2. **Test one change at a time.** Use new scenarios for search and
    refinement (119 failures with incomplete links after a read), delivery
    (89 without a checked effect or a prior memory call), and use of
