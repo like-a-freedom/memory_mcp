@@ -91,6 +91,7 @@ class EarlyClosure(unittest.TestCase):
         from pathlib import Path
 
         from harness.runner import save
+
         from study import cells, schedule
 
         folder = tempfile.TemporaryDirectory()
@@ -149,7 +150,7 @@ class EarlyClosure(unittest.TestCase):
         ):
             grade(
                 self.out,
-                {**self.plan, "limit": 5},
+                {**self.plan, "limit": 5, "contrast": "memory", "judge": "gpt-6-luna"},
                 self.attempts,
                 {"a": {"tests": [spec]}},
                 judge,
@@ -187,6 +188,7 @@ class EarlyClosure(unittest.TestCase):
 class FullHistory(unittest.TestCase):
     def setUp(self):
         from harness.runner import digest
+
         from release import PIN
         from study import MODEL, agents
 
@@ -217,10 +219,12 @@ class FullHistory(unittest.TestCase):
         check_plan(self.plan, self.data)
 
     def test_single_terra_grade_keeps_actor_and_schedule_frozen(self):
+        from unittest.mock import patch
+
         from harness.runner import save
+
         from release import sha
         from study_grade import bind_judge, judge_model, read
-        from unittest.mock import patch
 
         with TemporaryDirectory() as tmp:
             out = Path(tmp)
@@ -241,6 +245,7 @@ class FullHistory(unittest.TestCase):
 
     def test_journal_cannot_switch_judges(self):
         from harness.runner import save
+
         from study_grade import judge_model
 
         with TemporaryDirectory() as tmp:
@@ -263,6 +268,7 @@ class FullHistory(unittest.TestCase):
 
     def test_existing_luna_panel_still_replays_without_spend(self):
         from harness.runner import save
+
         from study_grade import judge_model
 
         with TemporaryDirectory() as tmp:
@@ -305,6 +311,7 @@ class FullHistory(unittest.TestCase):
 class ComparedServers(unittest.TestCase):
     def setUp(self):
         from harness.runner import digest
+
         from release import PIN
         from study import MODEL, agents, schedule, select_tasks
         from test_agent_panel import task
@@ -331,6 +338,62 @@ class ComparedServers(unittest.TestCase):
             "recall": {"baseline": "c" * 64, "candidate": "d" * 64},
         }
 
+    def test_old_paired_luna_schedule_is_replay_only(self):
+        from study_grade import check_plan, judge_model
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            check_plan(self.plan, self.data)
+            self.assertEqual(judge_model(out, self.plan), "gpt-6-luna")
+            with self.assertRaisesRegex(ValueError, "Terra"):
+                judge_model(out, self.plan, paid=True)
+            with self.assertRaisesRegex(ValueError, "judge"):
+                judge_model(out, self.plan, "gpt-6.1-terra", paid=True)
+
+    def test_a_terra_pair_cannot_be_reported_by_a_luna_grader(self):
+        from harness.runner import save
+
+        from local_judge import LocalJudge
+        from study_grade import grade
+
+        self.plan["judge"] = "gpt-6.1-terra"
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            save(out / "schedule.json", self.plan)
+            judge = LocalJudge(out / "judge", 0, None, None, paid=False)
+            judge.root.mkdir()
+            attempts = {
+                "a-001/baseline": {"status": "incomplete", "reason": "tool_limit"},
+                "a-001/candidate": {"status": "unstarted"},
+            }
+            with self.assertRaisesRegex(ValueError, "judge"):
+                grade(out, self.plan, attempts, self.data, judge)
+            self.assertFalse((out / "grades.json").exists())
+
+    def test_server_pair_rejects_a_prior_luna_binding_even_on_replay(self):
+        from harness.runner import save
+
+        from study_grade import check_plan, judge_model
+
+        self.plan["judge"] = "gpt-6.1-terra"
+        check_plan(self.plan, self.data)
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertEqual(judge_model(out, self.plan, paid=True), "gpt-6.1-terra")
+            save(out / "judge-runtime.json", {"model": "gpt-6-luna"})
+            with self.assertRaisesRegex(ValueError, "judge"):
+                judge_model(out, self.plan)
+
+    def test_new_pair_rejects_the_same_extra_hint_in_both_arms(self):
+        from study_grade import check_plan
+
+        self.plan["judge"] = "gpt-6.1-terra"
+        self.plan["prompts"] = dict.fromkeys(
+            ("baseline", "candidate"), "Use this hint."
+        )
+        with self.assertRaisesRegex(ValueError, "configuration"):
+            check_plan(self.plan, self.data)
+
     def test_comparison_accepts_two_distinct_servers_on_the_same_task(self):
         from study_grade import check_plan
 
@@ -352,6 +415,7 @@ class ComparedServers(unittest.TestCase):
 
     def test_only_the_registered_recall_schema_can_differ(self):
         from harness.runner import digest
+
         from study_grade import comparison_catalog
 
         book = {

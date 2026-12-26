@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from codex_backend import MODEL
 from graders.llm_judge import FIELD_JUDGE_SYSTEM_PROMPT
+
+from codex_backend import MODEL
 from local_judge import LocalJudge, parse_verdict
 from release import HERE
 
@@ -29,12 +30,19 @@ def envelope():
 
 class Verdict(unittest.TestCase):
     def test_terra_records_once_for_duplicate_inputs_and_replays_offline(self):
+        self.check_recording("gpt-6.1-terra")
+
+    def test_legacy_luna_verdict_replays_offline(self):
+        self.check_recording("gpt-6-luna")
+
+    def check_recording(self, model):
         from unittest.mock import AsyncMock, MagicMock, patch
-        from test_native import USER, ANSWER, usage
+
+        from test_native import ANSWER, USER, usage
 
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            request = {**envelope(), "model": "gpt-6.1-terra"}
+            request = {**envelope(), "model": model}
             args = {"model": request["model"]}
             text = request["messages"][1]["content"]
             user = {**USER, "content": [{"type": "text", "text": text}]}
@@ -62,12 +70,12 @@ class Verdict(unittest.TestCase):
             recorded = LocalJudge(root, 1, None, None, paid=False, **args)
             self.assertEqual(recorded.answer(request), first)
             self.assertEqual(recorded.votes, {trial.requests[0]: (False,)})
-            self.assertEqual(first["model"], "gpt-6.1-terra")
+            self.assertEqual(first["model"], model)
             transport.start.assert_awaited_once()
             settings, sent = transport.start.await_args.args
             self.assertEqual(
                 (settings["model"], settings["tools"], sent),
-                ("gpt-6.1-terra", [], text),
+                (model, [], text),
             )
 
     def test_luna_request_cannot_be_charged_to_terra(self):

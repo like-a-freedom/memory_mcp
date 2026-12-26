@@ -18,12 +18,13 @@ from native_transport import preflight
 from pilot import UPSTREAM
 from release import PIN, sha, verify
 from study import (
-    agents,
+    actor_prompts,
     cells,
     charge,
     code_identity,
     isolated_env,
     schedule,
+    scheduled_judge,
     select_tasks,
 )
 
@@ -37,6 +38,7 @@ def read(path):
 def reconcile_transcript(tools, trace, receipts, log, *, empty):
     from harness.runner import digest
     from harness.submission import load_json
+
     from participant import reconcile
 
     schemas = {t["name"]: t["inputSchema"] for t in tools}
@@ -64,14 +66,16 @@ def reconcile_transcript(tools, trace, receipts, log, *, empty):
 
 
 def judge_model(out, plan, requested=None, *, paid=False):
-    """Keep older grades replayable and never charge Luna for full-run grading."""
+    """Keep historical grades replayable without reopening paired Luna studies."""
     runtime = out / "judge-runtime.json"
     bound = read(runtime)["model"] if runtime.exists() else None
     model = requested or bound or plan["judge"]
-    if paid and plan["contrast"] == "full" and model != TERRA:
-        raise ValueError(
-            f"Full grading requires Terra. Select --judge-model {TERRA} before binding"
-        )
+    if paid and scheduled_judge(plan["contrast"]) == TERRA and model != TERRA:
+        if plan["contrast"] == "full":
+            raise ValueError(
+                f"Full grading requires Terra. Select --judge-model {TERRA} before binding"
+            )
+        raise ValueError("Paired grading requires a new schedule with Terra as judge")
     if (bound is not None and model != bound) or (
         model != plan["judge"] and not (plan["contrast"] == "full" and model == TERRA)
     ):
@@ -178,36 +182,30 @@ def check_plan(plan, releases):
         if plan["contrast"] in ("memory", "server")
         else None,
     )
+    expected_schedule = schedule(tasks, plan["contrast"])
     if (
         plan["official"] is not False
         or plan["release"] != PIN["commit"]
         or plan["release_digest"] != digest(releases)
-        or not (
-            plan["judge"] == MODEL
-            or (plan["contrast"] == "full" and plan["judge"] == TERRA)
-        )
+        or plan["judge"] not in (MODEL, scheduled_judge(plan["contrast"]))
         or plan["model"] != MODEL
         or type(plan["limit"]) is not int
         or plan["limit"] < 2
         or (plan["contrast"] == "binding" and plan["limit"] != LIMIT)
         or (
-            plan["contrast"] == "full"
-            and (
-                plan["reasoning_effort"] != "low"
-                or plan["prompts"]
-                != {"history": agents(plan["limit"])["history"].system_prompt}
-            )
-        )
-        or (
             plan["contrast"] == "memory"
             and plan["prompts"]["history"] != plan["prompts"]["empty"]
         )
         or [list(t) for t in tasks] != plan["tasks"]
-        or plan["schedule"] != schedule(tasks, plan["contrast"])
+        or plan["schedule"] != expected_schedule
         or type(plan["max_responses"]) is not int
         or plan["max_responses"] < sum(plan["limit"] for _ in cells(plan))
     ):
         raise ValueError("Unexpected study configuration")
+    if plan["contrast"] == "full" or plan["judge"] == TERRA:
+        prompts = actor_prompts(expected_schedule, plan["limit"])
+        if plan["reasoning_effort"] != "low" or plan["prompts"] != prompts:
+            raise ValueError("Unexpected actor configuration")
 
 
 def comparison_catalog(tools, recall_digest):
@@ -337,6 +335,8 @@ def grade(out, plan, attempts, releases, judge, *, progress=None):
     from harness.runner import digest, save
 
     check_plan(plan, releases)
+    if judge.model != judge_model(out, plan, paid=judge.paid):
+        raise ValueError("Grader differs from registered judge")
     tasks = {
         (n, str(t["id"]).zfill(3)): t for n, d in releases.items() for t in d["tests"]
     }

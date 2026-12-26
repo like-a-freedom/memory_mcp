@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from harness.runner import save
+
 from study import cells, execute, schedule, select_tasks
 from test_agent_panel import task
 
@@ -18,6 +19,47 @@ class Schedule(unittest.TestCase):
             name: {"tests": [task(i, "field_llm_judge") for i in range(1, 8)]}
             for name in "abc"
         }
+
+    def test_history_and_empty_share_a_luna_actor_and_terra_judge(self):
+        import sys
+
+        from checkpoint import inventory
+        from release import PIN
+        from study import prepare
+        from study_grade import check_plan, judge_model
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sessions = [{"id": "message"}]
+            release = {"a": {"sessions": sessions, "tests": self.data["a"]["tests"]}}
+            db = root / "store/db"
+            db.mkdir(parents=True)
+            (db / "data").write_bytes(b"fixture")
+            (root / "receipts").mkdir()
+            save(root / "sessions.json", sessions)
+            save(root / "mapping.json", {"src": "message"})
+            save(
+                root / "receipts/0.json",
+                [{"index": 0, "status": "stored", "id": "src"}],
+            )
+            save(
+                root / "freeze.json",
+                {
+                    "release": PIN["commit"],
+                    "stored": 1,
+                    "readback": 1,
+                    "files": inventory(db),
+                },
+            )
+            keys = select_tasks(release, "memory", set(), 1)
+            cli = Path(sys.executable)
+            plan = prepare(
+                release, keys, set(), "memory", 20, cli, cli, {"a": root}, limit=8
+            )
+            self.assertEqual(plan["model"], "gpt-6-luna")
+            self.assertEqual(plan["judge"], "gpt-6.1-terra")
+            check_plan(plan, release)
+            self.assertEqual(judge_model(root, plan, paid=True), "gpt-6.1-terra")
 
     def test_equal_persona_coverage_and_no_exposed_tasks(self):
         keys = select_tasks(self.data, "memory", {("b", "003")}, 4)
@@ -172,6 +214,7 @@ class Schedule(unittest.TestCase):
 
     def test_native_agent_exports_only_settings_supported_by_the_pinned_runner(self):
         from harness.submission import check_settings
+
         from study import agents
 
         backend = agents(8)["history"](None, None, None)

@@ -132,6 +132,16 @@ def code_identity():
     return {p.name: sha(p) for p in HERE.glob("*.py")}
 
 
+def scheduled_judge(contrast):
+    # The historical binding control has deterministic checks only.
+    return MODEL if contrast == "binding" else TERRA
+
+
+def actor_prompts(rows, limit):
+    roles = agents(limit)
+    return {arm: roles[arm].system_prompt for arm in rows[0]["order"]}
+
+
 def prepare(
     releases,
     keys,
@@ -161,7 +171,6 @@ def prepare(
             "identity": digest(info),
             "freeze_sha256": sha(stores[name] / "freeze.json"),
         }
-    roles = agents(limit)
     rows = schedule(keys, contrast)
     if contrast == "server":
         if baseline is None:
@@ -188,7 +197,7 @@ def prepare(
         "schedule": rows,
         "max_responses": max_responses,
         "limit": limit,
-        "prompts": {arm: roles[arm].system_prompt for arm in rows[0]["order"]},
+        "prompts": actor_prompts(rows, limit),
         **identity,
         "histories": histories,
         "code": code_identity(),
@@ -198,7 +207,7 @@ def prepare(
         ).strip(),
         "model": MODEL,
         "reasoning_effort": "low",
-        "judge": TERRA if contrast == "full" else MODEL,
+        "judge": scheduled_judge(contrast),
     }
 
 
@@ -381,6 +390,8 @@ def main():
         json.dumps(
             {
                 "tasks": keys,
+                "model": plan["model"],
+                "judge": None if args.contrast == "binding" else plan["judge"],
                 "agent_limit": worst_case,
                 "combined_limit": args.max_responses,
             }
