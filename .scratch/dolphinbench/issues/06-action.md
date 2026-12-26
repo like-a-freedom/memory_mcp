@@ -1,7 +1,8 @@
 # Does the client choose and verify the requested action?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 02
 
 ## Question
