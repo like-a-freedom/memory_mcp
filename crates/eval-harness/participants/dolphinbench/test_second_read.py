@@ -1,9 +1,11 @@
 """Independent fixtures for the public two-read comparison."""
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from second_read import compare, score
+from second_read import compare, histories, results, run, score
 
 
 def page(*items, offset=0, **extra):
@@ -53,6 +55,40 @@ class Evidence(unittest.TestCase):
 TERMS = {"base": "room", "qualifier": "evening", "whole": "evening room"}
 
 
+class Histories(unittest.TestCase):
+    def test_existing_evidence_is_never_overwritten(self):
+        with TemporaryDirectory() as output, self.assertRaises(FileExistsError):
+            run(Path("unused"), Path(output))
+
+    def test_absence_changes_only_the_condition_in_both_lengths(self):
+        notes = {
+            "base": "Gate B.",
+            "qualifier": "Closed in the evening.",
+            "substitute": "Not open at night.",
+            "context": "The office is nearby.",
+            "wrong": "Gate C.",
+            "obsolete": "Replaced last year.",
+        }
+        cases = dict(histories(notes, "Another site."))
+        self.assertEqual(len(cases), 8)
+        self.assertEqual(
+            cases["absent", "extended"],
+            {
+                "wrong": "Gate C.",
+                "obsolete": "Replaced last year.",
+                "base": "Gate B. The office is nearby.",
+                "namesake": "Another site.",
+            },
+        )
+        self.assertEqual(
+            cases["split", "extended"],
+            {
+                **cases["absent", "extended"],
+                "qualifier": "Closed in the evening. The office is nearby.",
+            },
+        )
+
+
 class Reader:
     def __init__(self, opening, reply=None):
         self.opening = opening
@@ -69,6 +105,24 @@ class Reader:
 
 
 class Comparison(unittest.TestCase):
+    def test_accounting_charges_opening_once_per_path_and_separates_new_risk(self):
+        opening = page(("one", "Park rule."))
+        reply = page(("two", "Park exception."), ("old", "Previous rule."))
+        paths = compare(Reader(opening, reply), "Park", TERMS)
+        texts = {
+            "base": "Park rule.",
+            "qualifier": "Park exception.",
+            "obsolete": "Previous rule.",
+        }
+        mapping = {"one": "base", "two": "qualifier", "old": "obsolete"}
+        rows = {r["policy"]: r for r in results(paths, mapping, texts, texts)}
+        self.assertEqual(rows["stop"]["complete"], 0)
+        self.assertEqual(rows["cursor"]["calls"], 1)
+        self.assertEqual(rows["cursor"]["bytes"], rows["stop"]["bytes"])
+        self.assertEqual(rows["strict"]["complete"], 1)
+        self.assertEqual(rows["strict"]["obsolete"], 1)
+        self.assertGreater(rows["strict"]["bytes"], rows["stop"]["bytes"])
+
     def test_refusal_never_becomes_an_empty_result(self):
         reader = Mock()
         reader.call.return_value = {"isError": True, "structuredContent": {}}
