@@ -11,6 +11,18 @@ HTTP. Operators have a separate catalog and CLI.
 [Quick start](#quick-start) · [Guides](docs/README.md) ·
 [Evaluation status](docs/evals/README.md) · [Releases](https://github.com/like-a-freedom/memory_mcp/releases)
 
+**[DolphinBench · 317 of 600 tasks passed (52.8%)](docs/evals/DOLPHINBENCH_FULL_RESULTS.md)**
+
+On 25 December 2026, we ran DolphinBench locally with GPT-6 Luna and
+Memory MCP 3.4.0 (`6e39ea58`). Each task used one of three full histories.
+GPT-6.1 Terra judged the semantic checks. The agent failed 279 tasks and
+reached the tool limit on four others, which remain ungraded.
+
+For tasks that required several facts, the agent passed 120 of 209 (57.4%)
+when one message covered them all. When it needed several
+messages, it passed 50 of 127 (39.4%).
+[Check the counts and test conditions](docs/evals/dolphinbench-2026-12-25/README.md).
+
 **Upgrading to v3.4.0**
 
 | Current version | Required action |
@@ -2569,9 +2581,9 @@ ev="$PWD/target/debug/memory-agent-eval"
 
 * **Native suites** run synthetic trials against the ordinary stdio server.
   [Add a suite, replay or merge results](docs/evals/ADDING_A_SUITE.md).
-* **DolphinBench** uses an external runner. The [full local run](docs/evals/DOLPHINBENCH_FULL_RESULTS.md)
-  confirmed 317 of 600 tasks with GPT-6 Luna as agent and GPT-6.1 Terra
-  as sole semantic judge. No official submission was made.
+* **DolphinBench** uses an external runner. The [full local results](docs/evals/DOLPHINBENCH_FULL_RESULTS.md)
+  cover the agent, memory, simulated applications and judge together.
+  We did not submit the run to the leaderboard.
   [Set up the participant](docs/evals/DOLPHINBENCH_P0.md) or
   [verify a complete submission offline](docs/evals/DOLPHINBENCH_IMPORT.md).
 * **Legacy suites** retain the default `legacy` feature. Reproduce earlier
