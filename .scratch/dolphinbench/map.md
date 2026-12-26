@@ -14,6 +14,8 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 
 ## Decisions so far
 
+- [Can new paired studies use the same semantic judge as the full run?](issues/01-paired-judging.md) Yes. New semantic comparisons use Luna as actor and Terra as sole judge. Historical Luna pairs are replay-only. Offline verification covers the schedule and grading rules. The effect of memory remains unmeasured.
+
 ## Not yet specified
 
 Which change to matching, date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test depends on independent evidence. Decide whether to change client guidance or the server only after locating missing evidence. Size confirmation on fresh histories before a new full run.

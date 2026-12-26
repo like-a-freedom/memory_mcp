@@ -78,10 +78,11 @@ The [skill](../../skills/memory-recall/SKILL.md) warns about this.
 The [public Hermes results](DOLPHINBENCH_FULL_RESULTS.md#how-the-public-results-compare)
 give useful context. They cannot isolate the value of this store. The
 earlier [30-pair pilot](DOLPHINBENCH_RESULTS.md) also used a different
-judge. Before another paid run, add Terra to **new paired** schedules.
-The [scheduler](../../crates/eval-harness/participants/dolphinbench/study.py)
-currently selects Terra only for full runs. Require an offline test that
-keeps Luna as agent, rejects a judge switch and replays old verdicts.
+judge. **Implemented and checked offline.** The
+[scheduler](../../crates/eval-harness/participants/dolphinbench/study.py)
+uses Luna as agent and Terra for new semantic comparisons. Old paired
+Luna grades remain replayable. See the [paired preview](DOLPHINBENCH_LOCAL.md#paired-calibration-without-model-calls).
+No new paired outcomes have been measured.
 
 1. **Calibrate on 120 pairs.** Freeze 40 keys per history by the
    scheduler's existing release-hash order, without using outcomes.

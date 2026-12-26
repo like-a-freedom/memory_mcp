@@ -46,7 +46,9 @@ labels, task IDs, reference answers or evaluation logs.
 ## Native Codex execution
 
 GPT-6 Luna executes tasks. GPT-6.1 Terra alone judges semantic checks in
-the full study. Earlier paired trials used Luna for both roles. Each
+new full, history-versus-empty (`memory`) and two-server (`server`) studies.
+The `binding` control uses only deterministic checks. Earlier paired
+trials used Luna for both roles and remain available for offline replay. Each
 role runs at low reasoning effort through Codex CLI. Use a CLI
 on PATH that acknowledges [isolated dynamic tools](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md).
 The studies below tested 0.179.0-alpha.3 from the published OpenAI package in
@@ -87,7 +89,28 @@ inference. Reserve the entire limit for uncertain attempts. Resume only
 pending cells on an unchanged schedule with `--resume`. To stop a panel
 permanently use `study_grade.py --output DIR --close-partial`. This releases
 only an untouched suffix and leaves it explicitly unstarted. Never replace
-or rerun exposed tasks.
+or retry an attempt. Label any new study of previously exposed tasks as
+exploratory.
+
+## Paired calibration without model calls
+
+Use the frozen stores and executable from the same configuration. This
+preview selects 40 tasks per history from the release hash order. All
+600 tasks have been exposed. Do not pass prior exclusions for this
+calibration. The command creates no run and authorizes no spending.
+
+```sh
+"$PY" -I -B "$P/study.py" --contrast memory --per-persona 40 \
+  --stores "$D/raw-2" --binary "$MEMORY_MCP_BINARY" \
+  --turn-limit 8 --max-responses 1920
+```
+
+Check `model` and `judge` in the preview. The 1,920 responses cover
+the worst case for 240 actor attempts only. Set a separate approved
+combined ceiling before execution that also covers semantic judgments.
+Both arms share the same dated prompt, low reasoning effort and judge.
+Use a fresh schedule for each new comparison. The grader rejects paid
+grading of historical Luna pairs and refuses a change of judge.
 
 ## Full release with one history per task
 
@@ -108,15 +131,13 @@ budget and `--confirm-paid-codex`. Close every actor attempt before
 [grading](#grading-boundary). Both roles spend the same response budget.
 
 The 25 December run started before the judge changed. Its immutable
-schedule still names Luna. Supply `--judge-model gpt-6.1-terra` before
-the **first** paid grade to bind the new choice to that schedule. New
-full schedules already specify Terra. The runtime cannot change after
-the first binding. The last two commands replay the recorded decisions
-offline. Never submit this local run.
+schedule still names Luna. The first grade bound Terra with
+`--judge-model gpt-6.1-terra`. That exception applies only to full
+schedules before binding. New full schedules already specify Terra.
+The run is closed. Replay the recorded decisions offline and keep the
+results local.
 
 ```sh
-"$PY" -I -B "$P/study_grade.py" --output "$D/full" \
-  --judge-model gpt-6.1-terra --confirm-paid-codex
 "$PY" -I -B "$P/study_grade.py" --output "$D/full"
 "$PY" -I -B "$P/study_report.py" --output "$D/full" --stores "$D/raw-2" \
   > "$(mktemp "$D/full-evidence.XXXXXXXX")"
@@ -255,11 +276,13 @@ scheduled denominators, both pass counts and paired differences.
 Run the [local grader](../../crates/eval-harness/participants/dolphinbench/study_grade.py)
 in a fresh process once no cells remain pending. A run with deterministic
 checks needs no paid flag. Grading a new semantic request requires a separate
-explicit opt-in and shares the schedule's response allowance.
+explicit opt-in and shares the schedule's response allowance. Set
+`RUN` to a new, authorized Terra study. For existing grades use only
+the second command.
 
 ```sh
-"$PY" -I -B "$P/study_grade.py" --output "$D/memory-3" --confirm-paid-codex
-"$PY" -I -B "$P/study_grade.py" --output "$D/memory-3"
+"$PY" -I -B "$P/study_grade.py" --output "$RUN" --confirm-paid-codex
+"$PY" -I -B "$P/study_grade.py" --output "$RUN"
 ```
 
 The last command verifies the grade and replays all recorded verdicts without
@@ -268,8 +291,8 @@ transcripts, MCP receipts, call logs, paired catalogs and judge recordings.
 Hashes detect drift against the local record. They do not authenticate the
 operator. Never share the private output directory. Dollar cost remains unknown.
 
-The default judge uses the same CLI as the agent. To grade an older recorded
-panel with an isolation-capable CLI, supply `--judge-cli /absolute/path/to/codex`
+The judge uses the agent's CLI by default. To use a separate isolation-capable
+CLI for a new Terra study, supply `--judge-cli /absolute/path/to/codex`
 at first grading. The CLI digest, version, code and schedule are pinned
 before a paid decision. An interrupted or invalid decision blocks a verdict.
 Use separate processes for agent execution and grading.
