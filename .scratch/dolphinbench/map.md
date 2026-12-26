@@ -14,13 +14,14 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 
 ## Decisions so far
 
-- [Can new paired studies use the same semantic judge as the full run?](issues/01-paired-judging.md) Yes. New semantic comparisons use Luna as actor and Terra as sole judge. Historical Luna pairs are replay-only. Offline verification covers the schedule and grading rules. The effect of memory remains unmeasured.
+- [Can new paired studies use the same semantic judge as the full run?](issues/01-paired-judging.md) Yes. New semantic comparisons use Luna as actor and Terra as sole judge. Historical Luna pairs are replay-only.
 - [Which failures can be attributed to the simulator or client?](issues/02-measurement-audit.md) Two required tools were missing. All 13 invalid reads recovered. Straight quotes independently suppressed complete sources.
 - [Where does the decisive passage first disappear?](issues/03-source-audit.md) Seven sampled failures lacked a decisive passage. Track application delivery separately and verify evidence before each effect.
+- [What does history access add over empty memory and simple search?](issues/04-controls.md) Among 120 pairs, 78 passed only with history and one only with empty memory. Simple search passed scoped visibility checks. Its task performance is unknown.
 
 ## Not yet specified
 
-Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test depends on independent evidence. Decide between client guidance and a server change after matched controls and fresh-history tests. Size confirmation on fresh histories before a new full run.
+Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test depends on independent evidence. Decide between client guidance and a server change after fresh-history tests.
 
 ## Out of scope
 
