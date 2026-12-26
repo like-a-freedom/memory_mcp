@@ -20,58 +20,31 @@ unexpected differences, OOM, repeated refusals or a missed deadline.
 Reduce admitted concurrency or provision more headroom before retrying.
 Never increase timeouts to make a qualification run pass.
 
-**Evaluation owner.** A [clean simulator check](dolphinbench-2026-12-25/catalog.csv)
-confirmed two missing tools (Morgan 085 and 130). Repeat this catalog
-check before any new run. Report mismatches separately.
-Keep every assigned task and the original grade. A corrected simulator
-must have its own revision and run ID. For the 14 flagged readings and
-matched unflagged controls, mask the original verdict and have reviewers
-record the minimum evidence, permissible equivalents and ambiguity
-before seeing the assessment. Distinguish stale references, conflicts
-and application failures from a rejected answer. No extra model judge.
+**Evaluation owner · checked 27 December.** The [measurement audit](DOLPHINBENCH_MEASUREMENT_AUDIT.md)
+matched all 600 archived application catalogs and confirmed two missing
+tools. Repeat before a new study. Preserve all assignments and grades.
+Keep a corrected simulator on its own revision and run ID. Two independent
+masked readings agreed on 25 of 28 interpretation labels. Assess later
+effects at their own cutoffs. Check event zones, the age of references
+and what the judge could see before attributing losses to memory.
 
-**Client owner.** Exercise first search, continuation, direct reads and
-refinements on a pinned snapshot. Include a clock change, a later
-retraction and ambiguous date windows. [Thirteen requests](dolphinbench-2026-12-25/clocks.csv)
-repeated the snapshot's validity time. The [existing guidance](../../skills/memory-recall/SKILL.md)
-and the delivered `recall` schema already forbid this. The benchmark
-client forwards the schema, not the skill documents. Check the client
-against the published schema before dispatch. Compare its proposed
-calls with the server's validation on a synthetic matrix. Require zero
-disagreements, including a different requested time. Avoid inferring
-intent from equal timestamps.
-On a refinement, send the handle with the same window and no clocks.
-A deliberate time change starts a fresh search. Reject corrective
-behavior that drops a filter, silently changes a clock, retries a
-database timeout or reveals a withdrawn source.
+**Client owner · implemented and checked offline.** The participant
+validates the advertised schema, charges invalid proposals and records
+their origin. Decisions agreed with the server on 1,102 historical calls
+and 18 synthetic reads. Keep both arms on the same client. Reuse the
+snapshot and window without explicit clocks for refinement. Start a
+fresh search for a different time. Keep filters, respect withdrawals
+and never silently retry a database timeout.
 
-**Search owner · define quotation behavior before changing it.**
-We reproduced a punctuation difference on fresh synthetic data in the
-original and revised servers. The
-[current contract](../superpowers/specs/2026-12-13-agent-memory-interface-design.md)
-requires all terms for double quotes. It does not promise phrase order.
-The [skill](../../skills/memory-recall/SKILL.md) warns about this.
-
-1. Store `West orchard fence lighting permit.` four times using plain
-   words and the pairs `"…"`, `“…”` and `«…»` around `fence lighting`.
-   Also store `Lighting south of the orchard fence needs a permit.` and
-   a second copy with straight quotes around `orchard` only. Keep partial
-   matches with two topic terms as negative controls.
-2. Try `orchard "fence lighting" permit` separately in `query` and `hints`.
-   Both matched just two records, the straight-quoted phrase and
-   **the reordered record with quotes around another word**. Curly
-   quotes or guillemets matched all six records. An isolated
-   `search::analyze` with the 4.1.5 project analyzer emitted the straight
-   quote as its own token. It dropped the other two quote styles.
-   The plain optional search also admitted the partial controls.
-   A separate negation check selected only the negative rule.
-3. Decide whether paired prose quotes should protect a set of required
-   terms or an ordered phrase. Test that decision across English and
-   Russian, all three quote styles, repeated words, reordered clauses,
-   missing terms, embedded identifier punctuation and unbalanced quotes.
-   Require consistent prose behavior and no newly accepted wrong code,
-   reversed exclusion or silently optional term. Keep the existing
-   behavior until the semantics and counterexamples are settled.
+**Search owner · reproduced, server change pending.** The
+[bilingual controls](DOLPHINBENCH_QUOTE_CONTROLS.md) confirm a difference
+between straight and typographic prose quotes. The earlier isolated
+`search::analyze` probe on 4.1.5 emitted the straight quote as a token
+and dropped the other two styles. Keep the [unordered all-term contract](../superpowers/specs/2026-12-13-agent-memory-interface-design.md).
+Test treating paired prose quotes as delimiters. Require the same complete
+sources across styles, unchanged literal identifiers, unmatched delimiters
+and exclusions, and no new partial matches. Review the
+[recall skill](../../skills/memory-recall/SKILL.md) with any change.
 
 ### Matched controls
 

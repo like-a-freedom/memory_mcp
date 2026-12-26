@@ -35,6 +35,14 @@ the one frozen for the December 25 full run.
 
 ## Design and observations
 
+The original six-source check used `West orchard fence lighting permit.`
+in four variants with plain, straight, curly and guillemet delimiters
+around `fence lighting`. Two copies of `Lighting south of the orchard fence
+needs a permit.` differed only in straight quotes around `orchard`.
+In both fields, `orchard "fence lighting" permit` matched just the two
+sources containing straight quotes. Curly quotes or guillemets in the
+request matched all six. The expanded check below uses new text.
+
 The 46 new English and Russian sources cover complete
 prose, three one-term omissions, reordered prose, repetition, identifiers
 and five separate negation markers. Every source was read back by ID and

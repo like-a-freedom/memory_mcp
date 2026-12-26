@@ -43,6 +43,13 @@ a fresh database. Each arm gets its own upstream application workspace and
 the original dated user message. The agent sees no judge prompts, condition
 labels, task IDs, reference answers or evaluation logs.
 
+Before a new comparison, [verify the simulator and client](DOLPHINBENCH_MEASUREMENT_AUDIT.md#reproduce-the-checks).
+Use the same participant revision in both arms. As of 27 December the
+participant checks the advertised `recall` schema before dispatch. Invalid
+proposals consume a call and leave a client refusal in the journal. The
+participant never repairs the arguments or retries on the actor's behalf.
+The December 25 run sent those proposals to the server.
+
 ## Native Codex execution
 
 GPT-6 Luna executes tasks. GPT-6.1 Terra alone judges semantic checks in
