@@ -30,7 +30,10 @@ For results, start with [evaluation status](evals/README.md) and
 * Check [product tests](../README.md#testing), [HTTP validation](operations/HTTP_RELEASE_GATE.md),
   [client interoperability](operations/HTTP_INTEROP_MATRIX.md) and [CI](operations/CI.md).
 * [Run or add a v3 suite](evals/ADDING_A_SUITE.md). For DolphinBench see
-  [offline setup](evals/DOLPHINBENCH_P0.md), [local protocol](evals/DOLPHINBENCH_LOCAL.md)
+  [all 600 results](evals/DOLPHINBENCH_FULL_RESULTS.md),
+  [recount and definitions](evals/dolphinbench-2026-12-25/README.md),
+  [next experiments](evals/DOLPHINBENCH_STUDIES.md),
+  [local protocol](evals/DOLPHINBENCH_LOCAL.md), [offline setup](evals/DOLPHINBENCH_P0.md)
   and [external import](evals/DOLPHINBENCH_IMPORT.md).
 * Measure [memory use](performance/MEMORY_PROFILE.md),
   [Criterion benchmarks](performance/CRITERION_MATRIX.md) or

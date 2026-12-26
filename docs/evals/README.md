@@ -1,9 +1,14 @@
 # Evaluation status
 
-**24 December 2026 · Latest verified run: Memory MCP 3.2.1 (current crate: 3.3.0).** The v3 evaluator runs two synthetic
-suites and verifies complete DolphinBench submissions offline. We have
-local agent comparisons and retrieval tests. **There is no official
-600-task score or measured task completion rate for 3.2.1, 3.2.2, or 3.3.0.**
+**25 December 2026 · Memory MCP 3.4.0.** The [full local DolphinBench
+run](DOLPHINBENCH_FULL_RESULTS.md) confirmed **317 of 600 tasks (52.8%)**.
+There were 279 graded failures and four unresolved attempts. This
+measures one agent, memory configuration, simulator and judge. We have
+no official submission or paired estimate of the latest server changes.
+
+[Recount the data](dolphinbench-2026-12-25/README.md) ·
+[Investigate the losses](DOLPHINBENCH_STUDIES.md) ·
+[Recall under memory pressure](../performance/RECALL_PRESSURE_4_1_5.md)
 
 [Run or add a suite](ADDING_A_SUITE.md) · [What worked and what failed](FINDINGS.md) ·
 [CI scope](../operations/CI.md#v3-evaluation-scope) · [Previous profiles](LEGACY_PROFILES.md)
@@ -21,11 +26,11 @@ the legacy evaluator.
 | [`agent-memory-smoke`](../../evals/profiles/agent-memory-smoke.json) · `run` | A scripted writer and a fresh reader | 2/2 passed. Offline rescore and two-shard merge both reproduced 2/2 |
 | [`dolphinbench`](DOLPHINBENCH_IMPORT.md) · `import` | Controller receipt, release, ledger, actions, replayed grades and costs | Synthetic archive validated for all 600 tasks. Product verdict stays null |
 
-On 16 December, all 143 isolated Rust tests passed with the product binary
-supplied. The [participant checks](DOLPHINBENCH_P0.md) passed 252 tests
-and [two CLI checks](DOLPHINBENCH_LOCAL.md#verification-and-visibility)
-ran separately against a loopback endpoint. No model calls were needed.
-CI runs the Rust checks. The upstream Python environment is separate.
+Local verification passed 143 isolated Rust tests with the product
+binary, 337 [participant checks](DOLPHINBENCH_P0.md) and four integration
+tests. The [CLI wire checks](DOLPHINBENCH_LOCAL.md#verification-and-visibility)
+use a loopback endpoint. These tests require no inference. CI runs
+the Rust checks. The upstream Python environment is separate.
 
 ## DolphinBench
 
@@ -37,16 +42,25 @@ isolate histories, verify checkpoints and replay grading. The importer
 rejects partial archives, inconsistent results and missing or mismatched
 controller pins. A failed task can still be a valid measurement.
 
-**P2 has local results.** GPT-6 Luna through Codex CLI acted and judged
-in separate sessions. This gives no independent judge agreement. Each
-agent read a fresh copy of raw history. The [readback](DOLPHINBENCH_RESULTS.md#history-integrity)
-matched 13,537 of 13,539 messages. The credential filter rejected two.
-Local ingestion bypasses the agent's decision about what to save.
+**P2 has a full local run.** The [protocol and judge amendment](DOLPHINBENCH_FULL.md)
+used GPT-6 Luna as the agent and GPT-6.1 Terra alone for semantic
+judgments, both through Codex CLI. Direct checks used the released
+rules. The credential filter rejected two of 13,539 messages. We read
+back the other 13,537, including every listed source. The agent did
+not choose what to save. All 600 task keys are now exposed.
+
+The strongest lead is combining information across sources. The agent
+passed 50/127 tasks requiring multiple sources and 120/209 with multiple
+facts linked to one common source. In 71 failures the agent already
+had links for every fact before the first required effect. Check
+[what the agent received and did](DOLPHINBENCH_FULL_RESULTS.md#where-the-279-graded-failures-occurred)
+before attributing a loss to search.
 
 ### Confirmed task completions
 
-These four comparisons used **99 distinct tasks** across Alex, Morgan and
-Riley on 15 December. Compare left and right **within a row**. The tasks
+These earlier comparisons used **99 distinct tasks** across Alex, Morgan and
+Riley on 15 December. GPT-6 Luna acted and judged in separate sessions.
+Compare left and right **within a row**. The tasks
 and server versions change across rows. The last three rows give both
 agents the same history.
 
@@ -62,7 +76,7 @@ no grade. The last column uses only the 96 pairs with two grades. To
 [recount the rows](FINDINGS.md#recount-the-comparisons), keep ungraded
 attempts visible and exclude pilot schedules.
 
-**History helped in the first comparison.** The latest trial improved
+**History helped in the first comparison.** The fourth trial improved
 access to sources before action. Its six split decisions give a two-sided
 exact *p* of 0.6875. Task improvement remains uncertain. The subsequent
 [3.2.1 checks](RECALL_RELEASE_VERIFICATION.md) tested search and pagination
@@ -72,17 +86,16 @@ The original task grades stand.
 
 ## What remains
 
-1. **Find evidence before action.** In 10 of 14 discovery failures the
-   agent had seen no listed source before acting. Test a bounded follow-up
-   on new, unrelated queries. Track missed constraints, wrong alternatives,
-   calls, bytes and latency alongside source coverage.
-2. **Check action quality separately.** In three failures the agent had
-   already seen every required source. Test whether it selects the right
-   values and performs every requested action. Include cases with missing
-   or contradictory evidence.
-3. **Measure task outcomes on a frozen build.** Reserve fresh tasks before
-   tuning. Match histories, app state, actor, judge and budget. Report
-   gains, losses and ungraded attempts. A new paid run needs its own limit.
+1. **Verify the instrument.** Reproduce the two missing tools. Check
+   ambiguous criteria blind to verdicts. Protect snapshot and withdrawal
+   rules under load. See the [priority order and gates](DOLPHINBENCH_STUDIES.md).
+2. **Test one change at a time.** Use new scenarios for search and
+   refinement (119 failures with incomplete links after a read), delivery
+   (89 without a checked effect or a prior memory call), and use of
+   evidence (71 with all links). These are diagnostic groups.
+3. **Measure task outcomes on independent histories.** Predeclare paired
+   comparisons, costs and stopping rules. A new paid run needs its own
+   limit. Replays preserve earlier grades.
 4. **For an upstream result**, qualify participant-driven ingestion, the
    upstream judging path and phase costs. Start a clean run of 13,539
    interactions and 600 tasks, then [verify its evidence](DOLPHINBENCH_IMPORT.md).

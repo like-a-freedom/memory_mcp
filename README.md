@@ -2569,9 +2569,11 @@ ev="$PWD/target/debug/memory-agent-eval"
 
 * **Native suites** run synthetic trials against the ordinary stdio server.
   [Add a suite, replay or merge results](docs/evals/ADDING_A_SUITE.md).
-* **DolphinBench** uses an external runner. [Set up the participant](docs/evals/DOLPHINBENCH_P0.md)
-  or [verify a complete submission offline](docs/evals/DOLPHINBENCH_IMPORT.md).
-  The local paired studies supply no official 600-task score.
+* **DolphinBench** uses an external runner. The [full local run](docs/evals/DOLPHINBENCH_FULL_RESULTS.md)
+  confirmed 317 of 600 tasks with GPT-6 Luna as agent and GPT-6.1 Terra
+  as sole semantic judge. No official submission was made.
+  [Set up the participant](docs/evals/DOLPHINBENCH_P0.md) or
+  [verify a complete submission offline](docs/evals/DOLPHINBENCH_IMPORT.md).
 * **Legacy suites** retain the default `legacy` feature. Reproduce earlier
   runs with their [original profiles and contracts](docs/evals/LEGACY_PROFILES.md).
 

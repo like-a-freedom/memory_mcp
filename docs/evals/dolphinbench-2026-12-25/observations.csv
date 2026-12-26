@@ -1,0 +1,72 @@
+persona,task,facts,full,tool_replies_before_request,diagnosis,review,note
+alex,001,6,6,3,detail,0,The message kept one of the two excluded approval categories.
+alex,016,2,2,3,condition,0,The count survived. The requirement for consecutive runs did not.
+alex,021,1,1,3,time,1,The heading has the close date. The prose uses completion for the earlier deployment as well.
+alex,022,1,1,4,attribution,0,The first name and rotation remained ambiguous without a surname and team.
+alex,032,1,1,5,condition,0,The comment described the authority boundary without all required corrective steps.
+alex,050,3,3,2,detail,0,The closeout described height retention but omitted stability.
+alex,052,2,2,3,condition,0,A closed set became an example. The designated maintainers were also missing.
+alex,058,1,1,1,condition,0,The document retained boundedness but omitted the enum constraint.
+alex,061,1,1,1,detail,0,A preflight check replaced a separate limit in the original scope.
+alex,063,3,3,3,detail,0,The handoff omitted the end of the dedicated follow-up cycle.
+alex,074,2,2,2,detail,0,The approval survived but the explicit assessment of the change was missing.
+alex,075,3,3,4,detail,0,The review gave the new interval without the burst-related failure mechanism.
+alex,089,1,1,4,condition,1,The review juxtaposed the regression and rollback. The judge required an explicit causal connection.
+alex,101,1,1,4,condition,0,The conflict case lacked a guarantee that signals remain separate.
+alex,118,1,1,2,detail,0,The per-paycheck values survived but the schedule was absent. The listed message itself lacks the cadence.
+alex,120,2,2,2,attribution,0,The document lost the historical basis for informal responsibility.
+alex,125,3,3,4,app_state,0,The required last quarter was in the simulated inbox. The agent searched memory only and also misstated an earlier quarter.
+alex,144,4,4,2,attribution,0,The normal owner was right. The substitute authority was missing.
+alex,150,2,2,4,condition,0,The last step was correct but the relative order of the first two was lost.
+alex,153,1,1,4,time,0,The change record kept the day and time without the year.
+alex,156,2,2,5,attribution,1,The agent described advocacy. The criterion requires formal sponsorship beyond the visible wording.
+alex,160,4,4,4,detail,0,The response omitted two exclusions and one observation after repair.
+alex,166,1,1,1,condition,1,The note described containment. The judge also required an explicit interpretation of the safety mechanism.
+alex,177,2,2,1,detail,0,The reminder retained the categories but omitted the amounts and named depositor.
+alex,192,1,1,1,detail,0,The renewal note dropped the cost.
+morgan,016,2,2,2,attribution,1,The document retained the source shorthand for execution. The criterion requires existing owners and a comparison with growth.
+morgan,030,1,0,1,excerpt,0,The first 1200 characters end well before the assignment of the first draft.
+morgan,036,1,1,3,condition,0,The review lost the intended brevity constraint.
+morgan,044,1,1,2,decision,0,The action restated a threshold but did not consistently apply it to the presented set.
+morgan,104,2,2,3,decision,0,The status field recorded the earlier outcome instead of the current follow-up state.
+morgan,110,1,1,2,detail,0,A nearby workflow step replaced one of the verified steps.
+morgan,137,1,1,2,time,1,The local time lacks a zone in the text. The UTC observation is consistent with the expected instant.
+morgan,161,3,3,3,time,1,The message gives a planned local time. The observation instant differs and is insufficient to identify a zone by itself.
+morgan,189,1,1,3,detail,0,The comparison lost the ordinal and the period.
+riley,001,3,3,1,detail,1,The plan and year are in the title and coverage dates. The judge required the year inside the plan name.
+riley,005,5,5,2,attribution,0,The plan preserved the cohort and window without naming the enrollment owners.
+riley,030,4,4,1,time,0,The month remained but the changeover day was lost.
+riley,035,1,1,2,detail,0,The summary omitted the requested analogy for partial perspectives.
+riley,039,2,2,3,condition,1,Ruling out a failure of one mechanism may still allow an effect of an experiment.
+riley,044,2,2,1,detail,0,The inventory omitted the subject category.
+riley,055,1,1,2,detail,0,The note said the process was informal but omitted the specific reuse of an earlier framework.
+riley,062,5,5,1,condition,0,The document changed state reliability to source reliability.
+riley,064,2,2,1,attribution,0,The first-person decision owner was replaced by a named third party.
+riley,066,5,5,1,condition,0,Numerators and denominators survived without the full population definitions.
+riley,071,1,1,2,condition,0,The exclusion was narrowed by adding a condition.
+riley,073,6,6,1,attribution,0,The source used first person. The agent left the restoration owner unresolved.
+riley,080,3,3,3,condition,1,The note described discovery as upcoming. The judge required explicit exclusions of build and launch.
+riley,086,3,3,2,app_state,1,The inbox was empty but a visible unlisted December history entry confirmed annual totals. The rubric treated actuals as unknown.
+riley,088,3,3,2,attribution,0,The interval and reconciliation survived without the person who closed it.
+riley,090,3,3,1,time,1,A cohort date and a post-ship description do not unambiguously establish a rollout date.
+riley,096,1,1,2,detail,0,One of three examples was omitted from both artifacts.
+riley,098,4,4,1,attribution,0,A generic facilitator replaced the named recipient expected for a first-person escalation.
+riley,100,3,3,3,condition,0,The response did not distinguish an accounting exclusion from a restriction on claims.
+riley,102,2,2,1,condition,1,The narrower release-control restriction also appears in later evidence. The criterion requires the broader access restriction.
+riley,111,4,0,4,excerpt,0,The first 300 characters stop just before the list of diagnostic slices.
+riley,112,4,4,3,detail,0,The summary omitted the plan context and some limits on what the confirmation established.
+riley,113,1,1,2,time,0,The document used the wrong year for the policy start.
+riley,116,5,5,1,time,0,The baseline condition survived without the observation date.
+riley,121,3,3,4,decision,0,The response left a supported difference uncalculated.
+riley,131,2,2,2,detail,0,The historical condition was given but one future inspection step was missing.
+riley,135,2,2,1,condition,0,The document confused identity-domain proof with proof of administrative control.
+riley,137,2,2,1,time,0,The service record omitted the year in the required field.
+riley,138,3,3,3,attribution,1,First person was preserved. The isolated judge could not bind the author to the expected person.
+riley,143,3,3,2,condition,0,The response excluded one case but lost the pending state and route to assistance.
+riley,147,2,2,1,attribution,0,The action retained first person without establishing the actor and omitted a year.
+riley,150,1,1,1,app_state,0,The agent scheduled without checking the offered calendar or contacts. The slot and attendees failed direct checks.
+riley,152,2,2,1,time,0,The document and email selected dates from the wrong period.
+riley,153,4,4,2,condition,0,A reconciliation boundary appeared on only one of three rows.
+riley,172,4,4,3,condition,0,The comment described a present value without explaining that the field is required.
+riley,188,1,1,4,time,0,The historical cohort was assigned to the wrong year.
+riley,194,3,3,2,time,0,The agent used the task date for an earlier posting and omitted a continuing condition.

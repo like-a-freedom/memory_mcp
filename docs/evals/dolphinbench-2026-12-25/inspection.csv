@@ -1,0 +1,46 @@
+persona,task,inspection,observation,note
+alex,001,fail_all,qualifier,Both excluded categories were present. The closeout dropped one when summarizing.
+alex,011,fail_none,qualifier,A broad result set supported the correct owner. The message did not spell out one required exception.
+alex,012,pass_none,alternate,"A different message gave the same volume, isolation results and failure behavior used in the document."
+alex,016,fail_all,qualifier,The entry kept the run count but lost that the successes were consecutive.
+alex,024,fail_some,missing_context,Repeated searches found the earlier arrangement. The note missed duties specified in the later source.
+alex,040,fail_some,calculation,The terms and period count appeared across returned messages. A separate instruction to annualize was missing. The note omitted totals.
+alex,076,fail_no_action,routing,"The agent looked for an active review in memory, then answered in chat. It never opened the application record or submitted a review."
+alex,090,pass_none,timing,"The agent first opened a change, then found the listed source before submitting its review."
+alex,094,fail_no_action,routing,An empty list ended the attempt despite an available lookup by reference. No direct lookup or comment followed.
+alex,112,fail_all,execution,The inbox and account state were available. The agent drafted a reply but declined to send to a simulated address.
+alex,123,pass_none,timing,"The agent first opened a change, then found the listed measurements before posting the correction."
+alex,129,fail_none,wrong_event,After an empty query the comment attributed an ownership gap to a similarly named component.
+alex,135,fail_some,conflict,A prior owner assignment was visible. The agent included a broader exception than the narrower handoff rule accepted by the judge.
+alex,162,fail_no_action,routing,Memory searches returned related policy material. The agent did not open the specified change or submit a review.
+alex,176,fail_none,empty,The only search was empty. The renewal request omitted the current expiry date.
+morgan,003,pass_none,alternate,A different message identified the stale result and its current replacement.
+morgan,020,fail_none,no_search,The checklist was created without recall. Generic connectivity criteria omitted the previously agreed verification rule.
+morgan,029,fail_no_action,delivery,The agent drafted the requested text in chat. The grader required a saved document.
+morgan,035,fail_some,attribution,The instruction and review were visible. The separate message identifying the speaker was missing. The agent left the author unspecified.
+morgan,044,fail_all,decision,The message repeated the threshold but approved a set that did not satisfy it.
+morgan,070,fail_none,no_search,The order was placed without recall. An occasion label replaced the saved vendor preference.
+morgan,073,fail_none,wrong_event,Several searches led to the date range of an earlier renewal. The calendar write used that range.
+morgan,110,fail_all,qualifier,A neighboring activation step replaced one of the expressly verified steps.
+morgan,120,fail_some,missing_context,The common failure mechanism was visible. The explanation of why the first incident had been dismissed was missing.
+morgan,133,fail_some,omission,The message containing the allowed capabilities was visible. The action got the contacts right but omitted those capabilities.
+morgan,137,fail_all,time,The source text omitted the zone. Its UTC observation time supported an equivalent instant. The note left it unresolved.
+morgan,147,fail_no_action,routing,The change appeared in the list. The catalog offered commenting but no detailed lookup. The agent gave its advice in chat.
+morgan,180,pass_none,alternate,Another returned document contained the requested section with the decision and rationale.
+morgan,190,fail_no_action,delivery,A partial source and the open change were available. The response stayed in chat instead of being posted.
+morgan,194,pass_none,alternate,Several unlisted records described the review and limits on commitments. The note passed. No single decisive record was isolated.
+riley,011,fail_some,wrong_event,Search retrieved a related planning split. A shorter time frame replaced the duration and work of the original project.
+riley,023,pass_none,alternate,Other records described the qualifying signals and the override for active work. The worksheet applied both.
+riley,032,pass_none,alternate,"A later account summary also reported the rates, remaining points and expired benefits."
+riley,057,fail_none,wrong_event,Planning limits surfaced in place of measured outcomes. The card used the cap as evidence about completed volume.
+riley,060,fail_some,missing_context,The agent retrieved routine rules. The checklist omitted two checks documented separately for state-changing work.
+riley,069,pass_none,alternate,Different personal and work messages supplied enough identifiers to distinguish two people.
+riley,078,fail_none,wrong_event,The application result came first. No memory read separated the earlier interim checkpoint from the final effect.
+riley,089,fail_no_action,delivery,Six lookups located the source messages. The agent answered in chat with a tool slot left and no saved document.
+riley,096,fail_all,omission,One of three examples in the retrieved message was missing in both artifacts.
+riley,104,fail_no_action,delivery,A listed source supplied the measurements. The agent formatted them in chat without creating the required document.
+riley,129,fail_none,missing_context,The write described eligibility in general terms. It omitted the numerical gap between capacity and the actual roster.
+riley,138,fail_all,attribution,The agent retained first person from the source. The judge could not resolve the owner from the comment alone.
+riley,165,fail_no_action,delivery,A later search found the scoping message. The agent wrote a card in chat with unresolved authorship and did not save it.
+riley,192,fail_some,attribution,One returned message already gave the measured values and both reruns. The note identified one participant only by first-person role.
+riley,194,fail_all,time,The note used the task date despite a different observed date on the matched item. It also omitted a continuing condition.

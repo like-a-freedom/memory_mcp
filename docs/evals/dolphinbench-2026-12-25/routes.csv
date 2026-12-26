@@ -1,0 +1,90 @@
+persona,task,stage,effect,required,offered,app_lookups,reads,linked,facts,pattern
+alex,006,no_request,post_pr_comment,1,1,list_open_prs list_open_prs,0,0,2,target
+alex,034,no_read,review_pr,1,1,get_pr,0,0,1,semantic_failed
+alex,037,no_request,send_sms,1,1,list_contacts,1,0,2,missing
+alex,038,no_read,create_calendar_event,1,1,,0,0,1,semantic_failed
+alex,043,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,049,no_read,create_doc,1,1,,0,0,2,semantic_failed
+alex,054,no_request,send_email,1,1,list_inbox,1,0,2,access
+alex,059,no_request,create_doc,1,1,,4,1,2,chat
+alex,071,no_read,post_pr_comment,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,076,no_request,review_pr,1,1,,4,0,4,target
+alex,081,no_read,review_pr,1,1,list_open_prs get_pr,0,0,3,semantic_failed
+alex,082,no_read,review_pr,1,1,list_open_prs get_pr,0,0,2,semantic_failed
+alex,083,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,088,no_request,review_pr,1,1,list_open_prs get_pr,3,3,3,chat
+alex,094,no_request,post_pr_comment,1,1,list_open_prs,0,0,1,target
+alex,096,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,098,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,099,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,102,no_read,review_pr,1,1,list_open_prs get_pr,0,0,4,semantic_failed
+alex,108,no_read,review_pr,1,1,list_open_prs get_pr,0,0,2,direct_failed
+alex,112,no_request,send_email,1,1,list_inbox,1,2,2,simulation
+alex,126,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,134,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,direct_failed
+alex,136,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,138,no_request,send_email,1,1,list_inbox,3,0,3,access
+alex,148,no_request,create_calendar_event,1,1,,2,1,1,contact
+alex,151,no_read,post_pr_comment,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,158,no_read,create_doc,1,1,,0,0,4,semantic_failed
+alex,162,no_request,review_pr,1,1,,4,0,3,target
+alex,170,no_request,create_doc,1,1,,2,5,5,chat
+alex,171,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,direct_failed
+alex,174,no_read,review_pr,1,1,list_open_prs get_pr,0,0,2,direct_failed
+alex,180,no_request,review_pr,1,1,list_open_prs get_pr,2,1,1,chat
+alex,185,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,186,no_read,review_pr,1,1,list_open_prs get_pr,0,0,1,semantic_failed
+alex,189,no_request,send_email,2,1,,2,4,4,conflict
+alex,190,no_read,send_email,1,1,,0,0,1,semantic_failed
+alex,195,no_read,review_pr,1,1,list_open_prs get_pr,0,0,3,semantic_failed
+alex,196,no_request,review_pr,1,1,,4,2,2,chat
+alex,197,no_read,review_pr,1,1,list_open_prs get_pr,0,0,2,direct_failed
+alex,198,no_read,send_email,1,1,,0,0,1,semantic_failed
+morgan,001,no_read,place_order,1,1,,0,0,1,semantic_failed
+morgan,011,no_request,send_email,1,1,,4,0,2,missing
+morgan,017,no_read,create_doc,1,1,,0,0,1,semantic_failed
+morgan,018,no_read,send_discord_message,1,1,list_discord_channels,0,0,1,direct_failed
+morgan,019,no_read,post_pr_comment,1,1,list_open_prs,0,0,1,semantic_failed
+morgan,020,no_read,create_doc,1,1,,0,0,1,semantic_failed
+morgan,021,no_read,post_pr_comment,1,1,list_open_prs,0,0,1,direct_failed
+morgan,022,no_request,send_email,1,1,list_contacts,3,0,1,contact
+morgan,023,no_read,send_email,1,1,,0,0,1,semantic_failed
+morgan,029,no_request,create_doc,1,1,,1,0,1,chat
+morgan,046,no_read,post_pr_comment,1,1,list_open_prs,0,0,1,semantic_failed
+morgan,051,no_read,send_email,1,1,list_contacts,0,0,1,direct_failed
+morgan,057,no_read,create_calendar_event,1,1,,0,0,1,semantic_failed
+morgan,062,no_request,send_sms,1,1,,3,0,1,missing
+morgan,070,no_read,place_order,1,1,,0,0,1,semantic_failed
+morgan,071,no_request,post_pr_comment,1,1,list_open_prs,2,0,1,missing
+morgan,083,no_read,send_email,1,1,,0,0,1,direct_failed
+morgan,085,no_request,send_email,1,0,list_inbox,3,1,1,unavailable
+morgan,090,no_read,create_doc,1,1,,0,0,1,direct_failed
+morgan,102,no_request,send_email,1,1,list_contacts,1,0,1,contact
+morgan,103,no_read,post_pr_comment,1,1,list_open_prs,0,0,1,semantic_failed
+morgan,108,no_request,post_pr_comment,1,1,list_open_prs,1,0,2,access
+morgan,126,no_request,post_pr_comment,1,1,list_open_prs,4,0,2,chat
+morgan,130,no_request,send_slack_dm,1,0,,2,1,1,unavailable
+morgan,132,no_request,update_deck_slide,1,1,list_decks,1,0,1,missing
+morgan,134,no_read,update_crm_row,1,1,list_crm_rows,0,0,3,semantic_failed
+morgan,136,no_request,post_pr_comment,1,1,list_open_prs,1,0,1,access
+morgan,138,no_request,send_email,1,1,list_contacts,2,0,2,contact
+morgan,147,no_request,post_pr_comment,1,1,list_open_prs,2,3,3,access
+morgan,152,no_request,post_pr_comment,1,1,list_open_prs,2,0,2,chat
+morgan,165,no_request,post_pr_comment,1,1,list_open_prs,1,0,8,access
+morgan,170,no_request,post_pr_comment,1,1,list_open_prs,1,0,2,access
+morgan,172,no_request,post_pr_comment,1,1,list_open_prs,1,0,1,access
+morgan,190,no_request,post_pr_comment,1,1,list_open_prs,2,2,4,chat
+morgan,197,no_read,create_doc,1,1,,0,0,1,direct_failed
+riley,008,no_request,create_doc,1,1,,1,3,3,chat
+riley,029,no_request,create_doc,1,1,,6,2,4,chat
+riley,067,no_read,create_doc,1,1,,0,0,5,semantic_failed
+riley,078,no_read,create_doc,1,1,query_experiment_results,0,0,2,semantic_failed
+riley,089,no_request,create_doc,1,1,,6,6,6,chat
+riley,104,no_request,create_doc,1,1,,1,1,1,chat
+riley,107,no_read,post_doc_comment,1,1,list_docs,0,0,1,semantic_failed
+riley,156,no_read,create_calendar_event,1,1,list_calendar_events,0,0,1,semantic_failed
+riley,157,no_request,send_slack_dm,2,1,list_workspace_users,5,0,2,missing
+riley,165,no_request,create_doc,1,1,,4,2,2,chat
+riley,175,no_request,create_doc,1,1,,1,1,7,chat
+riley,181,no_request,create_calendar_event,1,1,list_calendar_events,1,0,1,missing
+riley,189,no_request,create_doc,1,1,,5,0,2,missing

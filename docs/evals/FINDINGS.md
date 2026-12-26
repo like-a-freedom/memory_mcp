@@ -1,5 +1,9 @@
 # Which memory changes helped?
 
+The [25 December full run](DOLPHINBENCH_FULL_RESULTS.md) adds evidence
+on all 600 tasks. See the [next experiments](DOLPHINBENCH_STUDIES.md).
+The paired results below retain their original tasks and judge.
+
 **16 December 2026.** History helped GPT-6 Luna finish more tasks than
 empty memory. Several search changes made sources easier to find. No
 paired server comparison has established a repeatable gain in completed
@@ -12,7 +16,7 @@ The [first diagnosis](DOLPHINBENCH_DIAGNOSIS.md#failure-analysis) classified
 lacked evidence after offline expansion. Four could have found it by
 reading further. Three already had every listed source on the first pages.
 
-In the [last agent trial](DOLPHINBENCH_DISCOVERY.md#evidence-and-actions),
+In the [fourth paired trial](DOLPHINBENCH_DISCOVERY.md#evidence-and-actions),
 both agents requested a checked action on 28 tasks requiring 63 facts.
 The reference saw a complete listed document for 20 facts before acting.
 The candidate saw one for 30. Coverage of **every** required fact rose

@@ -67,3 +67,75 @@ deployable policy.
    under optional and strict search. Any disagreement or cap is a
    reason to inspect the diagnostic before interpreting a result.
    Recheck stable pages on both binaries and keep raw text private.
+
+## Results · after grading
+
+The [185 opening chains](depth.csv) matched across the original and
+`16082f44`. We checked the recorded first page, optional opening,
+overview, every continuation and every diagnostic partition, ignoring
+only opaque handle values. No throttling or truncated traversal.
+We used no model calls. Neither actor nor judge saw these probes.
+
+### Relative to what was visible before the effect
+
+| Optional search | Added links out of 205 in failures | Failures helped / fully covered out of 119 | Added links out of 104 in passes | Passes helped / fully covered out of 66 |
+|---|---:|---:|---:|---:|
+| First page | 58 | 36 / 29 | 38 | 25 / 23 |
+| First two if available | 75 | 46 / 37 | 45 | 31 / 28 |
+| All selected pages | 123 | 70 / 66 | 64 | 44 / 40 |
+| Also partition by observation date | 163 | 95 / 89 | 83 | 54 / 51 |
+
+These are cumulative gains. The first page in the 185 tasks cost
+928,790 bytes of primary text, the second 941,682 more across 173
+available cursors. Only 158 tasks had two spare calls. Page two added
+a new link in 17 tasks, 15 within that budget, nine of them failures.
+An alternative overview opening cost 405,615 bytes and added 102 links
+versus 96 for the ordinary opening. Shorter excerpts can hide the key
+detail. Count the cost of verifying the full message.
+
+Exhausting optional selections took **3,086 pages**, 10,840,671 bytes
+of primary text and 10,826 distinct IDs summed per task. The median
+was eight pages, p95 83 and maximum 137. Only 15 tasks had enough
+unused calls. Of 185 openings, 165 hit the selection bound. None
+had an existing window. Diagnostic partitions consumed **15,092**
+additional pages, including intermediate limited pages. Every
+originally selected primary ID appeared in its partitioned results.
+
+### Relative to all previous probes combined
+
+The earlier diagnostics left **97** gaps across both outcomes.
+Of these, **30** appeared later in the optional selection, **24**
+only after partitioning and **43** remained absent. Partitioning
+varies the candidate pool. It is not a cheap or label-free strategy
+for an agent to discover the right date.
+
+We tested [all 97](day.csv) on their listed observation days. Per
+binary, the 66 openings led to 71 groups of direct reads, 71 optional
+searches and 588 strict single-run searches. None needed a second
+page or reported a selection limit. All 97 full sources were
+readable. The day-specific optional search returned exactly the
+same 54 occurrences as the exhaustive comparison. Overlapping fact
+requirements can refer to the same item. Count a probe once per
+task and day, a fact once per requirement.
+
+| Group | No single probe found the source | One | Two or more |
+|---|---:|---:|---:|
+| Reached in failed tasks | 0 | 0 | 45 |
+| Still absent in failed tasks | 10 | 17 | 4 |
+| Reached in passed tasks | 0 | 0 | 9 |
+| Still absent in passed tasks | 3 | 5 | 4 |
+
+The eight exceptions in the last column came from four tasks. Three
+missing links in Alex 078 shared a quoted opening, and Riley 182 used
+negation. Both cases can trigger all-term matching. In the successful
+controls Riley 168 and 191, fewer than two matching alphabetic runs
+appeared outside tokens containing digits. A fragment of a code does
+not supply an independent topical clue. We repeated the probes to
+classify the matched runs and verified the original page digests.
+See the [search contract](../../superpowers/specs/2026-12-13-agent-memory-interface-design.md).
+
+**Limit of this diagnosis.** We already supplied the right day.
+Even then, 22 of 51 positive individual probes counted per unresolved
+occurrence also returned other primary items. An extra item need not
+be wrong. A broad one-word fallback still requires a separate study
+of incorrect matches, cost and negative cases.
