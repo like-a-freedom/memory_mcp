@@ -148,13 +148,17 @@ pairs, keeping the original opening for each policy.
 | Missing condition | 12 | 0 | 0 | 0 | 0 | 0 |
 | **Separate check** · condition first on the same split histories | 12 | 1 | 1 | 2 | 7 | 7 |
 
-Every extended history offered a cursor and no short history did.
-This design cannot separate cursor availability from length. For the
+With the rule first, 24 of 24 extended histories offered a cursor.
+With the condition first, four of six extended histories did. No
+short history did in either direction. The main comparison cannot
+separate cursor availability from length. For the
 six absent histories with a cursor, the five paths in table order exposed
 an inapplicable version in 1, 1, 5, 6 and 6 cases. The counts were the
 same without a cursor. Wrong-target counts were 3, 3, 4, 3 and 4 with
 a cursor and 3, 3, 5, 3 and 5 without. No empty opening occurred in the
 12 condition-first checks either. Empty searches remain untested here.
+Missing conditions have no qualifying passage by construction. A zero
+in that row says nothing about a caller's ability to abstain.
 
 ### What filtering partial matches changed
 
