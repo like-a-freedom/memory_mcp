@@ -38,3 +38,32 @@ detail level, dates, scope and window. Do not feed any variant to an agent.
    opaque handles private. Report coverage changes separately for
    failures and passes. These observations cannot change the grade,
    identify a new policy or establish that a search should be broader.
+
+## Matching within a known day · exploratory extension
+
+The first partial traversal found both late matches and unresolved
+links. Before testing why, keep **all 97** occurrences from the
+original residual set. Those recovered by traversal are controls.
+Use the **listed date only after grading** to remove most competition.
+This is deliberately unavailable to an agent and cannot estimate a
+deployable policy.
+
+1. For each distinct listed source, read the full text by ID at the
+   original opening clocks, on its UTC observation day. Verify the
+   source and record any visibility failure separately.
+2. Keep the opening words as optional clues and retrieve every primary
+   item on that date. Check for selection limits and count reachable
+   sources. Compare with the prior traversal. A source may have
+   several valid alternatives on different days.
+3. Use maximal Unicode alphanumeric runs in the opening as individual
+   strict queries, deduplicating by case. Keep digits. In each listed
+   source count the distinct probes that returned that same source.
+   Never combine hits from different alternatives into joint support.
+   Keep the highest count across alternatives per occurrence. Track
+   the other primary IDs returned by each probe on the same day.
+4. Compare zero, one and several successful probes in reached and
+   unreached cases. A probe measures server behavior, not exact
+   database tokens. Inflections, codes and dates can behave differently
+   under optional and strict search. Any disagreement or cap is a
+   reason to inspect the diagnostic before interpreting a result.
+   Recheck stable pages on both binaries and keep raw text private.
