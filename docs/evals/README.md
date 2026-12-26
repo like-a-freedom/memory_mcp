@@ -7,6 +7,7 @@ measures one agent, memory configuration, simulator and judge. We have
 no official submission or paired estimate of the latest server changes.
 
 [Recount the data](dolphinbench-2026-12-25/README.md) ·
+[Trace multi-source failures](DOLPHINBENCH_SOURCE_AUDIT.md) ·
 [Investigate the losses](DOLPHINBENCH_STUDIES.md) ·
 [Recall under memory pressure](../performance/RECALL_PRESSURE_4_1_5.md)
 

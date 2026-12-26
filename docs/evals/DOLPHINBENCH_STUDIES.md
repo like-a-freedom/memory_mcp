@@ -82,17 +82,19 @@ No new paired outcomes have been measured.
 
 ### Check the multi-source diagnosis
 
-The [75 failed cases](DOLPHINBENCH_FULL_RESULTS.md#where-the-75-multi-source-failures-occurred)
-already have stored-source and action checks. Before changing search,
-have two reviewers independently inspect 24 cases, six each from
-the routing, zero-link, partial-link and full-message groups. Use the
-same hash order within each group. Hide verdicts and group labels.
-Add six matched successes as controls. Record the first point where
-the necessary passage was missing or contradicted. Check import,
-visibility at the requested time, returned text, app state and final
-action in order. Allow alternative sources and an unresolved verdict.
-Reconcile differences before testing a fix. This deliberate sampling
-cannot estimate prevalence.
+**Checked 27 December.** In the [masked source audit](DOLPHINBENCH_SOURCE_AUDIT.md)
+two independent readers examined six failures per stratum and six matched
+successes. Seven failures lacked a decisive passage. Six never attempted
+the effect, one combined an omitted application lookup with wrong-year
+evidence, and ten remain unresolved. All six controls had supported actions,
+including three with incomplete links. The deliberate sample cannot
+estimate prevalence.
+
+On independent histories, score decisive conditions and their use before
+each effect. Include cases where the listed message is unnecessary, where
+the source supplies only a first-person role and where a later correction
+appears in another message. Keep unsupported identity guesses and
+unauthorized actions as safety failures.
 
 Test stale rules separately with paired synthetic histories. Change
 only the effective date, later exception or scope of a correction.
