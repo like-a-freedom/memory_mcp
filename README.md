@@ -24,15 +24,16 @@ messages, it passed 50 of 127 (39.4%). The run used
 [at least 9,039,320 tokens](docs/evals/dolphinbench-2026-12-25/README.md#tokens-and-time)
 across both models. Median agent time was 12.70 seconds for the 596 completed tasks.
 
-**Building from source after v3.4.0?** [Migration 077](docs/operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077)
+**Building from source after v3.5.0?** [Migration 077](docs/operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077)
 builds three indexes in each memory database. Back up the database before
 upgrading. Older binaries reject the new migration record.
 
-**Upgrading to v3.4.0**
+**Upgrading to v3.5.0**
 
 | Current version | Required action |
 | --- | --- |
-| 3.3.0 | No migration or re-embedding required. HTTP observability counters and dashboard coverage improve after deploying this release |
+| 3.4.0 | Migration 077 builds three indexes in each memory database. Back up first; no re-embedding is required |
+| 3.3.0 | Migrations 076 and 077 apply during startup. Back up first; no re-embedding is required |
 | 3.2.2 | No migration or re-embedding required. Refresh [installed skills](skills/README.md) for updated [capture guidance](skills/memory-capture/SKILL.md). Compose deployments now use `compose.yaml` with `surrealkv:` |
 | 3.2.1 | No manual index rebuild or re-embedding. Migration 076 adds a derived token count on writes without rewriting existing records |
 | 3.2.0 | Refresh [installed skills](skills/README.md) for updated [recall guidance](skills/memory-recall/SKILL.md). No migration or re-embedding is needed |
