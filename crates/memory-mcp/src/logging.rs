@@ -586,6 +586,8 @@ pub const OP_HTTP_REQUEST: &str = "http.request";
 /// means the check and the names cannot drift apart silently.
 pub const HTTP_OPERATIONS: &[&str] = &[
     OP_HTTP_REQUEST,
+    "http.admission.request_refused",
+    "http.admission.subscription_refused",
     "http.scheduler.failed",
     "http.job.failed",
     "http.job.panicked",

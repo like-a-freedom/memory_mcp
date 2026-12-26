@@ -50,8 +50,12 @@ pub fn install_recorder() -> Result<metrics_exporter_prometheus::PrometheusHandl
 /// Rebuilding a router on the same recorder must not reset live counters.
 #[cfg(feature = "prometheus")]
 pub(super) fn register_counters(base_path: &str) {
+    use super::logging::{REQUEST_REFUSED, SUBSCRIPTION_REFUSED};
     use crate::shared::observability::*;
 
+    for op in [REQUEST_REFUSED, SUBSCRIPTION_REFUSED] {
+        metrics::counter!(METRIC_RUNTIME_REFUSALS_TOTAL, "op" => op).increment(0);
+    }
     let route = metrics::SharedString::from_shared(format!("{base_path}/mcp").into());
     for method in ["read", "write", "update", "delete", "other"] {
         for outcome in ["2xx", "3xx", "4xx", "5xx"] {

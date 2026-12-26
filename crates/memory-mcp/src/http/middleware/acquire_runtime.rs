@@ -67,11 +67,16 @@ pub async fn acquire_runtime(
     // Shed excess traffic before loading the plan or committing any
     // quota. A client can retry a capacity refusal after a slot opens.
     let Ok(permit) = state.admission.try_acquire_for(is_subscription) else {
-        return (
-            axum::http::StatusCode::SERVICE_UNAVAILABLE,
-            "admission capacity exhausted",
-        )
-            .into_response();
+        use crate::http::logging::{REQUEST_REFUSED, SUBSCRIPTION_REFUSED, log_warn_at};
+
+        let op = if is_subscription {
+            SUBSCRIPTION_REFUSED
+        } else {
+            REQUEST_REFUSED
+        };
+        let detail = "admission capacity exhausted";
+        log_warn_at(op, detail, request_id);
+        return (axum::http::StatusCode::SERVICE_UNAVAILABLE, detail).into_response();
     };
     let ingest_cost = validated.and_then(|request| request.ingest_cost);
     let registry_plan = match state.registry.usage().load_plan(tenant.plan_version).await {

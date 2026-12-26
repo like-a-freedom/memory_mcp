@@ -24,6 +24,11 @@ use crate::logging::{LogLevel, StdoutLogger};
 /// it for one surface learns nothing new for another.
 pub(crate) const REQUEST_ID_HEADER: &str = "x-request-id";
 
+// Admission can also close during shutdown. These name the refusing gate,
+// without inferring the cause or including request data in a metric label.
+pub(super) const REQUEST_REFUSED: &str = "http.admission.request_refused";
+pub(super) const SUBSCRIPTION_REFUSED: &str = "http.admission.subscription_refused";
+
 /// The id of the request currently in flight, minted once by
 /// [`request_log`] and read by everything that has to name the same
 /// operation: the access log, the error envelope, and the audit trail.

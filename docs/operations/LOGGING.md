@@ -213,6 +213,11 @@ For a slow or timed-out `recall`, follow the same ID to
 [stage guide](RETRIEVAL_QUALITY.md#database-pressure) for `recall_stage`,
 the shared deadline and the corresponding latency summary.
 
+For HTTP 503 with `admission capacity exhausted`, look up
+`http.admission.request_refused` or `http.admission.subscription_refused`
+by the same ID. The [two gate counters](RETRIEVAL_QUALITY.md#small-host-profile)
+count requests refused before tool dispatch.
+
 ## How events are emitted
 
 Three facades, one pipeline:

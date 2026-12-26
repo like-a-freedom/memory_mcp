@@ -618,6 +618,7 @@ async fn full_request_gate_rejects_remember_without_spending_tenant_quota() {
     use memory_mcp::http::{config::HttpConfig, router::build_router};
     use serde_json::json;
 
+    let metrics = memory_mcp::observability::shared_test_handle().expect("recorder");
     let mut config = HttpConfig::default_for_test();
     config.global_request_limit = 2;
     let (state, _, key) = agent_http::configured_keys(&["memory:write"], config).await;
@@ -640,6 +641,7 @@ async fn full_request_gate_rejects_remember_without_spending_tenant_quota() {
         .tenant_id;
     let _first = state.admission.try_acquire().expect("first slot");
     let second = state.admission.try_acquire().expect("second slot");
+    let before = metrics.render();
     let args = json!({"items":[{"content":"sample"}]});
     let (status, body) = agent_http::response(
         &router,
@@ -675,6 +677,35 @@ async fn full_request_gate_rejects_remember_without_spending_tenant_quota() {
         .await
         .expect("usage after retry");
     assert_eq!((usage.episode_count, usage.ingested_bytes), (1, 6));
+    let series = r#"memory_runtime_refusals_total{op="http.admission.request_refused"}"#;
+    assert!(before.contains(&format!("{series} 0\n")));
+    assert!(metrics.render().contains(&format!("{series} 1\n")));
+}
+
+#[tokio::test]
+async fn full_subscription_gate_counts_a_separate_refusal() {
+    use memory_mcp::http::{config::HttpConfig, router::build_router};
+
+    let metrics = memory_mcp::observability::shared_test_handle().expect("recorder");
+    let mut config = HttpConfig::default_for_test();
+    config.subscription_limit = 1;
+    let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
+    let router = build_router(state.clone(), None).expect("router");
+    let _slot = state.admission.try_acquire_for(true).expect("subscription");
+    let before = metrics.render();
+    let (status, body) = agent_http::response(
+        &router,
+        &key,
+        "subscriptions/listen",
+        "",
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(body, "admission capacity exhausted");
+    let series = r#"memory_runtime_refusals_total{op="http.admission.subscription_refused"}"#;
+    assert!(before.contains(&format!("{series} 0\n")));
+    assert!(metrics.render().contains(&format!("{series} 1\n")));
 }
 
 #[cfg(feature = "mcp-apps")]

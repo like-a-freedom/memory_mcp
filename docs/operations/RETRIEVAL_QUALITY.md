@@ -117,8 +117,28 @@ or dispatching the tool. A refused write consumes no ingest quota at this
 gate. Back off and reduce concurrency. Keep any original idempotency key.
 Distinguish this exact response from quota denials, runtime pool exhaustion
 and database timeouts. Other failures can occur after a reservation.
-Subscriptions have their own gate.
-The standalone HTTP default stays at 256. Extra replicas, stdio clients
+
+Use the request ID to find `http.admission.request_refused` or
+`http.admission.subscription_refused`. The two gates have separate
+budgets. To count the refusals by gate over five minutes, use
+
+```promql
+sum by (op) (increase(memory_runtime_refusals_total{op=~"http[.]admission[.](request|subscription)_refused"}[5m]))
+```
+
+Both series start at zero. Each refusal is also one HTTP 5xx, so
+adding those counts would double-count the event. Check shutdown logs
+before attributing refusals to load. A closing process can refuse
+admission even with spare slots.
+
+An earlier, separate limit applies to API keys. If a valid client
+receives HTTP 401 during a burst, check the same request ID for
+`http.auth.rejected` with `reason=rate_limited`. The current HTTP
+server allows 20 requests per key in a one-second window. Slow the
+caller if this reason is confirmed. Other authentication failures
+need their own diagnosis.
+
+The standalone HTTP request limit stays at 256. Extra replicas, stdio clients
 and background jobs can still overlap at the same database.
 
 Four concurrent searches exhausted a [warmed 512 MiB container](../performance/RECALL_PRESSURE_4_1_5.md#linked-sources-and-low-io-timeouts)
