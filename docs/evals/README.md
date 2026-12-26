@@ -61,8 +61,10 @@ not choose what to save. All 600 task keys are now exposed.
 Both models recorded [at least 9,039,320 tokens](dolphinbench-2026-12-25/README.md#tokens-and-time).
 The median agent time was 12.70 s on 596 completed tasks. The agent
 passed 50/127 tasks requiring multiple sources and 120/209 with multiple
-facts linked to one common source. In 71 failures the agent already
-had links for every fact before the first required effect. Check
+facts linked to one common source. Of the 279 graded failures, 119 had
+incomplete links after a read and 89 merit a routing or delivery check.
+In 71 the agent already had links for every fact before the first
+required effect. These groups guide investigation. Check
 [what the agent received and did](DOLPHINBENCH_FULL_RESULTS.md#where-the-279-graded-failures-occurred)
 before attributing a loss to search.
 
@@ -100,10 +102,13 @@ The original task grades stand.
    the catalog on any new simulator. Review ambiguous cases blind to
    verdicts. Match [simple search](DOLPHINBENCH_STUDIES.md#matched-controls)
    to the same visible sources, permissions, pagination and payload limits.
-2. **Test one change at a time.** Use new scenarios for search and
-   refinement (119 failures with incomplete links after a read), delivery
-   (89 without a checked effect or a prior memory call), and use of
-   evidence (71 with all links). These are diagnostic groups.
+2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
+   found more complete passages and more distractors under every
+   continuation policy in the 48 primary histories. Keep the existing
+   guidance. On fresh histories
+   test whether the client chooses the authorized action and verifies
+   the destination, effective version and scope. Count correct
+   abstentions and unsupported transfers even when all facts are visible.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.

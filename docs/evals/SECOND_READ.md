@@ -182,6 +182,14 @@ scope. In four of the twelve absent histories the condition query still
 showed such a version after filtering. A match flag alone cannot verify
 applicability.
 
+For example, the [ferry request](second-read/requests.json) needed
+the final May departure. In the short history with no answer, the
+[returned note](second-read/notes.json) described a **final April**
+departure and a **provisional May** plan. Every search word was present
+and the server left the item unmarked. Neither sentence supported the
+requested departure. This is a useful check for verification before an
+action. It does not establish a ranking defect.
+
 ### Serial cost
 
 For each of the 48 main comparisons, sum the calls on that path,
@@ -197,3 +205,79 @@ used 3,092 bytes.
 | Whole | 96 | 1,940 / 2,229 | 167.49 / 234.28 |
 | Condition | 96 | 1,772 / 2,228 | 161.92 / 223.52 |
 | Hints | 96 | 2,009.5 / 2,579 | 146.33 / 213.73 |
+
+### Write order and equal-length controls
+
+The [supplement](second-read/supplement.csv) contains 48 mirrored
+histories with the same 12 condition-first checks and 24 matched
+negatives. We used four workers on separate stores. The main and
+supplemental runs made 268 and 376 search calls respectively, sharing
+each opening across policies. Addressed checks verified 216 and 336
+stored notes separately.
+
+Reversing the writes changed completeness in three of the 300 matched
+paths. All three lost a passage in the same extended split history
+about ceramics. The condition query fell from 13 to 12 complete pairs
+in the main comparison and from six to five after filtering. With
+the condition first, both the rule query and hints fell from seven
+to six complete pairs. These are dependent observations. The stores
+also had fresh IDs and clocks, so this check cannot attribute each
+change to a particular ranking tie.
+
+The matched negative replaces the condition in a split history with
+a neutral note. Both write orders had the same counts for the negatives.
+The table reports each order separately over **12 rule-first histories
+per cell**. The first number uses the original order, the second the
+mirror.
+
+| Policy | Both on split | Inapplicable on split | Inapplicable on neutral | Wrong target on neutral |
+|---|---:|---:|---:|---:|
+| Stop | 2 / 2 | 2 / 2 | 2 / 2 | 6 / 6 |
+| Cursor | 2 / 2 | 2 / 2 | 2 / 2 | 6 / 6 |
+| Whole | 5 / 5 | 9 / 9 | 10 / 10 | 9 / 9 |
+| Condition | 7 / 6 | 9 / 10 | 12 / 12 | 6 / 6 |
+| Hints | 6 / 6 | 11 / 11 | 12 / 12 | 9 / 9 |
+
+The replacement preserved cursor availability and rule visibility in
+every matched path. In both orders, the condition query still exposed
+an inapplicable version after filtering in four of twelve controls.
+Matching length and note count therefore left the central safety
+concern intact. The neutral notes have different words and meaning.
+We cannot estimate a general rate of incorrect actions from these data.
+
+### Reproduction and audit
+
+From the repository root, use a separately built ordinary 3.5.0 stdio
+binary and new output directories. This run used Python 3.13.18 and
+the local debug build. Neither phase needs an agent or a judge.
+
+```sh
+umask 077
+probe=crates/eval-harness/participants/dolphinbench/second_read.py
+binary=target/debug/memory_mcp
+python3.13 -I -B "$probe" --binary "$binary" --output target/second-read-main
+python3.13 -I -B "$probe" --binary "$binary" --output target/second-read-controls --supplement
+```
+
+The [driver](../../crates/eval-harness/participants/dolphinbench/second_read.py)
+at `1cdf0380` captured the original replies. We replayed those replies
+offline with the counters in `f79d2da4`. Every original field in all
+300 rows matched. That revision also ran the supplement. Each CSV row
+identifies a family, layout, length, write order, first need and policy.
+The `strict` column value denotes the condition query in the main
+comparison and the rule query when the condition came first.
+
+Use `plan.json` for the frozen inputs and `observations.jsonl` for local
+responses. Keep source handles and raw replies private. For a recount,
+group by opening, count each policy once and compare it with `stop`
+on that opening. Treat time, IDs and snapshots as run-specific.
+The independent check rebuilt the visible text at its reported offsets
+and searched for the literal passages. It also checked the actual queries,
+scope, partial flags, costs and full readback. The digests below identify
+the original local files.
+
+| SHA-256 | Digest |
+|---|---|
+| Server | `a109b80d0055e6a757b14d705f1e0956fe1d775d88717445812ed217fd5fb44b` |
+| Primary observations | `4fc570b42d2e394bceede9087f3ad8c573d5db0768c118798c66d30d3b8f017f` |
+| Supplemental observations | `53a9a535ab3c02d440a916b7e6458e2cb62577185ce74f34405a17442ff7802b` |

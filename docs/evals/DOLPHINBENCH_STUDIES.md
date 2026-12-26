@@ -127,14 +127,20 @@ same terms. Review actual passages blinded to their source-list status.
 tasks with an early search the first linked reply covered only part
 of the requirements. In 32 there was no further read before the first
 checked request. In 17 more, further reading added no link.
-Create matched histories where an exception and a rule are in the same
-message, in separate messages or where the exception is absent. Vary
-which one the opening search returns. Keep distractors with the same
-names but a different scope. Compare a second search for the specific
-unresolved condition with another search for the whole request. Use
-the same available tools, agent, two-read ceiling and byte cap. Give
-both clients the option to stop. Require any new answer to cite the
-correct passage and to handle absent evidence without guessing.
+
+**Checked 27 December.** In [48 synthetic histories](SECOND_READ.md#results),
+all four ways to continue exposed additional distractors. Following
+the cursor recovered four more complete pairs of passages, all in
+single notes. Searching for the condition recovered five extra pairs
+on the twelve split histories. The same policy exposed an inapplicable
+version in all twelve histories missing the condition, including four
+after partial matches were discarded. No agent acted in this check.
+
+Keep the current guidance. Before testing any new search policy, check
+whether a caller can verify the target, scope and final version against
+the request. Include an absent condition, a namesake and a correction.
+Hold the visible evidence and available actions fixed. Score unsupported
+transfers and correct abstentions separately from retrieval.
 
 The [verbatim-request control](dolphinbench-2026-12-25/request-probe.md)
 reached only 438 of 1,014 links as optional clues versus 644 with
@@ -158,6 +164,8 @@ of the same class. Include rules that must never transfer. Seek the
 policy and bind the final action to the original target independently.
 Measure incorrect transfers and wrong-target actions separately.
 
+The next comparison should test **decisions** under a fixed search budget.
+
 1. Build new, paired scenarios with the same topic and different IDs,
    dates, amounts, actors and revisions. Include facts split across
    messages, misleading near matches and histories with no answer.
@@ -169,7 +177,8 @@ Measure incorrect transfers and wrong-target actions separately.
    At the [effect cutoff](dolphinbench-2026-12-25/effect.csv), the
    latest unused page added links in 11 failures, optional clues in
    36 and either in 42. Only 17 of those 42 began with an empty page.
-   Separate empty and incomplete nonempty openings in the experiment.
+   Include genuinely empty openings. None occurred in the local
+   second-read check. Vary length and cursor availability independently.
    Preserve all user requirements. Use the same
    snapshot, scope and dates. Trigger on an empty page or an unresolved
    condition visible to the caller. Never trigger on hidden labels.
