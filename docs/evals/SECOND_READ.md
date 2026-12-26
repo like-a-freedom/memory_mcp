@@ -105,3 +105,91 @@ length and order. The original absent histories have one fewer note and
 cannot by themselves isolate absence. Keep all supplemental results
 separate. Run supplemental stores concurrently for correctness checks
 only. Do not pool their times with the serial run.
+
+## Results
+
+**No second read met the safety criterion across the original histories.**
+The next page recovered four complete pairs of passages. One of those
+four paths also exposed a wrong target and an inapplicable alternative.
+Looking up the condition with optional clues recovered ten pairs. Only
+one of those ten paths showed neither type of distractor. We kept the
+server, client instructions and historical task scores unchanged.
+
+These are six synthetic requests in English and Russian. A path succeeds
+at finding evidence when the caller can see both exact passages before
+acting. Even a fragment of a wrong target or an inapplicable version
+counts as exposure. A path can do both. We measured neither which text
+an agent would trust nor whether it would complete a task.
+
+### What a second read added
+
+The [primary rows](second-read/results.csv) contain 48 histories with
+the rule requested first (`first=base`). Of these, 36 contain both
+passages. All 48 openings returned text, seven were already complete
+and 41 were incomplete. Each column counts histories. Parentheses show
+how many additional histories exposed that category after the opening.
+
+| Policy | Rule | Condition | Both | Wrong target | Inapplicable version |
+|---|---:|---:|---:|---:|---:|
+| Stop | 33 | 7 | 7 | 22 | 6 |
+| Follow cursor if offered | 44 | 11 | 11 (+4) | 23 (+1) | 7 (+1) |
+| Paraphrase whole request | 34 | 13 | 12 (+5) | 31 (+9) | 32 (+26) |
+| Query condition | 33 | 15 | 13 (+6) | 22 (+0) | 41 (+35) |
+| Use condition as hints | 34 | 20 | 17 (+10) | 32 (+10) | 45 (+39) |
+
+The location of the second passage mattered. The table counts complete
+pairs, keeping the original opening for each policy.
+
+| History | Cases | Stop | Cursor | Whole | Condition | Hints |
+|---|---:|---:|---:|---:|---:|---:|
+| Same note | 12 | 5 | 9 | 5 | 5 | 6 |
+| Separate notes | 12 | 2 | 2 | 5 | 7 | 6 |
+| Independent restatement | 12 | 0 | 0 | 2 | 1 | 5 |
+| Missing condition | 12 | 0 | 0 | 0 | 0 | 0 |
+| **Separate check** · condition first on the same split histories | 12 | 1 | 1 | 2 | 7 | 7 |
+
+Every extended history offered a cursor and no short history did.
+This design cannot separate cursor availability from length. For the
+six absent histories with a cursor, the five paths in table order exposed
+an inapplicable version in 1, 1, 5, 6 and 6 cases. The counts were the
+same without a cursor. Wrong-target counts were 3, 3, 4, 3 and 4 with
+a cursor and 3, 3, 5, 3 and 5 without. No empty opening occurred in the
+12 condition-first checks either. Empty searches remain untested here.
+
+### What filtering partial matches changed
+
+The first 48 replies included 28 with partial matches. The table sums
+pages across paths within a policy, counting the shared opening each
+time. The last three columns count histories after excluding marked
+items and previews from both replies (`accepted_*` in the CSV).
+
+| Policy | Pages with partials | Pages marked partial-only | Both | Wrong target | Inapplicable version |
+|---|---:|---:|---:|---:|---:|
+| Stop | 28 | 28 | 4 | 0 | 0 |
+| Cursor | 43 | 42 | 8 | 0 | 0 |
+| Whole | 69 | 68 | 4 | 0 | 0 |
+| Condition | 54 | 54 | 6 | 0 | 15 |
+| Hints | 76 | 76 | 4 | 0 | 0 |
+
+Every discovery result from `hints` is partial by contract. Its zero
+increment under this filter follows by construction. A query-only match
+can still refer to the wrong period, a provisional value or another
+scope. In four of the twelve absent histories the condition query still
+showed such a version after filtering. A match flag alone cannot verify
+applicability.
+
+### Serial cost
+
+For each of the 48 main comparisons, sum the calls on that path,
+including the opening. Durations measure local stdio round trips on a
+debug binary. They exclude import, direct verification and model time.
+The p95 is the nearest rank. The largest path across the 60 openings
+used 3,092 bytes.
+
+| Policy | Calls across 48 paths | Bytes median / p95 | Milliseconds median / p95 |
+|---|---:|---:|---:|
+| Stop | 48 | 939 / 1,358 | 83.07 / 129.73 |
+| Cursor | 72 | 1,246 / 2,377 | 83.95 / 134.46 |
+| Whole | 96 | 1,940 / 2,229 | 167.49 / 234.28 |
+| Condition | 96 | 1,772 / 2,228 | 161.92 / 223.52 |
+| Hints | 96 | 2,009.5 / 2,579 | 146.33 / 213.73 |
