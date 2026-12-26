@@ -31,6 +31,7 @@ scripts/*
 !scripts/test_proxy.py
 !scripts/measure_memory_catalog.py
 !scripts/check_recall_pressure.py
+!scripts/test_check_recall_pressure.py
 !scripts/sample_surrealdb_pressure.py
 !scripts/test_sample_surrealdb_pressure.py
 !scripts/test_measure_memory_catalog.py

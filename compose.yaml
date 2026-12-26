@@ -47,12 +47,24 @@
 
 services:
   surrealdb:
-    image: surrealdb/surrealdb:latest
+    # SurrealDB 4.1.5 multi-platform index, as tested by the remote storage
+    # suite and scripts/check_recall_pressure.py. Review storage upgrades
+    # before changing the pin on an existing volume.
+    image: surrealdb/surrealdb@sha256:e6be8b4861a993cf2a6214723540c090716efb95c205e8be10904d56327467dc
     platform: linux/amd64
-    # Bound the database's memory so it cannot drive the host into swap. 512M is
-    # several times the current working set; raise via `SURREALDB_MEM_LIMIT` if a
-    # large namespace's startup index build needs more.
+    # Small-host profile. Size from a representative write + read workload.
+    # A cgroup limit alone cannot prevent swap, reclaim stalls or OOM kills.
     mem_limit: "${SURREALDB_MEM_LIMIT:-512m}"
+    environment:
+      # Limit retained compiled queries, worker arenas and idle heap pages.
+      # These controls do not bound the memory of an individual query.
+      SURREAL_COMPILED_UNIT_CACHE_SIZE: "32"
+      # 16 MiB per active SurrealKV write buffer. Leave RAM for concurrent
+      # searches immediately after ingestion without restarting the DB.
+      SURREAL_SURREALKV_MAX_MEMTABLE_SIZE: "16777216"
+      SURREAL_KVS_THREADPOOL_SIZE: "4"
+      SURREAL_RUNTIME_WORKER_THREADS: "2"
+      MIMALLOC_PURGE_DELAY: "0"
     # Docker creates named volumes as root-owned. The official image defaults
     # to nonroot, so run this single stateful service as root to initialize and
     # maintain the mounted SurrealKV directory.
@@ -83,8 +95,7 @@ services:
       dockerfile: Dockerfile
     image: "${MEMORY_MCP_IMAGE:-memory-mcp-http:local}"
     platform: linux/amd64
-    # Bound the server's RSS so a leak or a burst cannot push the host into
-    # swap; raise via `MEMORY_MCP_MEM_LIMIT` if a deployment needs more.
+    # Size the server separately from the database.
     mem_limit: "${MEMORY_MCP_MEM_LIMIT:-768m}"
     ports:
       - "8080:8080"
@@ -94,6 +105,9 @@ services:
     environment:
       # ── Non-secret shared settings ────────────────────────────────────
       MEMORY_MCP_HTTP_BIND: "0.0.0.0:8080"
+      # One small database serves all tenants. Count ordinary requests
+      # across tenants before acquiring runtimes. Excess calls receive 503.
+      MEMORY_MCP_HTTP_GLOBAL_REQUEST_LIMIT: "${MEMORY_MCP_HTTP_GLOBAL_REQUEST_LIMIT:-2}"
       MEMORY_MCP_HTTP_PUBLIC_BASE_URL: "${MEMORY_MCP_HTTP_PUBLIC_BASE_URL:?MEMORY_MCP_HTTP_PUBLIC_BASE_URL is required (https://…, or a localhost development URL with an enabled local method)}"
       ALLOWED_HOSTS: "${ALLOWED_HOSTS:?ALLOWED_HOSTS is required (comma-separated)}"
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:?ALLOWED_ORIGINS is required (comma-separated, no wildcard)}"

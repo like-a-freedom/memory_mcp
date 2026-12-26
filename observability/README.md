@@ -291,6 +291,12 @@ one cannot be reconstructed at all because the observations behind it are gone.
 A p95 maximum is the worst reported series. Quantiles cannot be combined
 into a fleet percentile. Empty summary values are excluded from latency charts.
 
+For slow `recall` requests, inspect `memory_pipeline_stage_duration_seconds`
+with `operation="recall"` by instance and stage. Follow the first slow
+database event for the same request ID in the logs. The
+[recall runbook](../docs/operations/RETRIEVAL_QUALITY.md#database-pressure)
+lists the stages and explains how to measure cgroup pressure without cAdvisor.
+
 **2. `memory_operation_results_total` counts outputs.** The product
 dashboard estimates output over the selected range. Reprocessing can count
 the same input repeatedly. Use agent commits to measure new observations.

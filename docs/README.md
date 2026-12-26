@@ -21,6 +21,7 @@ For results, start with [evaluation status](evals/README.md) and
 | Prepare and restore a store | [Offline preparation](operations/RESTORE_DRILL.md#automatic-offline-preparation) · [Restore drill](operations/RESTORE_DRILL.md) · [Namespace compatibility](compatibility/one-active-namespace-identities.md) |
 | Operate HTTP | [Deployment](../README.md#remote-deployment) · [Local administrators](operations/LOCAL_ADMIN.md) · [Credential rotation](operations/CREDENTIAL_ROTATION.md) · [Limits](operations/LIMITATIONS.md) |
 | Investigate a failure | [Logs](operations/LOGGING.md) · [Metrics and alerts](../observability/README.md) · [Re-embedding](operations/REEMBED_COORDINATION.md) · [Extraction recovery](operations/EXTRACT_QUALITY_RECOVERY.md) |
+| Diagnose a slow recall | [Find the database stage](operations/RETRIEVAL_QUALITY.md#database-pressure) · [Sample without cAdvisor](operations/RETRIEVAL_QUALITY.md#if-cadvisor-is-missing) · [512 MiB measurements](performance/RECALL_PRESSURE_4_1_5.md) |
 
 ## Develop and evaluate
 

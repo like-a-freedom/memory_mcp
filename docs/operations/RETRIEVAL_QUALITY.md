@@ -33,8 +33,8 @@ increased by one.
 A terminal query deadline emits `db.execute_query.error` with
 `error_code=database_timeout` and `duration_ms`. The client receives
 `retryable=false`. A timeout cannot establish absence or confirm a write.
-A successful recall database
-operation taking at least one second emits `db.execute_query.slow` at WARN.
+A successful database operation during recall that takes at least one
+second emits `db.execute_query.slow` at WARN.
 For both events, `recall_stage` locates the operation without logging SQL,
 binds, source IDs or search terms.
 Each strict, topical or fallback ranking statement runs once with a 20 s
@@ -100,14 +100,70 @@ lifetime. Neither it nor a `max` event proves a kill. Sampled peaks can
 miss short bursts. Keep the samples with container events and host I/O
 pressure for the same window. No sampler can recover a past gap.
 
+### Small-host profile
+
+[Compose](../../compose.yaml) pins SurrealDB 4.1.5. Its 512 MiB starting
+profile keeps 32 compiled query units, a 16 MiB SurrealKV write buffer,
+four storage workers and two runtime workers. It asks mimalloc to purge
+idle pages immediately. These settings can increase recompilation and
+write traffic. They cannot enforce a per-query memory bound.
+
+The same profile sets `MEMORY_MCP_HTTP_GLOBAL_REQUEST_LIMIT=2`. Ordinary
+MCP requests across all tenants share these slots per HTTP process.
+When all slots are busy, a new request can receive HTTP 503 with
+`admission capacity exhausted`. This gate runs after authentication and
+tenant resolution, before loading the quota plan, reserving ingest usage
+or dispatching the tool. A refused write consumes no ingest quota at this
+gate. Back off and reduce concurrency. Keep any original idempotency key.
+Distinguish this exact response from quota denials, runtime pool exhaustion
+and database timeouts. Other failures can occur after a reservation.
+Subscriptions have their own gate.
+The standalone HTTP default stays at 256. Extra replicas, stdio clients
+and background jobs can still overlap at the same database.
+
+Four concurrent searches exhausted a [warmed 512 MiB container](../performance/RECALL_PRESSURE_4_1_5.md#linked-sources-and-low-io-timeouts)
+after earlier runs on the same data had succeeded. Before raising
+the limit, measure repeated bursts on an isolated copy. Count 503s,
+including on unrelated tools. A lower cap cannot fix a single expensive
+request or traffic from other clients. If anonymous memory is stable
+while `memory.events.max`, file refaults and device reads grow after
+writes, compare two memory limits on the same isolated workload. A
+[512 vs 1,024 MiB test](../performance/RECALL_PRESSURE_4_1_5.md#reading-during-and-after-a-write-burst)
+eliminated limit events at the higher setting. Read p95 varied in
+both directions. Check host headroom and swap before increasing a cap.
+
+1. Record the running image, current settings and cgroup counters.
+   If the existing database is newer, do not point an older image at its
+   files. Validate upgrades on a [restored copy](RESTORE_DRILL.md).
+2. Compare the same requests on isolated copies, including the first
+   search after sustained writes, cold reads and mixed traffic. Track
+   result order, p95, 503s, timeouts, anonymous memory, refaults, swap,
+   reads, writes and OOM events. Do not copy real requests into logs.
+3. Before rollout, require unchanged evidence, no kills, no timeouts
+   and room for expected concurrency. If pressure persists, limit
+   simultaneous readers or size `SURREALDB_MEM_LIMIT` from measurements
+   and host headroom. A higher timeout can prolong overlap.
+4. Roll out to one instance in a maintenance window. Recreating the
+   database interrupts requests and clears its caches. Compare warmed
+   workloads too. Revert the resource settings if errors, pressure or
+   sustained latency increase. Restore a compatible snapshot for an
+   engine rollback.
+
 ### Reproduce locally
 
-Use Python 3.11+ and a local Docker engine with the pinned SurrealDB 4.1.0 image cached.
+Use Python 3.11+ and a local Docker engine with the pinned SurrealDB 4.1.5
+image cached. To fetch the exact image, run `docker compose pull surrealdb`
+with a configured environment or pull the digest in the script directly.
 The [pressure check](../../scripts/check_recall_pressure.py) runs the supplied
 stdio binary against a disposable SurrealKV container. It accepts no database
 URL. It seeds 576 synthetic observations of about 48 KiB each with 2 GiB
 available, restarts the database with two CPUs and the requested memory limit,
-and disables container swap for the read phase.
+and disables container swap. The default `stock` profile uses engine defaults.
+`--profile compose` reads only the five database settings from the repository's
+Compose file and requires the same image digest. It does not start the stack
+or use the service volume. Docker picks the native image architecture.
+The stdio clients bypass HTTP admission. Eight simultaneous clients probe
+overload beyond the small-host Compose limit.
 
 ```sh
 cargo gc build --locked -p memory_mcp --bin memory_mcp
@@ -115,16 +171,55 @@ python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 4
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 --memory-mib 512
 python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --clients 8 --scale 2 --mixed-rounds 8 --concurrent-start
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 8 --inspections --scale 3 --warm
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 4 --inspections --scale 6 --warm
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 4 --inspections --with-dependencies --scale 2 --warm --cases derived all hints wide
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 2 --inspections --with-dependencies --withdraw-basis --scale 6 --warm
+python3 -B scripts/check_recall_pressure.py target/debug/memory_mcp --profile compose --clients 2 --inspections --with-dependencies dense --withdraw-basis --scale 6 --warm
 ```
 
-The oldest source has the strongest evidence. Check that it ranks first for
+With `--inspections`, each scale unit adds 4,096 shorter observations.
+Eleven waves include a term shared by every row, a rare term, a missing
+term, a number and long descriptions. The script checks for evidence
+or the expected empty page and compares first pages across readers.
+With `--warm`, writes run
+under the requested limit and the database stays up for the read phase.
+The printed container ID allows an independent cgroup sampler to run
+during the experiment. Keep logs private.
+
+Add `--with-dependencies` to exercise visibility checks. Except for the
+first batch, one in four records names an independent parent from the
+previous batch. At scale two this yields 2,040 links across 8,192
+sources. The `derived` search requires a citation on every item.
+The common-term searches also visit candidates with no dependencies.
+On the same data, compare request time, CPU and reads with the unlinked
+workload. An expensive ancestry check can time out even with low disk I/O.
+
+Use `--with-dependencies dense` for the extreme case in which every
+record after the first 32 cites a root from that batch. On either layout,
+`--withdraw-basis` makes the newest 192 summaries share a basis, checks
+one citation and withdraws that basis before the timed reads. Check the
+`derived` wave. It must return readable alternatives. No measured item,
+preview or citation may name the withdrawn root or any of its 192
+children.
+
+To check an upgrade, add `--seed-binary /path/to/compatible/older/server`.
+To compare the returned pages, add `--reference-binary /path/to/reference`.
+The latter runs a single reference reader after the timed clients close.
+It compares items, citations, order, warnings, previews, explicit cutoffs
+and continuation availability on the **same database**. Private handles
+and automatically chosen clocks differ. Fresh seeds can change the order
+of tied matches. Only use a reader compatible with the resulting schema.
+
+In the default long-text workload the oldest source has the strongest
+evidence. Check that it ranks first for
 broad clues, a strict miss with fallback, and a required identifier.
 An absent topic must return an empty page. Single-case waves also exercise
 a common mandatory subject, an optional numeric literal and a long query
 where most rows match just one descriptor.
 By default clients initialize one at a time, then issue
-each wave together against the same database. The check compares ordered
-content hashes, reports each latency in ms and samples Docker after each wave.
+each wave together against the same database. The check compares page
+hashes, reports each latency in ms and samples Docker after each wave.
 These samples cannot establish peak RAM. Check OOM status and correctness
 before timings. Use `--concurrent-start` to overlap reader
 initialization against the seeded database. With `--mixed-rounds N`, clients
@@ -139,8 +234,16 @@ control. Use an isolated host for timing comparisons.
 
 Use `--seed-binary /path/to/previous/memory_mcp` to write the fixture with
 a compatible pre-076 binary. The current reader then upgrades that local
-catalog. Compare ordered hashes with a fresh run before comparing times.
-Seed time includes process startup and all writes.
+catalog. Seed time includes process startup and all writes.
+
+For equivalence, add `--reference-binary /path/to/compatible/memory_mcp`.
+After the timed clients close, a single reference reader runs each exercised
+case once on the same store. Use a reader that supports the resulting schema.
+Compare returned IDs, text, order, limitations and presence of continuation.
+Readers mint private handles and sample their own clocks. Only explicit
+cutoffs participate in the hash. End the load measurement before the
+reference pass. Fresh seeds assign new IDs, which can change the winner
+of a tie even when both builds behave identically.
 
 [Migration 076](../../crates/memory-mcp/migrations/076_episode_fts_length.surql)
 adds an optional analyzer token count. It neither rewrites old episodes nor
@@ -149,11 +252,12 @@ them. New writes and ordinary updates compute the count in SurrealDB, including
 metadata-only updates. Expect little benefit on an untouched history. No manual
 backfill is required. Earlier migrations retain their own upgrade requirements.
 
-For isolated 4.1.0 experiments, vary one parameter at a time. The optional
+For isolated experiments, vary one parameter at a time. The optional
 `--scan-batch-kib` targets decoded scan batches and `--transaction-cache-size`
 limits entries per transaction. Both apply only to the disposable container,
 including seeding. Leave both unset when measuring the default server.
-See [query plans and load results](../performance/RECALL_PRESSURE.md).
+See [4.1.5 pressure measurements](../performance/RECALL_PRESSURE_4_1_5.md)
+and [earlier 4.1.0 query plans](../performance/RECALL_PRESSURE.md).
 
 ## Lower-level context assembly
 

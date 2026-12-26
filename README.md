@@ -464,8 +464,15 @@ docker compose --env-file <env> config --quiet
 `/health/live` and `/health/ready` are public health endpoints. MCP requests at
 `POST /mcp` require a provisioned Bearer API key. SurrealDB listens at
 `surrealdb:8000` only on the Compose network; its port is not published on the
-host. Its data is stored in the `surrealdb-data` volume. The image is built from
-source with Cargo and its final stage is `gcr.io/distroless/cc-debian13:nonroot`.
+host. Its data is stored in the `surrealdb-data` volume. Compose pins
+SurrealDB 4.1.5. The 512 MiB profile reduces the query cache, write buffer
+and worker pools. One HTTP process admits two ordinary MCP requests at a
+time across tenants. Excess requests can receive HTTP 503. Check the
+running database version before reusing a volume.
+Avoid downgrades. Validate the [memory limit with representative
+traffic](docs/operations/RETRIEVAL_QUALITY.md#small-host-profile).
+The MCP image builds from source with Cargo. Its final stage is
+`gcr.io/distroless/cc-debian13:nonroot`.
 
 The manually dispatched Release workflow publishes the qualified image under
 its release and `sha-<commit>` tags. A newer stable release advances
@@ -1600,7 +1607,7 @@ authorization keep streaming.
 | `MEMORY_MCP_HTTP_RUNTIME_IDLE_TTL_SECS` | seconds | `900` (15 min) | Idle eviction window for unpinned runtimes |
 | `MEMORY_MCP_HTTP_RUNTIME_CAPACITY_WAIT_MS` | milliseconds | `2000` | Maximum time a request waits for runtime capacity before returning `503` |
 | `MEMORY_MCP_HTTP_RUNTIME_ACTIVATION_TIMEOUT_SECS` | seconds | `30` | Maximum time the activator waits for a tenant runtime to become ready |
-| `MEMORY_MCP_HTTP_GLOBAL_REQUEST_LIMIT` | `u32` | `256` | Global concurrent ordinary-request admission budget |
+| `MEMORY_MCP_HTTP_GLOBAL_REQUEST_LIMIT` | `u32` | `256` | Concurrent ordinary requests across tenants per process. [Compose](#docker-compose-streamable-http-linux-x64) defaults to `2` |
 | `MEMORY_MCP_HTTP_PREFLIGHT_REQUEST_LIMIT` | `usize` | `20` | Concurrent MCP preflight body reservations |
 | `MEMORY_MCP_HTTP_PREFLIGHT_BYTES` | `usize` | `67108864` (64 MiB) | Aggregate accounted raw body bytes copied during preflight; not an RSS limit |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_LIMIT` | `u32` | `32` | Global concurrent `subscriptions/listen` admission budget (separate from ordinary requests) |

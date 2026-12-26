@@ -1,5 +1,8 @@
 # Broad recall on SurrealDB 4.1.0
 
+For the newer engine and short-record stress workload, see the
+[4.1.5 investigation](RECALL_PRESSURE_4_1_5.md).
+
 Local experiment, 2026-12-16. Compare `897017af` with `685b6284`.
 Use the [pressure check](../operations/RETRIEVAL_QUALITY.md#database-pressure)
 with the same debug build and `test-fixtures` feature on both revisions.

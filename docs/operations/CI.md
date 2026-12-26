@@ -27,12 +27,13 @@ can qualify a build.
 | [Local admin](../../crates/memory-mcp/src/http/registry/surreal_store/local_admin_remote.rs) | Two independent connections, session rotation and revocation, rate limits and reconnects |
 | [Storage allocations](../../crates/memory-mcp/tests/storage_materialization_memory.rs) | The Linux quality job starts its own containers and checks allocation bounds |
 
-When changing the matrix, check the locked SDK and update the
-[allocation fixture](../../crates/memory-mcp/tests/common/storage_memory.rs)
-with the multi-platform digest from
-`docker buildx imagetools inspect surrealdb/surrealdb:v4.1.5`. The Docker smoke
-test uses the image in [Compose](../../compose.yaml), which tracks
-`latest`. It cannot certify a specific server version.
+When changing the matrix, check the locked SDK and review the server
+upgrade. Update the [allocation fixture](../../crates/memory-mcp/tests/common/storage_memory.rs),
+[pressure check](../../scripts/check_recall_pressure.py) and
+[Compose](../../compose.yaml) with the same multi-platform digest from
+`docker buildx imagetools inspect surrealdb/surrealdb:v4.1.5` for the
+selected version. The Docker smoke test uses the Compose image. Run the
+[pressure check](RETRIEVAL_QUALITY.md#reproduce-locally) separately.
 
 The [v3.2.1 run](https://github.com/like-a-freedom/memory_mcp/actions/runs/49712684576)
 tested 4.0.1. The new pin applies to subsequent runs. On 16 December 2026,
