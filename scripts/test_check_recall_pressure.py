@@ -4,6 +4,7 @@ import contextlib
 import io
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import check_recall_pressure as pressure
@@ -13,7 +14,8 @@ class LargeCatalog(unittest.TestCase):
     def test_bad_insert_stops_the_run_without_printing_values(self):
         response = MagicMock(status=200)
         response.read.return_value = (
-            b'[{"status":"OK"},{"status":"ERR","result":"private value"}]'
+            b'[{"status":"OK"},{"status":"ERR","result":"private value"},'
+            b'{"status":"OK"},{"status":"OK"}]'
         )
         with (
             patch.object(pressure, "endpoint", return_value="127.0.0.1:1234"),
@@ -21,7 +23,9 @@ class LargeCatalog(unittest.TestCase):
         ):
             connect.return_value.getresponse.return_value = response
             with self.assertRaisesRegex(RuntimeError, "^Catalog seed failed$"):
-                pressure.seed_catalog("local", "secret")
+                pressure.seed_catalog(
+                    pressure.LocalDatabase(Path("home"), "local", "secret")
+                )
         connect.return_value.close.assert_called_once()
 
 
@@ -43,7 +47,13 @@ class DenseHistory(unittest.IsolatedAsyncioTestCase):
             patch.object(pressure, "endpoint", return_value="local"),
             contextlib.redirect_stdout(io.StringIO()),
         ):
-            await pressure.seed("trial", "home", "db", "", 96, True, "dense")
+            await pressure.seed(
+                "trial",
+                pressure.LocalDatabase(Path("home"), "db", ""),
+                count=96,
+                inspections=True,
+                with_dependencies="dense",
+            )
 
         roots, second, third = [x.args[1]["items"] for x in call.await_args_list]
         self.assertFalse(any("based_on" in item for item in roots))
@@ -73,7 +83,12 @@ class WithdrawBasis(unittest.IsolatedAsyncioTestCase):
             contextlib.redirect_stdout(io.StringIO()),
         ):
             hidden = await pressure.seed(
-                "trial", "home", "db", "", count, True, mode, withdraw_basis=True
+                "trial",
+                pressure.LocalDatabase(Path("home"), "db", ""),
+                count=count,
+                inspections=True,
+                with_dependencies=mode,
+                withdraw_basis=True,
             )
         return call, hidden
 
@@ -157,14 +172,12 @@ class CompareRecall(unittest.IsolatedAsyncioTestCase):
         ):
             await pressure.measure(
                 "trial",
-                home,
-                "db",
-                "",
-                2,
-                2,
-                False,
-                [("term", {"query": "meter"})],
-                True,
+                pressure.LocalDatabase(Path(home), "db", ""),
+                clients=2,
+                rounds=2,
+                concurrent_start=False,
+                cases=[("term", {"query": "meter"})],
+                inspections=True,
                 reference="reference",
             )
         return calls

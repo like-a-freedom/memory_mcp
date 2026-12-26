@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -146,10 +147,17 @@ def endpoint(cid):
     return addr
 
 
-def seed_catalog(cid, password):
+@dataclass(frozen=True)
+class LocalDatabase:
+    home: Path
+    cid: str
+    password: str = field(repr=False)
+
+
+def seed_catalog(database):
     """Grow lookup tables independently of the search corpus on our disposable DB."""
-    address = endpoint(cid)
-    auth = base64.b64encode(f"root:{password}".encode()).decode()
+    address = endpoint(database.cid)
+    auth = base64.b64encode(f"root:{database.password}".encode()).decode()
     headers = {
         "Authorization": "Basic " + auth,
         "Accept": "application/json",
@@ -283,13 +291,11 @@ async def client(binary, home, address, password):
 
 async def seed(
     binary,
-    home,
-    cid,
-    password,
+    database,
+    *,
     count,
     inspections,
     with_dependencies,
-    *,
     withdraw_basis=False,
 ):
     batch_size = 32 if inspections else 16
@@ -297,7 +303,9 @@ async def seed(
     bases = []
     retired_basis = None
     children = set()
-    async with client(binary, home, endpoint(cid), password) as call:
+    async with client(
+        binary, database.home, endpoint(database.cid), database.password
+    ) as call:
         for start in range(0, count, batch_size):
             entries = range(start, start + batch_size)
             if inspections:
@@ -406,9 +414,8 @@ async def timed_recall(
 
 async def measure(
     binary,
-    home,
-    cid,
-    password,
+    database,
+    *,
     clients,
     rounds,
     concurrent_start,
@@ -417,14 +424,15 @@ async def measure(
     reference=None,
     hidden=frozenset(),
 ):
-    address = endpoint(cid)
+    # A restart can change the port. Resolve it once for this group of readers.
+    address = endpoint(database.cid)
     async with AsyncExitStack() as stack:
 
         async def open_reader(i):
-            directory = Path(home) / f"client-{i}"
+            directory = database.home / f"client-{i}"
             directory.mkdir()
             return await stack.enter_async_context(
-                client(binary, directory, address, password)
+                client(binary, directory, address, database.password)
             )
 
         if concurrent_start:
@@ -433,7 +441,7 @@ async def measure(
             calls = [reader.result() for reader in readers]
         else:
             calls = [await open_reader(i) for i in range(clients)]
-        print("before reads", usage(cid), flush=True)
+        print("before reads", usage(database.cid), flush=True)
         expected = {}
         for wave in range(rounds or len(cases)):
             assignments = [
@@ -460,7 +468,7 @@ async def measure(
                 if expected.setdefault(label, digest) != digest:
                     raise AssertionError(f"{label} returned inconsistent results")
                 times.setdefault(label, []).append(ms)
-            print("wave", wave + 1, "ms", times, usage(cid), flush=True)
+            print("wave", wave + 1, "ms", times, usage(database.cid), flush=True)
     print(
         "first pages on this store",
         {label: digest[:16] for label, digest in expected.items()},
@@ -468,9 +476,9 @@ async def measure(
     # A new seed changes source IDs and can reverse a tie. Use one reader
     # after the measured clients have closed, on the very same database.
     if reference:
-        directory = Path(home) / "reference"
+        directory = database.home / "reference"
         directory.mkdir()
-        async with client(reference, directory, address, password) as call:
+        async with client(reference, directory, address, database.password) as call:
             for label, fields in dict(cases).items():
                 if label in expected:
                     _, digest = await timed_recall(
@@ -671,24 +679,23 @@ def main():
                 seed_limit,
                 flush=True,
             )
+            database = LocalDatabase(Path(home), cid, password)
             started = time.monotonic()
             hidden = asyncio.run(
                 asyncio.wait_for(
                     seed(
                         writer,
-                        home,
-                        cid,
-                        password,
-                        count,
-                        args.inspections,
-                        args.with_dependencies,
+                        database,
+                        count=count,
+                        inspections=args.inspections,
+                        with_dependencies=args.with_dependencies,
                         withdraw_basis=args.withdraw_basis,
                     ),
                     (600 if args.inspections else 180) * args.scale,
                 )
             )
             if args.large_catalog:
-                seed_catalog(cid, password)
+                seed_catalog(database)
             print("seed ms", round(1000 * (time.monotonic() - started)), flush=True)
             if not args.warm:
                 docker("stop", cid)
@@ -698,14 +705,12 @@ def main():
                 asyncio.wait_for(
                     measure(
                         binary,
-                        home,
-                        cid,
-                        password,
-                        args.clients,
-                        args.mixed_rounds,
-                        args.concurrent_start,
-                        [(name, catalog[name]) for name in sequence],
-                        args.inspections,
+                        database,
+                        clients=args.clients,
+                        rounds=args.mixed_rounds,
+                        concurrent_start=args.concurrent_start,
+                        cases=[(name, catalog[name]) for name in sequence],
+                        inspections=args.inspections,
                         reference=reference,
                         hidden=hidden,
                     ),
