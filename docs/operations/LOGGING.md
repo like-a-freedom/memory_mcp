@@ -209,10 +209,13 @@ envelope carries it as `correlation_id` — a client quoting either names the sa
 value the log line shows.
 
 For a slow or failed `recall`, follow the same ID to
-`db.execute_query.slow` or `db.execute_query.error`. Query and migration
-failures use the error's log level. The database error event records
-the code and elapsed time. It omits SQL, bindings, error text and
-namespace. A timeout has `error_code=database_timeout`. See the
+`db.execute_query.slow` or `db.execute_query.error`. Recall stages report
+the error code and elapsed time at the error's log level. Terminal
+timeouts use `error_code=database_timeout` even outside recall.
+The migration runner emits `schema.init.error` only if the upgrade
+fails after replay handling and schema checks. A handled conflict
+does not imply an outage. These error events omit SQL, bindings, error
+text and namespace. See the
 [stage guide](RETRIEVAL_QUALITY.md#database-pressure) for `recall_stage`,
 the shared deadline and the corresponding latency summary.
 

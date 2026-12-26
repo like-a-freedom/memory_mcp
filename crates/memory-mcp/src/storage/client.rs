@@ -415,7 +415,17 @@ impl SurrealDbClient {
     /// keeps the namespace gate and delegates the run.
     pub async fn apply_migrations_impl(&self, namespace: &str) -> Result<(), MemoryError> {
         self.ensure_active_namespace(namespace)?;
-        super::migrations::run_migrations(self, namespace).await
+        let timer = Instant::now();
+        // Only the runner knows whether a DDL conflict is a valid replay.
+        // Include failures of the final schema checks in the same outcome.
+        super::migrations::run_migrations(self, namespace)
+            .await
+            .inspect_err(|error| {
+                self.logger.log(
+                    db_failure_event("schema.init.error", timer.elapsed(), error),
+                    error.log_level(),
+                );
+            })
     }
 
     /// Embedding dimension used to render migration SQL templates (C5 seam).
@@ -503,13 +513,16 @@ impl SurrealDbClient {
     ) {
         let stage = crate::logging::recall::current();
         let slow_recall = stage.is_some() && elapsed >= Duration::from_secs(1);
-        // Keep slow reads and deadlines diagnosable at normal log levels.
+        // Report errors at the failing recall stage, and terminal deadlines
+        // everywhere. Other callers can resolve a statement error as a
+        // normal result (e.g. losing a lease) and own the final outcome.
         // Never promote the debug event's SQL, bind information or namespace.
         let (mut event, level) = match error {
-            Some(err) => (
+            Some(err) if stage.is_some() || matches!(err, MemoryError::DatabaseTimeout) => (
                 db_failure_event("db.execute_query.error", elapsed, err),
                 err.log_level(),
             ),
+            Some(_) => return,
             None if slow_recall => (
                 HashMap::from([
                     ("op".into(), json!("db.execute_query.slow")),
@@ -546,42 +559,29 @@ impl SurrealDbClient {
             per_attempt_timeout: super::v4_maintenance::rebuild_timeout(),
             ..DbRetryPolicy::single_attempt()
         };
-        let result = with_db_retry_policy("execute_raw_query", &policy, &self.logger, || {
+        with_db_retry_policy("execute_raw_query", &policy, &self.logger, || {
             sql_query_take(self, namespace, sql, None)
         })
-        .await
-        .map(|_| ());
-
-        match result {
-            Ok(()) => {
-                self.logger.log(
-                    build_db_debug_event(
-                        "db.execute_raw_query.done",
-                        namespace,
-                        sql,
-                        None,
-                        Some(timer.elapsed()),
-                    ),
-                    LogLevel::Debug,
-                );
-                #[cfg(feature = "eval-support")]
-                if let Some(observer) = self.eval_query_observer.get() {
-                    observer.observe(&SqlObservation {
-                        op: "db.execute_raw_query",
-                        sql: sql.to_owned(),
-                        micros: u64::try_from(timer.elapsed().as_micros()).unwrap_or(u64::MAX),
-                    });
-                }
-                Ok(())
-            }
-            Err(err) => {
-                self.logger.log(
-                    db_failure_event("db.execute_raw_query.error", timer.elapsed(), &err),
-                    err.log_level(),
-                );
-                Err(err)
-            }
+        .await?;
+        self.logger.log(
+            build_db_debug_event(
+                "db.execute_raw_query.done",
+                namespace,
+                sql,
+                None,
+                Some(timer.elapsed()),
+            ),
+            LogLevel::Debug,
+        );
+        #[cfg(feature = "eval-support")]
+        if let Some(observer) = self.eval_query_observer.get() {
+            observer.observe(&SqlObservation {
+                op: "db.execute_raw_query",
+                sql: sql.to_owned(),
+                micros: u64::try_from(timer.elapsed().as_micros()).unwrap_or(u64::MAX),
+            });
         }
+        Ok(())
     }
 
     /// Shared SQL execution: runs a query and extracts the first SurrealValue result.

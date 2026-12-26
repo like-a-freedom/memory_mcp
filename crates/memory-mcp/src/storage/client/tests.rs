@@ -515,20 +515,100 @@ async fn statement_deadline_is_reported_as_a_database_timeout() {
     assert_eq!(error.code(), "database_timeout", "{error}");
 }
 
+// Integration: a duplicate definition during idempotent replay is not a failed upgrade.
+#[tokio::test]
+async fn successful_catalog_replay_does_not_report_an_outage() {
+    let client = SurrealDbClient::connect_in_memory("replay", "main", "warn")
+        .await
+        .expect("isolated store");
+    client.apply_migrations("main").await.expect("first run");
+    let capture = crate::logging::capture::install();
+    crate::logging::correlation::scope("req_schema_replay", client.apply_migrations("main"))
+        .await
+        .expect("idempotent replay");
+    assert!(
+        !capture
+            .lines()
+            .iter()
+            .any(|line| line.contains("req_schema_replay") && line.contains("ERROR"))
+    );
+}
+
+// Integration: the migration owner can identify a real postcondition failure.
+#[tokio::test]
+async fn rejected_catalog_reports_the_final_failure_without_sql_or_namespace() {
+    let client = SurrealDbClient::connect_in_memory("drift", "private_namespace", "warn")
+        .await
+        .expect("isolated store");
+    client
+        .apply_migrations("private_namespace")
+        .await
+        .expect("first run");
+    client
+        .query(
+            "REMOVE INDEX agent_source_dependency_source ON agent_source_dependency",
+            None,
+            "private_namespace",
+        )
+        .await
+        .expect("simulate catalog drift");
+    let capture = crate::logging::capture::install();
+    let error = crate::logging::correlation::scope(
+        "req_schema_drift",
+        client.apply_migrations("private_namespace"),
+    )
+    .await
+    .expect_err("missing index must block admission");
+    let lines: Vec<_> = capture
+        .lines()
+        .into_iter()
+        .filter(|line| line.contains("req_schema_drift") && line.contains("ERROR"))
+        .collect();
+    assert_eq!(lines.len(), 1);
+    let line = &lines[0];
+    assert!(line.contains("schema.init.error"), "{line}");
+    assert!(line.contains(error.code()), "{line}");
+    assert!(!line.contains("private_namespace"));
+    assert!(!line.contains("agent_source_dependency"));
+}
+
+// Integration: a contended singleton is handled by the lock owner.
+#[tokio::test]
+async fn busy_catalog_lock_does_not_report_a_database_outage() {
+    use crate::storage::coordination;
+    let client = SurrealDbClient::connect_in_memory("busy", "main", "warn")
+        .await
+        .expect("isolated store");
+    let owner = coordination::acquire(&client, "main")
+        .await
+        .expect("first owner");
+    let capture = crate::logging::capture::install();
+    let second = crate::logging::correlation::scope(
+        "req_schema_busy",
+        coordination::acquire(&client, "main"),
+    )
+    .await;
+    coordination::release(&client, "main", &owner)
+        .await
+        .expect("original owner");
+    assert!(matches!(second, Err(MemoryError::Unavailable(_))));
+    assert!(!capture.lines().iter().any(|line| line.contains("req_schema_busy") && line.contains("db.execute_query.error")));
+}
+
 // Integration: fail one statement inside the real database adapter.
 #[tokio::test]
-async fn statement_failure_reports_the_error_level_without_sql_or_values() {
+async fn recall_statement_failure_reports_the_error_level_without_sql_or_values() {
     let client = SurrealDbClient::connect_in_memory("failure", "private_namespace", "warn")
         .await
         .expect("isolated store");
     let capture = crate::logging::capture::install();
     let result = crate::logging::correlation::scope(
         "req_statement_failure",
-        client.query_once(
+        crate::logging::recall::RecallStage::StrictSearch.measure(client.query_once(
             "THROW $secret",
             Some(json!({"secret": "private value"})),
             "private_namespace",
-        ),
+        )),
     )
     .await;
     let error = result.expect_err("the statement must fail");
@@ -539,6 +619,7 @@ async fn statement_failure_reports_the_error_level_without_sql_or_values() {
         .expect("correlated statement failure");
     assert!(line.contains("ERROR"), "{line}");
     assert!(line.contains(error.code()), "{line}");
+    assert!(line.contains("recall_stage=strict_search"), "{line}");
     assert!(!line.contains("private"));
     assert!(!line.contains("vars_count"));
     assert!(!line.contains("THROW"));
