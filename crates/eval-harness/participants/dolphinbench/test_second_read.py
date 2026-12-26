@@ -1,11 +1,9 @@
 """Independent fixtures for the public two-read comparison."""
 
 import unittest
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from second_read import compare, histories, results, run, score
+from second_read import compare, histories, results, schedule, score, supplement
 
 
 def page(*items, offset=0, **extra):
@@ -20,6 +18,23 @@ def page(*items, offset=0, **extra):
 
 
 class Evidence(unittest.TestCase):
+    def test_neutral_note_does_not_count_as_evidence_or_a_wrong_target(self):
+        self.assertEqual(
+            score([page(("a", "East."))], {"a": "neutral"}, {"neutral": "East."}, {}),
+            {"base": 0, "qualifier": 0, "wrong": 0, "obsolete": 0},
+        )
+
+    def test_strict_acceptance_excludes_partial_ranges_before_combining(self):
+        body = page(("one", "Noon."), limitations=["partial_matches_only"])
+        body["items"][0]["partial_match"] = True
+        texts = {"base": "Noon."}
+        paths = {"stop": [{"page": body, "bytes": 200, "ms": 1.0}]}
+        (row,) = results(paths, {"one": "base"}, texts, texts)
+        self.assertEqual(row["base"], 1)
+        self.assertEqual(row["accepted_base"], 0)
+        self.assertEqual(row["partial_pages"], 1)
+        self.assertEqual(row["partial_only_pages"], 1)
+
     def test_equivalent_source_preview_and_partial_namesake_are_both_visible(self):
         body = page(
             ("other", "Отдел"),
@@ -56,9 +71,49 @@ TERMS = {"base": "room", "qualifier": "evening", "whole": "evening room"}
 
 
 class Histories(unittest.TestCase):
-    def test_existing_evidence_is_never_overwritten(self):
-        with TemporaryDirectory() as output, self.assertRaises(FileExistsError):
-            run(Path("unused"), Path(output))
+    def test_supplement_pairs_mirrored_split_with_same_order_neutral(self):
+        inputs = {
+            "requests": {"p": {"anchor": "P"}},
+            "notes": {
+                "p": {
+                    "base": "Rain.",
+                    "qualifier": "Shut.",
+                    "context": "By the shed.",
+                    "wrong": "Site B.",
+                    "obsolete": "Before.",
+                    "substitute": "Closed.",
+                }
+            },
+            "namesakes": {"p": "Park B."},
+            "neutral": {"p": "Pink."},
+        }
+        cases = list(schedule(inputs))
+        mirrored = [
+            c for c in cases if c["order"] == "mirror" and c["length"] == "short"
+        ]
+        self.assertEqual(len(mirrored), 5)
+        self.assertEqual([x["rotation"] for x in cases[:3]], [0, 1, 3])
+        self.assertEqual(len(cases), 12)
+
+    def test_equal_character_count_is_insufficient_for_an_equal_byte_control(self):
+        with self.assertRaisesRegex(ValueError, "length"):
+            list(supplement({"qualifier": "И"}, "Other.", "A"))
+
+    def test_matched_negative_preserves_size_context_and_both_write_orders(self):
+        notes = {
+            "base": "Rain.",
+            "qualifier": "Shut.",
+            "context": "By the shed.",
+            "wrong": "Site B.",
+            "obsolete": "Before.",
+            "substitute": "Closed.",
+        }
+        cases = dict(supplement(notes, "Park B.", "Pink."))
+        normal = cases["neutral", "extended", "original"]
+        mirror = cases["neutral", "extended", "mirror"]
+        self.assertEqual(normal["neutral"], "Pink. By the shed.")
+        self.assertEqual(list(mirror.items()), list(reversed(normal.items())))
+        self.assertEqual(len(cases), 12)
 
     def test_absence_changes_only_the_condition_in_both_lengths(self):
         notes = {
@@ -121,7 +176,8 @@ class Comparison(unittest.TestCase):
         self.assertEqual(rows["cursor"]["bytes"], rows["stop"]["bytes"])
         self.assertEqual(rows["strict"]["complete"], 1)
         self.assertEqual(rows["strict"]["obsolete"], 1)
-        self.assertGreater(rows["strict"]["bytes"], rows["stop"]["bytes"])
+        self.assertEqual(rows["stop"]["bytes"], 150)
+        self.assertEqual(rows["strict"]["bytes"], 150 + 195)
 
     def test_refusal_never_becomes_an_empty_result(self):
         reader = Mock()

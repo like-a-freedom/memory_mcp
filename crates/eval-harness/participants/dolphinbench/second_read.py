@@ -5,6 +5,7 @@ import csv
 import json
 import sys
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -42,6 +43,20 @@ def histories(notes, namesake):
         yield ("absent", length), {**negatives, "base": base}
 
 
+def supplement(notes, namesake, neutral):
+    """Mirror original writes. Replace one qualifier in place for absence checks."""
+    answer = notes["qualifier"]
+    if len(neutral) != len(answer) or len(neutral.encode()) != len(answer.encode()):
+        raise ValueError("Neutral length must match in characters and bytes")
+    for (layout, length), texts in histories(notes, namesake):
+        yield (layout, length, "mirror"), dict(reversed(texts.items()))
+        if layout == "split":
+            condition = texts.pop("qualifier")
+            texts["neutral"] = neutral + condition[len(answer) :]
+            yield ("neutral", length, "original"), texts
+            yield ("neutral", length, "mirror"), dict(reversed(texts.items()))
+
+
 def _read(server, args, first=None):
     start = monotonic()
     result = server.call("recall", args)
@@ -76,14 +91,23 @@ def compare(server, anchor, terms, *, reverse=False, rotation=0):
     return paths
 
 
-def score(pages, mapping, texts, notes):
+def _items(page):
+    return page["items"] + page.get("other_matches", [])
+
+
+def score(pages, mapping, texts, notes, *, exclude_partial=False):
     """Score only the annotated passage, in its own source."""
     seen = dict.fromkeys(("base", "qualifier", "wrong", "obsolete"), 0)
     visible = defaultdict(set)
     for page in pages:
-        for key, start, end, _ in verified_fragments(page, mapping, texts):
+        fragments = verified_fragments(page, mapping, texts)
+        for item, (key, start, end, _) in zip(_items(page), fragments, strict=True):
+            if exclude_partial and item.get("partial_match"):
+                continue
             visible[key].update(range(start, end))
     for key, offsets in visible.items():
+        if key == "neutral":
+            continue
         if key in {"wrong", "namesake", "obsolete"}:
             seen["obsolete" if key == "obsolete" else "wrong"] = 1
             continue
@@ -99,6 +123,7 @@ def results(paths, mapping, texts, notes):
     for policy, reads in paths.items():
         pages = [read["page"] for read in reads]
         evidence = score(pages, mapping, texts, notes)
+        accepted = score(pages, mapping, texts, notes, exclude_partial=True)
         yield {
             "policy": policy,
             "opening_empty": int(not pages[0]["items"]),
@@ -108,6 +133,14 @@ def results(paths, mapping, texts, notes):
             "ms": round(sum(read["ms"] for read in reads), 3),
             **evidence,
             "complete": evidence["base"] * evidence["qualifier"],
+            "partial_pages": sum(
+                any(item.get("partial_match") for item in _items(p)) for p in pages
+            ),
+            "partial_only_pages": sum(
+                "partial_matches_only" in p.get("limitations", []) for p in pages
+            ),
+            **{f"accepted_{key}": value for key, value in accepted.items()},
+            "accepted_complete": accepted["base"] * accepted["qualifier"],
         }
 
 
@@ -144,46 +177,78 @@ def observe(binary, texts, anchor, terms, *, reverse, rotation):
             return sample
 
 
-def run(binary, output):
+def schedule(inputs):
+    rotation = 0
+    for family in inputs["requests"]:
+        notes = inputs["notes"][family]
+        namesake = inputs["namesakes"][family]
+        if "neutral" in inputs:
+            variants = supplement(notes, namesake, inputs["neutral"][family])
+        else:
+            variants = (
+                ((*key, "original"), texts) for key, texts in histories(notes, namesake)
+            )
+        for (layout, length, order), texts in variants:
+            yield {
+                "family": family,
+                "layout": layout,
+                "length": length,
+                "order": order,
+                "rotation": rotation,
+                "texts": texts,
+            }
+            rotation += 2 if layout == "split" else 1
+
+
+def measurements(sample, notes):
+    case = {k: sample[k] for k in ("family", "layout", "length", "order")}
+    for field, first in (("paths", "base"), ("reversed", "qualifier")):
+        if field in sample:
+            for row in results(
+                sample[field], sample["mapping"], sample["texts"], notes
+            ):
+                yield {**case, "first": first, **row}
+
+
+def run(binary, output, *, supplemental=False):
     output.mkdir(parents=True, exist_ok=False)
     binary = binary.resolve(strict=True)
-    inputs = {
-        key: json.loads((INPUTS / f"{key}.json").read_bytes())
-        for key in ("requests", "queries", "notes", "namesakes")
-    }
+    keys = ["requests", "queries", "notes", "namesakes"]
+    if supplemental:
+        keys.append("neutral")
+    inputs = {k: json.loads((INPUTS / f"{k}.json").read_bytes()) for k in keys}
+
+    def execute(case):
+        name = case["family"]
+        sample = observe(
+            binary,
+            case["texts"],
+            inputs["requests"][name]["anchor"],
+            inputs["queries"][name],
+            reverse=case["layout"] == "split",
+            rotation=case["rotation"],
+        )
+        return {**case, **sample}
+
     rows = []
     with replay_binary(binary) as digest:
         plan = {"server": digest, "byte_limit": BYTE_LIMIT, **inputs}
         (output / "plan.json").write_text(json.dumps(plan, ensure_ascii=False))
-        with (output / "observations.jsonl").open("x") as journal:
-            for name, request in inputs["requests"].items():
-                notes = inputs["notes"][name]
-                for (layout, length), texts in histories(
-                    notes, inputs["namesakes"][name]
-                ):
-                    case = {"family": name, "layout": layout, "length": length}
-                    sample = observe(
-                        binary,
-                        texts,
-                        request["anchor"],
-                        inputs["queries"][name],
-                        reverse=layout == "split",
-                        rotation=len(rows) // 5,
-                    )
-                    journal.write(
-                        json.dumps(
-                            {**case, "texts": texts, **sample}, ensure_ascii=False
-                        )
-                        + "\n"
-                    )
-                    journal.flush()
-                    for field, first in (("paths", "base"), ("reversed", "qualifier")):
-                        if field in sample:
-                            for row in results(
-                                sample[field], sample["mapping"], texts, notes
-                            ):
-                                rows.append({**case, "first": first, **row})
-                    print(name, layout, length, flush=True)
+        with (
+            (output / "observations.jsonl").open("x") as journal,
+            ThreadPoolExecutor(max_workers=4 if supplemental else 1) as pool,
+        ):
+            for sample in pool.map(execute, schedule(inputs)):
+                journal.write(json.dumps(sample, ensure_ascii=False) + "\n")
+                journal.flush()
+                rows.extend(measurements(sample, inputs["notes"][sample["family"]]))
+                print(
+                    sample["family"],
+                    sample["layout"],
+                    sample["length"],
+                    sample["order"],
+                    flush=True,
+                )
     with (output / "results.csv").open("x", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=rows[0], lineterminator="\n")
         writer.writeheader()
@@ -195,4 +260,5 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    run(args.binary, args.output)
+    parser.add_argument("--supplement", action="store_true")
+    run(args.binary, args.output, supplemental=args.supplement)
