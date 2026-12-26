@@ -1,0 +1,50 @@
+{
+  "tide": {
+    "base": "Bellport's regular Friday ferry leaves at 18:20 throughout May.",
+    "qualifier": "The confirmed low tide departure from Bellport for May is 16:40; the harbour office approved it on 28 April.",
+    "substitute": "The harbour office's signed May timetable puts Bellport's final low tide sailing at 16:40.",
+    "wrong": "Westhaven's regular Friday ferry leaves at 18:10 in May, and its final May low tide sailing departs at 16:25.",
+    "obsolete": "Bellport's final April low tide departure was 15:50. The provisional May plan suggested 16:10 pending harbour approval.",
+    "context": "The passenger notice will be displayed beside the ticket window and sent to the island shop for its noticeboard. The harbour team asked for plain wording that visitors can read while waiting with luggage. Staff will check that the destination is visible above the boarding information, and the printer has reserved space for the usual accessibility contact."
+  },
+  "ceramics": {
+    "base": "Kiln K42 uses a standard firing temperature of 1220°C.",
+    "qualifier": "On 8 June at 15:45, the studio corrected K42's porcelain temperature to 1260°C, replacing that morning's note.",
+    "substitute": "The studio's 15:45 amendment on 8 June sets porcelain firing in K42 to 1260°C and supersedes the morning entry.",
+    "wrong": "Kiln K24 fires standard loads at 1200°C and porcelain at 1240°C under its approved studio schedule.",
+    "obsolete": "The 09:10 note on 8 June gave K42 a porcelain temperature of 1250°C; the later correction that day superseded it.",
+    "context": "The studio keeps the firing instructions in a folder beside the loading bench so visiting potters can check them before arranging their work. Each batch also has a separate packing list with the maker's initials. The technician asked the team to keep glaze samples with their test pieces and leave the shelf layout clear for the next person using the room."
+  },
+  "caption": {
+    "base": "Maren agreed to captions of 45 words each for the orchard exhibit.",
+    "qualifier": "Across all projects, Maren wants credit lines to give the creator's full name followed by the year.",
+    "substitute": "Maren's standing instruction for every project is to credit each work with its maker's full name, then the year.",
+    "wrong": "For Nella's orchard exhibit, captions are 60 words; Nella's general credit rule is surname only, with no year.",
+    "obsolete": "For Maren's school workshop handouts only, the earlier brief allowed credit lines with initials and no year.",
+    "context": "The orchard photographs will hang along the inner wall, where visitors can move between the images without blocking the entrance. The proof should let the curator judge the balance between pictures and text at actual viewing distance. The exhibition team has already collected the image permissions and is checking the order of the panels against the room plan."
+  },
+  "rental": {
+    "base": "Обычная аренда павильона «Лотос» стоит 18 000 рублей в сутки.",
+    "qualifier": "Окончательная ставка аренды «Лотоса» на июньский фестиваль утверждена: 24 000 рублей в сутки.",
+    "substitute": "В подписанном договоре для «Лотоса» на фестиваль в июне закреплена итоговая аренда 24 000 рублей за сутки.",
+    "wrong": "Для павильона «Ирис» обычная аренда составляет 16 000 рублей в сутки, а итоговая ставка июньского фестиваля — 22 000.",
+    "obsolete": "У «Лотоса» итоговая ставка майского фестиваля была 21 000 рублей в сутки; предварительная смета на июнь давала 23 000.",
+    "context": "Организаторы готовят памятку для участников, чтобы каждый мог заранее распределить расходы между своими партнёрами. Схема размещения павильона уже приложена к договору, а вопросы доступа оборудования вынесены в отдельное письмо. Администратор просит сохранять подтверждения оплаты вместе с документами участника, чтобы при заезде быстро найти нужную запись."
+  },
+  "freight": {
+    "base": "Обычная приёмка грузов на складе Б17 идёт через ворота 3.",
+    "qualifier": "12 июля в 16:20 диспетчер исправил указание для склада Б17: хрупкие грузы принимают через ворота 7.",
+    "substitute": "В уточнении от 12 июля, 16:20, для хрупких грузов на Б17 назначены ворота 7 взамен утреннего указания.",
+    "wrong": "На складе Б71 обычные грузы принимают через ворота 4, а хрупкие направляют к воротам 6.",
+    "obsolete": "12 июля в 09:00 для хрупких грузов на Б17 указали ворота 5; дневное исправление в тот же день отменило эту запись.",
+    "context": "Памятку передадут перевозчикам вместе со схемой подъезда, чтобы водители могли свериться с ней до прибытия. На территории действует раздельное движение машин и пешеходов, поэтому диспетчер просит заранее сообщать о сопровождающих. Кладовщик проверяет упаковку по накладной, а при повреждении связывается с отправителем до передачи груза на внутреннее перемещение."
+  },
+  "printing": {
+    "base": "Для выставочной афиши Инга согласовала формат А2, 420 × 594 мм.",
+    "qualifier": "Во всех проектах Инга просит подписывать фотографии полным именем фотографа и местом съёмки.",
+    "substitute": "Личное правило Инги для любых проектов: в подписи к фотографии указывать полное имя автора и место съёмки.",
+    "wrong": "У Аллы выставочная афиша имеет формат А3; во всех проектах она подписывает фотографии фамилией автора и годом.",
+    "obsolete": "Для прежнего каталога Инги о керамике допускались подписи фотографий только с инициалами автора; это правило касалось каталога.",
+    "context": "Макет будут смотреть на стене рядом с входом в зал, поэтому организаторы хотят оценить его вместе с соседними объявлениями. Изображения для печати уже собраны в общей папке, а разрешения от авторов лежат у координатора. Перед отправкой в типографию дизайнер проверит читаемость основного текста и согласует расположение служебной информации с куратором выставки."
+  }
+}
