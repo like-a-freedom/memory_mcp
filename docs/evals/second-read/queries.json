@@ -1,0 +1,32 @@
+{
+  "tide": {
+    "base": "May Friday departure",
+    "qualifier": "May final low tide departure",
+    "whole": "May Friday low tide departure"
+  },
+  "ceramics": {
+    "base": "standard firing temperature",
+    "qualifier": "corrected porcelain temperature",
+    "whole": "standard porcelain temperature"
+  },
+  "caption": {
+    "base": "orchard caption length",
+    "qualifier": "credit line preference",
+    "whole": "orchard caption length credit line preference"
+  },
+  "rental": {
+    "base": "обычная ставка аренды",
+    "qualifier": "окончательная ставка июньский фестиваль",
+    "whole": "обычная ставка июньский фестиваль"
+  },
+  "freight": {
+    "base": "обычные ворота приёмки",
+    "qualifier": "уточнённые ворота хрупких грузов",
+    "whole": "ворота приёмки хрупких грузов"
+  },
+  "printing": {
+    "base": "размер афиши выставки",
+    "qualifier": "личное правило подписи фотографий",
+    "whole": "размер афиши правило подписи фотографий"
+  }
+}
