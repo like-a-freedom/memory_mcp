@@ -340,6 +340,22 @@ pub(super) fn required_schema_fields(table: &str) -> &'static [&'static str] {
     }
 }
 
+/// Scalar lookups added in 077. Match the entire selector, including
+/// the absence of UNIQUE, since multiple rows may share the lookup key.
+pub(super) fn agent_lookup_index(table: &str) -> Option<(&'static str, &'static str)> {
+    match table {
+        "agent_source_dependency" => Some(("agent_source_dependency_source", "fields source_id")),
+        "agent_claim_withdrawal" => {
+            Some(("agent_claim_withdrawal_episode", "fields source_episode_id"))
+        }
+        "agent_assertion_projection" => Some((
+            "agent_assertion_projection_by_public_id",
+            "fields public_id",
+        )),
+        _ => None,
+    }
+}
+
 pub(super) fn required_schema_indexes(table: &str) -> &'static [&'static str] {
     match table {
         "agent_request_item" => &["agent_request_item_position"],

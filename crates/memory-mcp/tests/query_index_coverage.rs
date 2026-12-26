@@ -1,4 +1,4 @@
-//! These tests pin index eligibility for the membership predicates used by
+//! These tests pin index eligibility for predicates used by recall,
 //! context assembly and entity resolution. Production queries also sort or
 //! limit results; SurrealDB 4 may prefer a table scan for those shapes when the
 //! index cannot provide the requested order. Result contracts are covered below.
@@ -34,6 +34,65 @@ fn assert_indexed(plan: &str, index: &str, label: &str) {
         plan.contains(index),
         "{label}: expected index {index}, got:\n{plan}"
     );
+}
+
+async fn assert_shared_lookup(db: &dyn DbClient, sql: &str, index: &str) {
+    let vars = json!({"key": "shared"});
+    let plan = plan_for(db, sql, vars.clone()).await;
+    assert_indexed(&plan, index, sql);
+    let rows = db
+        .query(sql, Some(vars), "org")
+        .await
+        .expect("read matches");
+    let mut values: Vec<String> = serde_json::from_value(rows).expect("matching values");
+    values.sort();
+    assert_eq!(values, ["first", "second"], "{index}");
+}
+
+#[tokio::test]
+async fn agent_lookup_upgrade_indexes_existing_rows_with_shared_keys() {
+    let (_service, db) = common::make_service_with_client().await;
+    db.query(
+        "REMOVE INDEX IF EXISTS agent_source_dependency_source ON agent_source_dependency;
+         REMOVE INDEX IF EXISTS agent_claim_withdrawal_episode ON agent_claim_withdrawal;
+         REMOVE INDEX IF EXISTS agent_assertion_projection_by_public_id ON agent_assertion_projection;
+         DELETE script_migration:⟨077_agent_lookup_indexes_surql⟩;
+         FOR $value IN ['first', 'second', 'unrelated'] {
+             LET $key = IF $value = 'unrelated' { 'other' } ELSE { 'shared' };
+             CREATE agent_source_dependency SET source_id=$key, target_source_id=$value;
+             CREATE agent_claim_withdrawal SET source_episode_id=$key, subject_key=$value,
+                 comparison_key_hash='hash', reason='correction', revision=1,
+                 withdrawn_at=d'2026-01-01T00:00:00Z', attempt=$value;
+             CREATE agent_assertion_projection SET public_id=$key, claim_id=$value;
+         };",
+        None,
+        "org",
+    )
+    .await
+    .expect("seed the previous schema");
+
+    db.apply_migrations("org")
+        .await
+        .expect("upgrade populated tables");
+
+    assert_shared_lookup(
+        &*db,
+        "SELECT VALUE target_source_id FROM agent_source_dependency WHERE source_id=$key LIMIT 65",
+        "agent_source_dependency_source",
+    )
+    .await;
+    assert_shared_lookup(
+        &*db,
+        "SELECT VALUE subject_key FROM agent_claim_withdrawal WHERE source_episode_id=$key",
+        "agent_claim_withdrawal_episode",
+    )
+    .await;
+    assert_shared_lookup(
+        &*db,
+        "SELECT VALUE claim_id FROM agent_assertion_projection WHERE public_id=$key LIMIT 65",
+        "agent_assertion_projection_by_public_id",
+    )
+    .await;
 }
 
 #[tokio::test]

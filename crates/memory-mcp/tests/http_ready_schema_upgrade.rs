@@ -111,6 +111,9 @@ async fn ready_legacy_fixture() -> ReadyFixture {
         "REMOVE INDEX entity_aliases ON TABLE entity",
         "REMOVE INDEX community_members ON TABLE community",
         "REMOVE INDEX episode_source_context ON TABLE episode",
+        "REMOVE INDEX agent_source_dependency_source ON agent_source_dependency",
+        "REMOVE INDEX agent_claim_withdrawal_episode ON agent_claim_withdrawal",
+        "REMOVE INDEX agent_assertion_projection_by_public_id ON agent_assertion_projection",
         "REMOVE FIELD source_group ON TABLE episode",
         "REMOVE FIELD source_position ON TABLE episode",
         "REMOVE FIELD fts_length_v1 ON TABLE episode",
@@ -142,6 +145,7 @@ async fn ready_legacy_fixture() -> ReadyFixture {
         "script_migration:056_knowledge_revisions_surql",
         "script_migration:074_recall_handles_surql",
         "script_migration:076_episode_fts_length_surql",
+        "script_migration:077_agent_lookup_indexes_surql",
     ] {
         db.query(
             &format!("DELETE {record_id}"),
@@ -153,6 +157,60 @@ async fn ready_legacy_fixture() -> ReadyFixture {
     }
 
     (registry, db, migrations, tenant)
+}
+
+#[tokio::test]
+async fn ready_tenant_resumes_an_interrupted_lookup_index_build() {
+    let (registry, db, _, tenant) = provisioned_tenant(47).await;
+    let namespace = &tenant.namespace_binding.namespace;
+    db.query(
+        "REMOVE INDEX agent_claim_withdrawal_episode ON agent_claim_withdrawal;
+         REMOVE INDEX agent_assertion_projection_by_public_id ON agent_assertion_projection;
+         UPDATE script_migration:⟨077_agent_lookup_indexes_surql⟩
+             SET status='applying', lease_expires_at=d'2020-01-01T00:00:00Z';",
+        None,
+        namespace,
+    )
+    .await
+    .expect("simulate a stop after building only the first index");
+
+    let _runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .expect("resume the interrupted build before admitting the tenant");
+
+    let state = db
+        .query(
+            "SELECT VALUE status FROM script_migration:⟨077_agent_lookup_indexes_surql⟩",
+            None,
+            namespace,
+        )
+        .await
+        .expect("read the completed migration");
+    assert_eq!(state, serde_json::json!(["applied"]));
+}
+
+#[tokio::test]
+async fn ready_tenant_rejects_a_unique_lookup_even_with_an_applied_ledger() {
+    let (registry, db, _, tenant) = provisioned_tenant(47).await;
+    db.query(
+        "DEFINE INDEX OVERWRITE agent_claim_withdrawal_episode ON agent_claim_withdrawal
+         FIELDS source_episode_id UNIQUE",
+        None,
+        &tenant.namespace_binding.namespace,
+    )
+    .await
+    .expect("simulate an index that would block a second withdrawal");
+
+    let error = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
+        .await
+        .err()
+        .expect("incompatible agent lookup admitted")
+        .to_string();
+    assert!(
+        error.contains("agent_claim_withdrawal_episode")
+            && error.contains("incompatible definition"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
@@ -531,12 +589,15 @@ async fn replay_after_055_ddl_before_ledger_commit_preserves_existing_rows() {
     .await
     .expect("first ready-schema pass commits DDL and migration ledger");
     db.query(
-        "UPDATE script_migration:055_episode_source_context_surql SET status = 'applying', lease_expires_at = d'2020-01-01T00:00:00Z'",
+        "REMOVE INDEX agent_source_dependency_source ON agent_source_dependency;
+         DELETE script_migration:⟨077_agent_lookup_indexes_surql⟩;
+         UPDATE script_migration:055_episode_source_context_surql
+             SET status = 'applying', lease_expires_at = d'2020-01-01T00:00:00Z'",
         None,
         &tenant.namespace_binding.namespace,
     )
     .await
-    .expect("simulate crash after durable DDL but before applied ledger status");
+    .expect("simulate a crash after durable 055 DDL with 077 still pending");
     let migration_state = db
         .query(
             "SELECT status, lease_expires_at FROM script_migration:055_episode_source_context_surql LIMIT 1",
@@ -751,7 +812,15 @@ async fn ready_tenant_installs_source_dependencies_without_losing_sources() {
         .expect("install pre-upgrade schema");
     let store = memory_mcp::storage::EpisodeStoreClient::new(db.clone(), namespace);
     store.create_agent_observation("episode:existing", "src_existing", serde_json::json!({"episode_id":"episode:existing", "source_type":"observation", "source_id":"existing", "content":"existing", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]})).await.expect("seed source");
-    db.query("REMOVE TABLE agent_source_dependency; DELETE script_migration:⟨066_agent_source_dependency_surql⟩", None, namespace).await.expect("rewind dependency schema");
+    db.query(
+        "REMOVE TABLE agent_source_dependency;
+         DELETE script_migration:⟨066_agent_source_dependency_surql⟩;
+         DELETE script_migration:⟨077_agent_lookup_indexes_surql⟩;",
+        None,
+        namespace,
+    )
+    .await
+    .expect("rewind dependency schema and its later lookup index");
     let runtime = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default())
         .await
         .expect("upgrade before admission");

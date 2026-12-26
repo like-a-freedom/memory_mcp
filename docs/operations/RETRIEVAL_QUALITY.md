@@ -286,6 +286,45 @@ including seeding. Leave both unset when measuring the default server.
 See [4.1.5 pressure measurements](../performance/RECALL_PRESSURE_4_1_5.md)
 and [earlier 4.1.0 query plans](../performance/RECALL_PRESSURE.md).
 
+## Upgrade to migration 077
+
+[Migration 077](../../crates/memory-mcp/migrations/077_agent_lookup_indexes.surql)
+adds three indexes for the equality checks that `recall` makes when it
+follows a source. Each key can match several rows.
+
+| Table | Key | New index |
+|---|---|---|
+| `agent_source_dependency` | `source_id` | `agent_source_dependency_source` |
+| `agent_claim_withdrawal` | `source_episode_id` | `agent_claim_withdrawal_episode` |
+| `agent_assertion_projection` | `public_id` | `agent_assertion_projection_by_public_id` |
+
+The existing indexes and uniqueness rules stay in place. SurrealDB
+builds the new indexes from existing rows. It needs time, disk space and
+memory for the build. No re-embedding or manual backfill is required.
+
+1. Finish any interrupted re-embedding with the matching binary. Stop
+   older writers and take a coordinated backup. Rehearse on a
+   [restored copy](RESTORE_DRILL.md) of the largest database. Measure
+   the build and concurrent reads under the intended memory limit.
+2. For remote v4, follow the [maintenance procedure](../../README.md#remote-servers-and-v4-index-maintenance).
+   Start one upgraded instance. The primary database runs 077 on startup.
+   HTTP checks each tenant's memory database before admission, even if
+   the registry already reports schema version 47.
+3. Check that `077_agent_lookup_indexes.surql` has status `applied` in
+   `script_migration`. Read `INFO FOR TABLE` for each table above. Each
+   new index must cover just the listed key and allow duplicates. Repeat
+   a known read on the copy, including one with a withdrawn source.
+
+If a build stops, keep writers offline. Check for server-side work
+before retrying. Follow the [v4 recovery procedure](../../README.md#remote-servers-and-v4-index-maintenance)
+for an ambiguous claim. The script skips existing indexes on retry.
+An incompatible or missing index still blocks startup after the script
+completes. Leave the ledger intact.
+
+The previous binary rejects a ledger containing 077. For rollback, stop
+the new processes and restore the complete backup with the previous
+binary. A restore loses writes made after that backup.
+
 ## Lower-level context assembly
 
 This section covers the operator context pipeline and historical tool

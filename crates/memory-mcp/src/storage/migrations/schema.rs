@@ -64,8 +64,8 @@ enum Check {
     Replay055,
 }
 
-/// Recovery of 055 runs before the analyzer upgrade. Check the existing
-/// structure here and the final analyzer once all scripts have run.
+/// A replay of 055 can precede both the analyzer upgrade (075) and the
+/// scalar lookups (077). Check those once the migration loop finishes.
 pub(super) async fn verify_replayed_ddl(
     client: &SurrealDbClient,
     namespace: &str,
@@ -98,7 +98,8 @@ async fn verify_schema_postconditions_inner(
         }
     }
 
-    if !matches!(check, Check::Replay055)
+    let final_catalog = !matches!(check, Check::Replay055);
+    if final_catalog
         && db_info["analyzers"]["memory_fts"].as_str() != Some(super::MEMORY_FTS_ANALYZER)
     {
         return Err(MemoryError::Storage(format!(
@@ -154,11 +155,20 @@ async fn verify_schema_postconditions_inner(
                 )));
             }
         }
-        for (index, expected) in required_context_index_definitions(table) {
+        let lookup = if final_catalog {
+            agent_lookup_index(table)
+        } else {
+            None
+        };
+        for (index, expected) in required_context_index_definitions(table)
+            .iter()
+            .copied()
+            .chain(lookup)
+        {
             let actual = table_info
                 .get("indexes")
                 .and_then(Value::as_object)
-                .and_then(|definitions| definitions.get(*index))
+                .and_then(|definitions| definitions.get(index))
                 .ok_or_else(|| {
                     MemoryError::Storage(format!(
                         "schema readiness failed in namespace `{namespace}`: missing index definition `{index}` on table `{table}`"

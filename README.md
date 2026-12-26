@@ -23,6 +23,10 @@ when one message covered them all. When it needed several
 messages, it passed 50 of 127 (39.4%).
 [Check the counts and test conditions](docs/evals/dolphinbench-2026-12-25/README.md).
 
+**Building from source after v3.4.0?** [Migration 077](docs/operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077)
+builds three indexes in each memory database. Back up the database before
+upgrading. Older binaries reject the new migration record.
+
 **Upgrading to v3.4.0**
 
 | Current version | Required action |
