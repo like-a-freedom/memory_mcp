@@ -78,3 +78,30 @@ are required. Add a strict search for the next need with the **same**
 words as the optional clues, still requiring the anchor. This separates
 the choice of words from making them optional. Report all five paths,
 including stopping. Do not select or rewrite any query after inspection.
+
+## Sensitivity checks registered during execution
+
+Static review identified two confounders before we inspected outcomes.
+Preserve the original arm names and all original responses. In the
+[recall contract](../superpowers/specs/2026-12-13-agent-memory-interface-design.md)
+`query` can return related text when the strict selection is empty,
+even with `include_partial: false`. Consequently `strict` and `whole`
+mean **query-only requests** in the raw rows, including the opening.
+They cannot by themselves isolate term optionality.
+
+Recount evidence under a strict acceptance rule, ignoring every
+`partial_match` item or preview before combining ranges, from either
+read. Keep the original calls, bytes, times and returned distractors
+for exposure. Separately count any partial results and pages marked
+`partial_matches_only`. This measures what a caller could accept under
+that rule. It cannot predict how the server might have filled vacated slots.
+
+The original write order puts distractors first. Mirror the entire order
+for every history. Add a negative control for split histories in both
+orders by replacing just the qualifier with an independently authored,
+unrelated detail on the same target, at equal Unicode and UTF-8 length.
+Preserve context, queries and limits. Compare like histories by family,
+length and order. The original absent histories have one fewer note and
+cannot by themselves isolate absence. Keep all supplemental results
+separate. Run supplemental stores concurrently for correctness checks
+only. Do not pool their times with the serial run.
