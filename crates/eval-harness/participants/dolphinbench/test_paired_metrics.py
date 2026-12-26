@@ -39,6 +39,66 @@ def usage():
 
 
 class Comparisons(unittest.TestCase):
+    def test_receipt_from_another_judge_reservation_is_rejected(self):
+        from local_judge import judge_settings
+        from test_local_judge import envelope
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "judge" / "wrong-reservation"
+            path.mkdir(parents=True)
+            request = envelope()
+            (path / "request.json").write_text(json.dumps(request))
+            (path / "native.json").write_text(
+                json.dumps(
+                    {
+                        "settings": judge_settings(request),
+                        "text": request["messages"][1]["content"],
+                        "events": [],
+                        "response_limit": 1,
+                    }
+                )
+            )
+            plan = {
+                "schedule": [],
+                "histories": {},
+                "max_responses": 10,
+                "judge": request["model"],
+                "reasoning_effort": "low",
+            }
+            with self.assertRaisesRegex(ValueError, "reservation"):
+                interrupted_report(root, plan, {}, root)
+
+    def test_partial_actor_from_another_request_is_rejected(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "demo-001/history/private/demo/001"
+            folder.mkdir(parents=True)
+            (folder / "native.json").write_text(
+                json.dumps(
+                    {
+                        "settings": {
+                            "model": "actor",
+                            "reasoning_effort": "low",
+                            "system_prompt": "dated",
+                        },
+                        "text": "different task",
+                        "response_limit": 8,
+                        "events": [],
+                    }
+                )
+            )
+            plan = {
+                "schedule": schedule([("demo", "001")], "memory"),
+                "limit": 8,
+                "model": "actor",
+                "reasoning_effort": "low",
+                "prompts": {"history": "dated"},
+            }
+            case = {"status": "incomplete", "reserved": 8, "request_digest": "expected"}
+            with self.assertRaisesRegex(ValueError, "request"):
+                interrupted_report(root, plan, {"demo-001/history": case}, root)
+
     def test_partial_actor_requires_matching_isolation_and_model(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -85,6 +145,12 @@ class Comparisons(unittest.TestCase):
                 )
 
     def test_interrupted_judge_costs_keep_unknown_tail_and_ungraded_pairs(self):
+        from harness.runner import digest
+
+        from local_judge import judge_settings
+        from test_local_judge import envelope
+
+        request = envelope()
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             store = root / "stores/demo"
@@ -96,23 +162,21 @@ class Comparisons(unittest.TestCase):
                 "limit": 8,
                 "max_responses": 20,
                 "model": "actor",
-                "judge": "judge",
+                "judge": request["model"],
                 "reasoning_effort": "low",
                 "prompts": {"history": "dated", "empty": "dated"},
             }
-            for name in ("lost", "received"):
+            for name in ("lost", digest(request)):
                 (root / "judge" / name).mkdir(parents=True)
-            journal = root / "judge/received/native.json"
+            journal = root / "judge" / digest(request) / "native.json"
+            (journal.parent / "request.json").write_text(json.dumps(request))
             journal.write_text(
                 json.dumps(
                     {
                         "isolated_dynamic_tools": True,
                         "response_limit": 1,
-                        "settings": {
-                            "model": "judge",
-                            "reasoning_effort": "low",
-                            "tools": [],
-                        },
+                        "settings": judge_settings(request),
+                        "text": request["messages"][1]["content"],
                         "events": [{"usage": {"last": usage(), "total": usage()}}],
                     }
                 )

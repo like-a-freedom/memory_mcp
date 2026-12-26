@@ -180,7 +180,11 @@ def _sum(measurements):
     return totals
 
 
-def _journal(path, plan, *, arm=None):
+def _journal(path, plan, *, arm=None, request_digest=None):
+    from harness.runner import digest
+
+    from local_judge import judge_settings
+
     if not path.exists():
         return None
     data = _read(path)
@@ -195,6 +199,17 @@ def _journal(path, plan, *, arm=None):
         or (data["events"] and data.get("isolated_dynamic_tools") is not True)
     ):
         raise ValueError("Unconfirmed journal identity")
+    if arm:
+        if digest(data["text"]) != request_digest:
+            raise ValueError("Changed actor request")
+    else:
+        request = _read(path.parent / "request.json")
+        if (
+            digest(request) != path.parent.name
+            or settings != judge_settings(request, model=plan["judge"])
+            or data["text"] != request["messages"][1]["content"]
+        ):
+            raise ValueError("Changed judge reservation")
     return partial_usage(data["events"], limit=limit)
 
 
@@ -231,7 +246,12 @@ def _attempt(path, case, name, key, arm, plan):
             elapsed = record["ms"]
             if record["state"] == "timeout":
                 outcome = "timeout"
-        actor = _journal(folder / "native.json", plan, arm=arm)
+        actor = _journal(
+            folder / "native.json",
+            plan,
+            arm=arm,
+            request_digest=case.get("request_digest"),
+        )
     elif case["status"] == "unstarted":
         outcome, actor, slots = "unstarted", None, 0
     else:

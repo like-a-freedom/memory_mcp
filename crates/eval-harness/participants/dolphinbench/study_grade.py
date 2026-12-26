@@ -341,6 +341,8 @@ def execution(path, plan, name, key, condition, attempt, spec):
 
 
 def verify_attempts(out, plan, attempts, releases):
+    from harness.runner import digest
+
     check_plan(plan, releases)
     tasks = {
         (n, str(t["id"]).zfill(3)): t for n, d in releases.items() for t in d["tests"]
@@ -370,6 +372,10 @@ def verify_attempts(out, plan, attempts, releases):
                 if replay(folder)[2] != "conflicting_preview":
                     raise ValueError("Invalid disputed preview")
                 results[label]["trace"] = summarize(folder)
+            if "calibration_sha256" in plan:
+                results[label]["request_digest"] = digest(
+                    f"[{spec['narrative_anchor_date']}] {spec['test']}"
+                )
             continue
         app_logs[label], details = execution(
             out / label, plan, name, key, condition, attempt, spec
