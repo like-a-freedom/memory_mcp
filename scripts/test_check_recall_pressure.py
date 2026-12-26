@@ -4,9 +4,25 @@ import contextlib
 import io
 import tempfile
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import check_recall_pressure as pressure
+
+
+class LargeCatalog(unittest.TestCase):
+    def test_bad_insert_stops_the_run_without_printing_values(self):
+        response = MagicMock(status=200)
+        response.read.return_value = (
+            b'[{"status":"OK"},{"status":"ERR","result":"private value"}]'
+        )
+        with (
+            patch.object(pressure, "endpoint", return_value="127.0.0.1:1234"),
+            patch("http.client.HTTPConnection") as connect,
+        ):
+            connect.return_value.getresponse.return_value = response
+            with self.assertRaisesRegex(RuntimeError, "^Catalog seed failed$"):
+                pressure.seed_catalog("local", "secret")
+        connect.return_value.close.assert_called_once()
 
 
 class DenseHistory(unittest.IsolatedAsyncioTestCase):

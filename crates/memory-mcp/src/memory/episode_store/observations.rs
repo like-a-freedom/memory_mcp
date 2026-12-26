@@ -1,9 +1,9 @@
 mod hints;
 mod query;
 
-use super::{EpisodeStoreClient, RAW_VISIBLE, valid_public_id, valid_source_id};
+use super::{EpisodeStoreClient, valid_public_id, valid_source_id};
 use crate::error::MemoryError;
-use crate::knowledge::queries::BASIS_VISIBLE;
+use crate::knowledge::queries::{basis_check, basis_edges};
 use crate::logging::recall::RecallStage;
 use crate::memory::api::{EvidenceWindow, IdentityEvidence, ObservationCandidate, WindowAxis};
 use crate::memory::capabilities::recall::ObservationMatch;
@@ -16,12 +16,24 @@ const CREATION: &str = "SELECT VALUE recorded_at FROM knowledge_revision
     WHERE revision = $parent.known_revision AND operation_kind = 'episode_created'
     AND affected_record_ids[0] = $parent.episode_id";
 
-const SOURCE_ID: &str = "(SELECT VALUE public_id FROM agent_source_identity
-    WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0]";
-
-// Give the caller a stable citation order after checking visibility.
-const CITATIONS: &str = "(SELECT VALUE target_source_id FROM agent_source_dependency
-    WHERE source_id = $parent.public_id ORDER BY target_source_id LIMIT 65)";
+// On SurrealDB 4.1.5 a correlated lookup can materialize the whole inner
+// table. Bind scalar keys in named closures so each probe uses its index.
+// The lookup and the caller's authorization checks share one snapshot.
+fn with_source_lookups(statement: &str) -> String {
+    let links = basis_edges("$key");
+    let basis = basis_check("$parents");
+    format!(
+        "SELECT * FROM {{
+            LET $source_id = |$key| (SELECT VALUE public_id FROM agent_source_identity
+                WHERE episode_id = $key AND withdrawal_revision IS NONE LIMIT 1)[0];
+            LET $raw_visible = |$key| array::len((SELECT VALUE revision FROM agent_claim_withdrawal
+                WHERE source_episode_id = $key LIMIT 1)) = 0;
+            LET $links = |$key| {links};
+            LET $readable = |$parents, $allowed_tags| {basis};
+            {statement}
+        }}"
+    )
+}
 
 fn observation_candidate(
     row: &Value,
@@ -308,18 +320,21 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
         keys: &[&str],
         allowed_tags: &[String],
     ) -> Result<Vec<IdentityEvidence>, MemoryError> {
-        let basis = BASIS_VISIBLE.as_str();
         let mut vars = json!({"keys": keys, "allowed_tags":allowed_tags});
         let filter = temporal_filter(self.pinned(), &mut vars);
         // The schema stores an optional string array. Match its elements
         // explicitly so the index can skip every source without a name.
-        let rows = RecallStage::IdentityLookup.measure(self.store().db.query(
-            &format!("SELECT name_origin, identity_name AS name, identity_aliases AS aliases, (SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE LIMIT 1)[0] AS source_id
-             FROM episode WHERE identity_keys.* CONTAINSANY $keys AND {RAW_VISIBLE} AND {filter}
-             AND array::len((SELECT VALUE public_id FROM agent_source_identity WHERE episode_id = $parent.episode_id AND withdrawal_revision IS NONE AND {basis} LIMIT 1)) = 1
-             AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)
-             ORDER BY source_id"),
-            Some(vars))).await?;
+        let statement = with_source_lookups(&format!(
+            "SELECT * FROM (SELECT name_origin, identity_name AS name, identity_aliases AS aliases,
+                $source_id(episode_id) AS source_id FROM episode
+                WHERE identity_keys.* CONTAINSANY $keys AND $raw_visible(episode_id) AND {filter}
+                AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags))
+             WHERE source_id IS NOT NONE AND $readable($links(source_id), $allowed_tags)
+             ORDER BY source_id"
+        ));
+        let rows = RecallStage::IdentityLookup
+            .measure(self.store().db.query(&statement, Some(vars)))
+            .await?;
         let bindings: Vec<IdentityEvidence> = serde_json::from_value(rows)
             .map_err(|_| MemoryError::Storage("invalid identity evidence".into()))?;
         if bindings
@@ -389,13 +404,17 @@ impl EpisodeStoreClient {
         if ids.is_empty() {
             return Ok(HashMap::new());
         }
-        let basis = BASIS_VISIBLE.as_str();
+        // Check all parents before returning citations in stable order.
+        let statement = with_source_lookups(
+            "SELECT public_id, episode_id, array::sort(parents) AS based_on, raw_visible
+             FROM (SELECT public_id, episode_id, $links(public_id) AS parents,
+                    $raw_visible(episode_id) AS raw_visible FROM agent_source_identity
+                    WHERE withdrawal_revision IS NONE AND public_id IN $ids)
+             WHERE $readable(parents, $allowed_tags)",
+        );
         let rows = RecallStage::AddressedSources
             .measure(self.db.query_rows(
-                &format!(
-                    "SELECT public_id, episode_id, {CITATIONS} AS based_on, ({RAW_VISIBLE}) AS raw_visible
-                     FROM agent_source_identity WHERE withdrawal_revision IS NONE AND public_id IN $ids AND {basis}"
-                ),
+                &statement,
                 Some(json!({"ids": ids, "allowed_tags":allowed_tags})),
             ))
             .await?;
@@ -504,13 +523,7 @@ impl EpisodeStoreClient {
     ) -> Result<Vec<Value>, MemoryError> {
         // Keep the basis walk outside nested matching projections. A local
         // predicate shares the query snapshot and SurrealDB's parser budget.
-        let basis = crate::knowledge::queries::basis_check("$links");
-        let bounded = format!(
-            "SELECT * FROM {{
-                LET $readable = |$links, $allowed_tags| {basis};
-                {statement}
-             }} TIMEOUT 20s"
-        );
+        let bounded = format!("{} TIMEOUT 20s", with_source_lookups(statement));
         match stage
             .measure(self.db.query_once(&bounded, Some(vars)))
             .await?
@@ -570,7 +583,7 @@ impl EpisodeStoreClient {
         // episode content and creation timestamps. A dependency is not a vote.
         let eligible = |predicate: &str| {
             format!(
-            "episode WHERE {predicate} AND {RAW_VISIBLE} AND {filter}
+            "episode WHERE {predicate} AND $raw_visible(episode_id) AND {filter}
              AND ($unbound OR (name_origin ?? NULL) = $origin)
              AND (policy_tags IS NONE OR policy_tags IS NULL OR policy_tags = [] OR policy_tags CONTAINSANY $allowed_tags)"
         )
@@ -731,8 +744,7 @@ impl SourceOrder {
 // a partial last batch. Traverse the bound in square blocks. One range
 // for all edges can exhaust the engine limit even on a tiny search.
 fn authorized_pool(fields: &str, from: &str, order: SourceOrder, take: usize) -> String {
-    let derived = "array::len((SELECT VALUE id FROM agent_source_dependency
-                WHERE source_id = $parent.public_id LIMIT 1)) > 0";
+    let derived = "$derived(public_id)";
     let (order, after) = order.order_and_boundary(derived);
     // Probe up to one extra page of compact references, capped at 64
     // extras for large hint pools. A few summaries need not trigger the
@@ -740,11 +752,10 @@ fn authorized_pool(fields: &str, from: &str, order: SourceOrder, take: usize) ->
     let batch = take.saturating_add(take.min(64));
     let last = take.saturating_sub(1);
     let rank = format!("ORDER BY lead_only ASC, derived ASC, {order}");
-    let links = crate::knowledge::queries::basis_edges("$parent.public_id");
     let classify = |columns: &str, input: &str| {
         format!(
             "SELECT *, {derived} AS derived
-             FROM (SELECT {columns}, {SOURCE_ID} AS public_id FROM {input})
+             FROM (SELECT {columns}, $source_id(episode_id) AS public_id FROM {input})
              WHERE public_id IS NOT NONE"
         )
     };
@@ -752,10 +763,10 @@ fn authorized_pool(fields: &str, from: &str, order: SourceOrder, take: usize) ->
     let full = classify(fields, from);
     // Resolve shared single parents once per batch in the same snapshot.
     // A synthesis must still satisfy the joint depth and breadth checks.
-    // Keep the link projection directly correlated. Wrapping the lookup in
-    // a per-row IF can force a scan for every candidate on SurrealDB 4.1.
     format!(
-        "LET $probe = SELECT {fields} FROM {from} ORDER BY lead_only ASC, {order} LIMIT {batch};
+        "LET $derived = |$id| array::len((SELECT VALUE id FROM agent_source_dependency
+            WHERE source_id = $id LIMIT 1)) > 0;
+         LET $probe = SELECT {fields} FROM {from} ORDER BY lead_only ASC, {order} LIMIT {batch};
          LET $first = {prefix} {rank};
          LET $scan = |$after| {{ {full} AND ($after IS NONE OR {after}) {rank} LIMIT {batch} }};
          LET $page = IF array::len($probe) < {batch} OR
@@ -766,7 +777,7 @@ fn authorized_pool(fields: &str, from: &str, order: SourceOrder, take: usize) ->
          }};
          LET $visible = |$candidates| {{
             IF !array::any($candidates.derived) {{ RETURN $candidates; }};
-            LET $bound = SELECT *, {links} AS parents FROM $candidates;
+            LET $bound = SELECT *, $links(public_id) AS parents FROM $candidates;
             LET $single = array::distinct(SELECT VALUE parents[0] FROM $bound WHERE array::len(parents) = 1);
             LET $allowed = array::filter($single, |$source| $readable([$source], $allowed_tags));
             RETURN (SELECT * FROM $bound WHERE !derived OR IF array::len(parents) = 1 {{

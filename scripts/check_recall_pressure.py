@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+import base64
 import hashlib
+import http.client
 import json
 import os
 import random
@@ -96,10 +98,15 @@ def usage(cid):
     return docker("stats", "--no-stream", "--format", "{{.MemUsage}} {{.BlockIO}}", cid)
 
 
-def docker(*args):
+def docker(*args, env=None):
     try:
         result = subprocess.run(
-            ["docker", *args], check=False, capture_output=True, timeout=35, text=True
+            ["docker", *args],
+            check=False,
+            capture_output=True,
+            timeout=35,
+            text=True,
+            env=env,
         )
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"Docker {args[0]} timed out") from None
@@ -137,6 +144,61 @@ def endpoint(cid):
         capture_output=True,
     )
     return addr
+
+
+def seed_catalog(cid, password):
+    """Grow lookup tables independently of the search corpus on our disposable DB."""
+    address = endpoint(cid)
+    auth = base64.b64encode(f"root:{password}".encode()).decode()
+    headers = {
+        "Authorization": "Basic " + auth,
+        "Accept": "application/json",
+        "surreal-ns": "diagnostic",
+        "surreal-db": "diagnostic",
+    }
+    db = http.client.HTTPConnection(address, timeout=30)
+    try:
+        # Disjoint keys cannot supply evidence. Repeated keys exercise
+        # non-unique lookups. Keep each write below the request limit.
+        for start in range(0, 65536, 256):
+            batch = range(start, start + 256)
+            identities = ",".join(
+                f"('pad_v1_{i:032x}','episode:pad{i:032x}')" for i in batch
+            )
+            links = ",".join(
+                f"('pad_v1_{i // 2:032x}','pad_v1_{i:032x}')" for i in batch
+            )
+            withdrawals = ",".join(
+                f"('episode:pad{i // 2:032x}','subject{i:032x}','{i:064x}',"
+                f"'test',1,d'2025-01-01T00:00:00Z','{i:032x}')"
+                for i in batch
+            )
+            projections = ",".join(
+                f"('pad_claim_{i // 2:032x}','pad_{i:032x}')" for i in batch
+            )
+            db.request(
+                "POST",
+                "/sql",
+                f"""INSERT INTO agent_source_identity (public_id, episode_id)
+                        VALUES {identities} RETURN NONE;
+                    INSERT INTO agent_source_dependency (source_id, target_source_id)
+                        VALUES {links} RETURN NONE;
+                    INSERT INTO agent_claim_withdrawal (source_episode_id, subject_key,
+                        comparison_key_hash, reason, revision, withdrawn_at, attempt)
+                        VALUES {withdrawals} RETURN NONE;
+                    INSERT INTO agent_assertion_projection (public_id, claim_id)
+                        VALUES {projections} RETURN NONE;""",
+                headers,
+            )
+            response = db.getresponse()
+            if (
+                response.status != 200
+                or [row["status"] for row in json.loads(response.read())] != ["OK"] * 4
+            ):
+                raise RuntimeError("Catalog seed failed")
+    finally:
+        db.close()
+    print("Added 65,536 unrelated rows to each of four lookup tables", flush=True)
 
 
 def fixture(i):
@@ -476,6 +538,11 @@ def main():
     )
     parser.add_argument("--scale", type=int, choices=range(1, 7), default=1)
     parser.add_argument(
+        "--large-catalog",
+        action="store_true",
+        help="Add 65,536 unrelated rows per lookup table before measuring recall",
+    )
+    parser.add_argument(
         "--inspections",
         action="store_true",
         help="Use 4,096 shorter observations per scale unit with many shared terms",
@@ -581,6 +648,8 @@ def main():
             seed_limit,
             "--cpus",
             "2",
+            "--env",
+            "SURREAL_PASS",
             *config,
             IMAGE,
             "start",
@@ -588,11 +657,10 @@ def main():
             "warn",
             "--user",
             "root",
-            "--pass",
-            password,
             "--bind",
             "0.0.0.0:8000",
             "surrealkv:///tmp/diag",
+            env={**os.environ, "SURREAL_PASS": password},
         )
         try:
             print(
@@ -619,6 +687,8 @@ def main():
                     (600 if args.inspections else 180) * args.scale,
                 )
             )
+            if args.large_catalog:
+                seed_catalog(cid, password)
             print("seed ms", round(1000 * (time.monotonic() - started)), flush=True)
             if not args.warm:
                 docker("stop", cid)
