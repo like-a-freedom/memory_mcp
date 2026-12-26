@@ -40,6 +40,7 @@ def _events(calls, mapping, texts, origins, anchor):
                 "snapshot" in args and ("known_at" in args or "valid_at" in args)
             ),
             "failed": int(failed),
+            "client_rejected": int(failed and body.get("origin") == "client"),
             "invalid_arguments": int(
                 failed
                 and (body.get("structuredContent") or {}).get("code")

@@ -2,8 +2,17 @@
 
 import asyncio
 import json
+import re
 from contextlib import nullcontext
+from datetime import date
 from pathlib import Path
+
+from examples.mcp_connection import connect_apps
+from harness.adapter import InteractionRecord
+from harness.runner import digest, save
+from harness.submission import load_json
+from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry
 
 from checkpoint import (
     ENV,
@@ -15,11 +24,24 @@ from checkpoint import (
     inventory,
     verify_sources,
 )
-from examples.mcp_connection import connect_apps
-from harness.adapter import InteractionRecord
-from harness.runner import digest, save
-from harness.submission import load_json
 from release import HERE, PIN, sha
+
+# The pinned jsonschema install has no optional RFC 3339 checker.
+CLOCK_FORMATS = FormatChecker(formats=[])
+
+
+@CLOCK_FORMATS.checks("date-time", raises=ValueError)
+def is_instant(value):
+    if not isinstance(value, str):
+        return True  # JSON Schema applies format only to strings.
+    if not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt](?:[01][0-9]|2[0-3]):[0-5][0-9]:"
+        r"(?:[0-5][0-9]|60)(?:\.[0-9]+)?(?:[Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        value,
+    ):
+        return False
+    date.fromisoformat(value[:10])
+    return True
 
 
 def catalog(memory, apps):
@@ -30,6 +52,31 @@ def catalog(memory, apps):
         if tool["inputSchema"].get("type") != "object":
             raise ValueError("Malformed tool schema")
     return tools
+
+
+def recall_rejection(schema, args):
+    """Validate the advertised shape locally. Never resolve external references."""
+    validator = Draft202012Validator(
+        schema, registry=Registry(), format_checker=CLOCK_FORMATS
+    )
+    # A recorded catalog may have been serialized with a different key order.
+    rule = min(
+        (list(error.absolute_schema_path) for error in validator.iter_errors(args)),
+        key=json.dumps,
+        default=None,
+    )
+    if rule is None:
+        return None
+    return {
+        "origin": "client",
+        "isError": True,
+        "structuredContent": {
+            "code": "invalid_arguments",
+            "schema_path": rule,
+            "message": "Arguments do not match the advertised recall input schema.",
+            "retryable": False,
+        },
+    }
 
 
 def reconcile(expected, rows, schemas=None):
@@ -127,7 +174,7 @@ async def converse(request, server, folder, backend=None, *, diagnostic_defaults
             for t in listed.tools
         ]
         tools = catalog(server.tools, app_tools)
-        names = {t["name"] for t in tools}
+        tool_schemas = {t["name"]: t["inputSchema"] for t in tools}
         settings = {"model": "offline-script-v1", "tools": tools}
         if backend is not None:
             settings = backend.settings(tools)
@@ -138,11 +185,16 @@ async def converse(request, server, folder, backend=None, *, diagnostic_defaults
 
         async def dispatch(call):
             name, args = call["name"], call["arguments"]
-            if name not in names or call["id"] in seen:
+            if name not in tool_schemas or call["id"] in seen:
                 raise ValueError("Undiscovered tool or repeated call ID")
             seen.add(call["id"])
             if name in ("recall", "remember"):
-                result = server.call(name, args)
+                refusal = (
+                    recall_rejection(tool_schemas[name], args)
+                    if name == "recall"
+                    else None
+                )
+                result = refusal or server.call(name, args)
                 body = result if result.get("isError") else result["structuredContent"]
                 if name == "remember" and not result.get("isError"):
                     accepted(len(args["items"]), body["results"])

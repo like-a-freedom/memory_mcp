@@ -39,7 +39,7 @@ def reconcile_transcript(tools, trace, receipts, log, *, empty):
     from harness.runner import digest
     from harness.submission import load_json
 
-    from participant import reconcile
+    from participant import recall_rejection, reconcile
 
     schemas = {t["name"]: t["inputSchema"] for t in tools}
     if len(schemas) != len(tools) or {"remember", "retract"}.intersection(schemas):
@@ -48,6 +48,11 @@ def reconcile_transcript(tools, trace, receipts, log, *, empty):
     for call, raw in zip(trace, receipts, strict=True):
         if call["tool"] not in schemas:
             raise ValueError("Unexpected tool")
+        if raw.get("origin") == "client" and (
+            call["tool"] != "recall"
+            or raw != recall_rejection(schemas["recall"], call["args"])
+        ):
+            raise ValueError("Invalid client refusal")
         if raw.get("isError"):
             visible = raw
         elif call["tool"] == "recall":
