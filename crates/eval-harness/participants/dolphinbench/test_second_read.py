@@ -18,6 +18,28 @@ def page(*items, offset=0, **extra):
 
 
 class Evidence(unittest.TestCase):
+    def test_partial_preview_cannot_finish_a_strict_passage(self):
+        pages = [
+            page(("one", "Вход ")),
+            page(
+                ("two", "Клуб."),
+                other_matches=[
+                    {
+                        "id": "one",
+                        "content": "в 5.",
+                        "preview_offset": 5,
+                        "partial_match": True,
+                    }
+                ],
+            ),
+        ]
+        texts = {"base": "Вход в 5.", "qualifier": "Клуб."}
+        paths = {"strict": [{"page": p, "bytes": 200, "ms": 1.0} for p in pages]}
+        (row,) = results(paths, {"one": "base", "two": "qualifier"}, texts, texts)
+        self.assertEqual(row["complete"], 1)
+        self.assertEqual(row["accepted_base"], 0)
+        self.assertEqual(row["accepted_qualifier"], 1)
+
     def test_neutral_note_does_not_count_as_evidence_or_a_wrong_target(self):
         self.assertEqual(
             score([page(("a", "East."))], {"a": "neutral"}, {"neutral": "East."}, {}),

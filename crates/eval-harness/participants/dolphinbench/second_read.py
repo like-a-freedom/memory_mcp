@@ -259,6 +259,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
     parser.add_argument("--supplement", action="store_true")
+    args = parser.parse_args()
     run(args.binary, args.output, supplemental=args.supplement)

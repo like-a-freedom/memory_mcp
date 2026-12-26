@@ -1,17 +1,37 @@
 """Disposable stdio integration, separate from the registered histories."""
 
 import os
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from second_read import observe, results, run
+from second_read import observe, results
 
 
 class Observation(unittest.TestCase):
-    def test_existing_evidence_is_never_overwritten(self):
-        with TemporaryDirectory() as output, self.assertRaises(FileExistsError):
-            run(Path("unused"), Path(output))
+    def test_supplement_cli_rejects_reuse_of_an_existing_directory(self):
+        with TemporaryDirectory() as output:
+            response = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(Path(__file__).with_name("second_read.py")),
+                    "--binary",
+                    "unused",
+                    "--output",
+                    output,
+                    "--supplement",
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        self.assertNotEqual(response.returncode, 0)
+        self.assertIn("FileExistsError", response.stderr)
 
     def test_long_rule_requires_the_next_page_to_see_its_exception(self):
         body = "The park opens at nine. " + "Garden map. " * 27
