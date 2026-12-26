@@ -64,3 +64,17 @@ An approach worth testing on new tasks should recover more complete
 evidence than stopping without newly exposing wrong targets or stale
 alternatives. A mixed result warrants a narrower investigation. Do not
 change retrieval, prompts or built-in guidance from this diagnostic.
+
+### Additional controls before execution
+
+After freezing the two authors' files, inspection showed that all six
+wrong-target notes omit the required anchor. Keep them and add a second
+wrong target sharing the anchor, authored without access to queries.
+Score both as a wrong-target exposure. Report any visible passage from
+either wrong target or the inapplicable alternative, even a fragment.
+
+The whole-request paraphrase changes both the topic and which words
+are required. Add a strict search for the next need with the **same**
+words as the optional clues, still requiring the anchor. This separates
+the choice of words from making them optional. Report all five paths,
+including stopping. Do not select or rewrite any query after inspection.
