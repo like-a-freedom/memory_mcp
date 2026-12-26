@@ -73,6 +73,59 @@ The [skill](../../skills/memory-recall/SKILL.md) warns about this.
    reversed exclusion or silently optional term. Keep the existing
    behavior until the semantics and counterexamples are settled.
 
+### Matched controls
+
+The [public Hermes results](DOLPHINBENCH_FULL_RESULTS.md#how-the-public-results-compare)
+give useful context. They cannot isolate the value of this store. The
+earlier [30-pair pilot](DOLPHINBENCH_RESULTS.md) also used a different
+judge. Before another paid run, add Terra to **new paired** schedules.
+The [scheduler](../../crates/eval-harness/participants/dolphinbench/study.py)
+currently selects Terra only for full runs. Require an offline test that
+keeps Luna as agent, rejects a judge switch and replays old verdicts.
+
+1. **Calibrate on 120 pairs.** Freeze 40 keys per history by the
+   scheduler's existing release-hash order, without using outcomes.
+   Record the three source layouts and prior exposure for analysis.
+   All keys are exposed. These pairs can estimate disagreement and
+   cost for planning, with no claim of generalization or five-point power.
+2. **Measure history access.** Compare full and empty stores via
+   `--contrast memory`. Use the same dated prompt, binary, grants, tool
+   schemas, application state, seven calls, eight responses, Luna at low
+   effort and Terra. Alternate order within each history. Reset both
+   arms and keep incomplete pairs. Report wins, losses, ties and unresolved
+   outcomes per history. If the history arm rarely wins, check whether
+   the client reads and uses evidence before changing ranking.
+3. **Measure retrieval separately.** On independent histories compare the
+   full system with a simple lexical search over the same raw messages.
+   Match clocks, permissions, withdrawal rules, tool description, payload
+   and call limits. Verify equivalent visibility before running. A win
+   over an empty store alone cannot show an advantage over basic search.
+4. **Account for both arms.** Keep [separate token counters](dolphinbench-2026-12-25/README.md#tokens-and-time)
+   and timed phases for import, interaction and grading. Record median
+   and p95 on completed attempts, failures and timeouts separately.
+   Quote dollars only with verified rates or billing records. Require
+   a new spending limit before either comparison.
+
+### Check the multi-source diagnosis
+
+The [75 failed cases](DOLPHINBENCH_FULL_RESULTS.md#where-the-75-multi-source-failures-occurred)
+already have stored-source and action checks. Before changing search,
+have two reviewers independently inspect 24 cases, six each from
+the routing, zero-link, partial-link and full-message groups. Use the
+same hash order within each group. Hide verdicts and group labels.
+Add six matched successes as controls. Record the first point where
+the necessary passage was missing or contradicted. Check import,
+visibility at the requested time, returned text, app state and final
+action in order. Allow alternative sources and an unresolved verdict.
+Reconcile differences before testing a fix. This deliberate sampling
+cannot estimate prevalence.
+
+Test stale rules separately with paired synthetic histories. Change
+only the effective date, later exception or scope of a correction.
+Check the earlier and later answers, including a withdrawn exception.
+If the right version reached the agent, investigate its use of evidence.
+If it never arrived, distinguish clock filtering from rank and truncation.
+
 ## P1 · Separate three possible improvements
 
 Use three disjoint [failure groups](DOLPHINBENCH_FULL_RESULTS.md#where-the-279-graded-failures-occurred).

@@ -23,6 +23,20 @@ calls and have no grade. The rate among the 596 graded attempts is
 53.5%. There were 2,549 verified agent responses, 32 reserved for the
 incomplete attempts and 541 judge responses, **3,122 of 7,200** in all.
 
+The local participant ran GPT-6 Luna at low reasoning effort via Codex
+CLI. It used the upstream simulator with a read-only store, regex
+extraction and embeddings off. The two models recorded
+[at least 9,039,320 tokens](dolphinbench-2026-12-25/README.md#tokens-and-time).
+The agent took **12.70 s** at the median and **21.44 s** at p95 across
+596 completed tasks. These times exclude ingestion and grading.
+We have no dollar total.
+
+Each interrupted journal recorded seven tool calls. The four traces
+contained one, five, three and four memory reads respectively, in
+the order above. No trace repeated an identical tool and argument
+pair. Different calls could still repeat work. The limit alone does
+not establish a loop.
+
 All 772 task–source links were present after import. Every one of the
 1,247 required fact occurrences had a listed source in the store.
 This rules out a missing listed message as the explanation for these
@@ -69,6 +83,37 @@ Here, useful means the reply contained a listed source.
 
 These are retrospective groupings. The agent could see the request
 and retrieved text. It had no access to the benchmark's source list.
+
+### Where the 75 multi-source failures occurred
+
+Of the 127 assignments that required several messages, 50 passed,
+75 failed and two reached the tool limit. The store held all 170
+task–source links for the 75 failures, covering 245 fact occurrences.
+For each failure we checked what reached the agent **before the first
+required effect**, including reads after a preliminary app lookup.
+
+| What the agent did | Failed tasks | What to check first |
+|---|---:|---|
+| Never requested a required effect | 13 | Availability, recipient, final delivery |
+| Requested the effect without a memory read | 3 | Need for history beyond the live app |
+| Read memory but saw no listed source | 17 | First query, rank and alternative evidence |
+| Saw sources for some facts | 29 | Which requirement was still open? |
+| Received full messages for all facts | 13 | Use of details, conditions, dates and attribution |
+
+Join the failed rows in [tasks.csv](dolphinbench-2026-12-25/tasks.csv)
+with `facts >= 2` and `shared_source = 0` to [routes](dolphinbench-2026-12-25/routes.csv),
+[incomplete links](dolphinbench-2026-12-25/effect.csv) and
+[complete links](dolphinbench-2026-12-25/observations.csv).
+Use `stage`, `seen` and `full` respectively. The three groups are
+disjoint at this cutoff. A listed message can omit a later exception.
+An unlisted message can supply equivalent evidence.
+
+These 75 cases account for **26.9% of 279** graded failures. The
+remaining 204 include 116 single-fact tasks and 88 with several facts
+sharing a source. Matching the common-source rate on these 127 tasks
+would correspond to about 23 additional passes, or 3.8 percentage
+points overall. That arithmetic illustrates scale. It does not predict
+what a search change would recover.
 
 ### Does the gap survive a change in task mix?
 
@@ -285,6 +330,14 @@ reproduced the exact tools offered to the agent in all 600 tasks.
 Morgan 085 needed `send_email` and Morgan 130 needed `send_slack_dm`.
 Neither tool was offered in its task. Both failures remain in the total.
 
+On **208** failed tasks a negative semantic verdict was the only
+observed barrier. In [tasks.csv](dolphinbench-2026-12-25/tasks.csv)
+select failures with `semantic_votes > semantic_yes` and zero
+`no_call`, `direct_failed`, `global_fail`, `no_distinct_call` and
+`semantic_field_absent`. The other 71 failures had an independent
+obstacle. This split measures exposure to judgment. It gives no
+evidence that Terra was harsher than a different judge.
+
 One-action tasks passed 279/485, two-action tasks 32/104 and longer
 ones 6/11. Pull request tasks were particularly difficult, **17/78**
 versus **300/522** elsewhere. Reviews passed 6/38 and comments 10/38.
@@ -494,6 +547,24 @@ and lost 63 relative to the intact clues. A reporting period, a
 literal identifier and a date of observation need different handling.
 The [next experiment](DOLPHINBENCH_STUDIES.md) varies them independently.
 
+## How the public results compare
+
+On 26 December 2026 the [official results](https://dolphinbench.ai/leaderboard/results.json)
+and our [pinned release](DOLPHINBENCH_RELEASE.json) had the same
+manifest hash (`40107f29…2ae9`). The five Hermes configurations using
+GPT-5.6 Luna at high effort recorded 355–424 passes out of 600.
+Built-in memory passed 394 (65.7%) and Mem0 passed 424 (70.7%).
+Our 317 passes fall below all five. The built-in configuration
+[records](https://dolphinbench.ai/leaderboard/cost-records/builtin-configuration.zip)
+name GPT-5.6 Sol at medium effort as the judge for each history.
+
+Those 77 additional passes with built-in memory span differences in
+the agent, effort, harness, ingestion and grading. We cannot assign
+that gap to memory or rank the systems on cost. Public total cost
+includes ingestion and testing. Our records cover model usage for
+testing and grading. The [next study](DOLPHINBENCH_STUDIES.md#matched-controls)
+holds the local participant fixed and changes one memory condition.
+
 ## What this run can establish
 
 The [earlier comparisons](README.md#confirmed-task-completions) tested
@@ -506,7 +577,7 @@ components passed 150 times. All groups share only three histories.
 
 There was one attempt per task, one judge and no paired control.
 There is no causal estimate of memory lift, improvement over an earlier
-release, comparison with other systems or official upstream score.
+release, controlled comparison with other systems or official upstream score.
 Search fixes and HTTP admission changes were tested separately. The
 317 passes belong only to the frozen build. Treat all 600 tasks as
 exposed from now on.

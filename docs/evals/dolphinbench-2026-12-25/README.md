@@ -53,12 +53,59 @@ the same grades. No replacement attempts, Azure or leaderboard upload.
 | Complete page comparison at `16082f44` | `6e0cffe3062ef2a9b3ba0ac8948bc35b5b33aadf8376bced47d5d03a0aec39bd` |
 | Synthetic wording and skill check after `2a6b587e` | `97c5a3adeadd5e1096d7eb628ed714a45f9da6fd9436c988c507ec11f78436e2` |
 
-Verified actor receipts recorded 8,273,314 input tokens (5,027,093
-cached) and 207,222 output tokens. Judge receipts recorded 443,687
-input and 37,162 output tokens. This excludes unresolved usage.
-The budget counts responses and reservations. It cannot give a dollar
-cost. All 541 judge inputs were distinct. The sum of `judge_inputs`
-equals spend on judging for **this** run only.
+## Tokens and time
+
+The 600 assignments used **at least 9,039,320 tokens**. This counts model
+input and output for the agent and judge. The local import, offline
+diagnostics, earlier pilots and development work are outside this run.
+Codex CLI supplied no dollar total. A missing price is unknown.
+
+| Model and scope | Responses with counters | Input | Of which cached | Output | Total |
+|---|---:|---:|---:|---:|---:|
+| Luna, 596 completed tasks | 2,549 | 8,273,314 | 5,027,093 | 207,222 | 8,480,536 |
+| Luna, 4 partial journals | 28 | 76,894 | 57,386 | 1,041 | 77,935 |
+| Terra, all judgments | 541 | 443,687 | 0 | 37,162 | 480,849 |
+| **Recorded** | **3,118** | **8,793,895** | **5,084,479** | **245,425** | **9,039,320** |
+
+Luna accounts for **8,558,471** tokens. Across both models, **3,709,416**
+input tokens were uncached. Output includes 48 reasoning tokens for
+Luna and 2,757 for Terra. Cache writes were zero. To estimate a future
+bill, price uncached input, cached input and output separately for each
+model. Counting cached or reasoning tokens again would inflate usage.
+
+Completed agent sessions and verified judge receipts account for
+**8,961,385** tokens. Four interrupted sessions lack final receipts.
+Their journals each contain seven usage events. The budget charged all
+eight slots per session, including one with no recorded usage. This
+explains the difference between **3,122** budget slots and **3,118**
+recorded responses. The four unresolved slots have unknown cost.
+
+Across 596 completed tasks, combined tokens per task had a median of
+**12,870** and p95 of **34,872**. Agent time had a median of **12.70 s**
+and p95 of **21.44 s**. The upstream runner timed the participant from
+entry to return, including local server startup, model calls, tools
+and shutdown. It excluded history preparation and deferred grading.
+No duration was available for the other four tasks. The figures
+include many operations beyond `recall`.
+
+### How to check the totals
+
+Join [usage.csv](usage.csv) to [tasks.csv](tasks.csv) by history and
+task. Unprefixed counters describe the agent. Sum `input_tokens`,
+`output_tokens`, `judge_input_tokens` and `judge_output_tokens` once.
+The four partial rows have no judge or duration. For completed tasks,
+zero judge tokens means no judge call. All 541 judge inputs were distinct
+in this run. If a later run reuses a verdict, count its receipt once.
+Sort the 596 completed rows separately by combined tokens and by
+`duration_ms`. Average positions 298 and 299 for each median. Use position
+567 for p95. Positions start at one. Durations retain three decimal places.
+
+For the local audit, we checked the grade file hash above, all 596
+evidence digests and all 541 judge receipt hashes. We matched completed
+sessions to controller hashes and token ledgers. For each recorded response,
+the last usage increment matched its ledger entry. The running sums matched
+the native cumulative counters, including in the four partial journals.
+The public CSV permits arithmetic checks without exposing the private traces.
 
 ## Row keys and denominators
 

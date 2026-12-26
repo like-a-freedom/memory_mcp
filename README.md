@@ -13,15 +13,16 @@ HTTP. Operators have a separate catalog and CLI.
 
 **[DolphinBench · 317 of 600 tasks passed (52.8%)](docs/evals/DOLPHINBENCH_FULL_RESULTS.md)**
 
-On 25 December 2026, we ran DolphinBench locally with GPT-6 Luna and
-Memory MCP 3.4.0 (`6e39ea58`). Each task used one of three full histories.
-GPT-6.1 Terra judged the semantic checks. The agent failed 279 tasks and
-reached the tool limit on four others, which remain ungraded.
+On 25 December 2026, GPT-6 Luna used Memory MCP 3.4.0 (`6e39ea58`) through
+our local Codex CLI participant. Each task used one of three full histories
+with embeddings off. GPT-6.1 Terra judged the semantic checks. The agent
+failed 279 tasks and reached the tool limit on four others, which remain ungraded.
 
 For tasks that required several facts, the agent passed 120 of 209 (57.4%)
 when one message covered them all. When it needed several
-messages, it passed 50 of 127 (39.4%).
-[Check the counts and test conditions](docs/evals/dolphinbench-2026-12-25/README.md).
+messages, it passed 50 of 127 (39.4%). The run used
+[at least 9,039,320 tokens](docs/evals/dolphinbench-2026-12-25/README.md#tokens-and-time)
+across both models. Median agent time was 12.70 seconds for the 596 completed tasks.
 
 **Building from source after v3.4.0?** [Migration 077](docs/operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077)
 builds three indexes in each memory database. Back up the database before

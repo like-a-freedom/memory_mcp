@@ -49,7 +49,8 @@ rules. The credential filter rejected two of 13,539 messages. We read
 back the other 13,537, including every listed source. The agent did
 not choose what to save. All 600 task keys are now exposed.
 
-The strongest lead is combining information across sources. The agent
+Both models recorded [at least 9,039,320 tokens](dolphinbench-2026-12-25/README.md#tokens-and-time).
+The median agent time was 12.70 s on 596 completed tasks. The agent
 passed 50/127 tasks requiring multiple sources and 120/209 with multiple
 facts linked to one common source. In 71 failures the agent already
 had links for every fact before the first required effect. Check
@@ -86,9 +87,10 @@ The original task grades stand.
 
 ## What remains
 
-1. **Verify the instrument.** Reproduce the two missing tools. Check
-   ambiguous criteria blind to verdicts. Protect snapshot and withdrawal
-   rules under load. See the [priority order and gates](DOLPHINBENCH_STUDIES.md).
+1. **Verify the controls.** Two missing tools were reproducible. Recheck
+   the catalog on any new simulator. Review ambiguous cases blind to
+   verdicts. Freeze [matched controls](DOLPHINBENCH_STUDIES.md#matched-controls)
+   before comparing alternatives.
 2. **Test one change at a time.** Use new scenarios for search and
    refinement (119 failures with incomplete links after a read), delivery
    (89 without a checked effect or a prior memory call), and use of
