@@ -35,7 +35,7 @@ alone is a poor target for retrieval changes.
 | Case | What the actor lacked before the effect | What to vary on fresh histories |
 |---|---|---|
 | Morgan 049 | The later exception narrowing an older delegation rule | Keep ownership fixed and vary the escalation condition |
-| Morgan 081 | The final close for a requested period after earlier provisional evidence | Mix adjacent periods with preliminary and final reports |
+| Morgan 081 | The final figure for the requested period. The actor saw other periods and instructions for the pending close | Mix adjacent periods with preliminary and final reports |
 | Morgan 100 | A standing presentation preference separate from the task topic | Vary formatting instructions independently of subject matter |
 | Riley 053 | The dated completion event behind a later retrospective | Include tentative plans and a separate completion record |
 | Riley 060 | A concrete preflight requirement beyond broad operating guidance | Hold the policy fixed and vary one required check |
@@ -131,7 +131,7 @@ error. Keep interpretation separate from source delivery.
 6. Preserve independent labels before checking outcomes. Reconcile against
    actual proposal order, source offsets, [check stages](dolphinbench-2026-12-25/checks.csv)
    and application state. Two additional reviewers split the 30 tasks and
-   searched the full corresponding histories (13,539 messages in total).
+   searched the full corresponding histories (13,539 single-message inputs).
    They used at least two topic, entity, period or condition cues per case
    to check material outside the packets. These targeted searches cannot
    prove the absence of all alternatives.

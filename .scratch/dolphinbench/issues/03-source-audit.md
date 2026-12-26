@@ -1,7 +1,7 @@
 # Where does the decisive passage first disappear?
 Type: task
 Label: wayfinder:task
-Status: claimed
+Status: resolved
 Assignee: like-a-freedom
 
 ## Question
@@ -21,3 +21,14 @@ Two independent readers record the first supported gap, alternatives, relevant e
 ## Review clarification
 
 “Release order” throughout means the scheduler's ascending SHA-256 order defined above, including the last control tie-break. An independent implementation used the same rule and selected the same 30 cases before packet inspection. No membership changed.
+
+## Answer
+
+The [source audit](../../../docs/evals/DOLPHINBENCH_SOURCE_AUDIT.md) and [case labels](../../../docs/evals/dolphinbench-source-audit-2026-12-27.csv) preserve the independent readings and reconciliation. The original 317 passes and all historical grades stand.
+
+- Seven failures lacked an identifiable passage before action. One still had complete primary messages linked to every fact. Six others lacked the checked effect. One combined a skipped application lookup with the wrong year. Ten remain unresolved despite supported readings. Three successful controls lacked complete links.
+- Both readers identified the same effect boundaries in all 30 cases and the same stage in 27. The three stage disagreements concerned chat answers without an application effect. All 70 task–source links had direct access at the relevant probes. Two further readers checked alternative evidence across the histories.
+- The [second read](05-retrieval.md), [requested action](06-action.md) and [conditions and attribution](07-attribution.md) investigations now include explicit controls for the observed distinctions. Keep the matched baseline ahead of product changes. This sample establishes no population rate or improvement.
+- [Completeness of a supported action](10-evidence-scope.md) needs its own blinded test on independent cases. The ten unresolved failures give no basis for changing grades.
+
+Procedure `870da7b7`, packet preparation `33256847`, comparison `129ab956`, findings `03663294`. On 27 December 2026, 22 targeted tests and Ruff checks passed. Both code review axes cleared on recheck. Preparation produced byte-identical packets on repeat, and every proposal cutoff matched the archived action table. No new actor or judge calls.

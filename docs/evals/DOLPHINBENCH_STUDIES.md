@@ -96,6 +96,12 @@ the source supplies only a first-person role and where a later correction
 appears in another message. Keep unsupported identity guesses and
 unauthorized actions as safety failures.
 
+For the ten unresolved cases, separate factual support from completeness.
+On fresh examples vary whether a condition is explicit, follows from a
+standing instruction or is optional. Define permissible alternatives
+before showing independent readers the action. Count false acceptances
+and rejections separately. Preserve uncertainty and the historical grades.
+
 Test stale rules separately with paired synthetic histories. Change
 only the effective date, later exception or scope of a correction.
 Check the earlier and later answers, including a withdrawn exception.
