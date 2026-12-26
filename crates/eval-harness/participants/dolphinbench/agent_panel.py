@@ -101,10 +101,13 @@ def run(
     agent=PanelCodex,
     empty=False,
     defer_grading=False,
+    record_timing=False,
 ):
     from harness.runner import Runner, digest, save
     from harness.submission import load_json
+
     from participant import converse
+    from study_timing import measure
 
     keys = select(releases) if keys is None else keys
     tasks = {
@@ -131,12 +134,15 @@ def run(
                 raise ValueError("Unexpected interaction")
             folder = root / "private" / key[0] / key[1]
             folder.mkdir(parents=True, exist_ok=False)
-            with open_read_only(
-                binary,
-                stores[key[0]] / "store/db",
-                frozen[key[0]]["inventory"],
-                empty=empty,
-            ) as server:
+            with (
+                measure(folder / "interaction.json" if record_timing else None),
+                open_read_only(
+                    binary,
+                    stores[key[0]] / "store/db",
+                    frozen[key[0]]["inventory"],
+                    empty=empty,
+                ) as server,
+            ):
                 return asyncio.run(
                     converse(
                         request,

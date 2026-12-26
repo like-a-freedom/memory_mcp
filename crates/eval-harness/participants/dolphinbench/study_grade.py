@@ -343,6 +343,8 @@ def execution(path, plan, name, key, condition, attempt, spec):
 def grade(out, plan, attempts, releases, judge, *, progress=None):
     from harness.runner import digest, save
 
+    from study_timing import measure
+
     check_plan(plan, releases)
     if judge.model != judge_model(out, plan, paid=judge.paid):
         raise ValueError("Grader differs from registered judge")
@@ -397,7 +399,13 @@ def grade(out, plan, attempts, releases, judge, *, progress=None):
         if label not in app_logs:
             continue
         start = len(judge.requests)
-        verdict = local_grade(tasks[name, key], app_logs[label])
+        timing = (
+            out / label / "grading.json"
+            if judge.paid and "calibration_sha256" in plan
+            else None
+        )
+        with measure(timing):
+            verdict = local_grade(tasks[name, key], app_logs[label])
         results[label].update(
             status="complete", **verdict, judge_requests=judge.requests[start:]
         )
@@ -442,6 +450,10 @@ def grade(out, plan, attempts, releases, judge, *, progress=None):
         report["judge_runtime_sha256"] = sha(runtime)
     elif recorded:
         raise ValueError("Missing judge runtime")
+    if "calibration_sha256" in plan:
+        from paired_metrics import measurement_digest
+
+        report["measurement_digest"] = measurement_digest(out, plan)
     path = out / "grades.json"
     if path.exists():
         if digest(read(path)) != digest(report):
@@ -463,6 +475,12 @@ def main():
         "--judge-cli", type=Path, help="Explicit separate Codex binary for grading"
     )
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--paired-costs",
+        type=Path,
+        metavar="STORES",
+        help="Report closed calibration costs on offline replay",
+    )
     mode.add_argument("--confirm-paid-codex", action="store_true")
     mode.add_argument(
         "--close-partial",
@@ -477,6 +495,10 @@ def main():
     out = args.output.resolve(strict=True)
     plan = read(out / "schedule.json")
     attempts = read(out / "attempts.json")
+    if args.paired_costs and (
+        "calibration_sha256" not in plan or not (out / "grades.json").exists()
+    ):
+        parser.error("Paired costs need a closed calibration")
     if args.close_partial:
         check_plan(plan, releases)
         close_partial(out, plan, attempts)
@@ -517,6 +539,16 @@ def main():
                 asyncio.run(preflight(cli, auth, model=model))
                 bind_judge(out, cli, model=model)
             report = grade(out, plan, attempts, releases, judge, progress=sys.stderr)
+            if args.paired_costs:
+                from paired_metrics import paired_report
+
+                print(
+                    json.dumps(
+                        paired_report(out, plan, report, args.paired_costs),
+                        allow_nan=False,
+                    )
+                )
+                return
     print(
         json.dumps(
             {k: v for k, v in report.items() if k not in ("cases", "judge_receipts")}

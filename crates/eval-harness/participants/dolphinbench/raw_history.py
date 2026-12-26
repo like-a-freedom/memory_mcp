@@ -139,7 +139,18 @@ def open_read_only(binary, base, files, *, empty=False):
 def build(store, binary, name, sessions):
     from harness.runner import save
 
+    from study_timing import measure
+
     store.mkdir(mode=0o700)
+    timing = store / "import.json"
+    with measure(timing):
+        receipt = _build(store, binary, name, sessions)
+    save(store / "freeze.json", {**receipt, "import_sha256": sha(timing)})
+
+
+def _build(store, binary, name, sessions):
+    from harness.runner import save
+
     (store / "store").mkdir()
     (store / "receipts").mkdir()
     save(store / "sessions.json", sessions)
@@ -173,21 +184,18 @@ def build(store, binary, name, sessions):
     save(store / "mapping.json", mapping)
     with clone(binary, store / "store/db", files) as (reader, _):
         verify_contents(reader, sessions, mapping)
-    save(
-        store / "freeze.json",
-        {
-            "release": PIN["commit"],
-            "binary": sha(binary),
-            "files": files,
-            "stored": len(mapping),
-            "rejected": rejected,
-            "readback": len(mapping),
-            "profile": {
-                "embeddings": ENV["EMBEDDINGS_ENABLED"],
-                "ner": ENV["NER_EXTRACTOR"],
-            },
+    return {
+        "release": PIN["commit"],
+        "binary": sha(binary),
+        "files": files,
+        "stored": len(mapping),
+        "rejected": rejected,
+        "readback": len(mapping),
+        "profile": {
+            "embeddings": ENV["EMBEDDINGS_ENABLED"],
+            "ner": ENV["NER_EXTRACTOR"],
         },
-    )
+    }
 
 
 def main():

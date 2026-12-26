@@ -300,6 +300,7 @@ def execute(
                     agent=roles[condition],
                     empty=condition == "empty",
                     defer_grading=True,
+                    record_timing="calibration_sha256" in plan,
                 )
                 attempts[label] = trial["cases"][f"{name}-{key}"]
             except* ConflictingPreview:
