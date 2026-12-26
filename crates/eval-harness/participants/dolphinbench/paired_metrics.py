@@ -23,8 +23,12 @@ def partial_usage(events, *, limit):
     """Include persisted native usage even if the final receipt never settled."""
     totals = dict.fromkeys(COUNTERS.values(), 0)
     responses = 0
-    for event in events:
+    for index, event in enumerate(events):
         if "usage" not in event:
+            continue
+        # A repeated notification has no new cumulative usage. This is
+        # accounting for an unfinished interaction, never a settled answer.
+        if index and event == events[index - 1]:
             continue
         last, total = event["usage"]["last"], event["usage"]["total"]
         responses += 1

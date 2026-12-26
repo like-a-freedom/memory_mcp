@@ -39,6 +39,19 @@ def usage():
 
 
 class Comparisons(unittest.TestCase):
+    def test_adjacent_identical_usage_notifications_are_one_observation(self):
+        increment = {"usage": {"last": usage(), "total": usage()}}
+        totals = partial_usage([increment, increment], limit=8)
+        self.assertEqual(totals["responses"], 1)
+        self.assertEqual(totals["total_tokens"], 16)
+
+    def test_output_between_equal_counters_is_not_a_duplicate_notification(self):
+        increment = {"usage": {"last": usage(), "total": usage()}}
+        with self.assertRaisesRegex(ValueError, "drift"):
+            partial_usage(
+                [increment, {"item": {"type": "agentMessage"}}, increment], limit=8
+            )
+
     def test_receipt_from_another_judge_reservation_is_rejected(self):
         from local_judge import judge_settings
         from test_local_judge import envelope
