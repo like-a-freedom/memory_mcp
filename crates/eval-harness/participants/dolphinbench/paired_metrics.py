@@ -19,6 +19,15 @@ def _tokens(totals, responses):
     }
 
 
+def _validated_counts(counts):
+    values = {"cacheWriteInputTokens": 0, **counts}
+    for field in (*COUNTERS, "totalTokens"):
+        value = values.get(field)
+        if type(value) is not int or value < 0:
+            raise ValueError("Invalid partial usage")
+    return values
+
+
 def partial_usage(events, *, limit):
     """Include persisted native usage even if the final receipt never settled."""
     totals = dict.fromkeys(COUNTERS.values(), 0)
@@ -26,19 +35,16 @@ def partial_usage(events, *, limit):
     for index, event in enumerate(events):
         if "usage" not in event:
             continue
+        last = _validated_counts(event["usage"]["last"])
+        total = _validated_counts(event["usage"]["total"])
         # A repeated notification has no new cumulative usage. This is
         # accounting for an unfinished interaction, never a settled answer.
         if index and event == events[index - 1]:
             continue
-        last, total = event["usage"]["last"], event["usage"]["total"]
         responses += 1
         for field, column in COUNTERS.items():
-            default = 0 if field == "cacheWriteInputTokens" else None
-            delta = last.get(field, default)
-            if type(delta) is not int or delta < 0:
-                raise ValueError("Invalid partial usage")
-            totals[column] += delta
-            if total.get(field, default) != totals[column]:
+            totals[column] += last[field]
+            if total[field] != totals[column]:
                 raise ValueError("Cumulative usage drift")
         if (
             responses > limit

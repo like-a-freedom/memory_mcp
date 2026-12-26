@@ -45,6 +45,17 @@ class Comparisons(unittest.TestCase):
         self.assertEqual(totals["responses"], 1)
         self.assertEqual(totals["total_tokens"], 16)
 
+    def test_float_in_adjacent_usage_is_not_a_valid_duplicate(self):
+        first = {"usage": {"last": usage(), "total": usage()}}
+        changed = {"last": {**usage(), "outputTokens": 4.0}, "total": usage()}
+        with self.assertRaisesRegex(ValueError, "Invalid partial usage"):
+            partial_usage([first, {"usage": changed}], limit=8)
+
+    def test_cumulative_usage_requires_integer_totals(self):
+        changed = {"last": usage(), "total": {**usage(), "totalTokens": 16.0}}
+        with self.assertRaisesRegex(ValueError, "Invalid partial usage"):
+            partial_usage([{"usage": changed}], limit=8)
+
     def test_output_between_equal_counters_is_not_a_duplicate_notification(self):
         increment = {"usage": {"last": usage(), "total": usage()}}
         with self.assertRaisesRegex(ValueError, "drift"):
