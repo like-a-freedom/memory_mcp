@@ -1,6 +1,8 @@
 # Local DolphinBench diagnostics
 
-Use this protocol to compare task completion over a frozen raw history.
+Use this protocol to measure task completion over a frozen raw history.
+The [full protocol](DOLPHINBENCH_FULL.md) uses GPT-6 Luna as actor
+and GPT-6.1 Terra as the sole semantic judge.
 The [four closed comparisons](README.md#confirmed-task-completions)
 used GPT-6 Luna for the actor and a separate local judge through Codex CLI.
 Azure is unnecessary for these runs. Only [15 of the 600 tasks](DOLPHINBENCH_PILOT.md#frozen-history-agent-diagnostic)
@@ -424,10 +426,18 @@ page only. Replayed rows carry `original_sha256` and, when comparing builds,
 reads and stops before writing the CSV if either digest changes.
 Compare `changed_queries` (ordered primary IDs) with `changed_first_pages`
 (all visible first-page fields). With `--candidate-stages`,
-`changed_selections` also compares ordered distinct primary IDs across
-each server's own continuations. Stage probes use recorded query terms
-and timestamps. Keep an ambiguous range unapplied. Stop on any loss of
-an explicit axis, change of applied window or inconsistent ambiguity.
+`changed_selections` compares ordered distinct primary IDs across
+each server's own continuations. `changed_page_chains` counts searches
+with any difference across the opening and subsequent pages, including
+excerpt, warning, preview or page boundary changes. It compares an
+ordered sequence of per-page digests in memory. Private handle values
+are ignored and continuation availability is preserved. Compare
+`original_pages` with `candidate_pages` for the two traversal totals.
+These comparisons exclude the subsequent diagnostic probes.
+
+Stage probes use recorded query terms and timestamps. Keep an ambiguous
+range unapplied. Stop on any loss of an explicit axis, change of applied
+window or inconsistent ambiguity.
 
 With `--candidate-stages`, `--window-page-budget` limits offline reads
 for one search across all its observation partitions and their cursors.
@@ -496,6 +506,33 @@ addition and coverage of every required fact. `continued` means yet
 another page is available. These probes are independent. To simulate a
 single extra call, choose by an observable rule such as latest offer.
 Choosing by the largest gain uses the answer key.
+
+### Check direct source access
+
+After closing the grades, check whether listed evidence could be read by
+ID without using any search terms. The probe opens the frozen history
+read-only. The actor never receives the annotated IDs or probe replies.
+
+```sh
+"$PY" -I -B "$P/study_report.py" --output "$D/full" \
+  --stores "$D/raw-2" --probe-visibility "$MEMORY_MCP_BINARY" > "$D/visibility.csv"
+```
+
+Each history arm gets an anchor row (`order=0`) per task, including
+ungraded attempts. It uses midnight UTC on the task date, with knowledge
+as of the frozen store. Each successful search in a graded trace also
+gets a row at its two returned clocks and applied window. Join to
+`--by-read` by persona, task, arm and `order`. Declined filters remain
+unapplied. The probe uses fresh handles, validates the requested scope
+and follows continuations until each readable text matches its frozen
+session in full. An unavailable placeholder must omit the source ID
+and content.
+
+Compare `listed_sources`, `stored_sources` and `readable_sources`.
+`readable_facts` counts requirements with at least one directly readable
+source. This separates missing data and visibility issues from search
+misses. Readability alone says nothing about ranking or how much the
+agent actually read. Keep these probes outside the score and tool budget.
 
 ### Closed 30-pair server comparison
 

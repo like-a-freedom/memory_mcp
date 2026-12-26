@@ -601,11 +601,11 @@ class ReplayQueries(unittest.TestCase):
         self.assertEqual(counts["changed_queries"], 0)
         self.assertEqual(counts["changed_first_pages"], 1)
 
-    def test_changed_continuation_is_separate_from_ephemeral_cursor_tokens(self):
+    def compare_two_pages(self, *candidate_pages):
         baseline, candidate = Mock(), Mock()
         baseline.call.side_effect = [page("A", cursor="old"), page("B")]
-        candidate.call.side_effect = [page("A", cursor="other"), page("C")]
-        counts = replay_queries(
+        candidate.call.side_effect = candidate_pages
+        return replay_queries(
             baseline,
             candidate,
             [lookup("A", include_partial=True, more=True)],
@@ -614,8 +614,41 @@ class ReplayQueries(unittest.TestCase):
             texts=TEXTS,
             candidate_stages=True,
         )
+
+    def test_changed_continuation_is_separate_from_ephemeral_cursor_tokens(self):
+        counts = self.compare_two_pages(page("A", cursor="other"), page("C"))
         self.assertEqual(counts["changed_first_pages"], 0)
         self.assertEqual(counts["changed_selections"], 1)
+        self.assertEqual(counts["changed_page_chains"], 1)
+
+    def test_a_later_warning_can_change_without_moving_any_source(self):
+        counts = self.compare_two_pages(
+            page("A", cursor="new"), page("B", limitations=["selection_limit"])
+        )
+        self.assertEqual(counts["changed_first_pages"], 0)
+        self.assertEqual(counts["changed_selections"], 0)
+        self.assertEqual(counts["changed_page_chains"], 1)
+
+    def test_a_shorter_valid_excerpt_can_hide_a_later_detail(self):
+        counts = self.compare_two_pages(
+            page("A", cursor="new"), page(items=[{"id": "B", "content": "синее"}])
+        )
+        self.assertEqual(counts["changed_selections"], 0)
+        self.assertEqual(counts["changed_page_chains"], 1)
+
+    def test_same_pages_with_private_handles_compare_equal_in_one_pass(self):
+        counts = self.compare_two_pages(
+            page("A", cursor="new", snapshot="other"), page("B", snapshot="other")
+        )
+        self.assertEqual(counts["changed_page_chains"], 0)
+        self.assertEqual(counts["candidate_pages"], 2)
+
+    def test_moving_a_page_boundary_does_not_change_the_ordered_selection(self):
+        counts = self.compare_two_pages(page("A", "B"))
+        self.assertEqual(counts["changed_page_chains"], 1)
+        self.assertEqual(counts["changed_selections"], 0)
+        self.assertEqual(counts["original_pages"], 2)
+        self.assertEqual(counts["candidate_pages"], 1)
 
     @patch("time.sleep")
     def test_refused_cursor_retries_the_same_page_without_counting_a_read(self, wait):

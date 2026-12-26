@@ -215,11 +215,17 @@ def _page(server, args, clocks, *, within=None):
     return body
 
 
-def _all_ids(server, first, clocks, *, budget=512):
+def _all_ids(server, first, clocks, *, budget=512, page_digests=None):
+    """Keep ordered IDs and, when comparing builds, one digest per visible page."""
+    if page_digests is not None:
+        from harness.runner import digest
+
     ids = {}
     seen = set()
     page = first
     while True:
+        if page_digests is not None:
+            page_digests.append(digest(_visible_page(page)))
         ids.update(dict.fromkeys(item["id"] for item in page["items"]))
         cursor = page.get("cursor")
         if not cursor:
@@ -372,10 +378,17 @@ def split_observations(server, pinned, clocks, days, budget):
 
 
 def selection_stages(
-    server, request, first, clocks, observation_days, window_page_budget
+    server,
+    request,
+    first,
+    clocks,
+    observation_days,
+    window_page_budget,
+    *,
+    page_digests=None,
 ):
     """Diagnostic counterfactuals only. Never return broadened evidence to an actor."""
-    selected, _ = _all_ids(server, first, clocks)
+    selected, _ = _all_ids(server, first, clocks, page_digests=page_digests)
     pinned = {"snapshot": first["snapshot"], "detail": "overview"}
     if "window" in request:
         pinned["window"] = applied_window(first) or request["window"]
@@ -423,13 +436,13 @@ def selection_stages(
     return selected, expanded, constrained, broad, windowed, pages
 
 
-def same_page(left, right):
+def _visible_page(page):
     """Only the opaque handles themselves can differ across isolated stores."""
+    return {**page, "snapshot": None, "cursor": bool(page.get("cursor"))}
 
-    def comparable(page):
-        return {**page, "snapshot": None, "cursor": bool(page.get("cursor"))}
 
-    return comparable(left) == comparable(right)
+def same_page(left, right):
+    return _visible_page(left) == _visible_page(right)
 
 
 def _reopen(reader, first):
@@ -564,7 +577,7 @@ def replay_queries(
             )
         )
         if candidate_stages:
-            stats["changed_selections"] = 0
+            stats.update(changed_selections=0, changed_page_chains=0, candidate_pages=0)
     for call in calls:
         if call["tool"] != "recall" or call["result"].get("isError"):
             continue
@@ -578,7 +591,8 @@ def replay_queries(
         if not same_page(page, recorded):
             raise ValueError("Original first page changed")
         ids = [item["id"] for item in page["items"]]
-        strict, pages = _all_ids(original, page, clocks)
+        reference_pages = [] if candidate_stages else None
+        strict, pages = _all_ids(original, page, clocks, page_digests=reference_pages)
         stats["replayed_queries"] += 1
         stats["original_pages"] += pages
         first.update(facts(ids))
@@ -612,6 +626,7 @@ def replay_queries(
                 facts(item["id"] for item in other.get("other_matches", []))
             )
             if candidate_stages:
+                candidate_pages = []
                 strict_ids, expanded_ids, codes, broad, dated, count = selection_stages(
                     candidate,
                     request,
@@ -619,8 +634,11 @@ def replay_queries(
                     clocks,
                     observation_days,
                     window_page_budget,
+                    page_digests=candidate_pages,
                 )
                 stats["changed_selections"] += strict_ids != strict
+                stats["changed_page_chains"] += candidate_pages != reference_pages
+                stats["candidate_pages"] += len(candidate_pages)
                 selected.update(facts(strict_ids))
                 supplemented.update(facts(expanded_ids))
                 literals.update(facts(codes))
