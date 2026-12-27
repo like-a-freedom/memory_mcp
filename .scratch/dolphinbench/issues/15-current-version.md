@@ -1,7 +1,8 @@
 # Does a lookup using a visible binding catch revisions outside the initial search?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 12
 
 ## Question
