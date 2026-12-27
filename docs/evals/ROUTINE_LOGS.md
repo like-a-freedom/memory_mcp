@@ -60,3 +60,16 @@ any displacement or new old-only evidence even without replication.
 This is a diagnostic threshold, not an adoption criterion. These
 related histories cannot qualify a product change. No agent actions,
 benchmark inference or paid calls.
+
+## Sensitivity check after the main capture
+
+V left all 64-note sets unchanged. Only Равника changed order at
+that depth. Inspection exposed a confound in the original Russian
+template “Для печати повестки нужна бумага.” It repeats the topic
+бумага for Равника and includes a form of печать for Фаврона.
+We keep both in the primary result. As a sensitivity check only,
+restore that exact sentence wherever V replaced it in these two
+projects. Keep V everywhere else. Run the same four queries and three
+windows and compare full orders with the original forward rows.
+Report any residual difference. Do not select or drop a project
+based on the result.
