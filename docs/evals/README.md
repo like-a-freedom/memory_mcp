@@ -14,6 +14,11 @@ with both grades, 78 passed only with history and one only without it.
 Nine pairs remain unresolved. The comparison recorded at least
 3,107,005 tokens. An equivalent simple-search comparison is still open.
 
+**27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
+The revised local server found all seven complete sources where the
+previous build found two. Only eight of 84 synthetic searches changed.
+The benchmark score still describes the 3.4.0 run.
+
 [Recount the data](dolphinbench-2026-12-25/README.md) ·
 [Trace multi-source failures](DOLPHINBENCH_SOURCE_AUDIT.md) ·
 [Investigate the losses](DOLPHINBENCH_STUDIES.md) ·

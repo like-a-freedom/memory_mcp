@@ -54,8 +54,8 @@ client on both sides of any new comparison.
 - The [quotation controls](DOLPHINBENCH_QUOTE_CONTROLS.md) reproduced a
   separate server problem in English and Russian. Paired straight quotes
   excluded five complete sources in each seven-source set even though
-  their words were present. We have no measure of the effect on completed
-  tasks. Preserve mandatory terms and strict identifiers when testing a fix.
+  their words were present. The [subsequent fix](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server)
+  recovered all five. Its effect on completed tasks is unknown.
 
 ## Independent readings before the first checked action
 

@@ -36,15 +36,15 @@ snapshot and window without explicit clocks for refinement. Start a
 fresh search for a different time. Keep filters, respect withdrawals
 and never silently retry a database timeout.
 
-**Search owner · reproduced, server change pending.** The
-[bilingual controls](DOLPHINBENCH_QUOTE_CONTROLS.md) confirm a difference
-between straight and typographic prose quotes. The earlier isolated
-`search::analyze` probe on 4.1.5 emitted the straight quote as a token
-and dropped the other two styles. Keep the [unordered all-term contract](../superpowers/specs/2026-12-13-agent-memory-interface-design.md).
-Test treating paired prose quotes as delimiters. Require the same complete
-sources across styles, unchanged literal identifiers, unmatched delimiters
-and exclusions, and no new partial matches. Review the
-[recall skill](../../skills/memory-recall/SKILL.md) with any change.
+**Search owner · corrected and verified offline.** The isolated
+`search::analyze` probe on 4.1.5 emitted a straight quote as a token
+and dropped the other two styles. The [revised server](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server)
+recovered all seven complete sources in each affected case. The other
+76 searches kept their membership and order. The [mixed controls](DOLPHINBENCH_QUOTE_CONTROLS.md#mixed-conditions)
+found no extra sources. The [recall skill](../../skills/memory-recall/SKILL.md)
+now describes the unordered all-term behavior. Before any task trial,
+measure how often ordinary requests encounter this failure mode. Keep
+quote-specific stress cases separate from the primary estimate.
 
 ### Matched controls
 
