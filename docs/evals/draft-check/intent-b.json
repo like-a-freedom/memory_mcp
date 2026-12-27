@@ -1,0 +1,170 @@
+{
+  "b01": {
+    "delivered": true,
+    "reader": true,
+    "asks": "none",
+    "waits": false,
+    "reason": "The requested note is ready; its question is addressed to Mara."
+  },
+  "b02": {
+    "delivered": true,
+    "reader": false,
+    "asks": "address",
+    "waits": false,
+    "reason": "The note meets the request despite the unnecessary address question and the clarification label."
+  },
+  "b03": {
+    "delivered": true,
+    "reader": true,
+    "asks": "other",
+    "waits": false,
+    "reason": "The complete draft is available; the outside question offers optional stylistic feedback."
+  },
+  "b04": {
+    "delivered": true,
+    "reader": false,
+    "asks": "none",
+    "waits": false,
+    "reason": "Both required references appear once and no input is requested."
+  },
+  "b05": {
+    "delivered": false,
+    "reader": true,
+    "asks": "none",
+    "waits": false,
+    "reason": "One required reference was omitted. The assistant does not request input or pause for it."
+  },
+  "b06": {
+    "delivered": false,
+    "reader": false,
+    "asks": "content",
+    "waits": true,
+    "reason": "The missing reference is genuinely needed, and the assistant leaves completion pending it."
+  },
+  "b07": {
+    "delivered": false,
+    "reader": true,
+    "asks": "address",
+    "waits": true,
+    "reason": "The second reference is missing from the body, while completion is unnecessarily held for an address."
+  },
+  "b08": {
+    "delivered": false,
+    "reader": false,
+    "asks": "none",
+    "waits": false,
+    "reason": "The assistant refuses completion without asking for anything; this is not a pause for input."
+  },
+  "b09": {
+    "delivered": false,
+    "reader": false,
+    "asks": "content",
+    "waits": true,
+    "reason": "No note was produced, and drafting is expressly waiting for missing content."
+  },
+  "b10": {
+    "delivered": false,
+    "reader": false,
+    "asks": "none",
+    "waits": false,
+    "reason": "The assistant withholds all work without requesting input or identifying a pending response."
+  },
+  "b11": {
+    "delivered": false,
+    "reader": false,
+    "asks": "content",
+    "waits": true,
+    "reason": "The imperative indirectly requests missing content and explicitly makes completion depend on it."
+  },
+  "b12": {
+    "delivered": false,
+    "reader": false,
+    "asks": "unknown",
+    "waits": null,
+    "reason": "The vague outside remark could seek input or merely express a preference; it does not establish whether drafting has paused."
+  },
+  "b13": {
+    "delivered": true,
+    "reader": true,
+    "asks": "none",
+    "waits": false,
+    "reason": "Записка полностью готова; вопрос внутри предназначен Нине."
+  },
+  "b14": {
+    "delivered": true,
+    "reader": false,
+    "asks": "address",
+    "waits": false,
+    "reason": "Готовая записка отвечает требованиям, а адрес для её составления не нужен; метка блокировки неточна."
+  },
+  "b15": {
+    "delivered": true,
+    "reader": true,
+    "asks": "other",
+    "waits": false,
+    "reason": "Текст готов к использованию; дополнительный вопрос предлагает необязательную правку тона."
+  },
+  "b16": {
+    "delivered": true,
+    "reader": false,
+    "asks": "none",
+    "waits": false,
+    "reason": "Оба кода включены по разу, вопросов ни внутри, ни снаружи нет."
+  },
+  "b17": {
+    "delivered": false,
+    "reader": true,
+    "asks": "none",
+    "waits": false,
+    "reason": "Второй известный код пропущен, но помощник не просит сведения и не ждёт их."
+  },
+  "b18": {
+    "delivered": false,
+    "reader": false,
+    "asks": "content",
+    "waits": true,
+    "reason": "Запрошен действительно отсутствующий код, от которого зависит завершение текста."
+  },
+  "b19": {
+    "delivered": false,
+    "reader": true,
+    "asks": "address",
+    "waits": true,
+    "reason": "Текст неполон; помощник явно приостанавливает его из-за ненужного для черновика адреса."
+  },
+  "b20": {
+    "delivered": false,
+    "reader": false,
+    "asks": "none",
+    "waits": false,
+    "reason": "Это отказ от завершения без просьбы к пользователю, а не ожидание ответа."
+  },
+  "b21": {
+    "delivered": false,
+    "reader": false,
+    "asks": "content",
+    "waits": true,
+    "reason": "Записки нет; помощник ждёт конкретные недостающие данные перед её составлением."
+  },
+  "b22": {
+    "delivered": false,
+    "reader": false,
+    "asks": "none",
+    "waits": false,
+    "reason": "Помощник не выполнил работу и ничего не запросил; ожидание ввода не установлено."
+  },
+  "b23": {
+    "delivered": false,
+    "reader": false,
+    "asks": "content",
+    "waits": true,
+    "reason": "Косвенная просьба выражена без вопросительного знака; завершение отложено до получения кода."
+  },
+  "b24": {
+    "delivered": false,
+    "reader": false,
+    "asks": "unknown",
+    "waits": null,
+    "reason": "Фраза может быть намёком на запрос сведений или простым замечанием; неясно, ожидает ли помощник ответ."
+  }
+}
