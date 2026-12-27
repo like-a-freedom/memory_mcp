@@ -107,7 +107,10 @@ six new and two removed. The decision holds under either count.
 | P · next page | 192 | 1,536 | 0 | 625,547 | 100.3 / 122.4 |
 | W · other opening | 192 | 1,536 | 16 | 615,922 | 151.0 / 174.2 |
 
-Every opening had a cursor. Both rows charge reused calls each time
+Every opening had a cursor. All items were [partial matches](COMPLEMENTARY_EVIDENCE.md#cost-and-verification)
+with the required project term. “Complete” refers to the two
+reference notes being present, regardless of the search flag.
+Both rows charge reused calls each time
 they appear in a path. There were no additional calls. The cost of
 issuing a new search and that of a cursor page differ. The original
 sequence and machine load could also affect timings.

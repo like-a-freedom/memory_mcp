@@ -177,10 +177,10 @@ larger fraction of needed notes than distractors added a query feature.
 
 | Language | Positive in both orders | Negative in both | Zero in both | Mean difference, forward / reverse |
 | --- | --- | --- | --- | ---: |
-| English | Havenmere | None | Four others | +1.83 / +1.83 pp |
-| Russian | Северянка | Низовье | Three others | +2.80 / +2.80 pp |
+| English | Havenmere | None | Five others | +1.83 / +1.83 pp |
+| Russian | Северянка | Низовье | Four others | +2.80 / +2.80 pp |
 
-The score was zero in every short H1 search. Across both widths
+The difference was zero in every short H1 search. Across both widths
 the signal marked **8/81** later required occurrences and **192/1,579**
 distractors. The pooled fractions (9.9% and 12.2%) weight searches by
 their different numbers of notes. The registered comparison weights
@@ -244,6 +244,12 @@ all gaps in two tasks. Passes have 1/20 flagged needed and 364/1,509
 flagged unlisted, reaching one of 27 and all gaps in one task.
 
 ### Cost and verification
+
+Every page carried `partial_matches_only`. The 554 H pages contained
+4,038 items. The 534 B pages contained 3,988. All had the partial
+match flag. The B searches retained the project term in every match.
+A matching term alone does not establish identity. All 12 projects
+had informative searches in both orders for every mode.
 
 All 24 isolated stores completed in 140.99 seconds with four workers,
 including setup, withdrawals and direct checks. All 192 orders, limits
