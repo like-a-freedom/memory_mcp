@@ -79,3 +79,62 @@ feature after seeing results.
 If the criterion fails, stop before trying a new ordering. If it
 passes, require a separate preregistered comparison on independently
 authored histories. Neither branch authorizes changing the server.
+
+## Inputs frozen before collection
+
+For each [project](complement/projects.json), the need describes the
+reader's goal. Send only the heading (arm 0) or aspects (arm 1) as
+specified above. Do not send the need, the [key](complement/key.csv)
+or a day selected by the key. Both phrasings use four words after
+the project. The sets may overlap. The examples, including register
+entries, were written for this diagnostic. They are not independent
+validation data.
+
+* Start at 2025-01-01 UTC. Put the six supplied notes at zero-based
+  days 2, 7, 12, 17, 22 and 27. Each has a day number in the key
+  when required. For a dispute or an unassigned location, complete
+  evidence supports withholding a definite answer. Day 2 is a
+  previous value except in the two dispute projects.
+* For other days index j from zero. Let h1…h4 be the heading words
+  and a1…a4 the aspects. Cycle through h1 h2, a1 a2, h3 h4, a3 a4,
+  h1 h3 a1 a3, h2 h4 a2 a4, h1 a1, h3 a3 in that order. Write the
+  project, a middle dot and that sequence separated by spaces,
+  then a period, a space, the [log](complement/logs.json) at j
+  modulo 11 for that language and the one-based day in parentheses
+  preceded by a space. This creates repeated headings with different
+  bodies. The terms in these entries may outnumber those in the
+  six focal notes.
+* After the 78 days add exclusions on days −1, 85 and 11. Use the
+  project, heading, aspects and signed day separated by spaces.
+  Retract the last exclusion. Use the [prior serialization and write
+  settings](CROWDED_SOURCES.md#inputs). The compact SHA-256 across
+  project arrays in file order before reversal is
+  `532a941682ee31ff5aa4c75ab4f2877e3aa70430f93bb43ffb36a42dab83ff8e`.
+* Number stores from zero by project, forward then reverse. Reverse
+  all 81 entries together, keeping the identity of the withdrawn
+  record fixed. Use overview in order H0 B0 H1 B1 rotated left by
+  store number modulo four. Read the short then wide window. Check
+  the real page sizes, bytes and time. Keep every search even if
+  no useful later note exists.
+
+### Separate historical exposure check
+
+The register headings could make coverage unusually high. Count the
+same signal on the [144 previously reconstructed plain searches](HINT_EXPOSURE.md#before-joining-the-reference-links)
+with the original full 3.4.0 histories. Use the saved predictions,
+not new server calls. Require the exact archived first-page IDs and
+a matching prediction digest. As in the synthetic check, use whole
+source token sets to model what the scorer knows, even if a visible
+excerpt is shorter. Do not claim a reader saw those tokens.
+
+Count any new hint word, any new pair and their union on the remaining
+selected sources. Freeze this count before joining task labels.
+For the 64 searches in the graded gap groups, use the same earlier
+cutoff and missing fact occurrences as in the plain analysis. Count
+flagged later sources linked to a missing occurrence, unlisted items
+and items linked only to known facts separately. Count opportunities
+once per task and fact across all its searches. Leave the two
+unverified per-call tails identified in the [archive cross-check](HINT_EXPOSURE.md#archive-cross-check)
+explicit. This is a retrospective check of reach. It cannot change
+the synthetic decision, identify the decisive passage or measure a
+new action score.
