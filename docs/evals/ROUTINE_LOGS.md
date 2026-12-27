@@ -1,5 +1,10 @@
 # Does routine wording displace a matching update?
 
+**[Results](#results) · 27 December 2026.** Changing the routine
+sentences left support intact. Changing role labels in those logs
+exposed more complete evidence and some old assignments without
+a correction. No search policy changed.
+
 ## Registration · 27 December 2026
 
 In [the crowded search](CROWDED_SOURCES.md#project-outcomes), projects
@@ -73,3 +78,116 @@ projects. Keep V everywhere else. Run the same four queries and three
 windows and compare full orders with the original forward rows.
 Report any residual difference. Do not select or drop a project
 based on the result.
+
+## Results
+
+**The role words in the competing notes mattered.** Varying the text
+after those headings did not change complete evidence at either depth.
+Replacing the role labels in the logs changed which relevant notes
+ranked high enough to be seen. This identifies competition under
+the current ranking. It does not justify rewriting logs, removing
+repetitions or changing a search policy.
+
+The two smaller windows together returned the same set of matching
+observations before and after each perturbation on every path. The
+78-day window hit the selection bound throughout. Each row has 28
+comparisons, two wordings on 14 projects. H uses hints alone, B requires
+the project. The second number of each pair is the changed input.
+
+| Mode | Change | Slots | Complete | Gains / losses | Both wordings / 14 | Old only | Distractions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| H | V | 8 | 3 / 3 | 0 / 0 | 0 / 0 | 3 / 3 | 201 / 201 |
+| B | V | 8 | 3 / 3 | 0 / 0 | 0 / 0 | 3 / 3 | 200 / 199 |
+| H | N | 8 | 3 / 13 | 10 / 0 | 0 / 3 | 3 / 1 | 201 / 175 |
+| B | N | 8 | 3 / 13 | 10 / 0 | 0 / 3 | 3 / 1 | 200 / 175 |
+| H | V | 64 | 11 / 11 | 0 / 0 | 3 / 3 | 0 / 0 | 1,747 / 1,747 |
+| B | V | 64 | 11 / 11 | 0 / 0 | 3 / 3 | 0 / 0 | 1,747 / 1,747 |
+| H | N | 64 | 11 / 19 | 8 / 0 | 3 / 7 | 0 / 2 | 1,747 / 1,723 |
+| B | N | 64 | 11 / 19 | 8 / 0 | 3 / 7 | 0 / 2 | 1,747 / 1,723 |
+
+* **Repeated prose.** V changed the eight-note set once in H and twice
+  in B, all in Равника. At 64 it changed order twice per mode, with no
+  set changes. No project gained or lost a complete result. In the
+  [sensitivity check](crowded/restored.csv) each affected project kept
+  17 original sentences and 55 varied ones. All 24 chains, including
+  the two smaller windows, reproduced the original ordered day numbers.
+  This check cannot exclude effects of repeated headings or syntax.
+* **Term overlap.** N changed 28 of 28 first-page sets in H and 27 in B.
+  At 64 it changed 28 H sets and 25 B sets. All eight gains per mode
+  at 64 came from six dense projects, three in each language. The
+  prespecified threshold for further investigation was met. Mixed
+  projects had fewer role labels to remove and no complete-set gains
+  at 64. No result here isolates the contribution of term rarity from
+  that of term coverage or adjacent words.
+* **New risk.** In both modes at eight, N removed three cases of old
+  evidence without a warning and introduced one on Vintrell. At 64 it
+  introduced two, on Канвель and Озерия. All three new cases involved
+  the alternative wording. These are separate budgets. We did not test
+  how a person or agent would act on the old evidence.
+
+### Complete results per project
+
+Numbers are out of two wordings. Both modes had the same counts per
+project. V kept baseline completeness throughout. N changed the role
+labels only in the routine notes.
+
+| Project | Logs | Original at 8 | N at 8 | Original at 64 | N at 64 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Iveroak | dense | 0 | 2 | 0 | 2 |
+| Равника | mixed | 0 | 0 | 2 | 2 |
+| Лютица | dense | 0 | 1 | 0 | 1 |
+| Tanwick | mixed | 1 | 1 | 1 | 1 |
+| Durandel | dense | 0 | 0 | 0 | 0 |
+| Осмера | mixed | 0 | 0 | 0 | 0 |
+| Плюмия | dense | 1 | 2 | 1 | 2 |
+| Norwick | mixed | 1 | 1 | 2 | 2 |
+| Vintrell | dense | 0 | 1 | 1 | 2 |
+| Канвель | mixed | 0 | 1 | 1 | 1 |
+| Фаврона | dense | 0 | 2 | 0 | 2 |
+| Gildmar | mixed | 0 | 0 | 2 | 2 |
+| Belwyn | dense | 0 | 1 | 0 | 1 |
+| Озерия | mixed | 0 | 1 | 1 | 1 |
+
+### Cost
+
+Each row costs 28 calls at eight notes and 224 at 64, inclusive of
+the original 28. Bytes sum structured replies across all 28 queries.
+Time is median / p95 milliseconds per query, summed over its pages.
+The two original rows reuse the earlier measurements.
+
+| Mode | Input | Bytes at 8 | ms at 8 | Bytes at 64 | ms at 64 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| H | Original | 98,083 | 77.4 / 82.4 | 765,028 | 256.9 / 278.1 |
+| H | V | 96,774 | 80.7 / 99.6 | 765,709 | 259.6 / 324.0 |
+| H | N | 95,691 | 78.2 / 94.6 | 762,586 | 260.6 / 298.2 |
+| B | Original | 98,047 | 73.2 / 79.8 | 764,827 | 251.6 / 269.4 |
+| B | V | 96,759 | 75.3 / 96.7 | 765,530 | 258.7 / 290.6 |
+| B | N | 95,439 | 75.9 / 94.1 | 762,653 | 254.6 / 334.5 |
+
+The 28 new stores completed in 167.23 seconds with four workers,
+including setup and 2,016 search pages. The two-store sensitivity
+check took 18.61 seconds for setup and 144 pages. Neither consumed
+paid responses.
+
+### Recount
+
+[Changed searches](crowded/routine.csv) use the
+[original columns](CROWDED_SOURCES.md#how-to-recount), replacing the
+write order with the variant. All writes here ran forward. Match
+the [pairs](crowded/routine-pairs.csv) on project, arm, variant and
+prefix size. In the baseline select the forward order and match on
+project and arm. Compare unions of day numbers across early and late
+to check membership, then compare the wide prefixes at each cap.
+A changed order means any difference in the sequence. A changed set
+ignores order. A role pair replacement may change word length in bytes.
+
+Score both prefixes with the original passage key. Count old evidence
+and distractions exactly as in the original comparison. Costs for the
+eight-note prefix cover the first page. At 64 they include all seven
+continuations. The comparison omits the diagnostic halves, setup and
+verification. Timings are descriptive across separate collections.
+
+The private V and N JSON records have concatenated SHA-256
+`7f341d2d06fd6212f629e14d552bc21b94cb56ad2751588b42a1a3d6cfb8fd88`
+in project order, V before N. Recounting against the replies matched
+all 224 comparisons, including order, exposure, timing and bytes.
