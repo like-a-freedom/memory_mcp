@@ -246,18 +246,18 @@ async fn http_agent_metrics_distinguish_receipts_commits_and_task_polling() {
         malformed["result"]["structuredContent"]["code"],
         "invalid_arguments"
     );
-    assert_eq!(
-        agent_http::response(
-            &router,
-            &key,
-            "tools/call",
-            "secret-marker",
-            json!({"name":"secret-marker","arguments":{}})
-        )
-        .await
-        .0,
-        403
-    );
+    let (status, body) = agent_http::response(
+        &router,
+        &key,
+        "tools/call",
+        "secret-marker",
+        json!({"name":"secret-marker","arguments":{}}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+    let response: serde_json::Value =
+        serde_json::from_str(body.as_str().expect("error body")).expect("JSON-RPC error");
+    assert_eq!(response["error"]["code"], -32602);
     let metrics = handle.render();
     assert_eq!(
         value(
