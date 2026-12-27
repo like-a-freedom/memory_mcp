@@ -1,5 +1,10 @@
 # Where did the agent's own hint searches lose listed sources?
 
+**27 December 2026.** The [original search selections](#what-the-actual-selections-contained)
+held every missing listed link in 31 of 119 failed tasks with incomplete
+sources. This is a diagnostic of 3.4.0, with the original actions,
+requests and grades frozen. It does not measure a new completion rate.
+
 ## Rules before inspection · 27 December 2026
 
 Use the [frozen 3.4.0 run](DOLPHINBENCH_FULL.md) and its original
@@ -207,3 +212,62 @@ Use the saved partition sets only for limited, unwindowed searches,
 never as a proposed date policy. Keep unresolved links separate if
 partition coverage is uncertain. Count each gap once. Report any
 and all per task, keeping failed and passed tasks separate.
+
+## What the actual selections contained
+
+**Across 119 failures, reading all pages of every original search
+could have supplied all missing listed links in 31 tasks.** Hints-only
+selections contained those links in 26. This is a ceiling for paging
+under the observed requests. It does not bound the value of a new
+query, an alternative source or a change to the agent.
+
+Both calls missing from the archive comparison had an unused cursor.
+Their verified next pages closed all gaps (three in one failed task,
+one in a pass). All four tasks with direct reads had already seen
+every prior primary link on a search page. This allows an exact
+subtraction from the original all-selector replay in these groups.
+
+Each cell gives new links / tasks with any / tasks with all, keeping
+the original evidence. The two middle columns start from the same
+hints-only requests. The last column includes query-only and combined
+searches but excludes diagnostic partitions.
+
+| Group | Missing links | Hints, all selected pages | Hints, also partitioned | All original searches, all selected pages |
+| --- | ---: | ---: | ---: | ---: |
+| 53 failures with hints | 88 | 55 / 30 / 26 | 70 / 40 / 37 | 56 / 30 / 27 |
+| 66 failures without hints | 116 | — | — | 7 / 5 / 4 |
+| **119 failures** | **204** | **55 / 30 / 26** | **70 / 40 / 37** | **63 / 35 / 31** |
+| 33 passes with hints | 50 | 38 / 25 / 24 | 41 / 28 / 27 | 38 / 25 / 24 |
+| 34 passes without hints | 51 | — | — | 9 / 7 / 7 |
+| **67 passes** | **101** | **38 / 25 / 24** | **41 / 28 / 27** | **47 / 32 / 31** |
+
+The 88 missing occurrences in failures with hints split into 55
+already selected, 15 more found through date partitions and 18
+unreached. Changing the time range can change eligibility, competition
+and weights. It cannot identify the precise cause of each omission.
+One limited call in a pass had a scope restriction. All missing links
+in that task were already accounted for, so no gap remains unclassified
+on that account. The 116 occurrences without hints did not test this
+path at all.
+
+[Reach by task](scoring/reach.csv) supersedes the preliminary bounds
+for these counts. Check the two next-only cases against the matching
+continuation order. For all selectors, use the before_action rows of
+replay.csv. Subtract prior_facts_with_source from facts_after_pages.
+The selected and partition-only columns are disjoint **within hints**.
+Do not add them to all_selectors. All computations reused local records.
+No benchmark task or search was run again.
+
+### Last check before choosing a follow-up
+
+Most failures with gaps had no successful hints-only search. Use the
+existing [opening comparisons](dolphinbench-2026-12-25/openings.csv)
+to estimate whether that group warrants a separate experiment. Count
+only the optional full-text opening with the original wording, as one
+extra page alongside all existing reads. Leave the observed requests
+and grades unchanged. Include graded passes with the same gap condition.
+Split by whether any hints-only search succeeded, report new links,
+tasks helped, complete coverage, primary bytes and unlisted items.
+Also restrict to tasks with an unused call (reads plus app calls
+below seven). This measures headroom only. Do not select a trigger,
+prompt or call from any grade or required fact.
