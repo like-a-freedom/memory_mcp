@@ -212,3 +212,48 @@ distinct tasks as well as searches. Break out the previously defined
 [119 failures with incomplete sources](RECALL_HINT_DIAGNOSTICS.md#before-the-first-request-for-a-required-tool)
 only after computing both indicators. Report counts for all selectors.
 No answer key contributes to the indicators or any product rule.
+
+### What appeared on the archived pages
+
+**Similarity between visible texts was uncommon on these pages. Shared query
+words were much more common.** In 913 successful searches across
+482 tasks, 545 replies showed at least two primary texts. Only seven
+had a similar pair in the inspected prefix. Of 387 replies showing
+at least eight primary texts, 225 had two or more query words that
+each appeared in at least seven of the first eight. Four searches
+satisfied both indicators. The indicators use different denominators.
+
+Each cell gives searches / distinct tasks. Tasks can use several
+selectors and appear in multiple rows. Full prefix means at least
+eight primary texts, regardless of clipping. The last column requires
+both common words and a selection limit.
+
+| Sample | Selector | All | At least two | Similar pair | Full prefix | Common words | Common and limited |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | Query | 587 / 482 | 247 / 213 | 4 / 4 | 111 / 106 | 105 / 100 | 10 / 10 |
+| All | Hints | 312 / 256 | 295 / 243 | 3 / 3 | 274 / 226 | 120 / 103 | 116 / 101 |
+| All | Both | 14 / 12 | 3 / 3 | 0 / 0 | 2 / 2 | 0 / 0 | 0 / 0 |
+| All | Any | 913 / 482 | 545 / 410 | 7 / 7 | 387 / 321 | 225 / 198 | 126 / 111 |
+| Gaps | Query | 152 / 119 | 59 / 49 | 2 / 2 | 24 / 22 | 24 / 22 | 3 / 3 |
+| Gaps | Hints | 72 / 53 | 64 / 47 | 0 / 0 | 59 / 43 | 20 / 17 | 20 / 17 |
+| Gaps | Both | 7 / 5 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Gaps | Any | 231 / 119 | 123 / 86 | 2 / 2 | 83 / 63 | 44 / 38 | 23 / 20 |
+
+The [per-search counts](crowded/archive-exposure.csv) join to the
+original reads by persona, task and order. The protocol was recorded
+in `3e6949cc`. We validated each conversation with the upstream
+check_messages function. We compared the selector, primary item count,
+UTF-8 text bytes and selection limit with the original rows. Use
+Unicode word runs after case folding, retaining numbers and function
+words without stemming. The raw task files, read once each in order
+of first appearance among eligible rows, had concatenated SHA-256
+`32c2abe2a55db11b05b81f2e029d0708b72fe5f29674a789ed5cc71ae308af14`.
+
+Mandatory words often recur by construction. In the 119 failures
+with gaps, 17 tasks had a hints-only reply with both common words
+and a limit. None of the 72 hints-only replies in this group had
+a similar pair under this test. Visible excerpts can hide repetition
+elsewhere. A frequent word can be essential. These observations
+cannot show that a particular ranking caused a failure or estimate
+how many actions a change would recover. They give little reason
+to prioritize removing similar texts from the first page.
