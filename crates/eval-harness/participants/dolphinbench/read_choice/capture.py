@@ -30,7 +30,9 @@ def _observe(reader, request, detail, reference):
 
 
 def _details(case):
-    return ("overview", "brief") if case["long"] else ("overview",)
+    if case["long"] and not case.get("overview_only"):
+        return ("overview", "brief")
+    return ("overview",)
 
 
 def _probe(case, ref):

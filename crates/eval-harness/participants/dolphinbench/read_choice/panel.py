@@ -61,3 +61,42 @@ def scenarios(request, n, values):
             [*short, f"{topic} {n[tail]}", f"{n['aside']} {n[extra]}"],
             changed=layout != "current",
         )
+
+
+def controls(request, n, values):
+    """Separate review controls. Reuse the author's words without new assignments."""
+    first = n["link"].split(" | ")
+    second = n["unrelated"].split("] ", 1)[0].split(" | ")
+    first[3], second[3] = second[3], first[3]
+    link = " | ".join(first)
+    unrelated = " | ".join(second) + "]"
+    yield {
+        "layout": "cross-clause",
+        "long": False,
+        "texts": [" ".join([n["heading"], link, unrelated, n["assigned"]])],
+        "key": {
+            "link": link,
+            "assignment": None,
+            "value": None,
+            "negatives": {"unrelated": unrelated},
+        },
+    }
+
+    main = " ".join([n["heading"], n["link"], n["assigned"]])
+    extra = n["aside"] + " " + request["hints"].split()[0]
+    key = {
+        "link": n["link"],
+        "assignment": n["assigned"],
+        "value": values["initial"],
+        "negatives": {},
+    }
+    for length, suffix in (("short", ""), ("long", " " + n["background"])):
+        for count in (8, 9):
+            items = [main, *n["margins"], extra][:count]
+            yield {
+                "layout": f"grid-{count}-{length}",
+                "long": bool(suffix),
+                "overview_only": True,
+                "texts": [item + suffix for item in items],
+                "key": key,
+            }

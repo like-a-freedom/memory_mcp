@@ -23,6 +23,35 @@ def sample():
     return case, wire
 
 
+def group(*, show_assignment=True):
+    cases, wires = [], []
+    for layout in ("current", "next", "outside"):
+        c, w = sample()
+        c["layout"] = layout
+        items = [{"id": str(i), "content": f"North trail {i}"} for i in range(8)]
+        assignment = {"id": "item", "content": TEXTS["item"]}
+        items.insert(0 if show_assignment else 8, assignment)
+        ids = [i["id"] for i in items]
+        c["texts"] = [i["content"] for i in items]
+        w["reference"]["args"]["ids"] = ids
+        w["reference"]["page"]["items"] = items
+        w["receipts"] = [
+            {"id": k, "index": i, "status": "stored"} for i, k in enumerate(ids)
+        ]
+        first, second = w["paths"]["overview"]
+        first["page"].update(
+            items=items[:8],
+            cursor="rest",
+            next_source_offset=0,
+            limitations=["truncated"],
+        )
+        second["args"] = {"cursor": "rest"}
+        second["page"].update(start_index=8, items=items[8:])
+        cases.append(c)
+        wires.append(w)
+    return cases, wires
+
+
 class Recount(unittest.TestCase):
     def test_missing_mirrored_capture_cannot_silently_disappear(self):
         case, wire = sample()
@@ -35,28 +64,32 @@ class Recount(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "capture"):
             recount([case], [wire])
 
-    def test_match_is_withheld_if_one_opening_lacks_the_same_continuation(self):
-        cases = []
-        wires = []
-        for layout in ("current", "next", "outside"):
-            case, wire = sample()
-            case["layout"] = layout
-            cases.append(case)
-            wires.append(wire)
-        wires[1]["paths"]["overview"] = trial()[:1]
-        first = wires[1]["paths"]["overview"][0]
-        first["page"].update(cursor="later", next_source_offset=0)
-        second = record({"cursor": "later"}, TEXTS["item"])
-        second["page"]["start_index"] = 1
-        wires[1]["paths"]["overview"].append(second)
-        rows = recount(cases, wires)
-        self.assertEqual({r["matched"] for r in rows}, {0})
+    def test_complete_ordered_short_openings_with_cursor_are_matched(self):
+        cases, wires = group()
+        self.assertEqual({r["matched"] for r in recount(cases, wires)}, {1})
 
-    def test_incomplete_measurement_fails_offline_instead_of_contacting_server(self):
-        from pathlib import Path
-        from tempfile import TemporaryDirectory
+    def test_match_is_withheld_if_opening_order_differs(self):
+        cases, wires = group()
+        wires[1]["paths"]["overview"][0]["page"]["items"].reverse()
+        self.assertEqual({r["matched"] for r in recount(cases, wires)}, {0})
 
-        from read_choice.run import replay
+    def test_identical_openings_without_visible_assignment_are_not_matched(self):
+        cases, wires = group(show_assignment=False)
+        self.assertEqual({r["matched"] for r in recount(cases, wires)}, {0})
 
-        with TemporaryDirectory() as root, self.assertRaises(FileNotFoundError):
-            replay(Path(root))
+    def test_invalid_first_capture_prevents_any_later_batch(self):
+        from io import StringIO
+
+        from read_choice.run import collect
+
+        case, wire = sample()
+        wire["paths"]["overview"][0]["page"]["items"][0]["content"] = "altered"
+        calls = []
+
+        def record_capture(c):
+            calls.append(c)
+            return wire
+
+        with self.assertRaisesRegex(ValueError, "fragment"):
+            collect([case, case], record_capture, StringIO(), workers=1)
+        self.assertEqual(len(calls), 1)

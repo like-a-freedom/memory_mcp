@@ -67,3 +67,22 @@ class Panel(unittest.TestCase):
         self.assertEqual(
             cases["delayed-update"]["key"]["negatives"]["stale"], "Use row"
         )
+
+    def test_cross_clause_scope_and_group_do_not_form_a_binding(self):
+        from read_choice.panel import controls
+
+        notes = {
+            "heading": "North trail crew",
+            "link": "[North | winter | via | Heron | 3 | final]",
+            "assigned": "[North | Heron | use | Gate 8 | 2 | final]",
+            "unrelated": "[North | fall | via | Goose | 4 | final] [North | Goose | use | Gate 3 | 2 | final]",
+            "aside": "North trail",
+            "background": "Work",
+            "margins": list("ABCDEFG"),
+        }
+        case = next(
+            iter(controls({"hints": "trail crew"}, notes, {"initial": "Gate 8"}))
+        )
+        self.assertIn("[North | winter | via | Goose | 3 | final]", case["texts"][0])
+        self.assertIn("[North | fall | via | Heron | 4 | final]", case["texts"][0])
+        self.assertIsNone(case["key"]["value"])
