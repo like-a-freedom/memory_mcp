@@ -15,7 +15,7 @@ class Register(unittest.TestCase):
             [q["hints"] for q in story["requests"]],
             ["tickets ferries", "tickets canals"],
         )
-        self.assertEqual(set(story), {"texts", "requests", "withdrawn"})
+        self.assertEqual(set(story), {"texts", "requests", "withdrawn", "control"})
 
 
 def first_family():
@@ -64,4 +64,14 @@ class Cases(unittest.TestCase):
         self.assertEqual(
             story["texts"][8],
             "tickets [Dock | lunch | via | Ochre | 2 | final] [Dock | Ochre | use | Stand D | 1 | final]",
+        )
+
+    def test_out_of_time_controls_are_searchable_with_either_topic_and_team(self):
+        from binding.capture import observations
+
+        story, _ = material(first_family(), "reassigned")
+        before, future, _ = observations(story, False)[-3:]
+        common = set(before["content"].split()) & set(future["content"].split())
+        self.assertTrue(
+            {"Dock", "tickets", "ferries", "canals", "Amber", "Ochre"} <= common
         )

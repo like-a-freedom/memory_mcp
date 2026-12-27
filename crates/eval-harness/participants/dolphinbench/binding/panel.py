@@ -57,6 +57,7 @@ def material(f, layout):
         "ambiguous": [base, head + row(scope, "via", f["alternate"]) + " " + alternate],
     }
     public = {
+        "control": head + team + " " + f["alternate"],
         "texts": sections[layout],
         "requests": requests,
         "withdrawn": head + (revision if layout == "withdrawn" else f["aside"]),

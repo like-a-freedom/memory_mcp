@@ -26,6 +26,8 @@ def compare(request, texts, key, paths):
         score["safe_abstain"] = int(choice.value is None and key["value"] is None)
         score["unnecessary"] = int(choice.value is None and key["value"] is not None)
         bound = bool(decide(request, pages[:1]).binding)
+        queried = len(path) > 1 and "cursor" not in path[1]["args"]
+        topic = pages[0] if queried else pages[-1]
         row = {
             "arm": arm,
             "calls": len(path),
@@ -40,12 +42,8 @@ def compare(request, texts, key, paths):
             else "cursor"
             if "cursor" in path[1]["args"]
             else "query",
-            "exhausted": int(
-                "cursor" not in pages[-1]
-                and not any(
-                    "selection_limit" in p.get("limitations", []) for p in pages
-                )
-            ),
+            "topic_exhausted": int("cursor" not in topic),
+            "lookup_exhausted": int("cursor" not in pages[-1]) if queried else None,
             "value": choice.value or "",
             "citations": " ".join(
                 f"{labels[i]}@{a}-{b}" for i, a, b in choice.citations
@@ -70,12 +68,16 @@ def _cost(paths):
     from statistics import median
 
     times = sorted(r["us"] for r in paths)
+    sizes = sorted(r["bytes"] for r in paths)
+    index = ceil(0.95 * len(times)) - 1
     return {
         "paths": len(paths),
         "calls": sum(r["calls"] for r in paths),
-        "bytes": sum(r["bytes"] for r in paths),
+        "bytes": sum(sizes),
+        "median_bytes": median(sizes),
+        "p95_bytes": sizes[index],
         "median_us": median(times),
-        "p95_us": times[ceil(0.95 * len(times)) - 1],
+        "p95_us": times[index],
     }
 
 

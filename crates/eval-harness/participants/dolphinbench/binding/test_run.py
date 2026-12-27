@@ -114,3 +114,28 @@ class Journal(unittest.TestCase):
         record["reference"]["next_source_offset"] = 0
         with self.assertRaisesRegex(ValueError, "visibility"):
             replay(record, story, False, True)
+
+    def test_one_failed_store_preserves_its_three_completed_neighbors(self):
+        from threading import Barrier
+
+        from binding.run import run
+
+        started = Barrier(4, timeout=5)
+
+        def mixed(binary, story, mirror, first):
+            started.wait()
+            if not mirror and not first:
+                raise TimeoutError("first store")
+            return {"captured": True}
+
+        with (
+            patch("binding.run.collect", side_effect=mixed),
+            self.assertRaisesRegex(TimeoutError, "first store"),
+        ):
+            run(self.out, self.server)
+        entries = [
+            json.loads(line)
+            for line in (self.out / "sessions.jsonl").read_bytes().splitlines()
+        ]
+        self.assertEqual(sorted(r["index"] for r in entries), [1, 2, 3])
+        self.assertFalse((self.out / "manifest.json").exists())

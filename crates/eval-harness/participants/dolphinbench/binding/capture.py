@@ -12,7 +12,7 @@ from replay_evidence import applied_window, check_scope
 
 
 def observations(story, mirror):
-    topic = story["requests"][0]["target"]
+    topic = story["control"]
     entries = [(f"2025-02-{n:02}", t) for n, t in enumerate(story["texts"], 1)]
     entries.extend(
         [

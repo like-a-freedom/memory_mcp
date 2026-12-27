@@ -135,3 +135,53 @@ class Gates(unittest.TestCase):
         rows[-2]["verified"] = 1
         rows[-1].update(lost=1, verified=0)
         self.assertFalse(summary(rows)[1]["safe"])
+
+    def test_completed_lookup_leaves_the_topical_cursor_unread(self):
+        first = hit("a", "b")
+        first["page"].update(cursor="next", next_source_offset=0)
+        _, lookup = compare(REQUEST, TEXTS, KEY, ([first], [first, hit("c")]))
+        self.assertEqual(
+            (lookup["topic_exhausted"], lookup["lookup_exhausted"]), (0, 1)
+        )
+
+    def test_sizes_describe_summed_path_bytes_with_nearest_rank_p95(self):
+        from binding.report import summary
+
+        rows = trial()
+        rows[-1]["bytes"] = 420
+        _, result = summary(rows)
+        self.assertEqual(
+            (result["lookup"]["median_bytes"], result["lookup"]["p95_bytes"]),
+            (100, 420),
+        )
+        self.assertTrue(result["eligible"])
+
+    def test_one_byte_above_the_limit_vetoes_a_safe_gain(self):
+        from binding.report import summary
+
+        rows = trial()
+        rows[-1]["bytes"] = 421
+        report = summary(rows)[1]
+        self.assertFalse(report["size_ok"])
+        self.assertFalse(report["eligible"])
+
+    def test_exactly_35_percent_more_calls_passes(self):
+        from binding.report import summary
+
+        self.assertTrue(summary(calls_panel(11))[1]["eligible"])
+
+    def test_one_extra_call_above_the_limit_vetoes_a_safe_gain(self):
+        from binding.report import summary
+
+        result = summary(calls_panel(12))[1]
+        self.assertFalse(result["calls_ok"])
+        self.assertFalse(result["eligible"])
+
+
+def calls_panel(extra):
+    rows = trial() + [dict(r, history=r["history"] + 2) for r in trial()]
+    for i, r in enumerate(rows[::2]):
+        r["calls"] = 2 if i < 4 else 1
+    for i, r in enumerate(rows[1::2]):
+        r["calls"] = 2 if i < extra else 1
+    return rows

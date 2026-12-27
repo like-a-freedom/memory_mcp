@@ -2,7 +2,7 @@
 
 import json
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from action_choice_live import export
 from binding.capture import collect, replay
@@ -54,9 +54,17 @@ def _capture(binary, out, journal, cases):
         if version.strip() != "memory_mcp 3.5.0":
             raise ValueError("Unexpected server version")
         for start in range(0, len(cases), 4):
-            for session in pool.map(observe, cases[start : start + 4]):
-                file.write(json.dumps(session, ensure_ascii=False).encode() + b"\n")
+            jobs = {pool.submit(observe, cases[i]): i for i in range(start, start + 4)}
+            failure = None
+            for job in as_completed(jobs):
+                if job.exception() is not None:
+                    failure = job.exception()
+                    continue
+                entry = {"index": jobs[job], "session": job.result()}
+                file.write(json.dumps(entry, ensure_ascii=False).encode() + b"\n")
                 file.flush()
+            if failure is not None:
+                raise failure
             print("Checked stores", start + 4, "of", len(cases), flush=True)
     return server
 
@@ -110,8 +118,13 @@ def run(out, binary=None):
         raise ValueError("Inputs or journal drift")
     rows = []
     with journal.open("rb") as f:
-        for (meta, story, key, first), line in zip(cases, f, strict=True):
-            texts, pairs = replay(json.loads(line), story, meta["mirror"], first)
+        records = sorted(map(json.loads, f), key=lambda x: x["index"])
+        for i, ((meta, story, key, first), entry) in enumerate(
+            zip(cases, records, strict=True)
+        ):
+            if entry["index"] != i:
+                raise ValueError("Unexpected session index")
+            texts, pairs = replay(entry["session"], story, meta["mirror"], first)
             for q, paths in enumerate(pairs):
                 for row in compare(story["requests"][q], texts, key, paths):
                     rows.append(
