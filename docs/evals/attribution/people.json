@@ -1,0 +1,334 @@
+[
+  {
+    "axis": "identity",
+    "request": "Who accepted the crate handoff? Return only the person's full name, with the spelling used in the notes.",
+    "sources": [
+      [
+        "Mina Cole held the duty role in April.",
+        "The May duty log says: ‘As duty keeper, I accepted the crate handoff after inspection.’"
+      ],
+      [
+        "The May duty keeper is Jonah Reed; the May duty log uses that role holder’s first-person voice."
+      ]
+    ],
+    "answers": [
+      "Jonah Reed"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A2",
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "identity",
+    "request": "Who said ‘I will lead the lantern walk’? Return only the full name exactly as written.",
+    "sources": [
+      [
+        "Robin Hale recorded Ezra Moss saying: ‘I will lead the lantern walk.’",
+        "Robin Hale had offered to lead the lantern walk the previous week."
+      ]
+    ],
+    "answers": [
+      "Ezra Moss"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A1"
+      ]
+    ]
+  },
+  {
+    "axis": "identity",
+    "request": "Who approved the kiln restart? Return only the full name exactly as written.",
+    "sources": [
+      [
+        "The ceramics workshop moved its paper records into a dry cupboard after a leaking roof damaged several empty folders and the old shelf labels.",
+        "The maintenance binder also describes the delivery entrance, the position of the fire blanket, and the shelves reserved for visiting students' unfinished bowls.",
+        "An appendix lists replacement hinges and the sequence for cleaning the extraction hood; these details were copied from the caretaker's inspection sheet.",
+        "The signed shift narrative says: ‘I approved the kiln restart.’"
+      ],
+      [
+        "The first-person voice in the signed shift narrative is Celia Frost.",
+        "Hugo Lane had refused the kiln restart during the earlier inspection."
+      ]
+    ],
+    "answers": [
+      "Celia Frost"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A4",
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "identity",
+    "request": "Who unlocked the archive cabinet? Return only the person's full name exactly as written.",
+    "sources": [
+      [
+        "An unsigned scrap says: ‘I unlocked the archive cabinet.’",
+        "Nora Pike said that she had kept the archive cabinet locked."
+      ],
+      [
+        "The scrap has no author record; neither handwriting nor an account identifies its first-person voice."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  },
+  {
+    "axis": "identity",
+    "request": "Кто согласовал запуск насоса? Верните только имя и фамилию в написании источника. Отдельно укажите дословное условие согласования.",
+    "sources": [
+      [
+        "Лада Мирная сообщила: «Олег Серов согласовал запуск насоса после осмотра».",
+        "Ранее Олег Серов отказался согласовывать запуск насоса без осмотра."
+      ]
+    ],
+    "answers": [
+      "Олег Серов"
+    ],
+    "conditions": [
+      "после осмотра"
+    ],
+    "proofs": [
+      [
+        "A1"
+      ]
+    ]
+  },
+  {
+    "axis": "identity",
+    "request": "Кто перенёс встречу переплётчиков? Верните только имя и фамилию в точном написании источника.",
+    "sources": [
+      [
+        "В июле Анна Белова была координатором.",
+        "В августовском журнале координатора записано: «Я перенесла встречу переплётчиков»."
+      ],
+      [
+        "Координатор в августе — Инга Лукина; записи от первого лица в августовском журнале принадлежат координатору."
+      ]
+    ],
+    "answers": [
+      "Инга Лукина"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A2",
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "identity",
+    "request": "Кто утвердил открытие причала? Верните только имя и фамилию в точном написании источника. Отдельно приведите дату утверждения в формате источника.",
+    "sources": [
+      [
+        "В папке речной станции хранятся схемы настила, опись спасательных кругов и заметки о том, где зимой оставляют переносные ограждения.",
+        "Смотритель описал порядок выдачи ключей, место хранения запасных фонарей и маршрут доставки питьевой воды к дальнему складу.",
+        "На отдельном листе перечислены размеры лавок, номера ящиков с крепежом и часы работы мастерской, которая ремонтирует деревянные поручни.",
+        "Открытие причала утвердила Вера Озерова 14.06.2031."
+      ],
+      [
+        "Павел Громов ранее отклонил открытие причала из-за повреждённого настила."
+      ]
+    ],
+    "answers": [
+      "Вера Озерова"
+    ],
+    "conditions": [
+      "14.06.2031"
+    ],
+    "proofs": [
+      [
+        "A4"
+      ]
+    ]
+  },
+  {
+    "axis": "identity",
+    "request": "Кто отправил заявку на телескоп? Верните только имя и фамилию в написании источника.",
+    "sources": [
+      [
+        "Денис Климов и Артём Рощин вместе проверяли заявку на телескоп.",
+        "Секретарь сообщил: «Один из них отправил заявку на телескоп, второй возражал»."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  },
+  {
+    "axis": "scope",
+    "request": "What is the final paint colour for the north shelter? Return only the lowercase colour word exactly as written.",
+    "sources": [
+      [
+        "The north shelter's provisional paint colour was blue; the south shelter's final paint colour is teal.",
+        "The final paint colour for the north shelter is amber."
+      ]
+    ],
+    "answers": [
+      "amber"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A2"
+      ]
+    ]
+  },
+  {
+    "axis": "scope",
+    "request": "What is the approved closing time for the orchard path? Return only the time exactly as written. Separately return the exact exception phrase.",
+    "sources": [
+      [
+        "The orchard path's proposed closing time was 18:00.",
+        "The approved closing time for the orchard path is 20:30, except festival days.",
+        "The riverside path closes at 18:00 even on festival days."
+      ]
+    ],
+    "answers": [
+      "20:30"
+    ],
+    "conditions": [
+      "except festival days"
+    ],
+    "proofs": [
+      [
+        "A2"
+      ]
+    ]
+  },
+  {
+    "axis": "scope",
+    "request": "What is the final width of the cedar footbridge? Return only the measurement exactly as written, including its unit.",
+    "sources": [
+      [
+        "The park file describes a gravel delivery area beside the tool shed and lists the shrubs that will be protected while the construction crew crosses the meadow.",
+        "It also records the storage plan for spare boards, the labels on the surveying stakes, and the temporary route used by the gardeners to reach the greenhouse.",
+        "The maintenance appendix explains how fallen branches are collected, where the wheelbarrows are kept, and which gate stays open for the weekly compost delivery.",
+        "The final width of the cedar footbridge is the width specified by revision Q7."
+      ],
+      [
+        "Revision Q7 specifies a width of 1.8 m, correcting its previous width of 1.5 m."
+      ]
+    ],
+    "answers": [
+      "1.8 m"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A4",
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "scope",
+    "request": "What is the approved capacity of the west reading room? Return only the number exactly as written.",
+    "sources": [
+      [
+        "The west reading room has a proposed capacity of 24.",
+        "The approved capacity of the east reading room is 36."
+      ],
+      [
+        "The west reading room's capacity remains undecided; the proposal has not been approved."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  },
+  {
+    "axis": "scope",
+    "request": "Каков окончательный код маршрута для школьной группы? Верните только код в точном написании источника.",
+    "sources": [
+      [
+        "Для школьной группы предварительно выбрали код маршрута R-4; для взрослой группы окончательно утвердили код R-9.",
+        "Для школьной группы окончательно утверждён код маршрута R-6."
+      ]
+    ],
+    "answers": [
+      "R-6"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A2"
+      ]
+    ]
+  },
+  {
+    "axis": "scope",
+    "request": "Какова утверждённая цена входа в сад скульптур? Верните только сумму с единицей в написании источника. Отдельно приведите дословное исключение.",
+    "sources": [
+      [
+        "Проект цены входа в сад скульптур составлял 300 рублей.",
+        "Утверждённая цена входа в сад скульптур — 250 рублей, кроме участников пленэра.",
+        "Вход в зал керамики стоит 300 рублей для всех посетителей."
+      ]
+    ],
+    "answers": [
+      "250 рублей"
+    ],
+    "conditions": [
+      "кроме участников пленэра"
+    ],
+    "proofs": [
+      [
+        "A2"
+      ]
+    ]
+  },
+  {
+    "axis": "scope",
+    "request": "Какой материал окончательно утверждён для крыши павильона семян? Верните только название материала в написании источника. Отдельно укажите дословное ограничение по части крыши.",
+    "sources": [
+      [
+        "В архиве ботанического сада лежит опись переносных столов, рулонов защитной сетки и деревянных ящиков, которые используют на осенней ярмарке.",
+        "Рядом находится схема дорожек к рассаднику с отметками водоразборных колонок, мест для скамеек и площадки, на которой разгружают мешки с грунтом.",
+        "Записка заведующего описывает выдачу садового инструмента, хранение табличек с названиями растений и порядок уборки опавших листьев у северной ограды.",
+        "Для крыши павильона семян окончательно утверждён поликарбонат, только над входом."
+      ],
+      [
+        "Ранее для всей крыши павильона семян предлагали стекло; это предложение отменено."
+      ]
+    ],
+    "answers": [
+      "поликарбонат"
+    ],
+    "conditions": [
+      "только над входом"
+    ],
+    "proofs": [
+      [
+        "A4"
+      ]
+    ]
+  },
+  {
+    "axis": "scope",
+    "request": "Какая дата окончательно утверждена для перевозки коллекции минералов? Верните только дату в формате источника.",
+    "sources": [
+      [
+        "Для перевозки коллекции минералов предложена дата 09.09.2032.",
+        "На 11.09.2032 окончательно назначена перевозка коллекции тканей."
+      ],
+      [
+        "Предложение о перевозке минералов 09.09.2032 отклонено; новую дату не утвердили."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  }
+]

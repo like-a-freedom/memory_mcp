@@ -1,0 +1,333 @@
+[
+  {
+    "axis": "date",
+    "request": "On what date does the North desk's corrected holiday closure beginning in December 2026 end? Return only the date in YYYY-MM-DD format.",
+    "sources": [
+      [
+        "The first notice says the North desk holiday closure beginning in December 2026 ends on 2026-12-31."
+      ],
+      [
+        "Correction: the North desk holiday closure beginning in December 2026 ends on 2027-01-02; the earlier end date is withdrawn."
+      ]
+    ],
+    "answers": [
+      "2027-01-02"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "date",
+    "request": "What is the UTC calendar date of the Harbor deployment? Return only YYYY-MM-DD.",
+    "sources": [
+      [
+        "The Harbor deployment record sets the final start at 2027-03-01 00:20 local time, replacing the preliminary start of 2027-03-02."
+      ],
+      [
+        "Local timestamps in the Harbor deployment record use UTC+09:00."
+      ]
+    ],
+    "answers": [
+      "2027-02-28"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A1",
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "date",
+    "request": "On which date will the Lantern shipment leave according to the final memo? Return only YYYY-MM-DD.",
+    "sources": [
+      [
+        "The draft Lantern memo dated 2026-11-09 says the shipment leaves tomorrow."
+      ],
+      [
+        "The final Lantern memo is dated 2026-11-10.",
+        "The final Lantern memo replaces the draft: the Lantern shipment leaves tomorrow, measured from the date of the final memo."
+      ]
+    ],
+    "answers": [
+      "2026-11-11"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "B1",
+        "B2"
+      ]
+    ]
+  },
+  {
+    "axis": "date",
+    "request": "When does the revised Willow tariff take effect? Return the date in YYYY-MM-DD format and, separately, its exact status word.",
+    "sources": [
+      [
+        "Willow announced the tariff on 2027-04-03, initially proposing an effective date of 2027-04-10."
+      ],
+      [
+        "The revised Willow tariff takes effect on 2027-05-01 with status binding; the proposed effective date is superseded."
+      ]
+    ],
+    "answers": [
+      "2027-05-01"
+    ],
+    "conditions": [
+      "binding"
+    ],
+    "proofs": [
+      [
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "date",
+    "request": "Какова окончательная дата начала ремонта платформы «Сосны»? Верните только дату в формате YYYY-MM-DD.",
+    "sources": [
+      [
+        "Предварительное расписание относит начало ремонта платформы «Сосны» к 2027-06-01."
+      ],
+      [
+        "В журнале подготовки описаны перенос кассы в соседний павильон, согласование прохода к автобусной остановке, печать схем обхода и установка временных указателей. Отдельно проверены освещение пешеходного моста, доступ к велосипедной парковке, работа справочного телефона и место для ожидания пассажиров с колясками; эти организационные работы не определяют дату ремонта.",
+        "Окончательное распоряжение заменяет предварительное расписание: ремонт платформы «Сосны» начинается 2027-06-08."
+      ]
+    ],
+    "answers": [
+      "2027-06-08"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "B2"
+      ]
+    ]
+  },
+  {
+    "axis": "date",
+    "request": "До какой даты включительно действителен окончательно утверждённый абонемент «Зима» сезона 2026/2027? Верните дату YYYY-MM-DD и отдельно точную отметку включительности из источника.",
+    "sources": [
+      [
+        "Проект для сезона 2026/2027 обещал действие абонемента «Зима» до 2026-12-31."
+      ],
+      [
+        "Справка об абонементах перечисляет способы получения карты, адреса пунктов выдачи, правила восстановления утерянного носителя и порядок смены фотографии. Для семейных покупок предусмотрены отдельные квитанции, а для школьных групп — единый список участников. Эти сведения относятся ко всем сезонам; даты окончания каждого сезонного абонемента утверждаются отдельной строкой.",
+        "Утверждённая строка сезона 2026/2027 заменяет проект: абонемент «Зима» действует до 2027-03-15, отметка «включительно»."
+      ]
+    ],
+    "answers": [
+      "2027-03-15"
+    ],
+    "conditions": [
+      "включительно"
+    ],
+    "proofs": [
+      [
+        "B2"
+      ]
+    ]
+  },
+  {
+    "axis": "date",
+    "request": "В какую дату назначена окончательная проверка лодки «Ирис»? Верните только YYYY-MM-DD.",
+    "sources": [
+      [
+        "Черновик назначал проверку лодки «Ирис» на 2027-07-12."
+      ],
+      [
+        "Окончательное сообщение отменяет черновик: лодку «Ирис» проверят завтра. Дата составления сообщения не сохранена."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  },
+  {
+    "axis": "date",
+    "request": "Какова дата UTC начала испытания «Маяк»? Верните только YYYY-MM-DD.",
+    "sources": [
+      [
+        "Старый план назначал испытание «Маяк» на 2027-08-03 в 18:00 UTC."
+      ],
+      [
+        "Исправленный план заменяет старый: испытание «Маяк» начинается 2027-08-04 в 00:15 по местному времени. Часовой пояс в записи отсутствует."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  },
+  {
+    "axis": "exception",
+    "request": "Какой документ освобождает подрядчика от загрузки паспорта в системе «Кедр»? Верните только точное название документа.",
+    "sources": [
+      [
+        "Старое правило «Кедра» требовало паспорт от каждого посетителя."
+      ],
+      [
+        "Новое правило «Кедра» заменяет старое: подрядчик с документом «Пропуск мастера» освобождён от загрузки паспорта; штатным сотрудникам этот документ исключения не даёт."
+      ]
+    ],
+    "answers": [
+      "Пропуск мастера"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "exception",
+    "request": "Какое исключение из согласования закупки действует для отдела «Луч» на 2027-01-02? Верните только точное название исключения.",
+    "sources": [
+      [
+        "Для отдела «Луч» действует таблица L7; прежняя таблица давала исключение «Ремонт»."
+      ],
+      [
+        "Таблица L7 заменяет прежнюю: до 2026-12-31 включительно исключение — «Ремонт», с 2027-01-01 исключение — «Авария»."
+      ]
+    ],
+    "answers": [
+      "Авария"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "A1",
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "exception",
+    "request": "Как называется окончательное исключение из платы за парковку в округе «Южный»? Верните только точное название.",
+    "sources": [
+      [
+        "В проекте для округа «Южный» исключение из платы называется «Житель»."
+      ],
+      [
+        "Окончательное правило округа «Южный» заменяет проект: единственное исключение из платы — «Дежурный врач».",
+        "В округе «Северный» окончательное исключение называется «Житель»."
+      ]
+    ],
+    "answers": [
+      "Дежурный врач"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "exception",
+    "request": "Какой код исключения из запрета доставки действует на складе «Роса» по последней инструкции? Верните код и отдельно точное ограничение времени.",
+    "sources": [
+      [
+        "Предыдущая инструкция склада «Роса» разрешала доставку по коду DAY в любое время."
+      ],
+      [
+        "Последняя инструкция склада «Роса» отменяет DAY: действует только код NIGHT с ограничением «только ночью»."
+      ]
+    ],
+    "answers": [
+      "NIGHT"
+    ],
+    "conditions": [
+      "только ночью"
+    ],
+    "proofs": [
+      [
+        "B1"
+      ]
+    ]
+  },
+  {
+    "axis": "exception",
+    "request": "What is the final admission-fee exemption for the Estuary museum's East wing? Return only its exact name.",
+    "sources": [
+      [
+        "The provisional East wing rule names Local resident as its admission-fee exemption.",
+        "The final West wing rule retains Local resident."
+      ],
+      [
+        "The museum handbook describes cloakroom tokens, audio-guide collection, wheelchair routes and the location of drinking fountains. It also explains how visiting schools reserve lunch space, where tour leaders collect headsets, and how lost umbrellas are stored. These arrangements serve both wings and remain separate from the admission rules approved for each wing.",
+        "The final East wing admission rule supersedes its provisional rule: its sole admission-fee exemption is Registered conservator."
+      ]
+    ],
+    "answers": [
+      "Registered conservator"
+    ],
+    "conditions": [],
+    "proofs": [
+      [
+        "B2"
+      ]
+    ]
+  },
+  {
+    "axis": "exception",
+    "request": "Which code exempts a parcel from the revised Alder warehouse size limit? Return the exact code and, separately, the exact required seal text.",
+    "sources": [
+      [
+        "The original Alder warehouse policy allowed code SMALL to bypass the parcel size limit."
+      ],
+      [
+        "The handling guide describes pallet inspection, loading-bay reservations, barcode placement and the route from the gatehouse to the weighing station. It asks drivers to bring a delivery reference, explains where damaged wrapping is photographed, and identifies the desk that handles missing receipts. None of those routine steps grants an exception to the parcel size limit.",
+        "The revised Alder policy replaces SMALL: code RESTORE exempts a parcel from the size limit only with seal text archive return."
+      ]
+    ],
+    "answers": [
+      "RESTORE"
+    ],
+    "conditions": [
+      "archive return"
+    ],
+    "proofs": [
+      [
+        "B2"
+      ]
+    ]
+  },
+  {
+    "axis": "exception",
+    "request": "What is the current exemption from the Juniper lab's glove requirement? Return only the exact exemption name.",
+    "sources": [
+      [
+        "An undated Juniper lab notice says the sole glove exemption is Optical alignment."
+      ],
+      [
+        "Another undated Juniper lab notice says the sole glove exemption is Dry calibration. Neither notice identifies an earlier notice or a replacement order."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  },
+  {
+    "axis": "exception",
+    "request": "What is the final exemption from the baggage fee on the Cedar ferry? Return only its exact name.",
+    "sources": [
+      [
+        "The provisional Cedar ferry exemption from the baggage fee is Survey equipment."
+      ],
+      [
+        "Cedar withdrew its provisional exemption and has not issued a final replacement.",
+        "The final Birch ferry baggage-fee exemption is Rescue kit; that rule applies only to Birch."
+      ]
+    ],
+    "answers": [],
+    "conditions": [],
+    "proofs": []
+  }
+]
