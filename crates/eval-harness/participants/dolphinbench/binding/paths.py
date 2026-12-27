@@ -52,6 +52,7 @@ def explore(request, reference, read, *, lookup_first):
         limitations = page.get("limitations", [])
         if (
             "source_preview" in limitations
+            or "incomplete_citation" in limitations
             or "selection_limit" in limitations
             or "truncated" in limitations
             and "cursor" not in page

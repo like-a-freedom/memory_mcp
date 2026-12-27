@@ -55,9 +55,12 @@ def _observe(session, story, mirror, lookup_before_page, read):
     if (
         "cursor" in ref
         or "next_source_offset" in ref
-        or {"selection_limit", "truncated", "source_preview"}.intersection(
-            ref.get("limitations", [])
-        )
+        or {
+            "selection_limit",
+            "truncated",
+            "source_preview",
+            "incomplete_citation",
+        }.intersection(ref.get("limitations", []))
         or ref.get("other_matches")
         or ref["start_index"]
         or ref["source_offset"]

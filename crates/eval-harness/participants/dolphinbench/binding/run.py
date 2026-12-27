@@ -5,15 +5,16 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from action_choice_live import export
+from binding import panel
 from binding import responsibility as transfer
 from binding.capture import collect, lookup_first, replay
-from binding.panel import INPUTS, material
 from binding.report import compare, summary
 from release import HERE, sha
 from replay_evidence import replay_binary
 
 
-def schedule(data=INPUTS):
+def schedule(study=panel):
+    data = study.INPUTS
     families = json.loads((data / "families.json").read_bytes())
     layouts = json.loads((data / "answers.json").read_bytes())
     if (
@@ -22,29 +23,19 @@ def schedule(data=INPUTS):
         or len({f["target"] for f in families}) != 4
     ):
         raise ValueError("Unexpected panel size")
-    variants = [
-        (k, c)
-        for k in layouts
-        for c in ((False, True) if data == transfer.DATA else (None,))
-    ]
+    variants = [{"layout": k, **variant} for k in layouts for variant in study.VARIANTS]
     for i, f in enumerate(families):
-        for j, (layout, crowded) in enumerate(variants):
-            story, key = (
-                material(f, layout)
-                if crowded is None
-                else transfer.material(f, layout, crowded)
-            )
+        for j, variant in enumerate(variants):
+            story, key = study.material(f, **variant)
             for mirror in (False, True):
                 lookup_before_page = bool((i + j + mirror) % 2)
                 meta = {
                     "history": i * len(variants) + j,
                     "block": i // 2 + 1,
                     "target": f["target"],
-                    "layout": layout,
+                    **variant,
                     "mirror": mirror,
                 }
-                if crowded is not None:
-                    meta["crowded"] = crowded
                 yield meta, story, key, lookup_before_page
 
 
@@ -81,7 +72,7 @@ def _capture(binary, out, journal, cases):
     return server
 
 
-def fingerprint(data=INPUTS):
+def fingerprint(data=panel.INPUTS):
     files = [data / "families.json", data / "answers.json"]
     files.extend(
         HERE / name
@@ -114,10 +105,9 @@ def _seal(path, data):
 
 
 def run(out, binary=None, *, responsibility=False):
-    data = transfer.DATA if responsibility else INPUTS
-    score = transfer.compare if responsibility else compare
-    inputs = fingerprint(data)
-    cases = list(schedule(data))
+    study = transfer if responsibility else panel
+    inputs = fingerprint(study.INPUTS)
+    cases = list(schedule(study))
     journal = out / "sessions.jsonl"
     manifest = out / "manifest.json"
     if binary:
@@ -126,7 +116,7 @@ def run(out, binary=None, *, responsibility=False):
     frozen = json.loads(manifest.read_bytes())
     if (
         inputs != frozen["inputs"]
-        or fingerprint(data) != inputs
+        or fingerprint(study.INPUTS) != inputs
         or sha(journal) != frozen["journal"]
     ):
         raise ValueError("Inputs or journal drift")
@@ -142,7 +132,7 @@ def run(out, binary=None, *, responsibility=False):
                 entry["session"], story, meta["mirror"], lookup_before_page
             )
             for q, paths in enumerate(pairs):
-                for row in score(story["requests"][q], texts, key, paths):
+                for row in compare(story["requests"][q], texts, key, paths):
                     rows.append(
                         {
                             **meta,

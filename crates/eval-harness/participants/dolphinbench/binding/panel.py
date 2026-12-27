@@ -6,6 +6,9 @@ from pathlib import Path
 INPUTS = Path(__file__).resolve().parents[5] / "docs/evals/binding"
 
 
+VARIANTS = ({},)
+
+
 def read(name):
     return json.loads((INPUTS / (name + ".json")).read_bytes())
 

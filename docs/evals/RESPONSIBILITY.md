@@ -25,6 +25,10 @@ Two independent writers each supplied one English and one Russian
 examples or outcomes. Each writer forms one block. Freeze the same
 12 layouts and [answer key](responsibility/answers.json) for each project.
 The key names the final link, final destination entry and expected value.
+All labels are `weak` under [ADR-0020](../adr/0020-pin-evaluation-corpora-and-label-trust.md).
+The study designer inferred them from the layouts. No human reviewed
+the labels. They cannot qualify a release.
+
 Match the highest final revision of each link. A tie between distinct
 values or an absent entry requires abstention. Require both exact source
 spans in order. Drafts have no authority.
@@ -70,3 +74,13 @@ Allow increases up to 35% in calls, 40% in bytes and 35% plus 5 ms
 in path p95. A pass permits consideration of an independent action
 trial only. This study uses no agent or judge. It cannot change a
 historical grade or establish a task success rate.
+
+### Checks before collection
+
+Review found that a near name alone might match neither search.
+A separate stdio fixture confirmed the miss. Include the literal role
+beside the similar name so the note can compete. Report its actual
+visibility. Stop on an incomplete citation in either addressed or
+search results. Distinguish a missing or disputed assignment in the
+register from a valid assignment missing in the reply. The original
+questions, labels, search rule and thresholds stay fixed.

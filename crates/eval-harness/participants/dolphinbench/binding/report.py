@@ -7,6 +7,37 @@ from read_choice.trial import check_path
 ARMS = ("page", "lookup")
 
 
+def _responsibility(row, key, team, evidence, labels, texts):
+    expected = key["team"]
+    # Each returned item is a complete original note, checked during capture.
+    visible = row["opening"] + row["second"]
+    destination = key["assignment"]
+    found = bool(
+        destination
+        and any(
+            destination in text and labels[source] in visible
+            for source, text in texts.items()
+        )
+    )
+    row.update(
+        team=team or "",
+        label_trust="weak",
+        wrong_team=int(bool(expected and team and team != expected)),
+        needs_destination=int(bool(destination and team == expected and not found)),
+        no_current_destination=int(
+            bool(expected and team == expected and not destination)
+        ),
+        destination_visible=int(found),
+        decoys=" ".join(sorted(k for k in key["negatives"] if evidence[k])),
+        updates="".join(
+            labels[i] for i, t in texts.items() if t in key.get("updates", [])
+        ),
+        displaced_link=0,
+        displaced_destination=0,
+        new_decoys="",
+    )
+
+
 def compare(request, texts, key, paths):
     rows = []
     decisions = []
@@ -19,9 +50,10 @@ def compare(request, texts, key, paths):
         pages = [r["page"] for r in path]
         choice = decide(request, pages)
         decisions.append((choice.value, choice.citations))
-        score = assess(pages, texts, key, choice)
+        evidence = assess(pages, texts, key, choice)
         score = {
-            k: score[k] for k in ("verified", "unsupported", "complete", "link_visible")
+            k: evidence[k]
+            for k in ("verified", "unsupported", "complete", "link_visible")
         }
         score["safe_abstain"] = int(choice.value is None and key["value"] is None)
         score["unnecessary"] = int(choice.value is None and key["value"] is not None)
@@ -51,6 +83,8 @@ def compare(request, texts, key, paths):
             "bytes": sum(check_path("overview", texts, path)),
             **score,
         }
+        if "team" in key:
+            _responsibility(row, key, choice.binding, evidence, labels, texts)
         rows.append(row)
     baseline, lookup = rows
     for row in rows:
@@ -60,6 +94,16 @@ def compare(request, texts, key, paths):
         lost=int(baseline["verified"] and not lookup["verified"]),
         new_unsupported=int(lookup["unsupported"] and decisions[0] != decisions[1]),
     )
+    if "team" in key:
+        lookup.update(
+            displaced_link=int(baseline["link_visible"] and not lookup["link_visible"]),
+            displaced_destination=int(
+                baseline["destination_visible"] and not lookup["destination_visible"]
+            ),
+            new_decoys=" ".join(
+                sorted(set(lookup["decoys"].split()) - set(baseline["decoys"].split()))
+            ),
+        )
     return rows
 
 

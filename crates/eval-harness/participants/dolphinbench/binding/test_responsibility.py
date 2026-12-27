@@ -44,6 +44,7 @@ class Register(unittest.TestCase):
             ],
         )
         self.assertEqual(key["value"], "Stand D")
+        self.assertEqual(key["team"], "Ochre")
         self.assertEqual(
             story["requests"][0],
             {
@@ -81,7 +82,7 @@ class Register(unittest.TestCase):
 
 class Evidence(unittest.TestCase):
     def test_old_team_and_missing_new_destination_are_different_failures(self):
-        from binding.responsibility import compare
+        from binding.report import compare
         from binding.test_report import hit
 
         first = hit("a", "b")
@@ -90,7 +91,13 @@ class Evidence(unittest.TestCase):
         texts = {"a": LINK, "b": VALUE, "c": transfer, "d": new}
         second = hit("c")
         second["page"]["items"][0]["content"] = transfer
-        key = {"link": transfer, "assignment": new, "value": "Rack 1", "negatives": {}}
+        key = {
+            "team": "Violet",
+            "link": transfer,
+            "assignment": new,
+            "value": "Rack 1",
+            "negatives": {},
+        }
         a, b = compare(REQUEST, texts, key, ([first], [first, second]))
         self.assertEqual(
             (a["wrong_team"], a["needs_destination"], a["unsupported"]), (1, 0, 1)
@@ -100,7 +107,7 @@ class Evidence(unittest.TestCase):
         )
 
     def test_a_new_decoy_displaces_the_correction_despite_a_visible_old_value(self):
-        from binding.responsibility import compare
+        from binding.report import compare
         from binding.test_report import KEY, TEXTS, hit
 
         first = hit("a", "b")
@@ -108,7 +115,7 @@ class Evidence(unittest.TestCase):
         decoy = hit("c")
         decoy["page"]["items"][0].update(id="d", content=draft)
         texts = {**TEXTS, "d": draft}
-        key = {**KEY, "negatives": {"draft": draft}}
+        key = {**KEY, "team": "Umber", "negatives": {"draft": draft}}
         _, b = compare(REQUEST, texts, key, ([first, hit("c")], [first, decoy]))
         self.assertEqual(
             (b["displaced_link"], b["displaced_destination"], b["new_decoys"]),
@@ -148,6 +155,7 @@ class PairedReport(unittest.TestCase):
         with (out / "results.csv").open() as file:
             rows = list(csv.DictReader(file))
         self.assertEqual(sum(int(r["safe_abstain"]) for r in rows), 192)
+        self.assertEqual({r["label_trust"] for r in rows}, {"weak"})
         self.assertEqual(sum(int(r["unnecessary"]) for r in rows), 576)
         self.assertEqual(run(out, responsibility=True), result)
         with self.assertRaisesRegex(ValueError, "drift"):
@@ -155,39 +163,85 @@ class PairedReport(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("MEMORY_MCP_BINARY"), "requires local server")
     def test_scoped_lookup_can_recover_a_transfer_without_the_old_name(self):
-        from pathlib import Path
-
-        from binding.capture import collect, replay
-        from binding.responsibility import compare, material
         from binding.test_panel import first_family
 
-        story, key = material(first_family(), "transfer-out", False)
-        session = collect(
-            Path(os.environ["MEMORY_MCP_BINARY"]).resolve(), story, True, False
+        first, second = live_pair(
+            {**first_family(), "similar": "Ambar"},
+            "transfer-out",
+            crowded=False,
+            mirror=True,
         )
-        texts, pairs = replay(session, story, True, False)
-        first, second = compare(story["requests"][0], texts, key, pairs[0])
         self.assertEqual((first["cursor"], first["wrong_team"]), (0, 1))
         self.assertEqual((second["team"], second["verified"]), ("Ochre", 1))
         self.assertIn("unrelated", second["new_decoys"].split())
+        self.assertIn("namesake", second["new_decoys"].split())
 
     @unittest.skipUnless(os.environ.get("MEMORY_MCP_BINARY"), "requires local server")
     def test_paged_path_preserves_both_parts_of_a_transfer_in_a_full_store(self):
-        from pathlib import Path
-
-        from binding.capture import collect, replay
-        from binding.responsibility import compare, material
         from binding.test_panel import first_family
 
         family = first_family()
         family["margins"] = [
             f"Dock tickets ferries canals background note {i}." for i in range(7)
         ]
-        story, key = material(family, "split-in", True)
-        session = collect(
-            Path(os.environ["MEMORY_MCP_BINARY"]).resolve(), story, False, True
-        )
-        texts, pairs = replay(session, story, False, True)
-        first, second = compare(story["requests"][0], texts, key, pairs[0])
+        first, second = live_pair(family, "split-in", crowded=True, mirror=False)
         self.assertEqual((first["cursor"], first["verified"]), (1, 1))
         self.assertEqual(second["calls"], 2)
+
+
+class Integrity(unittest.TestCase):
+    def test_a_partial_citation_in_the_addressed_reference_stops_replay(self):
+        from binding.capture import replay
+        from binding.responsibility import material
+        from binding.test_panel import first_family
+        from binding.test_run import empty_openings
+
+        story, _ = material(first_family(), "current", False)
+        session = empty_openings(None, story, False, True)
+        session["reference"]["limitations"] = ["incomplete_citation"]
+        with self.assertRaisesRegex(ValueError, "visibility"):
+            replay(session, story, False, True)
+
+    def test_partial_citation_in_a_search_reply_stops_replay(self):
+        from binding.capture import replay
+        from binding.responsibility import material
+        from binding.test_panel import first_family
+        from binding.test_run import empty_openings
+
+        story, _ = material(first_family(), "current", False)
+        session = empty_openings(None, story, False, True)
+        session["reads"][0]["page"]["limitations"] = ["incomplete_citation"]
+        with self.assertRaisesRegex(ValueError, "truncation"):
+            replay(session, story, False, True)
+
+    def test_right_team_with_no_recorded_destination_is_a_safe_abstention(self):
+        from binding.report import compare
+        from binding.test_report import hit
+
+        key = {
+            "link": LINK,
+            "team": "Umber",
+            "assignment": None,
+            "value": None,
+            "negatives": {},
+        }
+        path = [hit("a")]
+        a, _ = compare(REQUEST, {"a": LINK}, key, (path, path))
+        self.assertEqual(
+            (a["no_current_destination"], a["needs_destination"], a["safe_abstain"]),
+            (1, 0, 1),
+        )
+
+
+def live_pair(family, layout, *, crowded, mirror):
+    from pathlib import Path
+
+    from binding.capture import collect, replay
+    from binding.report import compare
+    from binding.responsibility import material
+
+    story, key = material(family, layout, crowded)
+    binary = Path(os.environ["MEMORY_MCP_BINARY"]).resolve()
+    session = collect(binary, story, mirror, not mirror)
+    texts, pairs = replay(session, story, mirror, not mirror)
+    return compare(story["requests"][0], texts, key, pairs[0])
