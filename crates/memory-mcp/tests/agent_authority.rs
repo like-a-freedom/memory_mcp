@@ -40,10 +40,7 @@ async fn missing_account_policy_refuses_withdrawal_without_persisting_a_key() {
     let (_, store) = registry().await;
     let key = withdrawal_key();
     let result = store.create_api_key_if_below_limit(&key, 1).await;
-    assert!(
-        matches!(result, Err(memory_mcp::MemoryError::Auth(_))),
-        "{result:?}"
-    );
+    std::assert_matches!(result, Err(memory_mcp::MemoryError::Auth(_)), "{result:?}");
     assert!(
         store
             .find_api_key(&key.id)
@@ -78,22 +75,22 @@ async fn explicit_account_policy_allows_only_the_selected_account_to_issue_withd
     let mut other = key;
     other.account_id = "other".into();
     other.id = "other".into();
-    assert!(matches!(
+    std::assert_matches!(
         store.create_api_key_if_below_limit(&other, 1).await,
         Err(memory_mcp::MemoryError::Auth(_))
-    ));
+    );
 }
 
 #[tokio::test]
 async fn account_policy_downgrade_blocks_later_issuance() {
     let (db, store) = registry().await;
     db.query("CREATE api_key_authority:account SET revision=1, allow_retract=true; UPDATE api_key_authority:account SET revision+=1, allow_retract=false;").await.expect("change").check().expect("policy");
-    assert!(matches!(
+    std::assert_matches!(
         store
             .create_api_key_if_below_limit(&withdrawal_key(), 1)
             .await,
         Err(memory_mcp::MemoryError::Auth(_))
-    ));
+    );
 }
 
 #[tokio::test]
@@ -166,8 +163,8 @@ async fn registry_rejects_missing_withdrawal_revocation_event_on_restart() {
         .check()
         .expect("drift");
     let result = store.apply_migrations().await;
-    assert!(
-        matches!(&result,Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("revoke_withdrawal_keys")),
+    std::assert_matches!(
+        &result,Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("revoke_withdrawal_keys"),
         "{result:?}"
     );
 }
@@ -184,8 +181,9 @@ async fn stale_preflight_limit_cannot_exceed_current_plan() {
     db.query("CREATE plan:lower SET version=2, limits=$limits; UPDATE tenant:tenant1 SET plan_version=2;").bind(("limits",serde_json::json!(memory_mcp::http::registry::models::PlanLimits{max_active_api_keys:1,..Default::default()}))).await.expect("change").check().expect("plan");
     first.id = "second".into();
     let result = store.create_api_key_if_below_limit(&first, 2).await;
-    assert!(
-        matches!(result, Err(memory_mcp::MemoryError::Conflict(_))),
+    std::assert_matches!(
+        result,
+        Err(memory_mcp::MemoryError::Conflict(_)),
         "{result:?}"
     );
 }

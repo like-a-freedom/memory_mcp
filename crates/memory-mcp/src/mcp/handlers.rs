@@ -505,7 +505,7 @@ impl ServerHandler for MemoryMcp {
                 }
                 let allowed = {
                     let mut window = self.tool_call_window.lock().unwrap_or_else(|e| e.into_inner());
-                    if window.started.elapsed() >= std::time::Duration::from_secs(60) {
+                    if window.started.elapsed() >= std::time::Duration::from_mins(1) {
                         window.started = std::time::Instant::now();
                         window.calls = 0;
                     }
