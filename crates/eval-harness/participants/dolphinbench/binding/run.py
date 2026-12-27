@@ -1,10 +1,12 @@
 """Capture the registered study once, then audit offline without another call."""
 
+import hashlib
 import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from action_choice_live import export
+from binding import owner_first as opening
 from binding import panel
 from binding import responsibility as transfer
 from binding.capture import collect, lookup_first, replay
@@ -28,7 +30,10 @@ def schedule(study=panel):
         for j, variant in enumerate(variants):
             story, key = study.material(f, **variant)
             for mirror in (False, True):
-                lookup_before_page = bool((i + j + mirror) % 2)
+                order = i + j + mirror
+                if study is opening:
+                    order += j // len(study.VARIANTS)
+                lookup_before_page = bool(order % 2)
                 meta = {
                     "history": i * len(variants) + j,
                     "block": i // 2 + 1,
@@ -104,18 +109,33 @@ def _seal(path, data):
             f.write(encoded)
 
 
-def run(out, binary=None, *, responsibility=False):
-    study = transfer if responsibility else panel
+def run(out, binary=None, *, responsibility=False, owner_first=False):
+    if responsibility and owner_first:
+        raise ValueError("Select one comparison")
+    study = opening if owner_first else transfer if responsibility else panel
     inputs = fingerprint(study.INPUTS)
     cases = list(schedule(study))
+    identity = {}
+    if owner_first:
+        encoded = json.dumps(
+            cases, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        ).encode()
+        identity = {
+            "corpus": hashlib.sha256(encoded).hexdigest(),
+            "label_trust": "weak",
+        }
     journal = out / "sessions.jsonl"
     manifest = out / "manifest.json"
     if binary:
         digest = _capture(binary, out, journal, cases)
-        _seal(manifest, {"server": digest, "inputs": inputs, "journal": sha(journal)})
+        _seal(
+            manifest,
+            {**identity, "server": digest, "inputs": inputs, "journal": sha(journal)},
+        )
     frozen = json.loads(manifest.read_bytes())
     if (
-        inputs != frozen["inputs"]
+        any(frozen.get(k) != v for k, v in identity.items())
+        or inputs != frozen["inputs"]
         or fingerprint(study.INPUTS) != inputs
         or sha(journal) != frozen["journal"]
     ):
@@ -135,13 +155,17 @@ def run(out, binary=None, *, responsibility=False):
                 for row in compare(story["requests"][q], texts, key, paths):
                     rows.append(
                         {
+                            **identity,
                             **meta,
                             "question": q,
                             "lookup_first": lookup_first(lookup_before_page, q),
                             **row,
                         }
                     )
-    groups, result = summary(rows)
+    groups, result = summary(rows, owner_first=owner_first)
+    if owner_first:
+        groups = [{**identity, **group} for group in groups]
+        result.update(identity)
     export(out / "results.csv", rows)
     export(out / "histories.csv", groups)
     _seal(out / "decision.json", result)
@@ -154,7 +178,13 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument(
+    studies = parser.add_mutually_exclusive_group()
+    studies.add_argument(
+        "--owner-first",
+        action="store_true",
+        help="Compare role and topic openings with paging",
+    )
+    studies.add_argument(
         "--responsibility",
         action="store_true",
         help="Test optional team and responsibility hints",
@@ -169,6 +199,7 @@ if __name__ == "__main__":
                 args.output,
                 args.binary.resolve(strict=True) if args.binary else None,
                 responsibility=args.responsibility,
+                owner_first=args.owner_first,
             )
         )
     )
