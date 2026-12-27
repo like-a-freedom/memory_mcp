@@ -54,6 +54,12 @@ destination in both split handoffs. Turning on E5 left ten control
 searches unchanged. In a separate offline comparison, filling unused
 slots helped only where every note fit. No new action score.
 
+**27 December · [Crowded searches](CROWDED_SOURCES.md#results).**
+Only two of eight projects that needed two separate notes kept both
+across wordings and write orders under hints alone. Interleaving two
+time windows doubled the calls at eight notes and never completed a
+new set. This was a controlled test with repeated routine logs.
+
 **27 December · [A second search for the visible team](VISIBLE_BINDING.md#results).**
 On 3.5.0 a deterministic reader verified **112 of 144** answerable
 variants with the lookup and 96 with paging. It gained 32 and lost

@@ -36,6 +36,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does an unlisted address cause the client to withhold a usable draft?](issues/18-draft-directory.md) Both losses occurred on one project and only one followed a directory read. No replication. Check [whether the client can check available facts before asking the user to repeat them](issues/20-check-before-asking.md).
 - [Can the first read identify the current owner in time to verify the destination?](issues/19-responsibility-first.md) Replacing a topic word with the role gained 72 verified answers and lost 16 against each control. All losses involved paraphrases. Reject the rule and [test wording while keeping both topic clues](issues/21-paraphrased-corrections.md).
 - [Does search miss corrections under paraphrase when both topic clues stay?](issues/21-paraphrased-corrections.md) Only one correction disappeared. Neither wording found the destination in either split handoff. [Check crowded histories](issues/22-crowded-sources.md) first. The [client clarification study](issues/20-check-before-asking.md) needs a separate budget.
+- [Can a full first page preserve related evidence without displacing corrections?](issues/22-crowded-sources.md) A fixed time split lost complete sets without a gain. Only two of eight split projects kept both links across variants with hints. [Separate repeated prose and term coverage](issues/23-repeated-logs.md).
 
 ## Not yet specified
 

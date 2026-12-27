@@ -1,7 +1,7 @@
 # Can a full first page preserve related evidence without displacing corrections?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: resolved
 Assignee: like-a-freedom
 Blocked by: 21
 
@@ -13,3 +13,9 @@ Blocked by: 21
 2. If both links regularly survive selection, test one frozen offline comparison of the current order with fewer near-duplicate passages at equal count and bytes. If a link is usually absent, test candidate admission first, keeping all mandatory constraints. Never infer a missing entity or a date from the answer key. Treat retrieval beyond a limit as diagnostic only.
 
 Freeze inputs, costs and stopping rules before comparing. Keep one outcome per independent history with its paired variants. Count gains, losses, outdated evidence without a correction, distractors, latency and additional reads. Require independent replication with no new loss of a verified link, unsupported decision or visibility violation before considering a product change. No agent calls or changes to grades.
+
+## Answer
+
+**Reject the fixed time split.** In [the 14-project check](../../../docs/evals/CROWDED_SOURCES.md#where-evidence-went-missing) only two of eight split handoffs kept both passages across wordings and write orders under optional hints. Of 56 variants, 12 lacked a match, 22 lost matching evidence at the selection limit, 16 needed more pages and six were complete on page one. Requiring the project kept these counts and excluded the namesake.
+
+[Interleaving two half-windows](../../../docs/evals/CROWDED_SOURCES.md#what-two-time-windows-bought) gained no complete sets in the first eight notes. It lost one with optional hints and two under strict search. The strict comparison exposed seven new old assignments without a warning. Keep guidance unchanged. Because the admission branch triggered, the alternative ordering comparison was not run. [Separate the effect of repeated prose from that of matching words](23-repeated-logs.md) before considering a product change.
