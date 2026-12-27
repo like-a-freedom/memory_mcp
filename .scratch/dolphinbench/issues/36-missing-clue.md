@@ -1,7 +1,8 @@
 # Can one omitted clue help without losing the subject?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: in progress
+Assignee: like-a-freedom
 Blocked by: 35
 
 ## Question

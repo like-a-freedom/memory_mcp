@@ -1,7 +1,8 @@
 # Can the client check available facts before asking the user to repeat them?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: in progress
+Assignee: like-a-freedom
 Blocked by: 18
 
 ## Question
