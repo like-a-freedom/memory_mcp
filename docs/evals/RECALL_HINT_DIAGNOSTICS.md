@@ -208,3 +208,34 @@ Reuse identical vectors across repeated texts but preserve every
 source position. This offline model run did not invoke the MCP server's
 fact pipeline. Actual page sizes, runtime costs and access control
 for a future implementation remain untested.
+
+## Independent prose check · rules before authorship
+
+Two independent authors each write six small fictional projects, three
+in each language. Give them only writing constraints, case types and
+the output format. Include an unchanged rule with an exception, a
+joint handoff, a split handoff, a destination change, missing evidence
+and a dispute. Require ordinary notes, similar names and topic noise.
+Cover updates with and without a topic word. Review wording equivalence
+and freeze the texts and required passages before capture. Keep all
+projects, including ambiguous or inconclusive results.
+
+Use the same binary without embeddings, clock, window, grants, exclusions
+and addressed verification as above. Write notes once in supplied order.
+Require the project in every query. For each project try both public
+topic nouns alone (T), then the nouns plus one of two public phrasings
+of the responsibility (A, B). Use the words as supplied. Also run the
+project alone (P) to measure the cost of dropping all hints. Rotate the
+four searches by project index. Do not select among them using outcomes.
+
+The primary contrast is A vs B on the same first page. Count complete
+evidence for the answer or for a justified stop, stale evidence without
+the correction, and exposure to irrelevant notes. Separate the two stop
+cases in each block. Follow cursors for diagnosis only, at most eight
+pages per search. Distinguish later, absent at exhaustion, clipped and
+unresolved sources. Reject drift in scope or returned text. Record
+bytes and time for search calls only. As a secondary check, rank the same
+verified project pool with E5 on the two wordings at eight positions.
+Inspect any changes across both author blocks. A result confined to
+one block or driven by changed meaning cannot establish a replicated
+mechanism. This small panel cannot estimate prevalence or change policy.

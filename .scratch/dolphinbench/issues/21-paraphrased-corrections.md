@@ -2,6 +2,7 @@
 Type: task
 Label: wayfinder:task
 Status: open
+Assignee: like-a-freedom
 Blocked by: 19
 
 ## Question
