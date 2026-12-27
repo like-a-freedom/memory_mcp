@@ -25,10 +25,11 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does the leading change improve completed actions on independent histories?](issues/08-confirmation.md) Unknown. Defer a separate paid trial of quoted search. At most 16 of 600 recorded tasks could change under the stated assumptions, below the 30 net gains needed. Wording varied on repeated tasks.
 - [When does an apparently supported action omit a required condition?](issues/10-evidence-scope.md) Explicit and standing requirements mattered even when every assertion had support. Check the actual change, factual support, reply restrictions and delivery claims separately. All 40 repeated synthetic packets agreed. Historical verdicts stand.
 - [Does ranked recall beat word overlap under the same evidence budget?](issues/11-lexical-comparison.md) Only two of 24 pairs differed, both favoring ranked recall. Neither search solved a linked request. Nine stale writes had plausible explanations. Test [when to read on](issues/12-read-choice.md) and [what to include in the first search](issues/14-first-search.md) separately.
+- [Can a caller choose when to continue from the visible reply alone?](issues/12-read-choice.md) The rule gained 32 verified answers but introduced eight stale ones. Keep current guidance. Test [a lookup using the visible binding](issues/15-current-version.md) on new histories.
 
 ## Not yet specified
 
-Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test still depends on independent evidence. Revisit server changes after isolating losses that persist across client search and continuation choices.
+Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test still depends on independent evidence. Revisit server changes after isolating losses that persist across client search and revision checks.
 
 ## Out of scope
 
