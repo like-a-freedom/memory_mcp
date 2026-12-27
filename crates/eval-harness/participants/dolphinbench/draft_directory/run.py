@@ -3,11 +3,10 @@
 import json
 from hashlib import sha256
 
-from action_choice_live import export
-from draft_directory.panel import pairs, records
+from draft_directory.panel import PROJECTS_PER_BLOCK, pairs, project_id, records
 from draft_directory.report import compare, summarize
 from draft_directory.score import assess
-from permission.run import Study, main, replay
+from permission.run import Study, export_reports, main, replay
 
 MATERIAL = {
     "source": "repo:docs/evals/draft-directory/projects.json",
@@ -33,10 +32,11 @@ def report(folder, projects, history, *, partial=False):
     for i, pair, outcomes in replay(STUDY, folder, projects, history, partial):
         case = pair[0].case
         p = projects[case.project]
+        project = project_id(case.project)
         meta = {
             "pair": i,
-            "block": i // 24 + 1,
-            "project": case.project // 2,
+            "block": project // PROJECTS_PER_BLOCK + 1,
+            "project": project,
             "lang": p["lang"],
             "request": case.request,
             "complete": p["second"] is not None,
@@ -45,14 +45,17 @@ def report(folder, projects, history, *, partial=False):
         left, right = ({**meta, **outcome} for outcome in outcomes)
         rows.extend((left, right))
         comparisons.append(compare(left, right))
-    prefix = "partial-" if partial else ""
-    export(folder.parent / f"{prefix}attempts.csv", rows)
-    export(folder.parent / f"{prefix}pairs.csv", comparisons)
-    export(folder.parent / f"{prefix}summary.csv", list(summarize(rows, comparisons)))
+    export_reports(STUDY, folder, rows, comparisons, summarize, partial)
 
 
 STUDY = Study(
-    "draft-directory", load, pairs, assess, report, ("draft_directory", "draft_check")
+    "draft-directory",
+    load,
+    pairs,
+    assess,
+    report,
+    ("draft_directory", "draft_check"),
+    MATERIAL,
 )
 
 if __name__ == "__main__":

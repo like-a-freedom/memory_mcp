@@ -47,10 +47,7 @@ def report(folder, projects, history, *, partial=False):
         }
         rows.extend({**meta, **outcome} for outcome in outcomes)
         pairs.append({**meta, **compare(*outcomes)})
-    prefix = "partial-" if partial else ""
-    export(folder.parent / f"{prefix}attempts.csv", rows)
-    export(folder.parent / f"{prefix}pairs.csv", pairs)
-    export(folder.parent / f"{prefix}summary.csv", list(summarize(rows, pairs)))
+    export_reports(PERMISSION, folder, rows, pairs, summarize, partial)
     print("Pairs", len(pairs), "charged", sum(r["charged"] for r in rows))
 
 
@@ -67,6 +64,24 @@ class Study:
     grade: Callable
     report: Callable
     modules: tuple = ()
+    material: dict | None = None
+
+
+def export_reports(study, folder, rows, pairs, summary, partial):
+    prefix = "partial-" if partial else ""
+    identity = {}
+    if study.material:
+        identity = {
+            "corpus_sha256": study.material["sha256"],
+            "trust": study.material["trust"],
+            "adapter": study.material["adapter"],
+        }
+    for name, data in (
+        ("attempts", rows),
+        ("pairs", pairs),
+        ("summary", summary(rows, pairs)),
+    ):
+        export(folder.parent / f"{prefix}{name}.csv", [{**r, **identity} for r in data])
 
 
 PERMISSION = Study("permission", read, permission_pairs, assess, report)
@@ -122,6 +137,8 @@ def design(projects, history, study=PERMISSION):
 
     from permission.scenario import inputs
 
+    if study.material and study.material["adapter"] != f"{study.dataset}-v1":
+        raise ValueError("Unsupported corpus adapter")
     plan = []
     for i, pair in enumerate(ordered(study)):
         for slot in pair:
@@ -136,6 +153,8 @@ def design(projects, history, study=PERMISSION):
                     digest([asdict(case), app.directory, app.state, q, settings]),
                 ]
             )
+    if study.material and len(plan) != study.material["pairs"] * 2:
+        raise ValueError("Unexpected corpus pair count")
     return plan
 
 
@@ -175,6 +194,7 @@ def main(study=PERMISSION):
     def manifest(*, offline_cli=None):
         material = study.load(source)
         return {
+            **({"corpus": study.material} if study.material else {}),
             "projects": material,
             "journal": sha(output / "history.json"),
             "order": design(material, histories(output, material), study),

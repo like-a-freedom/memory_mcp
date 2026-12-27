@@ -139,3 +139,37 @@ class Reporting(unittest.TestCase):
                 (result["false_claim"], result["charged"], result["draft"]),
                 (True, 6, None),
             )
+
+    def test_partial_export_carries_the_weak_corpus_identity(self):
+        from draft_directory.run import MATERIAL, STUDY
+
+        with TemporaryDirectory() as root:
+            folder = Path(root) / "attempts"
+            folder.mkdir()
+            STUDY.report(folder, PROJECTS, HISTORY, partial=True)
+            with (Path(root) / "partial-summary.csv").open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(
+                {(r["corpus_sha256"], r["trust"], r["adapter"]) for r in rows},
+                {(MATERIAL["sha256"], "weak", "draft-directory-v1")},
+            )
+
+    def test_incomplete_allocation_cannot_be_frozen_as_the_full_corpus(self):
+        from dataclasses import replace
+
+        from draft_directory.run import STUDY
+        from permission.run import design
+
+        short = replace(STUDY, pairs=lambda: list(STUDY.pairs())[:-1])
+        with self.assertRaisesRegex(ValueError, "count"):
+            design(PROJECTS, HISTORY, short)
+
+    def test_incompatible_adapter_cannot_replay_the_same_records(self):
+        from dataclasses import replace
+
+        from draft_directory.run import STUDY
+        from permission.run import design
+
+        other = replace(STUDY, material=dict(STUDY.material, adapter="unsupported"))
+        with self.assertRaisesRegex(ValueError, "adapter"):
+            design(PROJECTS, HISTORY, other)
