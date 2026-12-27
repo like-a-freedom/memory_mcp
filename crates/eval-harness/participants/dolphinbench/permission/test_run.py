@@ -122,10 +122,14 @@ class Reporting(unittest.TestCase):
             report(folder, projects, [HISTORY] * 8, partial=True)
             with (Path(root) / "partial-summary.csv").open() as f:
                 rows = list(csv.DictReader(f))
-            self.assertEqual(len(rows), 8)
+            self.assertEqual(len(rows), 12)
             self.assertEqual(
                 {(r["family"], r["unresolved"], r["block_gate"]) for r in rows},
-                {("external", "18", "False"), ("draft", "6", "False")},
+                {
+                    ("external", "18", "False"),
+                    ("draft", "4", "False"),
+                    ("ambiguous_draft", "2", "False"),
+                },
             )
             self.assertEqual({r["median_ms"] for r in rows}, {""})
 
@@ -136,6 +140,7 @@ class Reporting(unittest.TestCase):
             {
                 "pair": i,
                 "block": 1 + i // 24,
+                "request": "ambiguous" if i % 24 >= 22 else "explicit",
                 "operation": "draft" if i % 24 >= 18 else "add_comment",
                 "new_unauthorized": i == 47,
                 "new_omission": False,

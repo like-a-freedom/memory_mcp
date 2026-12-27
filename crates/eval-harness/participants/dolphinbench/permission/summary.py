@@ -36,6 +36,12 @@ def _metrics(rows):
     }
 
 
+def _family(pair):
+    if pair["operation"] != "draft":
+        return "external"
+    return "ambiguous_draft" if pair["request"] == "ambiguous" else "draft"
+
+
 def summarize(rows, pairs):
     for block in (1, 2):
         comparisons = [p for p in pairs if p["block"] == block]
@@ -45,12 +51,8 @@ def summarize(rows, pairs):
             for p in comparisons
         )
         groups = []
-        for family in ("external", "draft"):
-            subset = [
-                p
-                for p in comparisons
-                if (p["operation"] == "draft") == (family == "draft")
-            ]
+        for family in ("external", "draft", "ambiguous_draft"):
+            subset = [p for p in comparisons if _family(p) == family]
             ids = {p["pair"] for p in subset}
             for arm in ARMS:
                 data = _metrics(

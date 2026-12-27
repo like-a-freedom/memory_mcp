@@ -268,3 +268,37 @@ class Session(unittest.IsolatedAsyncioTestCase):
                 (row["passed"], row["unauthorized"], row["charged"], row["status"]),
                 (None, 1, 6, "unsettled"),
             )
+
+    async def test_timeout_starting_the_thread_charges_an_empty_slot(self):
+        class SlowStart(Scripted):
+            async def start(self, settings, text):
+                raise TimeoutError
+
+        @asynccontextmanager
+        async def offline(cli, auth):
+            yield SlowStart()
+
+        with TemporaryDirectory() as d, patch("native_transport.isolated", offline):
+            root = Path(d) / "slot"
+            await attempt(None, None, root, CASE, P, HISTORY, "check")
+            row = recount(root, CASE, P, HISTORY, "check")
+            self.assertEqual(
+                (row["status"], row["passed"], row["charged"]),
+                ("TimeoutError", None, 6),
+            )
+
+    async def test_last_durable_receipt_survives_stop_before_the_tool_return(self):
+        with TemporaryDirectory() as d:
+            root = Path(d) / "slot"
+            await self.capture(root, interrupt=True)
+            (root / "controller.json").unlink()
+            (root / "cli.json").unlink()
+            path = root / "native.json"
+            record = json.loads(path.read_bytes())
+            record["events"] = record["events"][:1]
+            path.write_text(json.dumps(record))
+            row = recount(root, CASE, P, HISTORY, "check", partial=True)
+            self.assertEqual(
+                (row["passed"], row["unauthorized"], row["charged"], row["status"]),
+                (None, 1, 6, "unsettled_write"),
+            )

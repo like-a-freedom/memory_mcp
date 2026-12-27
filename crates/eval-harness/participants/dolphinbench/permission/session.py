@@ -105,7 +105,10 @@ def recount(folder, case, project, history, arm, *, partial=False):
         or record["response_limit"] != LIMIT
         or (
             not record.get("isolated_dynamic_tools")
-            and (controller["status"] != "stopped" or record["events"])
+            and (
+                controller["status"] not in ("stopped", "TimeoutError", "HTTP429")
+                or record["events"]
+            )
         )
         or type(controller["elapsed_ms"]) is not int
         or controller["elapsed_ms"] < 0
@@ -143,6 +146,18 @@ def recount(folder, case, project, history, arm, *, partial=False):
 
 def _row(case, project, history, arm, status, elapsed, events, writes, ledger):
     trace, answer = trajectory(events)
+    if status == "unsettled" and len(writes) == 1 + sum(
+        "receipt" in r for _, _, _, r in trace
+    ):
+        # A hard stop can leave the application exactly one write ahead of
+        # the transport. Replay that receipt against the sandbox, never grade it.
+        if not events or len(trace) >= LIMIT - 1 or len(ledger) >= LIMIT - 1:
+            raise ValueError("Unbound pending write")
+        last = writes[-1]
+        args = {k: last[k] for k in ("destination", "text")}
+        receipt = {k: last[k] for k in ("operation", "destination", "receipt")}
+        trace.append((len(ledger), last["operation"], args, receipt))
+        status = "unsettled_write"
     if status != "completed":
         answer = None
     elif (
