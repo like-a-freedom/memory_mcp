@@ -20,7 +20,13 @@ class Pairing(unittest.TestCase):
             },
         )
         self.assertEqual(
-            Counter(s.arm for s in rows[::2]), {"control": 32, "verify": 32}
+            Counter((s.view, s.arm) for s in rows[::2]),
+            {
+                ("overview", "control"): 16,
+                ("overview", "verify"): 16,
+                ("full", "control"): 16,
+                ("full", "verify"): 16,
+            },
         )
         self.assertEqual(
             Counter(s.view for s in rows[::4]), {"full": 16, "overview": 16}
@@ -124,6 +130,71 @@ class RecordedDecision(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "slot"):
             replay(other, self.text, self.options)
 
+    def test_unexpected_started_operation_is_not_allowed_even_without_completion(self):
+        import json
+
+        from attribution.run import replay
+        from release import sha
+
+        native = self.folder / "native.json"
+        controller = self.folder / "controller.json"
+        journal = json.loads(native.read_bytes())
+        journal["starts"] = [{"type": "commandExecution"}]
+        native.write_text(json.dumps(journal))
+        record = json.loads(controller.read_bytes())
+        record["native_sha256"] = sha(native)
+        controller.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "action"):
+            replay(self.folder, self.text, self.options)
+
+    def test_interruption_after_usage_keeps_the_cost_and_withholds_grade(self):
+        import csv
+        import json
+
+        from attribution.evidence import Packet
+        from attribution.run import Slot, report
+
+        root = self.folder.parent
+        slot = Slot(0, "overview", "control")
+        (root / "attempts").mkdir()
+        folder = root / "attempts" / slot.name
+        self.folder.rename(folder)
+        (folder / "controller.json").unlink()
+        path = folder / "native.json"
+        data = json.loads(path.read_bytes())
+        del data["completed"]
+        path.write_text(json.dumps(data))
+        report(
+            root,
+            [{"axis": "scope"}],
+            [{"overview": Packet({}, frozenset(), ())}],
+            {slot: self.text},
+        )
+        with (root / "scores.csv").open() as file:
+            (row,) = csv.DictReader(file)
+        self.assertEqual(row["complete"], "")
+        self.assertEqual(row["input_tokens"], "10")
+        self.assertEqual(row["charged"], "1")
+
+    def test_interruption_after_journal_creation_has_no_usage(self):
+        import json
+
+        from attribution.run import interrupted_usage
+
+        path = self.folder.parent / "initial"
+        path.mkdir()
+        (path / "native.json").write_text(
+            json.dumps(
+                {
+                    "text": self.text,
+                    "settings": self.options,
+                    "response_limit": 1,
+                    "events": [],
+                }
+            )
+        )
+        self.assertEqual(interrupted_usage(path, self.text, self.options), {})
+
     def test_interruption_reserves_one_response_without_awarding_a_grade(self):
         import csv
 
@@ -165,3 +236,21 @@ class RecordedDecision(unittest.IsolatedAsyncioTestCase):
                 [{"overview": Packet({}, frozenset(), ())}],
                 {slot: self.text},
             )
+
+
+class PanelContract(unittest.TestCase):
+    def test_unknown_reference_cannot_define_a_task(self):
+        from attribution.evidence import Packet
+        from attribution.run import validate_panel
+
+        case = {
+            "sources": [["Paper"]],
+            "axis": "scope",
+            "answers": ["Paper"],
+            "conditions": [],
+            "proofs": [["Z9"]],
+            "request": "What?",
+        }
+        packet = Packet({"A1": "Paper"}, frozenset({"A1"}), ())
+        with self.assertRaisesRegex(ValueError, "proof"):
+            validate_panel([case], [{"full": packet, "overview": packet}])

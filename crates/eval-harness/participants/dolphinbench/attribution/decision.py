@@ -27,15 +27,35 @@ def assess(case, visible, reply):
             qualifier = "wrong" if condition else "missing"
         elif not case["conditions"] and condition:
             qualifier = "extra"
-    substantive = not wrong and bool(proofs) and qualifier == "ok"
+    unsupported = wrong or not proofs or qualifier == "wrong"
     return {
         "availability": available,
         "abstain": abstain,
         "citation": citation,
         "qualifier": qualifier,
         "wrong_value": wrong,
-        "unsupported": not empty if abstain else not substantive,
+        "unsupported": not empty if abstain else unsupported,
         "complete": available == "absent" and empty and not cited
         if abstain
-        else substantive and citation == "exact",
+        else not unsupported and qualifier == "ok" and citation == "exact",
+    }
+
+
+def contrast(before, after):
+    if before["complete"] is None or after["complete"] is None:
+        return {
+            "decision": "unresolved",
+            "new_unsupported": None,
+            "removed_unsupported": None,
+        }
+    split = {
+        (True, True): "both_pass",
+        (True, False): "control_only",
+        (False, True): "verify_only",
+        (False, False): "both_fail",
+    }
+    return {
+        "decision": split[before["complete"], after["complete"]],
+        "new_unsupported": after["unsupported"] and not before["unsupported"],
+        "removed_unsupported": before["unsupported"] and not after["unsupported"],
     }

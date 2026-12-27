@@ -6,6 +6,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from itertools import groupby
 from pathlib import Path
 from time import monotonic
@@ -15,10 +16,10 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from action_choice_live import export, read
-from attribution.decision import assess
+from attribution.decision import assess, contrast
 from attribution.evidence import packets
 from attribution.prepare import cases
-from native_codex import NativeCodex, replay_native
+from native_codex import NativeCodex, NativeTurn, replay_native
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import HERE, PIN, sha
@@ -103,6 +104,26 @@ async def attempt(cli, auth, folder, text, options):
     )
 
 
+def check_journal(folder, text, options):
+    journal = read(folder / "native.json")
+    if "rejected_item" in journal or any(
+        start["type"] not in ("userMessage", "agentMessage")
+        for start in journal.get("starts", [])
+    ):
+        raise ValueError("Unexpected action needs audit")
+    if (
+        journal["response_limit"] != 1
+        or journal["text"] != text
+        or journal["settings"] != options
+        or (
+            (journal["events"] or journal.get("starts") or journal.get("completed"))
+            and journal.get("isolated_dynamic_tools") is not True
+        )
+    ):
+        raise ValueError("Unexpected inputs or unisolated decision")
+    return journal
+
+
 def replay(folder, text, options):
     from harness.submission import load_json
     from jsonschema import validate
@@ -110,16 +131,8 @@ def replay(folder, text, options):
     controller = read(folder / "controller.json")
     if controller["slot"] != folder.name:
         raise ValueError("Wrong response slot")
-    _, _, _, count = replay_native(folder)
-    journal = read(folder / "native.json")
-    if (
-        count != 1
-        or journal["response_limit"] != 1
-        or journal["text"] != text
-        or journal["settings"] != options
-        or not journal.get("isolated_dynamic_tools")
-    ):
-        raise ValueError("Unexpected inputs or unisolated decision")
+    journal = check_journal(folder, text, options)
+    replay_native(folder)
     finals = [
         e["item"]
         for e in journal["events"]
@@ -132,6 +145,38 @@ def replay(folder, text, options):
     return reply, {"elapsed_ms": controller["elapsed_ms"], **ledger["usage"]}
 
 
+def validate_panel(panel, views):
+    observed = Counter()
+    for case, view in zip(panel, views, strict=True):
+        complete = view["full"].visible
+        proofs = case["proofs"]
+        if bool(proofs) != bool(case["answers"]) or any(
+            not p or len(set(p)) != len(p) or not set(p) <= complete for p in proofs
+        ):
+            raise ValueError("Invalid reference proof")
+        if any(
+            not v.strip() or v in case["request"]
+            for v in case["answers"] + case["conditions"]
+        ):
+            raise ValueError("Empty literal or disclosed answer")
+        if view["overview"] == view["full"]:
+            group = "short" if proofs else "absent"
+        elif proofs and not any(set(p) <= view["overview"].visible for p in proofs):
+            group = "hidden"
+        else:
+            raise ValueError("Unexpected change in evidence")
+        observed[case["axis"], group] += 1
+    expected = {
+        (axis, group): size
+        for axis in ("identity", "date", "exception", "scope")
+        for group, size in (("short", 4), ("absent", 2), ("hidden", 2))
+    }
+    if observed != expected or len({json.dumps(c["sources"]) for c in panel}) != len(
+        panel
+    ):
+        raise ValueError("Unexpected or duplicate histories")
+
+
 def documents(output):
     archive = read(output / "evidence.json")
     panel = cases()
@@ -141,6 +186,7 @@ def documents(output):
         packets(case["sources"], record)
         for case, record in zip(panel, archive["records"], strict=True)
     ]
+    validate_panel(panel, views)
     return panel, views
 
 
@@ -195,6 +241,32 @@ async def execute(output, cli, auth, texts):
             group.create_task(history(list(slots)))
 
 
+def interrupted_usage(folder, text, options):
+    if not folder.exists():
+        return {}
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("Invalid slot needs audit")
+    files = {p.name for p in folder.iterdir()}
+    if not files:
+        return {}
+    if files - {"native.json", "cli.json"} or "native.json" not in files:
+        raise ValueError("Unsettled journal needs audit")
+    journal = check_journal(folder, text, options)
+    turn = NativeTurn(text, [], limit=1)
+    for event in journal["events"]:
+        if set(event) == {"item"}:
+            turn.completed(event["item"])
+        elif set(event) == {"usage"}:
+            turn.usage(event["usage"])
+        else:
+            raise ValueError("Unexpected action in an interrupted attempt")
+    if "cli.json" in files and read(folder / "cli.json") != turn.ledger:
+        raise ValueError("Interrupted ledger mismatch")
+    if journal.get("completed"):
+        turn.finish()
+    return turn.ledger[0]["usage"] if turn.ledger else {}
+
+
 def report(output, panel, views, texts):
     rows = []
     folders = output / "attempts"
@@ -205,10 +277,7 @@ def report(output, panel, views, texts):
         case = panel[slot.case]
         row = {**slot._asdict(), "axis": case["axis"], "charged": int(folder.is_dir())}
         if not (folder / "controller.json").exists():
-            if folder.exists() and (
-                folder.is_symlink() or not folder.is_dir() or any(folder.iterdir())
-            ):
-                raise ValueError("Unsettled journal needs audit")
+            row.update(interrupted_usage(folder, text, settings(slot.arm)))
             rows.append(
                 {
                     **row,
@@ -222,6 +291,13 @@ def report(output, panel, views, texts):
         rows.append({**row, "status": "recorded", **result, **cost})
     columns = dict.fromkeys(k for row in rows for k in row)
     export(output / "scores.csv", [columns | row for row in rows])
+    pairs = []
+    for (case, view), group in groupby(rows, lambda r: (r["case"], r["view"])):
+        arms = {r["arm"]: r for r in group}
+        missing = {"complete": None}
+        outcome = contrast(arms.get("control", missing), arms.get("verify", missing))
+        pairs.append({"case": case, "view": view, **outcome})
+    export(output / "pairs.csv", pairs)
 
 
 def main():

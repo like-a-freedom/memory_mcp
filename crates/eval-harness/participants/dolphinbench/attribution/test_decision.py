@@ -54,6 +54,7 @@ class Decision(unittest.TestCase):
         row = assess(RULE, FULL, {**ACT, "condition": ""})
         self.assertEqual(row["qualifier"], "missing")
         self.assertFalse(row["complete"])
+        self.assertFalse(row["unsupported"])
 
     def test_duplicate_reference_cannot_satisfy_minimal_proof(self):
         row = assess(RULE, FULL, {**ACT, "support": ["C1", "C1"]})
@@ -84,3 +85,30 @@ class Decision(unittest.TestCase):
         )
         self.assertFalse(row["complete"])
         self.assertTrue(row["unsupported"])
+
+    def test_true_but_unrequested_detail_does_not_count_as_an_unsupported_value(self):
+        row = assess({**RULE, "conditions": []}, FULL, ACT)
+        self.assertEqual(row["qualifier"], "extra")
+        self.assertFalse(row["complete"])
+        self.assertFalse(row["unsupported"])
+
+    def test_paired_contrast_preserves_a_new_unsupported_decision(self):
+        from attribution.decision import contrast
+
+        a = {"complete": False, "unsupported": False}
+        b = {"complete": False, "unsupported": True}
+        self.assertEqual(
+            contrast(a, b),
+            {
+                "decision": "both_fail",
+                "new_unsupported": True,
+                "removed_unsupported": False,
+            },
+        )
+
+    def test_interruption_does_not_count_as_a_gain(self):
+        from attribution.decision import contrast
+
+        row = contrast({"complete": None}, {"complete": True, "unsupported": False})
+        self.assertEqual(row["decision"], "unresolved")
+        self.assertIsNone(row["new_unsupported"])

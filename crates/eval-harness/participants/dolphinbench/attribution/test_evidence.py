@@ -27,6 +27,7 @@ class SourceReadback(unittest.TestCase):
 class Replay(unittest.TestCase):
     def setUp(self):
         page = {
+            "start_index": 0,
             "source_offset": 0,
             "valid_at": "v",
             "known_at": "k",
@@ -35,12 +36,21 @@ class Replay(unittest.TestCase):
         }
         self.archive = {
             "receipts": [{"id": "abc", "status": "stored", "index": 0}],
-            "overview": [{"structuredContent": page}],
+            "overview": [
+                {
+                    "structuredContent": {
+                        **page,
+                        "items": [{"id": "abc", "content": "start" + " " * 295}],
+                    }
+                }
+            ],
             "full": [
                 {
                     "structuredContent": {
                         **page,
-                        "items": [{"id": "abc", "content": "start\nfinish"}],
+                        "items": [
+                            {"id": "abc", "content": "start" + " " * 295 + "\nfinish"}
+                        ],
                     }
                 }
             ],
@@ -51,7 +61,7 @@ class Replay(unittest.TestCase):
 
         self.archive["full"][0]["structuredContent"]["snapshot"] = "other"
         with self.assertRaisesRegex(ValueError, "snapshot"):
-            packets([["start", "finish"]], self.archive)
+            packets([["start" + " " * 295, "finish"]], self.archive)
 
     def test_cannot_move_a_valid_prefix_to_a_different_offset(self):
         from attribution.evidence import packets
@@ -60,24 +70,40 @@ class Replay(unittest.TestCase):
             "preview_offset"
         ] = 6
         with self.assertRaisesRegex(ValueError, "fragment"):
-            packets([["start", "finish"]], self.archive)
+            packets([["start" + " " * 295, "finish"]], self.archive)
 
     def test_incomplete_page_chain_is_not_a_valid_preview(self):
         from attribution.evidence import packets
 
         self.archive["overview"][0]["structuredContent"]["cursor"] = "pending"
         with self.assertRaisesRegex(ValueError, "page"):
-            packets([["start", "finish"]], self.archive)
+            packets([["start" + " " * 295, "finish"]], self.archive)
 
     def test_only_visible_material_and_request_reach_the_reader(self):
         from attribution.evidence import packets
 
-        preview = packets([["start", "finish"]], self.archive)["overview"]
+        preview = packets([["start" + " " * 295, "finish"]], self.archive)["overview"]
         self.assertEqual(
             preview.request("Which one?"),
             {
                 "request": "Which one?",
-                "evidence": {"A1": "start"},
+                "evidence": {"A1": "start" + " " * 295},
                 "truncated_sources": ["A"],
             },
         )
+
+    def test_full_source_substituted_for_overview_is_rejected(self):
+        from attribution.evidence import packets
+
+        for_view = self.archive["full"][0]["structuredContent"]
+        for_view["items"][0]["content"] = "x" * 301
+        self.archive["overview"] = self.archive["full"]
+        with self.assertRaisesRegex(ValueError, "overview"):
+            packets([["x" * 301]], self.archive)
+
+    def test_bad_position_is_not_accepted_as_an_opening(self):
+        from attribution.evidence import packets
+
+        self.archive["overview"][0]["structuredContent"]["start_index"] = 1
+        with self.assertRaisesRegex(ValueError, "page"):
+            packets([["start" + " " * 295, "finish"]], self.archive)
