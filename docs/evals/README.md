@@ -22,8 +22,8 @@ Before the first attempted effect, 119 failed tasks lacked a listed
 source for at least one fact. Repeating the opening as optional clues
 could close every gap in 29. Preferring a pending hints-only cursor
 reached 27, gaining six complete sets and losing eight. [More text
-from a listed preview](SOURCE_SPANS.md) could add evidence in at
-most three failures. [Other observations within a day](NEARBY_OBSERVATIONS.md)
+from a listed preview](SOURCE_SPANS.md) was available for a missing
+fact in three failures. [Other observations within a day](NEARBY_OBSERVATIONS.md)
 of the first item reached four. These are overlapping opportunities
 for evidence. No actions were rerun.
 

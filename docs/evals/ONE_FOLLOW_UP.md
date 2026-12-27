@@ -72,8 +72,14 @@ foregoing an opportunity on the other page. All earlier reads stay.
 | --- | --- | ---: | ---: | ---: |
 | Fail | Optional opening | 14 / 19 | 6 / 8 | 2 |
 | Fail | Any search cursor first | 12 / 0 | 6 / 0 | 2 |
-| Pass | Optional opening | 6 / 11 | 4 / 8 | 2 |
+| Pass | Optional opening | 6 / 11 | 4 / 8 | 3 |
 | Pass | Any search cursor first | 5 / 4 | 4 / 2 | 2 |
+
+**Full sets hide some losses.** In 21 failures both the optional
+opening and the proposed rule reached every position. In 84 neither
+did. Switching to the rule lost nine positions in four of those 84
+tasks, accounting for nine of the 19 losses in the first row. No
+other row had lost positions with unchanged completeness.
 
 The rule clears the gain threshold only against the second control
 in failures. A pending search can use different wording, filters or
@@ -100,3 +106,44 @@ then compare completeness per task. Use [the effect table](dolphinbench-2026-12-
 for spare. The plain latest flag in [window hits](spans/window_hits.csv)
 has no fallback. When there is no cursor, use opening for both
 cursor rules. No actor, judge or MCP calls were needed here.
+
+Run this Python example from the repository root to reproduce the
+link, task and complete-set counts, then the paired gains and losses
+in complete sets. The last three counts give histories with full-set
+gains, tasks losing links while still incomplete and positions lost
+in those tasks. Grade 0 means failure and 1 means pass.
+
+```python
+import csv
+from collections import Counter
+from pathlib import Path
+
+def read(name):
+    with (Path("docs/evals") / (name + ".csv")).open() as f:
+        return list(csv.DictReader(f))
+
+def key(row):
+    return row["persona"], row["task"]
+
+tasks = {key(r): r for r in read("dolphinbench-2026-12-25/effect")}
+pages = read("spans/follow_up")
+for grade in ("0", "1"):
+    gaps = {k: int(t["missing"]) for k, t in tasks.items()
+            if t["passed"] == grade and t["spare"] == "1"}
+    assert Counter(key(r) for r in pages if key(r) in gaps) == gaps
+    full, links = {}, {}
+    for rule in ("opening", "any_cursor", "optional_cursor"):
+        links[rule] = {(key(r), r["fact_index"]) for r in pages
+                       if key(r) in gaps and r[rule] == "1"}
+        hits = Counter(k for k, _ in links[rule])
+        full[rule] = {k for k in hits if hits[k] == gaps[k]}
+        print(grade, rule, sum(hits.values()), len(hits), len(full[rule]))
+    proposed = full["optional_cursor"]
+    for rule in ("opening", "any_cursor"):
+        gained = proposed - full[rule]
+        losses = links[rule] - links["optional_cursor"]
+        partial = [k for k, _ in losses if k not in full[rule] | proposed]
+        print("vs", rule, len(gained), len(full[rule] - proposed),
+              len({persona for persona, task in gained}),
+              len(set(partial)), len(partial))
+```

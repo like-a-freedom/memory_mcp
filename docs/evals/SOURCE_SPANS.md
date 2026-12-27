@@ -65,9 +65,10 @@ regrading, model calls or use of reference labels to choose a read.
 
 An addressed page could add text from a listed source for **four of
 205 missing fact positions in three of 119 failed tasks**. All three
-tasks came from just two histories. None of the 27 alternative
-messages in the 13 reviewed failures had more text to show. The two
-counts of eligible failures, three and zero, fell below the respective
+tasks came from two histories. In the 13 reviewed failures the agent
+already saw all 25 distinct alternative messages in full. Two
+messages appeared in two tasks each, giving 27 task–source pairs.
+The eligible failure counts, three and zero, fell below the respective
 thresholds of six and three. Defer a general instruction to open
 longer records. Look for conditions in other messages.
 
@@ -160,4 +161,6 @@ Use persona and zero-padded task throughout.
   [observations](scope/reuse.csv) by task, fact_index and delivery.
   Use only those sources for each [reading](scope/readings.csv).
   Review is same for two Same ratings, other for the rest and
-  empty outside the reviewed set.
+  empty outside the reviewed set. To count distinct messages across
+  tasks, use persona and source from the observations table. Source
+  numbers in the delivery mapping are local to each task.
