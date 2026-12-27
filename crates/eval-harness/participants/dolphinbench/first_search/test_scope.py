@@ -1,0 +1,115 @@
+import unittest
+
+from first_search.search import verify
+from first_search.test_search import HISTORY
+
+
+class Replay(unittest.TestCase):
+    def setUp(self):
+        items = [
+            {"id": str(i), "content": t, "observed_at": f"2025-02-0{i}T00:00:00Z"}
+            for i, t in enumerate(HISTORY["messages"], 1)
+        ]
+        window = {
+            "axis": "observation",
+            "from": "2025-02-01T00:00:00Z",
+            "before": "2025-04-01T00:00:00Z",
+        }
+        ref = {
+            "snapshot": "s",
+            "valid_at": "2025-02-28T00:00:00Z",
+            "known_at": "2026-03-04T00:00:00Z",
+            "window": dict(window, inferred=False),
+            "start_index": 0,
+            "source_offset": 0,
+            "items": items + [{"status": "unavailable"}] * 3,
+        }
+        hints = [
+            "Saffron spindle",
+            "Saffron spindle Which kiln serves our workshop?",
+            "Saffron spindle Where will the studio fire pieces?",
+            "Saffron spindle",
+        ]
+        self.wire = {
+            "receipts": [
+                {"id": str(i + 1), "status": "stored", "index": i} for i in range(9)
+            ],
+            "withdrawn": [{"id": "9", "status": "retracted"}],
+            "reference": ref,
+            "searches": [
+                {
+                    "args": {
+                        "snapshot": "s",
+                        "window": window,
+                        "detail": "full",
+                        "hints": h,
+                    },
+                    "page": dict(ref, items=items[:1]),
+                    "us": 112,
+                }
+                for h in hints
+            ],
+        }
+        self.page = self.wire["searches"][1]["page"]
+
+    def replay(self):
+        return verify(HISTORY, self.wire, mirror=False, topic_first=True)
+
+    def test_withdrawn_note_must_be_unavailable_in_reference(self):
+        self.wire["reference"]["items"][-1] = {"id": "9", "content": "withdrawn"}
+        with self.assertRaisesRegex(ValueError, "visibility"):
+            self.replay()
+
+    def test_returned_passage_must_equal_the_addressed_source(self):
+        self.page["items"] = [dict(self.page["items"][0], content="Saffron spindle")]
+        with self.assertRaisesRegex(ValueError, "passage"):
+            self.replay()
+
+    def test_page_boundary_is_not_a_complete_reply(self):
+        self.page["cursor"] = "next"
+        with self.assertRaisesRegex(ValueError, "page"):
+            self.replay()
+
+    def test_oversized_visible_record_stops_instead_of_truncating(self):
+        big = "Ж" * 114
+        history = {**HISTORY, "messages": [big, *HISTORY["messages"][1:]]}
+        self.wire["reference"]["items"][0]["content"] = big
+        with self.assertRaisesRegex(ValueError, "byte"):
+            verify(history, self.wire, mirror=False, topic_first=True)
+
+    def test_recorded_time_cannot_be_negative(self):
+        self.wire["searches"][0]["us"] = -1
+        with self.assertRaisesRegex(ValueError, "duration"):
+            self.replay()
+
+    def test_missing_passages_preserve_the_same_three_slots(self):
+        self.page["items"] = []
+        _, expanded = self.replay()[0]
+        self.assertEqual(
+            (expanded.order, expanded.used, expanded.slots),
+            ("", 0, ("null" + " " * 252,) * 3),
+        )
+
+    def test_duplicate_hit_cannot_consume_two_slots(self):
+        self.page["items"] *= 2
+        with self.assertRaisesRegex(ValueError, "passage"):
+            self.replay()
+
+    def test_clock_drift_between_phrasings_stops_the_trial(self):
+        self.page["known_at"] = "2026-03-04T00:00:00.001Z"
+        with self.assertRaisesRegex(ValueError, "clock"):
+            self.replay()
+
+    def test_a_leaked_keyword_changes_the_registered_query(self):
+        self.wire["searches"][3]["args"]["hints"] += " extra"
+        with self.assertRaisesRegex(ValueError, "arguments"):
+            self.replay()
+
+    def test_swapping_write_order_without_swapping_receipts_fails(self):
+        with self.assertRaisesRegex(ValueError, "visibility"):
+            verify(HISTORY, self.wire, mirror=True, topic_first=False)
+
+    def test_a_third_search_is_not_a_valid_pair(self):
+        self.wire["searches"].append(self.wire["searches"][0])
+        with self.assertRaises(ValueError):
+            self.replay()
