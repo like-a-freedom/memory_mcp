@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use rmcp::ServiceExt;
+use rmcp::{ServerHandler, ServiceExt};
+
 use rmcp::transport::io::stdio;
 use serde_json::json;
 
@@ -14,6 +15,8 @@ use crate::service::reembed_progress::{
 };
 use crate::{MemoryMcp, MemoryService};
 use tokio_util::sync::CancellationToken;
+
+mod stdio_transport;
 
 /// Builds a structured log event map from key-value pairs.
 macro_rules! event {
@@ -112,7 +115,11 @@ pub async fn run_stdio_server(logger: &StdoutLogger) -> Result<(), Box<dyn std::
     logger.log(event!("op" => json!("main.serve_starting")), LogLevel::Info);
 
     let (stdin, stdout) = stdio();
-    let (result, ner_refresh) = match server.serve((stdin, stdout)).await {
+    let subscriptions = server
+        .accepted_subscription_filter(&rmcp::model::SubscriptionFilter::default())
+        .is_some();
+    let transport = stdio_transport::StdioTransport::new(stdin, stdout, subscriptions);
+    let (result, ner_refresh) = match server.serve(transport).await {
         Ok(service) => {
             logger.log(event!("op" => json!("main.running")), LogLevel::Info);
             // Start the refresh only after MCP readiness.

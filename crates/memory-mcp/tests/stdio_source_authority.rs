@@ -178,7 +178,11 @@ fn stdio_recall_correlates_database_stages_per_call() {
     assert!(second["result"]["structuredContent"].is_object());
     let ids = |stage: &str| {
         log.lines()
-            .filter(|line| line.contains("op=db.execute_query.done") && line.contains(stage))
+            .filter(|line| {
+                (line.contains("op=db.execute_query.done")
+                    || line.contains("op=db.execute_query.slow"))
+                    && line.contains(stage)
+            })
             .map(|line| {
                 line.split_whitespace()
                     .find_map(|field| field.strip_prefix("req=req_"))
@@ -426,7 +430,6 @@ fn modern_stdio_disabled_app_reports_tool_error() {
 }
 
 #[test]
-#[ignore = "rmcp 3.13.0 dispatches malformed resources/read as an unknown custom method"]
 fn modern_stdio_read_resource_without_uri_reports_invalid_params() {
     let mut server = StdioServer::start();
     let response = server.request(
@@ -804,9 +807,8 @@ fn modern_stdio_does_not_acknowledge_unsupported_task_notifications() {
 }
 
 #[test]
-#[ignore = "rmcp 3.13.0 drops taskIds before subscription capability validation"]
 fn modern_stdio_task_subscription_requires_client_capability() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
@@ -831,9 +833,8 @@ fn modern_stdio_task_subscription_requires_client_capability() {
 }
 
 #[test]
-#[ignore = "rmcp 3.13.0 drops taskIds before subscription parameter validation"]
 fn modern_stdio_invalid_task_subscription_reports_invalid_params() {
-    let mut server = StdioServer::start();
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientInfo": {"name": "stdio-test", "version": "1"},
@@ -904,7 +905,6 @@ fn modern_stdio_skill_manifests_match_served_resources() {
 }
 
 #[test]
-#[ignore = "rmcp rejects 2025-03-26 JSON-RPC batches on stdio"]
 fn legacy_stdio_2025_03_batch_requests_are_served() {
     let mut server = StdioServer::start();
     let initialized = server.request(
@@ -1267,4 +1267,135 @@ fn operator_catalog_describes_session_effects_and_arguments() {
             .expect("actions")
             .contains(&json!("close_session"))
     );
+}
+
+#[test]
+fn legacy_stdio_batch_dispatches_mixed_members_through_grants() {
+    let mut server = StdioServer::with_grants(Some("memory:read"));
+    let initialized = server.request(
+        1,
+        "initialize",
+        json!({
+            "protocolVersion":"2025-03-26", "capabilities":{},
+            "clientInfo":{"name":"batch-test", "version":"1"}
+        }),
+    );
+    assert_eq!(initialized["result"]["protocolVersion"], "2025-03-26");
+    let batch = json!([
+        {"jsonrpc":"2.0", "method":"notifications/initialized"},
+        {"jsonrpc":"2.0", "id":2, "method":"tools/list", "params":{}},
+        {"jsonrpc":"2.0", "id":3, "method":"tools/call", "params":{
+            "name":"remember", "arguments":{"items":[{"content":"blocked"}]}
+        }},
+        42,
+        {"jsonrpc":"2.0", "id":4, "method":"ping"}
+    ]);
+    writeln!(server.stdin, "{batch}").unwrap();
+    server.stdin.flush().unwrap();
+    let line = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .expect("batch response");
+    let response: Value = serde_json::from_str(&line).unwrap();
+    let members = response.as_array().unwrap_or_else(|| panic!("{response}"));
+    assert_eq!(members.len(), 4, "{response}");
+    let listing = members.iter().find(|r| r["id"] == 2).unwrap();
+    assert_eq!(listing["result"]["tools"].as_array().unwrap().len(), 1);
+    assert_eq!(listing["result"]["tools"][0]["name"], "recall");
+    assert!(members.iter().find(|r| r["id"] == 3).unwrap()["error"].is_object());
+    assert_eq!(
+        members.iter().find(|r| r["id"].is_null()).unwrap()["error"]["code"],
+        -32600
+    );
+    assert!(members.iter().find(|r| r["id"] == 4).unwrap()["result"].is_object());
+    let notifications = json!([
+        {"jsonrpc":"2.0", "method":"notifications/initialized"},
+        {"jsonrpc":"2.0", "method":"notifications/cancelled", "params":{"requestId":999}}
+    ]);
+    writeln!(server.stdin, "{notifications}").unwrap();
+    writeln!(
+        server.stdin,
+        "{}",
+        json!({"jsonrpc":"2.0", "id":5, "method":"ping"})
+    )
+    .unwrap();
+    server.stdin.flush().unwrap();
+    let line = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        response["id"], 5,
+        "notification-only batch emitted a response: {response}"
+    );
+    server.close();
+}
+
+#[test]
+fn legacy_stdio_rejects_empty_and_oversized_batches_and_keeps_serving() {
+    let mut server = StdioServer::start();
+    let initialized = server.request(
+        1,
+        "initialize",
+        json!({
+            "protocolVersion":"2025-03-26", "capabilities":{},
+            "clientInfo":{"name":"batch-limit-test", "version":"1"}
+        }),
+    );
+    assert_eq!(initialized["result"]["protocolVersion"], "2025-03-26");
+    writeln!(server.stdin, "[]").unwrap();
+    server.stdin.flush().unwrap();
+    let empty: Value = serde_json::from_str(
+        &server
+            .responses
+            .recv_timeout(Duration::from_secs(30))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(empty["error"]["code"], -32600, "{empty}");
+    let oversized: Vec<_> = (2..67)
+        .map(|id| json!({"jsonrpc":"2.0", "id":id, "method":"ping"}))
+        .collect();
+    writeln!(server.stdin, "{}", json!(oversized)).unwrap();
+    server.stdin.flush().unwrap();
+    let rejected: Value = serde_json::from_str(
+        &server
+            .responses
+            .recv_timeout(Duration::from_secs(30))
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(rejected["error"]["code"], -32600, "{rejected}");
+    let next = server.request(68, "ping", json!({}));
+    assert!(next["result"].is_object(), "{next}");
+    server.close();
+}
+
+#[test]
+fn legacy_stdio_initial_batch_negotiates_and_dispatches_requests() {
+    let mut server = StdioServer::start();
+    let batch = json!([
+        {"jsonrpc":"2.0", "id":1, "method":"initialize", "params":{
+            "protocolVersion":"2025-03-26", "capabilities":{},
+            "clientInfo":{"name":"initial-batch-test", "version":"1"}
+        }},
+        {"jsonrpc":"2.0", "method":"notifications/initialized"},
+        {"jsonrpc":"2.0", "id":2, "method":"ping"}
+    ]);
+    writeln!(server.stdin, "{batch}").unwrap();
+    server.stdin.flush().unwrap();
+    let line = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let response: Value = serde_json::from_str(&line).unwrap();
+    let replies = response.as_array().unwrap_or_else(|| panic!("{response}"));
+    assert_eq!(replies.len(), 2, "{response}");
+    assert_eq!(
+        replies.iter().find(|r| r["id"] == 1).unwrap()["result"]["protocolVersion"],
+        "2025-03-26"
+    );
+    assert!(replies.iter().find(|r| r["id"] == 2).unwrap()["result"].is_object());
+    server.close();
 }
