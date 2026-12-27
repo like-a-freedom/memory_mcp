@@ -1,5 +1,11 @@
 # What pushes a matching note out of view?
 
+**27 December 2026.** [The original losses](#what-the-tied-scores-explain)
+came from lower scores or no match. [New controls](#new-controls--results)
+showed how adding the same term to competing notes can displace an
+exception or one side of a disagreement. The controls measure exposure,
+not completed tasks. Keep the ranking unchanged.
+
 ## Check the reconstruction first · 27 December 2026
 
 Use the [crowded histories](CROWDED_SOURCES.md#inputs) and the
