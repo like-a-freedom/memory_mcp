@@ -58,6 +58,13 @@ scope, text, clock, order, receipt, input or byte-budget violation,
 including truncation and unexpected continuation. Preserve local raw
 evidence for offline validation. Never publish source handles.
 
+Pre-collection clarification after review. Count the compact UTF-8
+JSON objects for the tool arguments (`request_bytes`) and returned
+`structuredContent` (`reply_bytes`). Exclude JSON-RPC framing,
+transport escaping and duplicate text. Only the structured reply
+enters the size gate. Flush each verified session to a private journal.
+An interrupted run has no final manifest or verdict.
+
 ### Decision
 
 At both three records and full depth, report coverage of all required
