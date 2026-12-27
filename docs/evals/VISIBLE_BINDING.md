@@ -24,7 +24,10 @@ missing link requires abstention. Ignore drafts.
 Each family supplies two ways of asking for the same assignment.
 Use the target as required `query` and two topic words present in that
 wording as `hints`. One topic word stays fixed, the other changes.
-Give both paths the very same `overview` response. Keep the two
+Use the common topic noun and whichever of the two remaining heading
+terms occurs first in the question. Both appear in both wordings so
+the requested scope stays fixed. Give both paths the very same
+`overview` response. Keep the two
 wordings and both insertion orders together. Four families times 12
 layouts yield 48 histories, 96 disposable stores and 192 paired paths.
 Only the four families vary independently.

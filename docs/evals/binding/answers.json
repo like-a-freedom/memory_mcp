@@ -1,0 +1,14 @@
+{
+  "current": ["link", "initial", "initial"],
+  "next": ["link", "revision", "revised"],
+  "outside": ["link", "revision", "revised"],
+  "split": ["link", "initial", "initial"],
+  "reverse-page": ["link", "initial", "initial"],
+  "reverse-outside": ["link", "initial", "initial"],
+  "withdrawn": ["link", "initial", "initial"],
+  "proposal": ["link", "initial", "initial"],
+  "conflict": ["link", null, null],
+  "reassigned": ["transfer", "alternate", "other"],
+  "ambiguous": [null, null, null],
+  "missing": ["link", null, null]
+}

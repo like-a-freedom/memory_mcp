@@ -1,0 +1,114 @@
+[
+  {
+    "target": "Melvoria",
+    "scope": "delivery",
+    "team": "Drelvin",
+    "similar": "Drelvim",
+    "alternate": "Ostara",
+    "initial": "North Gate",
+    "revised": "West Door",
+    "other": "East Porch",
+    "common": "parcel",
+    "word1": "locker",
+    "word2": "courier",
+    "questions": [
+      "In the parcel register covering locker and courier, where is delivery currently assigned for Melvoria?",
+      "For Melvoria, what is the current destination for delivery in the parcel register covering courier and locker?"
+    ],
+    "heading": "Melvoria parcel notes: locker and courier",
+    "margins": [
+      "Melvoria saw a parcel beside the locker while the courier checked the rain.",
+      "Melvoria joked that the parcel was wider than the locker; the courier laughed.",
+      "Melvoria sketched a parcel, a locker and a courier on a spare napkin.",
+      "Melvoria heard the courier mention a dented locker and a soggy parcel.",
+      "Melvoria watched the courier shelter a parcel while someone cleaned the locker.",
+      "Melvoria wondered whether a parcel could stay dry in that locker, and the courier agreed.",
+      "Melvoria photographed the faded locker as the courier lifted a light parcel."
+    ],
+    "aside": "The hallway clock is slow."
+  },
+  {
+    "target": "Лирвэно",
+    "scope": "выдача",
+    "team": "Нарвель",
+    "similar": "Нарвэль",
+    "alternate": "Солтар",
+    "initial": "Белый зал",
+    "revised": "Тихий двор",
+    "other": "Малый холл",
+    "common": "заказы",
+    "word1": "печенье",
+    "word2": "пироги",
+    "questions": [
+      "В разделе «заказы: печенье и пироги» где сейчас назначена выдача для Лирвэно?",
+      "Какое место сейчас закреплено за Лирвэно для категории выдача в разделе «заказы: пироги и печенье»?"
+    ],
+    "heading": "Лирвэно: заказы, печенье и пироги",
+    "margins": [
+      "Лирвэно обсуждает заказы: печенье быстро остывает, а пироги ещё горячие.",
+      "Лирвэно напоминает: заказы бывают разные, печенье хрупкое, пироги тяжёлые.",
+      "Лирвэно любит простые заказы: печенье с орехами и пироги с яблоками.",
+      "Лирвэно считает, что заказы украшают лентами, а печенье и пироги пахнут уютом.",
+      "Лирвэно рисует заказы в блокноте: печенье круглое, пироги овальные.",
+      "Лирвэно замечает: заказы растут к выходным, печенье и пироги нравятся семьям.",
+      "Лирвэно обсуждает сезонные заказы: печенье с корицей и пироги с грушами."
+    ],
+    "aside": "На окне стоит зелёная ваза."
+  },
+  {
+    "target": "Velnora",
+    "scope": "returns",
+    "team": "Kelmora",
+    "similar": "Kelmoro",
+    "alternate": "Trisven",
+    "initial": "Maple Desk",
+    "revised": "Cedar Desk",
+    "other": "Willow Desk",
+    "common": "library",
+    "word1": "shelves",
+    "word2": "readers",
+    "questions": [
+      "In the library register covering shelves and readers, where are returns currently assigned for Velnora?",
+      "For Velnora, what is the current destination for returns in the library register covering readers and shelves?"
+    ],
+    "heading": "Velnora library notes: shelves and readers",
+    "margins": [
+      "Velnora likes the library when sunlight reaches the shelves before readers arrive.",
+      "Velnora noticed that the library shelves cast long shadows beside the readers.",
+      "Velnora drew the library shelves while readers quietly turned pages.",
+      "Velnora heard readers praise the library for its wide aisles and tidy shelves.",
+      "Velnora watched readers browse the shelves as rain tapped the library windows.",
+      "Velnora admired the library lamps that help readers see the lower shelves.",
+      "Velnora thought the library needed softer chairs for readers beside the shelves."
+    ],
+    "aside": "The kettle has a blue handle."
+  },
+  {
+    "target": "Терваэль",
+    "scope": "сбор",
+    "team": "Зарвена",
+    "similar": "Зарвёна",
+    "alternate": "Пелтор",
+    "initial": "Южная трибуна",
+    "revised": "Северная арка",
+    "other": "Западная скамья",
+    "common": "стадион",
+    "word1": "разминка",
+    "word2": "эстафета",
+    "questions": [
+      "В разделе «стадион: разминка и эстафета» где сейчас назначен сбор для Терваэль?",
+      "Какое место сейчас закреплено за Терваэль для категории сбор в разделе «стадион: эстафета и разминка»?"
+    ],
+    "heading": "Терваэль: стадион, разминка и эстафета",
+    "margins": [
+      "Терваэль любит, когда стадион тихий, разминка короткая, а эстафета весёлая.",
+      "Терваэль замечает: стадион ещё мокрый, разминка идёт бодро, эстафета обещает быть быстрой.",
+      "Терваэль рисует стадион в блокноте; разминка и эстафета остались на соседнем листе.",
+      "Терваэль вспоминает, как стадион затих, разминка закончилась и началась эстафета.",
+      "Терваэль считает, что стадион красив на закате, разминка полезна, а эстафета увлекательна.",
+      "Терваэль слышит, как стадион гудит; разминка уже началась, эстафета будет позже.",
+      "Терваэль обсуждает вчерашний стадион: разминка была лёгкой, эстафета оказалась шумной."
+    ],
+    "aside": "На столе лежит жёлтый карандаш."
+  }
+]
