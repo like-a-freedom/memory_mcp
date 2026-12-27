@@ -8,7 +8,7 @@ from time import perf_counter_ns
 from checkpoint import Server, accepted
 from read_choice.assess import assess
 from read_choice.reader import decide
-from read_choice.trial import compare, opening
+from read_choice.trial import check_path, compare, opening
 from replay_evidence import check_scope
 
 
@@ -23,10 +23,15 @@ def _read(reader, args, within=None):
     return {"args": args, "page": p, "us": elapsed}
 
 
-def _observe(reader, request, detail, reference):
+def _observe(reader, request, detail, reference, texts):
     first = _read(reader, opening(request, detail, reference["snapshot"]), reference)
+    path = [first]
+    check_path(detail, texts, path)
     follow = decide(request, [first["page"]]).next_read
-    return [first, _read(reader, follow, reference)] if follow else [first]
+    if follow:
+        path.append(_read(reader, follow, reference))
+        check_path(detail, texts, path)
+    return path
 
 
 def _details(case):
@@ -56,8 +61,9 @@ def capture(binary, case):
                 raise ValueError("Missing or repeated source")
         with closing(Server(binary, store, False)) as reader:
             ref = _read(reader, {"ids": ids, "detail": "full"})
+            texts = _reference(case, ids, ref)
             paths = {
-                detail: _observe(reader, case["request"], detail, ref["page"])
+                detail: _observe(reader, case["request"], detail, ref["page"], texts)
                 for detail in _details(case)
             }
             probe = (
@@ -73,21 +79,31 @@ def capture(binary, case):
             }
 
 
+def _reference(case, ids, record):
+    texts = dict(zip(ids, case["texts"], strict=True))
+    ref = record["page"]
+    if (
+        len(texts) != len(ids)
+        or record["args"] != {"ids": ids, "detail": "full"}
+        or "cursor" in ref
+        or ref["start_index"]
+        or ref["source_offset"]
+        or ref.get("other_matches")
+    ):
+        raise ValueError("Invalid study capture")
+    check_scope(ref, record["args"], {})
+    if [(i["id"], i["content"]) for i in ref["items"]] != list(texts.items()):
+        raise ValueError("Addressed readback mismatch")
+    return texts
+
+
 def measurements(case, wire):
     request = case["request"]
     ids = accepted(len(case["texts"]), wire["receipts"])
-    texts = dict(zip(ids, case["texts"], strict=True))
+    texts = _reference(case, ids, wire["reference"])
     ref = wire["reference"]["page"]
-    if (
-        len(texts) != len(ids)
-        or set(wire["paths"]) != set(_details(case))
-        or wire["reference"]["args"] != {"ids": ids, "detail": "full"}
-        or "cursor" in ref
-    ):
+    if set(wire["paths"]) != set(_details(case)):
         raise ValueError("Invalid study capture")
-    check_scope(ref, wire["reference"]["args"], {})
-    if [(i["id"], i["content"]) for i in ref["items"]] != list(texts.items()):
-        raise ValueError("Addressed readback mismatch")
     probe = wire["probe"]
     diagnostic = None
     if case.get("probe"):

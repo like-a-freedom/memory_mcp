@@ -52,6 +52,56 @@ def group(*, show_assignment=True):
     return cases, wires
 
 
+class Capture(unittest.TestCase):
+    def reject_before_another_call(self, change, reason):
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+
+        from read_choice.capture import capture
+
+        case, wire = sample()
+        case["long"] = True
+        responses = [wire["reference"], *wire["paths"]["overview"]]
+        change(responses)
+        writer, reader = Mock(), Mock()
+        writer.call.return_value = {"structuredContent": {"results": wire["receipts"]}}
+        reader.call.side_effect = [
+            *({"structuredContent": r["page"]} for r in responses),
+            AssertionError("extra read"),
+        ]
+        with (
+            patch("read_choice.capture.Server", side_effect=[writer, reader]),
+            self.assertRaisesRegex(ValueError, reason),
+        ):
+            capture(Path("controlled"), case)
+        return reader.call.call_count
+
+    def test_bad_excerpt_prevents_expansion(self):
+        def corrupt(seq):
+            seq[1]["page"]["items"][0]["content"] = "wrong excerpt"
+
+        self.assertEqual(self.reject_before_another_call(corrupt, "fragment"), 2)
+
+    def test_oversized_opening_prevents_expansion(self):
+        def oversize(seq):
+            seq[1]["page"]["metadata"] = "x" * 16384
+
+        self.assertEqual(self.reject_before_another_call(oversize, "budget"), 2)
+
+    def test_combined_overflow_prevents_a_brief_comparison(self):
+        def oversize(seq):
+            seq[1]["page"]["metadata"] = "x" * 8500
+            seq[2]["page"]["metadata"] = "x" * 8500
+
+        self.assertEqual(self.reject_before_another_call(oversize, "budget"), 3)
+
+    def test_incomplete_reference_stops_before_search(self):
+        def shortened(seq):
+            seq[0]["page"]["items"][0]["content"] = "partial"
+
+        self.assertEqual(self.reject_before_another_call(shortened, "readback"), 1)
+
+
 class Recount(unittest.TestCase):
     def test_missing_mirrored_capture_cannot_silently_disappear(self):
         case, wire = sample()

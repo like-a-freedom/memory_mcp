@@ -4,7 +4,7 @@ import json
 
 from read_choice.assess import assess
 from read_choice.reader import decide
-from replay_evidence import check_scope
+from replay_evidence import check_scope, verified_fragments
 from second_read import BYTE_LIMIT
 
 
@@ -45,9 +45,12 @@ def _check_cursor(first, second):
         raise ValueError("Repeated continuation source")
 
 
-def _validate(request, detail, texts, wire):
+def check_path(detail, texts, wire):
+    """Validate a prefix before another read, using no answer annotations."""
     pages = [r["page"] for r in wire]
     initial = pages[0]
+    sizes = []
+    sources = {k: k for k in texts}
     for r in wire:
         check_scope(r["page"], r["args"], {}, within=initial)
         p = r["page"]
@@ -64,28 +67,26 @@ def _validate(request, detail, texts, wire):
             raise ValueError("Unexpected evidence set")
         if type(r["us"]) is not int or r["us"] < 0:
             raise ValueError("Invalid elapsed time")
-    before = decide(request, [initial])
-    follow = before.next_read
-    expected = [opening(request, detail, initial["snapshot"])]
-    if follow:
-        expected.append(follow)
-    if expected != [r["args"] for r in wire]:
-        raise ValueError("Unexpected requests or number of reads")
-    if follow and "cursor" in follow:
-        _check_cursor(initial, pages[1])
-    if (
-        follow
-        and "ids" in follow
-        and (
-            [(i["id"], i["content"]) for i in pages[1]["items"]]
-            != [(k, texts[k]) for k in follow["ids"]]
-            or pages[1]["source_offset"]
-            or pages[1]["start_index"]
-            or "cursor" in pages[1]
+        sizes.append(
+            len(json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode())
         )
+        if sum(sizes) > BYTE_LIMIT:
+            raise ValueError("Exceeded the paired byte budget")
+        verified_fragments(p, sources, texts)
+    if len(wire) == 1:
+        return sizes
+    follow = wire[1]["args"]
+    if "cursor" in follow:
+        _check_cursor(initial, pages[1])
+    if "ids" in follow and (
+        [(i["id"], i["content"]) for i in pages[1]["items"]]
+        != [(k, texts[k]) for k in follow["ids"]]
+        or pages[1]["source_offset"]
+        or pages[1]["start_index"]
+        or "cursor" in pages[1]
     ):
         raise ValueError("Unexpected addressed sources")
-    return before
+    return sizes
 
 
 def _metadata(initial):
@@ -103,18 +104,20 @@ def _metadata(initial):
 
 
 def compare(request, detail, texts, key, wire):
-    before = _validate(request, detail, texts, wire)
+    initial = wire[0]["page"]
+    before = decide(request, [initial])
     follow = before.next_read
+    expected = [opening(request, detail, initial["snapshot"])]
+    if follow:
+        expected.append(follow)
+    if expected != [r["args"] for r in wire]:
+        raise ValueError("Unexpected requests or number of reads")
+    sizes = check_path(detail, texts, wire)
     meta = _metadata(wire[0]["page"])
     rows = []
     for arm, path in (("stop", wire[:1]), ("choose", wire)):
         body = [r["page"] for r in path]
-        spent = sum(
-            len(json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode())
-            for p in body
-        )
-        if spent > BYTE_LIMIT:
-            raise ValueError("Exceeded the paired byte budget")
+        spent = sum(sizes[: len(path)])
         selection = decide(request, body)
         scores = assess(body, texts, key, selection)
         previous = rows[0] if rows else scores
