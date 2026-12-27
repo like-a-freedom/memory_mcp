@@ -84,6 +84,8 @@ to run with `--no-default-features` and `MEMORY_MCP_BINARY`. Cargo defaults
 include historical suites. Keep their fixtures and results with their original
 contracts. See [verified findings and gaps](docs/evals/README.md) before
 interpreting retrieval replays or local DolphinBench trials.
+Check the [DolphinBench hypothesis log](docs/evals/DOLPHINBENCH_HYPOTHESES.md)
+before a new comparison. Record the result, limits and open questions there.
 
 ## Testing
 

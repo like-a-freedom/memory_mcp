@@ -8,6 +8,8 @@ Identify and implement changes that improve completed actions on independent his
 
 ## Notes
 
+Check the [hypothesis log](../../docs/evals/DOLPHINBENCH_HYPOTHESES.md) before each study. Record the evidence, limits, decision and open questions there when you close it.
+
 This effort includes implementation. Use TDD and independent standards and specification reviews before closing a task. Track one decision at a time in the local Markdown tracker. Read the Status, Assignee and Blocked by lines in issues/ to find unclaimed work whose prerequisites are resolved. Commit the evidence for each decision.
 
 Keep historical grades immutable. Exposed tasks are diagnostics only. No benchmark-specific product behavior or access to answer keys. New paid calls need a new budget. Use Luna as agent and Terra alone for new semantic judgments. Keep deterministic checks separate.

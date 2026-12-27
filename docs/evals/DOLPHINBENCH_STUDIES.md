@@ -1,6 +1,7 @@
 # Which changes could improve memory-assisted tasks?
 
 [Observed losses](DOLPHINBENCH_FULL_RESULTS.md) · [Data and definitions](dolphinbench-2026-12-25/README.md)
+· [Hypothesis log](DOLPHINBENCH_HYPOTHESES.md)
 · [Earlier counterexamples](FINDINGS.md)
 
 These are falsifiable proposals. The 25 December run is closed. No new

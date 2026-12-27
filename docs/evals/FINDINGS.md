@@ -1,7 +1,7 @@
 # Which memory changes helped?
 
-The [25 December full run](DOLPHINBENCH_FULL_RESULTS.md) adds evidence
-on all 600 tasks. See the [next experiments](DOLPHINBENCH_STUDIES.md).
+The [hypothesis log](DOLPHINBENCH_HYPOTHESES.md) covers the
+[25 December full run](DOLPHINBENCH_FULL_RESULTS.md) and later tests.
 The paired results below retain their original tasks and judge.
 
 **16 December 2026.** History helped GPT-6 Luna finish more tasks than

@@ -1,0 +1,95 @@
+# DolphinBench hypothesis log
+
+**Last updated 27 December 2026.** Start here before you repeat a study.
+Each link leads to the evidence or the proposed test. A result applies
+only to the stated comparison.
+
+Keep negative results. Record what changed, the control, the unit, gains and losses,
+unresolved cases and the decision. Reopen a question only if the new
+test can change that decision.
+
+[Task results](#task-results) · [Search](#search) · [Actions](#actions-and-grading)
+· [Open questions](#open-questions) · [Earlier tests](#earlier-tests)
+
+## Task results
+
+The [full run](DOLPHINBENCH_FULL_RESULTS.md) on 25 December used Memory MCP
+3.4.0, GPT-6 Luna and GPT-6.1 Terra. It confirmed **317 of 600** tasks.
+There were 279 failures and four ungraded attempts. The models recorded
+[at least 9,039,320 tokens](dolphinbench-2026-12-25/README.md#tokens-and-time).
+We used all 600 task keys. Keep these grades fixed.
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| [History helps the same agent](DOLPHINBENCH_CALIBRATION.md#results) | **Supported here.** Of 120 pairs on 3.4.0, 78 passed only with history and one only without it. Nine pairs lacked a grade. | Keep an empty store as a control. This comparison cannot rank memory providers. |
+| [Import dropped required messages](DOLPHINBENCH_FULL_RESULTS.md) | **Ruled out for this import.** All 772 links survived. Each of the 1,247 required fact occurrences had a source. | Audit what arrived before the action. Selective capture by a live agent remains open. |
+| [Combining messages is harder](DOLPHINBENCH_FULL_RESULTS.md#what-worked-best) | **Observed.** With several facts, the agent passed 120/209 tasks with a shared message and 50/127 that needed several. | Use separate samples. Differences in the tasks can also explain the gap. |
+| [A missing link means the action lacked support](DOLPHINBENCH_SOURCE_AUDIT.md) | **Rejected.** Three of six sampled successes had incomplete links. Seven of 24 sampled failures lacked a decisive passage. Ten causes remained unclear. | Inspect the text available before each effect. The sample cannot estimate prevalence. |
+| [The simulator or bad requests explain the failures](DOLPHINBENCH_MEASUREMENT_AUDIT.md) | **Partial.** Two failed tasks lacked a required tool. All 13 invalid reads recovered. | Check the catalog again when the simulator changes. Retain the original denominator. |
+
+Use [the same actor and judge](DOLPHINBENCH_LOCAL.md#paired-calibration-without-model-calls)
+on both sides of a new comparison. Score direct checks separately.
+Do not pool the earlier Luna judgments with Terra judgments.
+
+## Search
+
+The 27 December studies below used synthetic histories. Only the
+word-overlap comparison asked Luna to make a change. The remaining
+comparisons measured sources, passages or decisions from a fixed reader.
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| [Changing prose quotes should preserve all required words](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server) | **Fixed.** In eight affected searches the server found seven complete sources instead of two. The other 76 searches kept their order. | Keep the fix. [Defer a separate action trial](DOLPHINBENCH_QUOTE_EXPOSURE.md). Even the upper bound of 16 affected tasks falls short of 30 net gains on the recorded traffic. |
+| [Ranked recall beats word overlap](WORD_OVERLAP.md#field-changes) | **Inconclusive.** 13 versus 11 correct decisions on 24 pairs. Only two pairs differed. Neither arm solved any of the six linked requests. | Keep both controls. Test multiple reads separately. |
+| [One fixed second read recovers missing conditions safely](SECOND_READ.md#results) | **Mixed.** Paging recovered four passage pairs within notes. Searching for the condition recovered five across notes. All four policies exposed new distractions. | Check the final choice and the cost of each extra read. |
+| [Decide when to read on from the first reply](READ_CHOICE.md#results) | **Rejected.** Verified answers rose from 40 to 72 on 120 pairs. Eight abstentions became stale answers. | A complete excerpt can still omit a later correction elsewhere. |
+| [Add the question to the opening search](FIRST_SEARCH.md#results) | **Rejected.** Both passages appeared in 42/48 answerable variants, up from 32. Only one of four linked histories improved across wordings. | Require gains across paraphrases before changing guidance. |
+| [Require the visible team on the second read](VISIBLE_BINDING.md#results) | **Rejected.** The lookup gained 32 verified answers and lost 16 on 192 pairs. Every loss followed a transfer. | A transfer can omit the former team. |
+| [Use the team and responsibility as hints](RESPONSIBILITY.md) | **Registered.** Compare with paging or stopping in 384 paired variants. | Check transfers and revisions separately with and without a cursor. |
+
+## Actions and grading
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| [A general check improves delivery](ACTION_CHOICE.md#results) | **Inconclusive.** 73 versus 72 passes on 91 graded pairs. Unchecked sends fell from three to zero. Both clients made the same three edits without clear permission. | Separate authority from address verification. |
+| [Explicit permission checks prevent unsafe changes](PERMISSION.md#results) | **Promising.** Unauthorized writes fell from four to zero. Both arms completed all six authorized changes. The second block failed the clarification criterion. | Retain the veto. Check actual draft delivery before another trial. |
+| [A question means work stopped](DRAFT_CLARIFICATION.md#results) | **Rejected.** Eight requests for user input accompanied usable drafts. The wait rule left 18/44 known cases unresolved. | Check delivery separately. Required codes identified all 16 usable drafts and excluded all 32 others in this sample. |
+| [A verification prompt preserves attribution](ATTRIBUTION.md#results) | **No benefit here.** On full evidence, the control passed 28/29 and verification passed 26/29. Three losses involved incomplete citations. | Test source visibility separately from prompting. |
+| [Supported statements imply a complete action](ACTION_COMPLETENESS.md#results) | **Rejected.** Eight readings omitted a requirement despite factual support. Fourteen met the minimum with an unsupported addition. | Check the actual change, support, reply restrictions and receipt independently. |
+| [An acceptable explanation implies a correct write](WORD_OVERLAP.md#recovery-results) | **Rejected.** Terra accepted the explanations for all nine stale writes. | Check application state against the effective version. Preserve the separate explanation grade. |
+
+## Open questions
+
+These proposals require new histories. Paid calls need a new budget.
+Freeze the comparison and rejection criteria before each run.
+Keep answer keys out of search,
+agent prompts and product rules.
+
+| Question | What would resolve it? |
+| --- | --- |
+| Does a missing address block a chat draft? | Vary only the [directory entry](DRAFT_CLARIFICATION.md). Cross with missing content. Count usable, partial and withheld drafts, unauthorized changes and false receipts. Repeat on new projects. |
+| Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
+| Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](dolphinbench-2026-12-25/clue-depth.md) using only dates in the request. Reject wrong-period actions. |
+| Can a rule transfer to a new identifier? | Contrast an exact object, its class and a namesake. Count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |
+| Where could another read help? | Of [76 remaining gaps](dolphinbench-2026-12-25/clue-depth.md), 23 appeared deeper, 22 only in shorter periods and 31 stayed absent on the listed day. Test page allocation, time density and independent paraphrases separately. |
+| When should a client open a long source? | Compare [prefix and full text](ATTRIBUTION.md#results) at equal budgets. Vary where the binding appears. Count needless reads and missed updates in other notes. |
+| Will a change improve actual tasks? | Run a [fresh paired trial](DOLPHINBENCH_STUDIES.md#p2--qualify-the-leading-intervention) only after a safety and cost check. Measure completed actions, harms, missing grades, tokens and p95. |
+| Does the database stay within limits under the target load? | [Local pressure tests](../performance/RECALL_PRESSURE_4_1_5.md) could not identify the incident query. Compare cold and warm runs on a disposable restore with stage logs and memory counters. |
+
+## Earlier tests
+
+The [December development comparisons](README.md#confirmed-task-completions)
+used Luna for both roles. Earlier and revised reads tied at 6/9.
+Revised search passed 18/30 versus 19/30. Optional discovery passed
+16/30 versus 14/30, with four gains and two losses. No server change
+has shown a repeatable gain in completed tasks on independent histories.
+
+* [Keep the story clock, exact numbers and overview](FINDINGS.md#supported-by-the-checks).
+  Each recovered sources in a specific replay. Optional hints helped
+  short searches but exposed more alternatives without the target.
+* [Do not repeat blanket reranking](FINDINGS.md#mixed-or-unsuccessful).
+  E5 cut first-five hits from 67 to 45. Rank fusion reached 59.
+  Revisit only with a different mechanism and independent negatives.
+* [A separate topic search](FINDINGS.md#still-a-hypothesis) exposed eight
+  more facts in simulation at the cost of 27 reads and 210,673 bytes.
+  Its effect on completed actions under a fixed budget remains unknown.

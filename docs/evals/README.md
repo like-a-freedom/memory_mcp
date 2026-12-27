@@ -1,5 +1,8 @@
 # Evaluation status
 
+[DolphinBench hypothesis log](DOLPHINBENCH_HYPOTHESES.md) ·
+[Open questions](DOLPHINBENCH_HYPOTHESES.md#open-questions)
+
 **25 December 2026 · Memory MCP 3.4.0.** The [full local DolphinBench
 run](DOLPHINBENCH_FULL_RESULTS.md) confirmed **317 of 600 tasks (52.8%)**.
 There were 279 graded failures and four unresolved attempts. This
