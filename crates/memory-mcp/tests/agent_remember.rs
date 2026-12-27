@@ -437,7 +437,7 @@ async fn changing_item_order_under_one_key_conflicts() {
             &json!({"items": [{"content":"two"}, {"content":"one"}]}),
         )
         .await;
-    assert!(matches!(changed, Err(memory_mcp::MemoryError::Conflict(_))));
+    std::assert_matches!(changed, Err(memory_mcp::MemoryError::Conflict(_)));
 }
 
 #[tokio::test]
@@ -529,8 +529,9 @@ async fn replay_cannot_return_a_receipt_after_revocation() {
         ..Default::default()
     };
     let replay = remember_batch(&service, &revoked, &command).await;
-    assert!(
-        matches!(replay, Err(memory_mcp::MemoryError::Auth(_))),
+    std::assert_matches!(
+        replay,
+        Err(memory_mcp::MemoryError::Auth(_)),
         "revocation must withhold the stored outcome"
     );
 }
@@ -556,7 +557,7 @@ async fn revocation_stops_unfinished_positions() {
         ..Default::default()
     };
     let result = remember_batch(&service, &revoked, &command).await;
-    assert!(matches!(result, Err(memory_mcp::MemoryError::Auth(_))));
+    std::assert_matches!(result, Err(memory_mcp::MemoryError::Auth(_)));
     assert_eq!(
         db.query("SELECT VALUE content FROM episode", None, "tenant")
             .await
@@ -629,7 +630,7 @@ async fn batch_source_links_are_committed_and_bound_to_the_retry_key() {
     );
     command.items[0] = dependent_item("src_other");
     let changed = remember_batch(&service, &authority, &command).await;
-    assert!(matches!(changed, Err(memory_mcp::MemoryError::Conflict(_))));
+    std::assert_matches!(changed, Err(memory_mcp::MemoryError::Conflict(_)));
 }
 
 #[tokio::test]
@@ -652,8 +653,8 @@ async fn batch_source_refusals_are_indistinguishable_and_preserve_the_next_item(
     let results = remember_batch(&service, &authority, &command)
         .await
         .expect("item results");
-    assert!(
-        matches!(results.as_slice(), [Rejected(a), Rejected(b), Stored(_)] if a == b && a.field.as_deref() == Some("based_on"))
+    std::assert_matches!(
+        results.as_slice(), [Rejected(a), Rejected(b), Stored(_)] if a == b && a.field.as_deref() == Some("based_on")
     );
     assert_eq!(
         db.query(
@@ -699,12 +700,12 @@ async fn batch_source_replay_hides_the_receipt_while_reference_access_is_lost() 
     let original = remember_batch(&service, &granted, &command)
         .await
         .expect("store");
-    assert!(matches!(original.as_slice(), [Stored(_)]));
+    std::assert_matches!(original.as_slice(), [Stored(_)]);
     let hidden = remember_batch(&service, &TestAuthority::default(), &command)
         .await
         .expect("safe refusal");
-    assert!(
-        matches!(hidden.as_slice(), [Rejected(reason)] if reason.code == "reference_unavailable")
+    std::assert_matches!(
+        hidden.as_slice(), [Rejected(reason)] if reason.code == "reference_unavailable"
     );
     assert_eq!(
         remember_batch(&service, &granted, &command)
@@ -800,10 +801,10 @@ async fn fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used() {
     let first = remember_batch(&service, &TestAuthority::default(), &rejected)
         .await
         .expect("admit batch");
-    assert!(matches!(
+    std::assert_matches!(
         first.as_slice(),
         [AgentItemOutcome::Rejected(reason)] if reason.code == "invalid_timestamp"
-    ));
+    );
     let corrected = RememberBatch {
         items: vec![RememberItem {
             observed_at: Some("2026-12-24T09:00:00Z".into()),
@@ -811,10 +812,10 @@ async fn fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used() {
         }],
         idempotency_key: Some("facts-v1".into()),
     };
-    assert!(matches!(
+    std::assert_matches!(
         remember_batch(&service, &TestAuthority::default(), &corrected).await,
         Err(memory_mcp::MemoryError::Conflict(_))
-    ));
+    );
     let fresh = RememberBatch {
         idempotency_key: Some("facts-v2".into()),
         ..corrected
@@ -822,7 +823,7 @@ async fn fully_rejected_batch_binds_retry_key_until_a_fresh_key_is_used() {
     let stored = remember_batch(&service, &TestAuthority::default(), &fresh)
         .await
         .expect("corrected retry with a fresh key");
-    assert!(matches!(stored.as_slice(), [AgentItemOutcome::Stored(_)]));
+    std::assert_matches!(stored.as_slice(), [AgentItemOutcome::Stored(_)]);
 }
 
 #[tokio::test]
@@ -884,7 +885,7 @@ async fn batch_attribution_keeps_agent_interpretation_out_of_source_evidence() {
         .await
         .expect("source search")
         .items;
-    assert!(matches!(found.as_slice(), [item] if item.content == "Atlas planned"));
+    std::assert_matches!(found.as_slice(), [item] if item.content == "Atlas planned");
     assert_eq!(
         json!(found[0].attribution)["interpretation_status"],
         "unverified"
@@ -1044,7 +1045,7 @@ async fn changing_one_byte_in_a_later_item_conflicts_with_the_reserved_batch() {
     let mut changed = payload;
     changed["items"][1]["content"] = json!("Next");
     let result = store.reserve_remember("owner", "retry", &changed).await;
-    assert!(matches!(result, Err(memory_mcp::MemoryError::Conflict(_))));
+    std::assert_matches!(result, Err(memory_mcp::MemoryError::Conflict(_)));
 }
 
 #[tokio::test]
@@ -1094,7 +1095,7 @@ async fn kill_after_signal(dir: &tempfile::TempDir, scenario: &str) -> Arc<Surre
         .env("AGENT_REMEMBER_COMMIT_MARKER", &marker)
         .spawn()
         .expect("start writer");
-    let committed = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    let committed = tokio::time::timeout(std::time::Duration::from_mins(1), async {
         while !marker.exists() {
             if let Some(status) = child.try_wait().expect("poll writer") {
                 panic!("premature exit: {status}");
@@ -1142,8 +1143,8 @@ async fn recover_after_process_kill_at_item_zero() {
             .await
             .expect("resume automatically");
     use memory_mcp::memory::episode_store::AgentItemOutcome::Stored;
-    assert!(
-        matches!(results.as_slice(), [Stored(first), Stored(next)] if first == "src_first" && next != first)
+    std::assert_matches!(
+        results.as_slice(), [Stored(first), Stored(next)] if first == "src_first" && next != first
     );
     assert_eq!(
         memory_mcp::memory::api::remember_batch(&service, &TestAuthority::default(), &command)
@@ -1864,7 +1865,7 @@ async fn rejected_position_cannot_later_create_a_source() {
     let result = store.create_agent_observation_with_receipt(&request, 0, "episode:late", "src_late", json!({
         "episode_id":"episode:late", "source_type":"observation", "source_id":"late", "content":"late", "t_ingested":"2026-01-01T00:00:00Z", "policy_tags":[]
     })).await;
-    assert!(matches!(result, Ok(AgentItemOutcome::Rejected(_))));
+    std::assert_matches!(result, Ok(AgentItemOutcome::Rejected(_)));
     assert!(
         db.select_one("episode:late", "tenant")
             .await
@@ -2206,7 +2207,7 @@ async fn cancelled_task_replay_recovers_only_committed_positions() {
     let first = remember_batch(&service, &task, &batch)
         .await
         .expect("partial");
-    assert!(matches!(first.as_slice(), [Stored(_), Unfinished]));
+    std::assert_matches!(first.as_slice(), [Stored(_), Unfinished]);
     let replay = remember_batch(&service, &task, &batch)
         .await
         .expect("recover");

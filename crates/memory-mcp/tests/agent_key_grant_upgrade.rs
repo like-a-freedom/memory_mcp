@@ -64,7 +64,7 @@ fn authenticator(store: Arc<SurrealRegistryStore>) -> Authenticator {
         store,
         Arc::new(PrincipalCache::new(8)),
         b"pepper".to_vec(),
-        Arc::new(RateLimiter::new(4, std::time::Duration::from_secs(60), 100)),
+        Arc::new(RateLimiter::new(4, std::time::Duration::from_mins(1), 100)),
     )
 }
 
@@ -81,10 +81,10 @@ async fn withdrawal_downgrade_invalidates_a_warm_replica_and_its_existing_princi
             .await
             .expect("peer"),
     ));
-    assert!(matches!(
+    std::assert_matches!(
         first.authenticate_bearer(&raw).await,
         AuthDecision::Allow(_)
-    ));
+    );
     let AuthDecision::Allow(principal) = peer.authenticate_bearer(&raw).await else {
         panic!("peer denied")
     };
@@ -94,14 +94,8 @@ async fn withdrawal_downgrade_invalidates_a_warm_replica_and_its_existing_princi
         .check()
         .expect("downgrade");
     assert!(!peer.is_current(&principal).await);
-    assert!(matches!(
-        peer.authenticate_bearer(&raw).await,
-        AuthDecision::Deny
-    ));
-    assert!(matches!(
-        first.authenticate_bearer(&raw).await,
-        AuthDecision::Deny
-    ));
+    std::assert_matches!(peer.authenticate_bearer(&raw).await, AuthDecision::Deny);
+    std::assert_matches!(first.authenticate_bearer(&raw).await, AuthDecision::Deny);
 }
 
 #[tokio::test]
@@ -116,10 +110,7 @@ async fn expiry_invalidates_warm_cache_and_existing_principal() {
         .check()
         .expect("expire");
     assert!(!auth.is_current(&principal).await);
-    assert!(matches!(
-        auth.authenticate_bearer(&raw).await,
-        AuthDecision::Deny
-    ));
+    std::assert_matches!(auth.authenticate_bearer(&raw).await, AuthDecision::Deny);
 }
 
 #[tokio::test]
@@ -179,10 +170,7 @@ async fn warmed_cache_rejects_the_old_secret_after_verifier_rotation() {
         !auth.is_current(&principal).await,
         "an existing subscription or task cannot outlive its credential verifier"
     );
-    assert!(matches!(
-        auth.authenticate_bearer(&raw).await,
-        AuthDecision::Deny
-    ));
+    std::assert_matches!(auth.authenticate_bearer(&raw).await, AuthDecision::Deny);
 }
 
 #[tokio::test]

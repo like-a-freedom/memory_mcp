@@ -138,10 +138,7 @@ mod tests {
         let budget = Arc::new(PreflightBudget::new(2, 10).expect("valid budget"));
         let first = budget.try_reserve(10).expect("first reservation fits");
 
-        assert!(matches!(
-            budget.try_reserve(1),
-            Err(PreflightRefusal::Bytes)
-        ));
+        std::assert_matches!(budget.try_reserve(1).err(), Some(PreflightRefusal::Bytes));
         drop(first);
         assert!(budget.try_reserve(10).is_ok());
     }
@@ -151,10 +148,10 @@ mod tests {
         let budget = Arc::new(PreflightBudget::new(1, 10).expect("valid budget"));
         let first = budget.try_reserve(5).expect("first reservation fits");
 
-        assert!(matches!(
-            budget.try_reserve(1),
-            Err(PreflightRefusal::Requests)
-        ));
+        std::assert_matches!(
+            budget.try_reserve(1).err(),
+            Some(PreflightRefusal::Requests)
+        );
         drop(first);
         assert!(budget.try_reserve(10).is_ok());
     }
@@ -164,10 +161,10 @@ mod tests {
         let budget = Arc::new(PreflightBudget::new(1, 10).expect("valid budget"));
         let reservation = budget.try_reserve(10).expect("reservation fits");
 
-        assert!(matches!(
-            budget.try_reserve(1),
-            Err(PreflightRefusal::Requests)
-        ));
+        std::assert_matches!(
+            budget.try_reserve(1).err(),
+            Some(PreflightRefusal::Requests)
+        );
         drop(reservation);
         assert!(budget.try_reserve(10).is_ok());
     }
@@ -180,10 +177,7 @@ mod tests {
             .try_reserve_through(8)
             .expect("growth within aggregate byte limit fits");
 
-        assert!(matches!(
-            budget.try_reserve(3),
-            Err(PreflightRefusal::Bytes)
-        ));
+        std::assert_matches!(budget.try_reserve(3).err(), Some(PreflightRefusal::Bytes));
         drop(first);
         assert!(budget.try_reserve(10).is_ok());
     }
@@ -196,10 +190,7 @@ mod tests {
             .try_reserve(usize::MAX - 1)
             .expect("first reservation fits");
 
-        assert!(matches!(
-            budget.try_reserve(2),
-            Err(PreflightRefusal::Bytes)
-        ));
+        std::assert_matches!(budget.try_reserve(2).err(), Some(PreflightRefusal::Bytes));
         let second = budget
             .try_reserve(1)
             .expect("failed byte reservation must return its request slot");

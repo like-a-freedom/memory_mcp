@@ -453,25 +453,27 @@ mod tests {
     }
 
     fn default_input<'a>(left: &'a Claim, right: &'a Claim) -> ReconciliationInput<'a> {
-        static DEFAULT_ALIASES: std::sync::OnceLock<ConfirmedAliasSet> = std::sync::OnceLock::new();
-        let aliases = DEFAULT_ALIASES.get_or_init(ConfirmedAliasSet::default);
-        static DEFAULT_POLICY: std::sync::OnceLock<ClaimPolicy> = std::sync::OnceLock::new();
-        let policy = DEFAULT_POLICY.get_or_init(|| ClaimPolicy {
-            cardinality: ClaimCardinality::SingleValued,
-        });
-        static DEFAULT_EVAL_VERSION: std::sync::OnceLock<EvaluatorVersion> =
-            std::sync::OnceLock::new();
-        let eval_version = DEFAULT_EVAL_VERSION.get_or_init(|| EvaluatorVersion::new("test-1.0"));
-        static DEFAULT_CTX_FP: std::sync::OnceLock<ReconciliationContextFingerprint> =
-            std::sync::OnceLock::new();
-        let ctx_fp = DEFAULT_CTX_FP.get_or_init(|| {
-            ReconciliationContextFingerprint::compute(
-                "test-1.0",
-                "attribute",
-                "alias_hash",
-                "policy_hash",
-            )
-        });
+        static DEFAULT_ALIASES: std::sync::LazyLock<ConfirmedAliasSet> =
+            std::sync::LazyLock::new(ConfirmedAliasSet::default);
+        let aliases = &*DEFAULT_ALIASES;
+        static DEFAULT_POLICY: std::sync::LazyLock<ClaimPolicy> =
+            std::sync::LazyLock::new(|| ClaimPolicy {
+                cardinality: ClaimCardinality::SingleValued,
+            });
+        let policy = &*DEFAULT_POLICY;
+        static DEFAULT_EVAL_VERSION: std::sync::LazyLock<EvaluatorVersion> =
+            std::sync::LazyLock::new(|| EvaluatorVersion::new("test-1.0"));
+        let eval_version = &*DEFAULT_EVAL_VERSION;
+        static DEFAULT_CTX_FP: std::sync::LazyLock<ReconciliationContextFingerprint> =
+            std::sync::LazyLock::new(|| {
+                ReconciliationContextFingerprint::compute(
+                    "test-1.0",
+                    "attribute",
+                    "alias_hash",
+                    "policy_hash",
+                )
+            });
+        let ctx_fp = &*DEFAULT_CTX_FP;
         ReconciliationInput {
             left,
             right,

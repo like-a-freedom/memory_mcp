@@ -85,7 +85,7 @@ async fn exchange(
     .await
     .expect("HTTP body deadline")
     .expect("body");
-    let text = std::str::from_utf8(&body).expect("utf8");
+    let text = str::from_utf8(&body).expect("utf8");
     if !status.is_success() {
         return (status, serde_json::Value::String(text.to_owned()));
     }

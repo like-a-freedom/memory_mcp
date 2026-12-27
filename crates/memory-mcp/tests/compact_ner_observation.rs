@@ -11,11 +11,8 @@ fn observe_compact_crf_candidates() {
         &std::fs::read(std::env::var("COMPACT_NER_CASES").unwrap()).unwrap(),
     )
     .unwrap();
-    let mut output = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(std::env::var("COMPACT_NER_OUTPUT").unwrap())
-        .unwrap();
+    let mut output =
+        std::fs::File::create_new(std::env::var("COMPACT_NER_OUTPUT").unwrap()).unwrap();
     writeln!(
         output,
         "{}",

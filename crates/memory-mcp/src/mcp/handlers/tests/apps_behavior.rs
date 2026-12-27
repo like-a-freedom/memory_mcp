@@ -97,7 +97,7 @@ async fn tool_calls_resume_after_rate_limit_window_expires() {
     {
         let mut window = mcp.tool_call_window.lock().unwrap();
         window.calls = TOOL_CALLS_PER_MINUTE;
-        window.started = std::time::Instant::now() - std::time::Duration::from_secs(60);
+        window.started = std::time::Instant::now() - std::time::Duration::from_mins(1);
     }
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { mcp.serve(server_io).await });

@@ -542,13 +542,13 @@ mod tests {
             "https://idp.example.com/auth/v1",
             &discovery_with_issuer("https://other.example.com/auth/v1"),
         );
-        assert!(matches!(result, Err(MemoryError::ConfigInvalid(_))));
+        std::assert_matches!(result, Err(MemoryError::ConfigInvalid(_)));
     }
 
     #[test]
     fn a_discovery_document_without_an_issuer_is_rejected() {
         let result = resolve_published_issuer("https://idp.example.com", &serde_json::json!({}));
-        assert!(matches!(result, Err(MemoryError::ConfigInvalid(_))));
+        std::assert_matches!(result, Err(MemoryError::ConfigInvalid(_)));
     }
 
     /// The RFC 9207 authorization-response `iss` is compared against the
@@ -600,10 +600,10 @@ mod tests {
     fn auto_algorithms_fail_startup_when_nothing_safe_is_advertised() {
         let unsafe_only =
             serde_json::json!({"id_token_signing_alg_values_supported": ["HS256", "PS256"]});
-        assert!(matches!(
+        std::assert_matches!(
             resolve_allowed_algorithms("auto", &unsafe_only),
             Err(MemoryError::ConfigInvalid(_))
-        ));
+        );
     }
 
     /// `jsonwebtoken` 11 verifies signatures only when the build enables
@@ -642,10 +642,10 @@ mod tests {
             .expect("pinned"),
             vec!["EdDSA"]
         );
-        assert!(matches!(
+        std::assert_matches!(
             resolve_allowed_algorithms("PS256", &serde_json::json!({})),
             Err(MemoryError::ConfigInvalid(_))
-        ));
+        );
     }
 
     // --- discovery, code exchange and ID-token validation -----------------
@@ -735,7 +735,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(MemoryError::Unavailable(_))));
+        std::assert_matches!(result.err(), Some(MemoryError::Unavailable(_)));
     }
 
     #[tokio::test]
@@ -758,7 +758,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(MemoryError::Unavailable(_))));
+        std::assert_matches!(result.err(), Some(MemoryError::Unavailable(_)));
     }
 
     #[tokio::test]
@@ -773,7 +773,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(result, Err(MemoryError::Unavailable(_))));
+        std::assert_matches!(result.err(), Some(MemoryError::Unavailable(_)));
     }
 
     #[tokio::test]
@@ -809,7 +809,7 @@ mod tests {
             .exchange_code("auth-code".to_string(), PkceCode::new())
             .await;
 
-        assert!(matches!(result, Err(AuthError::Unavailable { .. })));
+        std::assert_matches!(result, Err(AuthError::Unavailable { .. }));
     }
 
     #[tokio::test]
@@ -825,7 +825,7 @@ mod tests {
             .exchange_code("auth-code".to_string(), PkceCode::new())
             .await;
 
-        assert!(matches!(result, Err(AuthError::MalformedToken)));
+        std::assert_matches!(result, Err(AuthError::MalformedToken));
     }
 
     #[tokio::test]
@@ -858,7 +858,7 @@ mod tests {
 
         let result = client.validate_id_token(&token).await;
 
-        assert!(matches!(result, Err(AuthError::MissingKeyId)));
+        std::assert_matches!(result, Err(AuthError::MissingKeyId));
     }
 
     #[tokio::test]
@@ -878,7 +878,7 @@ mod tests {
 
         let result = client.validate_id_token(&token).await;
 
-        assert!(matches!(result, Err(AuthError::DisallowedAlgorithm { .. })));
+        std::assert_matches!(result, Err(AuthError::DisallowedAlgorithm { .. }));
     }
 
     #[tokio::test]

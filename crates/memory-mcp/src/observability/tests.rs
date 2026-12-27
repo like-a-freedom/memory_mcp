@@ -25,12 +25,12 @@ where
         .expect("SUMMARY_BUCKET_DURATION is non-zero")
         .set_bucket_count(summary_buckets())
         .build_recorder();
-    TEST_HANDLE.with(|handle| *handle.borrow_mut() = Some(recorder.handle()));
+    TEST_HANDLE.set(Some(recorder.handle()));
     let _guard = metrics::set_default_local_recorder(&recorder);
     describe_metrics();
     record_build_info();
     let result = body().await;
-    TEST_HANDLE.with(|handle| *handle.borrow_mut() = None);
+    TEST_HANDLE.set(None);
     result
 }
 

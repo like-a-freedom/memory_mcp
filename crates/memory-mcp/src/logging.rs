@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::fs::{File, OpenOptions};
 use std::io::{self, IsTerminal, Write};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{LazyLock, Mutex, OnceLock};
 
 use chrono::{SecondsFormat, Utc};
 use serde_json::Value;
@@ -397,8 +397,7 @@ fn ansi_enabled_from_env() -> bool {
 /// `set_global_default` (a subscriber already set by something else) are
 /// ignored — logging must never fail a caller.
 pub fn install() {
-    static INSTALLED: OnceLock<()> = OnceLock::new();
-    INSTALLED.get_or_init(|| {
+    static INSTALLED: LazyLock<()> = LazyLock::new(|| {
         let format = LogFormat::parse(&std::env::var("MEMORY_LOG_FORMAT").unwrap_or_default());
         let targets = foreign_filter(&std::env::var("MEMORY_LOG_TARGETS").unwrap_or_default());
         let subscriber = tracing_subscriber::registry()
@@ -412,6 +411,7 @@ pub fn install() {
             .with(targets);
         let _ = tracing::subscriber::set_global_default(subscriber);
     });
+    LazyLock::force(&INSTALLED);
 }
 
 /// The third-party `Targets` policy: quiet by default, raisable per target
@@ -441,11 +441,10 @@ fn current_directives() -> Directives {
     if let Some(level) = capture::override_level() {
         return Directives::parse(&level);
     }
-    static ENV: OnceLock<Directives> = OnceLock::new();
-    ENV.get_or_init(|| {
+    static ENV: LazyLock<Directives> = LazyLock::new(|| {
         Directives::parse(&std::env::var(StdoutLogger::LEVEL_ENV).unwrap_or_default())
-    })
-    .clone()
+    });
+    ENV.clone()
 }
 
 /// Reads the `op` and `payload` fields off an event.

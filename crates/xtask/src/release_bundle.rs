@@ -3,7 +3,7 @@ use crate::image_handoff::file_digest;
 use crate::pack::PackError;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::Write;
 use std::path::Path;
 
@@ -65,11 +65,7 @@ fn manifest(directory: &Path, source: &str, run: &str, version: &str) -> Result<
 
 pub fn seal(directory: &Path, source: &str, run: &str, version: &str) -> Result<(), PackError> {
     let bytes = serde_json::to_vec(&manifest(directory, source, run, version)?).map_err(refused)?;
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(directory.join("release.json"))
-        .map_err(refused)?;
+    let mut file = std::fs::File::create_new(directory.join("release.json")).map_err(refused)?;
     file.write_all(&bytes).map_err(refused)
 }
 

@@ -49,7 +49,7 @@ pub(in crate::memory) fn trim_observation_term(text: &str) -> &str {
         !c.is_alphanumeric()
             && pattern
                 .as_ref()
-                .is_ok_and(|re| re.is_match(c.encode_utf8(&mut [0; 4])))
+                .is_ok_and(|re| re.is_match(c.encode_utf8(&mut [0; char::MAX_LEN_UTF8])))
     };
     let text = text.trim();
     let bare = text

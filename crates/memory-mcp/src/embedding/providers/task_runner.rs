@@ -481,10 +481,10 @@ mod tests {
             .try_admit("query:signature:identity", 64)
             .expect("first reservation should be admitted");
 
-        assert!(matches!(
-            runner.try_admit("query:signature:identity", 64),
-            Err(BackgroundAdmissionError::Duplicate)
-        ));
+        std::assert_matches!(
+            runner.try_admit("query:signature:identity", 64).err(),
+            Some(BackgroundAdmissionError::Duplicate)
+        );
     }
 
     #[test]
@@ -497,10 +497,10 @@ mod tests {
             .try_admit("task:first", 1)
             .expect("first task should be admitted");
 
-        assert!(matches!(
-            runner.try_admit("task:second", 1),
-            Err(BackgroundAdmissionError::TaskCapacity)
-        ));
+        std::assert_matches!(
+            runner.try_admit("task:second", 1).err(),
+            Some(BackgroundAdmissionError::TaskCapacity)
+        );
     }
 
     #[test]
@@ -513,10 +513,10 @@ mod tests {
             .try_admit("task:first", 6)
             .expect("first retained input fits");
 
-        assert!(matches!(
-            runner.try_admit("task:second", 5),
-            Err(BackgroundAdmissionError::ByteCapacity)
-        ));
+        std::assert_matches!(
+            runner.try_admit("task:second", 5).err(),
+            Some(BackgroundAdmissionError::ByteCapacity)
+        );
         drop(first);
         assert!(runner.try_admit("task:second", 5).is_ok());
     }
@@ -528,10 +528,10 @@ mod tests {
             ..BackgroundEmbeddingLimits::default()
         });
 
-        assert!(matches!(
-            runner.try_admit("task:oversized", 9),
-            Err(BackgroundAdmissionError::Oversized)
-        ));
+        std::assert_matches!(
+            runner.try_admit("task:oversized", 9).err(),
+            Some(BackgroundAdmissionError::Oversized)
+        );
         assert_eq!(
             runner.resource_snapshot(),
             BackgroundTaskSnapshot::default()
@@ -608,10 +608,10 @@ mod tests {
         started_rx.await.expect("task reaches its running state");
 
         runner.shutdown();
-        assert!(matches!(
-            runner.try_admit("task:after-shutdown", 1),
-            Err(BackgroundAdmissionError::ShuttingDown)
-        ));
+        std::assert_matches!(
+            runner.try_admit("task:after-shutdown", 1).err(),
+            Some(BackgroundAdmissionError::ShuttingDown)
+        );
         runner
             .join_until(tokio::time::Instant::now() + Duration::from_secs(5))
             .await
@@ -669,10 +669,7 @@ mod tests {
             .await
             .expect("spawn reports its admission outcome");
 
-        assert!(matches!(
-            result,
-            Err(BackgroundAdmissionError::ShuttingDown)
-        ));
+        std::assert_matches!(result, Err(BackgroundAdmissionError::ShuttingDown));
         assert_eq!(
             runner.resource_snapshot(),
             BackgroundTaskSnapshot::default()

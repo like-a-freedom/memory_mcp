@@ -10,6 +10,7 @@ use axum::response::{IntoResponse, Response};
 
 use crate::error::MemoryError;
 
+#[cfg_attr(test, derive(Debug))]
 pub enum ApiError {
     BadRequest,
     Unauthorized,

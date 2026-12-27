@@ -41,7 +41,7 @@ impl PreviewTerms {
                 .collect::<HashSet<_>>()
         };
         let mut all = collect(text);
-        let required = required.map(collect).unwrap_or_default();
+        let required = required.map_or_default(collect);
         all.extend(required.iter().cloned());
         let mut spellings = all
             .iter()

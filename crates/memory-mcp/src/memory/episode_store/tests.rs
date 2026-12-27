@@ -266,7 +266,7 @@ async fn source_integrity_search_refuses_record_keys_in_public_ids() {
     use crate::memory::api::{PolicyTagVisibility, search_observations};
     let store = mapped_source_fixture("src_episode:old-one").await;
     let result = search_observations(&store, &PolicyTagVisibility::new(vec![]), "content", 1).await;
-    assert!(matches!(result, Err(crate::MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(crate::MemoryError::Storage(_)));
 }
 
 #[tokio::test]
@@ -281,7 +281,7 @@ async fn source_integrity_rejects_mismatched_addressed_episode() {
         .await
         .unwrap();
     let result = store.select_agent_observation("src_old").await;
-    assert!(matches!(result, Err(crate::MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(crate::MemoryError::Storage(_)));
 }
 
 #[tokio::test]

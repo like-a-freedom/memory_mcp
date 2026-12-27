@@ -1132,14 +1132,12 @@ fn new_claim(
 
 pub(crate) fn new_attempt_id() -> String {
     static NEXT_ATTEMPT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    static HASHER: std::sync::OnceLock<std::collections::hash_map::RandomState> =
-        std::sync::OnceLock::new();
+    static HASHER: std::sync::LazyLock<std::hash::RandomState> =
+        std::sync::LazyLock::new(std::hash::RandomState::new);
     let sequence = NEXT_ATTEMPT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let timestamp = now_ms();
     let process_id = std::process::id();
-    let nonce = HASHER
-        .get_or_init(std::hash::RandomState::new)
-        .hash_one((process_id, timestamp, sequence));
+    let nonce = HASHER.hash_one((process_id, timestamp, sequence));
     format!("{process_id}-{timestamp}-{sequence}-{nonce:016x}")
 }
 

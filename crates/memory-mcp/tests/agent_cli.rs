@@ -1078,9 +1078,7 @@ fn upgrade_prepare_primary_keeps_a_cold_backup_and_checks_current_recall() {
 async fn upgrade_samples_visible_history_after_a_full_page_of_withdrawals() {
     use memory_mcp::storage::DbClient;
     let store = tempfile::tempdir().unwrap();
-    let items: Vec<_> = (0..8)
-        .map(|i| json!({"content":format!("private-marker {i}")}))
-        .collect();
+    let items: Vec<_> = Vec::from_fn(8, |i| json!({"content":format!("private-marker {i}")}));
     let receipt = invoke(&store, "remember", json!({"items":items}), false, true);
     let ids: Vec<_> = receipt["results"]
         .as_array()

@@ -32,10 +32,9 @@ impl IngestionReviewDeps {
         let withheld = store
             .withheld_sources(sources, &crate::models::AccessPayload::default())
             .await?;
-        if !withheld.is_empty() {
-            return Err(MemoryError::NotFound("Review source unavailable".into()));
-        }
-        Ok(())
+        withheld
+            .is_empty()
+            .ok_or_else(|| MemoryError::NotFound("Review source unavailable".into()))
     }
 }
 

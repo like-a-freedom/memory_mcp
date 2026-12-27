@@ -38,8 +38,7 @@ impl RememberAuthority for Authority<'_> {
         })
     }
     async fn authorize(&self) -> Result<(), MemoryError> {
-        if self
-            .grant
+        self.grant
             .current(
                 self.accounts.as_ref(),
                 self.keys.as_ref(),
@@ -47,11 +46,7 @@ impl RememberAuthority for Authority<'_> {
                 Some(crate::http::principal::MEMORY_WRITE_SCOPE),
             )
             .await
-        {
-            Ok(())
-        } else {
-            Err(MemoryError::Auth("Credential unavailable".into()))
-        }
+            .ok_or_else(|| MemoryError::Auth("Credential unavailable".into()))
     }
 }
 

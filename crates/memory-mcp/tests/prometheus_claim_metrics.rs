@@ -6,7 +6,7 @@
 
 #![cfg(feature = "prometheus")]
 
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use metrics::counter;
 use metrics::gauge;
@@ -19,12 +19,12 @@ use memory_mcp::service::claims::telemetry::{
 };
 
 fn render_handle() -> &'static metrics_exporter_prometheus::PrometheusHandle {
-    static HANDLE: OnceLock<metrics_exporter_prometheus::PrometheusHandle> = OnceLock::new();
-    HANDLE.get_or_init(|| {
+    static HANDLE: LazyLock<metrics_exporter_prometheus::PrometheusHandle> = LazyLock::new(|| {
         PrometheusBuilder::new()
             .install_recorder()
             .expect("Prometheus recorder installs once")
-    })
+    });
+    &HANDLE
 }
 
 #[test]

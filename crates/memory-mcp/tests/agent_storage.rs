@@ -203,10 +203,10 @@ async fn orphaned_public_source_identity_is_reported_as_storage_failure() {
     .await
     .expect("create corrupt mapping fixture");
     let store = EpisodeStoreClient::new(db, "tenant");
-    assert!(matches!(
+    std::assert_matches!(
         store.select_agent_observation("src_orphan").await,
         Err(memory_mcp::error::MemoryError::Storage(_))
-    ));
+    );
 }
 
 #[tokio::test]
@@ -613,10 +613,7 @@ async fn source_payload_rejects_untrusted_sql_field_names_before_write() {
         "content": "original", "t_ref": "2026-01-01T00:00:00Z", "t_ingested": "2026-01-01T00:00:00Z",
         "policy_tags": [], "invalid-field": "not an identifier"
     })).await;
-    assert!(matches!(
-        result,
-        Err(memory_mcp::error::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(result, Err(memory_mcp::error::MemoryError::Validation(_)));
     assert!(
         db.select_one("episode:bad-field", "tenant")
             .await
@@ -1000,10 +997,7 @@ async fn admission_refuses_credential_material_before_persisting() {
     let service = MemoryService::new(db.clone(), "tenant".into(), "warn".into(), 50, 100)
         .expect("memory service");
     let result = store_observation(&service, "source.API_KEY=sensitive-lineage-canary").await;
-    assert!(matches!(
-        result,
-        Err(memory_mcp::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(result.err(), Some(memory_mcp::MemoryError::Validation(_)));
     let records = db
         .query(
             "SELECT VALUE public_id FROM agent_source_identity",
@@ -1077,7 +1071,7 @@ async fn same_key_with_changed_payload_is_rejected() {
     let result = store
         .reserve_remember("owner", "retry", &json!({"items":[{"content":"two"}]}))
         .await;
-    assert!(matches!(result, Err(memory_mcp::MemoryError::Conflict(_))));
+    std::assert_matches!(result, Err(memory_mcp::MemoryError::Conflict(_)));
 }
 
 #[tokio::test]

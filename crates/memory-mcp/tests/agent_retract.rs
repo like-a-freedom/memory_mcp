@@ -94,7 +94,7 @@ async fn withdrawn_binding_no_longer_resolves_but_the_witness_survives() {
     let hits = search_observations(&store, &policy, "Observer 47 solar power", 10)
         .await
         .expect("search");
-    assert!(matches!(hits.subject, SubjectMatch::Unbound));
+    std::assert_matches!(hits.subject, SubjectMatch::Unbound);
     assert!(hits.items.is_empty());
     assert!(
         recall_observation(&store, &policy, &witness)
@@ -231,8 +231,8 @@ async fn withdrawn_source_cannot_be_a_new_basis() {
     )
     .await
     .expect("batch");
-    assert!(
-        matches!(results.as_slice(),[Rejected(reason)] if reason.field.as_deref()==Some("based_on"))
+    std::assert_matches!(
+        results.as_slice(),[Rejected(reason)] if reason.field.as_deref()==Some("based_on")
     );
 }
 
@@ -283,8 +283,8 @@ async fn targeted_correction_cannot_borrow_authority_from_agent_metadata() {
     )
     .await
     .expect("batch");
-    assert!(
-        matches!(results.as_slice(),[Rejected(a),Rejected(b)] if a==b && a.field.as_deref()==Some("corrects"))
+    std::assert_matches!(
+        results.as_slice(),[Rejected(a),Rejected(b)] if a==b && a.field.as_deref()==Some("corrects")
     );
     assert_eq!(
         db.query("SELECT VALUE episode_id FROM episode", None, "org")
@@ -308,8 +308,8 @@ async fn targeted_correction_rejects_another_lineage() {
     )
     .await
     .expect("batch");
-    assert!(
-        matches!(results.as_slice(),[Rejected(a),Rejected(b)] if a==b && a.field.as_deref()==Some("corrects"))
+    std::assert_matches!(
+        results.as_slice(),[Rejected(a),Rejected(b)] if a==b && a.field.as_deref()==Some("corrects")
     );
     assert_eq!(
         db.query("SELECT VALUE episode_id FROM episode", None, "org")
@@ -350,8 +350,8 @@ async fn targeted_correction_rejects_wrong_slot_dates_and_ambiguous_values() {
     )
     .await
     .expect("batch");
-    assert!(
-        matches!(results.as_slice(),[Rejected(a),Rejected(b),Rejected(c),Rejected(d)] if a==b && b==c && c==d && a.field.as_deref()==Some("corrects"))
+    std::assert_matches!(
+        results.as_slice(),[Rejected(a),Rejected(b),Rejected(c),Rejected(d)] if a==b && b==c && c==d && a.field.as_deref()==Some("corrects")
     );
     assert_eq!(
         db.query("SELECT VALUE episode_id FROM episode", None, "org")
@@ -418,7 +418,7 @@ async fn correction_rechecks_fact_policy_after_projection() {
     )
     .await
     .expect("batch");
-    assert!(matches!(results.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects")));
+    std::assert_matches!(results.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects"));
     assert_eq!(
         db.query("SELECT VALUE episode_id FROM episode", None, "org")
             .await
@@ -458,13 +458,13 @@ async fn correction_rollback_leaves_an_open_claim_and_no_receipt() {
     )
     .await
     .expect("restore");
-    assert!(matches!(
+    std::assert_matches!(
         remember_batch(&service, &Connector("fs:budget"), &command)
             .await
             .expect("retry")
             .as_slice(),
         [Stored(_)]
-    ));
+    );
 }
 
 #[tokio::test]
@@ -488,7 +488,7 @@ async fn correction_rejects_multiple_projections_without_choosing_one() {
     )
     .await
     .expect("batch");
-    assert!(matches!(results.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects")));
+    std::assert_matches!(results.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects"));
     assert_eq!(
         db.query("SELECT VALUE episode_id FROM episode", None, "org")
             .await
@@ -541,8 +541,8 @@ async fn competing_targeted_corrections_commit_one_replacement() {
         remember_batch(&service, &authority, &second)
     );
     let (a, b) = (a.expect("first"), b.expect("second"));
-    assert!(
-        matches!((a.as_slice(),b.as_slice()),([Stored(_)],[Rejected(e)])|([Rejected(e)],[Stored(_)]) if e.field.as_deref()==Some("corrects"))
+    std::assert_matches!(
+        (a.as_slice(),b.as_slice()),([Stored(_)],[Rejected(e)])|([Rejected(e)],[Stored(_)]) if e.field.as_deref()==Some("corrects")
     );
     assert_eq!(
         db.query(
@@ -580,14 +580,14 @@ async fn correction_replay_cannot_disclose_a_restricted_receipt() {
     let stored = remember_batch(&service, &auth, &command)
         .await
         .expect("admit");
-    assert!(matches!(stored.as_slice(), [Stored(_)]));
+    std::assert_matches!(stored.as_slice(), [Stored(_)]);
     db.query("UPDATE fact SET policy_tags = ['finance']", None, "org")
         .await
         .expect("restrict fact");
     let replay = remember_batch(&service, &auth, &command)
         .await
         .expect("replay");
-    assert!(matches!(replay.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects")));
+    std::assert_matches!(replay.as_slice(),[Rejected(e)] if e.field.as_deref()==Some("corrects"));
     db.query("UPDATE fact SET policy_tags = []", None, "org")
         .await
         .expect("restore");
@@ -654,10 +654,10 @@ async fn claim_withdrawal_preserves_first_reason_and_blocks_raw_fallback() {
     )
     .await
     .expect("batch");
-    assert!(matches!(
+    std::assert_matches!(
         results.as_slice(),
         [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(_)]
-    ));
+    );
     assert_eq!(
         retract(&store, &Local, &["src_budget".into()], "whole source")
             .await
@@ -1141,10 +1141,10 @@ async fn withdrawn_ancestor_hides_a_summary_of_a_copy_and_blocks_reuse() {
     )
     .await
     .expect("batch");
-    assert!(matches!(
+    std::assert_matches!(
         receipts.as_slice(),
         [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(_)]
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1171,8 +1171,8 @@ async fn withdrawn_ancestor_masks_keyed_replay_without_replacing_the_receipt() {
     let replay = remember_batch(&service, &Local, &batch)
         .await
         .expect("replay");
-    assert!(
-        matches!(replay.as_slice(), [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(reason)] if reason.code=="reference_unavailable")
+    std::assert_matches!(
+        replay.as_slice(), [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(reason)] if reason.code=="reference_unavailable"
     );
     assert_eq!(
         db.query(
@@ -1240,10 +1240,10 @@ async fn excessive_ancestry_is_rejected_before_storing_an_unreadable_summary() {
     let receipts = remember_batch(&service, &Local, &batch)
         .await
         .expect("batch");
-    assert!(matches!(
+    std::assert_matches!(
         receipts.as_slice(),
         [memory_mcp::memory::episode_store::AgentItemOutcome::Rejected(_)]
-    ));
+    );
     assert_eq!(
         db.query(
             "SELECT VALUE episode_id FROM episode WHERE content='Too deep'",
@@ -1285,7 +1285,7 @@ async fn corrected_budget(observed_at: Option<&str>) -> (MemoryService, i64) {
     )
     .await
     .expect("batch");
-    assert!(matches!(results.as_slice(), [Stored(_)]));
+    std::assert_matches!(results.as_slice(), [Stored(_)]);
     let state = db
         .query(
             "SELECT VALUE closed_revision FROM claim WHERE corrected_by IS NOT NONE",
@@ -1406,8 +1406,8 @@ async fn targeted_correction_rejects_withdrawn_basis() {
     )
     .await
     .expect("batch");
-    assert!(
-        matches!(results.as_slice(),[Rejected(reason)] if reason.field.as_deref()==Some("corrects")),
+    std::assert_matches!(
+        results.as_slice(),[Rejected(reason)] if reason.field.as_deref()==Some("corrects"),
         "{results:?}"
     );
     assert_eq!(
@@ -1456,7 +1456,7 @@ async fn successful_correction_does_not_confer_withdrawal_authority() {
         "not allowed",
     )
     .await;
-    assert!(matches!(denied, Err(memory_mcp::MemoryError::Auth(_))));
+    std::assert_matches!(denied, Err(memory_mcp::MemoryError::Auth(_)));
     assert_eq!(db.query("SELECT VALUE public_id FROM agent_source_identity WHERE withdrawal_revision IS NOT NONE",None,"org").await.expect("withdrawals"),json!([]));
 }
 
@@ -1585,7 +1585,7 @@ mod admission {
             },
         )
         .await;
-        assert!(matches!(response, Err(MemoryError::Validation(_))));
+        std::assert_matches!(response, Err(MemoryError::Validation(_)));
     }
 
     #[tokio::test]
@@ -1613,6 +1613,6 @@ mod admission {
             &format!("{}x", "я".repeat(2048)),
         )
         .await;
-        assert!(matches!(response, Err(MemoryError::Validation(_))));
+        std::assert_matches!(response, Err(MemoryError::Validation(_)));
     }
 }

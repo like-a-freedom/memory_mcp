@@ -68,13 +68,9 @@ fn output<T: serde::Serialize>(
             false
         }
     };
-    if success {
-        Ok(())
-    } else {
-        Err(MemoryError::Validation(
-            "Request incomplete. Check the JSON response.".into(),
-        ))
-    }
+    success.ok_or_else(|| {
+        MemoryError::Validation("Request incomplete. Check the JSON response.".into())
+    })
 }
 
 pub async fn run_remember(service: &MemoryService, args: AgentArgs) -> Result<(), MemoryError> {

@@ -26,7 +26,7 @@ async fn discovery_502_is_unavailable_not_bad_configuration() {
         ProviderRoute::Discovery,
         ProviderReply::status(StatusCode::BAD_GATEWAY),
     );
-    assert!(matches!(client(&p).await, Err(MemoryError::Unavailable(_))));
+    std::assert_matches!(client(&p).await.err(), Some(MemoryError::Unavailable(_)));
 }
 #[tokio::test]
 async fn discovery_redirect_is_not_followed() {
@@ -112,7 +112,7 @@ async fn discovery_chunked_without_content_length_is_bounded() {
         "RS256",
     )
     .await;
-    assert!(matches!(observed, Err(MemoryError::Unavailable(_))));
+    std::assert_matches!(observed.err(), Some(MemoryError::Unavailable(_)));
     tokio::time::timeout(Duration::from_secs(6), task)
         .await
         .expect("server deadline")

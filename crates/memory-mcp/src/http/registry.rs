@@ -24,7 +24,7 @@ pub use storage::{
 pub use storage::InMemoryStore;
 
 use std::sync::{
-    Arc, OnceLock,
+    Arc,
     atomic::{AtomicU64, Ordering},
 };
 
@@ -225,11 +225,8 @@ impl PrivilegedEngine {
         // same underlying local/remote engine can conflict while the session
         // command is being applied. Serialize only that short bind operation;
         // tenant queries remain concurrent after each clone is bound.
-        static BIND_LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
-        let _bind_guard = BIND_LOCK
-            .get_or_init(|| tokio::sync::Mutex::new(()))
-            .lock()
-            .await;
+        static BIND_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        let _bind_guard = BIND_LOCK.lock().await;
         match self {
             PrivilegedEngine::Remote(privileged) => {
                 let ns_client = (**privileged).clone();

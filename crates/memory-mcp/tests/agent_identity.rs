@@ -88,7 +88,7 @@ async fn question_resolves_a_numeric_alias_before_matching_observations() {
     )
     .await
     .expect("search");
-    assert!(matches!(hits.subject, SubjectMatch::Resolved { .. }));
+    std::assert_matches!(hits.subject, SubjectMatch::Resolved { .. });
     assert_eq!(hits.items.len(), 1);
     assert_eq!(hits.items[0].source_id, solar);
 }
@@ -140,10 +140,10 @@ async fn check_literal_question_name(
     )
     .await
     .expect("remember");
-    assert!(matches!(
+    std::assert_matches!(
         receipts.as_slice(),
         [Stored(_), Stored(_), Stored(_), Stored(_)]
-    ));
+    );
     let result = search_observations(
         &EpisodeStoreClient::new(db, "tenant"),
         &PolicyTagVisibility::new(vec![]),
@@ -172,8 +172,8 @@ async fn normalized_duplicate_alias_rejects_only_its_position() {
     )
     .await
     .expect("remember");
-    assert!(
-        matches!(results.as_slice(), [Rejected(reason),Stored(_)] if reason.field.as_deref() == Some("identity"))
+    std::assert_matches!(
+        results.as_slice(), [Rejected(reason),Stored(_)] if reason.field.as_deref() == Some("identity")
     );
     assert_eq!(
         db.query("SELECT VALUE content FROM episode", None, "tenant")
@@ -418,7 +418,9 @@ async fn project_alias_with_identical_spellings_has_two_possible_referents() {
     )
     .await
     .expect("recall");
-    assert!(matches!(response.subject,SubjectMatch::Ambiguous(ref bindings) if bindings.len()==2));
+    std::assert_matches!(
+        response.subject,SubjectMatch::Ambiguous(ref bindings) if bindings.len()==2
+    );
     assert!(response.items.is_empty());
 }
 
@@ -438,10 +440,10 @@ async fn project_retry_cannot_rebind_an_interrupted_envelope() {
             .expect("replay"),
         first
     );
-    assert!(matches!(
+    std::assert_matches!(
         remember_batch(&service, &Project("south"), &batch).await,
         Err(memory_mcp::MemoryError::Conflict(_))
-    ));
+    );
 }
 
 #[tokio::test]
@@ -465,7 +467,7 @@ async fn alias_commit_failure_leaves_no_searchable_binding_or_receipt() {
     let retried = remember_batch(&service, &Local, &batch)
         .await
         .expect("resume");
-    assert!(matches!(retried.as_slice(), [Stored(_)]));
+    std::assert_matches!(retried.as_slice(), [Stored(_)]);
 }
 
 #[tokio::test]
@@ -553,7 +555,7 @@ async fn alias_citation_cannot_expose_an_internal_record_id() {
         10,
     )
     .await;
-    assert!(matches!(result, Err(memory_mcp::MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(memory_mcp::MemoryError::Storage(_)));
 }
 
 #[tokio::test]
@@ -722,6 +724,6 @@ async fn decorated_alias_keeps_the_same_resolved_subject() {
     )
     .await
     .expect("search");
-    assert!(matches!(hits.subject, SubjectMatch::Resolved { .. }));
+    std::assert_matches!(hits.subject, SubjectMatch::Resolved { .. });
     assert_eq!(hits.items[0].source_id, solar);
 }

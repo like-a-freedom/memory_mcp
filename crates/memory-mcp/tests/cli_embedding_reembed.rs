@@ -349,7 +349,7 @@ fn seed_stale_fact_in_child_blocking(data_dir: &Path, dimension: usize) -> Outpu
         .arg("--exact")
         .arg("seed_stale_fact_in_isolated_process")
         .arg("--ignored")
-        .arg("--nocapture");
+        .arg("--no-capture");
     run_bounded_child(command)
 }
 
@@ -367,7 +367,7 @@ async fn seed_recovery_case(path: &Path, case: &str) {
                 "--exact",
                 "seed_stale_fact_in_isolated_process",
                 "--ignored",
-                "--nocapture",
+                "--no-capture",
             ]);
         run_bounded_child(command)
     })

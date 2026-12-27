@@ -6,7 +6,7 @@
 
 #![cfg(all(feature = "prometheus", feature = "fs-watch"))]
 
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use metrics::{counter, gauge, histogram};
 use metrics_exporter_prometheus::PrometheusBuilder;
@@ -18,12 +18,12 @@ use memory_mcp::observability::{
 };
 
 fn render_handle() -> &'static metrics_exporter_prometheus::PrometheusHandle {
-    static HANDLE: OnceLock<metrics_exporter_prometheus::PrometheusHandle> = OnceLock::new();
-    HANDLE.get_or_init(|| {
+    static HANDLE: LazyLock<metrics_exporter_prometheus::PrometheusHandle> = LazyLock::new(|| {
         PrometheusBuilder::new()
             .install_recorder()
             .expect("Prometheus recorder installs once")
-    })
+    });
+    &HANDLE
 }
 
 #[test]

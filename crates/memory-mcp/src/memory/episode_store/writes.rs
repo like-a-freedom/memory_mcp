@@ -360,9 +360,8 @@ impl EpisodeStoreClient {
             references.source_ids.iter().map(String::as_str).collect();
         bindings.insert("__agent_source_refs".into(), json!(source_refs));
         bindings.insert("allowed_tags".into(), json!(references.allowed_tags));
-        let correction_sql = correction
-            .map(|target| target.bind(bindings, &mut revision))
-            .unwrap_or_default();
+        let correction_sql =
+            correction.map_or_default(|target| target.bind(bindings, &mut revision));
         let guard = lease_guard(lease, &mut variables);
         let admissible = ADMISSIBLE_BASIS.as_str();
         let mutation = format!(

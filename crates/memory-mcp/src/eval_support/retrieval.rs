@@ -181,8 +181,8 @@ mod tests {
         )
         .await;
 
-        assert!(
-            matches!(result, Err(MemoryError::ConfigInvalid(message)) if message.contains("real embedding provider"))
+        std::assert_matches!(
+            result, Err(MemoryError::ConfigInvalid(message)) if message.contains("real embedding provider")
         );
     }
 }

@@ -388,7 +388,7 @@ async fn shutdown_wins_over_a_released_activation() {
         .expect("shutdown cancels the pending activation")
         .expect("leader task joins");
 
-    assert!(matches!(result, Err(PoolError::ShuttingDown)));
+    std::assert_matches!(result.err(), Some(PoolError::ShuttingDown));
 }
 
 #[tokio::test]
@@ -409,7 +409,7 @@ async fn shutdown_terminates_a_blocked_activation_producer() {
         .await
         .expect("shutdown must cancel a producer blocked in the factory")
         .expect("producer task joins");
-    assert!(matches!(result, Err(PoolError::ShuttingDown)));
+    std::assert_matches!(result.err(), Some(PoolError::ShuttingDown));
 }
 
 #[tokio::test]
@@ -432,12 +432,12 @@ async fn shutdown_terminates_a_blocked_activation_follower() {
     let result = tokio::time::timeout(Duration::from_secs(1), follower)
         .await
         .expect("shutdown must cancel a follower waiting on activation");
-    assert!(matches!(result, Err(PoolError::ShuttingDown)));
+    std::assert_matches!(result.err(), Some(PoolError::ShuttingDown));
     let leader_result = tokio::time::timeout(Duration::from_secs(1), leader)
         .await
         .expect("shutdown must also cancel the activation producer")
         .expect("producer task joins");
-    assert!(matches!(leader_result, Err(PoolError::ShuttingDown)));
+    std::assert_matches!(leader_result.err(), Some(PoolError::ShuttingDown));
 }
 
 #[tokio::test]
@@ -457,7 +457,7 @@ async fn shutdown_terminates_a_capacity_waiter() {
     let result = tokio::time::timeout(Duration::from_secs(1), waiter)
         .await
         .expect("shutdown must cancel a capacity wait");
-    assert!(matches!(result, Err(PoolError::ShuttingDown)));
+    std::assert_matches!(result.err(), Some(PoolError::ShuttingDown));
     drop(held);
 }
 
@@ -485,7 +485,7 @@ async fn shutdown_terminates_a_tenant_permit_waiter_and_releases_its_pin() {
     let result = tokio::time::timeout(Duration::from_secs(1), waiter)
         .await
         .expect("shutdown must cancel a tenant-permit wait");
-    assert!(matches!(result, Err(PoolError::ShuttingDown)));
+    std::assert_matches!(result.err(), Some(PoolError::ShuttingDown));
     drop(held);
     assert_eq!(
         pool.evict_idle().await,
@@ -519,8 +519,9 @@ async fn shutdown_wins_when_a_warm_acquisition_becomes_ready() {
     let result = tokio::time::timeout(Duration::from_secs(1), waiter)
         .await
         .expect("a ready permit cannot keep the acquisition pending");
-    assert!(
-        matches!(result, Err(PoolError::ShuttingDown)),
+    std::assert_matches!(
+        result.err(),
+        Some(PoolError::ShuttingDown),
         "a warm runtime must not be handed out after shutdown"
     );
     assert_eq!(
@@ -620,18 +621,18 @@ async fn timed_out_activation_retries_after_backoff() {
         .await
         .expect("activation timeout must finish the producer")
         .expect("producer task joins");
-    assert!(matches!(timed_out, Err(PoolError::ActivationFailed)));
+    std::assert_matches!(timed_out.err(), Some(PoolError::ActivationFailed));
     let followed = tokio::time::timeout(Duration::from_secs(1), follower)
         .await
         .expect("activation timeout must also terminate followers");
-    assert!(matches!(followed, Err(PoolError::ActivationFailed)));
+    std::assert_matches!(followed.err(), Some(PoolError::ActivationFailed));
     assert_eq!(harness.calls(), 1);
 
     harness.release_one();
-    assert!(matches!(
-        pool.acquire_spec_with_limit(&tenant, 4).await,
-        Err(PoolError::ActivationFailed)
-    ));
+    std::assert_matches!(
+        pool.acquire_spec_with_limit(&tenant, 4).await.err(),
+        Some(PoolError::ActivationFailed)
+    );
     assert_eq!(
         harness.calls(),
         1,
@@ -764,7 +765,7 @@ async fn expired_failure_backoff_releases_capacity_for_another_tenant() {
     harness.fail_next.store(true, Ordering::SeqCst);
     let failed_tenant = spec("ten_failed_capacity", "tns_failed_capacity");
     let failed = pool.acquire_spec_with_limit(&failed_tenant, 4).await;
-    assert!(matches!(failed, Err(PoolError::ActivationFailed)));
+    std::assert_matches!(failed.err(), Some(PoolError::ActivationFailed));
     harness.wait_until_entered().await;
     assert_eq!(harness.calls(), 1);
 
@@ -939,7 +940,7 @@ async fn capacity_wakeups_do_not_extend_the_deadline() {
         .await
         .expect("public acquisitions must not extend the capacity deadline");
     let elapsed = started_at.elapsed();
-    assert!(matches!(result, Err(PoolError::CapacityTimeout)));
+    std::assert_matches!(result.err(), Some(PoolError::CapacityTimeout));
     assert!(
         elapsed < Duration::from_millis(300),
         "the waiter must finish near its original deadline despite repeated releases"
@@ -971,7 +972,7 @@ async fn factory_panic_does_not_poison_activation() {
     let followed = tokio::time::timeout(Duration::from_secs(1), follower)
         .await
         .expect("factory panic must terminate existing followers");
-    assert!(matches!(followed, Err(PoolError::ActivationFailed)));
+    std::assert_matches!(followed.err(), Some(PoolError::ActivationFailed));
 
     harness.release_one();
     let retry = tokio::time::timeout(
@@ -1423,8 +1424,9 @@ async fn a_pinned_runtime_causes_capacity_timeout_for_a_distinct_tenant() {
     ));
     let _first = pool.acquire_or_wait(&t1).await.expect("first acquire");
     let r = pool.acquire_or_wait(&t2).await;
-    assert!(
-        matches!(r, Err(PoolError::CapacityTimeout)),
+    std::assert_matches!(
+        r.err(),
+        Some(PoolError::CapacityTimeout),
         "second acquire must time out"
     );
 }
@@ -1436,11 +1438,11 @@ async fn negative_cache_swallows_repeated_failures() {
     let tenant = spec("ten_neg", "tns_neg");
 
     let first = pool.acquire_spec_with_limit(&tenant, 4).await;
-    assert!(matches!(first, Err(PoolError::ActivationFailed)));
+    std::assert_matches!(first.err(), Some(PoolError::ActivationFailed));
     assert_eq!(harness.calls(), 1);
 
     let backoff = pool.acquire_spec_with_limit(&tenant, 4).await;
-    assert!(matches!(backoff, Err(PoolError::ActivationFailed)));
+    std::assert_matches!(backoff.err(), Some(PoolError::ActivationFailed));
     assert_eq!(
         harness.calls(),
         1,

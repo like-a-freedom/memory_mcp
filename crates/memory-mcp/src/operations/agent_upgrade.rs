@@ -124,7 +124,7 @@ pub(crate) fn copy_offline_store(
     let invalid =
         || MemoryError::ConfigInvalid("choose a new destination outside the source store".into());
     let parent = destination.parent().ok_or_else(invalid)?;
-    let parent = if parent.as_os_str().is_empty() {
+    let parent = if parent.is_empty() {
         Path::new(".")
     } else {
         parent
@@ -490,7 +490,7 @@ pub(crate) fn workspace(
     };
     let parent = destination
         .parent()
-        .filter(|p| !p.as_os_str().is_empty())
+        .filter(|p| !p.is_empty())
         .unwrap_or(Path::new("."));
     let root = parent
         .canonicalize()

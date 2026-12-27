@@ -56,7 +56,7 @@ pub struct RecallPages {
     store: EpisodeStoreClient,
     handles: Handles,
 }
-const TTL: Duration = Duration::from_secs(900);
+const TTL: Duration = Duration::from_mins(15);
 const PER_OWNER: usize = 64;
 const CAP: usize = 512;
 fn invalid_cursor() -> MemoryError {

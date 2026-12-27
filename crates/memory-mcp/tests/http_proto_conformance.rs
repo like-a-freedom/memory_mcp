@@ -380,11 +380,9 @@ async fn assert_modern_cache_hints(method: &str, mut params: Value) {
     let body = json_rpc_payload(&response.text().await.expect("body"));
     assert_eq!(body["result"]["resultType"], "complete", "{body}");
     assert!(body["result"]["ttlMs"].as_u64().is_some(), "{body}");
-    assert!(
-        matches!(
-            body["result"]["cacheScope"].as_str(),
-            Some("private" | "public")
-        ),
+    std::assert_matches!(
+        body["result"]["cacheScope"].as_str(),
+        Some("private" | "public"),
         "{body}"
     );
 }
@@ -663,7 +661,7 @@ async fn declared_task_capability_does_not_block_resource_subscription() {
     assert_eq!(response.status(), 200);
     let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         let mut bytes = Vec::new();
-        while !bytes.windows(2).any(|window| window == b"\n\n") {
+        while !bytes.array_windows::<2>().any(|window| window == b"\n\n") {
             let chunk = response
                 .chunk()
                 .await
@@ -679,7 +677,7 @@ async fn declared_task_capability_does_not_block_resource_subscription() {
     })
     .await
     .expect("subscription acknowledgement deadline");
-    let text = std::str::from_utf8(&bytes).expect("UTF-8 SSE");
+    let text = str::from_utf8(&bytes).expect("UTF-8 SSE");
     assert!(
         text.contains("notifications/subscriptions/acknowledged"),
         "{text}"
@@ -909,7 +907,7 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
     assert_eq!(response.status(), 200);
     let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         let mut bytes = Vec::new();
-        while !bytes.windows(2).any(|window| window == b"\n\n") {
+        while !bytes.array_windows::<2>().any(|window| window == b"\n\n") {
             bytes.extend_from_slice(
                 &response
                     .chunk()
@@ -923,7 +921,7 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
     })
     .await
     .expect("acknowledgement deadline");
-    let text = std::str::from_utf8(&bytes).unwrap();
+    let text = str::from_utf8(&bytes).unwrap();
     let message: Value = serde_json::from_str(
         text.lines()
             .find_map(|line| line.strip_prefix("data: "))
@@ -1114,9 +1112,12 @@ async fn subscription_delivers_only_requested_session_invalidation() {
     async fn next_event(stream: &mut reqwest::Response, buffer: &mut Vec<u8>) -> Value {
         tokio::time::timeout(std::time::Duration::from_secs(5), async {
             loop {
-                if let Some(end) = buffer.windows(2).position(|bytes| bytes == b"\n\n") {
+                if let Some(end) = buffer
+                    .array_windows::<2>()
+                    .position(|bytes| bytes == b"\n\n")
+                {
                     let frame: Vec<_> = buffer.drain(..end + 2).collect();
-                    let text = std::str::from_utf8(&frame).expect("UTF-8 SSE");
+                    let text = str::from_utf8(&frame).expect("UTF-8 SSE");
                     if let Some(data) = text.lines().find_map(|line| line.strip_prefix("data: ")) {
                         return serde_json::from_str(data).expect("JSON-RPC event");
                     }
@@ -1213,7 +1214,7 @@ async fn mixed_subscription_acknowledges_only_supported_notifications() {
     assert_eq!(response.status(), 200);
     let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
         let mut bytes = Vec::new();
-        while !bytes.windows(2).any(|window| window == b"\n\n") {
+        while !bytes.array_windows::<2>().any(|window| window == b"\n\n") {
             bytes.extend_from_slice(
                 &response
                     .chunk()
@@ -1227,7 +1228,7 @@ async fn mixed_subscription_acknowledges_only_supported_notifications() {
     })
     .await
     .expect("acknowledgement deadline");
-    let text = std::str::from_utf8(&bytes).unwrap();
+    let text = str::from_utf8(&bytes).unwrap();
     let message: Value = serde_json::from_str(
         text.lines()
             .find_map(|line| line.strip_prefix("data: "))

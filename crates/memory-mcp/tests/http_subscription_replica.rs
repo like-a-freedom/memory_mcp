@@ -723,10 +723,10 @@ mod stream_lifecycle {
     #[tokio::test]
     async fn foreign_tenant_cannot_bind_request_access() {
         let (mcp, principal, auth) = Fixture::authenticated("other").await;
-        assert!(matches!(
-            mcp.for_http_request(principal, auth, &[0; 32]),
-            Err(memory_mcp::MemoryError::Auth(_))
-        ));
+        std::assert_matches!(
+            mcp.for_http_request(principal, auth, &[0; 32]).err(),
+            Some(memory_mcp::MemoryError::Auth(_))
+        );
     }
 
     impl Fixture {
@@ -843,7 +843,7 @@ mod stream_lifecycle {
             .expect("valid frame")
             .into_data()
             .unwrap();
-        let text = std::str::from_utf8(&frame).unwrap();
+        let text = str::from_utf8(&frame).unwrap();
         serde_json::from_str(text.strip_prefix("data: ").unwrap().trim()).unwrap()
     }
 

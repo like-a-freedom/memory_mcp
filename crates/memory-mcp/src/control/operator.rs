@@ -435,10 +435,10 @@ mod tests {
         let principal = OperatorPrincipal {
             authenticated_at: chrono::Utc::now() - chrono::Duration::minutes(11),
         };
-        assert!(matches!(
+        std::assert_matches!(
             principal.require_recent_auth(),
             Err(ApiError::ReauthRequired)
-        ));
+        );
     }
 
     #[test]
@@ -448,10 +448,10 @@ mod tests {
             authenticated_at: chrono::Utc::now() + chrono::Duration::minutes(1),
         };
 
-        assert!(matches!(
+        std::assert_matches!(
             principal.require_recent_auth(),
             Err(ApiError::ReauthRequired)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -465,7 +465,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::NotFound)));
+        std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
     #[tokio::test]
@@ -494,7 +494,6 @@ mod tests {
             Path("ten_ok".to_string()),
         )
         .await
-        .ok()
         .expect("tenant reads");
 
         assert_eq!(observed.status(), axum::http::StatusCode::OK);
@@ -510,7 +509,7 @@ mod tests {
 
         let observed = get_tenant(State(state), Extension(stale), Path("ten_ok".to_string())).await;
 
-        assert!(matches!(observed, Err(ApiError::ReauthRequired)));
+        std::assert_matches!(observed, Err(ApiError::ReauthRequired));
     }
 
     #[tokio::test]
@@ -525,8 +524,9 @@ mod tests {
         )
         .await;
 
-        assert!(
-            matches!(observed, Err(ApiError::Conflict)),
+        std::assert_matches!(
+            observed,
+            Err(ApiError::Conflict),
             "only a failed tenant can be retried"
         );
     }
@@ -583,8 +583,9 @@ mod tests {
         )
         .await;
 
-        assert!(
-            matches!(observed, Err(crate::control::error::ApiError::Conflict)),
+        std::assert_matches!(
+            observed,
+            Err(crate::control::error::ApiError::Conflict),
             "a failed tenant that never recorded where it stopped cannot be retried"
         );
     }
@@ -600,7 +601,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::NotFound)));
+        std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
     #[tokio::test]
@@ -645,7 +646,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::Conflict)));
+        std::assert_matches!(observed, Err(ApiError::Conflict));
     }
 
     #[tokio::test]
@@ -674,7 +675,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::NotFound)));
+        std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
     #[tokio::test]
@@ -688,7 +689,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::NotFound)));
+        std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
     #[tokio::test]
@@ -785,7 +786,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::NotFound)));
+        std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
     /// A first request creates the task and says so with 202. The row it wrote is
@@ -871,11 +872,9 @@ mod tests {
             Path(tenant.id.clone()),
         )
         .await
-        .ok()
         .expect("first request");
         let (store, _lease) = reembed_task_store(&state, &tenant)
             .await
-            .ok()
             .expect("task store");
         let handle = store
             .claim_next_due("replica")
@@ -926,7 +925,6 @@ mod tests {
         assert_eq!(first.ok(), Some(axum::http::StatusCode::ACCEPTED));
         let (store, _lease) = reembed_task_store(&state, &tenant)
             .await
-            .ok()
             .expect("task store");
         let handle = store
             .claim_next_due("replica")
@@ -974,7 +972,7 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(observed, Err(ApiError::ReauthRequired)));
+        std::assert_matches!(observed, Err(ApiError::ReauthRequired));
         assert!(
             state
                 .registry
@@ -1121,7 +1119,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_recovery_status_endpoint_reports_ok() {
-        let observed = recovery_status().await.ok().expect("recovery status");
+        let observed = recovery_status().await.expect("recovery status");
 
         assert_eq!(observed.status(), axum::http::StatusCode::OK);
     }

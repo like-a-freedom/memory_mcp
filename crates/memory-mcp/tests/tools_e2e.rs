@@ -361,9 +361,10 @@ fn test_mcp_remember_task_lifecycle_over_stdio() {
     let mut client = StdioMcpProcess::start();
     client.initialize(true);
     let mut request_id = 4;
-    let items = (0..5)
-        .map(|i| serde_json::json!({"content":format!("{i}{}", "a".repeat(215000))}))
-        .collect::<Vec<_>>();
+    let items = Vec::from_fn(
+        5,
+        |i| serde_json::json!({"content":format!("{i}{}", "a".repeat(215000))}),
+    );
     let args = serde_json::json!({"name":"remember","arguments":{"items":items,"idempotency_key":"batch"}});
     let created = client.request(2, "tools/call", args.clone());
     let id = created["result"]["taskId"]
@@ -391,11 +392,9 @@ fn test_mcp_remember_task_lifecycle_over_stdio() {
     assert!(cancelled["result"].is_object(), "{cancelled}");
     request_id += 1;
     let final_state = client.wait_for_terminal_task(&mut request_id, retry_id, 100);
-    assert!(
-        matches!(
-            final_state["result"]["status"].as_str(),
-            Some("cancelled" | "completed")
-        ),
+    std::assert_matches!(
+        final_state["result"]["status"].as_str(),
+        Some("cancelled" | "completed"),
         "{final_state}"
     );
 }

@@ -320,8 +320,8 @@ async fn ready_legacy_tenant_receives_missing_catalog_before_runtime_admission()
     let result = pages
         .refine("fixture", &tags, &first.snapshot, &ids, RecallDetail::Brief)
         .await;
-    assert!(
-        matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="snapshot_invalidated")
+    std::assert_matches!(
+        result.as_ref().err(),Some(memory_mcp::MemoryError::Validation(code)) if code=="snapshot_invalidated"
     );
     drop(runtime);
 
@@ -453,8 +453,8 @@ async fn wrong_existing_index_definition_requires_recovery_after_repair() {
 
     let result = build_runtime_with_options(&registry, &tenant, options.clone()).await;
 
-    assert!(
-        matches!(&result, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("schema catalog failed on a fresh SurrealDB 4 database") && message.contains("episode_episode_id") && message.contains("incompatible definition")),
+    std::assert_matches!(
+        result.as_ref().err(), Some(memory_mcp::MemoryError::Unavailable(message)) if message.contains("schema catalog failed on a fresh SurrealDB 4 database") && message.contains("episode_episode_id") && message.contains("incompatible definition"),
         "a partially applied catalog must keep tenant activation closed: {:?}",
         result.as_ref().err()
     );
@@ -474,8 +474,8 @@ async fn wrong_existing_index_definition_requires_recovery_after_repair() {
     .await
     .expect("repair the catalog definition for retry");
     let retry = build_runtime_with_options(&registry, &tenant, options.clone()).await;
-    assert!(
-        matches!(&retry, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("database lock")),
+    std::assert_matches!(
+        retry.as_ref().err(), Some(memory_mcp::MemoryError::Unavailable(message)) if message.contains("database lock"),
         "a failed catalog must retain its lock until explicit recovery: {:?}",
         retry.as_ref().err()
     );
@@ -507,8 +507,8 @@ async fn ready_catalog_upgrade_refuses_to_overwrite_a_migration_checksum() {
     let before = db.query("INFO FOR DB", None, namespace).await.unwrap();
     let result = build_runtime_with_options(&registry, &tenant, RuntimeOptions::default()).await;
 
-    assert!(
-        matches!(&result, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("memory schema preflight failed before migration") && message.contains("054_query_index_coverage.surql") && message.contains("modified")),
+    std::assert_matches!(
+        result.as_ref().err(), Some(memory_mcp::MemoryError::Unavailable(message)) if message.contains("memory schema preflight failed before migration") && message.contains("054_query_index_coverage.surql") && message.contains("modified"),
         "checksum drift must keep readiness closed without rewriting the record: {:?}",
         result.as_ref().err()
     );
@@ -676,8 +676,8 @@ async fn missing_source_context_index_blocks_readiness_after_migration_ledger_is
     )
     .await;
 
-    assert!(
-        matches!(&result, Err(memory_mcp::MemoryError::Unavailable(message)) if message.contains("schema catalog failed on a fresh SurrealDB 4 database") && message.contains("episode_source_context") && message.contains("missing")),
+    std::assert_matches!(
+        result.as_ref().err(), Some(memory_mcp::MemoryError::Unavailable(message)) if message.contains("schema catalog failed on a fresh SurrealDB 4 database") && message.contains("episode_source_context") && message.contains("missing"),
         "readiness must keep closed after a missing indexed source-context field: {:?}",
         result.as_ref().err()
     );

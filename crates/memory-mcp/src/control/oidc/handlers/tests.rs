@@ -272,16 +272,18 @@ fn a_logged_rejection_keeps_the_status_its_error_maps_to() {
         )),
     );
 
-    assert!(
-        matches!(outage, ApiError::OidcUnavailable { .. }),
+    std::assert_matches!(
+        outage,
+        ApiError::OidcUnavailable { .. },
         "a JWKS outage must stay 503, not become 401"
     );
-    assert!(
-        matches!(refused, ApiError::Unauthorized),
+    std::assert_matches!(
+        refused,
+        ApiError::Unauthorized,
         "an invalid token is still 401"
     );
     // And a plain caller-fault refusal is still 401.
-    assert!(matches!(reject("state_mismatch"), ApiError::Unauthorized));
+    std::assert_matches!(reject("state_mismatch"), ApiError::Unauthorized);
 }
 
 const ISSUER: &str = "https://idp.example.com";
@@ -385,7 +387,7 @@ async fn an_invitation_for_an_unknown_account_is_refused() {
         .expect("test HTTP state");
 
     let refused = start_invite_flow(&state, "acct_missing", "admin_root", false).await;
-    assert!(matches!(refused, Err(ApiError::NotFound)));
+    std::assert_matches!(refused, Err(ApiError::NotFound));
 }
 
 /// Invitation acceptance (R2): a browser with no control-plane session is
@@ -421,7 +423,6 @@ async fn an_invitation_acceptance_signs_the_browser_in_when_it_has_no_session() 
         &axum::http::HeaderMap::new(),
     )
     .await
-    .ok()
     .expect("invitation acceptance");
 
     assert!(
@@ -436,7 +437,6 @@ async fn an_invitation_acceptance_signs_the_browser_in_when_it_has_no_session() 
     let cookie = crate::control::session::parse_session_cookie(cookie, "").expect("cookie value");
     let session = crate::control::session::resolve_session_record(&state, cookie)
         .await
-        .ok()
         .expect("stored invitation session");
     assert_eq!(session.account_id, "acct_one");
     assert_eq!(session.auth_time, provider_auth_time);
@@ -514,7 +514,6 @@ async fn an_invitation_acceptance_leaves_an_existing_session_alone() {
         &request_headers,
     )
     .await
-    .ok()
     .expect("invitation acceptance");
 
     assert!(
@@ -564,7 +563,6 @@ async fn a_replacing_invitation_swaps_the_misbound_identity() {
         &axum::http::HeaderMap::new(),
     )
     .await
-    .ok()
     .expect("replacing acceptance");
 
     let identities = stores
@@ -597,8 +595,9 @@ async fn an_identity_held_by_another_account_is_refused() {
         verifier(0xA1),
     )
     .await;
-    assert!(
-        matches!(refused, Err(MemoryError::Conflict(_))),
+    std::assert_matches!(
+        refused,
+        Err(MemoryError::Conflict(_)),
         "a second account must be refused"
     );
     assert!(

@@ -1481,10 +1481,8 @@ mod tests {
     /// identifies no production operation, and listing it would put the
     /// inventory check's own fixture into the set it is checking.
     fn emitted_http_operations() -> std::collections::BTreeSet<&'static str> {
-        static NAMES: std::sync::OnceLock<std::collections::BTreeSet<&'static str>> =
-            std::sync::OnceLock::new();
-        NAMES
-            .get_or_init(|| {
+        static NAMES: std::sync::LazyLock<std::collections::BTreeSet<&'static str>> =
+            std::sync::LazyLock::new(|| {
                 let mut names = std::collections::BTreeSet::new();
                 // The access log emits the constant, not a literal, so it is
                 // seeded here rather than found by the scan.
@@ -1536,7 +1534,7 @@ mod tests {
                     }
                 }
                 names
-            })
-            .clone()
+            });
+        NAMES.clone()
     }
 }

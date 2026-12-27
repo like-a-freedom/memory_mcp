@@ -251,7 +251,7 @@ async fn query_rows_propagates_other_errors() {
         .await
         .expect_err("non-missing-table errors must propagate");
 
-    assert!(matches!(error, MemoryError::Storage(message) if message == "connection lost"));
+    std::assert_matches!(error, MemoryError::Storage(message) if message == "connection lost");
 }
 
 #[tokio::test]
@@ -278,7 +278,7 @@ async fn query_row_groups_rejects_a_missing_group() {
         .await
         .expect_err("a missing group must not become an empty result");
 
-    assert!(matches!(error, MemoryError::Storage(message) if message.contains("expected 2")));
+    std::assert_matches!(error, MemoryError::Storage(message) if message.contains("expected 2"));
 }
 
 #[tokio::test]
@@ -294,8 +294,8 @@ async fn query_row_groups_propagates_error_in_a_later_group() {
         .await
         .expect_err("a later group failure must fail the whole grouped read");
 
-    assert!(
-        matches!(error, MemoryError::Storage(message) if message == "later grouped term failed")
+    std::assert_matches!(
+        error, MemoryError::Storage(message) if message == "later grouped term failed"
     );
 }
 
@@ -358,7 +358,7 @@ async fn query_first_propagates_other_errors() {
         .await
         .expect_err("non-missing-table errors must propagate");
 
-    assert!(matches!(error, MemoryError::Storage(message) if message == "connection lost"));
+    std::assert_matches!(error, MemoryError::Storage(message) if message == "connection lost");
 }
 
 #[tokio::test]
@@ -397,8 +397,8 @@ async fn in_memory_client_rejects_a_zero_embedding_dimension() {
         SurrealDbClient::connect_in_memory_with_dimension("eval_zero_dimension", "main", "warn", 0)
             .await;
 
-    assert!(
-        matches!(result, Err(MemoryError::ConfigInvalid(message)) if message.contains("dimension must be greater than zero"))
+    std::assert_matches!(
+        result, Err(MemoryError::ConfigInvalid(message)) if message.contains("dimension must be greater than zero")
     );
 }
 
@@ -411,10 +411,10 @@ async fn multi_namespace_constructor_is_rejected() {
     )
     .await;
 
-    assert!(matches!(
-        result,
-        Err(MemoryError::ConfigInvalid(message)) if message.contains("one active namespace")
-    ));
+    std::assert_matches!(
+        result.err(),
+        Some(MemoryError::ConfigInvalid(message)) if message.contains("one active namespace")
+    );
 }
 
 #[tokio::test]
@@ -428,7 +428,9 @@ async fn namespace_mismatch_does_not_execute_query() {
         .await
         .expect_err("a bound client must reject another namespace");
 
-    assert!(matches!(error, MemoryError::ConfigInvalid(message) if message.contains("not active")));
+    std::assert_matches!(
+        error, MemoryError::ConfigInvalid(message) if message.contains("not active")
+    );
 }
 
 #[tokio::test]
@@ -591,7 +593,7 @@ async fn busy_catalog_lock_does_not_report_a_database_outage() {
     coordination::release(&client, "main", &owner)
         .await
         .expect("original owner");
-    assert!(matches!(second, Err(MemoryError::Unavailable(_))));
+    std::assert_matches!(second, Err(MemoryError::Unavailable(_)));
     assert!(!capture.lines().iter().any(|line| line.contains("req_schema_busy") && line.contains("db.execute_query.error")));
 }
 
@@ -646,7 +648,7 @@ async fn recall_timeout_identifies_the_stage_without_logging_the_namespace_or_sq
         crate::platform::request_budget::scope(Instant::now(), read),
     )
     .await;
-    assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+    std::assert_matches!(result.err(), Some(MemoryError::DatabaseTimeout));
     let line = capture
         .lines()
         .into_iter()

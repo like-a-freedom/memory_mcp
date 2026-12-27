@@ -230,9 +230,10 @@ async fn first_of_equal_support(count: usize) -> String {
 #[tokio::test]
 async fn recall_hints_page_a_shortlist_without_skipping_later_sources() {
     let mut client = Client::new().await;
-    let items = (0..10)
-        .map(|i| json!({"content":format!("Indigo ink mixture sample {i}.")}))
-        .collect::<Vec<_>>();
+    let items = Vec::from_fn(
+        10,
+        |i| json!({"content":format!("Indigo ink mixture sample {i}.")}),
+    );
     let saved = client.call("remember", json!({"items":items})).await;
     let first = client
         .call(
@@ -276,9 +277,10 @@ async fn overview_page_size_is_discoverable_with_its_bounds_and_detail_requireme
 #[tokio::test]
 async fn overview_page_size_can_combine_shortlists_without_changing_their_order() {
     let mut client = Client::new().await;
-    let items = (0..13)
-        .map(|i| json!({"content":format!("Cobalt inspection log {i}.")}))
-        .collect::<Vec<_>>();
+    let items = Vec::from_fn(
+        13,
+        |i| json!({"content":format!("Cobalt inspection log {i}.")}),
+    );
     client.call("remember", json!({"items":items})).await;
     let search = json!({"query":"Cobalt","hints":"inspection log","detail":"overview"});
     let first = client.call("recall", search.clone()).await;

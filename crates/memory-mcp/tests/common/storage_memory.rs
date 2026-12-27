@@ -305,7 +305,7 @@ fn run_allocation_child(
             "--exact",
             "allocation_child_worker",
             "--ignored",
-            "--nocapture",
+            "--no-capture",
             "--test-threads=1",
         ])
         .env(CHILD_MODE_ENV, "1")

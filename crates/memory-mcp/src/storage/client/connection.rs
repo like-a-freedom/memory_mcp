@@ -410,8 +410,9 @@ mod tests {
         ] {
             let error = SurrealDbClient::map_embedded_init_error(&data_dir, message);
             let text = error.to_string();
-            assert!(
-                matches!(error, MemoryError::ConfigInvalid(_)),
+            std::assert_matches!(
+                error,
+                MemoryError::ConfigInvalid(_),
                 "lock-like error must be ConfigInvalid: {message}"
             );
             assert!(
@@ -434,7 +435,7 @@ mod tests {
         let data_dir = PathBuf::from("/tmp/data-dir");
         let error =
             SurrealDbClient::map_embedded_init_error(&data_dir, "unsupported engine options");
-        assert!(matches!(error, MemoryError::Storage(_)));
+        std::assert_matches!(error, MemoryError::Storage(_));
         assert!(error.to_string().contains("SurrealDB embedded init failed"));
         assert!(!error.to_string().contains("SURREALDB_DATA_DIR"));
     }

@@ -1651,7 +1651,7 @@ fn exec_barrier_holds_the_app_until_release_and_preserves_process_identity() {
         .arg(std::env::current_exe().expect("test executable path is available"))
         .arg("--exact")
         .arg("memory_exec_barrier_child_probe")
-        .arg("--nocapture")
+        .arg("--no-capture")
         .env("MEMORY_EXEC_PROBE_REPORT", &report)
         .env("MEMORY_EXEC_PROBE_GATE", &gate)
         .env("MEMORY_EXEC_PROBE_ADDRESS", probe_address.to_string())

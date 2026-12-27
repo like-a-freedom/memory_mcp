@@ -503,8 +503,9 @@ mod tests {
 
         let result = HttpProductionComposition::connect(&config).await;
 
-        assert!(
-            matches!(result, Err(MemoryError::ConfigInvalid(_))),
+        std::assert_matches!(
+            result.err(),
+            Some(MemoryError::ConfigInvalid(_)),
             "overlapping physical stores must be rejected as invalid configuration"
         );
         assert!(
@@ -549,8 +550,9 @@ mod tests {
 
         let result = HttpProductionComposition::connect(&config).await;
 
-        assert!(
-            matches!(result, Err(MemoryError::ConfigInvalid(_))),
+        std::assert_matches!(
+            result.err(),
+            Some(MemoryError::ConfigInvalid(_)),
             "control and tenant cannot bind the same database"
         );
         assert!(
@@ -573,8 +575,9 @@ mod tests {
 
         let result = HttpProductionComposition::connect(&config).await;
 
-        assert!(
-            matches!(result, Err(MemoryError::ConfigInvalid(_))),
+        std::assert_matches!(
+            result.err(),
+            Some(MemoryError::ConfigInvalid(_)),
             "conflicting credentials for one physical path must fail preflight"
         );
         assert!(

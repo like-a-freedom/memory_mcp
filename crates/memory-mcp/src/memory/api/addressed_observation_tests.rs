@@ -108,7 +108,7 @@ async fn blank_search_is_rejected_before_storage_access() {
         }
     }
     let result = search_observations(&Search, &PolicyTagVisibility::new(vec![]), " \n", 1).await;
-    assert!(matches!(result, Err(MemoryError::Validation(_))));
+    std::assert_matches!(result, Err(MemoryError::Validation(_)));
 }
 
 #[tokio::test]
@@ -143,5 +143,5 @@ async fn visibility_failure_never_returns_source_content() {
         }
     }
     let result = recall_observation(&Reader(Some(source())), &Unavailable, "src_public").await;
-    assert!(matches!(result, Err(MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(MemoryError::Storage(_)));
 }

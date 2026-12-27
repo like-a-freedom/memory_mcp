@@ -247,7 +247,7 @@ async fn pinned_sources_ignore_future_alias_and_distractors_on_both_paths() {
     let current = search_observations(&store, &access, "Cobalt", 1)
         .await
         .expect("current");
-    assert!(matches!(current.subject, SubjectMatch::Resolved { .. }));
+    std::assert_matches!(current.subject, SubjectMatch::Resolved { .. });
     assert_eq!(
         search_observations(&pinned, &access, "Cobalt", 1)
             .await
@@ -611,13 +611,13 @@ async fn ambiguous_hint_preserves_unknown_starts() {
         "2026-03-01T00:00:00Z",
     )
     .await;
-    assert!(matches!(
+    std::assert_matches!(
         result,
         memory_mcp::memory::episode_store::AgentItemOutcome::StoredWithWarning {
             warning: "ambiguous_valid_from",
             ..
         }
-    ));
+    );
     assert_eq!(claims.as_array().expect("claims").len(), 2);
     assert!(
         claims[0]["valid_from"].is_null() && claims[1]["valid_from"].is_null(),

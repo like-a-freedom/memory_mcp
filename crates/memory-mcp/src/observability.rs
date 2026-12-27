@@ -258,10 +258,7 @@ pub(crate) fn count_timed<T: Clone + Into<metrics::SharedString>>(
     seconds: f64,
     labels: &[(&'static str, T)],
 ) {
-    debug_assert!(
-        matches!(labels.len(), 2 | 3),
-        "expected a known label arity"
-    );
+    std::debug_assert_matches!(labels.len(), 2 | 3, "expected a known label arity");
     metrics::counter!(counter, labels).increment(1);
     metrics::histogram!(histogram, labels).record(seconds);
 }
@@ -612,11 +609,9 @@ pub(crate) fn record_signin_success() {
 /// to avoid the double-install panic.
 #[cfg(feature = "prometheus")]
 pub fn shared_test_handle() -> Option<metrics_exporter_prometheus::PrometheusHandle> {
-    use std::sync::OnceLock;
-    static HANDLE: OnceLock<Option<metrics_exporter_prometheus::PrometheusHandle>> =
-        OnceLock::new();
-    HANDLE
-        .get_or_init(|| {
+    use std::sync::LazyLock;
+    static HANDLE: LazyLock<Option<metrics_exporter_prometheus::PrometheusHandle>> =
+        LazyLock::new(|| {
             let handle = metrics_exporter_prometheus::PrometheusBuilder::new()
                 .set_bucket_duration(SUMMARY_BUCKET_DURATION)
                 .expect("SUMMARY_BUCKET_DURATION is non-zero")
@@ -628,8 +623,8 @@ pub fn shared_test_handle() -> Option<metrics_exporter_prometheus::PrometheusHan
                 record_build_info();
             }
             handle
-        })
-        .clone()
+        });
+    HANDLE.clone()
 }
 
 /// Read the listener address, keeping the environment out of the rule.

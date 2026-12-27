@@ -354,7 +354,7 @@ mod tests {
                 std::future::pending()
             })
             .await;
-        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+        std::assert_matches!(result, Err(MemoryError::DatabaseTimeout));
         assert_eq!(calls.load(Ordering::SeqCst), 1);
     }
 
@@ -372,7 +372,7 @@ mod tests {
                 }
             })
             .await;
-        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+        std::assert_matches!(result, Err(MemoryError::DatabaseTimeout));
         assert_eq!(
             calls.load(Ordering::SeqCst),
             2,
@@ -432,7 +432,7 @@ mod tests {
             with_db_retry("execute_query", &logger(), || async { Ok(42) }),
         )
         .await;
-        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+        std::assert_matches!(result, Err(MemoryError::DatabaseTimeout));
     }
 
     #[tokio::test]
@@ -455,7 +455,7 @@ mod tests {
             }),
         )
         .await;
-        assert!(matches!(result, Err(MemoryError::DatabaseTimeout)));
+        std::assert_matches!(result, Err(MemoryError::DatabaseTimeout));
         assert!(
             started.elapsed() < Duration::from_secs(2),
             "must stop at the ambient deadline, not the 30s per-attempt cap: {:?}",

@@ -1297,7 +1297,7 @@ async fn cross_tenant_driver_cannot_cancel_other_tenants_task() {
         .unwrap();
 
     let result = other.set_cancellation_intent(&task_id).await;
-    assert!(matches!(result, Err(memory_mcp::MemoryError::NotFound(_))));
+    std::assert_matches!(result, Err(memory_mcp::MemoryError::NotFound(_)));
     let task = owner.load(&task_id).await.unwrap().expect("owner task");
     assert_eq!(task.state, TaskState::Queued);
 }

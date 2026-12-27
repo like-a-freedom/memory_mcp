@@ -521,7 +521,7 @@ mod tests {
         let token = sign(&claims, Some(KEY_ID));
         let principal =
             resolve_bearer_principal(&cfg, &*accounts, &oidc_client(&cfg), &token).await;
-        assert!(matches!(principal, Err(TokenError::InvalidAudience)));
+        std::assert_matches!(principal, Err(TokenError::InvalidAudience));
     }
 
     #[tokio::test]

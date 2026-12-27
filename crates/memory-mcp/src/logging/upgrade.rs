@@ -76,7 +76,10 @@ pub async fn run<T>(
         reason: None,
     };
     RUN.scope(RefCell::new(state), async {
-        RUN.with(|s| s.borrow().event("STARTED", None));
+        RUN.with(|state| {
+            let progress = state.borrow();
+            progress.event("STARTED", None);
+        });
         let result = work.await;
         RUN.with(|s| {
             let p = s.borrow();

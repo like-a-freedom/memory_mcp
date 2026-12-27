@@ -1183,10 +1183,7 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert!(
-            matches!(result, Err(MemoryError::Conflict(_))),
-            "{result:?}"
-        );
+        std::assert_matches!(result, Err(MemoryError::Conflict(_)), "{result:?}");
         assert_eq!(store.count_committed_artifacts().await.unwrap(), 0);
     }
 
@@ -1250,10 +1247,10 @@ mod tests {
         let first = DurableTaskAdapter::new(store.clone(), "key-a".into());
         let second = DurableTaskAdapter::new(store.clone(), "key-b".into());
         let id = first.enqueue("same".into(), json!({})).await.unwrap();
-        assert!(matches!(
+        std::assert_matches!(
             second.set_cancellation_intent(&id).await,
             Err(MemoryError::NotFound(_))
-        ));
+        );
         assert_eq!(
             store.load(&id).await.unwrap().unwrap().state,
             TaskState::Queued
@@ -1287,10 +1284,10 @@ mod tests {
             store.clone(),
             "a".into(),
         );
-        assert!(matches!(
+        std::assert_matches!(
             adapter.set_cancellation_intent(&id).await,
             Err(MemoryError::NotFound(_))
-        ));
+        );
         assert_eq!(
             store.load(&id).await.unwrap().unwrap().state,
             TaskState::Queued
@@ -1478,10 +1475,10 @@ mod tests {
             store.load(&id).await.unwrap().unwrap().state,
             TaskState::Cancelled
         );
-        assert!(matches!(
+        std::assert_matches!(
             store.complete_fenced(&handle, json!({}), true).await,
             Err(MemoryError::Conflict(_))
-        ));
+        );
     }
 
     #[tokio::test]

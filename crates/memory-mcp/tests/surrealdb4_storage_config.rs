@@ -33,10 +33,9 @@ async fn legacy_rocksdb_registry_alias_connects_to_a_local_store() {
         .await
         .expect("legacy alias should open a SurrealKV registry store");
 
-    assert!(matches!(
-        store.privileged_engine(),
-        PrivilegedEngine::Local(_)
-    ));
+    let PrivilegedEngine::Local(_) = store.privileged_engine() else {
+        panic!("legacy path selected a remote registry");
+    };
     assert!(store.ping().await);
 }
 
@@ -46,7 +45,7 @@ async fn registry_rejects_an_empty_surrealkv_path_before_connecting() {
         panic!("empty SurrealKV path must fail before opening an engine");
     };
 
-    assert!(matches!(error, MemoryError::Validation(_)));
+    std::assert_matches!(error, MemoryError::Validation(_));
     assert!(error.to_string().contains("path is empty"));
 }
 
@@ -56,6 +55,6 @@ async fn registry_rejects_an_empty_legacy_rocksdb_path_before_connecting() {
         panic!("empty legacy path must fail before opening an engine");
     };
 
-    assert!(matches!(error, MemoryError::Validation(_)));
+    std::assert_matches!(error, MemoryError::Validation(_));
     assert!(error.to_string().contains("path is empty"));
 }

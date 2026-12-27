@@ -2071,9 +2071,10 @@ async fn empty_recall_distinguishes_literal_dates_from_time_filters() {
 #[tokio::test]
 async fn selection_limit_survives_rehydration_and_retains_preview_guidance() {
     let mut client = Client::new().await;
-    let items = (0..64)
-        .map(|i| json!({"content":format!("Orchard log {i} {}", "é ".repeat(250))}))
-        .collect::<Vec<_>>();
+    let items = Vec::from_fn(
+        64,
+        |i| json!({"content":format!("Orchard log {i} {}", "é ".repeat(250))}),
+    );
     client
         .call(
             "remember",
@@ -2109,9 +2110,10 @@ async fn selection_limit_survives_rehydration_and_retains_preview_guidance() {
 #[tokio::test]
 async fn selection_limit_distinguishes_overflow_from_an_exact_fit() {
     let mut client = Client::new().await;
-    let items = (0..64)
-        .map(|i| json!({"content":format!("Orchard log {i}"),"observed_at":"2020-01-02T00:00:00Z"}))
-        .collect::<Vec<_>>();
+    let items = Vec::from_fn(
+        64,
+        |i| json!({"content":format!("Orchard log {i}"),"observed_at":"2020-01-02T00:00:00Z"}),
+    );
     client
         .call(
             "remember",

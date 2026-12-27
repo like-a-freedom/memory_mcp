@@ -595,7 +595,7 @@ mod tests {
             },
         )
         .await;
-        assert!(matches!(result, Err(MemoryError::Storage(_))));
+        std::assert_matches!(result, Err(MemoryError::Storage(_)));
     }
 
     #[tokio::test]
@@ -616,7 +616,7 @@ mod tests {
         let first = remember_batch(&service, &LocalAuthority, &command)
             .await
             .expect("first token");
-        assert!(matches!(first.as_slice(), [Stored(a), Rejected(_), Stored(b)] if a != b));
+        std::assert_matches!(first.as_slice(), [Stored(a), Rejected(_), Stored(b)] if a != b);
         let replay = remember_batch(&service, &LocalAuthority, &command)
             .await
             .expect("second token");

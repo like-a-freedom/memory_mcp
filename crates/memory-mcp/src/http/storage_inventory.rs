@@ -317,12 +317,9 @@ async fn require_empty_extras(
             }
         }
     }
-    if !actual.is_empty() {
-        return Err(MemoryError::Unavailable(
-            "unregistered tenant namespace".into(),
-        ));
-    }
-    Ok(())
+    actual
+        .is_empty()
+        .ok_or_else(|| MemoryError::Unavailable("unregistered tenant namespace".into()))
 }
 
 pub(crate) async fn inspect_bindings(

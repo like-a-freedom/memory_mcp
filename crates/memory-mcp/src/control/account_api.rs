@@ -652,8 +652,9 @@ mod tests {
                 &IdentityAudit::by_account("acct_links", chrono::Utc::now()),
             )
             .await;
-        assert!(
-            matches!(refused, Err(crate::error::MemoryError::Conflict(_))),
+        std::assert_matches!(
+            refused,
+            Err(crate::error::MemoryError::Conflict(_)),
             "the only identity must not be removable"
         );
         assert_eq!(
@@ -831,7 +832,7 @@ mod tests {
 
         let observed = get_account(State(state), Extension(session_for("acc_missing"))).await;
 
-        assert!(matches!(observed, Err(ApiError::NotFound)));
+        std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
     #[tokio::test]
@@ -851,7 +852,6 @@ mod tests {
 
         let observed = get_account(State(state), Extension(session_for("acc_1")))
             .await
-            .ok()
             .expect("account reads");
 
         assert_eq!(json_of(observed).await["account"]["id"], "acc_1");
@@ -866,7 +866,6 @@ mod tests {
 
         let observed = get_account(State(state), Extension(session_for("acc_1")))
             .await
-            .ok()
             .expect("account reads");
 
         assert!(json_of(observed).await["tenant_status"].is_null());
@@ -887,7 +886,6 @@ mod tests {
 
         let observed = csrf_token(State(state), Extension(session_for("acc_1")))
             .await
-            .ok()
             .expect("csrf reads");
 
         let token = json_of(observed).await["csrf_token"]
@@ -904,7 +902,6 @@ mod tests {
 
         let observed = csrf_token(State(state), Extension(session_for("acc_1")))
             .await
-            .ok()
             .expect("csrf reads");
 
         assert_eq!(
@@ -925,11 +922,9 @@ mod tests {
 
         let first = csrf_token(State(state.clone()), Extension(session_for("acc_1")))
             .await
-            .ok()
             .expect("csrf reads");
         let second = csrf_token(State(state), Extension(other))
             .await
-            .ok()
             .expect("csrf reads");
 
         assert_ne!(

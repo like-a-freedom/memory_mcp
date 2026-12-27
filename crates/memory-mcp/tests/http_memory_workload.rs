@@ -78,10 +78,10 @@ fn external_workload_refuses_missing_staging_acknowledgement() {
         Some("synthetic-test-key"),
     );
 
-    assert!(matches!(
-        result,
-        Err(ConfigError::MissingStagingAcknowledgement)
-    ));
+    std::assert_matches!(
+        result.err(),
+        Some(ConfigError::MissingStagingAcknowledgement)
+    );
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn external_workload_refuses_hosts_without_a_staging_marker() {
         Some("synthetic-test-key"),
     );
 
-    assert!(matches!(result, Err(ConfigError::NonStagingEndpoint)));
+    std::assert_matches!(result.err(), Some(ConfigError::NonStagingEndpoint));
 }
 
 #[test]
@@ -112,10 +112,10 @@ fn external_workload_accepts_only_complete_staging_configuration() {
 fn env_probe_child() {
     if std::env::var_os(ENV_PROBE).is_some() {
         let result = StagingConfig::from_environment();
-        assert!(matches!(
-            result,
-            Err(ConfigError::MissingStagingAcknowledgement)
-        ));
+        std::assert_matches!(
+            result.err(),
+            Some(ConfigError::MissingStagingAcknowledgement)
+        );
     }
 }
 

@@ -192,10 +192,7 @@ async fn addressed_page_rejects_an_unbounded_reference_list_before_lookup() {
             RecallDetail::Brief,
         )
         .await;
-    assert!(matches!(
-        result,
-        Err(memory_mcp::MemoryError::Validation(_))
-    ));
+    std::assert_matches!(result.err(), Some(memory_mcp::MemoryError::Validation(_)));
 }
 
 #[tokio::test]
@@ -317,8 +314,8 @@ async fn cursor_rechecks_grants_for_already_consumed_positions() {
             &first.cursor.expect("more"),
         )
         .await;
-    assert!(
-        matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated")
+    std::assert_matches!(
+        result.err(),Some(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated"
     );
 }
 
@@ -500,8 +497,8 @@ async fn changed_attribution_invalidates_a_cursor_even_when_the_text_is_identica
     let result = pages
         .resume("local", &tags, &first.cursor.expect("more"))
         .await;
-    assert!(
-        matches!(result,Err(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated")
+    std::assert_matches!(
+        result.err(),Some(memory_mcp::MemoryError::Validation(code)) if code=="cursor_invalidated"
     );
 }
 
@@ -846,8 +843,8 @@ async fn oversized_attribution_cannot_issue_an_empty_continuation() {
     let result = pages
         .addressed("local", &tags, &[source.source_id], RecallDetail::Brief)
         .await;
-    assert!(
-        matches!(result,Err(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget"))
+    std::assert_matches!(
+        result.err(),Some(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget")
     );
 }
 
@@ -1013,7 +1010,7 @@ fn serialized_recall_page_at_limit() {
 #[test]
 fn serialized_recall_page_above_limit() {
     let result = memory_mcp::mcp::recall_payload(&escaped_page(32769));
-    assert!(
-        matches!(result, Err(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget"))
+    std::assert_matches!(
+        result, Err(memory_mcp::MemoryError::Validation(msg)) if msg.contains("budget")
     );
 }

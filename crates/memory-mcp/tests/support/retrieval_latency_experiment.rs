@@ -1,4 +1,4 @@
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -1114,13 +1114,9 @@ fn write_report(config: &RunConfig, report: &LatencyReport) -> Result<(), String
 fn write_json_report<T: Serialize>(path: &Path, report: &T) -> Result<(), String> {
     let encoded = serde_json::to_vec_pretty(report)
         .map_err(|_| "experiment report serialization failed".to_owned())?;
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|_| {
-            "report path could not be created without overwriting an existing file".to_owned()
-        })?;
+    let mut file = std::fs::File::create_new(path).map_err(|_| {
+        "report path could not be created without overwriting an existing file".to_owned()
+    })?;
     if file.write_all(&encoded).is_err() {
         drop(file);
         let _ = fs::remove_file(path);
@@ -1383,7 +1379,7 @@ exit 1
         let log_path = directory.path().join("docker.log");
         let mut command = Command::new(std::env::current_exe().expect("test executable path"));
         command
-            .args(["--exact", test_name, "--nocapture", "--test-threads=1"])
+            .args(["--exact", test_name, "--no-capture", "--test-threads=1"])
             .env(CHILD_MODE, mode)
             .env(DOCKER_LOG, &log_path)
             .env("PATH", &bin)

@@ -224,7 +224,7 @@ async fn concurrent_fill_preserves_newer_vector() {
 }
 
 #[tokio::test]
-#[ignore = "isolated local SurrealDB query-shape matrix; run with --ignored --nocapture"]
+#[ignore = "isolated local SurrealDB query-shape matrix; run with --ignored --no-capture"]
 async fn benchmark_backfill_shapes_across_density_scale_and_dimension() {
     let indexed_wide = "SELECT * FROM fact WHERE embedding IS NONE ORDER BY fact_id ASC LIMIT 100";
     let indexed_narrow = "SELECT fact_id, fact_type, content, quote FROM fact \

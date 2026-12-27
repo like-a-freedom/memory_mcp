@@ -753,7 +753,7 @@ mod tests {
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
             .expect("body");
-        String::from_utf8_lossy(&bytes).into_owned()
+        String::from_utf8_lossy_owned(bytes.into())
     }
 
     /// The point of the whole feature: `memory_mcp` must not answer at the

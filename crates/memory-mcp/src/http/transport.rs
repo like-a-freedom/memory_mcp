@@ -203,13 +203,11 @@ async fn dispatch_mcp_request(
         // Inspect the same bounded request that rmcp will process, so resource
         // ownership is checked before rmcp sends its acknowledgement.
         let (parts, body) = req.into_parts();
-        let bytes = match axum::body::to_bytes(body, server_config.max_request_body_bytes).await {
-            Ok(bytes) => bytes,
-            Err(_) => {
-                return axum::response::IntoResponse::into_response(
-                    axum::http::StatusCode::PAYLOAD_TOO_LARGE,
-                );
-            }
+        let Ok(bytes) = axum::body::to_bytes(body, server_config.max_request_body_bytes).await
+        else {
+            return axum::response::IntoResponse::into_response(
+                axum::http::StatusCode::PAYLOAD_TOO_LARGE,
+            );
         };
         let envelope = serde_json::from_slice::<serde_json::Value>(&bytes).ok();
         let requested = envelope

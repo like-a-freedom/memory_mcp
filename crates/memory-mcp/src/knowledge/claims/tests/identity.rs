@@ -542,9 +542,7 @@ async fn offline_identity_mapping_replays_without_rewriting_history() {
 #[tokio::test]
 async fn offline_identity_mapping_resumes_after_second_page_failure() {
     let store = embedded_claim_store().await;
-    let ids = (0..129)
-        .map(|id| format!("old-{id:03}"))
-        .collect::<Vec<_>>();
+    let ids = Vec::from_fn(129, |id| format!("old-{id:03}"));
     store.db.query("FOR $key IN $keys {
             CREATE type::record('episode', $key) SET episode_id='episode:' + $key,
             source_type='document', source_id=$key, content='same', t_ingested=time::now(), policy_tags=[];

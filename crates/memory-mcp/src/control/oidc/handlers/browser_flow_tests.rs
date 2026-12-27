@@ -392,7 +392,6 @@ async fn sign_in_persists_provider_authentication_time_in_session() {
         crate::control::session::parse_session_cookie(cookie, "").expect("session cookie");
     let session = crate::control::session::resolve_session_record(&state, cookie_value)
         .await
-        .ok()
         .expect("stored session");
     assert_eq!(session.auth_time.timestamp(), auth_time);
 }
@@ -798,7 +797,6 @@ async fn an_invitation_is_accepted_and_signs_the_browser_in() {
     let flow_url =
         crate::control::oidc::start_invite_flow(&state, "acct_invited", "acct_admin", false)
             .await
-            .ok()
             .expect("the invitation flow starts");
 
     let completed = complete_flow(&provider, router, &flow_url, "invited-person").await;

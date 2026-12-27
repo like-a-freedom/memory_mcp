@@ -262,9 +262,7 @@ mod support {
     #[test]
     fn twenty_copies_retain_attribution_without_promoting_a_probe() {
         let a = assertion("a", "deployment", 1);
-        let copies: Vec<_> = (0..20)
-            .map(|id| assertion(&id.to_string(), "deployment", 1))
-            .collect();
+        let copies: Vec<_> = Vec::from_fn(20, |id| assertion(&id.to_string(), "deployment", 1));
         let parents = [a.claim_id.clone()];
         let mut evidence = vec![measured(&a, "1", "x")];
         evidence.extend(copies.iter().map(|claim| Witness {
@@ -280,9 +278,7 @@ mod support {
 
     #[test]
     fn conflict_outranks_ten_independent_measurements() {
-        let probes: Vec<_> = (0..10)
-            .map(|id| assertion(&id.to_string(), "deployment", 1))
-            .collect();
+        let probes: Vec<_> = Vec::from_fn(10, |id| assertion(&id.to_string(), "deployment", 1));
         let other = assertion("other", "deployment", 2);
         let mut evidence: Vec<_> = probes
             .iter()

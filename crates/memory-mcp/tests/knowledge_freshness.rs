@@ -34,10 +34,8 @@ mod common;
 /// between the duplicate test's two readings and fail it for a reason that has
 /// nothing to do with either test.
 async fn alone() -> tokio::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
-    LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
-        .lock()
-        .await
+    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    LOCK.lock().await
 }
 
 fn stamp() -> Option<f64> {

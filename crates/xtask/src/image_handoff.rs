@@ -2,7 +2,7 @@
 use crate::pack::PackError;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{Read, Write};
 use std::path::Path;
 
@@ -70,11 +70,7 @@ pub fn seal(
     let manifest = json!({"schema_version":1,"source_sha":source_sha,"run_id":run_id,"image_id":image_id,"archive_sha256":archive_sha256});
     let bytes = serde_json::to_vec(&manifest).map_err(refused)?;
     // Refuse an existing path, including a symlink, rather than following it.
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(directory.join("image.json"))
-        .map_err(refused)?;
+    let mut file = std::fs::File::create_new(directory.join("image.json")).map_err(refused)?;
     file.write_all(&bytes).map_err(refused)?;
     file.write_all(b"\n").map_err(refused)?;
     Ok(())
