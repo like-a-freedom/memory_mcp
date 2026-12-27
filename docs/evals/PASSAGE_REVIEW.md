@@ -56,3 +56,22 @@ match, retain the possibility of substitute evidence in future
 source audits. If readers disagree on more than a quarter of the
 41 comparisons, revise the review question before extending this
 method. No product change follows from this screen.
+
+## Mask check before joining readings
+
+We verified both packets against the same 41 pairs. Each listed
+panel had one message. The other panel had one excerpt in 31 pairs
+and two to seven in ten. Counting each request and its two **ordered**
+lists of dated texts once after restoring orientation leaves 37
+distinct comparisons. Two appeared twice and one three times.
+Keep the planned 41 as primary. As a sensitivity check, count a
+distinct comparison as strict only if all its repeated ratings
+are Same. Record how often each reader changed category between
+identical materials. A duplicate shown in a different position or
+orientation may receive a different label.
+
+The listed side appeared on the left 20 times for A and 21 times
+for B. Each reader indicated one position per side. Among strict
+matches count how often both chose the same two positions. Even
+that does not establish that readers interpreted exactly the same
+clause. No extra deliberation or tie-break round.
