@@ -17,6 +17,9 @@ Nine pairs remain unresolved. The comparison recorded at least
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the
 previous build found two. Only eight of 84 synthetic searches changed.
+In the [archived requests](DOLPHINBENCH_QUOTE_EXPOSURE.md#decision-on-27-december-2026),
+13 of 600 tasks used quotes. Even counting every interruption gives
+16 potential changes, below the 30 needed to justify a separate trial.
 The benchmark score still describes the 3.4.0 run.
 
 [Recount the data](dolphinbench-2026-12-25/README.md) ·

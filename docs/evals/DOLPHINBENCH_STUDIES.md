@@ -42,9 +42,12 @@ and dropped the other two styles. The [revised server](DOLPHINBENCH_QUOTE_CONTRO
 recovered all seven complete sources in each affected case. The other
 76 searches kept their membership and order. The [mixed controls](DOLPHINBENCH_QUOTE_CONTROLS.md#mixed-conditions)
 found no extra sources. The [recall skill](../../skills/memory-recall/SKILL.md)
-now describes the unordered all-term behavior. Before any task trial,
-measure how often ordinary requests encounter this failure mode. Keep
-quote-specific stress cases separate from the primary estimate.
+now describes the unordered all-term behavior. The [request audit](DOLPHINBENCH_QUOTE_EXPOSURE.md#decision-on-27-december-2026)
+found quotes in 13 of 600 tasks. Including every interruption raises
+that to 16, below the 30 required for a five-point gain on the recorded
+traffic. Keep the fix and defer a separate trial. Wording varied on
+repeated tasks. Reassess exposure on independent histories before
+extending this conclusion. Keep quote-specific stress cases separate.
 
 ### Matched controls
 
