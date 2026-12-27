@@ -1,6 +1,6 @@
 # Improve memory-assisted task completion
 Label: wayfinder:map
-Status: open
+Status: resolved
 
 ## Destination
 
@@ -55,12 +55,33 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 
 ## Implementation
 
-All 36 study decisions are recorded. Review the two changes to
-`recall` that preserve source order and eligibility. Mark clipped
-prefixes individually and allow an explicit overview page size.
-Verify budget and cursor behavior, default compatibility and access
-boundaries before closing. Reopen a study only if new evidence could
-change a product decision.
+**Closed 27 December 2026.** All 36 cards have decisions. The archive
+replay, client comparison and independent reviews are complete. All
+model budgets are closed. The measured task result is still 317/600.
+
+* [Implemented](../../docs/evals/DECISIONS.md#recall-changes) a
+  per-source clipping marker and optional overview size. The
+  default remains eight positions for discovery. A combined miss
+  now explains how to preserve the subject. Ambiguous names need
+  clarification before another search.
+* [Checked](../../docs/evals/DECISIONS.md#page-replay) all 312
+  eligible searches on three copied histories. All 19,177 positions
+  kept their order. Size 16 reduced full traversal calls from 2,410
+  to 1,211 and increased first-page bytes by 83.7%. The extra links
+  measure exposure. They do not establish better actions.
+* [Optimized](../../docs/evals/DECISIONS.md#two-word-searches)
+  two-word discovery. The candidate lookup now has two text scans
+  instead of four. The 72 comparisons preserved all ordered items.
+* **Review complete.** The 513th candidate regression failed when
+  the ranking bound was bypassed. The old Rust selection API still
+  compiles. Incompatible readers reject explicitly sized cursors.
+  CLI and HTTP checks covered continuation, isolation and grants.
+  The order of the client trials comes from the executed schedule.
+  Cards 20 and 36 were initially active together. Keep future
+  decisions sequential.
+
+Reopen a question only under the
+[conditions in the log](../../docs/evals/DOLPHINBENCH_HYPOTHESES.md#open-questions).
 
 ## Out of scope
 

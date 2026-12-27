@@ -4,9 +4,13 @@
 · [Hypothesis log](DOLPHINBENCH_HYPOTHESES.md)
 · [Earlier counterexamples](FINDINGS.md)
 
-These are falsifiable proposals. The 25 December run is closed. No new
-inference is authorized by this document. Keep application behavior,
-tool descriptions and embedded skills independent of any benchmark.
+**27 December 2026.** The study cycle is closed. The server now
+[marks clipped excerpts and accepts an explicit overview size](DECISIONS.md#recall-changes).
+It keeps the existing ranking. The client keeps its original
+instructions. The 25 December task grades stand. The designs below
+explain the decisions and the conditions for any future comparison.
+Keep application behavior, tool descriptions and embedded skills
+independent of any benchmark.
 
 ## P0 · Protect correctness and measurement
 
@@ -223,8 +227,11 @@ that appears only after pagination suggests ordering or page size.
 An ID with a hidden passage suggests excerpt choice. Start this
 diagnosis with the [depth and known-day controls](dolphinbench-2026-12-25/clue-depth.md).
 The earlier, pre-request analysis left 79 gaps in failed tasks and used
-a different cutoff. At the effect cutoff, prioritize three separate tests
-for the 76 gaps left by the initial probes in failures.
+a different cutoff. The actors had 76 remaining gaps at the effect
+cutoff. We kept [page size under caller control](DECISIONS.md#page-replay),
+left [date filters explicit](YEAR_AND_CONSTRAINTS.md#recount-and-decision)
+and rejected [automatic rewording](BOUND_REWORDING.md#results--keep-the-cursor-option).
+The following checks would apply to a new proposal.
 
 | Where the listed source appeared | Test on new histories | Discard the change if |
 |---|---|---|

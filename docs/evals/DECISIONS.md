@@ -221,13 +221,53 @@ In 293 searches the server reported `selection_limit`. More pages
 cannot recover sources outside those selections. The replay measures
 neither model tokens nor what the agent would choose to do.
 
-For the final compatibility check use the same requests, both page
-sizes and the reviewed executable. Freeze the two first pages per
-request before joining any listed sources. Count the distinct required
-fact positions linked to those pages per task, across these searches
-only. Show passes and failures separately. A source link can point to
-a clause outside the excerpt. Do not select a different page size,
-change the default or grade actions from these counts.
+### What the first pages exposed
+
+We [fixed the comparison](decisions/page-replay.csv) before joining
+the first pages to the reference links (commit `903e5cbb`). We ran
+the same searches with the reviewed server at `2314141f` and both
+page sizes. The counts, offsets, clipping totals and compact page
+sizes matched the first replay. The first eight items always formed
+the prefix of the wider page. We froze those pages before looking
+up the listed sources.
+
+| Original grade | Tasks | Searches | Required fact positions | Linked at 8 → 16 | Tasks with every position linked at 8 → 16 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fail | 83 | 107 | 175 | 89 → 113 | 31 → 44 |
+| Pass | 173 | 205 | 352 | 280 → 302 | 131 → 142 |
+| Total | 256 | 312 | 527 | 369 → 415 | 162 → 186 |
+
+For each task we took the union of the first pages of these
+hints-only requests. We counted a position once if at least one of
+its listed sources appeared. This excludes other reads the agent
+made. Of the 27 tasks that gained a link, 15 were failures. In 13 of
+those failures every position now had a link. A listed note can
+still hide the decisive clause beyond its excerpt. These are
+opportunities to verify evidence, **not additional passes**.
+
+There was a cost. Across both grades the wider pages added 2,419
+items, of which 2,377 fell outside the listed source set. Such items
+can be useful but demand inspection. Keep the existing default and
+let the caller choose. The [task rows](decisions/first-page.csv) use
+`eight` for the default and `wide` for 16. The `items` and `outside`
+counts include repeats across searches. The `distinct` counts
+deduplicate sources within each task. The `complete` flag means
+that all required fact positions had a link on those pages.
+
+Executable SHA-256 values for the local stdio runs follow.
+
+| Build | SHA-256 |
+| --- | --- |
+| Previous local server | `ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5` |
+| Initial page replay | `415d8a60438613b556feb2ed59bf448c818953e38195cc9883425b14fdc8db89` |
+| Reviewed server | `c94cedb539b56e6fd2f7619332819a0c389fc446791b477bec708768d39ed473` |
+
+These are local builds, separate from the 3.4.0 executable that
+produced the historical grades. During review we also reproduced
+a mixed-version cursor failure. An older reader returned nine rows
+when the caller requested one. The new handle format makes that
+reader return `cursor_invalidated`. A compatible reader returns one.
+Ordinary cursors resumed across versions in both directions.
 
 ### Independent controls
 
@@ -257,7 +297,8 @@ match. The source query now intersects the two indexed postings once
 and reuses the matched stems for scoring. On SurrealDB 4.1.5 the
 [physical plan check](../../crates/memory-mcp/tests/retrieval_query_projection.rs)
 found two text scans instead of four in that candidate lookup. This
-counts plan operators, not disk reads, process memory or latency.
+counts plan operators. We did not measure disk reads, memory or latency
+in this check.
 At 512 eligible candidates a short exact phrase could still rank first.
 At 513 the same phrase fell outside the pool. Temporarily bypassing
 the cutoff made the second [test](../../crates/memory-mcp/tests/agent_contract/hints.rs)

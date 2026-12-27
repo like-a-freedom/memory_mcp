@@ -4,6 +4,13 @@
 Each link leads to the evidence or the proposed test. A result applies
 only to the stated comparison.
 
+**Current decision.** All 36 study cards have a disposition. We
+[implemented changes to recall](DECISIONS.md#recall-changes) and
+kept the default page size and ranking. We rejected both
+[automatic expansion](DECISIONS.md#result--reject-automatic-expansion)
+and [a new client reminder](DECISIONS.md#result--keep-the-client-instruction-unchanged).
+All model budgets are closed. There is no new task score.
+
 Keep negative results. Record what changed, the control, the unit, gains and losses,
 unresolved cases and the decision. Reopen a question only if the new
 test can change that decision.
@@ -64,6 +71,14 @@ help choose a test. They cannot predict how many tasks a fix will recover.
 
 ## Search
 
+| Product decision | Evidence | Limit |
+| --- | --- | --- |
+| [Mark clipped prefixes individually](DECISIONS.md#page-replay) | **Implemented.** The previous build left 7,337 of 17,381 clipped excerpts unmarked on the item. The updated build marked every one. | An offset says where text starts. Open the full note to check missing context. |
+| [Allow explicit overview page sizes](DECISIONS.md#page-replay) | **Implemented, opt-in.** With 16 instead of eight, 304 of 312 searches took fewer calls to traverse. The first replies used 83.7% more bytes in total. | The server reported `selection_limit` on 293 searches. Paging cannot recover excluded sources. |
+| [Make 16 the default for discovery](DECISIONS.md#what-the-first-pages-exposed) | **Keep eight.** The first pages linked all required fact positions in 44/83 failures at 16 versus 31/83 at eight. Across both grades 2,377 of 2,419 extra items fell outside the listed set. | No agent ran in this comparison. The extra context may help or distract. |
+| [Preserve the subject when optional wording misses](#quick-check-with-both-topic-words--27-december) | **Implemented as advice.** A combined miss can prompt the caller to keep the required query and omit optional hints. An ambiguous identity needs clarification first. | No automatic retry. A subject match alone cannot establish the remaining conditions. |
+| [Use each required posting once for two plain words](DECISIONS.md#two-word-searches) | **Implemented.** The candidate plan used two text scans instead of four. All 72 bilingual comparisons preserved the result. | This says nothing about the cause of the production timeout. |
+
 The 27 December studies below used synthetic histories. Only the
 word-overlap comparison asked Luna to make a change. The remaining
 comparisons measured sources, passages or decisions from a fixed reader.
@@ -114,8 +129,10 @@ All 48 searches ended within two pages (64 search calls). Four workers
 took 91 seconds including store setup. No agent or judge ran.
 
 These are selected, previously inspected fixtures with shared layouts.
-Keep the independent prose test open. Measure distractors before
-considering a broader query. No change to guidance or task grades.
+The [independent prose check](RECALL_HINT_DIAGNOSTICS.md#what-changed-on-new-prose)
+then found losses under paraphrase in two of 12 projects. Changing
+wording again [lost more complete sets than it gained](BOUND_REWORDING.md#results--keep-the-cursor-option).
+Keep the required subject and make any broader read an explicit choice.
 
 ## Actions and grading
 
@@ -132,19 +149,20 @@ considering a broader query. No change to guidance or task grades.
 
 ## Open questions
 
-These proposals require new histories. Paid calls need a new budget.
-Freeze the comparison and rejection criteria before each run.
-Keep answer keys out of search,
-agent prompts and product rules.
+The current work stops at the decisions below. These gaps limit what
+we can claim. Reopen one only when there is new evidence or a specific
+change to qualify. Freeze the comparison and rejection criteria first.
+Paid calls need a new budget. Keep answer keys out of search, agent
+prompts and product rules.
 
-| Question | What would resolve it? |
-| --- | --- |
-| When does a rule transfer to a new identifier? | Validate ambiguous formats on independent, labeled public requests before counting transfer opportunities. On new projects vary a family rule, an exact exception and a namesake. Keep the requested target fixed and count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |
-| When does a shared detail preserve all the applicable conditions? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
-| Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
-| Where could another read help? | Of [76 remaining gaps](dolphinbench-2026-12-25/clue-depth.md), 23 appeared deeper, 22 only in shorter periods and 31 stayed absent on the listed day. Test page allocation, time density and independent paraphrases separately. |
-| Will a change improve actual tasks? | Run a [fresh paired trial](DOLPHINBENCH_STUDIES.md#p2--qualify-the-leading-intervention) only after a safety and cost check. Measure completed actions, harms, missing grades, tokens and p95. |
-| Does the database stay within limits under the target load? | [Local pressure tests](../performance/RECALL_PRESSURE_4_1_5.md) could not identify the incident query. Compare cold and warm runs on a disposable restore with stage logs and memory counters. |
+| Question | Decision now | What could change it? |
+| --- | --- | --- |
+| Can a rule transfer to another identifier? | Keep [literal boundaries](RECALL_LITERAL_BOUNDARIES.md). The recognizer missed positive controls. | Independent labels for family rules, exact exceptions and namesakes. Count wrong transfers with the target fixed. |
+| Does a shared detail preserve all conditions? | Leave unverified equivalents unresolved. | A blind comparison of [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers at the time of each effect. |
+| Does a date constrain the note or the fact? | Keep [time filters explicit](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help). | New examples with different announcement, effective and withdrawal dates. Reject wrong-period actions. |
+| Can a second read help? | Offer page size control. Of [76 gaps](dolphinbench-2026-12-25/clue-depth.md), 23 appeared deeper, 22 only in narrower periods and 31 stayed absent on the listed day. | A caller-visible signal that separates these cases without relying on a known answer, losing a correction or admitting a namesake. |
+| Did completed tasks improve? | **Unmeasured.** Keep 317/600 as the historical result. | A [fresh paired trial](DOLPHINBENCH_STUDIES.md#p2--qualify-the-leading-intervention) after a safety and cost check. Include harms, missing grades, tokens and p95. |
+| Does the database stay within limits at target load? | [Local tests](../performance/RECALL_PRESSURE_4_1_5.md) could not identify the incident query. | A disposable restore with the target load, stage logs and memory counters. Compare cold and warm runs. |
 
 ## Earlier tests
 

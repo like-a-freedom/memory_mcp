@@ -9,6 +9,17 @@ There were 279 graded failures and four unresolved attempts. This
 measures one agent, memory configuration, simulator and judge. We have
 no official submission or paired estimate of the latest server changes.
 
+**27 December · [What changed in recall](DECISIONS.md#recall-changes).**
+All 36 study decisions are recorded. In a replay of 312 searches,
+the updated server marked 7,337 clipped prefixes that previously
+lacked an offset. With 16 overview positions instead of eight, reading
+the same selections took 1,211 calls instead of 2,410. The first
+replies were 84% larger in total. Eight remains the default with
+hints. For [83 previously failed tasks](DECISIONS.md#what-the-first-pages-exposed),
+the first pages linked every required fact to a listed message in
+44 cases at size 16 and 31 cases at eight. The agent did not repeat
+the tasks. The original grades stand.
+
 **27 December · [What history added](DOLPHINBENCH_CALIBRATION.md#results).**
 Both arms shared a client and the 3.4.0 executable. The client and CLI
 changed between dates. On 120 previously attempted assignments, Luna
@@ -243,6 +254,10 @@ The original task grades stand.
 
 ## What remains
 
+These are conditions for revisiting decisions. The current comparison
+is closed. The [hypothesis log](DOLPHINBENCH_HYPOTHESES.md#open-questions)
+records which evidence would justify more work.
+
 1. **Verify the controls.** Two missing tools were reproducible. Recheck
    the catalog on any new simulator. Review ambiguous cases blind to
    verdicts. The [matched search comparison](WORD_OVERLAP.md#what-went-wrong)
@@ -257,8 +272,10 @@ The original task grades stand.
    transfers but missed some destinations in separate notes.
    [Using the role in the first search](OWNER_FIRST.md#why-the-gains-did-not-hold)
    helped with literal matches and lost answers under paraphrase.
-   Keep the topic terms fixed and check whether missing corrections
-   appear on later pages.
+   The [fixed-topic check](DOLPHINBENCH_HYPOTHESES.md#quick-check-with-both-topic-words--27-december)
+   found four corrections on page two with the literal role. The
+   paraphrase missed all 16 even after paging. Keep the distinction
+   between a clipped source and a source outside the selection.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing
