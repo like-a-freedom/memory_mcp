@@ -20,7 +20,8 @@ def run(root, out):
     digests = sorted(
         f"{hashlib.sha256(raw).hexdigest()}  {name}" for name, raw in data.items()
     )
-    if digests != sorted((root / "inputs.sha256").read_text().splitlines()):
+    manifest = (root / "inputs.sha256").read_bytes()
+    if digests != sorted(manifest.decode().splitlines()):
         raise ValueError("Unexpected input digest")
     pairs, blocks = [], {}
     for block in ("a", "b"):
@@ -34,26 +35,30 @@ def run(root, out):
         pairs.extend(rows)
 
     effects = controls()
-    ok = all(r["matched"] for r in effects)
+    ok = len(effects) == 8 and all(r["matched"] for r in effects)
     decision = {
+        "study": {
+            "adapter": "draft_check/1",
+            "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
+            "bytes": sum(map(len, data.values())),
+            "selection": "all",
+            "label_trust": "weak",
+            "source": "Independent synthetic correspondence with author intent, without independent adjudication",
+        },
         "blocks": blocks,
         "effects_ok": ok,
         "eligible": ok and all(b["eligible"] for b in blocks.values()),
     }
     out.mkdir(exist_ok=True)
-    for name, payload in (
-        ("pairs", pairs),
-        ("effects", effects),
-        ("decision", decision),
-    ):
-        path = out / (name + ".json")
-        raw = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode()
-        if path.exists():
-            if path.read_bytes() != raw:
-                raise ValueError("Report drift")
-        else:
-            with path.open("xb") as f:
-                f.write(raw)
+    path = out / "decision.json"
+    payload = dict(decision, pairs=pairs, effects=effects)
+    raw = (json.dumps(payload, indent=2, sort_keys=True) + "\n").encode()
+    if path.exists():
+        if path.read_bytes() != raw:
+            raise ValueError("Report drift")
+    else:
+        with path.open("xb") as f:
+            f.write(raw)
     return decision
 
 

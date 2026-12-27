@@ -41,7 +41,10 @@ class Panel(unittest.TestCase):
         decision = run(self.root, self.out)
         self.assertTrue(decision["eligible"])
         self.assertTrue(decision["effects_ok"])
-        self.assertEqual(len(json.loads((self.out / "pairs.json").read_bytes())), 48)
+        report = json.loads((self.out / "decision.json").read_bytes())
+        self.assertEqual(len(report["pairs"]), 48)
+        self.assertEqual(len(report["effects"]), 8)
+        self.assertEqual(report["study"], decision["study"])
 
     def test_changed_author_material_stops_before_creating_a_report(self):
         path = self.root / "letters-b.json"
@@ -70,3 +73,10 @@ class Panel(unittest.TestCase):
         self.write("intent-b", {"b01": KEY})
         with self.assertRaisesRegex(ValueError, "block"):
             run(self.root, self.out)
+
+    def test_decision_is_traced_to_weak_labels_and_exact_manifest(self):
+        result = run(self.root, self.out)
+        digest = hashlib.sha256((self.root / "inputs.sha256").read_bytes()).hexdigest()
+        self.assertEqual(result["study"]["manifest_sha256"], digest)
+        self.assertEqual(result["study"]["label_trust"], "weak")
+        self.assertEqual(result["study"]["selection"], "all")
