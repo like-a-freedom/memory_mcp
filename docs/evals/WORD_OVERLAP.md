@@ -87,7 +87,7 @@ attempts. Total tokens count input and output once.
 ### Frozen artifacts
 
 The local [controller](../../crates/eval-harness/participants/dolphinbench/comparison/run.py)
-at `5553aa4b` binds the scripts, input and evidence hashes, response
+at `6e610067` binds the scripts, input and evidence hashes, response
 schemas, executable, selected model IDs and ordered actor packets. It
 uses the [pinned upstream harness](DOLPHINBENCH_RELEASE.json). Only
 `--execute` can dispatch inference. For offline collection, start in
@@ -108,4 +108,11 @@ has fresh IDs, clocks and timings. Its digest will differ.
 | Memory MCP 3.5.0 | `ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5` |
 | Codex CLI 0.180.0-alpha.5.1 | `f1216cc853fff4bb8a82febef6aa2b6f5569741df1d35fd69c778127b9e1e268` |
 | MCP capture | `0e9794aa94c86450358046180f02ffa48d97a5993517d54af4685043f4dca33e` |
-| Experiment manifest | `2c8f7f352ab976e2bc542b36175acc62c00b9b3149388c70cc28d47add55532a` |
+| Experiment manifest | `2ee1d0ee5779f552ee9f32503fdb39d42cffc63fd62b194ee03ab3387ebde68d` |
+
+Before any reservations, a second review found two gaps. The controller
+now checks the upstream checkout before each dispatch and handles 429
+errors from all transport stages. This supersedes the unused manifest
+in `6a25f431`. Comparing the two manifests showed that only the digest
+of `comparison/run.py` changed. The capture, inputs, settings, schedule
+and response limit stayed fixed.
