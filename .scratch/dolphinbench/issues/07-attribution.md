@@ -1,7 +1,8 @@
 # Does verification preserve conditions and attribution?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 03
 
 ## Question
