@@ -89,21 +89,36 @@ pub(in crate::memory) async fn observation_subject(
             subject: SubjectMatch::Ambiguous(bindings),
         });
     }
+    // Keep the existing handling of a lone delimiter. With two or more,
+    // only the original spelling tells us which marks form a pair.
     let surface = raw
         .matches(super::DOUBLE_QUOTES)
         .nth(1)
         .map(|_| super::query_mode::evidence_query_surface(raw));
-    let (opening, suffix) = surface
-        .as_deref()
-        .and_then(|text| quoted_context(text, key))
-        .unwrap_or(("", &form[key.len()..]));
+    let subject = SubjectMatch::Resolved {
+        matched: key.to_owned(),
+        bindings,
+    };
+    let (opening, suffix) = if let Some(text) = surface.as_deref()
+        && form != key
+    {
+        let Some(context) = quoted_context(text, key) else {
+            // If a normalized key cuts through a single original token,
+            // keep the caller's spelling instead of guessing where to split.
+            return Ok(ObservationQuery {
+                effective: text.to_owned(),
+                literal: None,
+                subject,
+            });
+        };
+        context
+    } else {
+        ("", &form[key.len()..])
+    };
     Ok(ObservationQuery {
         literal: (key != name).then(|| format!("{opening}{key}{suffix}")),
         effective: format!("{opening}{name}{suffix}"),
-        subject: SubjectMatch::Resolved {
-            matched: key.to_owned(),
-            bindings,
-        },
+        subject,
     })
 }
 
@@ -114,18 +129,23 @@ fn quoted_context<'a>(raw: &'a str, key: &str) -> Option<(&'a str, &'a str)> {
     use crate::knowledge::entity_resolution::normalize_entity_name;
 
     let text = profile_body(raw.trim()).unwrap_or(raw.trim());
-    let start =
-        text.trim_start_matches(|c: char| c.is_whitespace() || super::DOUBLE_QUOTES.contains(&c));
-    let mut suffix = start;
-    for _ in key.split_whitespace() {
+    let (prefix, _) = text.split_once(subject_span(text))?;
+    let mut suffix = &text[prefix.len()..];
+    let mut remaining = key;
+    loop {
         let word = suffix.trim_start();
-        suffix = &word[word.find(char::is_whitespace)?..];
+        let (token, rest) = word.split_at(word.find(char::is_whitespace)?);
+        let normalized = normalize_entity_name(token);
+        suffix = rest;
+        if remaining == normalized {
+            break;
+        }
+        remaining = remaining.strip_prefix(&normalized)?.strip_prefix(' ')?;
     }
-    let original = start.strip_suffix(suffix)?;
-    if normalize_entity_name(original) != key {
-        return None;
-    }
-    Some((text.strip_suffix(start)?, suffix))
+    // Keep what precedes a quote. Dropping a mention marker from @"name
+    // would turn an embedded mark into a word boundary.
+    let opening = prefix.trim_end_matches(|c| !super::DOUBLE_QUOTES.contains(&c));
+    Some((opening, suffix))
 }
 
 fn profile_body(query: &str) -> Option<&str> {
@@ -146,6 +166,10 @@ pub(super) fn normalized_subject(query: &str) -> String {
     let query_surface = super::query_mode::evidence_query_surface(query);
     let lowered = query_surface.trim().to_lowercase();
     let subject = profile_body(&lowered).unwrap_or(&lowered);
+    crate::shared::search::normalize_text(subject_span(subject))
+}
+
+fn subject_span(subject: &str) -> &str {
     // Outer prose punctuation can wrap a subject. Stripping every symbol
     // also removes signs and units that disambiguate a numeric constraint.
     let mut subject = super::trim_observation_term(subject);
@@ -156,7 +180,7 @@ pub(super) fn normalized_subject(query: &str) -> String {
     if !subject.split_whitespace().next_back().is_some_and(numeric) {
         subject = subject.trim_end_matches(|c: char| !c.is_alphanumeric());
     }
-    crate::shared::search::normalize_text(subject)
+    subject
 }
 
 #[derive(serde::Serialize)]

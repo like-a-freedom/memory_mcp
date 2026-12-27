@@ -28,6 +28,68 @@ async fn quoting_an_entire_query_prevents_descriptive_fallback_after_alias_resol
 }
 
 #[tokio::test]
+async fn a_mention_prefix_does_not_weaken_an_entire_quoted_query() {
+    let body = search_keeper(
+        json!({"query":r#""@Keeper 12 soil moisture drainage""#}),
+        &["Cora tracked soil moisture."],
+    )
+    .await;
+    assert_eq!(body["items"], json!([]), "{body}");
+}
+
+#[tokio::test]
+async fn a_quote_embedded_after_a_mention_marker_is_not_a_prose_delimiter() {
+    let body = search_keeper(
+        json!({"query":r#"@"Keeper 12 soil moisture" weekly"#}),
+        &["Cora tracked soil moisture weekly."],
+    )
+    .await;
+    assert_eq!(body["items"], json!([]), "{body}");
+}
+
+#[tokio::test]
+async fn a_mention_prefix_keeps_the_literal_code_after_a_quoted_condition() {
+    let expected = "Cora tracked soil moisture HX-9／B.";
+    let body = search_keeper(
+        json!({"query":r#"@Keeper 12 "soil moisture" HX-9／B"#}),
+        &[expected, "Cora tracked soil moisture HX-9/B."],
+    )
+    .await;
+    let items = body["items"].as_array().expect("sources");
+    assert_eq!(items.len(), 1, "{body}");
+    assert_eq!(items[0]["content"], expected);
+}
+
+#[tokio::test]
+async fn unicode_space_expansion_inside_an_alias_cannot_change_a_quoted_constraint() {
+    let mut client = Client::new().await;
+    // NFKC expands the spacing diaeresis into a space and combining mark.
+    let expected = "Cora tracked soil moisture HX-9／B.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Roster.","identity":{"name":"Cora","aliases":["Keeper¨12"]}},
+                {"content":expected},
+                {"content":"Cora tracked soil moisture HX-9/B."}
+            ]}),
+        )
+        .await;
+
+    let reply = client
+        .call(
+            "recall",
+            json!({"query":r#"Keeper¨12 "soil moisture" HX-9／B"#}),
+        )
+        .await;
+    let items = reply["structuredContent"]["items"]
+        .as_array()
+        .expect("sources");
+    assert_eq!(items.len(), 1, "{reply}");
+    assert_eq!(items[0]["content"], expected);
+}
+
+#[tokio::test]
 async fn quoting_an_entire_hint_keeps_every_clue_after_alias_resolution() {
     let expected = "Cora tracked soil moisture.";
     let body = search_keeper(
