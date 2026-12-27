@@ -10,6 +10,7 @@ pub struct Cli {
 }
 
 #[derive(Subcommand)]
+#[cfg_attr(test, derive(Debug))]
 pub enum Command {
     /// Emit only the hashes and counts needed to preregister an agent-managed task manifest.
     HashAgentManagedTasks {

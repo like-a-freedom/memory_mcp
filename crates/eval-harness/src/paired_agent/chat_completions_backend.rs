@@ -425,6 +425,7 @@ fn run_agent_phase<M: super::chat_completions::MemoryToolSession>(
 
 #[derive(Clone, Copy, clap::ValueEnum, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(test, derive(Debug))]
 pub enum RecallCaptureMode {
     Live,
     FixedReply,

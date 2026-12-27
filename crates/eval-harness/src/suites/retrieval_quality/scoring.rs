@@ -45,16 +45,18 @@ pub(crate) fn score_quality(
     let prohibited_free = unique
         .iter()
         .all(|key| !expected.prohibited_keys.contains(key.as_str()));
-    let duplicate_fraction = if actual.ranked_keys.is_empty() {
-        0.0
-    } else {
-        (actual.ranked_keys.len() - unique.len()) as f64 / actual.ranked_keys.len() as f64
+    let fraction = |count: usize, total: usize| {
+        std::num::NonZeroUsize::new(total).map(|total| count as f64 / total.get() as f64)
     };
+    let duplicate_fraction = fraction(
+        actual.ranked_keys.len() - unique.len(),
+        actual.ranked_keys.len(),
+    )
+    .unwrap_or(0.0);
 
     Ok(QualityScores {
-        precision: (!unique.is_empty()).then(|| unique_allowed as f64 / unique.len() as f64),
-        recall: (!expected.required_evidence_groups.is_empty())
-            .then(|| covered_groups as f64 / expected.required_evidence_groups.len() as f64),
+        precision: fraction(unique_allowed, unique.len()),
+        recall: fraction(covered_groups, expected.required_evidence_groups.len()),
         abstention: Some(actual.ranked_keys.is_empty()),
         false_abstention: (!expected.expect_empty).then_some(actual.ranked_keys.is_empty()),
         duplicate_fraction,

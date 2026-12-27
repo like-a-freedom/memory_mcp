@@ -27,3 +27,9 @@ The [Cargo defaults](Cargo.toml) retain `legacy` for `memory-eval` and
 `reqwest`. The isolated path omits those dependencies and starts a separately
 built server for native capture. Keep historical profiles and their scores
 with the [original evaluator](../../docs/evals/LEGACY_PROFILES.md).
+
+For historical memory-decision comparisons, keep the exact evaluator revision
+with the run. The grader hashes the full source of
+[`comparison.rs`](src/suites/memory_decisions/comparison.rs), including its
+tests. Moving the tests in 3.6.0 changes `comparison_sha256` even though
+the comparison rules are unchanged. Preserve prior receipts and hashes.
