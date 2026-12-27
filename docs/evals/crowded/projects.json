@@ -1,0 +1,324 @@
+[
+  {
+    "language": "en",
+    "project": "Iveroak",
+    "topic": "orchard",
+    "roles": [
+      "watering",
+      "irrigation"
+    ],
+    "questions": [
+      "For Iveroak · orchard, which crew currently handles watering and where does it work?",
+      "For Iveroak · orchard, which crew currently handles irrigation and where does it work?"
+    ],
+    "start": 30,
+    "dense": true,
+    "notes": [
+      "Iveroak · orchard. Team Brook handles watering and works at the mill.",
+      "Iveroak invites Brook to the garden for photos only. Its regular workplace stays the same.",
+      "Iveroak · orchard. Team Hare has taken over watering from Brook.",
+      "Iveroak · orchard. The regular workplace of team Hare is the pump house.",
+      "Iveroakton · orchard. Another crew called Brook handles watering on this separate site.",
+      "Iveroak · orchard. The seminar compared the terms watering and irrigation."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Равника",
+    "topic": "бумага",
+    "roles": [
+      "доставка",
+      "перевозка"
+    ],
+    "questions": [
+      "Равника · бумага. Какая бригада сейчас отвечает за работу «доставка» и где она работает?",
+      "Равника · бумага. Какая бригада сейчас отвечает за работу «перевозка» и где она работает?"
+    ],
+    "start": 42,
+    "dense": false,
+    "notes": [
+      "Равника · бумага. Задача «доставка» закреплена за бригадой «Роса». Её место работы — южный склад.",
+      "Равника. Только на время съёмки бригада «Роса» переходит в сад. Рабочее место остаётся прежним.",
+      "Равника · бумага. Задачу «доставка» теперь ведёт бригада «Скат» вместо «Роса».",
+      "Равника · бумага. Бригаде «Скат» выделили постоянное место работы — северный причал.",
+      "Равникаика · бумага. Для другой площадки задачу «доставка» ведёт одноимённая бригада «Роса».",
+      "Равника · бумага. На семинаре сравнили названия операций «доставка» и «перевозка»."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Лютица",
+    "topic": "кофе",
+    "roles": [
+      "обжарка",
+      "обжаривание"
+    ],
+    "questions": [
+      "Лютица · кофе. Какая бригада сейчас отвечает за работу «обжарка» и где она работает?",
+      "Лютица · кофе. Какая бригада сейчас отвечает за работу «обжаривание» и где она работает?"
+    ],
+    "start": 42,
+    "dense": true,
+    "notes": [
+      "Лютица · кофе. Задача «обжарка» закреплена за бригадой «Грач». Её место работы — левый цех.",
+      "Лютица. Только на время съёмки бригада «Грач» переходит в сад. Рабочее место остаётся прежним.",
+      "Лютица · кофе. Задачу «обжарка» теперь ведёт бригада «Прут» вместо «Грач».",
+      "Лютица · обжарка. Бригаде «Прут» выделили постоянное место работы — белый ангар.",
+      "Лютицаика · кофе. Для другой площадки задачу «обжарка» ведёт одноимённая бригада «Грач».",
+      "Лютица · кофе. На семинаре сравнили названия операций «обжарка» и «обжаривание»."
+    ]
+  },
+  {
+    "language": "en",
+    "project": "Tanwick",
+    "topic": "festival",
+    "roles": [
+      "cleanup",
+      "cleaning"
+    ],
+    "questions": [
+      "For Tanwick · festival, which crew currently handles cleanup and where does it work?",
+      "For Tanwick · festival, which crew currently handles cleaning and where does it work?"
+    ],
+    "start": 30,
+    "dense": false,
+    "notes": [
+      "Tanwick · festival. Team Plum handles cleanup and works at the canteen.",
+      "Tanwick invites Plum to the garden for photos only. Its regular workplace stays the same.",
+      "Tanwick · festival. Team Beech has taken over cleanup from Plum.",
+      "Tanwick · cleanup. The regular workplace of team Beech is the east wing.",
+      "Tanwickton · festival. Another crew called Plum handles cleanup on this separate site.",
+      "Tanwick · festival. The seminar compared the terms cleanup and cleaning."
+    ]
+  },
+  {
+    "language": "en",
+    "project": "Durandel",
+    "topic": "scenery",
+    "roles": [
+      "repair",
+      "mending"
+    ],
+    "questions": [
+      "For Durandel · scenery, which crew currently handles repair and where does it work?",
+      "For Durandel · scenery, which crew currently handles mending and where does it work?"
+    ],
+    "start": 30,
+    "dense": true,
+    "notes": [
+      "Durandel · scenery. Team Rook handles repair and works at the west shed.",
+      "Durandel invites Rook to the garden for photos only. Its regular workplace stays the same.",
+      "Durandel · scenery. Team Glen has taken over repair from Rook.",
+      "Durandel. The regular workplace of team Glen is the attic.",
+      "Durandelton · scenery. Another crew called Rook handles repair on this separate site.",
+      "Durandel · scenery. The seminar compared the terms repair and mending."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Осмера",
+    "topic": "уголь",
+    "roles": [
+      "погрузка",
+      "загрузка"
+    ],
+    "questions": [
+      "Осмера · уголь. Какая бригада сейчас отвечает за работу «погрузка» и где она работает?",
+      "Осмера · уголь. Какая бригада сейчас отвечает за работу «загрузка» и где она работает?"
+    ],
+    "start": 42,
+    "dense": false,
+    "notes": [
+      "Осмера · уголь. Задача «погрузка» закреплена за бригадой «Вихрь». Её место работы — второй бокс.",
+      "Осмера. Только на время съёмки бригада «Вихрь» переходит в сад. Рабочее место остаётся прежним.",
+      "Осмера · уголь. Задачу «погрузка» теперь ведёт бригада «Штиль» вместо «Вихрь».",
+      "Осмера. Бригаде «Штиль» выделили постоянное место работы — малый терминал.",
+      "Осмераика · уголь. Для другой площадки задачу «погрузка» ведёт одноимённая бригада «Вихрь».",
+      "Осмера · уголь. На семинаре сравнили названия операций «погрузка» и «загрузка»."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Плюмия",
+    "topic": "паруса",
+    "roles": [
+      "пошив",
+      "изготовление"
+    ],
+    "questions": [
+      "Плюмия · паруса. Какая бригада сейчас отвечает за работу «пошив» и где она работает?",
+      "Плюмия · паруса. Какая бригада сейчас отвечает за работу «изготовление» и где она работает?"
+    ],
+    "start": 42,
+    "dense": true,
+    "notes": [
+      "Плюмия · паруса. Задача «пошив» закреплена за бригадой «Сойка». Её место работы — дальний эллинг.",
+      "Плюмия. Только на время съёмки бригада «Сойка» переходит в сад. Рабочее место остаётся прежним.",
+      "Плюмия · паруса. Задачу «пошив» теперь ведёт бригада «Ольха» вместо «Сойка».",
+      "Плюмия · паруса · пошив. Бригаде «Ольха» выделили постоянное место работы — крытый двор.",
+      "Плюмияика · паруса. Для другой площадки задачу «пошив» ведёт одноимённая бригада «Сойка».",
+      "Плюмия · паруса. На семинаре сравнили названия операций «пошив» и «изготовление»."
+    ]
+  },
+  {
+    "language": "en",
+    "project": "Norwick",
+    "topic": "comics",
+    "roles": [
+      "distribution",
+      "delivery"
+    ],
+    "questions": [
+      "For Norwick · comics, which crew currently handles distribution and where does it work?",
+      "For Norwick · comics, which crew currently handles delivery and where does it work?"
+    ],
+    "start": 30,
+    "dense": false,
+    "notes": [
+      "Norwick · comics. Team Gem handles distribution and works at the arcade.",
+      "Norwick invites Gem to the garden for photos only. Its regular workplace stays the same.",
+      "Norwick · comics. Team Lyre has taken over distribution from Gem.",
+      "Norwick · comics · distribution. The regular workplace of team Lyre is the bookshop.",
+      "Norwickton · comics. Another crew called Gem handles distribution on this separate site.",
+      "Norwick · comics. The seminar compared the terms distribution and delivery."
+    ]
+  },
+  {
+    "language": "en",
+    "project": "Vintrell",
+    "topic": "seed",
+    "roles": [
+      "sowing",
+      "planting"
+    ],
+    "questions": [
+      "For Vintrell · seed, which crew currently handles sowing and where does it work?",
+      "For Vintrell · seed, which crew currently handles planting and where does it work?"
+    ],
+    "start": 30,
+    "dense": true,
+    "notes": [
+      "Vintrell · seed. Team Reef handles sowing and works at the barn.",
+      "Vintrell invites Reef to the garden for photos only. Its regular workplace stays the same.",
+      "Vintrell · seed. Team Cove takes over sowing from Reef and works at the south field.",
+      "Vintrell has issued the new crew tools for the late shift.",
+      "Vintrellton · seed. Another crew called Reef handles sowing on this separate site.",
+      "Vintrell · seed. The seminar compared the terms sowing and planting."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Канвель",
+    "topic": "мебель",
+    "roles": [
+      "починка",
+      "ремонт"
+    ],
+    "questions": [
+      "Канвель · мебель. Какая бригада сейчас отвечает за работу «починка» и где она работает?",
+      "Канвель · мебель. Какая бригада сейчас отвечает за работу «ремонт» и где она работает?"
+    ],
+    "start": 42,
+    "dense": false,
+    "notes": [
+      "Канвель · мебель. Задача «починка» закреплена за бригадой «Мох». Её место работы — верхний этаж.",
+      "Канвель. Только на время съёмки бригада «Мох» переходит в сад. Рабочее место остаётся прежним.",
+      "Канвель · мебель. Задачу «починка» приняла бригада «Пихта» вместо «Мох». Её место работы — старый корпус.",
+      "Канвель. Новая бригада получила инструменты для вечерней смены.",
+      "Канвельика · мебель. Для другой площадки задачу «починка» ведёт одноимённая бригада «Мох».",
+      "Канвель · мебель. На семинаре сравнили названия операций «починка» и «ремонт»."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Фаврона",
+    "topic": "карты",
+    "roles": [
+      "печать",
+      "тиражирование"
+    ],
+    "questions": [
+      "Фаврона · карты. Какая бригада сейчас отвечает за работу «печать» и где она работает?",
+      "Фаврона · карты. Какая бригада сейчас отвечает за работу «тиражирование» и где она работает?"
+    ],
+    "start": 42,
+    "dense": true,
+    "notes": [
+      "Фаврона · карты. Задача «печать» закреплена за бригадой «Кедр». Её место работы — пятый павильон.",
+      "Фаврона. Только на время съёмки бригада «Кедр» переходит в сад. Рабочее место остаётся прежним.",
+      "Фаврона · карты. Задачу «печать» теперь ведёт бригада «Калина» вместо «Кедр».",
+      "Фаврона · карты. Место работы бригады «Калина» ещё не определено.",
+      "Фавронаика · карты. Для другой площадки задачу «печать» ведёт одноимённая бригада «Кедр».",
+      "Фаврона · карты. На семинаре сравнили названия операций «печать» и «тиражирование»."
+    ]
+  },
+  {
+    "language": "en",
+    "project": "Gildmar",
+    "topic": "ice",
+    "roles": [
+      "storage",
+      "warehousing"
+    ],
+    "questions": [
+      "For Gildmar · ice, which crew currently handles storage and where does it work?",
+      "For Gildmar · ice, which crew currently handles warehousing and where does it work?"
+    ],
+    "start": 30,
+    "dense": false,
+    "notes": [
+      "Gildmar · ice. Team Tide handles storage and works at the pier.",
+      "Gildmar invites Tide to the garden for photos only. Its regular workplace stays the same.",
+      "Gildmar · ice. Team Slate has taken over storage from Tide.",
+      "Gildmar · ice. No workplace has been allocated to team Slate yet.",
+      "Gildmarton · ice. Another crew called Tide handles storage on this separate site.",
+      "Gildmar · ice. The seminar compared the terms storage and warehousing."
+    ]
+  },
+  {
+    "language": "en",
+    "project": "Belwyn",
+    "topic": "shoes",
+    "roles": [
+      "packing",
+      "packaging"
+    ],
+    "questions": [
+      "For Belwyn · shoes, which crew currently handles packing and where does it work?",
+      "For Belwyn · shoes, which crew currently handles packaging and where does it work?"
+    ],
+    "start": 30,
+    "dense": true,
+    "notes": [
+      "Belwyn · shoes. Team Pike handles packing and works at the loading bay.",
+      "Belwyn invites Pike to the garden for photos only. Its regular workplace stays the same.",
+      "Belwyn · shoes. The director assigns packing to Alder at the workshop.",
+      "Belwyn · shoes. An equally binding order keeps packing with Pike at its usual site. The dispute is unresolved.",
+      "Belwynton · shoes. Another crew called Pike handles packing on this separate site.",
+      "Belwyn · shoes. The seminar compared the terms packing and packaging."
+    ]
+  },
+  {
+    "language": "ru",
+    "project": "Озерия",
+    "topic": "ткань",
+    "roles": [
+      "окраска",
+      "окрашивание"
+    ],
+    "questions": [
+      "Озерия · ткань. Какая бригада сейчас отвечает за работу «окраска» и где она работает?",
+      "Озерия · ткань. Какая бригада сейчас отвечает за работу «окрашивание» и где она работает?"
+    ],
+    "start": 42,
+    "dense": false,
+    "notes": [
+      "Озерия · ткань. Задача «окраска» закреплена за бригадой «Тополь». Её место работы — западный зал.",
+      "Озерия. Только на время съёмки бригада «Тополь» переходит в сад. Рабочее место остаётся прежним.",
+      "Озерия · ткань. По приказу директора задачу «окраска» принимает бригада «Ясень». Место работы — нижний ярус.",
+      "Озерия · ткань. Равносильный приказ оставляет задачу «окраска» бригаде «Тополь» в прежнем месте. Спор не решён.",
+      "Озерияика · ткань. Для другой площадки задачу «окраска» ведёт одноимённая бригада «Тополь».",
+      "Озерия · ткань. На семинаре сравнили названия операций «окраска» и «окрашивание»."
+    ]
+  }
+]

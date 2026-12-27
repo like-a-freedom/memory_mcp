@@ -1,0 +1,14 @@
+{
+  "en": [
+    "{head}. {terms}Log {n}. The coordinator printed the meeting agenda.",
+    "{head}. {terms}Log {n}. The clerk filed another copy of the agenda.",
+    "{head}. {terms}Log {n}. The printer needs paper for the next agenda.",
+    "{head}. {terms}Log {n}. Everyone received a calendar reminder."
+  ],
+  "ru": [
+    "{head}. {terms}Запись {n}. Координатор распечатал повестку встречи.",
+    "{head}. {terms}Запись {n}. Секретарь подшил ещё один экземпляр повестки.",
+    "{head}. {terms}Запись {n}. Для печати повестки нужна бумага.",
+    "{head}. {terms}Запись {n}. Все получили напоминание о встрече."
+  ]
+}
