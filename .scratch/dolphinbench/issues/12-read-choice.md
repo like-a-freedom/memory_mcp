@@ -1,7 +1,8 @@
 # Can a caller choose when to continue from the visible reply alone?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 05, 07
 
 ## Question
