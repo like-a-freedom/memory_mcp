@@ -50,9 +50,9 @@ class QuoteExposure(unittest.TestCase):
         del journal["completed"]
         store(path, journal)
 
-    def pins(self):
+    def pins(self, limit=4):
         plan = {
-            "limit": 4,
+            "limit": limit,
             "tasks": [row["task"] for row in self.schedule],
             "schedule": self.schedule,
         }
@@ -101,7 +101,7 @@ class QuoteExposure(unittest.TestCase):
         self.assertEqual(arm["histories"]["hints.straight"], 1)
         self.assertEqual(arm["histories"]["marked"], 2)
         self.assertEqual(arm["by_history"]["north"]["calls"]["both"], 1)
-        self.assertEqual(arm["tasks"]["fallback"], 0)
+        self.assertEqual(arm["tasks"]["fallback_candidate"], 0)
         self.assertEqual(report["arms"]["empty"]["tasks"]["marked"], 0)
         self.assertEqual(report["arms"]["empty"]["calls"]["ids"], 1)
 
@@ -119,14 +119,21 @@ class QuoteExposure(unittest.TestCase):
             ],
         )
 
-        arm = audit(self.root, *self.pins())["arms"]["history"]
+        arm = audit(self.root, *self.pins(limit=5))["arms"]["history"]
 
         self.assertEqual(arm["calls"]["marked"], 3)
         self.assertEqual(arm["calls"]["query.compatibility"], 1)
         self.assertEqual(arm["calls"]["query.straight"], 1)
-        self.assertEqual(arm["calls"]["fallback"], 3)
+        self.assertEqual(arm["calls"]["fallback_candidate"], 3)
         self.assertEqual(arm["calls"]["marked_expansion"], 1)
-        self.assertEqual(arm["tasks"]["fallback"], 1)
+        self.assertEqual(arm["tasks"]["fallback_candidate"], 1)
+
+    def test_matching_ledger_cannot_authorize_more_calls_than_scheduled(self):
+        self.add("north", "001", history=[{"query": "first"}, {"query": "second"}])
+        pins = self.pins(limit=2)
+
+        with self.assertRaisesRegex(ValueError, "budget"):
+            audit(self.root, *pins)
 
     def test_interrupted_attempts_overlap_with_visible_exposure(self):
         self.add(

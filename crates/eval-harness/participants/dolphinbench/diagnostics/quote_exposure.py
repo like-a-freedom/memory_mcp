@@ -44,7 +44,7 @@ def markers(args):
     if args.get("include_partial") is True:
         flags.add("expansion")
     if "marked" in flags and fields == ["query"]:
-        flags.add("fallback")
+        flags.add("fallback_candidate")
         if "expansion" in flags:
             flags.add("marked_expansion")
     return flags
@@ -65,6 +65,8 @@ def summarize(groups):
 
 
 def attempt_flags(attempt, journal, calls, limit):
+    if len(calls) > limit - 1:
+        raise ValueError("Exceeded the scheduled tool budget")
     flags = {"assigned"}
     if attempt["status"] == "executed":
         if (
