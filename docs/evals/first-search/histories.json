@@ -1,0 +1,242 @@
+[
+  {
+    "topic": "Copper Crumb stall",
+    "questions": [
+      "Who currently handles the stall's opening checklist?",
+      "Who is now responsible for checking the stall before opening?"
+    ],
+    "messages": [
+      "For Copper Crumb, the opening checklist belongs to Melvo.",
+      "The oat biscuits sold out during the trial.",
+      "Copper Crumb's opening checklist now belongs to Tavin, replacing Melvo.",
+      "Melvo still handles the separate Copper Cup drinks cart.",
+      "Ressa proposed taking over the checklist, but no one approved it.",
+      "The striped awning arrived with a small tear."
+    ]
+  },
+  {
+    "topic": "Дворовое кино",
+    "questions": [
+      "Какой зал выделен команде регистрации?",
+      "В каком помещении размещается команда записи зрителей?"
+    ],
+    "messages": [
+      "Для показа заказали запасной удлинитель.",
+      "Команда «Велма» получила зал «Сосна».",
+      "Кассу соседнего клуба ведёт команда «Велми».",
+      "Регистрацию зрителей дворового кино поручили команде «Велма».",
+      "Предложение перенести регистрацию на улицу не одобрено.",
+      "На афише исправили время начала мультфильма."
+    ]
+  },
+  {
+    "topic": "Little Sprout seed shelf",
+    "questions": [
+      "What is the confirmed borrowing limit per visitor?",
+      "How many seed packets may one visitor borrow?"
+    ],
+    "messages": [
+      "The Little Sprout labels will use large print.",
+      "The nearby Little Shoot shelf allows two packets per visitor.",
+      "A proposal to allow six packets at Little Sprout remains unapproved.",
+      "The confirmed Little Sprout borrowing limit is four seed packets per visitor.",
+      "Vemra donated a tray for returned envelopes.",
+      "The bean packets need a separate moisture check."
+    ]
+  },
+  {
+    "topic": "Ремонтная суббота",
+    "questions": [
+      "Каков утверждённый бюджет ремонтной субботы?",
+      "Сколько денег окончательно выделено на ремонтную субботу?"
+    ],
+    "messages": [
+      "На ремонтную среду выделено пять тысяч рублей.",
+      "Для субботы предложили бюджет восемь тысяч, решения ещё нет.",
+      "Мастер Левран принёс набор отвёрток.",
+      "Смета субботы пока ожидает согласования.",
+      "На плакате заменили рисунок чайника.",
+      "Запасные розетки хранятся у команды «Тевра»."
+    ]
+  },
+  {
+    "topic": "Выставка глины",
+    "questions": [
+      "Кто сейчас отвечает за упаковку экспонатов?",
+      "Кому поручена упаковка работ для выставки?"
+    ],
+    "messages": [
+      "Упаковку работ выставки глины поручили Нарвеле.",
+      "Для витрины привезли серый лён.",
+      "Упаковкой соседней выставки стекла занимается Дорвин.",
+      "Предложение передать упаковку Мелрине ещё не принято.",
+      "На выставке глины Севран заменяет Нарвелу в упаковке работ.",
+      "Пробную табличку напечатали слишком мелко."
+    ]
+  },
+  {
+    "topic": "Willow Bend paddle day",
+    "questions": [
+      "Which room is assigned to the paddle day's safety team?",
+      "What room does the outing's safety crew have?"
+    ],
+    "messages": [
+      "The Fernet team is assigned the Alder room.",
+      "The paddle day will use the eastern launch ramp.",
+      "The paddle day's safety role belongs to the Fernet team.",
+      "The Fernell team handles snacks for a different outing.",
+      "Moving the safety crew to the cabin was proposed but not approved.",
+      "The spare paddles have fresh yellow tape."
+    ]
+  },
+  {
+    "topic": "Книжный круг",
+    "questions": [
+      "До какого дня принимают заявки на встречу?",
+      "Какой день утверждён последним для записи на встречу?"
+    ],
+    "messages": [
+      "Для детского кружка запись заканчивается в среду.",
+      "Книжный круг будет обсуждать короткие рассказы.",
+      "Продлить запись до субботы предложили, но не согласовали.",
+      "Для встречи книжного круга подтверждён срок записи до пятницы.",
+      "Тарвена принесла новые закладки.",
+      "В комнате заменили лампу у окна."
+    ]
+  },
+  {
+    "topic": "Cloud Mat rooftop class",
+    "questions": [
+      "What is the confirmed maximum class size?",
+      "How many participants are officially allowed in the rooftop class?"
+    ],
+    "messages": [
+      "The courtyard class has a confirmed limit of twelve participants.",
+      "For Cloud Mat, a limit of nine was proposed without approval.",
+      "The rooftop mats arrived in two colors.",
+      "Cloud Mat's capacity decision is still pending.",
+      "Nerlo offered to carry the speaker upstairs.",
+      "The rain plan needs a clearer map of the entrance."
+    ]
+  },
+  {
+    "topic": "Bright Bundle toy swap",
+    "questions": [
+      "Who currently approves toys for the swap?",
+      "Who now has responsibility for accepting toys into the exchange?"
+    ],
+    "messages": [
+      "At Bright Bundle, toy acceptance is assigned to Velrin.",
+      "The puzzle table needs a larger cloth.",
+      "Morva suggested taking toy acceptance, but the proposal was not approved.",
+      "The separate Bright Button clothing swap uses Delsa for acceptance.",
+      "Bright Bundle toy acceptance is reassigned to Kavro, replacing Velrin.",
+      "Two empty crates were set aside for packing."
+    ]
+  },
+  {
+    "topic": "Фотоутро",
+    "questions": [
+      "Какой зал закреплён за командой выдачи камер?",
+      "В каком зале размещена команда, выдающая камеры участникам?"
+    ],
+    "messages": [
+      "Выдачу камер на фотоутре поручили команде «Невро».",
+      "Маршрут прогулки проходит через старый сад.",
+      "Команда «Невра» выдаёт бинокли другой группе.",
+      "Предложение выдать камеры у ворот осталось без одобрения.",
+      "Команде «Невро» выделили зал «Липа».",
+      "В коробке нашлись запасные ремни."
+    ]
+  },
+  {
+    "topic": "Green Pocket compost pilot",
+    "questions": [
+      "What is the confirmed collection day for this pilot?",
+      "On which day will the pilot's scraps be collected?"
+    ],
+    "messages": [
+      "The Green Pocket pilot uses buckets with brown lids.",
+      "Collection for the separate Green Patch garden happens on Tuesday.",
+      "Green Pocket's confirmed collection day is Thursday.",
+      "A switch to Monday was suggested but has not been approved.",
+      "The notice needs a picture showing acceptable scraps.",
+      "Ralven will count the empty buckets after the demonstration."
+    ]
+  },
+  {
+    "topic": "Танцевальный вечер",
+    "questions": [
+      "Во сколько утверждено начало танцевального вечера?",
+      "Какое время начала окончательно согласовано для вечера?"
+    ],
+    "messages": [
+      "Детская репетиция подтверждена на шесть часов.",
+      "Для вечера предложили начало в семь, но решения нет.",
+      "На костюмах заменили серебристые ленты.",
+      "Время начала вечера ещё не согласовано.",
+      "Звук проверит Марвелла.",
+      "Гардеробу привезли дополнительные номерки."
+    ]
+  },
+  {
+    "topic": "Швейная мастерская",
+    "questions": [
+      "Какой день сейчас назначен для получения ткани?",
+      "На какой день перенесена выдача ткани мастерской?"
+    ],
+    "messages": [
+      "Ткань для швейной мастерской выдадут во вторник.",
+      "Для примерки подготовили ширму.",
+      "У вышивального клуба выдача ткани остаётся в среду.",
+      "Предложение выдавать ткань в субботу не одобрено.",
+      "Выдачу ткани швейной мастерской перенесли со вторника на пятницу.",
+      "Нарвис проверил ножницы перед занятием."
+    ]
+  },
+  {
+    "topic": "Reedlight bird count",
+    "questions": [
+      "What color vests belong to the count's route marshals?",
+      "Which vest color identifies the bird count's route team?"
+    ],
+    "messages": [
+      "The tally sheets now have wider margins.",
+      "The Orven team has violet vests.",
+      "The Orvel team uses orange vests for another survey.",
+      "The Reedlight route marshal role is assigned to the Orven team.",
+      "A request for green marshal vests was not approved.",
+      "The spare binocular straps are packed with the pencils."
+    ]
+  },
+  {
+    "topic": "Лига головоломок",
+    "questions": [
+      "Сколько минут длится утверждённый тур?",
+      "Какова подтверждённая продолжительность одного тура?"
+    ],
+    "messages": [
+      "Для юниорской лиги тур длится двадцать минут.",
+      "Лига головоломок получила новые столы.",
+      "Утверждённая длительность тура лиги головоломок — тридцать минут.",
+      "Сократить тур до пятнадцати минут предложили без согласования.",
+      "Велрина подготовила запасные карандаши.",
+      "В расписании исправили название комнаты."
+    ]
+  },
+  {
+    "topic": "Kind Basket pantry drive",
+    "questions": [
+      "Where is the confirmed drop-off point for Kind Basket?",
+      "Which location has been approved for pantry donations?"
+    ],
+    "messages": [
+      "The Kind Parcel clothing drive accepts bags at the library porch.",
+      "Using the east lobby for Kind Basket was proposed but not approved.",
+      "The donation boxes now have reinforced bottoms.",
+      "Kind Basket's drop-off location is still awaiting a decision.",
+      "Tervin offered to sort canned vegetables.",
+      "The packing session will need more plain labels."
+    ]
+  }
+]

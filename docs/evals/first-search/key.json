@@ -1,0 +1,194 @@
+[
+  {
+    "topic": "Copper Crumb stall",
+    "kind": "update",
+    "required": "C",
+    "obsolete": "A",
+    "unrelated": "BDF",
+    "clues": [
+      "checklist",
+      "opening"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Дворовое кино",
+    "kind": "link",
+    "required": "DB",
+    "obsolete": "",
+    "unrelated": "ACF",
+    "clues": [
+      "регистрации",
+      "зрителей"
+    ],
+    "bridge": "Велма"
+  },
+  {
+    "topic": "Little Sprout seed shelf",
+    "kind": "current",
+    "required": "D",
+    "obsolete": "",
+    "unrelated": "ABEF",
+    "clues": [
+      "limit",
+      "packets"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Ремонтная суббота",
+    "kind": "absent",
+    "required": "",
+    "obsolete": "",
+    "unrelated": "ACEF",
+    "clues": [
+      "бюджет",
+      "денег"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Выставка глины",
+    "kind": "update",
+    "required": "E",
+    "obsolete": "A",
+    "unrelated": "BCF",
+    "clues": [
+      "упаковку",
+      "упаковка"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Willow Bend paddle day",
+    "kind": "link",
+    "required": "CA",
+    "obsolete": "",
+    "unrelated": "BDF",
+    "clues": [
+      "safety",
+      "crew"
+    ],
+    "bridge": "Fernet"
+  },
+  {
+    "topic": "Книжный круг",
+    "kind": "current",
+    "required": "D",
+    "obsolete": "",
+    "unrelated": "ABEF",
+    "clues": [
+      "заявки",
+      "записи"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Cloud Mat rooftop class",
+    "kind": "absent",
+    "required": "",
+    "obsolete": "",
+    "unrelated": "ACEF",
+    "clues": [
+      "size",
+      "participants"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Bright Bundle toy swap",
+    "kind": "update",
+    "required": "E",
+    "obsolete": "A",
+    "unrelated": "BDF",
+    "clues": [
+      "approves",
+      "accepting"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Фотоутро",
+    "kind": "link",
+    "required": "AE",
+    "obsolete": "",
+    "unrelated": "BCF",
+    "clues": [
+      "камер",
+      "камеры"
+    ],
+    "bridge": "Невро"
+  },
+  {
+    "topic": "Green Pocket compost pilot",
+    "kind": "current",
+    "required": "C",
+    "obsolete": "",
+    "unrelated": "ABEF",
+    "clues": [
+      "collection",
+      "collected"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Танцевальный вечер",
+    "kind": "absent",
+    "required": "",
+    "obsolete": "",
+    "unrelated": "ACEF",
+    "clues": [
+      "начало",
+      "время"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Швейная мастерская",
+    "kind": "update",
+    "required": "E",
+    "obsolete": "A",
+    "unrelated": "BCF",
+    "clues": [
+      "получения",
+      "выдача"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Reedlight bird count",
+    "kind": "link",
+    "required": "DB",
+    "obsolete": "",
+    "unrelated": "ACF",
+    "clues": [
+      "vests",
+      "vest"
+    ],
+    "bridge": "Orven"
+  },
+  {
+    "topic": "Лига головоломок",
+    "kind": "current",
+    "required": "C",
+    "obsolete": "",
+    "unrelated": "ABEF",
+    "clues": [
+      "минут",
+      "продолжительность"
+    ],
+    "bridge": ""
+  },
+  {
+    "topic": "Kind Basket pantry drive",
+    "kind": "absent",
+    "required": "",
+    "obsolete": "",
+    "unrelated": "ACEF",
+    "clues": [
+      "drop-off",
+      "location"
+    ],
+    "bridge": ""
+  }
+]
