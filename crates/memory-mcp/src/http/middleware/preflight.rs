@@ -25,6 +25,10 @@ use std::time::{Duration, Instant};
 use super::preflight_budget::{PreflightRefusal, PreflightReservation};
 use crate::http::HttpState;
 
+#[path = "legacy_batch.rs"]
+mod batch;
+use batch::legacy_batch;
+
 /// Whether a revision belongs to the legacy era: a known revision that still
 /// has an `initialize` handshake. Membership is tested against rmcp's own list
 /// rather than by comparing dates, so a malformed or near-miss string is not
@@ -52,21 +56,28 @@ pub(crate) struct ValidatedMcpRequest {
     pub(crate) ingest_cost: Option<(u64, u64)>,
 }
 
-/// Preserve the task extension field that the current rmcp filter does not
-/// deserialize. Validation runs after authentication and scope authorization,
-/// before the request reaches the SDK.
+/// Preserve protocol validation errors across authentication and scope checks.
+/// Includes task extension fields the SDK does not deserialize and malformed
+/// standard requests that its untagged decoder treats as custom methods.
 #[derive(Clone, Debug)]
-struct TaskSubscriptionError {
+struct PrevalidatedRpcError {
     id: Value,
     error: rmcp::ErrorData,
 }
 
+pub(super) fn has_prevalidated_error(req: &axum::extract::Request) -> bool {
+    req.extensions().get::<PrevalidatedRpcError>().is_some()
+}
+
 pub async fn validate_task_subscription(req: axum::extract::Request, next: Next) -> Response {
-    if let Some(TaskSubscriptionError { id, error }) =
-        req.extensions().get::<TaskSubscriptionError>()
+    if let Some(PrevalidatedRpcError { id, error }) = req.extensions().get::<PrevalidatedRpcError>()
     {
         return (
-            StatusCode::BAD_REQUEST,
+            if error.code == rmcp::model::ErrorCode::METHOD_NOT_FOUND {
+                StatusCode::NOT_FOUND
+            } else {
+                StatusCode::BAD_REQUEST
+            },
             [(header::CONTENT_TYPE, "application/json")],
             serde_json::json!({"jsonrpc":"2.0", "id":id, "error":error}).to_string(),
         )
@@ -583,6 +594,31 @@ pub async fn prevalidate_mcp(
             return plain_error(status, message);
         }
     };
+    if let Ok(Value::Array(members)) = serde_json::from_slice::<Value>(&bytes) {
+        return legacy_batch(
+            parts,
+            members,
+            next,
+            state.config.body_limit_bytes,
+            state,
+            reservation,
+        )
+        .await;
+    }
+    let response = validate_collected(parts, bytes, next).await;
+    drop(reservation);
+    response
+}
+
+/// The same validation and downstream stack serves individual requests and
+/// legacy batch members. Nested arrays reach this single-message validator
+/// and therefore cannot recursively expand work.
+async fn validate_collected(
+    parts: axum::http::request::Parts,
+    bytes: Bytes,
+    next: Next,
+) -> Response {
+    let headers = parts.headers.clone();
     let value: Value = match serde_json::from_slice(&bytes) {
         Ok(value) => value,
         Err(_) => return request_error(&Value::Null, &headers, -32700, "invalid JSON"),
@@ -752,7 +788,7 @@ pub async fn prevalidate_mcp(
             .as_array()
             .filter(|ids| ids.iter().all(Value::is_string))
         else {
-            return Some(TaskSubscriptionError {
+            return Some(PrevalidatedRpcError {
                 id,
                 error: rmcp::ErrorData::invalid_params("taskIds must be an array of strings", None),
             });
@@ -770,7 +806,7 @@ pub async fn prevalidate_mcp(
         if capabilities.supports_tasks() {
             return None;
         }
-        Some(TaskSubscriptionError {
+        Some(PrevalidatedRpcError {
             id,
             error: rmcp::ErrorData::missing_required_client_capability(
                 rmcp::model::ClientCapabilities::builder()
@@ -780,15 +816,26 @@ pub async fn prevalidate_mcp(
         })
     })
     .flatten();
+    let dispatch_error = (!modern_version
+        .is_some_and(|_| matches!(body_method, "initialize" | "ping")))
+    .then(|| crate::mcp::method::request_dispatch_error(&value))
+    .flatten()
+    .or_else(|| {
+        (body_method == "tools/call"
+            && expected_name.is_some_and(|name| crate::mcp::access::tool_scope(name).is_none()))
+        .then(|| rmcp::ErrorData::invalid_params("unknown tool", None))
+    })
+    .map(|error| PrevalidatedRpcError {
+        id: value["id"].clone(),
+        error,
+    });
     drop(value);
     let mut request = axum::http::Request::from_parts(parts, axum::body::Body::from(bytes));
     request.extensions_mut().insert(validated);
-    if let Some(error) = task_subscription_error {
+    if let Some(error) = task_subscription_error.or(dispatch_error) {
         request.extensions_mut().insert(error);
     }
-    let response = next.run(request).await;
-    drop(reservation);
-    response
+    next.run(request).await
 }
 
 #[cfg(test)]

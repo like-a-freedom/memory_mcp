@@ -78,6 +78,18 @@ pub async fn authenticate(
     mut req: axum::extract::Request,
     next: Next,
 ) -> Response {
+    if let Err(response) = authenticate_request(&state, &mut req).await {
+        return response;
+    }
+    next.run(req).await
+}
+
+/// Shared credential check for ordinary requests and the outer batch stream.
+/// Batch members additionally recheck credentials through the normal stack.
+pub(super) async fn authenticate_request(
+    state: &HttpState,
+    req: &mut axum::extract::Request,
+) -> Result<(), Response> {
     let header = req
         .headers()
         .get(axum::http::header::AUTHORIZATION)
@@ -106,7 +118,7 @@ pub async fn authenticate(
                         // denial, never on a request OAuth goes on to accept.
                         other => {
                             let not_an_api_key = matches!(other, AuthDecision::NotApplicable);
-                            match oauth_bearer(&state, credentials).await {
+                            match oauth_bearer(state, credentials).await {
                                 Ok(Some(principal)) => AuthDecision::Allow(principal),
                                 Err(crate::http::oauth::TokenError::ProviderUnavailable {
                                     retry_after,
@@ -114,13 +126,17 @@ pub async fn authenticate(
                                     let error = crate::control::error::ApiError::OidcUnavailable {
                                         retry_after,
                                     };
-                                    return match req
-                                        .extensions()
-                                        .get::<crate::http::logging::RequestId>()
-                                    {
-                                        Some(id) => error.at_request(id.as_uuid()).into_response(),
-                                        None => error.into_response(),
-                                    };
+                                    return Err(
+                                        match req
+                                            .extensions()
+                                            .get::<crate::http::logging::RequestId>()
+                                        {
+                                            Some(id) => {
+                                                error.at_request(id.as_uuid()).into_response()
+                                            }
+                                            None => error.into_response(),
+                                        },
+                                    );
                                 }
                                 Ok(None) | Err(_) => {
                                     if not_an_api_key {
@@ -153,10 +169,13 @@ pub async fn authenticate(
         }
     };
     let AuthDecision::Allow(principal) = decision else {
-        return unauthorized_response(&state, req.extensions().get::<super::ValidatedMcpRequest>());
+        return Err(unauthorized_response(
+            state,
+            req.extensions().get::<super::ValidatedMcpRequest>(),
+        ));
     };
     req.extensions_mut().insert(principal);
-    next.run(req).await
+    Ok(())
 }
 
 /// Enforce the authenticated credential's grants against the validated operation.
@@ -184,7 +203,16 @@ pub async fn authorize_scope(
                 return StatusCode::FORBIDDEN.into_response();
             }
         }
-        let Some(required) = required_scope(request) else {
+        let required = if crate::mcp::method::unimplemented_method(&request.method) {
+            Some(ScopeRequirement::AnyMemory)
+        } else {
+            required_scope(request)
+        };
+        let Some(required) = required.or_else(|| {
+            // A decoded protocol error still needs an authenticated credential
+            // with a memory grant. Known operations retain their specific scope.
+            super::preflight::has_prevalidated_error(&req).then_some(ScopeRequirement::AnyMemory)
+        }) else {
             return StatusCode::FORBIDDEN.into_response();
         };
         let permitted = match required {

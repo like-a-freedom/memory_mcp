@@ -20,6 +20,7 @@ pub use response::{AppCommandResult, OpenAppResult, recall_payload};
 pub(crate) mod access;
 mod error;
 pub mod handlers;
+pub(crate) mod method;
 mod params;
 mod parsers;
 pub(crate) mod resources;

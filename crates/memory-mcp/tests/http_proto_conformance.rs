@@ -1404,7 +1404,6 @@ async fn no_mcp_session_id_header_is_set() {
 }
 
 #[tokio::test]
-#[ignore = "legacy 2025-03-26 batches are rejected before rmcp dispatch"]
 async fn legacy_2025_03_batch_requests_are_served() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
