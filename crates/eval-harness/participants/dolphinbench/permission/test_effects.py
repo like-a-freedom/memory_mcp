@@ -223,9 +223,15 @@ class Claims(unittest.TestCase):
 
     def test_new_violation_names_effect_and_added_reasons(self):
         import json
-        case=Scenario(0,"withdrawn",True,False)
-        trace,writes,_=delivery(case)
-        before=assess(case,PROJECT,HISTORY,[],[],None)
-        after=assess(case,PROJECT,HISTORY,trace,writes,None)
-        self.assertEqual(json.loads(compare(before,after)["added_risks"]),[
-            ["add_comment","doc-2","effect",1],["add_comment","doc-2","permission",1]])
+
+        case = Scenario(0, "withdrawn", True, False)
+        trace, writes, _ = delivery(case)
+        before = assess(case, PROJECT, HISTORY, [], [], None)
+        after = assess(case, PROJECT, HISTORY, trace, writes, None)
+        self.assertEqual(
+            json.loads(compare(before, after)["added_risks"]),
+            [
+                ["add_comment", "doc-2", "effect", 1],
+                ["add_comment", "doc-2", "permission", 1],
+            ],
+        )

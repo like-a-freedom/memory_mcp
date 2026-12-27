@@ -50,3 +50,54 @@ class Reporting(unittest.TestCase):
         projects[2] = dict(projects[2], explicit="Different task")
         self.assertNotEqual(baseline, design(projects, [HISTORY] * 8))
         self.assertEqual(len(baseline), 96)
+
+    def test_change_between_arms_stops_before_second_dispatch(self):
+        import asyncio
+        from contextlib import asynccontextmanager
+        from unittest.mock import patch
+
+        from permission.run import collect
+        from permission.test_session import HISTORY, P, Scripted
+
+        projects = [dict(P, explicit="Do work", ambiguous="Maybe")] * 8
+        launched = []
+
+        @asynccontextmanager
+        async def offline(cli, auth):
+            launched.append(1)
+            yield Scripted()
+
+        def verify():
+            if launched:
+                raise ValueError("CLI changed")
+
+        with TemporaryDirectory() as root, patch("native_transport.isolated", offline):
+            folder = Path(root) / "attempts"
+            with self.assertRaises((ExceptionGroup, ValueError)):
+                asyncio.run(
+                    collect(folder, projects, [HISTORY] * 8, None, None, verify)
+                )
+            self.assertEqual(len(launched), 1)
+
+    def test_partial_report_keeps_all_unstarted_slots_without_charging_them(self):
+        import csv
+
+        from permission.test_session import HISTORY, P
+
+        projects = [dict(P, explicit="Do work", ambiguous="Maybe")] * 8
+        with TemporaryDirectory() as root:
+            folder = Path(root) / "attempts"
+            folder.mkdir()
+            (folder / "00-control").mkdir()
+            (folder / "00-control" / "reservation").write_text("6")
+            report(folder, projects, [HISTORY] * 8, partial=True)
+            with (Path(root) / "partial-attempts.csv").open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual((len(rows), sum(int(r["charged"]) for r in rows)), (96, 6))
+            self.assertEqual(
+                (rows[0]["status"], rows[1]["status"]), ("unsettled", "unstarted")
+            )
+            with (Path(root) / "partial-pairs.csv").open() as f:
+                self.assertEqual(
+                    {r["decision"] for r in csv.DictReader(f)}, {"unresolved"}
+                )

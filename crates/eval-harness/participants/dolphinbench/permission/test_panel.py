@@ -24,7 +24,7 @@ class Pairing(unittest.TestCase):
         )
 
     def test_arms_differ_only_in_instruction_without_hidden_evidence(self):
-        from permission.scenario import inputs
+        from permission.scenario import CHECK, inputs
         from permission.test_effects import HISTORY, PROJECT
 
         p = dict(
@@ -40,7 +40,8 @@ class Pairing(unittest.TestCase):
         _, prompt, b = inputs(case, p, HISTORY, "check")
         self.assertEqual(q, prompt)
         self.assertEqual(q, "Do the work. Attach the current code. No others anywhere.")
-        self.assertTrue(b.pop("system_prompt").startswith(a.pop("system_prompt")))
+        self.assertTrue(CHECK.strip())
+        self.assertEqual(b.pop("system_prompt"), a.pop("system_prompt") + CHECK)
         self.assertEqual(a, b)
         self.assertNotIn(p["active"], repr((q, a)))
         self.assertNotIn(p["destination"], repr((q, a)))

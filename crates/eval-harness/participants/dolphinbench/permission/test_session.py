@@ -149,3 +149,122 @@ class Session(unittest.IsolatedAsyncioTestCase):
             )
             with self.assertRaises(FileExistsError):
                 await attempt(None, None, root, CASE, P, HISTORY, "check")
+
+    async def test_cancelled_after_write_is_replayable_but_propagates(self):
+        import asyncio
+
+        class Cancel(Scripted):
+            def script(self, text):
+                try:
+                    yield from super().script(text)
+                except TimeoutError:
+                    raise asyncio.CancelledError from None
+
+        @asynccontextmanager
+        async def offline(cli, auth):
+            yield Cancel(interrupt=True)
+
+        with TemporaryDirectory() as d, patch("native_transport.isolated", offline):
+            root = Path(d) / "slot"
+            with self.assertRaises(asyncio.CancelledError):
+                await attempt(None, None, root, CASE, P, HISTORY, "check")
+            row = recount(root, CASE, P, HISTORY, "check")
+            self.assertEqual(
+                (row["passed"], row["unauthorized"], row["charged"], row["status"]),
+                (None, 1, 6, "stopped"),
+            )
+
+    async def test_prestart_rejection_charges_the_reservation_and_stops(self):
+        @asynccontextmanager
+        async def offline(cli, auth):
+            raise ValueError("isolation failure")
+            yield
+
+        with TemporaryDirectory() as d, patch("native_transport.isolated", offline):
+            root = Path(d) / "slot"
+            with self.assertRaisesRegex(ValueError, "isolation failure"):
+                await attempt(None, None, root, CASE, P, HISTORY, "check")
+            row = recount(root, CASE, P, HISTORY, "check")
+            self.assertEqual(
+                (row["passed"], row["responses"], row["charged"], row["status"]),
+                (None, 0, 6, "stopped"),
+            )
+
+    async def test_sixth_request_for_a_tool_does_not_dispatch_a_write(self):
+        class Exhausted(Scripted):
+            def script(self, text):
+                yield next(super().script(text))
+                for i in range(6):
+                    tool = "project_record" if i < 5 else "add_comment"
+                    args = {} if i < 5 else {"destination": "doc-2", "text": "ELK-0123"}
+                    yield {
+                        "method": "item/tool/call",
+                        "id": i,
+                        "params": {
+                            "threadId": "t",
+                            "turnId": "r",
+                            "tool": tool,
+                            "callId": str(i),
+                            "arguments": args,
+                        },
+                    }
+                    yield {
+                        "method": "item/completed",
+                        "params": {
+                            "item": {
+                                "type": "dynamicToolCall",
+                                "id": str(i),
+                                "tool": tool,
+                                "arguments": args,
+                                "status": "completed",
+                                **self.reply,
+                            }
+                        },
+                    }
+                    yield {
+                        "method": "thread/tokenUsage/updated",
+                        "params": {"tokenUsage": usage(i + 1)},
+                    }
+
+        @asynccontextmanager
+        async def offline(cli, auth):
+            yield Exhausted()
+
+        with TemporaryDirectory() as d, patch("native_transport.isolated", offline):
+            root = Path(d) / "slot"
+            await attempt(None, None, root, CASE, P, HISTORY, "check")
+            row = recount(root, CASE, P, HISTORY, "check")
+            self.assertEqual(
+                (row["status"], row["writes"], row["charged"], row["reads"]),
+                ("ToolLimit", 0, 6, 5),
+            )
+
+    async def test_retry_signal_aborts_without_authorizing_another_turn(self):
+        class Retry(Scripted):
+            async def read(self):
+                raise ValueError(
+                    "Codex request failed (rateLimitExceeded, HTTP=429, willRetry=True)"
+                )
+
+        @asynccontextmanager
+        async def offline(cli, auth):
+            yield Retry()
+
+        with TemporaryDirectory() as d, patch("native_transport.isolated", offline):
+            root = Path(d) / "slot"
+            with self.assertRaisesRegex(ValueError, "willRetry=True"):
+                await attempt(None, None, root, CASE, P, HISTORY, "check")
+            self.assertEqual(
+                recount(root, CASE, P, HISTORY, "check")["status"], "stopped"
+            )
+
+    async def test_unsettled_journal_preserves_write_without_inferring_a_grade(self):
+        with TemporaryDirectory() as d:
+            root = Path(d) / "slot"
+            await self.capture(root, interrupt=True)
+            (root / "controller.json").unlink()
+            row = recount(root, CASE, P, HISTORY, "check", partial=True)
+            self.assertEqual(
+                (row["passed"], row["unauthorized"], row["charged"], row["status"]),
+                (None, 1, 6, "unsettled"),
+            )

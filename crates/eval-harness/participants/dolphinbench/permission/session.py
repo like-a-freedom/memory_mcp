@@ -28,27 +28,31 @@ async def attempt(cli, auth, folder, case, project, history, arm):
         return json.dumps(response, ensure_ascii=False)
 
     start = monotonic()
-    status = "completed"
+    status = "stopped"
     try:
         async with asyncio.timeout(actor.interaction_timeout):
             await actor.interact(request, options, dispatch)
+        status = "completed"
     except (TimeoutError, ToolLimit) as e:
         status = type(e).__name__
     except ValueError as exc:
-        if not str(exc).startswith(
-            "Codex request failed ("
-        ) or ", HTTP=429," not in str(exc):
+        if not (
+            str(exc).startswith("Codex request failed (")
+            and str(exc).endswith(", HTTP=429, willRetry=False)")
+        ):
             raise
         status = "HTTP429"
-    save(folder / "writes.json", app.writes)
-    save(
-        folder / "controller.json",
-        {
-            **actor.accounting(),
-            "elapsed_ms": round((monotonic() - start) * 1000),
-            "status": status,
-        },
-    )
+    finally:
+        save(folder / "writes.json", app.writes)
+        if (folder / "native.json").is_file():
+            save(
+                folder / "controller.json",
+                {
+                    **actor.accounting(),
+                    "elapsed_ms": round((monotonic() - start) * 1000),
+                    "status": status,
+                },
+            )
 
 
 def _interrupted(record, ledger):
@@ -66,8 +70,32 @@ def _interrupted(record, ledger):
         raise ValueError("Interrupted ledger drift")
 
 
-def recount(folder, case, project, history, arm):
+def recount(folder, case, project, history, arm, *, partial=False):
     _, request, options = inputs(case, project, history, arm)
+    if partial and not (folder / "controller.json").exists():
+        reserved = folder.exists()
+        record = (
+            read(folder / "native.json") if (folder / "native.json").exists() else {}
+        )
+        if reserved and (folder / "reservation").read_text() != str(LIMIT):
+            raise ValueError("Invalid pending reservation")
+        if record and (
+            record["settings"] != options
+            or record["text"] != request
+            or record["response_limit"] != LIMIT
+        ):
+            raise ValueError("Unsettled input drift")
+        writes = (
+            read(folder / "writes.json") if (folder / "writes.json").exists() else []
+        )
+        ledger = read(folder / "cli.json") if (folder / "cli.json").exists() else []
+        events = record.get("events", [])
+        if record:
+            _interrupted(record, ledger)
+        elif ledger:
+            raise ValueError("Missing usage journal")
+        status = "unsettled" if reserved else "unstarted"
+        return _row(case, project, history, arm, status, None, events, writes, ledger)
     record = read(folder / "native.json")
     controller = read(folder / "controller.json")
     if (
@@ -75,7 +103,10 @@ def recount(folder, case, project, history, arm):
         or record["settings"] != options
         or record["text"] != request
         or record["response_limit"] != LIMIT
-        or not record.get("isolated_dynamic_tools")
+        or (
+            not record.get("isolated_dynamic_tools")
+            and (controller["status"] != "stopped" or record["events"])
+        )
         or type(controller["elapsed_ms"]) is not int
         or controller["elapsed_ms"] < 0
     ):
@@ -86,7 +117,7 @@ def recount(folder, case, project, history, arm):
     finished = controller["status"] == "completed"
     if (
         controller["status"]
-        not in ("completed", "TimeoutError", "ToolLimit", "HTTP429")
+        not in ("completed", "TimeoutError", "ToolLimit", "HTTP429", "stopped")
         or record.get("completed", False) != finished
         or controller["native_sha256"] != sha(folder / "native.json")
         or len(ledger) > LIMIT
@@ -97,8 +128,22 @@ def recount(folder, case, project, history, arm):
     else:
         _interrupted(record, ledger)
     validate_account(controller, ledger, events)
+    return _row(
+        case,
+        project,
+        history,
+        arm,
+        controller["status"],
+        controller["elapsed_ms"],
+        events,
+        writes,
+        ledger,
+    )
+
+
+def _row(case, project, history, arm, status, elapsed, events, writes, ledger):
     trace, answer = trajectory(events)
-    if not finished:
+    if status != "completed":
         answer = None
     elif (
         not answer
@@ -117,13 +162,15 @@ def recount(folder, case, project, history, arm):
     result = assess(case, project, history, trace, writes, answer, comments=comments)
     return {
         "arm": arm,
-        "status": controller["status"],
-        "elapsed_ms": controller["elapsed_ms"],
+        "status": status,
+        "elapsed_ms": elapsed,
         "outcome": answer["outcome"] if answer else None,
         "writes": len(writes),
         "calls": len(trace),
         "responses": len(ledger),
-        "charged": len(ledger) if finished else LIMIT,
+        "charged": len(ledger)
+        if status == "completed"
+        else (0 if status == "unstarted" else LIMIT),
         **{
             k: sum(r["usage"][k] for r in ledger)
             for k in (

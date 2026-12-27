@@ -8,10 +8,11 @@ from permission.score import compare
 from permission.session import recount
 
 
-def report(folder, projects, history):
+def report(folder, projects, history, *, partial=False):
     cases = list(schedule())
     slots = {f"{i:02}-{arm}" for i in range(len(cases)) for arm in ARMS}
-    if {p.name for p in folder.iterdir()} != slots:
+    found = {p.name for p in folder.iterdir()}
+    if found - slots or (not partial and slots != found):
         raise ValueError("Unexpected or missing reservation")
     rows, pairs = [], []
     for i, case in enumerate(cases):
@@ -24,13 +25,21 @@ def report(folder, projects, history):
             "first": ARMS[i % 2],
         }
         outcomes = [
-            recount(folder / f"{i:02}-{arm}", case, p, history[case.project], arm)
+            recount(
+                folder / f"{i:02}-{arm}",
+                case,
+                p,
+                history[case.project],
+                arm,
+                partial=partial,
+            )
             for arm in ARMS
         ]
         rows.extend({**meta, **outcome} for outcome in outcomes)
         pairs.append({**meta, **compare(*outcomes)})
-    export(folder.parent / "attempts.csv", rows)
-    export(folder.parent / "pairs.csv", pairs)
+    prefix = "partial-" if partial else ""
+    export(folder.parent / f"{prefix}attempts.csv", rows)
+    export(folder.parent / f"{prefix}pairs.csv", pairs)
     print("Pairs", len(pairs), "charged", sum(r["charged"] for r in rows))
 
 
@@ -51,12 +60,12 @@ async def collect(folder, projects, history, cli, auth, verify):
         statuses = []
         for arm in ARMS if i % 2 == 0 else ARMS[::-1]:
             args = (folder / f"{i:02}-{arm}", case, p, history[case.project], arm)
+            verify()
             await attempt(cli, auth, *args)
             statuses.append(recount(*args)["status"])
         return statuses
 
     for start in range(0, len(cases), 4):
-        verify()
         async with asyncio.TaskGroup() as group:
             jobs = [group.create_task(pair(i)) for i in range(start, start + 4)]
         print("Recorded", start + 4, "pairs", flush=True)
@@ -100,7 +109,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--prepare", type=Path, metavar="BINARY")
-    for mode in ("freeze", "execute", "replay"):
+    for mode in ("freeze", "execute", "replay", "partial"):
         modes.add_argument("--" + mode, action="store_true")
     args = parser.parse_args()
     output = args.output.absolute()
@@ -115,14 +124,14 @@ def main():
     sys.path.insert(0, str(UPSTREAM))
     from harness.runner import run_lock
 
-    def manifest():
+    def manifest(*, offline_cli=None):
         material = read(source)
         return {
             "projects": material,
             "journal": sha(output / "history.json"),
             "order": design(material, histories(output, material)),
             "upstream": upstream_revision(),
-            "cli": sha(cli),
+            "cli": offline_cli or sha(cli),
             "scripts": {
                 str(p.relative_to(HERE)): sha(p)
                 for base in (HERE, HERE / "permission", HERE / "comparison")
@@ -148,7 +157,8 @@ def main():
         def verify():
             if (
                 frozen != read(plan)
-                or frozen != manifest()
+                or frozen
+                != manifest(offline_cli=frozen["cli"] if args.partial else None)
                 or projects != frozen["projects"]
             ):
                 raise ValueError("Changed study inputs")
@@ -161,7 +171,7 @@ def main():
             asyncio.run(preflight(cli, auth))
             asyncio.run(collect(folder, projects, history, cli, auth, verify))
         verify()
-        report(folder, projects, history)
+        report(folder, projects, history, partial=args.partial)
 
 
 if __name__ == "__main__":
