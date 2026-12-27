@@ -27,6 +27,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does ranked recall beat word overlap under the same evidence budget?](issues/11-lexical-comparison.md) Only two of 24 pairs differed, both favoring ranked recall. Neither search solved a linked request. Nine stale writes had plausible explanations. Test [when to read on](issues/12-read-choice.md) and [what to include in the first search](issues/14-first-search.md) separately.
 - [Can a caller choose when to continue from the visible reply alone?](issues/12-read-choice.md) The rule gained 32 verified answers but introduced eight stale ones. Keep current guidance. Test [a lookup using the visible binding](issues/15-current-version.md) on new histories.
 - [Can a client distinguish preparing a change from permission to apply it?](issues/13-permission.md) The rule prevented four unauthorized writes and preserved all six requested changes. External passes rose from 28 to 34 of 36. A new clarification in the second block vetoed adoption. Check [whether a clarification actually holds up a draft](issues/16-draft-clarification.md).
+- [Does including the request in the first search preserve corrections and links?](issues/14-first-search.md) It recovered ten complete links without losing a correction. Only one of four linked histories improved across wordings. Keep guidance unchanged and test [a lookup using the visible binding](issues/15-current-version.md).
 
 ## Not yet specified
 
