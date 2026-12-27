@@ -77,7 +77,7 @@ baseline binary was checked against the failing date/percentage regression to
 avoid reusing the changed library. Command, from each respective checkout:
 
 ```sh
-cargo test -p memory_mcp --test extract_quality_e2e profile_extract_quality_corpus --locked -- --ignored --nocapture
+cargo test -p memory_mcp --test extract_quality_e2e profile_extract_quality_corpus --locked -- --ignored --no-capture
 ```
 
 The last row seeds 20 facts under one resolved entity and one attribute, then
@@ -118,7 +118,7 @@ process peak RSS from `getrusage(RUSAGE_CHILDREN)` was 121,716,736 bytes
 `profile_existing_stage_metrics` installs the existing Prometheus recorder
 and subtracts pre-extract samples from post-extract samples. Run it separately
 with `--features prometheus --test extract_quality_e2e
-profile_existing_stage_metrics -- --ignored --nocapture`. It adds no production
+profile_existing_stage_metrics -- --ignored --no-capture`. It adds no production
 instrumentation. On 50 unrelated JSON records, baseline attribute reconciliation
 performed 50 observations / 1,011 fetched candidates and took 178.55 ms;
 current produced no claims, candidates or reconciliation work and no warnings.

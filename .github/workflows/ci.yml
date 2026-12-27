@@ -100,7 +100,7 @@ jobs:
       - name: Workspace and HTTP fixture lint
         # Match the optional test profile: otherwise test-fixtures-gated
         # protocol tests execute below but never receive lint coverage.
-        run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked -- -D warnings
+        run: CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,test-fixtures --locked
       - name: Require the image and CI to build on the pinned toolchain
         # A `FROM` tag or a setup action left behind by a `rust-toolchain.toml`
         # bump does not fail the build: rustup resolves the pinned channel over
@@ -114,7 +114,7 @@ jobs:
       - name: Control-plane UI WASM lint
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo clippy -p ui --target wasm32-unknown-unknown --all-targets --locked -- -D warnings
+          CARGO_BUILD_WARNINGS=deny cargo clippy -p ui --target wasm32-unknown-unknown --all-targets --locked
       - name: Observability rules, alerts and dashboards
         run: |
           # The check catches gaps: a rule reading a metric the crate no longer
@@ -133,7 +133,7 @@ jobs:
       - name: Check isolated evaluator
         run: |
           rustfmt --edition 2024 --check crates/eval-harness/src/agent_main.rs crates/eval-harness/tests/agent_eval_*.rs
-          cargo clippy -p eval-harness --no-default-features --all-targets --locked -- -D warnings
+          CARGO_BUILD_WARNINGS=deny cargo clippy -p eval-harness --no-default-features --all-targets --locked
       - name: Run offline synthetic checks against the default server binary
         run: |
           cargo build -p memory_mcp --bin memory_mcp --locked
@@ -151,7 +151,7 @@ jobs:
         # measure the real adapter in an isolated child process. Running the
         # exact target here makes G2 a native Linux CI gate instead of a local
         # opt-in benchmark.
-        run: cargo test -p memory_mcp --test storage_materialization_memory --locked -- --ignored --test-threads=1 --nocapture
+        run: cargo test -p memory_mcp --test storage_materialization_memory --locked -- --ignored --test-threads=1 --no-capture
       - name: Storage memory evidence validators
         # These fail-closed artifact checks are gated by eval-support and are
         # not part of the ordinary feature matrix above. Keep them in PR CI
@@ -257,13 +257,13 @@ jobs:
           cache-save: ${{ inputs.release || matrix.target != 'x86_64-unknown-linux-gnu' }}
       - name: macOS feature lint
         if: matrix.target == 'aarch64-apple-darwin'
-        run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,metal --locked -- -D warnings
+        run: CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,metal --locked
       - name: Apple accelerator and allocator lint
         if: matrix.target == 'aarch64-apple-darwin'
         # ADR-0034 requires both to stay out of `default`. Nothing else
         # builds them, so without this row a change to either would not be
         # noticed until somebody opted in locally.
-        run: cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,accelerate,mimalloc --locked -- -D warnings
+        run: CARGO_BUILD_WARNINGS=deny cargo clippy --workspace --exclude eval-harness --all-targets --features fs-watch,mcp-apps,streamable-http,accelerate,mimalloc --locked
       - name: macOS unit tests
         if: ${{ !inputs.release && runner.os == 'macOS' }}
         run: cargo test -p memory_mcp --lib --locked

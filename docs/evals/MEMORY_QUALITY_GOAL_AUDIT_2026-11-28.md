@@ -108,7 +108,7 @@ Next implementation boundary: a source-grounded reader must explicitly retain an
 
 ### Current UNKNOWN normalization verification
 
-Current checkout: `cargo test -p eval-harness --locked --lib memory_decisions::normalization:: -- --nocapture`:11 passed,563 filtered. The explicit empty-partial test changes guidance text and still obtains UNKNOWN; no response remains Unobservable. The original literal-guidance fragility is covered by current executable behavior, not only an archival claim. This does not close reader or C1/C2.
+Current checkout: `cargo test -p eval-harness --locked --lib memory_decisions::normalization:: -- --no-capture`:11 passed,563 filtered. The explicit empty-partial test changes guidance text and still obtains UNKNOWN; no response remains Unobservable. The original literal-guidance fragility is covered by current executable behavior, not only an archival claim. This does not close reader or C1/C2.
 
 ## Numeric-predicate admission v9 (measured repair)
 

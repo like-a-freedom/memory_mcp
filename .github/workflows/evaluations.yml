@@ -65,7 +65,7 @@ jobs:
     - name: Lint benchmark targets behind the bench feature
       # This manual job compiles and lints Criterion benches.
       # The ordinary quality run omits Criterion.
-      run: cargo clippy -p eval-harness --benches --features eval-harness/bench --locked -- -D warnings
+      run: CARGO_BUILD_WARNINGS=deny cargo clippy -p eval-harness --benches --features eval-harness/bench --locked
     - name: Compile all benchmark targets
       run: make bench-check
     - name: Run CPU Criterion benchmarks
