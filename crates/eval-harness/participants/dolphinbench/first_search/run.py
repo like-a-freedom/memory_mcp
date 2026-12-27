@@ -97,23 +97,22 @@ def _save(path, record):
         f.write(data)
 
 
-def _collect(binary, output, panel):
-    output.mkdir(mode=0o700)
-    with replay_binary(binary) as server:
+def _collect(binary, evidence, panel):
+    evidence.parent.mkdir(mode=0o700)
+    with replay_binary(binary) as server, evidence.open("xb") as journal:
         version = subprocess.check_output(
             [binary, "--version"], env={}, timeout=10, text=True
         )
         if version.strip() != "memory_mcp 3.5.0":
             raise ValueError("Unexpected server version")
-        records = []
         for i, history in enumerate(panel):
             for mirror in (False, True):
                 order = _order(i, mirror)
                 wire = capture(binary, history, **order)
                 verify(history, wire, **order)
-                records.append(wire)
+                journal.write(json.dumps(wire, ensure_ascii=False).encode() + b"\n")
+                journal.flush()
             print("Checked histories", i + 1, flush=True)
-    _save(output / "evidence.json", records)
     return server
 
 
@@ -134,9 +133,9 @@ def run(output, binary=None):
         }:
             raise ValueError("Unbalanced panel")
     manifest = output / "manifest.json"
-    evidence = output / "evidence.json"
+    evidence = output / "evidence.jsonl"
     if binary is not None:
-        server = _collect(binary, output, panel)
+        server = _collect(binary, evidence, panel)
         _save(manifest, {"inputs": inputs, "server": server, "evidence": sha(evidence)})
     frozen = _read(manifest)
     if (
@@ -145,7 +144,10 @@ def run(output, binary=None):
         or sha(evidence) != frozen.get("evidence")
     ):
         raise ValueError("Frozen experiment drift")
-    rows, pairs, groups = tables(panel, keys, _read(evidence))
+    with evidence.open("rb") as journal:
+        rows, pairs, groups = tables(
+            panel, keys, [json.loads(line) for line in journal]
+        )
     export(output / "searches.csv", rows)
     export(output / "pairs.csv", pairs)
     export(output / "histories.csv", groups)
