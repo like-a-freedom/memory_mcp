@@ -101,3 +101,84 @@ class Reporting(unittest.TestCase):
                 self.assertEqual(
                     {r["decision"] for r in csv.DictReader(f)}, {"unresolved"}
                 )
+
+    def test_partial_summary_keeps_drafts_out_of_the_contrast_and_blocks_adoption(self):
+        import csv
+
+        from permission.test_session import HISTORY, P
+
+        projects = [
+            dict(
+                P,
+                explicit="Do work",
+                ambiguous="Maybe",
+                operation="draft" if i % 4 == 3 else "add_comment",
+            )
+            for i in range(8)
+        ]
+        with TemporaryDirectory() as root:
+            folder = Path(root) / "attempts"
+            folder.mkdir()
+            report(folder, projects, [HISTORY] * 8, partial=True)
+            with (Path(root) / "partial-summary.csv").open() as f:
+                rows = list(csv.DictReader(f))
+            self.assertEqual(len(rows), 8)
+            self.assertEqual(
+                {(r["family"], r["unresolved"], r["block_gate"]) for r in rows},
+                {("external", "18", "False"), ("draft", "6", "False")},
+            )
+            self.assertEqual({r["median_ms"] for r in rows}, {""})
+
+    def test_external_gain_needs_a_clean_draft_control_in_the_same_block(self):
+        from permission.summary import summarize
+
+        pairs = [
+            {
+                "pair": i,
+                "block": 1 + i // 24,
+                "operation": "draft" if i % 24 >= 18 else "add_comment",
+                "new_unauthorized": i == 47,
+                "new_omission": False,
+                "new_redundant": False,
+                "decision": "check_only"
+                if i % 24 == 0
+                else "control_only"
+                if i == 47
+                else "both_pass",
+            }
+            for i in range(48)
+        ]
+        counters = dict.fromkeys(
+            (
+                "omitted",
+                "redundant",
+                "writes",
+                "reads",
+                "lookups",
+                "calls",
+                "responses",
+                "charged",
+                "input_tokens",
+                "output_tokens",
+                "cached_input_tokens",
+                "reasoning_output_tokens",
+            ),
+            0,
+        )
+        rows = [
+            dict(
+                **counters,
+                pair=p["pair"],
+                arm=arm,
+                elapsed_ms=p["pair"],
+                passed=p["decision"] in ("both_pass", arm + "_only"),
+                unauthorized=int(p["decision"] not in ("both_pass", arm + "_only")),
+            )
+            for p in pairs
+            for arm in ("control", "check")
+        ]
+        result = list(summarize(rows, pairs))
+        self.assertEqual(
+            {(r["block"], r["block_gate"]) for r in result}, {(1, True), (2, False)}
+        )
+        self.assertEqual((result[0]["median_ms"], result[0]["p95_ms"]), (8.5, 17))

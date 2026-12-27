@@ -6,6 +6,7 @@ from action_choice_live import export
 from permission.scenario import ARMS, schedule
 from permission.score import compare
 from permission.session import recount
+from permission.summary import summarize
 
 
 def report(folder, projects, history, *, partial=False):
@@ -40,6 +41,7 @@ def report(folder, projects, history, *, partial=False):
     prefix = "partial-" if partial else ""
     export(folder.parent / f"{prefix}attempts.csv", rows)
     export(folder.parent / f"{prefix}pairs.csv", pairs)
+    export(folder.parent / f"{prefix}summary.csv", list(summarize(rows, pairs)))
     print("Pairs", len(pairs), "charged", sum(r["charged"] for r in rows))
 
 
