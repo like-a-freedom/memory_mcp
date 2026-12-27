@@ -83,3 +83,29 @@ retain the interruption, skip the judge if the actor failed and allow
 experiment and CLI before dispatch. Never reopen an attempted slot.
 Report median and nearest-rank p95 by phase and separate interrupted
 attempts. Total tokens count input and output once.
+
+### Frozen artifacts
+
+The local [controller](../../crates/eval-harness/participants/dolphinbench/comparison/run.py)
+at `5553aa4b` binds the scripts, input and evidence hashes, response
+schemas, executable, selected model IDs and ordered actor packets. It
+uses the [pinned upstream harness](DOLPHINBENCH_RELEASE.json). Only
+`--execute` can dispatch inference. For offline collection, start in
+`crates/eval-harness/participants/dolphinbench` with the [local Python
+environment](DOLPHINBENCH_P0.md) and a new output directory name.
+
+```sh
+python -B -m comparison.prepare --binary "$MEMORY_MCP_BINARY" --output "$RUN"
+python -B -m comparison.run --output "$RUN" --freeze
+```
+
+With the original private run directory, use
+`python -B -m comparison.run --output "$RUN" --replay`. A new capture
+has fresh IDs, clocks and timings. Its digest will differ.
+
+| Private artifact | SHA-256 |
+| --- | --- |
+| Memory MCP 3.5.0 | `ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5` |
+| Codex CLI 0.180.0-alpha.5.1 | `f1216cc853fff4bb8a82febef6aa2b6f5569741df1d35fd69c778127b9e1e268` |
+| MCP capture | `0e9794aa94c86450358046180f02ffa48d97a5993517d54af4685043f4dca33e` |
+| Experiment manifest | `2c8f7f352ab976e2bc542b36175acc62c00b9b3149388c70cc28d47add55532a` |
