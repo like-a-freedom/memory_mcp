@@ -164,7 +164,10 @@ retries. Times cover individual attempts during concurrent execution.
 The [attempts](check-first/attempts.csv), [paired decisions](check-first/pairs.csv)
 and [project counts](check-first/summary.csv) come from offline replay
 of the private journals using [this driver](../../crates/eval-harness/participants/dolphinbench/check_first/run.py).
-The local plan SHA-256 was
+For exact replay use commit `6075c99b`. After review we derived
+the first arm in each report from the execution schedule. Rechecking
+all 96 frozen inputs and replaying the journals produced identical
+rows in all three files. The local plan SHA-256 was
 `6a632e3ffb73d40705607fa8ad049f14cc848d32130fc0539e70b08ba9fef5b4`.
 Repeated scenarios on four synthetic projects cannot estimate a
 population effect. The checks cover reference codes and structured

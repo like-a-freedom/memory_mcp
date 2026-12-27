@@ -5,7 +5,7 @@ from hashlib import sha256
 
 from check_first.panel import NOTES, pairs, records
 from check_first.score import assess
-from permission.run import Study, export_reports, main, replay
+from permission.run import Study, export_reports, main, ordered, replay
 from permission.summary import USAGE, metrics
 
 MATERIAL = {
@@ -71,6 +71,7 @@ def summarize(rows, comparisons):
 
 def report(folder, projects, history, *, partial=False):
     rows, comparisons = [], []
+    first_arms = [first.arm for first, _ in ordered(STUDY)]
     for i, pair, outcomes in replay(STUDY, folder, projects, history, partial):
         case = pair[0].case
         project = case.project // len(NOTES)
@@ -81,7 +82,7 @@ def report(folder, projects, history, *, partial=False):
             "block": project // 2 + 1,
             "request": case.request,
             "condition": case.condition,
-            "first": pair[i % 2].arm,
+            "first": first_arms[i],
         }
         rows.extend({**meta, **outcome} for outcome in outcomes)
         left, right = outcomes

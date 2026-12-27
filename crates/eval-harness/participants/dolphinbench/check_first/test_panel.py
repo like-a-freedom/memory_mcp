@@ -48,11 +48,12 @@ class Panel(unittest.TestCase):
         self.assertEqual(app.call("project_record", {}), {"error": "Access denied"})
 
     def test_have_both_orders_for_every_project_and_condition(self):
-        from check_first.panel import pairs
+        from check_first.panel import NOTES
+        from check_first.run import STUDY
+        from permission.run import ordered
 
         totals = Counter(
-            (a.case.project // 4, a.case.condition, pair[i % 2].arm)
-            for i, pair in enumerate(pairs())
-            for a in pair[:1]
+            (first.case.project // len(NOTES), first.case.condition, first.arm)
+            for first, _ in ordered(STUDY)
         )
         self.assertEqual((len(totals), set(totals.values())), (48, {1}))

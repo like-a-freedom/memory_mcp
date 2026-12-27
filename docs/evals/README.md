@@ -276,8 +276,9 @@ The original task grades stand.
    separated usable work from questions but missed indirect requests.
    The [directory comparison](DRAFT_DIRECTORY.md#what-the-client-saw)
    found a request for two available codes before either tool was used.
-   Check whether consulting a relevant record first helps without
-   adding unnecessary reads or suppressing justified questions.
+   In [48 new pairs](DECISIONS.md#result--keep-the-client-instruction-unchanged)
+   both clients read all eight available records. A reminder lost a
+   correct abstention and a send. Keep the existing instruction.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.

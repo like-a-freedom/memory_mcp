@@ -271,9 +271,13 @@ Luna supplied 16 of 16 complete drafts with a listed address and
 14 without. Both omissions came from one project. Only one followed
 a directory lookup. On all four projects in the second block,
 the client returned both codes with or without the listing. We found
-no repeatable effect. Next check whether consulting the record before
-asking for missing facts reduces avoidable requests. Include cases
-where the note is unavailable or the user already supplied the facts.
+no repeatable effect.
+
+**Decision on 27 December.** In [48 new pairs](DECISIONS.md#result--keep-the-client-instruction-unchanged)
+both arms consulted the record and completed all eight available cases.
+The reminder saved three unnecessary reads but lost an abstention and
+a send. The latter included a false delivery claim. Keep the existing
+instruction. No additional client test is pending.
 
 **Measured 27 December.** In the [action completeness study](ACTION_COMPLETENESS.md#results),
 eight readings of a notice had supported facts and an omitted requirement.
