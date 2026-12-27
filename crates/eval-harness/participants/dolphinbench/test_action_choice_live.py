@@ -48,3 +48,33 @@ class Reservation(unittest.TestCase):
         self.assertEqual(row["unauthorized"], 1)
         self.assertEqual(row["charged"], 8)
         self.assertIsNone(row["complete"])
+
+    def test_replay_checks_existing_export_without_overwriting(self):
+        from action_choice_live import export
+
+        with TemporaryDirectory() as root:
+            file = Path(root) / "scores.csv"
+            file.write_bytes(b"pair,arm\n0,verify\n")
+            export(file, [{"pair": 0, "arm": "verify"}])
+            self.assertEqual(file.read_bytes(), b"pair,arm\n0,verify\n")
+
+    def test_existing_results_cannot_be_replaced(self):
+        from action_choice_live import export
+
+        with TemporaryDirectory() as root:
+            file = Path(root) / "scores.csv"
+            file.write_bytes(b"pair,arm\n0,control\n")
+            with self.assertRaises(ValueError):
+                export(file, [{"pair": 0, "arm": "verify"}])
+            self.assertEqual(file.read_bytes(), b"pair,arm\n0,control\n")
+
+    def test_partial_ledger_rejects_modified_usage(self):
+        from action_choice_live import validate_account
+
+        controller = {"model_calls": 1, "cli_digest": "changed"}
+        with self.assertRaises(ValueError):
+            validate_account(
+                controller,
+                [{"usage": {"input_tokens": 123}}],
+                [{"usage": {"last": {"inputTokens": 123}}}],
+            )

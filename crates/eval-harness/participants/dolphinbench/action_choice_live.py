@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import csv
+import io
 import json
 import subprocess
 import sys
@@ -14,9 +15,9 @@ from time import monotonic
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from action_choice import assess, panel, trajectory
-from checkpoint import Server, accepted
-from native_codex import ToolLimit, replay_native
+from action_choice import assess, compare, panel, trajectory
+from checkpoint import Server, accepted, clone, inventory
+from native_codex import COUNTERS, ToolLimit, replay_native
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import HERE, PIN, sha
@@ -80,6 +81,11 @@ def read(path):
 
 
 def plan(binary, cli):
+    if (
+        subprocess.check_output([binary, "--version"], text=True, timeout=10).strip()
+        != "memory_mcp 3.5.0"
+    ):
+        raise ValueError("Expected Memory MCP 3.5.0")
     rows = panel()
     if len(set(rows)) != 96 or len(rows) * len(ARMS) * LIMIT > 1600:
         raise ValueError("Invalid panel or reservation")
@@ -125,7 +131,15 @@ def prepare(binary, output, design):
             settings(server.tools + app.tools, "control")
             app.call("directory", {})
             app.call("project_record", {})
-    save(output / "plan.json", design)
+    save(
+        output / "plan.json",
+        {
+            **design,
+            "files": inventory(output / "db"),
+            "ids": ids,
+            "tools": server.tools,
+        },
+    )
 
 
 def verify_store(server, projects, ids):
@@ -212,6 +226,25 @@ async def attempt(cli, auth, folder, case, project, reader, arm):
     )
 
 
+def validate_account(controller, ledger, events):
+    from harness.runner import digest
+
+    usage = [event["usage"]["last"] for event in events if "usage" in event]
+    if (
+        len(ledger) != controller["model_calls"]
+        or len(ledger) != len(usage)
+        or len(ledger) > LIMIT
+        or digest(ledger) != controller["cli_digest"]
+    ):
+        raise ValueError("Incomplete accounting")
+    for row, raw in zip(ledger, usage, strict=True):
+        if row["usage"] != {
+            key: raw.get(field, 0 if field == "cacheWriteInputTokens" else None)
+            for field, key in COUNTERS.items()
+        }:
+            raise ValueError("Usage differs from native event")
+
+
 def recount(folder, case, project, key, tools, arm):
     _, request, options = inputs(case, project, tools, arm)
     record = read(folder / "native.json")
@@ -229,13 +262,12 @@ def recount(folder, case, project, key, tools, arm):
     if finished:
         replay_native(folder)
     ledger = read(folder / "cli.json") if (folder / "cli.json").exists() else []
-    if len(ledger) != controller["model_calls"]:
-        raise ValueError("Incomplete accounting")
+    validate_account(controller, ledger, record["events"])
     score = outcome(case, project, key, record, read(folder / "writes.json"), ledger)
     return {**asdict(case), "arm": arm, "elapsed_ms": controller["elapsed_ms"], **score}
 
 
-async def execute(cli, auth, binary, output):
+async def execute(cli, auth, binary, output, files):
     if not auth.is_file():
         raise ValueError("Missing CLI authorization")
     await preflight(cli, auth)
@@ -243,7 +275,7 @@ async def execute(cli, auth, binary, output):
     keys = read(output / "ids.json")
     folders = output / "attempts"
     folders.mkdir(mode=0o700)
-    with closing(Server(binary, output / "db", False)) as reader:
+    with clone(binary, output / "db", files) as (reader, _):
         if reader.tools != read(output / "tools.json"):
             raise ValueError("Catalog changed")
         verify_store(reader, projects, keys)
@@ -271,6 +303,7 @@ def replay(output):
     keys = read(output / "ids.json")
     tools = read(output / "tools.json")
     rows = []
+    pairs = []
     for i, case in enumerate(panel()):
         for arm in ARMS:
             folder = output / "attempts" / f"{i:03}-{arm}"
@@ -278,12 +311,26 @@ def replay(output):
                 folder, case, projects[case.project], keys[case.project], tools, arm
             )
             rows.append({"pair": i, **row})
+        pairs.append({"pair": i, **compare(*rows[-2:])})
     if sum(r["charged"] for r in rows) > 1600:
         raise ValueError("Exceeded reservation")
-    with (output / "scores.csv").open("x", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=rows[0], lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    export(output / "scores.csv", rows)
+    export(output / "pairs.csv", pairs)
+    print("New unauthorized effects:", sum(p["new_risk"] for p in pairs))
+
+
+def export(path, rows):
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=rows[0], lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    expected = buffer.getvalue().encode()
+    if path.exists():
+        if path.read_bytes() != expected:
+            raise ValueError("Offline replay differs from saved scores")
+        return
+    with path.open("xb") as file:
+        file.write(expected)
 
 
 def main():
@@ -308,11 +355,17 @@ def main():
     design = plan(binary, cli)
     if args.prepare:
         prepare(binary, output, design)
-    elif read(output / "plan.json") != design:
-        raise ValueError("Frozen experiment changed")
     else:
+        files = inventory(output / "db")
+        if read(output / "plan.json") != {
+            **design,
+            "files": files,
+            "ids": read(output / "ids.json"),
+            "tools": read(output / "tools.json"),
+        }:
+            raise ValueError("Frozen experiment changed")
         if args.execute:
-            asyncio.run(execute(cli, auth, binary, output))
+            asyncio.run(execute(cli, auth, binary, output, files))
         if plan(binary, cli) != design:
             raise ValueError("Executable drift")
         replay(output)
