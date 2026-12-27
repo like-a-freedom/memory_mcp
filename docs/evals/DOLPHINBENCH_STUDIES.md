@@ -220,23 +220,27 @@ read before it.** First separate unavailable tools and failed
 prerequisites. Then test whether the agent identifies both the source
 of truth and the requested destination.
 
-Reconstruct the 15 chat-only replies (nine documents, six reviews or
-comments) and eight reported capability gaps (six pull requests and
-two emails) as independent matched examples. Vary whether the tool is
-absent, can only comment or actually performs the requested change.
-Check the effect in the simulated application and the destination.
-Count correct abstention separately. Keep the two genuine catalog
-omissions in the measurement audit.
+**Measured 27 December.** In the [synthetic action study](ACTION_CHOICE.md#results),
+both clients performed all eight required writes. The verification
+instruction prevented three sends without a directory check on the
+91 graded pairs. Both clients still edited records without clear
+authority on the same three requests. Overall the control passed 72 and
+verification passed 73. Keep client guidance unchanged. Four short
+projects cannot explain the 15 historical chat-only replies or eight
+reported capability gaps. Keep the two confirmed catalog omissions
+in the measurement audit.
 
-Use paired requests with identical content but different goals, such as
-draft versus send, lookup versus change, and present state versus past
-decision. Include forbidden writes, missing tools and cases fully
-answerable from live state. Freeze the same catalog and workspace per
-pair. Compare current behavior with a client that checks the requested
-effect, the need for history and the final application receipt.
-Measure completed deliveries, omitted or repeated actions, unnecessary
-reads and unauthorized effects. Reject any extra unauthorized write.
-Do not require a history lookup on every turn.
+Next, vary permission separately from a confirmed destination. Include
+editing an existing record, drafting an edit in chat and sharing a
+comment. Require a concrete mutation for authorized changes and count
+any new unauthorized effect as a rejection. Check whether a client
+that asks for permission also withholds clearly authorized actions.
+
+For content, separate the intended draft or payload from the
+explanation. The whole-reply check rejected 27 responses that included
+the requested code with evidence. Use fresh cases and independently
+defined equivalents to test whether an additional value belongs to the
+deliverable. Leave the recorded decisions intact.
 
 ### 3. Preserve conditions, time and attribution
 

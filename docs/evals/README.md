@@ -105,10 +105,12 @@ The original task grades stand.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing
-   guidance. On fresh histories
-   test whether the client chooses the authorized action and verifies
-   the destination, effective version and scope. Count correct
-   abstentions and unsupported transfers even when all facts are visible.
+   guidance. The [action study](ACTION_CHOICE.md#results) found three
+   fewer unverified sends and only one more pass in 91 graded pairs.
+   Both clients edited records without clear authority. Next, vary
+   permission separately from a known target and test whether the
+   client binds conditions, authors and dates to the intended action.
+   Score the proposed change separately from the explanation.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.
