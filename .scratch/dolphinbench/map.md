@@ -35,6 +35,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Can one follow-up find both a new team and a new destination?](issues/17-responsibility.md) It verified 80 more answers overall but lost 16 separate destinations and exceeded byte and latency limits. Reject the rule and [test when to identify the owner](issues/19-responsibility-first.md).
 - [Does an unlisted address cause the client to withhold a usable draft?](issues/18-draft-directory.md) Both losses occurred on one project and only one followed a directory read. No replication. Check [whether the client can check available facts before asking the user to repeat them](issues/20-check-before-asking.md).
 - [Can the first read identify the current owner in time to verify the destination?](issues/19-responsibility-first.md) Replacing a topic word with the role gained 72 verified answers and lost 16 against each control. All losses involved paraphrases. Reject the rule and [test wording while keeping both topic clues](issues/21-paraphrased-corrections.md).
+- [Does search miss corrections under paraphrase when both topic clues stay?](issues/21-paraphrased-corrections.md) Only one correction disappeared. Neither wording found the destination in either split handoff. [Check crowded histories](issues/22-crowded-sources.md) first. The [client clarification study](issues/20-check-before-asking.md) needs a separate budget.
 
 ## Not yet specified
 

@@ -46,6 +46,7 @@ help choose a test. They cannot predict how many tasks a fix will recover.
 | [Treat every year as an observation filter](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) | **Rejected.** On 161 openings the filter gained 12 links and lost 63 relative to keeping the year as a clue. | Check what the year refers to. |
 | [Only empty results need another read](DOLPHINBENCH_FULL_RESULTS.md#how-much-would-one-more-read-have-found-before-the-effect) | **Rejected.** Of 42 failures with a possible gain, only 17 began with an empty reply. | Test incomplete and misleading answers. Do not select a continuation with the key. |
 | [More text alone resolves the remaining errors](DOLPHINBENCH_FULL_RESULTS.md#reading-a-source-did-not-guarantee-faithful-execution) | **Insufficient.** The agent received a complete listed message per fact in 69/71 failures with all links. | Check exceptions, authorship, time and the actual change. A listed source may omit the decisive clause. |
+| [Relaxing the combined query and hints would address most gaps](RECALL_HINT_DIAGNOSTICS.md#how-often-the-full-run-used-these-searches) | **Little exposure.** Before the first required tool request, only 5/119 failures with incomplete links had used this combination. In the separate replay before the first required effect, optional clues closed all gaps on page one in 4/46 failures needing separate sources and in 20/46 after 690 pages. | Investigate selection and ordering on crowded histories. Preserve explicit constraints. The two samples of 119 overlap on 114 keys. |
 
 ## Search
 
@@ -63,12 +64,10 @@ comparisons measured sources, passages or decisions from a fixed reader.
 | [Require the visible team on the second read](VISIBLE_BINDING.md#results) | **Rejected.** The lookup gained 32 verified answers and lost 16 on 192 pairs. Every loss followed a transfer. | A transfer can omit the former team. |
 | [Use the team and responsibility as hints](RESPONSIBILITY.md#results) | **Rejected.** Verified answers rose from 160 to 240 of 288. Unsupported choices fell from 192 to zero across 384 pairs. The search gained 96 answers but lost 16 separate destinations. | The new team appeared too late. Bytes and p95 exceeded limits. Keep the two-read budget. |
 | [Replace a topic clue with the requested role](OWNER_FIRST.md#results) | **Rejected.** Role verified 184/256 answers versus 128 for each control. It gained 72 and lost 16 against each. All 104 unsupported choices used paraphrases. | Only 28/64 answerable histories worked across all variants versus 32 for each control. P95 also exceeded the limit. Keep both topic words in the next diagnostic. |
-
-[Two language controls](RECALL_HINT_DIAGNOSTICS.md#paired-check-on-two-disposable-stores)
-confirmed the admission rule for a mandatory project and plain words.
-At least one independent hint must match before ranking. Enabling
-local E5 left all ten source orders unchanged. Test separate candidate
-generation against a cheap broader search before changing retrieval.
+| [Turning on local E5 adds source candidates](RECALL_HINT_DIAGNOSTICS.md#paired-check-on-two-disposable-stores) | **Rejected for this path.** Ten source orders matched with embeddings off and on. For a required project and plain hints, at least one independent hint must match before scoring. | Keep the distinction between fact retrieval and source selection. |
+| [E5 ranking improves linked evidence safely](RECALL_HINT_DIAGNOSTICS.md#what-the-extra-candidates-bought) | **Rejected here.** Across 256 answerable variants, E5 over the whole project gained 100 and lost six compared with the recorded opening at eight. Unsupported choices rose from 72 to 94 across 320 variants. Old evidence without its replacement rose from 56 to 70 of 192. | Do not replace the first page with E5 or sort by write time. Keep stale-only evidence and unsupported decisions separate. |
+| [Filling free slots needs a semantic model](RECALL_HINT_DIAGNOSTICS.md#what-the-extra-candidates-bought) | **Rejected.** Both fill orders gained the same 72 complete sets and added 160 distractions. Every gain came from a project that fit in full. | Test crowded histories at a fixed budget. |
+| [Changing only the role wording can hide a correction](RECALL_HINT_DIAGNOSTICS.md#what-changed-on-new-prose) | **Limited evidence.** Across two new blocks, 7/12 complete sets became 5/12. One lost a correction and one a standing rule, both in Russian. In both split handoffs neither wording returned the destination. No cursor remained. | The correction loss alone did not replicate. Prioritize missing links across notes. No change to guidance. |
 
 ### Quick check with both topic words · 27 December
 
@@ -116,8 +115,8 @@ agent prompts and product rules.
 
 | Question | What would resolve it? |
 | --- | --- |
+| Can a full first page keep both parts of a linked fact? | On fresh [crowded histories](RECALL_HINT_DIAGNOSTICS.md#before-the-first-required-effect), distinguish passages below the page, beyond the selection limit and outside lexical matches. Compare keeping diverse sources with current ordering at equal cost. Count lost corrections and wrong links. |
 | Does checking available facts before asking help? | One [unread record](DRAFT_DIRECTORY.md#what-the-client-saw) contained both requested codes. Compare a reminder with the same client on fresh projects. Track unnecessary reads, justified questions, unsupported claims and completed work. |
-| Does the [paraphrase loss](#quick-check-with-both-topic-words--27-december) persist in independent prose? | Keep both topics, vary the role wording on new prose with and without topic overlap, and separate later pages from exhausted searches. Check how candidate selection and filtering handle the missing terms. |
 | Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
 | Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
 | Can a rule transfer to a new identifier? | Contrast an exact object, its class and a namesake. Count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |

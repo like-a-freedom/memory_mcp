@@ -47,6 +47,13 @@ previously verified answers. All losses involved paraphrases. The
 rule failed the safety, replication and latency checks. This was a
 synthetic retrieval test on 3.5.0 with no agent actions.
 
+**27 December · [Why an update can disappear](RECALL_HINT_DIAGNOSTICS.md).**
+Of 12 fresh projects, seven had complete evidence under the original
+role wording and five under an alternative. Both searches missed the
+destination in both split handoffs. Turning on E5 left ten control
+searches unchanged. In a separate offline comparison, filling unused
+slots helped only where every note fit. No new action score.
+
 **27 December · [A second search for the visible team](VISIBLE_BINDING.md#results).**
 On 3.5.0 a deterministic reader verified **112 of 144** answerable
 variants with the lookup and 96 with paging. It gained 32 and lost
