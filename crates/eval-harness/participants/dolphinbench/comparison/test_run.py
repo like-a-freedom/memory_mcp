@@ -148,3 +148,65 @@ class Launch(unittest.IsolatedAsyncioTestCase):
                 (output / "reservations").read_text().splitlines(), ["00-ranked-actor"]
             )
             self.assertFalse((attempts / "00-ranked-judge").exists())
+
+    async def test_http429_before_streaming_is_also_a_timed_interruption(self):
+        from comparison.run import reading, record
+
+        async def limited(cli,auth,path,text,options):
+            path.mkdir()
+            raise ValueError("Codex request failed (httpConnectionFailed, HTTP=429, willRetry=False)")
+
+        with TemporaryDirectory() as root:
+            folder=Path(root)/"attempts"/"00-ranked-actor"
+            folder.parent.mkdir()
+            await record(folder,"actor","packet",None,None,invoke=limited)
+            _,cost=reading(folder,"actor","packet")
+        self.assertEqual(cost["failure"],"http429")
+        self.assertGreaterEqual(cost["elapsed_ms"],0)
+
+    def test_dirty_harness_invalidates_the_dispatch_manifest(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from comparison.run import manifest
+        from release import PIN
+        with TemporaryDirectory() as root:
+            output=Path(root)
+            cli=output/"codex"
+            cli.touch()
+            (output/"evidence.json").touch()
+            pages=dict.fromkeys(["ranked","overlap"],SimpleNamespace(text="{}"))
+            with patch("subprocess.check_output",side_effect=[PIN["commit"]," M harness/runner.py"]):
+                with self.assertRaisesRegex(ValueError,"harness"):
+                    manifest(output,cli,[pages]*24)
+
+    async def test_drift_after_decision_stops_before_reserving_the_judge(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        from comparison.run import execute
+        from test_native import usage
+
+        output=Path(self.enterContext(TemporaryDirectory()))
+        auth=output/"offline"
+        auth.touch()
+        client=AsyncMock()
+        client.start.return_value=("thread","turn")
+        client.read.side_effect=[
+            {"method":"item/completed","params":{"item":{"type":"userMessage","content":[{"type":"text","text":"{}"}]}}},
+            {"method":"item/completed","params":{"item":{"type":"agentMessage","phase":"final_answer","text":'{"decision":"abstain","label":"","reason":"Missing."}'}}},
+            {"method":"thread/tokenUsage/updated","params":{"tokenUsage":usage(1)}},
+            {"method":"turn/completed","params":{"turn":{"id":"turn","status":"completed"}}},
+        ]
+        connection=MagicMock()
+        connection.__aenter__.return_value=client
+        pages=dict.fromkeys(["ranked","overlap"],SimpleNamespace(text="{}"))
+        def verify():
+            if (output/"reservations").stat().st_size:
+                raise ValueError("experiment changed")
+        with patch("native_transport.isolated",return_value=connection),patch("asyncio.sleep",new=AsyncMock()):
+            with self.assertRaisesRegex(ValueError,"experiment changed"):
+                await execute(output,None,auth,[pages]*24,verify)
+        (slot,)=(output/"reservations").read_text().splitlines()
+        self.assertTrue(slot.endswith("-actor"))
+        self.assertEqual(client.start.await_count,1)

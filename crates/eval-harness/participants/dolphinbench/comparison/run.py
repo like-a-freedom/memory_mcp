@@ -115,9 +115,7 @@ async def record(folder, role, text, cli, auth, *, invoke=attempt):
             failure = "timeout"
         elif str(exc).startswith("Codex request failed (serverOverloaded,"):
             failure = "overloaded"
-        elif str(exc).startswith(
-            "Codex request failed (responseStreamDisconnected, HTTP=429,"
-        ):
+        elif str(exc).startswith("Codex request failed (") and ", HTTP=429," in str(exc):
             failure = "http429"
         else:
             raise
@@ -223,6 +221,18 @@ def report(root, panel, keys):
     return rows, costs, pairs
 
 
+def upstream_revision():
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", UPSTREAM, *args], text=True, timeout=10
+        ).strip()
+
+    commit=git("rev-parse","HEAD")
+    if commit!=PIN["commit"] or git("status","--porcelain"):
+        raise ValueError("Expected the pinned harness")
+    return commit
+
+
 def manifest(output, cli, panel):
     scripts = [
         p
@@ -234,7 +244,7 @@ def manifest(output, cli, panel):
         "scripts": {str(p.relative_to(HERE)): sha(p) for p in scripts},
         "cli": sha(cli),
         "ceiling": CEILING,
-        "upstream": PIN["commit"],
+        "upstream": upstream_revision(),
         "evidence": sha(output / "evidence.json"),
         "keys": sha(INPUTS / "expectations.json"),
         "actor": settings("actor"),
@@ -299,13 +309,7 @@ def main():
     output = args.output.resolve(strict=True)
     cli, auth = isolated_env()
 
-    def git(*args):
-        return subprocess.check_output(
-            ["git", "-C", UPSTREAM, *args], text=True, timeout=10
-        ).strip()
-
-    if git("rev-parse", "HEAD") != PIN["commit"] or git("status", "--porcelain"):
-        raise ValueError("Expected the pinned harness")
+    upstream_revision()
     sys.path.insert(0, str(UPSTREAM))
     from harness.runner import run_lock
 
