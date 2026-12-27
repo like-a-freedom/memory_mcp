@@ -115,7 +115,9 @@ async def record(folder, role, text, cli, auth, *, invoke=attempt):
             failure = "timeout"
         elif str(exc).startswith("Codex request failed (serverOverloaded,"):
             failure = "overloaded"
-        elif str(exc).startswith("Codex request failed (") and ", HTTP=429," in str(exc):
+        elif str(exc).startswith("Codex request failed (") and ", HTTP=429," in str(
+            exc
+        ):
             failure = "http429"
         else:
             raise
@@ -227,8 +229,8 @@ def upstream_revision():
             ["git", "-C", UPSTREAM, *args], text=True, timeout=10
         ).strip()
 
-    commit=git("rev-parse","HEAD")
-    if commit!=PIN["commit"] or git("status","--porcelain"):
+    commit = git("rev-parse", "HEAD")
+    if commit != PIN["commit"] or git("status", "--porcelain"):
         raise ValueError("Expected the pinned harness")
     return commit
 
