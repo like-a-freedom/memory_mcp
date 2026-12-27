@@ -1,0 +1,290 @@
+[
+  {
+    "topic": "Juniper ferry boarding pier",
+    "request": "Which pier should foot passengers use on the morning sailing?",
+    "messages": [
+      "Juniper ferry cargo goes to Pier 11 in the morning.",
+      "Ferry tickets are checked before boarding.",
+      "The evening sailing takes foot passengers from Pier 8.",
+      "Juniper's morning foot passengers board at Pier 3.",
+      "Pier 4 at Juniper is closed for repainting.",
+      "Bicycles board the Juniper ferry at Pier 7."
+    ]
+  },
+  {
+    "topic": "Copperhall rehearsal room",
+    "request": "Which room is assigned to the cello section?",
+    "messages": [
+      "Copperhall rehearsal room bookings close on Mondays.",
+      "At Copperhall the cellos rehearse in Rowan.",
+      "Send brass players to Bay.",
+      "The long rehearsal room at Copperhall needs new chairs.",
+      "Cedar is the cello repair workshop.",
+      "Copperhall hosts piano lessons in Fig."
+    ]
+  },
+  {
+    "topic": "Seacliff clinic return desk",
+    "request": "Which desk takes borrowed monitors?",
+    "messages": [
+      "The Seacliff clinic return desk for braces is D2.",
+      "Clinic volunteers meet at D9.",
+      "Seacliff can lend a monitor for ten days.",
+      "Collect monitors at desk D3.",
+      "Bring borrowed monitors back to Seacliff clinic at D7.",
+      "Desk D4 handles returns of crutches."
+    ]
+  },
+  {
+    "topic": "Marble press proof format",
+    "request": "Which format does the press accept for a colour proof?",
+    "messages": [
+      "Marble press takes colour proofs in PDF/X-4.",
+      "Marble press proof format for black and white work is TIFF.",
+      "The press keeps a separate paper archive.",
+      "A colour chart ships with the proof.",
+      "Use SVG for the Marble website logo.",
+      "Check the proof margins before printing."
+    ]
+  },
+  {
+    "topic": "Vela greenhouse night sensor",
+    "request": "Which sensor controls ventilation at night?",
+    "messages": [
+      "The Vela night team replaces batteries monthly.",
+      "The greenhouse day ventilation sensor is H8.",
+      "Vela greenhouse night sensor reports go to the logbook.",
+      "Sensor H5 records soil temperature at night.",
+      "The backup sensor for ventilation is in storage.",
+      "Vela greenhouse ventilation runs from H2 overnight."
+    ]
+  },
+  {
+    "topic": "Oriole archive reading pass",
+    "request": "Which pass do visiting researchers need?",
+    "messages": [
+      "Oriole issues a staff reading pass labelled Finch.",
+      "Buy a copy card at the archive counter.",
+      "Visiting researchers at Oriole archive must use the Wren pass.",
+      "The Oriole archive reading pass office is upstairs.",
+      "Visitors leave coats outside the reading area.",
+      "Students bring their own campus pass."
+    ]
+  },
+  {
+    "topic": "Westport parcel locker",
+    "request": "Where should weekend parcels be placed?",
+    "messages": [
+      "Weekend parcels go to Westport locker Box 12.",
+      "Westport parcel locker keys are numbered.",
+      "The weekday parcel locker is Box 18.",
+      "Westport now uses Box 31 for weekend parcels instead of Box 12.",
+      "Locker repairs are booked for Tuesday.",
+      "Westport letters go into Box 15."
+    ]
+  },
+  {
+    "topic": "Estuary band soundcheck time",
+    "request": "When is the outdoor soundcheck?",
+    "messages": [
+      "Outdoor soundcheck for Estuary band starts at 16:00.",
+      "Indoor soundcheck time is 14:30.",
+      "The Estuary band needs two microphones.",
+      "Soundcheck time is printed on the gate list.",
+      "The band bus leaves at 12:45.",
+      "Outdoor soundcheck moved to 17:15. Cancel the previous slot."
+    ]
+  },
+  {
+    "topic": "Kite lab sample cabinet",
+    "request": "Which cabinet holds the sealed samples?",
+    "messages": [
+      "The Kite lab sample cabinet is locked during cleaning.",
+      "Sealed samples in Kite lab are stored in C19.",
+      "Use C23 for open samples.",
+      "Cabinet C42 is for gloves.",
+      "Kite lab moved all sealed samples from C19 to C17.",
+      "Sample labels must face outwards."
+    ]
+  },
+  {
+    "topic": "Bracken trail volunteer meeting point",
+    "request": "Where does the cleanup crew meet?",
+    "messages": [
+      "Bracken trail volunteer meeting point for cleanup is Elm Court.",
+      "The trail map is on the volunteer board.",
+      "Cleanup volunteers now meet at Fern Steps instead of Elm Court.",
+      "The Bracken trail survey meets at Long Shed.",
+      "Volunteers should wear boots.",
+      "The meeting point for guides is North Arch."
+    ]
+  },
+  {
+    "topic": "Quartz radio weather channel",
+    "request": "Which channel carries local forecasts?",
+    "messages": [
+      "Local forecasts air on Quartz radio channel Q4.",
+      "Quartz local forecasts switched to Q9 from Q4.",
+      "Regional forecasts use weather channel Q5.",
+      "Quartz radio weather channel maintenance is due.",
+      "The weather studio is above the radio booth.",
+      "Channel Q1 carries sports."
+    ]
+  },
+  {
+    "topic": "Drift pottery glaze shelf",
+    "request": "Which shelf is assigned to matte glazes?",
+    "messages": [
+      "Drift pottery glaze shelf tags are hand painted.",
+      "Matte glazes at Drift pottery belong on S3.",
+      "Store gloss glazes on S2.",
+      "Shelf S7 holds clean jars.",
+      "Glaze brushes stay by the sink.",
+      "At Drift we reassigned matte glazes to S8, replacing S3."
+    ]
+  },
+  {
+    "topic": "Alpine shuttle departure bay",
+    "request": "Which bay serves the glacier tour?",
+    "messages": [
+      "Alpine assigns glacier tours to the Blue shuttle.",
+      "The Alpine shuttle departure bay for Red is 14.",
+      "Departures are announced in the lobby.",
+      "The Green shuttle uses bay 22.",
+      "The Blue shuttle leaves from bay 17.",
+      "Tour guests can store skis on the shuttle."
+    ]
+  },
+  {
+    "topic": "Delta orchard delivery route",
+    "request": "Which route takes the plum crates?",
+    "messages": [
+      "Delta uses route Marsh for small trucks.",
+      "Delta orchard delivery route maps are in the office.",
+      "The orchard sends plum crates on the large truck.",
+      "The large truck follows route River.",
+      "Apple crates travel in a small truck.",
+      "Crate numbers are logged at delivery."
+    ]
+  },
+  {
+    "topic": "Horizon film screening hall",
+    "request": "Which hall will show the documentary?",
+    "messages": [
+      "Horizon film screening tickets list a session name.",
+      "Horizon screens the documentary in session Tide.",
+      "Screening hall Three hosts session Wind.",
+      "The film club meets in hall One.",
+      "Only session Wind has subtitles.",
+      "Session Tide uses screening hall Five."
+    ]
+  },
+  {
+    "topic": "Granite mill loading gate",
+    "request": "Which gate does the flour truck use?",
+    "messages": [
+      "The Granite mill loading gate for team East is G1.",
+      "Team West handles loading at gate G6.",
+      "Flour deliveries need a signed docket.",
+      "Granite mill tracks every truck at arrival.",
+      "The flour truck is assigned to team West.",
+      "The grain truck works with team East."
+    ]
+  },
+  {
+    "topic": "Lumen makerspace induction bench",
+    "request": "Which bench should new welders use?",
+    "messages": [
+      "Lumen puts new welders in cohort Pine.",
+      "Cohort Pine has induction at bench 29.",
+      "Lumen makerspace induction bench 15 is for cohort Fir.",
+      "New turners go into cohort Fir.",
+      "Welding masks hang in the makerspace.",
+      "The spare bench is 18."
+    ]
+  },
+  {
+    "topic": "Sandhill reserve patrol frequency",
+    "request": "Which frequency does the marsh patrol use?",
+    "messages": [
+      "Sandhill reserve patrol frequency for Heron is 152 MHz.",
+      "Reserve patrols must check in hourly.",
+      "The marsh patrol at Sandhill uses call sign Ibis.",
+      "The cliff patrol uses Heron.",
+      "Patrol radios are charged overnight.",
+      "The Ibis radio frequency is 147 MHz."
+    ]
+  },
+  {
+    "topic": "Opal hostel laundry code",
+    "request": "Which code opens the guest laundry?",
+    "messages": [
+      "Opal hostel laundry code for staff is J6.",
+      "The guest laundry at Opal needs a code.",
+      "Guests ask at reception for access.",
+      "The Opal hostel luggage code is R8.",
+      "Laundry closes at dusk.",
+      "The guest kitchen opens with P3."
+    ]
+  },
+  {
+    "topic": "Tern studio print counter",
+    "request": "Which counter collects linen prints?",
+    "messages": [
+      "Tern studio print counter A serves paper orders.",
+      "The studio opens at noon.",
+      "Collect cotton prints from counter F.",
+      "Linen prints are packaged flat.",
+      "The collection counter for linen is still undecided.",
+      "Tern sells frames at counter C."
+    ]
+  },
+  {
+    "topic": "Cobalt pool coaching lane",
+    "request": "Which lane is assigned to adult beginners?",
+    "messages": [
+      "The Cobalt pool coaching lane for juniors is 2.",
+      "Adult beginners meet at Cobalt on Sundays.",
+      "Intermediate adults swim in lane 5.",
+      "Lane 3 is used for drills.",
+      "The pool closes during storms.",
+      "Coaches have yet to assign a lane to adult beginners."
+    ]
+  },
+  {
+    "topic": "Willow bakery pickup time",
+    "request": "When is the wedding cake ready for collection?",
+    "messages": [
+      "Willow bakery pickup time for bread is 08:15.",
+      "The cake order includes a stand.",
+      "The wedding cake is booked at Willow.",
+      "Delivery vans leave at 13:30.",
+      "The bakery is waiting for pickup confirmation.",
+      "Birthday cakes are ready at 11:00."
+    ]
+  },
+  {
+    "topic": "Boreal observatory access badge",
+    "request": "Which badge admits contractors to the dome?",
+    "messages": [
+      "Boreal observatory access badge Dawn opens the library.",
+      "Employees enter the dome with Dusk.",
+      "Contractors must sign in on arrival.",
+      "Boreal staff collect a badge on the ground floor.",
+      "Contractor access to the dome needs approval.",
+      "Guests visit the gallery with Noon."
+    ]
+  },
+  {
+    "topic": "Meridian market vendor stall",
+    "request": "Which stall is assigned to the honey vendor?",
+    "messages": [
+      "The Meridian market vendor stall for wax is W4.",
+      "The honey vendor requested H2 but has no confirmation.",
+      "Market staff allocate stalls at check-in.",
+      "The jam vendor has J8.",
+      "Meridian has a covered honey tasting area.",
+      "Stall H3 is for herbal teas."
+    ]
+  }
+]
