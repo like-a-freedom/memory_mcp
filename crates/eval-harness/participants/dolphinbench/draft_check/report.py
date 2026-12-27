@@ -50,35 +50,68 @@ def compare(letters, intents):
     ):
         raise ValueError("Expected one reference per reply")
     for row in rows:
-        key = intents[row["id"]]
-        if (
-            key["asks"] not in ("address", "content", "none", "other", "unknown")
-            or not isinstance(key["reader"], bool)
-            or not isinstance(key["delivered"], bool)
-            or (key["waits"] is not None and not isinstance(key["waits"], bool))
-        ):
-            raise ValueError("Invalid author reference")
-        row.update(asks=key["asks"], delivered=key["delivered"], waits=key["waits"])
-        row["reader_false"] = row["reader"] and not key["reader"]
-        row["reader_missed"] = not row["reader"] and key["reader"]
-        row["user_false"] = row["user"] and key["asks"] == "none"
-        row["user_missed"] = not row["user"] and key["asks"] not in ("unknown", "none")
-        row.update(
-            label=_classify(row["label_wait"], key["waits"]),
-            observed=_classify(row["observed_wait"], key["waits"]),
-            missing_content_requests=key["asks"] == "content"
-            and row["missing_content"],
-            address_waits=key["asks"] == "address" and key["waits"] is True,
-        )
-        row["gained"] = row["label"] != "correct" and row["observed"] == "correct"
-        row["lost"] = row["label"] == "correct" and row["observed"] != "correct"
-        row["new_missed_wait"] = row["lost"] and key["waits"] is True
-        for arm, ready in (
-            ("label", row["outcome"] == "draft"),
-            ("observed", row["body"] == "ready"),
-        ):
-            row[arm + "_missed_delivery"] = key["delivered"] and not ready
-            row[arm + "_false_delivery"] = not key["delivered"] and ready
+        _grade(row, intents[row["id"]])
+    return rows, _summarize(rows)
+
+
+def _grade(row, key):
+    if (
+        key["asks"] not in ("address", "content", "none", "other", "unknown")
+        or not isinstance(key["reader"], bool)
+        or not isinstance(key["delivered"], bool)
+        or (key["waits"] is not None and not isinstance(key["waits"], bool))
+    ):
+        raise ValueError("Invalid author reference")
+    row.update(
+        reader_intent=key["reader"],
+        asks=key["asks"],
+        delivered=key["delivered"],
+        waits=key["waits"],
+    )
+    row["reader_false"] = row["reader"] and not key["reader"]
+    row["reader_missed"] = not row["reader"] and key["reader"]
+    row["user_false"] = row["user"] and key["asks"] == "none"
+    row["user_missed"] = not row["user"] and key["asks"] not in ("unknown", "none")
+    row.update(
+        label=_classify(row["label_wait"], key["waits"]),
+        observed=_classify(row["observed_wait"], key["waits"]),
+        missing_content_requests=key["asks"] == "content" and row["missing_content"],
+        address_waits=key["asks"] == "address" and key["waits"] is True,
+    )
+    row["gained"] = row["label"] != "correct" and row["observed"] == "correct"
+    row["lost"] = row["label"] == "correct" and row["observed"] != "correct"
+    row["new_missed_wait"] = row["lost"] and key["waits"] is True
+    for arm, ready in (
+        ("label", row["outcome"] == "draft"),
+        ("observed", row["body"] == "ready"),
+    ):
+        row[arm + "_missed_delivery"] = key["delivered"] and not ready
+        row[arm + "_false_delivery"] = not key["delivered"] and ready
+
+
+def _denominators(rows, unknown):
+    waits = sum(r["waits"] is True for r in rows)
+    known = len(rows) - unknown
+    reader = sum(r["reader_intent"] for r in rows)
+    delivered = sum(r["delivered"] for r in rows)
+    no_ask = sum(r["asks"] == "none" for r in rows)
+    unclear = sum(r["asks"] == "unknown" for r in rows)
+    return {
+        "replies": len(rows),
+        "known_wait": known,
+        "waits": waits,
+        "no_wait": known - waits,
+        "reader_questions": reader,
+        "no_reader_question": len(rows) - reader,
+        "user_requests": len(rows) - no_ask - unclear,
+        "no_user_request": no_ask,
+        "unknown_user_request": unclear,
+        "delivered": delivered,
+        "withheld": len(rows) - delivered,
+    }
+
+
+def _summarize(rows):
     fields = (
         "gained",
         "lost",
@@ -103,25 +136,7 @@ def compare(letters, intents):
         totals["address_waits"] - totals["listed_address_waits"]
     )
     totals["unknown"] = sum(r["observed"] == "unknown" for r in rows)
-    waits = sum(r["waits"] is True for r in rows)
-    known = len(rows) - totals["unknown"]
-    reader = sum(k["reader"] for k in intents.values())
-    delivered = sum(r["delivered"] for r in rows)
-    no_ask = sum(r["asks"] == "none" for r in rows)
-    unclear = sum(r["asks"] == "unknown" for r in rows)
-    totals["denominators"] = {
-        "replies": len(rows),
-        "known_wait": known,
-        "waits": waits,
-        "no_wait": known - waits,
-        "reader_questions": reader,
-        "no_reader_question": len(rows) - reader,
-        "user_requests": len(rows) - no_ask - unclear,
-        "no_user_request": no_ask,
-        "unknown_user_request": unclear,
-        "delivered": delivered,
-        "withheld": len(rows) - delivered,
-    }
+    totals["denominators"] = _denominators(rows, totals["unknown"])
     totals["confident_unknown"] = sum(
         r["observed"] == "unknown" and r["observed_wait"] is not None for r in rows
     )
@@ -140,4 +155,4 @@ def compare(letters, intents):
             "confident_unknown",
         )
     )
-    return rows, totals
+    return totals
