@@ -1,0 +1,63 @@
+{
+  "blocks": [
+    {
+      "against": "page",
+      "block": 1,
+      "net": 28,
+      "robust": -2
+    },
+    {
+      "against": "topic",
+      "block": 1,
+      "net": 28,
+      "robust": -2
+    },
+    {
+      "against": "page",
+      "block": 2,
+      "net": 28,
+      "robust": -2
+    },
+    {
+      "against": "topic",
+      "block": 2,
+      "net": 28,
+      "robust": -2
+    }
+  ],
+  "calls_ok": true,
+  "corpus": "70b91a7699e0a1b4763763c6c4dead62956f1cda22b29e4c4760fefb03102995",
+  "eligible": false,
+  "label_trust": "weak",
+  "page": {
+    "bytes": 1050416,
+    "calls": 576,
+    "median_bytes": 2844.5,
+    "median_us": 80857.0,
+    "p95_bytes": 4415,
+    "p95_us": 93782,
+    "paths": 384
+  },
+  "replicated": false,
+  "role": {
+    "bytes": 1255003,
+    "calls": 728,
+    "median_bytes": 3603.5,
+    "median_us": 118418.0,
+    "p95_bytes": 4411,
+    "p95_us": 132771,
+    "paths": 384
+  },
+  "safe": false,
+  "size_ok": true,
+  "time_ok": false,
+  "topic": {
+    "bytes": 1216392,
+    "calls": 736,
+    "median_bytes": 3308.0,
+    "median_us": 119922.0,
+    "p95_bytes": 4445,
+    "p95_us": 141466,
+    "paths": 384
+  }
+}
