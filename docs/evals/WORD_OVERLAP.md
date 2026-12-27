@@ -116,3 +116,61 @@ errors from all transport stages. This supersedes the unused manifest
 in `6a25f431`. Comparing the two manifests showed that only the digest
 of `comparison/run.py` changed. The capture, inputs, settings, schedule
 and response limit stayed fixed.
+
+## What reached the actor
+
+The [source orders](word-overlap/retrieval.csv) distinguish two reasons
+for an incomplete page. A required message could rank below the third
+place or be missing even in the full reply. For example, on the Alpine
+shuttle request both searches showed the glacier tour's link to the Blue
+shuttle. Both put its departure bay fourth. On the Granite mill request
+neither returned the note that assigned the flour truck to team West.
+Increasing the page size could only address the first kind of loss.
+
+| Required messages | Ranked recall | Word overlap |
+| --- | ---: | ---: |
+| All shown on the page | 7/18 | 6/18 |
+| All returned, some below the cutoff | 5/18 | 10/18 |
+| At least one missing from the full reply | 6/18 | 2/18 |
+
+| All shown, by request type | Ranked recall | Word overlap |
+| --- | ---: | ---: |
+| Single assignment | 5/6 | 4/6 |
+| Replacement | 2/6 | 1/6 |
+| Two linked messages | 0/6 | 1/6 |
+
+The six no-answer cases have no required messages. Exclude them from
+source coverage and retain them in the action denominator. Of all 24
+page pairs, 11 showed the same set of records and six also matched in
+order. No withdrawn, future or out-of-window message reached either side.
+
+In an exploratory count, six of the seven individual support messages
+missing from the full ranked reply shared one distinct word with the
+topic. The other shared none. This cannot identify an internal filter.
+Both methods received a short topic. Only the actor received the specific
+question. In particular, a topic could omit the name that links two notes.
+
+To reproduce the table, take the letters in `required` as a set. For each
+nonempty set, check containment in the first three letters of the arm's
+order, then in the whole string if the first check fails. The orders
+are pre-display search outputs. The actor never saw the extra letters.
+
+### Cost of the fixed search
+
+Both arms made 24 search calls. Each sent 21,006 UTF-8 bytes of user
+input to the actor, counting the question, topic and padded page. The
+common write and withdrawal took a median 281.54 ms per history
+(p95 323.20 ms). Four stores could run concurrently. Import excludes
+process startup, readback and search.
+
+| Across 24 histories | Ranked recall | Word overlap |
+| --- | ---: | ---: |
+| Search, median / p95 in ms | 72.41 / 79.64 | 12.53 / 16.33 |
+| Structured reply bytes | 34,046 | 44,394 |
+| Visible record bytes before padding | 5,588 | 6,099 |
+
+Reply bytes count compact UTF-8 JSON for the array of structured
+responses, including server metadata. The lexical adapter reads every
+eligible message by ID before sorting locally. The ranked adapter asks
+the server to search. These timings describe a debug build with six
+visible messages per store.
