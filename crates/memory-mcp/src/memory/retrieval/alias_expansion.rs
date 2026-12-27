@@ -135,6 +135,15 @@ fn quoted_context<'a>(raw: &'a str, key: &str) -> Option<(&'a str, &'a str)> {
     loop {
         let word = suffix.trim_start();
         let (token, rest) = word.split_at(word.find(char::is_whitespace)?);
+        // The closing mark belongs to the literal search, not the name.
+        // Leave it in the suffix so replacement keeps the original pair.
+        if let Some(close) = closing_quote(text)
+            && let Some(bare) = token.strip_suffix(close)
+            && normalize_entity_name(bare) == remaining
+        {
+            suffix = &word[bare.len()..];
+            break;
+        }
         let normalized = normalize_entity_name(token);
         suffix = rest;
         if remaining == normalized {
@@ -166,7 +175,25 @@ pub(super) fn normalized_subject(query: &str) -> String {
     let query_surface = super::query_mode::evidence_query_surface(query);
     let lowered = query_surface.trim().to_lowercase();
     let subject = profile_body(&lowered).unwrap_or(&lowered);
-    crate::shared::search::normalize_text(subject_span(subject))
+    let span = subject_span(subject);
+    // Match a quoted leading name before any following qualifiers. A mark
+    // inside a word or code is literal, as is an unmatched delimiter.
+    if let Some(close) = closing_quote(subject)
+        && let Some((name, suffix)) = span.split_once(close)
+        && suffix.starts_with(char::is_whitespace)
+    {
+        return crate::shared::search::normalize_text(&format!("{name}{suffix}"));
+    }
+    crate::shared::search::normalize_text(span)
+}
+
+fn closing_quote(text: &str) -> Option<char> {
+    match text.chars().next()? {
+        '"' => Some('"'),
+        '«' => Some('»'),
+        '“' => Some('”'),
+        _ => None,
+    }
 }
 
 fn subject_span(subject: &str) -> &str {

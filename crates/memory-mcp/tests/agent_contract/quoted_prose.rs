@@ -304,3 +304,74 @@ async fn quoted_hints_with_a_separate_required_query_keep_both_fields_mandatory(
     assert_eq!(items.len(), 1, "{reply}");
     assert_eq!(items[0]["content"], expected);
 }
+
+async fn ambiguous_name_in_prose(query: &str) {
+    let mut client = Client::new().await;
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":"Morning roster.","identity":{"name":"Mara Hale","aliases":["Scout"]}},
+                {"content":"Evening roster.","identity":{"name":"Nora Lane","aliases":["Scout"]}},
+                {"content":"Scout signed the gate log."}
+            ]}),
+        )
+        .await;
+    let reply = client.call("recall", json!({"query":query})).await;
+    let body = &reply["structuredContent"];
+    assert_eq!(body["items"], json!([]), "{body}");
+    assert_eq!(
+        body["subject"]["Ambiguous"]
+            .as_array()
+            .expect("names")
+            .len(),
+        2
+    );
+}
+
+#[tokio::test]
+async fn quoted_subject_cannot_bypass_ambiguity() {
+    ambiguous_name_in_prose(r#""Scout" gate log"#).await;
+}
+
+#[tokio::test]
+async fn guillemets_cannot_bypass_ambiguity() {
+    ambiguous_name_in_prose("«Scout» gate log").await;
+}
+
+#[tokio::test]
+async fn quoted_alias_matches_the_named_person_and_preserves_a_quoted_constraint() {
+    let expected = "Cora mapped site HX-9／B.";
+    let body = search_keeper(
+        json!({"query":r#""Keeper 12" site "HX-9／B""#}),
+        &[expected, "Cora mapped site HX-9/B."],
+    )
+    .await;
+    assert_eq!(body["items"].as_array().unwrap().len(), 1, "{body}");
+    assert_eq!(body["items"][0]["content"], expected);
+}
+
+#[tokio::test]
+async fn split_name_hits_cannot_crowd_out_an_older_whole_name() {
+    let mut client = Client::new().await;
+    let expected = "Alice Smith signed the gate log.";
+    client.call("remember", json!({"items":[
+        {"content":"Morning roster.","identity":{"name":"Alice Smith","aliases":["Warden"]}},
+        {"content":expected},
+        {"content":"Smith signed the gate log with Alice."}
+    ]})).await;
+    let noise = (1..=64)
+        .map(|n| json!({"content":format!("Smith signed the gate log with Alice on day {n}.")}))
+        .collect::<Vec<_>>();
+    let stored = client.call("remember", json!({"items":noise})).await;
+    assert_eq!(
+        stored["structuredContent"]["results"][63]["status"],
+        "stored"
+    );
+    let reply = client
+        .call("recall", json!({"query":"Alice Smith gate log"}))
+        .await;
+    let body = &reply["structuredContent"];
+    assert_eq!(body["items"][0]["content"], expected, "{body}");
+    assert_eq!(body["items"].as_array().unwrap().len(), 1);
+}

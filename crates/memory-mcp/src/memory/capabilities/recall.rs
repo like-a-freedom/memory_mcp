@@ -393,6 +393,21 @@ pub trait ObservationSearch: Send + Sync {
         literal: Option<&str>,
         limit: usize,
     ) -> Result<Vec<ObservationCandidate>, MemoryError>;
+
+    /// Continue a full page after whole-name verification discarded hits.
+    /// A one-page adapter can decline continuation. Storage-backed adapters
+    /// apply exclusions before ranking under the same visibility and cutoffs.
+    async fn refill_named_observations(
+        &self,
+        _query: &str,
+        _allowed_tags: &[String],
+        _binding: &IdentityEvidence,
+        _literal: Option<&str>,
+        _limit: usize,
+        _seen: &[String],
+    ) -> Result<Vec<ObservationCandidate>, MemoryError> {
+        Ok(Vec::new())
+    }
 }
 
 /// Trusted, caller-specific source visibility decision.

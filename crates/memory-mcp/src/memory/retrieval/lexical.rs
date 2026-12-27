@@ -156,20 +156,43 @@ pub(in crate::memory) async fn select_visible_observations(
         }
     }
     let mut items = Vec::with_capacity(candidates.len());
-    for candidate in candidates {
-        if !visibility.may_read(&candidate.episode).await? {
-            continue;
+    let mut seen = Vec::new();
+    loop {
+        let full = candidates.len() == limit;
+        for candidate in candidates {
+            if binding.is_some() {
+                seen.push(candidate.episode.episode_id.clone());
+            }
+            if !visibility.may_read(&candidate.episode).await? {
+                continue;
+            }
+            if let Some(binding) = binding
+                && !super::admission::candidate_matches_entity_names(
+                    &[&binding.name, matched],
+                    &candidate.episode.content,
+                    false,
+                )
+            {
+                continue;
+            }
+            items.push(RecalledObservation::from_candidate(candidate));
+            if items.len() == limit {
+                break;
+            }
         }
-        if let Some(binding) = binding
-            && !super::admission::candidate_matches_entity_names(
-                &[&binding.name, matched],
-                &candidate.episode.content,
-                false,
-            )
-        {
-            continue;
+        let Some(binding) = binding.filter(|_| full && items.len() < limit) else {
+            break;
+        };
+        // Full-text lookup can find words in different names. Keep the
+        // original selection cap and fetch another bounded page. Fail
+        // explicitly on an excessively broad search instead of claiming
+        // there are no matches or accumulating unbounded exclusion lists.
+        if seen.len() >= 1024 {
+            return Err(MemoryError::Validation("identity_search_limit".into()));
         }
-        items.push(RecalledObservation::from_candidate(candidate));
+        candidates = search
+            .refill_named_observations(&effective, tags, binding, literal.as_deref(), limit, &seen)
+            .await?;
     }
     Ok(ObservationSelection { items, subject })
 }

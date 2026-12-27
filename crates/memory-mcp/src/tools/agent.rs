@@ -132,6 +132,11 @@ impl From<MemoryError> for AgentError {
                 "Repeat the selection without the snapshot.",
                 Some("snapshot"),
             ),
+            MemoryError::Validation(reason) if reason == "identity_search_limit" => (
+                "identity_search_limit",
+                "Too many separate name matches. Narrow the query or time window.",
+                None,
+            ),
             MemoryError::Validation(_) => (
                 "invalid_arguments",
                 "Check required fields and limits.",

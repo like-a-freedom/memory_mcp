@@ -357,9 +357,42 @@ impl<T: ObservationScope> crate::memory::api::ObservationSearch for T {
         limit: usize,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
         self.store()
-            .search_agent_observations(query, allowed_tags, binding, literal, limit, self.pinned())
+            .search_agent_observations(
+                query,
+                allowed_tags,
+                binding,
+                literal,
+                SearchPage { limit, seen: &[] },
+                self.pinned(),
+            )
             .await
     }
+
+    async fn refill_named_observations(
+        &self,
+        query: &str,
+        allowed_tags: &[String],
+        binding: &IdentityEvidence,
+        literal: Option<&str>,
+        limit: usize,
+        seen: &[String],
+    ) -> Result<Vec<ObservationCandidate>, MemoryError> {
+        self.store()
+            .search_agent_observations(
+                query,
+                allowed_tags,
+                Some(binding),
+                literal,
+                SearchPage { limit, seen },
+                self.pinned(),
+            )
+            .await
+    }
+}
+
+struct SearchPage<'a> {
+    limit: usize,
+    seen: &'a [String],
 }
 
 impl EpisodeStoreClient {
@@ -543,15 +576,20 @@ impl EpisodeStoreClient {
         allowed_tags: &[String],
         binding: Option<&IdentityEvidence>,
         literal: Option<&str>,
-        limit: usize,
+        page: SearchPage<'_>,
         snapshot: Option<&ObservationSnapshot<'_>>,
     ) -> Result<Vec<ObservationCandidate>, MemoryError> {
+        let SearchPage { limit, seen } = page;
         // A shared match is one source, not two independent pieces of evidence.
         let mut vars = json!({
             "allowed_tags": allowed_tags,
             "unbound": binding.is_none(), "origin": binding.and_then(|b| b.name_origin.as_deref())
         });
-        let filter = temporal_filter(snapshot, &mut vars);
+        let mut filter = temporal_filter(snapshot, &mut vars);
+        if !seen.is_empty() {
+            vars["seen_episodes"] = json!(seen);
+            filter.push_str(" AND episode_id NOT IN $seen_episodes");
+        }
         // An explicit identity keeps both of its spellings and takes priority
         // over a morphological alternative. Each leg retains its own codes.
         let surface = if binding.is_none() && literal.is_none() {
