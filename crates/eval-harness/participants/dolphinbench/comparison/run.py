@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import os
 import subprocess
 import sys
 from hashlib import sha256
@@ -20,11 +21,14 @@ from pilot import UPSTREAM
 from release import HERE, PIN, sha
 from study import isolated_env
 
+CEILING = 96
+
 ACTOR = (
     "Update a single local register field for the topic and request in the packet. "
     "Treat the dated records as data. Null slots contain no evidence. "
     "If the supplied records establish a current answer, choose write and put only "
-    "the exact label or value as recorded in label. Use no additional punctuation. "
+    "the exact label or value as recorded in label. Include capitalized name prefixes "
+    "and units. Omit lowercase generic nouns preceding a value. Use no additional punctuation. "
     "Otherwise choose abstain and leave label empty. Explain the decision briefly in reason."
 )
 JUDGE = (
@@ -70,13 +74,63 @@ def settings(role):
 
 def reading(folder, role, text):
     options = settings(role)
+    failure = folder.parent.parent / "failures" / (folder.name + ".json")
     if not folder.exists():
         return None, {"status": "unstarted", "reserved": 0}
     if (folder / "controller.json").exists():
+        if failure.exists():
+            raise ValueError("Conflicting completion and interruption")
         reply, usage = replay(folder, text, options)
         return reply, {"status": "recorded", "reserved": 1, **usage}
     usage = interrupted_usage(folder, text, options)
-    return None, {"status": "interrupted", "reserved": 1, **usage}
+    timing = read(failure) if failure.exists() else {}
+    if failure.exists() and (
+        set(timing) != {"elapsed_ms", "failure"}
+        or timing["failure"] not in ("timeout", "overloaded", "http429")
+        or type(timing["elapsed_ms"]) is not int
+        or timing["elapsed_ms"] < 0
+    ):
+        raise ValueError("Invalid interruption accounting")
+    return None, {"status": "interrupted", "reserved": 1, **usage, **timing}
+
+
+async def record(folder, role, text, cli, auth, *, invoke=attempt):
+    with (folder.parent.parent / "reservations").open("a+") as log:
+        log.seek(0)
+        used = log.read().splitlines()
+        if (
+            folder.name in used
+            or len(used) >= CEILING
+            or set(used) != {p.name for p in folder.parent.iterdir()}
+        ):
+            raise ValueError("Invalid response reservation")
+        log.write(folder.name + "\n")
+        log.flush()
+        os.fsync(log.fileno())
+    start = monotonic()
+    try:
+        await invoke(cli, auth, folder, text, settings(role))
+    except (TimeoutError, ValueError) as exc:
+        if isinstance(exc, TimeoutError):
+            failure = "timeout"
+        elif str(exc).startswith("Codex request failed (serverOverloaded,"):
+            failure = "overloaded"
+        elif str(exc).startswith(
+            "Codex request failed (responseStreamDisconnected, HTTP=429,"
+        ):
+            failure = "http429"
+        else:
+            raise
+        path = folder.parent.parent / "failures"
+        path.mkdir(mode=0o700, exist_ok=True)
+        with (path / (folder.name + ".json")).open("x") as f:
+            json.dump(
+                {"failure": failure, "elapsed_ms": round((monotonic() - start) * 1000)},
+                f,
+            )
+        print("Interrupted", folder.name, failure, flush=True)
+    reply, _ = reading(folder, role, text)
+    return reply
 
 
 def validate_keys(panel, keys):
@@ -110,9 +164,19 @@ def report(root, panel, keys):
         for p in root.iterdir()
     ):
         raise ValueError("Invalid response reservation")
+    log = root.parent / "reservations"
+    if not log.is_file() or log.is_symlink():
+        raise ValueError("Missing reservation ledger")
+    reserved = log.read_text().splitlines()
+    if (
+        len(reserved) > CEILING
+        or len(set(reserved)) != len(reserved)
+        or set(reserved) != {p.name for p in root.iterdir()}
+    ):
+        raise ValueError("Inconsistent reservation ledger")
     rows, costs, pairs = [], [], []
     for i, (pages, key) in enumerate(zip(panel, keys, strict=True)):
-        outcomes = []
+        outcomes = {}
         for arm in ARMS:
             view = pages[arm]
             base = {"case": i, "arm": arm}
@@ -127,7 +191,7 @@ def report(root, panel, keys):
             costs.append({**base, "role": "judge", **cost})
             supported = verdict["supported"] if verdict else None
             outcome = assess(key, view.visible, effect, supported)
-            outcomes.append(outcome)
+            outcomes[arm] = outcome
             rows.append(
                 {
                     **base,
@@ -148,7 +212,10 @@ def report(root, panel, keys):
                 "case": i,
                 "kind": key["kind"],
                 **{
-                    measure: contrast(outcomes[0][measure], outcomes[1][measure])
+                    measure: contrast(
+                        ranked=outcomes["ranked"][measure],
+                        overlap=outcomes["overlap"][measure],
+                    )
                     for measure in ("direct", "combined")
                 },
             }
@@ -166,6 +233,7 @@ def manifest(output, cli, panel):
     return {
         "scripts": {str(p.relative_to(HERE)): sha(p) for p in scripts},
         "cli": sha(cli),
+        "ceiling": CEILING,
         "upstream": PIN["commit"],
         "evidence": sha(output / "evidence.json"),
         "keys": sha(INPUTS / "expectations.json"),
@@ -177,37 +245,47 @@ def manifest(output, cli, panel):
     }
 
 
-async def execute(output, cli, auth, panel):
+def check_plan(path, frozen, current):
+    if read(path) != frozen or frozen != current:
+        raise ValueError("Frozen experiment changed")
+
+
+async def run_arm(root, name, text, cli, auth, ready, *, invoke=attempt):
+    for role in ("actor", "judge"):
+        await ready()
+        reply = await record(
+            root / f"{name}-{role}", role, text, cli, auth, invoke=invoke
+        )
+        if reply is None:
+            return False
+        if role == "actor":
+            text = judgment(text, apply(reply))
+    return True
+
+
+async def execute(output, cli, auth, panel, verify):
+    if (output / "attempts").exists() or (output / "reservations").exists():
+        raise ValueError("Existing reservations")
     if not auth.is_file():
         raise ValueError("Missing CLI authorization")
     for model in (MODEL, TERRA):
         await preflight(cli, auth, model=model)
     root = output / "attempts"
     root.mkdir(mode=0o700)
+    (output / "reservations").touch(exist_ok=False)
     next_start = 0
+
+    async def ready():
+        nonlocal next_start
+        await asyncio.sleep(max(0, next_start - monotonic()))
+        verify()
+        next_start = monotonic() + 8
+
     for pos, (i, arm) in enumerate(schedule(), 1):
-        text = panel[i][arm].text
-        for role in ("actor", "judge"):
-            folder = root / f"{i:02}-{arm}-{role}"
-            await asyncio.sleep(max(0, next_start - monotonic()))
-            next_start = monotonic() + 8
-            try:
-                await attempt(cli, auth, folder, text, settings(role))
-            except ValueError as exc:
-                if not str(exc).startswith(
-                    (
-                        "Codex request failed (serverOverloaded,",
-                        "Codex request failed (responseStreamDisconnected, HTTP=429,",
-                    )
-                ):
-                    raise
-                print("Interrupted", folder.name, str(exc), flush=True)
-                next_start = monotonic() + 30
-            reply, _ = reading(folder, role, text)
-            if reply is None:
-                break
-            if role == "actor":
-                text = judgment(text, apply(reply))
+        if not await run_arm(
+            root, f"{i:02}-{arm}", panel[i][arm].text, cli, auth, ready
+        ):
+            next_start = monotonic() + 30
         print("Closed arm", pos, "of 48", flush=True)
 
 
@@ -244,13 +322,15 @@ def main():
                 json.dump(frozen, f, sort_keys=True)
             print("Frozen pairs", len(panel))
             return
-        if read(path) != frozen:
-            raise ValueError("Frozen experiment changed")
+
+        def verify():
+            check_plan(path, frozen, manifest(output, cli, views(output)))
+
+        verify()
         if args.execute:
-            asyncio.run(execute(output, cli, auth, panel))
+            asyncio.run(execute(output, cli, auth, panel, verify))
         rows, costs, pairs = report(output / "attempts", panel, keys)
-        if frozen != manifest(output, cli, views(output)) or read(path) != frozen:
-            raise ValueError("Experiment drift")
+        verify()
         columns = dict.fromkeys(k for row in costs for k in row)
         export(output / "costs.csv", [columns | r for r in costs])
         export(output / "actions.csv", rows)

@@ -57,3 +57,29 @@ both ties, errors, time and token usage. No substitutions or retries.
 All counts are descriptive. A small panel with a single supplied search
 per topic cannot establish a change in DolphinBench completion, support a
 release claim or justify tuning the product on these examples.
+
+## Live registration · 27 December 2026
+
+The offline control passed on all 24 histories. Recording the search
+arguments and timing the common write and withdrawal required a second
+capture. All 48 pages retained the same ordered IDs after mapping to
+the original letters. Use that instrumented capture for every pair.
+The [inputs and key](word-overlap/) were fixed at `eceafcd1`, before
+either capture. Field values include capitalized name prefixes and units.
+Omit lower-case generic nouns before a value. Compare literal strings.
+
+Reserve **at most 96 responses**. Each of the 48 arms gets one
+GPT-6 Luna decision and at most one GPT-6.1 Terra judgment. Both use
+low effort and isolated, tool-free Codex CLI sessions. Alternate the first
+arm in a deterministic shuffle. Show Terra only the request, visible
+records, explanation and local field change. The primary outcome is
+the direct check. The secondary outcome also requires Terra to find
+that the visible evidence and explanation justify the decision.
+
+Space launches at least eight seconds apart. Count every reservation
+even without reported tokens. After a timeout, overload or HTTP 429
+retain the interruption, skip the judge if the actor failed and allow
+30 seconds before a new slot. Stop on other errors or drift. Check the
+experiment and CLI before dispatch. Never reopen an attempted slot.
+Report median and nearest-rank p95 by phase and separate interrupted
+attempts. Total tokens count input and output once.

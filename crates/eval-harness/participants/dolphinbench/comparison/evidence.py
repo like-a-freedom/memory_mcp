@@ -138,6 +138,8 @@ def capture(binary, history, first="ranked"):
 
 
 def _single_page(page):
+    if page.get("window", {}).get("inferred") is not False:
+        raise ValueError("Expected explicit observation window")
     if (
         "cursor" in page
         or "next_source_offset" in page
@@ -160,7 +162,7 @@ def packets(history, wire):
     reference = wire["reference"]
     _single_page(reference)
     check_scope(reference, {"window": WINDOW}, {"valid_at": VALID})
-    if applied_window(reference) != WINDOW or reference["window"].get("inferred"):
+    if applied_window(reference) != WINDOW:
         raise ValueError("Unexpected observation window")
     ids = accepted(9, wire["receipts"])
     if len(set(ids)) != 9 or wire["withdrawal"] != [

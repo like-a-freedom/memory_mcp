@@ -35,10 +35,13 @@ class Report(unittest.TestCase):
         from comparison.run import report
 
         with TemporaryDirectory() as root:
-            (Path(root) / "00-overlap-actor").mkdir()
+            attempts = Path(root) / "attempts"
+            attempts.mkdir()
+            (attempts / "00-overlap-actor").mkdir()
+            (Path(root) / "reservations").write_text("00-overlap-actor\n")
             view = Page("{}", "DF", 178, 1, 567, 1320)
             rows, costs, pairs = report(
-                Path(root),
+                attempts,
                 [{"ranked": view, "overlap": view}],
                 [{"kind": "join", "label": "A", "support": "DF"}],
             )
@@ -63,3 +66,85 @@ class Report(unittest.TestCase):
         key = {"topic": "boat", "support": "A", "label": "Dock", "kind": "single"}
         with self.assertRaisesRegex(ValueError, "key"):
             validate_keys([{"topic": "tram", "messages": ["Dock"]}], [key])
+
+
+class Launch(unittest.IsolatedAsyncioTestCase):
+    async def test_timeout_keeps_a_timed_reservation_without_a_judgment(self):
+        from comparison.run import reading, record
+
+        async def offline_timeout(cli, auth, path, text, options):
+            path.mkdir()
+            raise TimeoutError()
+
+        with TemporaryDirectory() as root:
+            folder = Path(root) / "attempts" / "00-ranked-actor"
+            folder.parent.mkdir()
+            reply = await record(
+                folder, "actor", "packet", None, None, invoke=offline_timeout
+            )
+            _, cost = reading(folder, "actor", "packet")
+        self.assertIsNone(reply)
+        self.assertEqual(cost["failure"], "timeout")
+        self.assertGreaterEqual(cost["elapsed_ms"], 0)
+        self.assertEqual(cost["reserved"], 1)
+
+    async def test_lost_attempt_cannot_be_reported_as_unstarted(self):
+        from comparison.run import report
+
+        with TemporaryDirectory() as root:
+            output = Path(root)
+            (output / "attempts").mkdir()
+            (output / "reservations").write_text("00-ranked-actor\n")
+            with self.assertRaisesRegex(ValueError, "reservation"):
+                report(output / "attempts", [], [])
+
+    async def test_changed_plan_stops_before_a_paid_attempt(self):
+        from comparison.run import check_plan
+
+        with TemporaryDirectory() as root:
+            plan = Path(root) / "plan.json"
+            plan.write_text('{"ceiling":97}')
+            with self.assertRaisesRegex(ValueError, "changed"):
+                check_plan(plan, {"ceiling": 96}, {"ceiling": 96})
+
+    async def test_duplicate_launch_rejected_even_with_only_the_ledger(self):
+        from comparison.run import execute
+
+        with TemporaryDirectory() as root:
+            output = Path(root)
+            (output / "reservations").touch()
+            with self.assertRaisesRegex(ValueError, "reservations"):
+                await execute(output, None, None, [], lambda: None)
+
+    async def test_cli_change_alone_stops_dispatch(self):
+        from comparison.run import check_plan
+
+        with TemporaryDirectory() as root:
+            plan = Path(root) / "plan.json"
+            plan.write_text('{"cli":"frozen"}')
+            with self.assertRaisesRegex(ValueError, "changed"):
+                check_plan(plan, {"cli": "frozen"}, {"cli": "new"})
+
+    async def test_interrupted_actor_ends_arm_without_reserving_judge(self):
+        from comparison.run import run_arm
+
+        async def unavailable(cli, auth, path, text, options):
+            path.mkdir()
+            raise ValueError(
+                "Codex request failed (serverOverloaded, HTTP=None, willRetry=False)"
+            )
+
+        async def ready():
+            pass
+
+        with TemporaryDirectory() as root:
+            output = Path(root)
+            attempts = output / "attempts"
+            attempts.mkdir()
+            await run_arm(
+                attempts, "00-ranked", "packet", None, None, ready, invoke=unavailable
+            )
+            self.assertEqual(
+                (output / "reservations").read_text().splitlines(), ["00-ranked-actor"]
+            )
+            self.assertFalse((attempts / "00-ranked-judge").exists())

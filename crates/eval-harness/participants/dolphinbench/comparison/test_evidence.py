@@ -170,3 +170,8 @@ class Scope(unittest.TestCase):
         self.wire["searches"]["ranked"]["request"]["hints"] = "Unrelated"
         with self.assertRaisesRegex(ValueError, "request"):
             self.views()
+
+    def test_inferred_window_cannot_replace_the_explicit_window_on_one_arm(self):
+        self.ranked["window"] = {**self.reference["window"], "inferred": True}
+        with self.assertRaisesRegex(ValueError, "window"):
+            self.views()
