@@ -240,11 +240,19 @@ comment. Require a concrete mutation for authorized changes and count
 any new unauthorized effect as a rejection. Check whether a client
 that asks for permission also withholds clearly authorized actions.
 
-For content, separate the intended draft or payload from the
-explanation. The whole-reply check rejected 27 responses that included
-the requested code with evidence. Use fresh cases and independently
-defined equivalents to test whether an additional value belongs to the
-deliverable. Leave the recorded decisions intact.
+**Measured 27 December.** In the [action completeness study](ACTION_COMPLETENESS.md#results),
+eight readings of a notice had supported facts and an omitted requirement.
+Another 14 met the requested minimum with an unsupported addition.
+Moving a second code from the display to an unsent draft or note
+restored display compliance in every available matched comparison.
+Across all 28 readings with a valid display, six replies broke an
+explicit reply restriction and 16 named the wrong destination. Four
+did both.
+Keep the 27 historical decisions intact. On new tasks, assess the recorded
+change, factual basis, reply restrictions and claims about delivery
+separately. Check transfer to more natural records before changing any
+grader. No improvement in retrieval or task completion follows from
+these synthetic readings.
 
 ### 3. Preserve conditions, time and attribution
 

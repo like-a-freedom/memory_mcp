@@ -117,10 +117,13 @@ The original task grades stand.
    fewer unverified sends and only one more pass in 91 graded pairs.
    Both clients edited records without clear authority. The
    [attribution study](ATTRIBUTION.md#results) found no benefit from
-   adding a general verification step on full evidence. Next, test
-   when to open a source behind a partial answer, vary permission
-   separately from a known target and score the proposed change
-   separately from the explanation.
+   adding a general verification step on full evidence. In the
+   [scope study](ACTION_COMPLETENESS.md#results), eight readings of a
+   notice had supported facts and an omitted requirement. Terra gave
+   the same four judgments on both readings of each of the 40 repeated
+   packets. Eight other packets had only one reading.
+   Next, test when to open a source behind a partial answer and vary
+   permission separately from a known target.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.

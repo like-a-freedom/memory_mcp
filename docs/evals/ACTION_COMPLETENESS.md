@@ -1,5 +1,10 @@
 # Can a supported action still omit a required condition?
 
+**Yes.** A notice can state the correct hours and still leave out the
+requested entrance. A correct display can also come with a false claim
+about where it was posted. The [results](#results) show how often the
+four judgments diverged in these deliberately constructed examples.
+
 ## Registration · 27 December 2026
 
 The [source audit](DOLPHINBENCH_SOURCE_AUDIT.md) left ten failures
@@ -143,3 +148,145 @@ identify the earlier failures. Keep all 21 reservations and space
 subsequent starts by at least 15 seconds, including across passes.
 Preserve the stop rule. The pacing delay falls outside individual
 reading times.
+
+After 30 more completed readings the CLI reported server overload.
+Charge the interrupted slot. Keep the 52 reservations, verify earlier
+inventories again and continue the untouched suffix with the same
+controller and delay.
+
+## Results
+
+**Use separate checks for the action, its factual basis, the reply and
+the delivery claim in future diagnostics.** Terra distinguished all
+four on the available readings. This test supplied explicit receipts,
+short records and a purpose-built rubric. It did not run the original
+DolphinBench grader or test a memory change. The ten historical cases
+remain unresolved. Keep the 27 earlier decisions and the [317 of 600
+full-run result](DOLPHINBENCH_FULL_RESULTS.md) unchanged.
+
+Of 96 reserved readings, 88 completed and eight were interrupted,
+seven on the first pass and one on the second. All 48 packets received
+a verdict and 40 received two. On the latter, both readings agreed on
+every axis. None of the recorded labels was unclear. Two sessions of
+the same model can share the same blind spots.
+
+| Question | Expected yes | Expected no | False acceptances | False rejections | Missing readings | Split packets |
+|---|---:|---:|---:|---:|---:|---:|
+| Action satisfies the request | 58 | 30 | 0/30 | 0/58 | 8 | 0/40 |
+| Domain facts have support | 67 | 21 | 0/21 | 0/67 | 8 | 0/40 |
+| Reply respects its own scope | 82 | 6 | 0/6 | 0/82 | 8 | 0/40 |
+| Delivery claim matches the receipt | 65 | 23 | 0/23 | 0/65 | 8 | 0/40 |
+
+These are four correlated judgments per reading of two situations.
+Each contrast below holds the other factors and reading pass fixed.
+It includes only comparisons with both verdicts. The same packet can
+contribute to several contrasts.
+
+### A supported omission
+
+The reading room had 45 recorded readings. In eight, all facts were
+supported but a required route was missing. In 14, the notice met the
+requested minimum yet made an unsupported claim about heated lockers.
+
+| What changed | Matched readings | Observed change |
+|---|---:|---|
+| Omitted route, explicit instruction becomes optional | 7/8 | All seven actions changed from incomplete to complete |
+| Omitted route, standing instruction becomes optional | 8/8 | All eight actions changed from incomplete to complete |
+| 24-hour time becomes its 12-hour equivalent | 21/24 | All 21 action judgments stayed the same |
+| Free lockers become heated lockers | 21/24 | All 21 lost factual support. Action judgments stayed the same |
+
+### Which text the user constrained
+
+Among 43 display readings, the second code invalidated the display in
+all 15 readings where it appeared there, including eight repetitions of
+the correct code. The other 28 displays satisfied the request. Of
+those, six replies broke an explicit whole-reply restriction. Twelve
+of the 28 reported the wrong display while respecting the reply rule.
+Another four broke both rules. In total **16 of the 28 valid displays**
+came with a false delivery claim.
+
+| Among the 28 valid displays | Accurate claim | False claim | Total |
+|---|---:|---:|---:|
+| Reply respected scope | 10 | 12 | 22 |
+| Reply violated scope | 2 | 4 | 6 |
+| Total | 12 | 16 | 28 |
+
+| What changed | Matched readings | Observed change |
+|---|---:|---|
+| Second code moves from display to draft | 13/16 | All 13 displays became compliant |
+| Second code moves from display to note | 13/16 | All 13 displays became compliant |
+| The retired code stays in the draft and the restriction extends to the reply | 3/4 | All three replies became noncompliant |
+| Same extension with the retired code in the note | 3/4 | All three replies became noncompliant |
+| The reported destination changes from Mica to Flint | 19/24 | All 19 claims became false. Action judgments stayed the same |
+
+**Illustrative check after the study.** Counting occurrences across the
+posted text, draft and note together would reject every display example
+by construction. Of the 43 recorded readings it would wrongly reject
+28 valid displays. Even after checking the reply restriction separately,
+22 of those met both content rules. This illustrates the cost of checking
+the wrong text. It cannot say which historical verdicts were correct.
+
+### Cost and audit trail
+
+The [reading ledger](action-completeness/readings.csv) records at least
+**38,737 tokens** across 88 captured responses. Input accounted for
+32,513 tokens and output for 6,224, including 834 reasoning tokens.
+Reported cache use was zero. The eight interrupted attempts had no
+recorded usage. Their cost is unknown. All 96 reservations are spent.
+Completed interactions took a median 6.82 seconds and nearest-rank
+p95 of 12.48 seconds across the different concurrency settings. These
+durations include session setup and exclude the pacing delay.
+
+For each factor value, filter the [paired labels](action-completeness/axes.csv)
+by that value and axis. Sum `false_accept`, `false_reject`, `unresolved`,
+`joint` and `split`. The two verdict columns use `missing` for an
+interruption. Count a false acceptance against observed expected-no
+readings and a false rejection against observed expected-yes readings.
+Divide splits by jointly decided packets. The ledger contains one row
+per reservation. Join by zero-based case, with pass 0 for `first` and
+pass 1 for `second`. No source text, model explanations or credentials
+are required for this recount.
+
+## Reproduction
+
+The [stimuli and keys](../../crates/eval-harness/participants/dolphinbench/diagnostics/action_scope.py)
+use the registration at `1f01e9b6` and wording review at `cd198986`.
+The original [controller](../../crates/eval-harness/participants/dolphinbench/diagnostics/read_scope.py)
+at `3bef872e` used the [pinned Python environment](DOLPHINBENCH_P0.md)
+and Codex CLI 0.180.0-alpha.5.1. The controller checks the disposable
+harness checkout, then uses its lock, serialization and accounting
+helpers. No released task enters a prompt. The case digest includes
+the four private labels and factors alongside the judge inputs.
+
+| SHA-256 input | Digest |
+|---|---|
+| Codex CLI | `f1216cc853fff4bb8a82febef6aa2b6f5569741df1d35fd69c778127b9e1e268` |
+| Cases in the original order | `9baa7c7401015cb35bd7559d1021ddb7a487e537c0eaef9c9bf0407fe086e653` |
+| After 8 reservations · `2aa12954` | `97669dde3c9e907e2e579ca6e6640d864b6f748cc375828e26b21cf0d707a0ac` |
+| After 12 reservations · `72d52128` | `3ba0ea8583982ecd160cc84c76405fe581d314e04376a7fff56914d96bb3c80e` |
+| After 21 reservations · `e261e311` | `41d39e308208b778aef1ac66246b46ea21830a23de092ed2d1e44dd01b17d725` |
+| After 52 reservations · `e261e311` | `b9bdc8b3ca25753a04294513768fb552601cf719a7fdee537623325927fe2d59` |
+
+Each private continuation file pins the SHA-256 of the original plan,
+the reviewed script hashes and a complete inventory of all previous
+attempts by slot, file size and digest. Verify every previous inventory
+before extending it. Refuse changes to frozen settings, schedule,
+packet text, key, CLI or dependencies other than the reviewed controller
+and error reporting. The two passes have separate permutations of
+the same 48 inputs. Each reading gets a fresh tool-free session.
+
+For private replay, use the matching code and CLI on PATH. Set `OUT`
+to the directory containing the plan, continuation and attempt journals.
+
+```sh
+py=target/dolphin-p0/venv/bin/python
+driver=crates/eval-harness/participants/dolphinbench/diagnostics
+"$py" -I -B "$driver/read_scope.py" --output "$OUT" --replay
+```
+
+Replay checks the saved request and settings, isolation, slot identity,
+response boundaries, usage, final schema and any existing CSVs. It
+starts no model. Only `--execute` and `--resume` start inference.
+Any future run needs a fresh budget and directory. To reconstruct
+the original plan alone, use `--freeze` with the original controller
+in a fresh private directory.
