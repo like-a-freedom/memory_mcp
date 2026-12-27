@@ -102,11 +102,7 @@ def compare(request, texts, key, paths):
     for row in rows:
         row.update(_difference(rows[0], row))
         if arms == OPENINGS:
-            diff = (
-                _difference(rows[1], row)
-                if row["arm"] == "role"
-                else _difference(row, row)
-            )
+            diff = _difference(rows[1], row)
             row.update({"vs_topic_" + name: value for name, value in diff.items()})
     return rows
 

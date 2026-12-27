@@ -89,3 +89,21 @@ allow up to 35% more calls, 40% more bytes and 35% plus 5 ms more
 nearest-rank p95 latency. A pass would justify considering a fresh
 client trial. This study has no agent, judge, paid calls, historical
 regrading or product changes.
+
+### Checks before collection
+
+The [four projects](owner-first/families.json) and [key](owner-first/answers.json)
+were fixed after the search rule. Both Russian authors chose the same
+role, navigation, with different synonyms. Keep both. With no role the
+two requests are identical repeats. With two roles the wording varies
+but neither name enters the query. Retain the original roles for audit.
+
+On a separate integration fixture the exception did not match either
+opening. Give the exception note a heading naming both responsibilities
+so it can compete. Only the unrelated role holds the newer assignment.
+Report actual visibility. This changes neither the key nor the rule.
+
+Require the [original binary digest](RESPONSIBILITY.md#cost-and-verification)
+at capture and replay. The SHA-256 of the scheduled inputs, including
+the written order, roles, keys and run order, is
+`70b91a7699e0a1b4763763c6c4dead62956f1cda22b29e4c4760fefb03102995`.

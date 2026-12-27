@@ -14,6 +14,7 @@ class Requests(unittest.TestCase):
             {
                 "target": "Loft",
                 "scope": "delivery",
+                "roles": ["shipping"],
                 "hints": "glass lead",
                 "role_hints": "glass shipping",
             },
@@ -100,7 +101,10 @@ class Material(unittest.TestCase):
         from binding.test_panel import first_family
 
         story, key = material(
-            dict(first_family(), alias="meal", extra="parking"), "early", False
+            dict(first_family(), alias="meal", extra="parking"),
+            "early",
+            False,
+            answer=("transfer", "alternate", "other"),
         )
         self.assertEqual(
             story["texts"][:2],
@@ -139,6 +143,28 @@ class Material(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("MEMORY_MCP_BINARY"), "requires local server")
 class Stdio(unittest.TestCase):
+    def test_newer_exception_for_another_role_competes_without_replacing_the_answer(
+        self,
+    ):
+        from pathlib import Path
+
+        from binding.capture import collect, replay
+        from binding.owner_first import material
+        from binding.report import compare
+        from binding.test_panel import first_family
+
+        story, key = material(
+            dict(first_family(), alias="meal", extra="parking"),
+            "exception",
+            False,
+            answer=("link", "initial", "initial"),
+        )
+        session = collect(Path(os.environ["MEMORY_MCP_BINARY"]), story, False, False)
+        texts, triples = replay(session, story, False, False)
+        role = compare(story["requests"][0], texts, key, triples[0])[2]
+        self.assertIn("B", role["opening"])
+        self.assertEqual((role["value"], role["verified"]), ("Stand B", 1))
+
     def test_scoped_openings_can_lead_to_different_owners_in_a_single_store(self):
         from pathlib import Path
 
@@ -147,7 +173,10 @@ class Stdio(unittest.TestCase):
         from binding.test_panel import first_family
 
         story, key = material(
-            dict(first_family(), alias="meal", extra="parking"), "separate", False
+            dict(first_family(), alias="meal", extra="parking"),
+            "separate",
+            False,
+            answer=("transfer", "alternate", "other"),
         )
         session = collect(Path(os.environ["MEMORY_MCP_BINARY"]), story, True, True)
         texts, triples = replay(session, story, True, True)
@@ -199,6 +228,7 @@ class Evidence(unittest.TestCase):
         stale = [hit("a", "b")]
         rows = compare(q, TEXTS, key, (stale, [*stale, hit("c")], stale))
         role = rows[2]
+        self.assertEqual(rows[0]["vs_topic_lost"], 1)
         self.assertEqual(
             (
                 role["lost"],
@@ -257,7 +287,10 @@ class Replay(unittest.TestCase):
 
         root = Path(self.enterContext(TemporaryDirectory()))
         binary = root / "server"
+        from release import sha
+
         binary.write_bytes(b"fixture")
+        self.enterContext(patch("binding.owner_first.SERVER_SHA256", sha(binary)))
         out = root / "report"
 
         def capture(server, story, mirror, first):
@@ -294,8 +327,34 @@ class Replay(unittest.TestCase):
         with (out / "by-request.csv").open() as stream:
             groups = list(csv.DictReader(stream))
         self.assertEqual(len(groups), 48)
+        with (
+            patch("binding.owner_first.SERVER_SHA256", "different"),
+            self.assertRaisesRegex(ValueError, "binary"),
+        ):
+            run(out, owner_first=True)
         unspecified = [r for r in groups if r["wording"] == "unspecified"]
         self.assertEqual(
             {(r["safe_abstain"], r["calls"], r["p95_us"]) for r in unspecified},
             {("8", "8", "11")},
         )
+
+    def test_another_binary_cannot_start_a_registered_capture(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from binding.run import run
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        binary = root / "server"
+        binary.write_bytes(b"other build")
+        with (
+            patch(
+                "binding.run.collect", side_effect=AssertionError("unexpected store")
+            ),
+            patch(
+                "binding.run.subprocess.check_output", return_value="memory_mcp 3.5.0"
+            ),
+            self.assertRaisesRegex(ValueError, "binary"),
+        ):
+            run(root / "rejected", binary, owner_first=True)

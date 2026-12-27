@@ -28,7 +28,8 @@ def schedule(study=panel):
     variants = [{"layout": k, **variant} for k in layouts for variant in study.VARIANTS]
     for i, f in enumerate(families):
         for j, variant in enumerate(variants):
-            story, key = study.material(f, **variant)
+            params = {"answer": layouts[variant["layout"]]} if study is opening else {}
+            story, key = study.material(f, **variant, **params)
             for mirror in (False, True):
                 order = i + j + mirror
                 if study is opening:
@@ -44,7 +45,7 @@ def schedule(study=panel):
                 yield meta, story, key, lookup_before_page
 
 
-def _capture(binary, out, journal, cases):
+def _capture(binary, out, journal, cases, expected_server):
     out.mkdir(mode=0o700)
 
     def observe(case):
@@ -56,6 +57,8 @@ def _capture(binary, out, journal, cases):
         journal.open("xb") as file,
         ThreadPoolExecutor(max_workers=4) as pool,
     ):
+        if expected_server and server != expected_server:
+            raise ValueError("Unexpected server binary")
         version = subprocess.check_output(
             [binary, "--version"], env={}, text=True, timeout=10
         )
@@ -127,12 +130,16 @@ def run(out, binary=None, *, responsibility=False, owner_first=False):
     journal = out / "sessions.jsonl"
     manifest = out / "manifest.json"
     if binary:
-        digest = _capture(binary, out, journal, cases)
+        digest = _capture(
+            binary, out, journal, cases, opening.SERVER_SHA256 if owner_first else None
+        )
         _seal(
             manifest,
             {**identity, "server": digest, "inputs": inputs, "journal": sha(journal)},
         )
     frozen = json.loads(manifest.read_bytes())
+    if owner_first and frozen.get("server") != opening.SERVER_SHA256:
+        raise ValueError("Unexpected server binary in manifest")
     if (
         any(frozen.get(k) != v for k, v in identity.items())
         or inputs != frozen["inputs"]

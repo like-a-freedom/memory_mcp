@@ -1,10 +1,9 @@
 """Public search terms for the owner-first comparison."""
 
-import json
-
 from binding.panel import INPUTS as BASE
 from binding.panel import register
 
+SERVER_SHA256 = "ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5"
 INPUTS = BASE.parent / "owner-first"
 VARIANTS = ({"crowded": False}, {"crowded": True})
 
@@ -15,12 +14,13 @@ def request(target, topics, roles, glossary):
     return {
         "target": target,
         "scope": glossary.get(role, role),
+        "roles": roles,
         "hints": f"{first} {second}",
         "role_hints": f"{first} {role or second}",
     }
 
 
-def material(f, layout, crowded):
+def material(f, layout, crowded, *, answer):
     rows = register(f)
     front = f["heading"] + " " + rows["link"] + " " + rows["initial"]
     notes = [front, *(f["margins"] if crowded else [])]
@@ -37,7 +37,7 @@ def material(f, layout, crowded):
         "early": [destination, transfer],
         "first-topic": [transfer, destination],
         "second-topic": [transfer, destination],
-        "exception": exception,
+        "exception": [f"{f['scope']} / {extra} {special}", destination],
         "missing": [transfer],
         "disputed": [rows["rival"], destination],
         "unspecified": exception,
@@ -52,7 +52,7 @@ def material(f, layout, crowded):
         "unspecified": ([], []),
         "ambiguous": ([f["scope"], extra], [f["alias"], extra]),
     }.get(layout, ([f["scope"]], [f["alias"]]))
-    link, assignment, value = json.loads((INPUTS / "answers.json").read_bytes())[layout]
+    link, assignment, value = answer
     decoys = {
         "draft": f["common"] + " " + rows["draft"],
         "namesake": outside + f["scope"] + " " + rows["similar"],
