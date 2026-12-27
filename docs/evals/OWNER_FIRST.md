@@ -158,12 +158,14 @@ write order changed no Role verdict. These counts describe the fixtures.
 **The first search mattered.** Compared with Topic, Role gained 72
 verified answers. In every gain, only Role found the current team on
 the first page. In 56 of those gains the destination arrived on read
-two. Each author block gained 28 answers on balance against both
-controls but lost two histories that worked across all four variants.
+two. Against each control, Role gained 28 answers on balance per
+author block. In each block it gained two histories that worked in
+all four variants and lost four, for a net decline of two.
 
-**The two controls exposed different losses.** Page and Topic each
-lost 16 verified answers when replaced by Role. Eight overlap. Across
-the 24 distinct losses, the reader always selected an outdated value.
+**The two controls exposed different losses.** Role lost 16 verified
+answers against Page and 16 against Topic. Eight losses overlap.
+Across the 24 distinct losses, the reader always selected an outdated
+value.
 
 * In 16 cases the transfer and destination mentioned only the second
   topic noun. The paraphrase replaced that noun. In the short stores
@@ -182,8 +184,9 @@ also had 32 unsupported choices that Role converted to correct abstentions.
 Of the 104 unsupported Role choices, 80 used a superseded team,
 16 used a disputed assignment and eight used an old destination for
 the right team. All 104 exhausted their opening search. In 48 the
-reader then searched for the old team. The other 56 used the cursor.
-No unused page of that same opening could have supplied the correction.
+reader then searched for the team in the original assignment. The other
+56 used the cursor. No unread page of that opening could have supplied
+the correction.
 
 For example, in the short Velunor history with the second topic noun
 (`history=12`), the transfer and destination mentioned `cymbal`.
@@ -201,6 +204,13 @@ items, observation dates, flags, continuation availability and other
 reply fields, normalizing opaque handles and removing recording and
 snapshot times. With the literal role the replies differed in all 16
 pairs and both decisions were correct. This check did not change scores.
+
+For a concrete example, compare the Velunor Role rows for histories
+4 and 16 with `question=1` and `mirror=False`. Both reads returned
+the draft (C) and the original assignment (A), in that order. Both
+missed B. In history 4, B named the new team and destination. In
+history 16, B named the new team alone. The visible address was stale
+in both histories.
 
 The newer exception reached Role on 16 of 32 cases, all with the literal
 word. Neither control retrieved it. Role also saw the similar name and
@@ -260,6 +270,9 @@ both comparisons within each block.
 * In [project order](owner-first/families.json), each consecutive pair
   of projects shares an author. Read [layouts](owner-first/answers.json)
   in file order, short before crowded. History IDs start at zero.
+  For a single role, question 0 uses the register term and question 1
+  uses the paraphrase. Group ambiguous and unspecified requests
+  separately. The first segment ended after history 57.
 * `opening` and `second` list notes by rank. A is the earliest eligible
   note by observation date. `updates` gives the letters of change notes.
   In a citation such as `A@8-46`, the offsets count Unicode code points
@@ -271,11 +284,15 @@ both comparisons within each block.
   value and both citations.
 * Count changes on Role rows. Unprefixed differences are relative to
   Page. The `vs_topic_` columns compare with Topic. A change of citation
-  counts as a new choice even if the answer text matches.
+  counts as a new choice even if the answer text matches. Filter for
+  either `lost` or `vs_topic_lost` to count distinct losses.
 * Calls include only the charged search path. Bytes measure compact
   UTF-8 reply JSON. Time sums the local stdio round trips in microseconds.
   Take the 365th ordered path in each arm for p95. Exclude preparation,
   addressing and grading from those costs.
+* The public files let readers check the ordered note labels and
+  reconstruct text from the fixtures. The additional comparison of
+  reply metadata requires the private journal.
 
 Use the [participant environment](DOLPHINBENCH_P0.md) at `0ae3a111`.
 A fresh capture needs the pinned executable and an unused directory.

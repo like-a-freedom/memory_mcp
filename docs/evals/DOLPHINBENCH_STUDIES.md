@@ -83,9 +83,14 @@ on new histories or the power to detect a five-point gain.
    optional hints recovered both types of change. The new search
    gained 96 verified answers and lost 16 separate destinations. It
    also exceeded the limits on bytes and p95. Keep current guidance.
-   Next, vary one clue in the opening. Check whether the first read
-   can identify the current owner in time to verify the destination
-   on the second read. Use fresh projects and keep both budgets fixed.
+   [Replacing a topic clue with the role](OWNER_FIRST.md#results)
+   gained 72 verified destinations and lost 16 against each control.
+   The reader verified 128/128 with the literal role and 56/128 with
+   a paraphrase. Across all wordings, fewer histories worked reliably.
+   On new bilingual prose, retain both topic clues and vary only the
+   role wording. Count updates found on page one, later in the results
+   and absent after exhaustion. Check scope separately. This isolates
+   which losses might respond to ordering changes.
 2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
    and timed phases for import, interaction and grading. Record median
    and p95 on completed attempts, failures and timeouts separately.

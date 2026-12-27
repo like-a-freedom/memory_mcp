@@ -2,7 +2,8 @@
 
 **[Results](#results) · 27 December 2026.** The lookup found every
 new team. It lost 16 verified destinations and exceeded two cost
-limits. Keep the current guidance.
+limits. Keep the current guidance. The [next study](OWNER_FIRST.md#results)
+tested whether the first search could identify the team in time.
 
 ## Registration · 27 December 2026
 

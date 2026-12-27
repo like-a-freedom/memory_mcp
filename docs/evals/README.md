@@ -40,6 +40,13 @@ up from 160. Across 384 synthetic pairs it made no unsupported choice.
 It lost 16 verified destinations when a new team appeared on the second
 read. Response size and p95 exceeded the limits. We rejected the rule.
 
+**27 December · [Look up the responsible team earlier](OWNER_FIRST.md#results).**
+Replacing a topic clue with the role verified **184 of 256** possible
+destinations. Both controls verified 128. Each comparison lost 16
+previously verified answers. All losses involved paraphrases. The
+rule failed the safety, replication and latency checks. This was a
+synthetic retrieval test on 3.5.0 with no agent actions.
+
 **27 December · [A second search for the visible team](VISIBLE_BINDING.md#results).**
 On 3.5.0 a deterministic reader verified **112 of 144** answerable
 variants with the lookup and 96 with paging. It gained 32 and lost
@@ -180,9 +187,11 @@ The original task grades stand.
    reply. A [lookup using the visible team](VISIBLE_BINDING.md#what-the-second-read-changed)
    recovered separate destinations but missed transfers of responsibility.
    [Optional role and team clues](RESPONSIBILITY.md#results) found the
-   transfers but missed some destinations in separate notes. Test
-   whether the first read can find the current owner in time to check
-   the destination within the same budget.
+   transfers but missed some destinations in separate notes.
+   [Using the role in the first search](OWNER_FIRST.md#why-the-gains-did-not-hold)
+   helped with literal matches and lost answers under paraphrase.
+   Keep the topic terms fixed and check whether missing corrections
+   appear on later pages.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing

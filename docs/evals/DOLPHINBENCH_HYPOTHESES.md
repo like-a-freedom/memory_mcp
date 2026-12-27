@@ -62,6 +62,7 @@ comparisons measured sources, passages or decisions from a fixed reader.
 | [Add the question to the opening search](FIRST_SEARCH.md#results) | **Rejected.** Both passages appeared in 42/48 answerable variants, up from 32. Only one of four linked histories improved across wordings. | Require gains across paraphrases before changing guidance. |
 | [Require the visible team on the second read](VISIBLE_BINDING.md#results) | **Rejected.** The lookup gained 32 verified answers and lost 16 on 192 pairs. Every loss followed a transfer. | A transfer can omit the former team. |
 | [Use the team and responsibility as hints](RESPONSIBILITY.md#results) | **Rejected.** Verified answers rose from 160 to 240 of 288. Unsupported choices fell from 192 to zero across 384 pairs. The search gained 96 answers but lost 16 separate destinations. | The new team appeared too late. Bytes and p95 exceeded limits. Keep the two-read budget. |
+| [Replace a topic clue with the requested role](OWNER_FIRST.md#results) | **Rejected.** Role verified 184/256 answers versus 128 for each control. It gained 72 and lost 16 against each. All 104 unsupported choices used paraphrases. | Only 28/64 answerable histories worked across all variants versus 32 for each control. P95 also exceeded the limit. Keep both topic words in the next diagnostic. |
 
 ## Actions and grading
 
@@ -84,8 +85,8 @@ agent prompts and product rules.
 
 | Question | What would resolve it? |
 | --- | --- |
-| Can the first read identify the current owner? | Replace one topic clue with the requested responsibility. Hold the second read fixed. Check [separate destinations](RESPONSIBILITY.md#which-evidence-reached-the-reader), paraphrases and missing answers. Keep paging as the cost and safety reference. |
 | Does checking available facts before asking help? | One [unread record](DRAFT_DIRECTORY.md#what-the-client-saw) contained both requested codes. Compare a reminder with the same client on fresh projects. Track unnecessary reads, justified questions, unsupported claims and completed work. |
+| Does paraphrasing still hide a correction when both topic clues stay? | In [16 matched pairs](OWNER_FIRST.md#what-the-reader-could-see), different answers required evidence missing from both reads. Keep both topics, vary the role wording on new prose and separate later pages from exhausted searches. |
 | Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
 | Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
 | Can a rule transfer to a new identifier? | Contrast an exact object, its class and a namesake. Count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |
