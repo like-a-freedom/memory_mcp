@@ -72,6 +72,13 @@ Follow cursors alone. Stop on any scope, input, evidence, budget or
 continuation violation. Journal completed stores privately and issue
 a verdict only on the complete panel.
 
+Pre-collection review strengthened the two excluded date controls.
+Both mention all topic hints and both team names. They can qualify
+for either search on words alone. Journal successful stores by index
+even if a sibling fails. Record exhaustion of the original search and
+the independent lookup separately. Include median and p95 path sizes
+alongside the total.
+
 ### Costs and decision
 
 Allow at most two calls and 16,384 compact UTF-8 bytes of structured

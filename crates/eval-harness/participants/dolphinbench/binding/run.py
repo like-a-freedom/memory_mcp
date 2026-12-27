@@ -5,7 +5,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from action_choice_live import export
-from binding.capture import collect, replay
+from binding.capture import collect, lookup_first, replay
 from binding.panel import INPUTS, material, read
 from binding.report import compare, summary
 from release import HERE, sha
@@ -25,7 +25,7 @@ def schedule():
         for j, layout in enumerate(layouts):
             story, key = material(f, layout)
             for mirror in (False, True):
-                first = bool((i + j + mirror) % 2)
+                lookup_before_page = bool((i + j + mirror) % 2)
                 meta = {
                     "history": i * 12 + j,
                     "block": i // 2 + 1,
@@ -33,15 +33,15 @@ def schedule():
                     "layout": layout,
                     "mirror": mirror,
                 }
-                yield meta, story, key, first
+                yield meta, story, key, lookup_before_page
 
 
 def _capture(binary, out, journal, cases):
     out.mkdir(mode=0o700)
 
     def observe(case):
-        meta, story, _, first = case
-        return collect(binary, story, meta["mirror"], first)
+        meta, story, _, lookup_before_page = case
+        return collect(binary, story, meta["mirror"], lookup_before_page)
 
     with (
         replay_binary(binary) as server,
@@ -119,16 +119,23 @@ def run(out, binary=None):
     rows = []
     with journal.open("rb") as f:
         records = sorted(map(json.loads, f), key=lambda x: x["index"])
-        for i, ((meta, story, key, first), entry) in enumerate(
+        for i, ((meta, story, key, lookup_before_page), entry) in enumerate(
             zip(cases, records, strict=True)
         ):
             if entry["index"] != i:
                 raise ValueError("Unexpected session index")
-            texts, pairs = replay(entry["session"], story, meta["mirror"], first)
+            texts, pairs = replay(
+                entry["session"], story, meta["mirror"], lookup_before_page
+            )
             for q, paths in enumerate(pairs):
                 for row in compare(story["requests"][q], texts, key, paths):
                     rows.append(
-                        {**meta, "question": q, "lookup_first": first != bool(q), **row}
+                        {
+                            **meta,
+                            "question": q,
+                            "lookup_first": lookup_first(lookup_before_page, q),
+                            **row,
+                        }
                     )
     groups, result = summary(rows)
     export(out / "results.csv", rows)

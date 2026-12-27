@@ -41,7 +41,12 @@ def _address(ids):
     return {"ids": ids, "detail": "full", "valid_at": VALID, "window": WINDOW}
 
 
-def _observe(session, story, mirror, first, read):
+def lookup_first(lookup_before_page, question):
+    """The other wording reverses the order of the two follow-ups."""
+    return lookup_before_page if question == 0 else not lookup_before_page
+
+
+def _observe(session, story, mirror, lookup_before_page, read):
     ids = _ids(story, mirror, session["receipts"])
     if session["withdrawn"] != [{"id": ids[-1], "status": "retracted"}]:
         raise ValueError("Invalid withdrawal")
@@ -75,7 +80,10 @@ def _observe(session, story, mirror, first, read):
     pairs = {}
     for q in (1, 0) if mirror else (0, 1):
         pairs[q] = explore(
-            story["requests"][q], ref, read, lookup_first=first != bool(q)
+            story["requests"][q],
+            ref,
+            read,
+            lookup_first=lookup_first(lookup_before_page, q),
         )
     return texts, (pairs[0], pairs[1])
 
@@ -87,7 +95,7 @@ def _call(server, name, args):
     return reply["structuredContent"]
 
 
-def collect(binary, story, mirror, first):
+def collect(binary, story, mirror, lookup_before_page):
     with TemporaryDirectory(prefix="binding-") as root:
         store = Path(root) / "db"
         with closing(Server(binary, store, True, retract=True)) as writer:
@@ -118,11 +126,11 @@ def collect(binary, story, mirror, first):
                 session["reads"].append(record)
                 return record
 
-            _observe(session, story, mirror, first, read)
+            _observe(session, story, mirror, lookup_before_page, read)
             return session
 
 
-def replay(session, story, mirror, first):
+def replay(session, story, mirror, lookup_before_page):
     records = iter(session["reads"])
 
     def read(_):
@@ -131,7 +139,7 @@ def replay(session, story, mirror, first):
             raise ValueError("Missing read")
         return record
 
-    result = _observe(session, story, mirror, first, read)
+    result = _observe(session, story, mirror, lookup_before_page, read)
     if next(records, None) is not None:
         raise ValueError("Extra read")
     return result
