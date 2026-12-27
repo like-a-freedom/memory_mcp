@@ -121,6 +121,11 @@ acting. Even a fragment of a wrong target or an inapplicable version
 counts as exposure. A path can do both. We measured neither which text
 an agent would trust nor whether it would complete a task.
 
+A [follow-up on new histories](READ_CHOICE.md#results) allowed the
+caller to choose a second read using only the opening and request.
+The rule gained 32 verified answers but introduced eight stale ones.
+It failed the safety criterion for that comparison.
+
 ### What a second read added
 
 The [primary rows](second-read/results.csv) contain 48 histories with

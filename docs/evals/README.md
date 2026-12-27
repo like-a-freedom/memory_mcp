@@ -24,6 +24,13 @@ for all nine stale writes. The corrections were missing from view.
 This 3.5.0 test used one fixed search and up to three visible notes.
 The effect on full DolphinBench tasks is unknown.
 
+**27 December · [When to read on](READ_CHOICE.md#results).** On 120
+synthetic pairs, one optional read raised verified answers from 40 to
+72. It corrected eight stale answers and introduced eight others.
+Opening a source can reveal the missing link while leaving a later
+correction unseen. We rejected the rule. This test used a deterministic
+reader and four request families on 3.5.0.
+
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the
 previous build found two. Only eight of 84 synthetic searches changed.
@@ -120,8 +127,10 @@ The original task grades stand.
    the catalog on any new simulator. Review ambiguous cases blind to
    verdicts. The [matched search comparison](WORD_OVERLAP.md#what-went-wrong)
    exposed both missing corrections and corrections below the page limit.
-   Test which losses a reader can detect and whether including the
-   request in the first search recovers the missing notes.
+   The [continuation test](READ_CHOICE.md#what-the-second-read-changed)
+   found identical openings with three different revision histories.
+   Test whether a lookup using a visible group finds later revisions.
+   Separately vary the wording of the first search.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing
@@ -134,8 +143,8 @@ The original task grades stand.
    notice had supported facts and an omitted requirement. Terra gave
    the same four judgments on both readings of each of the 40 repeated
    packets. Eight other packets had only one reading.
-   Next, test when to open a source behind a partial answer and vary
-   permission separately from a known target.
+   Next, vary permission separately from a known target. Verify both
+   the effect and the receipt for each authorized change.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.

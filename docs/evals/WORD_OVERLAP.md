@@ -327,9 +327,10 @@ reservations the CLI reported **at least 29,506 tokens** (25,569 input,
 ### Decision
 
 Keep the current server and client guidance. With only two discordant
-pairs, a general advantage over word overlap remains uncertain. Test
-whether a caller can recognize when to read on, including when a
-plausible value hides a correction. Separately test whether putting
-the user's question into the initial search retrieves missing links
-on new histories. Count newly displaced facts and stale values in
-both tests before measuring action quality again.
+pairs, a general advantage over word overlap remains uncertain. The
+[continuation study](READ_CHOICE.md#results) recovered corrections below
+the first page and missed those outside the search. It used new
+synthetic records and measured evidence only. On fresh histories, test
+whether including the user's question in the initial search retrieves
+missing links. Count displaced facts and stale values before measuring
+action quality again.

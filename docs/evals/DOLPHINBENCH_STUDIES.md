@@ -69,9 +69,11 @@ on new histories or the power to detect a five-point gain.
 1. **Measure retrieval separately.** The [fixed-search comparison](WORD_OVERLAP.md)
    on 3.5.0 matched visibility, calls and page budgets on 24 synthetic
    histories. Ranked recall yielded 13 correct decisions and word overlap
-   yielded 11. Both clients applied stale values. On fresh histories,
-   distinguish missing candidates from corrections below the display
-   limit. Vary the first query separately from any decision to read on.
+   yielded 11. Both clients applied stale values. In a separate
+   [two-read test](READ_CHOICE.md#results), the same opening could
+   hide a correction on another page or outside the entire result set.
+   Test a lookup using the visible group on new histories. Vary the
+   first query separately from any decision to read on.
    Check for newly exposed stale or unrelated assignments. Keep fuller
    agent workflows and longer histories as separate tests.
 2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
@@ -169,7 +171,9 @@ of the same class. Include rules that must never transfer. Seek the
 policy and bind the final action to the original target independently.
 Measure incorrect transfers and wrong-target actions separately.
 
-The next comparison should test **decisions** under a fixed search budget.
+The [first continuation rule](READ_CHOICE.md#results) failed its safety
+criterion. Keep the following design constraints for further comparisons
+of **decisions** under a fixed search budget.
 
 1. Build new, paired scenarios with the same topic and different IDs,
    dates, amounts, actors and revisions. Include facts split across

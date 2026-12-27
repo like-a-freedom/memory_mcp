@@ -164,12 +164,10 @@ unresolved pairs:
   made the same unsupported transfer on the bridge. Neither introduced
   a new unsupported decision on a matched input.
 
-The next useful experiment is to test **when a client should open the
-original source**. Vary truncation independently of answerability.
-Include convincing values with no visible link to the requested person,
-object or period, and cases where the missing text is irrelevant.
-Compare a targeted read to stopping under the same evidence budget.
-Measure gains, abstentions, unsupported transfers, bytes and time.
+The [source-opening follow-up](READ_CHOICE.md#what-the-second-read-changed)
+tested when to open a shortened note. Sixteen full reads supplied a
+missing link. In eight of those cases another note had superseded the
+visible value. This test used a reader for structured records.
 Do not expand every preview by default or change ranking on these data.
 
 ### Accounting and interruptions
