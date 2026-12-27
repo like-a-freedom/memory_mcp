@@ -1,7 +1,8 @@
 # Can one page cover different parts of a request without losing the correction?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: in progress
+Assignee: like-a-freedom
 Blocked by: 25
 
 ## Question
