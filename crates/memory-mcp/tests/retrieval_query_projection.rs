@@ -193,8 +193,14 @@ impl QueryObserver for SqlRecorder {
 
 #[tokio::test]
 async fn topic_search_resolves_matches_without_scanning_the_source_catalog() {
-    let plan = topical_query_plan().await;
-    assert!(plan.contains("episode_content_search"), "{plan}");
+    let observed = topical_query_plan().await;
+    assert!(
+        observed.sources.contains("episode_content_search"),
+        "{}",
+        observed.sources
+    );
+    let plan = observed.catalog;
+    assert!(plan.contains("index: agent_source_episode"), "{plan}");
     assert!(
         !plan
             .lines()
@@ -205,19 +211,27 @@ async fn topic_search_resolves_matches_without_scanning_the_source_catalog() {
 
 #[tokio::test]
 async fn topic_search_defers_frequency_and_phrase_work_until_the_visible_pool_is_bounded() {
-    let plan = topical_query_plan().await;
-    let (candidates, _) = plan
-        .split_once("limit: 512")
-        .expect("bounded evidence pool");
+    let plan = topical_query_plan().await.pipeline;
+    let (candidates, ranking) = plan.split_once("Let[$pool]").expect("authorized pool");
     assert!(
-        !candidates.contains("frequencies") && !candidates.contains("phrases"),
-        "do not compute ranking features on the unbounded matches"
+        candidates.contains("array::slice(($visible)($page), 0, 512)"),
+        "bound initial matches"
+    );
+    assert!(
+        candidates.contains("array::slice(array::concat($state.kept, $fresh), 0, 512)"),
+        "bound refills"
+    );
+    assert!(!candidates.contains("Let[$tf]") && !candidates.contains("Let[$phrases]"));
+    assert!(ranking.contains("Let[$tf]") && ranking.contains("Let[$phrases]"));
+    assert!(
+        ranking.contains("$by_id[<string> id] != NONE"),
+        "only score authorized rows"
     );
 }
 
 #[tokio::test]
 async fn topic_search_checks_the_revision_set_without_reprojecting_the_page_per_ledger_row() {
-    let plan = topical_query_plan().await;
+    let plan = topical_query_plan().await.pipeline;
     let filter = plan
         .lines()
         .find(|line| line.contains("revision INSIDE") && line.contains("episode_created"))
@@ -235,7 +249,8 @@ async fn focused_search_keeps_the_text_index_in_the_source_lookup_plan() {
         "$primary",
         json!({"match1":"lantern workshop"}),
     )
-    .await;
+    .await
+    .sources;
     assert!(plan.contains("episode_content_search"), "{plan}");
 }
 
@@ -247,16 +262,17 @@ async fn partial_search_keeps_the_text_index_in_the_source_lookup_plan() {
         json!({
             "topic":"lantern", "terms":"autumn workshop safety", "alias":null,
             "match1":"lantern workshop autumn", "match2":"lantern safety autumn",
-            "match3":"lantern safety workshop", "allow_leads":true
+            "match3":"lantern safety workshop", "allow_leads":true,
+            "surface":["autumn","workshop","safety"],"word0":"autumn","word1":"workshop","word2":"safety"
         }),
     )
-    .await;
+    .await.sources;
     assert!(plan.contains("episode_content_search"), "{plan}");
 }
 
 #[tokio::test]
 async fn two_word_discovery_intersects_postings_before_reading_sources() {
-    let plan = topical_query_plan().await;
+    let plan = topical_query_plan().await.sources;
     assert!(
         plan.contains("BitmapAnd"),
         "single-word matches should be filtered by the index: {plan}"
@@ -282,7 +298,8 @@ async fn one_topic_and_model_code_use_both_postings_before_loading_sources() {
             "group0":"lantern","group1":"lt 62"
         }),
     )
-    .await;
+    .await
+    .sources;
     assert!(
         plan.contains("BitmapAnd"),
         "a common topic alone must not load every source: {plan}"
@@ -294,7 +311,39 @@ async fn one_topic_and_model_code_use_both_postings_before_loading_sources() {
     );
 }
 
-async fn topical_query_plan() -> String {
+struct ObservationPlan {
+    sources: String,
+    catalog: String,
+    pipeline: String,
+}
+
+// SurrealDB 4.1.5 renders the body of SELECT * FROM { ... } as a
+// logical expression. Ask for the physical plan of the captured inner
+// SELECT itself, keeping its projection, permissions and temporal filters.
+// The initial probe and every refill must use the same source predicate.
+fn source_select(sql: &str) -> &str {
+    const END: &str = "$allowed_tags)";
+    let reads = sql
+        .match_indices(" AND $raw_visible(episode_id)")
+        .map(|(at, _)| {
+            let start = sql[..at].rfind("SELECT ").expect("source projection");
+            let end = at + sql[at..].find(END).expect("visibility predicate") + END.len();
+            &sql[start..end]
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(reads.len(), 1, "expected one common source selection");
+    reads.first().copied().expect("source selection")
+}
+
+async fn explain(db: &dyn DbClient, sql: &str, vars: Value) -> String {
+    let plan = db
+        .query(&format!("EXPLAIN {sql}"), Some(vars), "org")
+        .await
+        .expect("query plan");
+    plan[0].as_str().expect("plan text").to_owned()
+}
+
+async fn topical_query_plan() -> ObservationPlan {
     let hints = "lantern workshop";
     observation_query_plan(
         RecallSelector::Hints {
@@ -302,12 +351,17 @@ async fn topical_query_plan() -> String {
             hints: hints.into(),
         },
         "$hints",
-        json!({"hints":hints,"hint_values":[],"group0":"lantern","group1":"workshop"}),
+        json!({"hints":hints,"hint_values":[],
+                "word0":"lantern","word1":"workshop","surface":["lantern","workshop"]}),
     )
     .await
 }
 
-async fn observation_query_plan(selector: RecallSelector, marker: &str, bindings: Value) -> String {
+async fn observation_query_plan(
+    selector: RecallSelector,
+    marker: &str,
+    bindings: Value,
+) -> ObservationPlan {
     use memory_mcp::memory::api::{PolicyTagVisibility, RecallDetail, RecallPages, RecallRequest};
     use memory_mcp::storage::EpisodeStoreClient;
 
@@ -351,11 +405,18 @@ async fn observation_query_plan(selector: RecallSelector, marker: &str, bindings
     vars.as_object_mut()
         .expect("common bindings")
         .extend(bindings.as_object().expect("search bindings").clone());
-    let plan = db
-        .query(&format!("EXPLAIN {sql}"), Some(vars), "org")
-        .await
-        .expect("physical plan");
-    plan[0].as_str().expect("plan text").to_owned()
+    let catalog = sql
+        .split_once("LET $source_id = |$key| (")
+        .expect("scalar source lookup")
+        .1
+        .split_once(")[0]")
+        .expect("first identity")
+        .0;
+    ObservationPlan {
+        sources: explain(db.as_ref(), source_select(&sql), vars.clone()).await,
+        catalog: explain(db.as_ref(), catalog, json!({"key":"fixture-episode"})).await,
+        pipeline: explain(db.as_ref(), &sql, vars).await,
+    }
 }
 
 #[tokio::test]
@@ -388,12 +449,10 @@ async fn pinned_subject_lookup_seeks_only_the_requested_name_prefixes() {
         "valid_at": read.snapshot.valid_at, "known_revision": read.snapshot.known_revision,
         "include_unversioned": false,
     });
-    let plan = db
-        .query(&format!("EXPLAIN {sql}"), Some(vars), "org")
-        .await
-        .expect("query plan")
-        .to_string();
+    let plan = explain(db.as_ref(), source_select(&sql), vars).await;
     assert!(plan.contains("episode_identity_lookup"), "{plan}");
+    assert!(plan.contains("access: = 'hollow oak'"), "{plan}");
+    assert!(plan.contains("access: = 'hollow'"), "{plan}");
     // Missing identities dominate ordinary archives. Seeking either bucket
     // reads those observations on every named or unbound text search.
     assert!(
