@@ -133,6 +133,20 @@ matching supplies lexical evidence and cannot establish identity.
 A changed selection invalidates continuation through the existing
 membership check.
 
+In `query` and `hints`, treat paired prose quotes (`"…"`, `“…”`, `«…»`)
+around whole words as delimiters. Require every analyzed term in that
+field, including terms outside the pair. A source may use any of these
+styles or no quotes. Order, adjacency and repeated occurrences are
+optional. Keep a separate field's matching policy. For example, plain
+`hints` remain discovery clues alongside a quoted `query`.
+
+Ignore straight quotes in the index predicate only when every pair
+encloses a letter or digit and begins and ends at whitespace or a field
+boundary after terminal `?`, `!` or `.` removal. Preserve the existing
+handling of unmatched and embedded marks. Keep literal guards and the
+decision to allow partial matches on the original terms. A quoted
+condition following a resolved name applies to either spelling.
+
 Split ASCII, Unicode and nonbreaking hyphens
 between letters for full-text matching after identity resolution. Keep
 digit-bearing tokens literal, including signs, units and internal separators.

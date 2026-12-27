@@ -2,10 +2,32 @@
 
 use crate::memory::api::IdentityEvidence;
 use crate::memory::retrieval::{
-    PreviewTerms, WORD_HYPHENS, has_ascii_digit, observation_literal_pattern, trim_observation_term,
+    DOUBLE_QUOTES, PreviewTerms, WORD_HYPHENS, has_ascii_digit, observation_literal_pattern,
+    trim_observation_term,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
+
+// The index treats a straight double quote as a term, even if it occurs
+// elsewhere in the source. Only discard unambiguous pairs around whole
+// words. Keep the original query for literal guards and relaxation policy.
+fn paired_prose_quotes(query: &str) -> bool {
+    let mut quotes = query.match_indices('"');
+    let mut paired = false;
+    while let Some((open, _)) = quotes.next() {
+        let Some((close, _)) = quotes.next() else {
+            return false;
+        };
+        if (open != 0 && !query[..open].ends_with(char::is_whitespace))
+            || (close + 1 != query.len() && !query[close + 1..].starts_with(char::is_whitespace))
+            || !query[open + 1..close].contains(char::is_alphanumeric)
+        {
+            return false;
+        }
+        paired = true;
+    }
+    paired
+}
 
 /// Index punctuation can be grouped with surrounding prose (for example
 /// the percent sign in "45%."). Use alphanumeric terms to find candidates
@@ -13,7 +35,8 @@ use std::collections::BTreeSet;
 /// spelling before LIMIT, including signs, units and internal punctuation.
 pub(super) fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
     let query = query.trim_end().trim_end_matches(['?', '!', '.']);
-    if !query.contains(WORD_HYPHENS) && !has_ascii_digit(query) {
+    let omit_quotes = paired_prose_quotes(query);
+    if !omit_quotes && !query.contains(WORD_HYPHENS) && !has_ascii_digit(query) {
         return std::borrow::Cow::Borrowed(query);
     }
     let mut normalized = String::with_capacity(query.len());
@@ -23,6 +46,9 @@ pub(super) fn observation_fts_query(query: &str) -> std::borrow::Cow<'_, str> {
         }
         let numeric = has_ascii_digit(word);
         for (i, c) in word.char_indices() {
+            if omit_quotes && c == '"' {
+                continue;
+            }
             let separates_words = WORD_HYPHENS.contains(&c)
                 && word[..i].ends_with(char::is_alphabetic)
                 && word[i + c.len_utf8()..].starts_with(char::is_alphabetic);
@@ -353,6 +379,9 @@ pub(super) fn descriptive_query(
     use crate::knowledge::entity_resolution::normalize_entity_name;
     use crate::shared::search::{search_surface_terms, unique_query_terms};
 
+    if query.contains(DOUBLE_QUOTES) {
+        return None;
+    }
     let query = query.trim();
     let topic = match binding {
         Some(identity) => normalize_entity_name(&identity.name),

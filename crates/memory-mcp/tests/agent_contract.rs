@@ -7,6 +7,8 @@ mod agent_stdio;
 mod common;
 #[path = "agent_contract/hints.rs"]
 mod hints;
+#[path = "agent_contract/quoted_prose.rs"]
+mod quoted_prose;
 use agent_stdio::request;
 use memory_mcp::MemoryMcp;
 use rmcp::ServiceExt;

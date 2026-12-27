@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{IdentityEvidence, Value, json, query};
 use crate::knowledge::entity_resolution::normalize_entity_name;
-use crate::memory::retrieval::{has_ascii_digit, observation_literal_pattern};
+use crate::memory::retrieval::{DOUBLE_QUOTES, has_ascii_digit, observation_literal_pattern};
 use crate::shared::search::{search_surface_terms, unique_query_terms};
 
 pub(super) enum Search<'a> {
@@ -43,7 +43,7 @@ fn split_binding<'a>(vars: &mut Value, search: Search<'a>) -> Option<(Option<Str
 fn topic_terms(vars: &mut Value, text: &str) -> Option<Vec<String>> {
     // Dropping a negation or part of a quoted condition can reverse
     // the request. Keep the ordinary all-terms match in these cases.
-    if text.contains(['"', '«', '»', '“', '”'])
+    if text.contains(DOUBLE_QUOTES)
         || text
             .to_lowercase()
             .split(|c: char| !c.is_alphabetic() && c != '\'' && c != '’')

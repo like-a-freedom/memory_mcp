@@ -36,16 +36,16 @@ pub(in crate::memory) async fn observation_subject(
     let mut forms = [Some(query), question, topic]
         .into_iter()
         .flatten()
-        .map(|form| normalize_entity_name(&normalized_subject(form)))
-        .filter(|form| !form.is_empty())
+        .map(|raw| (raw, normalize_entity_name(&normalized_subject(raw))))
+        .filter(|(_, form)| !form.is_empty())
         .collect::<Vec<_>>();
-    forms.dedup();
+    forms.dedup_by(|a, b| a.1 == b.1);
     fn prefixes(form: &str) -> impl Iterator<Item = &str> {
         std::iter::once(form).chain(form.rmatch_indices(' ').map(|(i, _)| &form[..i]))
     }
     let keys = forms
         .iter()
-        .flat_map(|form| prefixes(form))
+        .flat_map(|(_, form)| prefixes(form))
         .collect::<Vec<_>>();
     let mut bindings = if keys.is_empty() {
         Vec::new()
@@ -68,10 +68,10 @@ pub(in crate::memory) async fn observation_subject(
             .chain(&binding.aliases)
             .any(|value| normalize_entity_name(value) == key)
     };
-    let Some((form, key)) = forms.iter().find_map(|form| {
+    let Some((raw, form, key)) = forms.iter().find_map(|(raw, form)| {
         prefixes(form)
             .find(|key| bindings.iter().any(|b| matches(b, key)))
-            .map(|key| (form, key))
+            .map(|key| (*raw, form, key))
     }) else {
         return Err(crate::MemoryError::Storage(
             "inconsistent identity lookup".into(),
@@ -89,15 +89,43 @@ pub(in crate::memory) async fn observation_subject(
             subject: SubjectMatch::Ambiguous(bindings),
         });
     }
-    let effective = format!("{name}{}", &form[key.len()..]);
+    let surface = raw
+        .matches(super::DOUBLE_QUOTES)
+        .nth(1)
+        .map(|_| super::query_mode::evidence_query_surface(raw));
+    let (opening, suffix) = surface
+        .as_deref()
+        .and_then(|text| quoted_context(text, key))
+        .unwrap_or(("", &form[key.len()..]));
     Ok(ObservationQuery {
-        literal: (*form != effective).then(|| form.clone()),
-        effective,
+        literal: (key != name).then(|| format!("{opening}{key}{suffix}")),
+        effective: format!("{opening}{name}{suffix}"),
         subject: SubjectMatch::Resolved {
             matched: key.to_owned(),
             bindings,
         },
     })
+}
+
+// Name lookup folds Unicode and trims punctuation. For a quoted search,
+// replace just the matched prefix. Keep the caller's delimiters and literal
+// qualifiers on both branches. A normalized byte offset cannot index raw text.
+fn quoted_context<'a>(raw: &'a str, key: &str) -> Option<(&'a str, &'a str)> {
+    use crate::knowledge::entity_resolution::normalize_entity_name;
+
+    let text = profile_body(raw.trim()).unwrap_or(raw.trim());
+    let start =
+        text.trim_start_matches(|c: char| c.is_whitespace() || super::DOUBLE_QUOTES.contains(&c));
+    let mut suffix = start;
+    for _ in key.split_whitespace() {
+        let word = suffix.trim_start();
+        suffix = &word[word.find(char::is_whitespace)?..];
+    }
+    let original = start.strip_suffix(suffix)?;
+    if normalize_entity_name(original) != key {
+        return None;
+    }
+    Some((text.strip_suffix(start)?, suffix))
 }
 
 fn profile_body(query: &str) -> Option<&str> {

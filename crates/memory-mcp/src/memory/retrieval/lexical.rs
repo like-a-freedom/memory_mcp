@@ -28,6 +28,7 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 
 pub(in crate::memory) const WORD_HYPHENS: [char; 3] = ['-', '\u{2010}', '\u{2011}'];
+pub(in crate::memory) const DOUBLE_QUOTES: [char; 5] = ['"', '«', '»', '“', '”'];
 
 // The stored literal predicate and the caller's spelling use the same
 // Unicode opening/closing punctuation, even across scripts.
