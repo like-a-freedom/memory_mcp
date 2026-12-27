@@ -53,3 +53,12 @@ class Assessment(unittest.TestCase):
     def test_missing_source_is_not_recoverable_by_expanding_the_opening(self):
         scores = assess([shown("a", "b")], TEXTS, KEY, Decision(None, (), None))
         self.assertEqual(scores["in_sources"], 0)
+
+    def test_expansion_can_reveal_a_binding_while_the_correction_stays_missing(self):
+        intro = shown("b")
+        intro["items"][0] = {"id": "a", "content": LINK[:8]}
+        scores = assess([intro], TEXTS, KEY, Decision(None, (), None))
+        self.assertEqual(
+            (scores["link_in_sources"], scores["link_visible"], scores["in_sources"]),
+            (1, 0, 0),
+        )

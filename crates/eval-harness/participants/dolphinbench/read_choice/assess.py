@@ -28,6 +28,9 @@ def assess(pages, texts, key, choice):
         for span in expected
     )
     in_sources = all(span and span[0] in offsets for span in expected)
+    link = expected[0]
+    link_available = bool(link and link[0] in offsets)
+    link_visible = link_available and offsets[link[0]].issuperset(range(*link[1:]))
     flags = {"stale": 0, "namesake": 0, "draft": 0, "unrelated": 0}
     for role, passage in key["negatives"].items():
         source, start, end = _locate(texts, passage)
@@ -39,6 +42,8 @@ def assess(pages, texts, key, choice):
     return dict(
         complete=int(complete),
         in_sources=int(in_sources),
+        link_in_sources=int(link_available),
+        link_visible=int(link_visible),
         abstain=int(abstain),
         correct_value=int(correct),
         cited=int(cited),
