@@ -183,6 +183,10 @@ of conflicting values. We kept every grade. On fresh cases, assess the
 proposed content separately from the explanation and keep the write
 journal authoritative for what changed.
 
+The [follow-up on permission](PERMISSION.md#results) separated a draft
+from the surrounding explanation and checked each write against its
+receipt. It used eight new projects. Its results leave these grades intact.
+
 Both arms called recall on all 47 matched history requests. The private
 journals confirm that the requested code appeared in a result from the
 intended source every time. Each arm passed 31. For the 44 current-state requests

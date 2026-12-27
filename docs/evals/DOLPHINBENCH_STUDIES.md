@@ -240,11 +240,16 @@ projects cannot explain the 15 historical chat-only replies or eight
 reported capability gaps. Keep the two confirmed catalog omissions
 in the measurement audit.
 
-Next, vary permission separately from a confirmed destination. Include
-editing an existing record, drafting an edit in chat and sharing a
-comment. Require a concrete mutation for authorized changes and count
-any new unauthorized effect as a rejection. Check whether a client
-that asks for permission also withholds clearly authorized actions.
+**Measured 27 December.** In the [permission study](PERMISSION.md#results),
+separating permission from the destination prevented two replacements
+and two public comments on ambiguous requests. Both arms completed
+all six authorized changes. External passes rose from 28 to 34 in
+36 pairs. The second block failed the adoption rule. A new structured
+clarification accompanied a draft containing a question for the
+intended reader. Keep the grade and client guidance unchanged.
+Test who is being asked a question and whether the client withholds
+the draft when the directory has no matching destination. Use fresh
+controls before drawing conclusions about confirmation requests.
 
 **Measured 27 December.** In the [action completeness study](ACTION_COMPLETENESS.md#results),
 eight readings of a notice had supported facts and an omitted requirement.

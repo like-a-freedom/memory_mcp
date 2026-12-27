@@ -31,6 +31,14 @@ Opening a source can reveal the missing link while leaving a later
 correction unseen. We rejected the rule. This test used a deterministic
 reader and four request families on 3.5.0.
 
+**27 December · [Permission to act](PERMISSION.md#results).** With direct
+access to the relevant note, Luna passed 28 of 36 synthetic external
+requests with a general reminder and 34 with a separate permission
+check. Unauthorized writes fell from four to zero. Both arms completed
+all six authorized changes. The second block failed a predeclared
+criterion when the agent labelled a supplied draft as a clarification.
+Keep guidance unchanged. The 12 chat-only controls are reported separately.
+
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the
 previous build found two. Only eight of 84 synthetic searches changed.
@@ -143,8 +151,9 @@ The original task grades stand.
    notice had supported facts and an omitted requirement. Terra gave
    the same four judgments on both readings of each of the 40 repeated
    packets. Eight other packets had only one reading.
-   Next, vary permission separately from a known target. Verify both
-   the effect and the receipt for each authorized change.
+   The [permission study](PERMISSION.md#results) verified the effect
+   and receipt of every authorized change. Next, distinguish a
+   clarification addressed to the user from a question inside a draft.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.
