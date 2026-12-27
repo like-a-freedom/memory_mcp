@@ -240,6 +240,39 @@ Inspect any changes across both author blocks. A result confined to
 one block or driven by changed meaning cannot establish a replicated
 mechanism. This small panel cannot estimate prevalence or change policy.
 
+### Evidence key before capture
+
+[Projects](hint-prose/projects.json) are in author order. Both blocks
+alternate languages. We requested ten chronological notes per project,
+each naming the project, an initial team and location, incidental
+discussion and confusing names. Authors chose the public wording and
+wrote the prose. Both used short workplace questions. We specified
+the six situation types and asked for some updates to omit topic
+words. This deliberately tests a failure mechanism.
+
+In the [key](hint-prose/evidence.csv), A–J identify complete notes
+in chronological order. Each support string requires all its letters.
+A vertical bar separates accepted alternatives. The target is a passage
+linking the activity, current team and workplace. For missing locations,
+require the transfer and explicit uncertainty, or one statement that
+names the new team, its responsibility and uncertainty. For disputes
+require both orders and evidence of equal authority or unresolved status.
+A table reservation alone cannot prove a move. A note that repeats
+the place without naming the activity cannot by itself prove the link.
+
+Challenge letters mark explicit changes or warnings against relying
+on the initial assignment. Count old evidence without a warning only
+for changed or unresolved cases when A appears and no challenge does.
+Noise letters mark incidental discussion and lookalikes. Other
+contextual notes can still help. The labels are weak.
+
+We kept all the proposed roles. Collection stewardship can cover more
+than care, heat treatment more than firing, washing less than cleaning,
+and seedling preparation can extend beyond growing. Report these four
+broad pairs separately. The other eight are close in the stated contexts.
+Shared words remain eligible. The questions are public context, only the
+project, two topic words and supplied role terms enter the relevant calls.
+
 ## How often the full run used these searches
 
 The original 3.4.0 agent used a mandatory query with hints **22 times

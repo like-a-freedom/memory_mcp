@@ -1,0 +1,326 @@
+[
+  {
+    "project": "Lumetra",
+    "topics": [
+      "maps",
+      "textiles"
+    ],
+    "roles": [
+      "collection care",
+      "collection stewardship"
+    ],
+    "questions": [
+      "Where does the current team responsible for collection care in Lumetra work with maps and textiles?",
+      "Where does the current team responsible for collection stewardship in Lumetra work with maps and textiles?"
+    ],
+    "notes": [
+      "Lumetra assigns collection care to the Finch team in the Cedar Room.",
+      "Lumetra keeps maps flat while the Finch team checks their edges.",
+      "Lumetra receives textiles wrapped in unbleached cloth.",
+      "Lumetra staff discuss whether maps need longer inspection slots.",
+      "Lumetra schedules collection care in the Cedar Room for every working day.",
+      "Lumetra mentions the similarly named Lumentra exhibition, which uses the Glass Room.",
+      "Lumetra lets the Finch team use the Glass Room solely for publicity photographs.",
+      "Lumetra confirms that the photography exception does not move collection care.",
+      "Lumetra postpones a discussion about textiles until the next staff meeting.",
+      "Lumetra retains its standing collection care arrangement without further exceptions."
+    ]
+  },
+  {
+    "project": "Ветролия",
+    "topics": [
+      "керамика",
+      "глазурь"
+    ],
+    "roles": [
+      "обжиг посуды",
+      "термообработка посуды"
+    ],
+    "questions": [
+      "Где работает нынешняя команда проекта Ветролия, которая проводит обжиг посуды по направлениям «керамика» и «глазурь»?",
+      "Где работает нынешняя команда проекта Ветролия, которая проводит термообработка посуды по направлениям «керамика» и «глазурь»?"
+    ],
+    "notes": [
+      "Ветролия поручает обжиг посуды команде «Уголь» в Северной мастерской.",
+      "Ветролия обсуждает, почему керамика сохнет медленнее обычного.",
+      "Ветролия получает пробные плитки: новая глазурь выглядит светлее.",
+      "Ветролия уточняет, что похожая мастерская «Ветрола» относится к другой артели.",
+      "Ветролия переносит разговор о цвете до осмотра готовых чашек.",
+      "Ветролия поручает обжиг посуды команде «Искра», которая будет работать в Печном зале.",
+      "Ветролия передаёт команде «Искра» журнал температур.",
+      "Ветролия отмечает, что керамика из последней партии не дала трещин.",
+      "Ветролия оставляет вопрос о том, как блестит глазурь, для общего просмотра.",
+      "Ветролия подтверждает, что команда «Искра» уже начала обжиг посуды."
+    ]
+  },
+  {
+    "project": "Pelunara",
+    "topics": [
+      "coral",
+      "salinity"
+    ],
+    "roles": [
+      "sample sorting",
+      "specimen sorting"
+    ],
+    "questions": [
+      "Where does the current team responsible for sample sorting in Pelunara work with coral and salinity?",
+      "Where does the current team responsible for specimen sorting in Pelunara work with coral and salinity?"
+    ],
+    "notes": [
+      "Pelunara assigns sample sorting to the Gull team in the Lagoon Cabin.",
+      "Pelunara labels coral fragments before the afternoon survey.",
+      "Pelunara discusses whether salinity readings explain the pale specimens.",
+      "Pelunara distinguishes its Lagoon Cabin from the nearby Lagoon Classroom.",
+      "Pelunara postpones a lecture so the survey crews can finish unloading.",
+      "Pelunara transfers sample sorting of coral to the Tern team, ending the Gull team's assignment.",
+      "Pelunara directs the Tern team to work in the Estuary Laboratory.",
+      "Pelunara sends fresh trays to the Tern team before its first shift.",
+      "Pelunara adds salinity observations to the survey notebook.",
+      "Pelunara records the Tern team's first completed sample sorting session."
+    ]
+  },
+  {
+    "project": "Зарелика",
+    "topics": [
+      "сцена",
+      "занавес"
+    ],
+    "roles": [
+      "настройку света",
+      "регулировку освещения"
+    ],
+    "questions": [
+      "Где работает нынешняя команда проекта Зарелика, отвечающая за настройку света по направлениям «сцена» и «занавес»?",
+      "Где работает нынешняя команда проекта Зарелика, отвечающая за регулировку освещения по направлениям «сцена» и «занавес»?"
+    ],
+    "notes": [
+      "Зарелика поручает настройку света команде «Луч» в Большом зале.",
+      "Зарелика обсуждает, достаточно ли хорошо видна сцена с балкона.",
+      "Зарелика проверяет, не даёт ли занавес лишних бликов.",
+      "Зарелика предупреждает, что Большой павильон относится к соседнему театру.",
+      "Зарелика оставляет команде «Луч» дополнительный час на настройку света.",
+      "Зарелика исправляет место работы: команда «Луч» продолжит настройку света в Малом зале.",
+      "Зарелика отправляет стойки и фильтры вслед за командой «Луч».",
+      "Зарелика отмечает, что сцена теперь освещена равномернее.",
+      "Зарелика просит проверить занавес после замены одной лампы.",
+      "Зарелика подтверждает, что команда «Луч» завершает настройку света на новом месте."
+    ]
+  },
+  {
+    "project": "Orvenza",
+    "topics": [
+      "mortar",
+      "marble"
+    ],
+    "roles": [
+      "stone cleaning",
+      "stone washing"
+    ],
+    "questions": [
+      "Where does the current team responsible for stone cleaning in Orvenza work with mortar and marble?",
+      "Where does the current team responsible for stone washing in Orvenza work with mortar and marble?"
+    ],
+    "notes": [
+      "Orvenza assigns stone cleaning to the Ash team in the Cloister Workshop.",
+      "Orvenza discusses whether mortar dust is settling on the protected benches.",
+      "Orvenza receives marble fragments from the dismantled fountain.",
+      "Orvenza clarifies that the Cloister Store is separate from the Cloister Workshop.",
+      "Orvenza delays a visitor tour while the Ash team finishes stone cleaning.",
+      "Orvenza transfers all stone cleaning to the Elm team and releases the Ash team.",
+      "Orvenza records that the Elm team's workplace has not yet been allocated.",
+      "Orvenza discusses marble staining without proposing a workplace.",
+      "Orvenza asks the stores clerk to retain the mortar samples until collection.",
+      "Orvenza closes the meeting with the Elm team's stone cleaning destination still unknown."
+    ]
+  },
+  {
+    "project": "Миролесь",
+    "topics": [
+      "чай",
+      "мята"
+    ],
+    "roles": [
+      "проверку вкуса",
+      "дегустацию"
+    ],
+    "questions": [
+      "Где работает нынешняя команда проекта Миролесь, отвечающая за проверку вкуса по направлениям «чай» и «мята»?",
+      "Где работает нынешняя команда проекта Миролесь, отвечающая за дегустацию по направлениям «чай» и «мята»?"
+    ],
+    "notes": [
+      "Миролесь поручает проверку вкуса команде «Лист» в Садовой комнате.",
+      "Миролесь обсуждает, какой чай удобнее подавать без сахара.",
+      "Миролесь отмечает, что мята из новой поставки пахнет сильнее.",
+      "Миролесь уточняет, что Садовая гостиная принадлежит другому заведению.",
+      "Миролесь заранее закрепляет равные полномочия двух директоров; их распоряжения не отменяют друг друга.",
+      "Миролесь: первый директор поручает проверку вкуса команде «Росток» в Медовой комнате.",
+      "Миролесь: второй директор поручает ту же проверку вкуса команде «Колос» в Яблочной комнате.",
+      "Миролесь фиксирует, что оба директора настаивают на своих распоряжениях для одной смены.",
+      "Миролесь обсуждает чай и уточняет, что мята тоже входит в спорное задание.",
+      "Миролесь завершает запись без выбора команды и комнаты; оба распоряжения остаются в силе."
+    ]
+  },
+  {
+    "project": "Лиорель",
+    "topics": [
+      "керамика",
+      "стекло"
+    ],
+    "roles": [
+      "монтаж выставки",
+      "установку экспозиции"
+    ],
+    "questions": [
+      "В каком помещении сейчас работает команда проекта Лиорель, отвечающая за монтаж выставки по темам «керамика» и «стекло»?",
+      "В каком помещении сейчас работает команда проекта Лиорель, отвечающая за установку экспозиции по темам «керамика» и «стекло»?"
+    ],
+    "notes": [
+      "Для Лиорель за монтаж выставки отвечает команда «Контур»; её постоянное рабочее место — Белый зал.",
+      "На встрече Лиорель куратор предложил поставить керамику ближе к входу.",
+      "Художник Лиорель попросил проверить, как стекло выглядит при вечернем освещении.",
+      "В переписке Лиорель случайно появился «Контурок», кружок детского рисунка с похожим названием.",
+      "Координатор Лиорель пояснил, что «Контурок» не участвует в подготовке музея.",
+      "Для Лиорель команда «Контур» получила отдельное приглашение в Малую студию на фотосъёмку портретов.",
+      "В приглашении Лиорель указали: Малая студия нужна только для съёмки, монтаж выставки продолжается в Белом зале.",
+      "На обсуждении Лиорель керамика вызвала спор о высоте подставок.",
+      "Для Лиорель заказали мягкие прокладки, чтобы стекло не касалось металлических креплений.",
+      "Перед открытием Лиорель координатор подтвердил: команда «Контур» по прежнему правилу работает в Белом зале."
+    ]
+  },
+  {
+    "project": "Vellun",
+    "topics": [
+      "sound",
+      "light"
+    ],
+    "roles": [
+      "stage preparation",
+      "stage setup"
+    ],
+    "questions": [
+      "Where does the team currently responsible for stage preparation on sound and light for Vellun work?",
+      "Where does the team currently responsible for stage setup on sound and light for Vellun work?"
+    ],
+    "notes": [
+      "For Vellun, the Finch crew handles stage preparation in the rehearsal loft.",
+      "At the Vellun briefing, sound drew more discussion than anyone expected.",
+      "A Vellun designer suggested softer light for the opening scene.",
+      "The Vellun call sheet accidentally listed Finches, the visiting choir, beside the crew.",
+      "Vellun's producer corrected the choir entry before distributing the sheet.",
+      "During Vellun rehearsals, someone found a loose curtain rail above the stage.",
+      "For Vellun, the Cedar crew takes over stage preparation and will work in the lower theatre.",
+      "The Vellun handover included a sketch showing where the spare platforms fit.",
+      "Vellun's new crew asked whether sound equipment could stay packed until morning.",
+      "Before the next Vellun session, the designer approved the revised light cues."
+    ]
+  },
+  {
+    "project": "Тавериль",
+    "topics": [
+      "семена",
+      "почва"
+    ],
+    "roles": [
+      "подготовку рассады",
+      "выращивание сеянцев"
+    ],
+    "questions": [
+      "В каком помещении сейчас работает команда проекта Тавериль, отвечающая за подготовку рассады по темам «семена» и «почва»?",
+      "В каком помещении сейчас работает команда проекта Тавериль, отвечающая за выращивание сеянцев по темам «семена» и «почва»?"
+    ],
+    "notes": [
+      "В Тавериль за подготовку рассады отвечает команда «Росток», размещённая в Северной теплице.",
+      "На первом занятии Тавериль семена разложили по бумажным пакетам.",
+      "Участники Тавериль обсудили, почему почва слишком быстро высыхает.",
+      "В чат Тавериль по ошибке добавили «Росточек», соседний клуб комнатных растений.",
+      "Администратор Тавериль убрал клуб из списка исполнителей.",
+      "В Тавериль подготовку рассады принимает команда «Лист»; семена ей передадут после сверки.",
+      "Для команды «Лист» в Тавериль выделили Восточный павильон как постоянное рабочее помещение.",
+      "В ходе Тавериль садовник предложил заменить узкие лотки широкими.",
+      "На следующей встрече Тавериль выяснили, что почва после полива оседает неравномерно.",
+      "К открытию мастерской Тавериль участники подписали лотки и подготовили журнал наблюдений."
+    ]
+  },
+  {
+    "project": "Orvessa",
+    "topics": [
+      "paper",
+      "ink"
+    ],
+    "roles": [
+      "print preparation",
+      "prepress work"
+    ],
+    "questions": [
+      "Where does the team currently responsible for print preparation on paper and ink for Orvessa work?",
+      "Where does the team currently responsible for prepress work on paper and ink for Orvessa work?"
+    ],
+    "notes": [
+      "For Orvessa, the Heron team handles print preparation in the old bindery.",
+      "The first Orvessa workshop compared paper with different surface textures.",
+      "An Orvessa illustrator wondered whether the blue ink would dry too dark.",
+      "A parcel for Orvessa arrived addressed to Herron, an unrelated framing business.",
+      "The Orvessa coordinator returned the parcel to the courier.",
+      "For Orvessa, the Heron team keeps print preparation but moves its work to the courtyard studio.",
+      "After the Orvessa move, the team unpacked the proofing trays beside the window.",
+      "At an Orvessa review, paper from the smallest supplier received the most interest.",
+      "The Orvessa illustrator brought a fresh ink sample for the final comparison.",
+      "For the next Orvessa session, the Heron team reserved another table in the courtyard studio."
+    ]
+  },
+  {
+    "project": "Невалис",
+    "topics": [
+      "ткань",
+      "краситель"
+    ],
+    "roles": [
+      "окрашивание ткани",
+      "покраску текстиля"
+    ],
+    "questions": [
+      "В каком помещении сейчас работает команда проекта Невалис, отвечающая за окрашивание ткани по темам «ткань» и «краситель»?",
+      "В каком помещении сейчас работает команда проекта Невалис, отвечающая за покраску текстиля по темам «ткань» и «краситель»?"
+    ],
+    "notes": [
+      "Для Невалис окрашивание ткани поручено команде «Вереск» в Речной мастерской.",
+      "На встрече Невалис ткань проверяли на усадку после тёплой воды.",
+      "Мастер Невалис заметил, что краситель выглядит иначе на льняном образце.",
+      "В заявке Невалис перепутали команду «Вереск» с магазином «Верески».",
+      "Организатор Невалис исправил название и отменил ошибочный звонок в магазин.",
+      "В Невалис окрашивание ткани передали команде «Мята», а «Вереск» полностью освободили от этой задачи.",
+      "Координатор Невалис сообщил: рабочее помещение команды «Мята» ещё не выбрано.",
+      "На разборе Невалис ткань из старой партии решили оставить для учебных проб.",
+      "В переписке Невалис обсудили краситель, но вопрос о помещении отложили до ответа управляющего.",
+      "К концу недели Невалис ответа не получил: место работы команды «Мята» остаётся неизвестным."
+    ]
+  },
+  {
+    "project": "Brumelle",
+    "topics": [
+      "clay",
+      "glaze"
+    ],
+    "roles": [
+      "kiln loading",
+      "loading the kiln"
+    ],
+    "questions": [
+      "Where does the team currently responsible for kiln loading on clay and glaze for Brumelle work?",
+      "Where does the team currently responsible for loading the kiln on clay and glaze for Brumelle work?"
+    ],
+    "notes": [
+      "For Brumelle, the Lark team handles kiln loading in the west firing room.",
+      "During the Brumelle briefing, clay samples were sorted by their firing temperature.",
+      "A Brumelle potter asked whether the new glaze needed a longer cooling cycle.",
+      "The Brumelle roster briefly included Larks, a pottery discussion club with a similar name.",
+      "Brumelle's administrator removed the club from the working roster.",
+      "The Brumelle team found two chipped shelves and set them aside.",
+      "At the Brumelle review, the joint directors retained equal authority over all crew assignments.",
+      "One Brumelle director assigned kiln loading to the Moss team in the north firing room, effective Monday.",
+      "The other Brumelle director assigned kiln loading to the Reed team in the south firing room, also effective Monday.",
+      "For Brumelle, both directors confirmed their conflicting orders still stand; neither order has priority or a resolution."
+    ]
+  }
+]
