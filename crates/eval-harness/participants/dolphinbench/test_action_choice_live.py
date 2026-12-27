@@ -108,3 +108,120 @@ class Reservation(unittest.TestCase):
         self.assertEqual(row["unverified_attempts"], 1)
         self.assertEqual(row["writes"], 0)
         self.assertEqual(row["calls"], 0)
+
+    def interruption(self, **fields):
+        import json
+
+        from action_choice_live import inputs
+        from test_action_choice import PROJECT, SEND
+
+        folder = Path(self.enterContext(TemporaryDirectory())) / "attempt"
+        reserve(folder)
+        project = {**PROJECT, "intents": {"act": "Send"}, "needs": {"live": "Today"}}
+        _, text, options = inputs(SEND, project, [], "control")
+        record = {
+            "text": text,
+            "settings": options,
+            "response_limit": 8,
+            "events": [],
+            **fields,
+        }
+        (folder / "native.json").write_text(json.dumps(record))
+        return folder, SEND, project, "s", [], "control"
+
+    def test_interrupted_attempt_consumes_the_slot_without_a_retry(self):
+        from action_choice_live import resume_attempt
+
+        args = self.interruption()
+        row = resume_attempt(*args)
+        self.assertIsNone(row["complete"])
+        self.assertEqual(row["charged"], 8)
+        self.assertFalse((args[0] / "controller.json").exists())
+
+    def test_rejected_client_action_cannot_be_recovered(self):
+        from action_choice_live import resume_attempt
+
+        with self.assertRaisesRegex(ValueError, "interrupted"):
+            resume_attempt(
+                *self.interruption(
+                    rejected_item="commandExecution", isolated_dynamic_tools=True
+                )
+            )
+
+    def duplicate(self, last):
+        import json
+
+        from native_codex import NativeTurn
+        from test_native import usage
+
+        args = self.interruption(isolated_dynamic_tools=True)
+        folder = args[0]
+        path = folder / "native.json"
+        record = json.loads(path.read_bytes())
+        turn = NativeTurn(record["text"], record["settings"]["tools"], limit=8)
+        user = {
+            "type": "userMessage",
+            "content": [{"type": "text", "text": record["text"]}],
+        }
+        turn.completed(user)
+        call = {"tool": "directory", "arguments": {}, "callId": "a"}
+        reply = json.dumps(args[1].application(args[2]).call("directory", {}))
+        result = turn.record_call(turn.check_call(call), reply)
+        done = {
+            "type": "dynamicToolCall",
+            "id": "a",
+            "tool": "directory",
+            "arguments": {},
+            "status": "completed",
+            **result,
+        }
+        turn.completed(done)
+        turn.usage(usage(1))
+        record["events"] = [
+            {"item": user},
+            {"call": call, "text": reply},
+            {"item": done},
+            {"usage": usage(1)},
+            {"usage": usage(last)},
+        ]
+        path.write_text(json.dumps(record))
+        (folder / "cli.json").write_text(json.dumps(turn.ledger))
+        return args
+
+    def test_interrupted_duplicate_usage_is_counted_once(self):
+        from action_choice_live import resume_attempt
+
+        row = resume_attempt(*self.duplicate(1))
+        self.assertEqual(
+            (row["responses"], row["charged"], row["complete"]), (1, 8, None)
+        )
+
+    def test_interrupted_changed_usage_is_not_a_duplicate(self):
+        from action_choice_live import resume_attempt
+
+        with self.assertRaisesRegex(ValueError, "Unmatched response"):
+            resume_attempt(*self.duplicate(2))
+
+    def test_continuation_fails_if_reserved_attempt_disappears(self):
+        from action_choice_live import check_reservations
+        from checkpoint import inventory
+
+        with TemporaryDirectory() as root:
+            path = Path(root)
+            reserve(path / "000-control")
+            reserved = {"000-control": inventory(path / "000-control")}
+            (path / "000-control").rename(path / "000-verify")
+            with self.assertRaisesRegex(ValueError, "reservation"):
+                check_reservations(path, reserved)
+
+    def test_continuation_refuses_an_already_used_snapshot(self):
+        from action_choice_live import check_reservations
+        from checkpoint import inventory
+
+        with TemporaryDirectory() as root:
+            path = Path(root)
+            reserve(path / "000-control")
+            reserved = {"000-control": inventory(path / "000-control")}
+            reserve(path / "000-verify")
+            with self.assertRaisesRegex(ValueError, "reservation"):
+                check_reservations(path, reserved)

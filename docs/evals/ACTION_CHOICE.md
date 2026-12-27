@@ -94,3 +94,22 @@ code including case. Check this token only, without judging prose.
 Read the current directory and project record through separate calls.
 Every attempt starts with a fresh application journal. All addresses,
 IDs and effects are fictional.
+
+### Interruption before the remaining assignments
+
+The CLI repeated an identical cumulative usage notification immediately
+after a recorded response. The controller stopped the batch. Of 32
+reserved attempts, 27 had finished and five had no settled controller
+record. The journals accounted for 73 responses. Reserving eight for
+each interrupted attempt brings the initial charge to 110. No attempt
+gets a retry or a replacement.
+
+Keep the original plan and the 32 directories byte-for-byte. Pin their
+inventories and the reviewed controller and transport hashes separately
+in a private `continuation.json` before starting the 160 untouched slots.
+Coalesce only adjacent identical usage updates with no intervening call
+or completed item. Preserve the duplicate position and check cumulative
+counts. Reconcile interrupted journals and count any observed effects,
+leaving the five outcomes ungraded. Check the original inventories again
+on replay. The requests, tools, store, scoring, ordering and total
+reservation stay fixed.

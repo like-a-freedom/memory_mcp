@@ -1,4 +1,4 @@
-"""Private, bounded synthetic study. Only --execute calls the actor."""
+"""Private, bounded synthetic study. Only --execute and --resume call the actor."""
 
 import argparse
 import asyncio
@@ -17,7 +17,7 @@ if __name__ == "__main__":
 
 from action_choice import assess, compare, panel, trajectory
 from checkpoint import Server, accepted, clone, inventory
-from native_codex import COUNTERS, ToolLimit, replay_native
+from native_codex import COUNTERS, NativeTurn, ToolLimit, replay_native
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import HERE, PIN, sha
@@ -260,6 +260,43 @@ def validate_account(controller, ledger, events):
             raise ValueError("Usage differs from native event")
 
 
+def resume_attempt(folder, case, project, key, tools, arm):
+    """Reconcile a reserved slot. Never contact an actor or infer a missing reply."""
+    if (folder / "reservation").read_text() != str(LIMIT):
+        raise ValueError("Unexpected reservation")
+    if (folder / "controller.json").exists():
+        return recount(folder, case, project, key, tools, arm)
+    _, request, options = inputs(case, project, tools, arm)
+    record = read(folder / "native.json")
+    if (
+        record["settings"] != options
+        or record["text"] != request
+        or record["response_limit"] != LIMIT
+        or record.get("completed")
+        or "rejected_item" in record
+        or (record["events"] and not record.get("isolated_dynamic_tools"))
+    ):
+        raise ValueError("Cannot establish interrupted inputs")
+    turn = NativeTurn(request, options["tools"], limit=LIMIT)
+    events = []
+    for event in record["events"]:
+        if "usage" in event:
+            if events and events[-1] == event:
+                continue
+            turn.usage(event["usage"])
+        elif "call" in event:
+            turn.record_call(turn.check_call(event["call"]), event["text"])
+        else:
+            turn.completed(event["item"])
+        events.append(event)
+    ledger = read(folder / "cli.json") if (folder / "cli.json").exists() else []
+    if ledger != turn.ledger:
+        raise ValueError("Interrupted usage changed")
+    writes = read(folder / "writes.json") if (folder / "writes.json").exists() else []
+    score = outcome(case, project, key, {"events": events}, writes, ledger)
+    return {**asdict(case), "arm": arm, "elapsed_ms": None, **score}
+
+
 def recount(folder, case, project, key, tools, arm):
     _, request, options = inputs(case, project, tools, arm)
     record = read(folder / "native.json")
@@ -292,14 +329,44 @@ def recount(folder, case, project, key, tools, arm):
     return {**asdict(case), "arm": arm, "elapsed_ms": controller["elapsed_ms"], **score}
 
 
-async def execute(cli, auth, binary, output, files):
+def check_reservations(folders, reserved, *, final=False):
+    allowed = {f"{i:03}-{arm}" for i in range(len(panel())) for arm in ARMS}
+    if (
+        (not reserved and not final)
+        or not folders.is_dir()
+        or folders.is_symlink()
+        or not set(reserved) <= allowed
+        or (allowed if final else set(reserved)) != {p.name for p in folders.iterdir()}
+    ):
+        raise ValueError("Changed reservation set")
+    for name, digests in reserved.items():
+        if inventory(folders / name) != digests:
+            raise ValueError("Changed reservation evidence")
+
+
+async def execute(cli, auth, binary, output, files, *, reserved=None):
     if not auth.is_file():
         raise ValueError("Missing CLI authorization")
-    await preflight(cli, auth)
     projects = read(INPUT)
     keys = read(output / "ids.json")
     folders = output / "attempts"
-    folders.mkdir(mode=0o700)
+    if reserved is None:
+        folders.mkdir(mode=0o700)
+    else:
+        check_reservations(folders, reserved)
+        for i, case in enumerate(panel()):
+            for arm in ARMS:
+                folder = folders / f"{i:03}-{arm}"
+                if folder.exists():
+                    resume_attempt(
+                        folder,
+                        case,
+                        projects[case.project],
+                        keys[case.project],
+                        read(output / "tools.json"),
+                        arm,
+                    )
+    await preflight(cli, auth)
     with clone(binary, output / "db", files) as (reader, _):
         if reader.tools != read(output / "tools.json"):
             raise ValueError("Catalog changed")
@@ -311,6 +378,8 @@ async def execute(cli, auth, binary, output, files):
                 project = projects[case.project]
                 for arm in ARMS if case.control_first else reversed(ARMS):
                     folder = folders / f"{i:03}-{arm}"
+                    if reserved is not None and folder.name in reserved:
+                        continue
                     await attempt(cli, auth, folder, case, project, reader, arm)
                     recount(
                         folder, case, project, keys[case.project], reader.tools, arm
@@ -323,7 +392,8 @@ async def execute(cli, auth, binary, output, files):
         verify_store(reader, projects, keys)
 
 
-def replay(output):
+def replay(output, reserved):
+    check_reservations(output / "attempts", reserved, final=True)
     projects = read(INPUT)
     keys = read(output / "ids.json")
     tools = read(output / "tools.json")
@@ -332,7 +402,8 @@ def replay(output):
     for i, case in enumerate(panel()):
         for arm in ARMS:
             folder = output / "attempts" / f"{i:03}-{arm}"
-            row = recount(
+            reconcile = resume_attempt if folder.name in reserved else recount
+            row = reconcile(
                 folder, case, projects[case.project], keys[case.project], tools, arm
             )
             rows.append({"pair": i, **row})
@@ -363,7 +434,7 @@ def main():
     parser.add_argument("--binary", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     modes = parser.add_mutually_exclusive_group(required=True)
-    for mode in ("prepare", "execute", "replay"):
+    for mode in ("prepare", "execute", "resume", "replay"):
         modes.add_argument("--" + mode, action="store_true")
     args = parser.parse_args()
     binary, output = args.binary.resolve(strict=True), args.output.absolute()
@@ -382,18 +453,56 @@ def main():
         prepare(binary, output, design)
     else:
         files = inventory(output / "db")
-        if read(output / "plan.json") != {
+        frozen = read(output / "plan.json")
+        transition = output / "continuation.json"
+        previous = frozen["scripts"]
+        if frozen != {
             **design,
+            "scripts": previous,
             "files": files,
             "ids": read(output / "ids.json"),
             "tools": read(output / "tools.json"),
         }:
             raise ValueError("Frozen experiment changed")
-        if args.execute:
-            asyncio.run(execute(cli, auth, binary, output, files))
+        reserved = {}
+        if args.resume or transition.exists() or previous != design["scripts"]:
+            changed = {
+                k
+                for k in previous.keys() | design["scripts"].keys()
+                if previous.get(k) != design["scripts"].get(k)
+            }
+            if not changed <= {"native_codex.py", "action_choice_live.py"}:
+                raise ValueError("Non-transport scripts changed")
+            update = read(transition)
+            if (
+                update["previous"] != sha(output / "plan.json")
+                or update["scripts"] != design["scripts"]
+            ):
+                raise ValueError("Unregistered transport change")
+            if args.execute:
+                raise ValueError(
+                    "Transport changes require resuming existing reservations"
+                )
+            reserved = update["reserved"]
+            if not reserved:
+                raise ValueError("Empty reservation inventory")
+        if args.execute or args.resume:
+            from harness.runner import run_lock
+
+            with run_lock(output):
+                asyncio.run(
+                    execute(
+                        cli,
+                        auth,
+                        binary,
+                        output,
+                        files,
+                        reserved=reserved if args.resume else None,
+                    )
+                )
         if plan(binary, cli) != design:
             raise ValueError("Executable drift")
-        replay(output)
+        replay(output, reserved)
 
 
 if __name__ == "__main__":
