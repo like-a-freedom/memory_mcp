@@ -1717,6 +1717,55 @@ async fn recall_hints_repeated_adjacent_codes_cannot_supply_a_separate_word() {
 }
 
 #[tokio::test]
+async fn empty_discovery_explains_how_to_retry_a_required_subject_without_optional_clues() {
+    let mut client = Client::new().await;
+    let rule = "Meridian W-73 now routes outages to the mobile crew.";
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":rule,"observed_at":"2025-08-03T10:00:00Z"},
+                {"content":"Meridian W-73 previously used dispatch.","observed_at":"2025-05-01T10:00:00Z"},
+                {"content":"Meridian W-730 escalation policy.","observed_at":"2025-08-05T10:00:00Z"}
+            ]}),
+        )
+        .await;
+    let window = json!({"axis":"observation","from":"2025-08-01","before":"2025-09-01"});
+    let subject = "Meridian W-73";
+    let miss = client
+        .call(
+            "recall",
+            json!({
+                "query":subject,"hints":"escalation policy","window":window
+            }),
+        )
+        .await;
+    let page = &miss["structuredContent"];
+    assert_eq!(page["items"], json!([]));
+    let advice = page["guidance"].as_str().expect("recovery");
+    assert!(
+        advice.contains("optional") && advice.contains("query alone"),
+        "{advice}"
+    );
+    assert!(
+        advice.contains("snapshot") && advice.contains("window"),
+        "{advice}"
+    );
+
+    let retry = client
+        .call(
+            "recall",
+            json!({
+                "query":subject,"snapshot":page["snapshot"],"window":window
+            }),
+        )
+        .await;
+    let retry_page = &retry["structuredContent"];
+    assert_eq!(retry_page["items"].as_array().expect("matches").len(), 1);
+    assert_eq!(retry_page["items"][0]["content"], rule);
+}
+
+#[tokio::test]
 async fn recall_hints_can_reuse_optional_clues_after_an_empty_unbound_query() {
     let mut client = Client::new().await;
     let clue = "Kiln cooling follows a slow schedule.";

@@ -27,6 +27,8 @@ Use plain `hints` for discovery. Double quotes or recognized negations in `hints
 
 With `hints`, omit `include_partial`. Every page carries `search_hints`. Each result is a lead, even if it matches every word. Discovery defaults to at most eight sources per page. Check the subject and each condition in the text. A recognized date may favor observations from that period. Check when the event actually happened. Use `window` for hard date limits.
 
+If a combined search is empty, the source may use different wording. If the hints are optional, retry the same `query` without `hints` on the same snapshot and window. Keep required terms and verify each condition in the source.
+
 Use descriptive words alongside optional codes. For example, `{"hints":"mixer HX-4 inspection"}` can find a record with just “mixer” and “HX-4”, or one with both “mixer” and “inspection”. A code with letters and digits supplies at most one clue. A word inside that code counts separately only if it also appears outside it. This applies even with a required `query` or a resolved name. For a required code, put its exact spelling in `query`. Search for `HX-4` even if the source displays `type:(HX-4),ready`. A search for `（HX-4）` matches `HX-4`. Keep signs, units and punctuation inside the code. For example, `TS-9(4)` and `TS-9(4)0` are distinct.
 
 ## Set the time

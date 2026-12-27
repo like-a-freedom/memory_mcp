@@ -184,7 +184,7 @@ impl SourcePage {
             Some(0) => Some("Call recall with cursor alone for the next position."),
             Some(_) => Some("Call recall with cursor alone for more text from this source."),
             None if discovery && read.selection.is_empty() => {
-                Some("Try different hints on the same snapshot and window.")
+                Some("Try different hints on the same snapshot and window. If you also supplied query and the hints are optional, retry query alone. Keep all required terms and verify each condition.")
             }
             None if empty_query => Some(
                 "Numbers and dates in query are literal. Use window for time filters. Check a proposed value separately from a prior rule.",

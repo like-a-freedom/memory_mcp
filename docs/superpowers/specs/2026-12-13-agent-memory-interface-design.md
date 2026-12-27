@@ -261,7 +261,10 @@ terms in `query`, optional clues in `hints`, and the same snapshot and
 window. For an unbound subject also suggest `hints` alone if the caller
 considers every term optional. Do not suggest dropping a resolved
 subject, relaxing a mixed selection or repeating an existing discovery
-request unchanged. Never relax a required term automatically.
+request unchanged. On a discovery miss, explain that a caller who
+supplied both fields can retry the same `query` without optional hints.
+Keep the snapshot and window, and verify every required condition.
+Never relax a required term automatically.
 
 Keep the ordinary pinned selection. Cap discovery pages at eight
 positions by default. Return partial coverage and `search_hints` on every page, even

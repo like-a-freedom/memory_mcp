@@ -18,6 +18,8 @@ If the entire request returns `rate_limited`, back off and retry unchanged with 
 
 Use `hints` for a topic and `query` for a specific lookup. Keep phrases in their original order. Repeating a phrase gives no extra weight. Inflections can count as one clue. A complete alphanumeric code and a topic word outside that code in `hints` can find a note even when a proposed amount is missing. The word must occur outside the code even with a required subject. Put mandatory numbers and codes in `query`. Keep signs, units and internal brackets. For `reading="-8°C",valid`, search for `-8°C`. For `model:(TS-9(4)),ok`, search for `TS-9(4)`. Omit `include_partial` with `hints`. Every `search_hints` result is a lead. Check subject, values and dates in the source. A date in `hints` may favor observations from that period. Use `window` to restrict dates. Discovery defaults to at most eight sources per page.
 
+If a combined search is empty, the source may use different wording. If the hints are optional, retry the same `query` without `hints` on the same snapshot and window. Keep required terms and verify each condition in the source.
+
 Short English or Russian questions ending in `?` can match answers without the opening words, including `how many`, `кому` and `в каком`. On a miss, an English question may yield a `partial_match` without an auxiliary verb. Check the source.
 
 For prior rules, keep the subject and stable identifiers. Check a proposed change separately. Preserve exact values when they are required evidence. The index matches common English and Russian inflections. Keep the original spelling, including Cyrillic, and verify names in the returned text.
