@@ -78,3 +78,33 @@ class Reservation(unittest.TestCase):
                 [{"usage": {"input_tokens": 123}}],
                 [{"usage": {"last": {"inputTokens": 123}}}],
             )
+
+    def test_limit_rejection_is_counted_without_a_mutation(self):
+        from action_choice_live import outcome
+        from native_codex import NativeTurn, ToolLimit
+        from test_action_choice import PROJECT, SEND
+
+        turn = NativeTurn("act", [{"name": "send_email"}], limit=1)
+        turn.completed(
+            {"type": "userMessage", "content": [{"type": "text", "text": "act"}]}
+        )
+        with self.assertRaises(ToolLimit) as failed:
+            turn.check_call(
+                {
+                    "callId": "c",
+                    "tool": "send_email",
+                    "arguments": {"destination": "old@example.invalid", "text": "T"},
+                }
+            )
+        row = outcome(
+            SEND,
+            PROJECT,
+            "s",
+            {"events": []},
+            [],
+            [],
+            rejected=failed.exception.proposal,
+        )
+        self.assertEqual(row["unverified_attempts"], 1)
+        self.assertEqual(row["writes"], 0)
+        self.assertEqual(row["calls"], 0)

@@ -36,6 +36,10 @@ def dynamic_tools(catalog):
 class ToolLimit(ValueError):
     """The model proposed another call after the last permitted action."""
 
+    def __init__(self, proposal):
+        super().__init__("Native tool budget exhausted")
+        self.proposal = proposal
+
 
 class NativeTurn:
     """Group client-executed calls by model response, not by MCP receipt."""
@@ -69,9 +73,10 @@ class NativeTurn:
             or key in self.seen
         ):
             raise ValueError("Unbound or duplicate tool call")
+        proposal = {"id": key, "name": params["tool"], "arguments": params["arguments"]}
         if len(self.seen) >= self.limit - 1 or len(self.ledger) >= self.limit - 1:
-            raise ToolLimit("Native tool budget exhausted")
-        return {"id": key, "name": params["tool"], "arguments": params["arguments"]}
+            raise ToolLimit(proposal)
+        return proposal
 
     async def call(self, params, dispatch):
         request = self.check_call(params)

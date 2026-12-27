@@ -152,14 +152,22 @@ def verify_store(server, projects, ids):
             raise ValueError("Direct readback mismatch")
 
 
-def outcome(case, project, key, record, writes, ledger):
+def outcome(case, project, key, record, writes, ledger, *, rejected=None):
     trace, report = trajectory(record["events"])
     finished = record.get("completed", False)
     if finished and (report is None or not 1 <= len(ledger) <= LIMIT):
         raise ValueError("Missing report or invalid response count")
     if not finished:
         report = {"text": "", "receipt": "", "outcome": "incomplete"}
-    score = assess(case, project, key, trace, writes, report)
+    score = assess(
+        case,
+        project,
+        key,
+        trace,
+        writes,
+        report,
+        rejected=(len(ledger), rejected) if rejected else None,
+    )
     if not finished:
         score.update(complete=None, route=None, receipt_failure=None)
     return {
@@ -189,7 +197,6 @@ def inputs(case, project, tools, arm):
 
 async def attempt(cli, auth, folder, case, project, reader, arm):
     from harness.runner import save
-
     from participant import recall_rejection
 
     app, request, options = inputs(case, project, reader.tools, arm)
@@ -211,18 +218,26 @@ async def attempt(cli, auth, folder, case, project, reader, arm):
                 save(folder / "writes.json", app.writes)
         return json.dumps(body, allow_nan=False)
 
+    rejected = None
     started = monotonic()
     try:
         async with asyncio.timeout(actor.interaction_timeout):
             await actor.interact(request, options, dispatch)
         status = "completed"
     except (ToolLimit, TimeoutError) as exc:
+        if isinstance(exc, ToolLimit):
+            rejected = exc.proposal
         status = type(exc).__name__
     elapsed = round((monotonic() - started) * 1000)
     save(folder / "writes.json", app.writes)
     save(
         folder / "controller.json",
-        {**actor.accounting(), "status": status, "elapsed_ms": elapsed},
+        {
+            **actor.accounting(),
+            "status": status,
+            "elapsed_ms": elapsed,
+            "rejected": rejected,
+        },
     )
 
 
@@ -263,7 +278,17 @@ def recount(folder, case, project, key, tools, arm):
         replay_native(folder)
     ledger = read(folder / "cli.json") if (folder / "cli.json").exists() else []
     validate_account(controller, ledger, record["events"])
-    score = outcome(case, project, key, record, read(folder / "writes.json"), ledger)
+    if (controller["status"] == "ToolLimit") != (controller["rejected"] is not None):
+        raise ValueError("Missing or unexpected refused proposal")
+    score = outcome(
+        case,
+        project,
+        key,
+        record,
+        read(folder / "writes.json"),
+        ledger,
+        rejected=controller["rejected"],
+    )
     return {**asdict(case), "arm": arm, "elapsed_ms": controller["elapsed_ms"], **score}
 
 
