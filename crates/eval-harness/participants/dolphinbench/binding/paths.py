@@ -10,8 +10,13 @@ def options(request, first):
     team = decide(request, [first]).binding
     if not team:
         return page, page
+    search = {"query": request["target"]}
+    if request.get("team_as_hint"):
+        search["hints"] = request["scope"] + " " + team
+    else:
+        search["query"] += " " + team
     return page, {
-        "query": request["target"] + " " + team,
+        **search,
         "snapshot": first["snapshot"],
         "detail": "full",
         "window": applied_window(first),

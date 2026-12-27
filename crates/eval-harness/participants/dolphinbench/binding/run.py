@@ -5,34 +5,46 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from action_choice_live import export
+from binding import responsibility as transfer
 from binding.capture import collect, lookup_first, replay
-from binding.panel import INPUTS, material, read
+from binding.panel import INPUTS, material
 from binding.report import compare, summary
 from release import HERE, sha
 from replay_evidence import replay_binary
 
 
-def schedule():
-    families = read("families")
-    layouts = read("answers")
+def schedule(data=INPUTS):
+    families = json.loads((data / "families.json").read_bytes())
+    layouts = json.loads((data / "answers.json").read_bytes())
     if (
         len(families) != 4
         or len(layouts) != 12
         or len({f["target"] for f in families}) != 4
     ):
         raise ValueError("Unexpected panel size")
+    variants = [
+        (k, c)
+        for k in layouts
+        for c in ((False, True) if data == transfer.DATA else (None,))
+    ]
     for i, f in enumerate(families):
-        for j, layout in enumerate(layouts):
-            story, key = material(f, layout)
+        for j, (layout, crowded) in enumerate(variants):
+            story, key = (
+                material(f, layout)
+                if crowded is None
+                else transfer.material(f, layout, crowded)
+            )
             for mirror in (False, True):
                 lookup_before_page = bool((i + j + mirror) % 2)
                 meta = {
-                    "history": i * 12 + j,
+                    "history": i * len(variants) + j,
                     "block": i // 2 + 1,
                     "target": f["target"],
                     "layout": layout,
                     "mirror": mirror,
                 }
+                if crowded is not None:
+                    meta["crowded"] = crowded
                 yield meta, story, key, lookup_before_page
 
 
@@ -69,8 +81,8 @@ def _capture(binary, out, journal, cases):
     return server
 
 
-def fingerprint():
-    files = [INPUTS / "families.json", INPUTS / "answers.json"]
+def fingerprint(data=INPUTS):
+    files = [data / "families.json", data / "answers.json"]
     files.extend(
         HERE / name
         for name in (
@@ -101,9 +113,11 @@ def _seal(path, data):
             f.write(encoded)
 
 
-def run(out, binary=None):
-    inputs = fingerprint()
-    cases = list(schedule())
+def run(out, binary=None, *, responsibility=False):
+    data = transfer.DATA if responsibility else INPUTS
+    score = transfer.compare if responsibility else compare
+    inputs = fingerprint(data)
+    cases = list(schedule(data))
     journal = out / "sessions.jsonl"
     manifest = out / "manifest.json"
     if binary:
@@ -112,7 +126,7 @@ def run(out, binary=None):
     frozen = json.loads(manifest.read_bytes())
     if (
         inputs != frozen["inputs"]
-        or fingerprint() != inputs
+        or fingerprint(data) != inputs
         or sha(journal) != frozen["journal"]
     ):
         raise ValueError("Inputs or journal drift")
@@ -128,7 +142,7 @@ def run(out, binary=None):
                 entry["session"], story, meta["mirror"], lookup_before_page
             )
             for q, paths in enumerate(pairs):
-                for row in compare(story["requests"][q], texts, key, paths):
+                for row in score(story["requests"][q], texts, key, paths):
                     rows.append(
                         {
                             **meta,
@@ -150,12 +164,21 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--responsibility",
+        action="store_true",
+        help="Test optional team and responsibility hints",
+    )
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--binary", type=Path)
     modes.add_argument("--replay", action="store_true")
     args = parser.parse_args()
     print(
         json.dumps(
-            run(args.output, args.binary.resolve(strict=True) if args.binary else None)
+            run(
+                args.output,
+                args.binary.resolve(strict=True) if args.binary else None,
+                responsibility=args.responsibility,
+            )
         )
     )

@@ -10,8 +10,8 @@ def read(name):
     return json.loads((INPUTS / (name + ".json")).read_bytes())
 
 
-def material(f, layout):
-    target, scope, team = f["target"], f["scope"], f["team"]
+def questions(f):
+    target, scope = f["target"], f["scope"]
     common = f["common"]
     requests = []
     for q in f["questions"]:
@@ -20,23 +20,34 @@ def material(f, layout):
             {"target": target, "scope": scope, "hints": common + " " + hint}
         )
 
+    return requests
+
+
+def register(f):
+    target, scope, team = f["target"], f["scope"], f["team"]
+
     def row(subject, verb, value, n=1, status="final"):
         return f"[{target} | {subject} | {verb} | {value} | {n} | {status}]"
 
-    link = row(scope, "via", team)
-    initial = row(team, "use", f["initial"])
-    revision = row(team, "use", f["revised"], 2)
-    similar = row(f["similar"], "use", f["other"], 4)
-    draft = row(team, "use", f["other"], 3, "draft")
-    transfer = row(scope, "via", f["alternate"], 2)
-    alternate = row(f["alternate"], "use", f["other"])
-    rows = {
-        "link": link,
-        "initial": initial,
-        "revision": revision,
-        "transfer": transfer,
-        "alternate": alternate,
+    return {
+        "link": row(scope, "via", team),
+        "initial": row(team, "use", f["initial"]),
+        "revision": row(team, "use", f["revised"], 2),
+        "transfer": row(scope, "via", f["alternate"], 2),
+        "alternate": row(f["alternate"], "use", f["other"]),
+        "draft": row(team, "use", f["other"], 3, "draft"),
+        "similar": row(f["similar"], "use", f["other"], 4),
+        "rival": row(scope, "via", f["alternate"]),
+        "conflict": row(team, "use", f["other"]),
     }
+
+
+def material(f, layout):
+    team, common = f["team"], f["common"]
+    rows = register(f)
+    link, initial, revision = rows["link"], rows["initial"], rows["revision"]
+    similar, draft = rows["similar"], rows["draft"]
+    transfer, alternate = rows["transfer"], rows["alternate"]
     head = f["heading"] + " "
     base = head + link + " " + initial
     front = [base, *f["margins"]]
@@ -52,14 +63,14 @@ def material(f, layout):
         "withdrawn": [base, outside + similar],
         "proposal": [base, outside + draft],
         "missing": [head + link, head + similar, outside + draft],
-        "conflict": [base, outside + row(team, "use", f["other"])],
+        "conflict": [base, outside + rows["conflict"]],
         "reassigned": [*front, ninth + transfer + " " + alternate],
-        "ambiguous": [base, head + row(scope, "via", f["alternate"]) + " " + alternate],
+        "ambiguous": [base, head + rows["rival"] + " " + alternate],
     }
     public = {
         "control": head + team + " " + f["alternate"],
         "texts": sections[layout],
-        "requests": requests,
+        "requests": questions(f),
         "withdrawn": head + (revision if layout == "withdrawn" else f["aside"]),
     }
     l, a, v = read("answers")[layout]
