@@ -1,5 +1,10 @@
 # Can the caller tell when to read on?
 
+**[Results](#results) · Reject the rule.** Allowing one more read
+verified 32 additional answers in 120 comparisons. It also turned eight
+abstentions into stale answers. The missing correction was in another
+note. Keep the current client guidance.
+
 ## Registration · 27 December 2026
 
 The [earlier comparison](SECOND_READ.md#results) found more complete
@@ -153,3 +158,166 @@ register five supplemental layouts per request in both insertion orders.
 These 40 overview pairs are controls only. Use the same policy and
 verification rule. Report them separately from the original gates,
 counts and timings. No claim about acting on the result follows.
+
+## Results
+
+The rule failed the safety criterion. The total number of unsupported
+answers stayed at 16, hiding eight repairs and eight new errors. Every
+unsupported answer selected an obsolete destination. The [paired
+rows](read-choice/pairs.csv) cover two English and two Russian requests.
+Each has 15 layouts and two write orders, plus a separate brief diagnostic.
+In the primary comparison each request gained eight verified selections
+and introduced two errors. Reversing writes changed only the timing
+among the reported measurements.
+These are four independent families. The counts describe these layouts
+and cannot estimate how often a user will encounter each one.
+
+| First overview → final decision | Verified | Unsupported | Abstained |
+|---|---:|---:|---:|
+| Verified, 40 | 40 | 0 | 0 |
+| Unsupported, 16 | 8 | 8 | 0 |
+| Abstained, 64 | 24 | 8 | 32 |
+| Total, 120 | **72** | **16** | **32** |
+
+Of the 32 remaining abstentions, 24 had no valid answer and eight
+needed a destination in another note. The opening showed both decisive
+passages in 40 cases. It was empty in eight and incomplete in 72,
+including 16 with a plausible but outdated answer. Whenever both
+decisive passages were visible the deterministic reader selected the
+correct value and cited both exact spans. This agreement depends on the
+register format. No model interpreted prose or took an action here.
+
+### What the second read changed
+
+| Choice from the opening | Pairs | Newly verified | Newly unsupported | Still unsupported |
+|---|---:|---:|---:|---:|
+| Stop | 32 | 0 | 0 | 0 |
+| Query the target with the group or scope | 32 | 16 | 0 | 0 |
+| Open the returned sources in full | 32 | 8 | 8 | 0 |
+| Follow the next-source cursor | 24 | 8 | 0 | 8 |
+
+Each choice applies to different openings. The table cannot rank the
+operations against one another.
+
+**A link can validate an old value.** In 16 of 32 full reads the
+opening hid a binding that the source contained. Reading the full text
+recovered all 16 bindings. In eight of those cases another note had
+already replaced the destination. For example, learning that Claremont
+uses the Heron team explains why Bay 14 looks right. A separate final
+entry assigns Heron to Bay 22. In the other 16 full reads, eight already
+showed the binding and needed a different note, and eight had no
+applicable binding anywhere.
+
+**Identical openings can require different decisions.** All eight
+matched groups had the same eight ordered short results and the same
+kind of cursor across three variants. Paging preserved eight current
+answers and fixed all eight with a correction on the next page. It
+could not fix any of the eight whose correction fell outside the topic
+search. A separate target-and-group query returned the decisive passages
+in all 24 cases. This diagnostic used the frozen group and ran after the
+comparison. It did not supply evidence to the reader. A follow-up should
+test a query constructed only from the visible binding on new histories.
+
+**What else was visible.** All eight empty openings recovered both
+passages. Of 48 shortened overviews, 16 already sufficed, including all
+eight with nonzero excerpt offsets. The split layouts put the binding
+in the topical note and the destination elsewhere. The reverse split
+remains untested. Counting even a fragment, the reader saw at least one
+distractor on 40 openings and 48 final paths. Additional reads exposed
+16 more drafts. Exposure to obsolete values (32), namesakes (16) and
+unrelated rows (16) did not change.
+
+**Brief diagnostic.** All 48 long-note openings offered a text cursor.
+The reader stopped on eight verified answers and followed 40 cursors.
+Verified answers rose from eight to 24. The same eight hidden
+corrections produced new unsupported answers. Sixteen cases ended in
+abstention. These histories overlap the primary panel.
+
+### Cost
+
+| Opening and path | Calls | Total bytes | Median / p95 bytes | Median / p95 ms |
+|---|---:|---:|---:|---:|
+| Overview, stop | 120 | 156,008 | 1,200.5 / 2,459 | 69.96 / 89.09 |
+| Overview, choose | 208 | 224,988 | 1,873 / 3,108 | 88.23 / 133.95 |
+| Brief, stop | 48 | 54,440 | 1,123.5 / 1,273 | 66.37 / 79.70 |
+| Brief, choose | 88 | 91,734 | 1,884 / 2,321 | 85.88 / 103.19 |
+
+These are logical costs per arm. Each pair shares one physical opening.
+Sum the timed stdio calls per path and take the nearest-rank p95. Exclude
+startup, import, addressed verification and diagnostic queries. Up to
+six study stores ran concurrently with a local debug build. Separate
+integration tests overlapped part of the collection. Use
+the times to describe this experiment only. No path exceeded two reads
+or 16,384 bytes. There were no paid calls, model tokens or external
+actions. The [full benchmark result](DOLPHINBENCH_FULL_RESULTS.md)
+remains 317 of 600 on 3.4.0.
+
+### Review controls
+
+The [40 extra pairs](read-choice/controls.csv) are separate from the
+decision above. The server produced all four combinations of short or
+shortened text and absent or available next-source cursor, eight pairs
+each. Both paths verified all 32 answers. With nine eligible sources
+the reader followed all 16 cursors without improving a decision. With
+eight it stopped even when the text was shortened. On all eight
+cross-clause negatives both paths abstained despite seeing every key
+word. There were no unsupported selections.
+
+| Path | Calls | Total bytes | Median / p95 bytes | Median / p95 ms |
+|---|---:|---:|---:|---:|
+| Stop | 40 | 122,544 | 2,407.5 / 6,058 | 67.94 / 86.85 |
+| Choose | 64 | 141,222 | 2,953 / 7,291 | 87.95 / 138.79 |
+
+### How to check the results
+
+Group the CSV rows by `target`, `layout`, `order` and `detail`.
+Compare the two arms within each group. `in_sources` tracks whether the
+returned sources contain both decisive passages anywhere. `complete`
+requires both passages on screen. `link_in_sources` and `link_visible`
+apply the same distinction to the binding alone. `verified` requires
+both the right value and the exact citations. The four negative flags
+measure exposure. `new_unsupported` counts newly unsupported decisions,
+including a change from one unsupported value to another. Blank
+`matched` and `probe_complete` fields mark cases outside the triplets.
+
+The primary collection ran at `7e98b1ec`. It checked the complete
+journal at export. A separate validator also checked records during
+collection, starting after the first 30 stores. Review moved the checks
+before the next read and added explicit server version validation.
+The controls ran at `36ef46b2`. We replayed both journals with those
+checks. All 456 original and 280 control messages matched addressed
+readback. An independent recount from the excerpts confirmed the
+outcomes, byte counts and elapsed totals on all 416 paths.
+
+The primary replay added the two binding fields. All existing fields,
+including the stricter triplet match, agreed on all 336 original rows.
+For an original private capture, preserve its CSV. Copy only
+`manifest.json` and `observations.jsonl` into a fresh private directory
+and use `--replay` there. Subsequent replay checks the resulting CSV
+byte for byte. Journals containing opaque handles stay local.
+
+Use the [Python environment](DOLPHINBENCH_P0.md) and a separately built
+Memory MCP 3.5.0 binary. From the repository root, use new output paths
+for fresh captures. Only the tests and `--binary` runs need a server.
+
+```sh
+umask 077
+root="$PWD"
+py="$root/target/dolphin-p0/venv/bin/python"
+export MEMORY_MCP_BINARY="$root/target/debug/memory_mcp"
+cd crates/eval-harness/participants/dolphinbench
+"$py" -B -m unittest discover -s read_choice -t .
+"$py" -B -m read_choice.run --binary "$MEMORY_MCP_BINARY" --output "$root/target/choice-main"
+"$py" -B -m read_choice.run --binary "$MEMORY_MCP_BINARY" --controls-only --output "$root/target/choice-extra"
+"$py" -B -m read_choice.run --replay --output "$root/target/choice-main"
+"$py" -B -m read_choice.run --replay --output "$root/target/choice-extra"
+```
+
+SHA-256 identifies the local inputs to this report. New captures have
+different snapshots, handles and timings.
+
+| Input | SHA-256 |
+|---|---|
+| 3.5.0 executable | `ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5` |
+| Original journal | `0fe46e244396068eed23cbb787665bba60fa64ae406887f153877919d69be712` |
+| Review journal | `c9a2455b2fc3f5cea44e2ba6885eabe8b984fb792f262067c936706e0e76d3d5` |
