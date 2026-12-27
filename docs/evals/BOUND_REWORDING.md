@@ -52,3 +52,16 @@ costs visible. If the screen passes, require fresh independent text,
 a way of obtaining both phrasings without a key, safety checks and
 equal byte and latency limits before any adoption. No model calls,
 new searches, server changes or regrading.
+
+### Correction before pairing
+
+A read of the six focal notes in each project found one error in
+the general day rule. In the two phrase cases the meter type or
+uniform appears on day 12 and the replacement person on day 22.
+The former **person** on day 2 is superseded by day 22. Use day 22
+there and the first required day elsewhere. Retain the originally
+specified count as a sensitivity check. No pages have been paired
+or outcomes calculated for this comparison yet. The required sets
+and the earlier signal check are unchanged. Some old notes explicitly
+say “former” or “previous”. An isolated old value denotes exposure,
+not a misleading statement or a wrong answer.
