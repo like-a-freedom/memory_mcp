@@ -17,6 +17,14 @@ with both grades, 78 passed only with history and one only without it.
 Nine pairs remain unresolved. The comparison recorded at least
 3,107,005 tokens.
 
+**27 December · [What unlisted messages contributed](ALTERNATIVE_EVIDENCE.md).**
+An unlisted message shared a distinctive five-word phrase with a
+missing fact in 14 of 119 failures and 19 of 66 passes before the
+first attempted effect. Only four of the 76 residual gaps in failed
+tasks had such a match. Whether the text supplied the right condition
+is open. The [identifier check](IDENTIFIER_SCOPE.md) missed all ten
+known action targets in a selected sample. Keep literal constraints.
+
 **27 December · [Two ways of finding the missing note](COMPLEMENTARY_EVIDENCE.md#primary-comparison).**
 On 12 synthetic projects, new query words or pairs did not reliably
 identify the needed sources. [Switching the second search](BOUND_REWORDING.md#results--keep-the-cursor-option)
