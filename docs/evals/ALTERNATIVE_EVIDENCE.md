@@ -135,3 +135,35 @@ echo and control-hit counts matched for every task. The effect order,
 visible fragments, preview counts and residual totals also matched.
 The public flags omit raw messages and arguments. Only the original
 archive allows rechecking the fragment and phrase joins.
+
+## Before reviewing the passages · registration
+
+The 32 tasks outside the prior audit can still repeat a fact or a
+message from that audit or from each other. Check all 41 qualifying
+occurrences before considering any new reading. Keep every supporting
+primary fragment that passes the five-word test. Verify against the
+frozen flags before inspecting reuse. Do not select one preferred
+fragment, use the result to revise the test, or count messages made
+visible only by a replay.
+
+Within a history, measure distinct fact IDs, distinct unlisted source
+IDs, distinct source texts and fact–source pairs. For text comparisons
+collapse whitespace and case-fold only. Check both source identity
+and full stored text, including identical copies of listed sources
+for that fact. Report exact repeated visible fragments separately.
+For the earlier 30 cases count overlap with any assigned fact, any
+listed source and any previously displayed message, including previews
+up to the first attempted effect. Use the entire trace for the prior
+cases with no checked effect request, a conservative upper bound on
+their visible source set. Keep earlier exposure distinct from what
+the reviewers actually read.
+
+Connect tasks sharing a qualifying fact, source, full source text or
+displayed fragment, including indirect connections. Report component
+sizes and mixtures of grades. Count components containing a failure
+and no prior exposure to those facts or source identities across
+the 30 earlier cases. Treat this as a conservative check of evidence
+reuse, not statistical independence. If at least six such groups
+remain across two histories, keep the masked check next. Otherwise
+include independent new cases before interpreting a wider review.
+Keep mixed and repeated groups together in any later sampling.
