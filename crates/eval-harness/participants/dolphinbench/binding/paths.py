@@ -44,6 +44,14 @@ def explore(request, reference, read, *, lookup_first):
         check_scope(page, args, {}, within=reference)
         check_path("overview", texts, [*prefix, record])
         check_citations(page, texts)
+        limitations = page.get("limitations", [])
+        if (
+            "source_preview" in limitations
+            or "selection_limit" in limitations
+            or "truncated" in limitations
+            and "cursor" not in page
+        ):
+            raise ValueError("Unexpected search truncation")
         if page["window"].get("inferred") is not False or page.get(
             "next_source_offset", 0
         ):

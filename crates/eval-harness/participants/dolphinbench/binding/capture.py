@@ -49,6 +49,10 @@ def _observe(session, story, mirror, first, read):
     check_scope(ref, _address(ids), {"valid_at": VALID})
     if (
         "cursor" in ref
+        or "next_source_offset" in ref
+        or {"selection_limit", "truncated", "source_preview"}.intersection(
+            ref.get("limitations", [])
+        )
         or ref.get("other_matches")
         or ref["start_index"]
         or ref["source_offset"]

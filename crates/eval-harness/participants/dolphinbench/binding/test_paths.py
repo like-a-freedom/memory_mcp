@@ -154,3 +154,8 @@ class Paths(unittest.TestCase):
         self.second["start_index"] = 2
         with self.assertRaisesRegex(ValueError, "continuation"):
             self.execute()
+
+    def test_withheld_sources_without_a_cursor_cannot_establish_exhaustion(self):
+        self.lookup["limitations"] = ["truncated"]
+        with self.assertRaisesRegex(ValueError, "truncation"):
+            self.execute()

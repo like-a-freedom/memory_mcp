@@ -103,3 +103,14 @@ class Journal(unittest.TestCase):
             result = run(self.out, self.server)
         self.assertEqual(result["lookup"]["calls"], 192)
         self.assertEqual(run(self.out), result)
+
+    def test_addressed_readback_must_not_hide_an_orphaned_continuation(self):
+        from binding.capture import replay
+        from binding.panel import material
+        from binding.test_panel import first_family
+
+        story, _ = material(first_family(), "next")
+        record = empty_openings(None, story, False, True)
+        record["reference"]["next_source_offset"] = 0
+        with self.assertRaisesRegex(ValueError, "visibility"):
+            replay(record, story, False, True)

@@ -43,9 +43,11 @@ class Report(unittest.TestCase):
         self.assertEqual((a["us"], b["us"], b["calls"]), (100, 200, 2))
 
     def test_a_different_wrong_assignment_is_a_new_unsupported_selection(self):
+        conflicting = "[Port | Umber | use | Rack 4 | 2 | final]"
+        texts = {**TEXTS, "d": conflicting}
         conflict = {**KEY, "assignment": None, "value": None}
         first = hit("a", "b")
-        _, lookup = compare(REQUEST, TEXTS, conflict, ([first], [first, hit("c")]))
+        _, lookup = compare(REQUEST, texts, conflict, ([first], [first, hit("c")]))
         self.assertEqual(lookup["new_unsupported"], 1)
 
     def test_reverse_split_records_a_binding_only_found_on_the_second_read(self):
@@ -64,8 +66,11 @@ class Report(unittest.TestCase):
         from binding.report import summary
 
         rows = trial()
-        rows[-1].update(unsupported=1, new_unsupported=1, verified=0)
+        additional = [dict(r, history=2, verified=0) for r in rows[-8:]]
+        additional[-1].update(unsupported=1, new_unsupported=1)
+        rows.extend(additional)
         _, result = summary(rows)
+        self.assertTrue(result["replicated"])
         self.assertFalse(result["safe"])
         self.assertFalse(result["eligible"])
 
