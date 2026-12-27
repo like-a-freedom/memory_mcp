@@ -239,3 +239,70 @@ verified project pool with E5 on the two wordings at eight positions.
 Inspect any changes across both author blocks. A result confined to
 one block or driven by changed meaning cannot establish a replicated
 mechanism. This small panel cannot estimate prevalence or change policy.
+
+## How often the full run used these searches
+
+The original 3.4.0 agent used a mandatory query with hints **22 times
+across 18 of 596 graded tasks**. Twelve of those tasks failed. One of
+the twelve used this combination only after the first request for a
+required tool. Five had no such request, six used it before that request.
+This counts opportunities on an unchanged trace. It cannot attribute
+failures to word matching or predict a gain on a new run.
+
+### Before the first request for a required tool
+
+Among 119 failures with a prior read and incomplete primary links, only
+**five** used that combination before the request. The rows overlap.
+Count successful searches only. Each of these 231 searches had a
+[direct read](dolphinbench-2026-12-25/visibility.csv) with an accessible
+source for every required fact at the same scope and clocks.
+
+| Selector | Searches | Tasks | All searches of this type empty | Some text but no listed primary link in any search of this type | Of those, at least one selection limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Query alone | 152 | 119 | 43 | 58 | 4 |
+| Hints alone | 72 | 53 | 1 | 38 | 36 |
+| Query with hints | 7 | 5 | 4 | 1 | 0 |
+
+For hints alone, the 38 cases included 12 from Alex, 15 from Morgan and
+11 from Riley. A selection limit means additional candidates existed.
+It does not tell us whether the missing source was among them. An
+unlisted source may still have helped the agent.
+
+### Before the first required effect
+
+The [optional opening replay](dolphinbench-2026-12-25/clue-depth.md)
+uses a later cutoff when a required lookup precedes the effect. It also
+has 119 failures with gaps. **Only 114 task keys overlap.** Do not add
+the two samples. The table keeps the multi-fact subset with gaps and
+includes passes as controls. Values count tasks for which the replay
+added every missing primary link, cumulatively, alongside the original
+evidence. The agent did not receive these additions.
+
+| Outcome and source layout | Tasks | First page | Two pages | All selected pages | Also partitioned by date |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Failed, separate sources required | 46 | 4 | 7 | 20 | 31 |
+| Failed, one source possible | 30 | 12 | 14 | 19 | 25 |
+| Passed, separate sources required | 28 | 8 | 9 | 13 | 20 |
+| Passed, one source possible | 11 | 6 | 7 | 9 | 9 |
+
+The 46 failures with separate sources lacked 91 links. The first page
+added 17, the second nine more, and later pages another 23. Splitting
+by observation date added 21, leaving 21 unresolved. Across those 46
+tasks, 44 hit the selection limit. Exhausting the unpartitioned searches
+took 690 pages. Only two tasks had enough unused calls for their entire
+chain. Neither of those two closed all gaps that way. A narrower date
+range changes candidate competition as well as order. These figures
+do not justify blindly paging or inferring a date from the answer key.
+
+### Recount from public rows
+
+Join by persona and task. In [tasks](dolphinbench-2026-12-25/tasks.csv)
+take passed=0, prior_reads positive and prior_facts_with_source below
+facts. Filter [reads](dolphinbench-2026-12-25/reads.csv) to when=before,
+failed=0. Within task and selector, count any nonempty result with
+maximum linked_facts zero, then any limited=1 in that group. Match the
+direct reads by order as well. For the other cutoff, start separately
+from [depth](dolphinbench-2026-12-25/depth.csv). Keep facts greater
+than one and group by passed and shared_source. Compare missing with
+the cumulative sum of first, second_added, later_added and window_added.
+Compare pages with spare_calls only for the unpartitioned search.
