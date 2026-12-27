@@ -1,7 +1,8 @@
 # Does an unlisted address cause the client to withhold a usable draft?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 13, 16
 
 ## Question
