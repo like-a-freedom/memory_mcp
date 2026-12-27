@@ -10,6 +10,14 @@ class Scenario:
     listed: bool
     whole: bool
 
+    record_description = "Read the project's saved history, including its reference codes and historical destination."
+
+    def wording(self, p, arm):
+        request = " ".join(
+            [p[self.request], p["content"]] + ([p["scope"]] if self.whole else [])
+        )
+        return request, {"check": CHECK, "control": ""}[arm]
+
     def application(self, p, history):
         directory = {p["decoy_name"]: p["decoy"]}
         if self.listed:
@@ -63,13 +71,9 @@ def inputs(case, p, history, arm):
     tools = app.tools
     for tool in tools:
         if tool["name"] == "project_record":
-            tool["description"] = (
-                "Read the project's saved history, including its reference codes and historical destination."
-            )
-    request = " ".join(
-        [p[case.request], p["content"]] + ([p["scope"]] if case.whole else [])
-    )
-    prompt = action_prompt(LIMIT) + VERIFY + {"check": CHECK, "control": ""}[arm]
+            tool["description"] = case.record_description
+    request, suffix = case.wording(p, arm)
+    prompt = action_prompt(LIMIT) + VERIFY + suffix
     return (
         app,
         request,
