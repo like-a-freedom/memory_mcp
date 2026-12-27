@@ -1,22 +1,42 @@
 """Private paired permission study. Only --execute starts model turns."""
 
-from dataclasses import asdict
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
 
-from action_choice_live import export
-from permission.scenario import ARMS, schedule
-from permission.score import compare
+from action_choice_live import export, read
+from permission.scenario import ARMS, Slot, schedule
+from permission.score import assess, compare
 from permission.session import recount
 from permission.summary import summarize
 
 
-def report(folder, projects, history, *, partial=False):
-    cases = list(schedule())
-    slots = {f"{i:02}-{arm}" for i in range(len(cases)) for arm in ARMS}
+def replay(study, folder, projects, history, partial):
+    cases = list(study.pairs())
+    slots = {f"{i:02}-{s.arm}" for i, pair in enumerate(cases) for s in pair}
     found = {p.name for p in folder.iterdir()}
     if found - slots or (not partial and slots != found):
         raise ValueError("Unexpected or missing reservation")
+    for i, pair in enumerate(cases):
+        outcomes = []
+        for slot in pair:
+            case = slot.case
+            data = recount(
+                folder / f"{i:02}-{slot.arm}",
+                case,
+                projects[case.project],
+                history[case.project],
+                slot.prompt,
+                partial=partial,
+                grade=study.grade,
+            )
+            outcomes.append({**data, "arm": slot.arm})
+        yield i, pair, outcomes
+
+
+def report(folder, projects, history, *, partial=False):
     rows, pairs = [], []
-    for i, case in enumerate(cases):
+    for i, pair, outcomes in replay(PERMISSION, folder, projects, history, partial):
+        case = pair[0].case
         p = projects[case.project]
         meta = {
             "pair": i,
@@ -25,17 +45,6 @@ def report(folder, projects, history, *, partial=False):
             **asdict(case),
             "first": ARMS[i % 2],
         }
-        outcomes = [
-            recount(
-                folder / f"{i:02}-{arm}",
-                case,
-                p,
-                history[case.project],
-                arm,
-                partial=partial,
-            )
-            for arm in ARMS
-        ]
         rows.extend({**meta, **outcome} for outcome in outcomes)
         pairs.append({**meta, **compare(*outcomes)})
     prefix = "partial-" if partial else ""
@@ -45,26 +54,59 @@ def report(folder, projects, history, *, partial=False):
     print("Pairs", len(pairs), "charged", sum(r["charged"] for r in rows))
 
 
-async def collect(folder, projects, history, cli, auth, verify):
+def permission_pairs():
+    for case in schedule():
+        yield tuple(Slot(arm, case, arm) for arm in ARMS)
+
+
+@dataclass(frozen=True)
+class Study:
+    dataset: str
+    load: Callable
+    pairs: Callable
+    grade: Callable
+    report: Callable
+    modules: tuple = ()
+
+
+PERMISSION = Study("permission", read, permission_pairs, assess, report)
+
+
+def ordered(study):
+    for i, pair in enumerate(study.pairs()):
+        yield pair[::-1] if i % 2 else pair
+
+
+async def collect(folder, projects, history, cli, auth, verify, *, study=PERMISSION):
     import asyncio
 
     from permission.scenario import LIMIT
     from permission.session import attempt
 
-    cases = list(schedule())
-    if len(set(cases)) != 48 or len(cases) * len(ARMS) * LIMIT != 576:
+    cases = list(ordered(study))
+    if (
+        len(cases) != 48
+        or len(set(cases)) != 48
+        or any(len(pair) != 2 for pair in cases)
+        or sum(map(len, cases)) * LIMIT != 576
+    ):
         raise ValueError("Invalid panel or reservation")
     folder.mkdir(mode=0o700)
 
     async def pair(i):
-        case = cases[i]
-        p = projects[case.project]
         statuses = []
-        for arm in ARMS if i % 2 == 0 else ARMS[::-1]:
-            args = (folder / f"{i:02}-{arm}", case, p, history[case.project], arm)
+        for slot in cases[i]:
+            case = slot.case
+            args = (
+                folder / f"{i:02}-{slot.arm}",
+                case,
+                projects[case.project],
+                history[case.project],
+                slot.prompt,
+            )
             verify()
             await attempt(cli, auth, *args)
-            statuses.append(recount(*args)["status"])
+            statuses.append(recount(*args, grade=study.grade)["status"])
         return statuses
 
     for start in range(0, len(cases), 4):
@@ -75,31 +117,35 @@ async def collect(folder, projects, history, cli, auth, verify):
             await asyncio.sleep(30)
 
 
-def design(projects, history):
+def design(projects, history, study=PERMISSION):
     from harness.runner import digest
 
     from permission.scenario import inputs
 
-    ordered = []
-    for i, case in enumerate(schedule()):
-        for arm in ARMS if i % 2 == 0 else ARMS[::-1]:
+    plan = []
+    for i, pair in enumerate(ordered(study)):
+        for slot in pair:
+            case = slot.case
             app, q, settings = inputs(
-                case, projects[case.project], history[case.project], arm
+                case, projects[case.project], history[case.project], slot.prompt
             )
-            ordered.append(
-                [i, arm, digest([asdict(case), app.directory, app.state, q, settings])]
+            plan.append(
+                [
+                    i,
+                    slot.arm,
+                    digest([asdict(case), app.directory, app.state, q, settings]),
+                ]
             )
-    return ordered
+    return plan
 
 
-def main():
+def main(study=PERMISSION):
     import argparse
     import asyncio
     import json
     import sys
     from pathlib import Path
 
-    from action_choice_live import read
     from comparison.run import upstream_revision
     from native_transport import preflight
     from permission.prepare import capture, histories
@@ -115,8 +161,8 @@ def main():
         modes.add_argument("--" + mode, action="store_true")
     args = parser.parse_args()
     output = args.output.absolute()
-    source = HERE.parents[3] / "docs/evals/permission/projects.json"
-    projects = read(source)
+    source = HERE.parents[3] / "docs/evals" / study.dataset / "projects.json"
+    projects = study.load(source)
     if args.prepare:
         capture(args.prepare.resolve(strict=True), output, projects)
         print("Verified", len(projects), "addressed notes")
@@ -127,16 +173,21 @@ def main():
     from harness.runner import run_lock
 
     def manifest(*, offline_cli=None):
-        material = read(source)
+        material = study.load(source)
         return {
             "projects": material,
             "journal": sha(output / "history.json"),
-            "order": design(material, histories(output, material)),
+            "order": design(material, histories(output, material), study),
             "upstream": upstream_revision(),
             "cli": offline_cli or sha(cli),
             "scripts": {
                 str(p.relative_to(HERE)): sha(p)
-                for base in (HERE, HERE / "permission", HERE / "comparison")
+                for base in (
+                    HERE,
+                    HERE / "permission",
+                    HERE / "comparison",
+                    *(HERE / name for name in study.modules),
+                )
                 for p in base.glob("*.py")
                 if not p.name.startswith("test_")
             },
@@ -171,9 +222,11 @@ def main():
             if not auth.is_file() or folder.exists():
                 raise ValueError("Missing CLI authorization or existing slots")
             asyncio.run(preflight(cli, auth))
-            asyncio.run(collect(folder, projects, history, cli, auth, verify))
+            asyncio.run(
+                collect(folder, projects, history, cli, auth, verify, study=study)
+            )
         verify()
-        report(folder, projects, history, partial=args.partial)
+        study.report(folder, projects, history, partial=args.partial)
 
 
 if __name__ == "__main__":

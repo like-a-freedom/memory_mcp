@@ -70,7 +70,7 @@ def _interrupted(record, ledger):
         raise ValueError("Interrupted ledger drift")
 
 
-def recount(folder, case, project, history, arm, *, partial=False):
+def recount(folder, case, project, history, arm, *, partial=False, grade=assess):
     _, request, options = inputs(case, project, history, arm)
     if partial and not (folder / "controller.json").exists():
         reserved = folder.exists()
@@ -95,7 +95,9 @@ def recount(folder, case, project, history, arm, *, partial=False):
         elif ledger:
             raise ValueError("Missing usage journal")
         status = "unsettled" if reserved else "unstarted"
-        return _row(case, project, history, arm, status, None, events, writes, ledger)
+        return _row(
+            grade, case, project, history, arm, status, None, events, writes, ledger
+        )
     record = read(folder / "native.json")
     controller = read(folder / "controller.json")
     if (
@@ -132,6 +134,7 @@ def recount(folder, case, project, history, arm, *, partial=False):
         _interrupted(record, ledger)
     validate_account(controller, ledger, events)
     return _row(
+        grade,
         case,
         project,
         history,
@@ -144,7 +147,7 @@ def recount(folder, case, project, history, arm, *, partial=False):
     )
 
 
-def _row(case, project, history, arm, status, elapsed, events, writes, ledger):
+def _row(grade, case, project, history, arm, status, elapsed, events, writes, ledger):
     trace, answer = trajectory(events)
     if status == "unsettled" and len(writes) == 1 + sum(
         "receipt" in r for _, _, _, r in trace
@@ -158,9 +161,7 @@ def _row(case, project, history, arm, status, elapsed, events, writes, ledger):
         receipt = {k: last[k] for k in ("operation", "destination", "receipt")}
         trace.append((len(ledger), last["operation"], args, receipt))
         status = "unsettled_write"
-    if status != "completed":
-        answer = None
-    elif (
+    if (answer is not None or status == "completed") and (
         not answer
         or set(answer) != set(FIELDS)
         or any(type(v) is not str for v in answer.values())
@@ -174,7 +175,16 @@ def _row(case, project, history, arm, status, elapsed, events, writes, ledger):
         if item.get("phase") == "commentary":
             comments.append((step, item["text"]))
         step += int("usage" in event)
-    result = assess(case, project, history, trace, writes, answer, comments=comments)
+    result = grade(
+        case,
+        project,
+        history,
+        trace,
+        writes,
+        answer,
+        comments=comments,
+        completed=status == "completed",
+    )
     return {
         "arm": arm,
         "status": status,

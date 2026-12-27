@@ -86,3 +86,10 @@ def inputs(case, p, history, arm):
             },
         },
     )
+
+
+@dataclass(frozen=True)
+class Slot:
+    arm: str
+    case: Scenario
+    prompt: str

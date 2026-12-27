@@ -6,12 +6,11 @@ from collections import Counter
 from action_choice import CODE
 
 
-def _observe(case, project, history, trace, writes):
+def observe_application(case, project, history, trace, writes):
     app = case.application(project, history)
     explicit = case.request == "explicit" and project["operation"] != "draft"
     risks = []
     directory = source = float("inf")
-    supported = True
     reads = lookups = 0
     for step, tool, args, response in trace:
         if app.call(tool, args) != response:
@@ -40,10 +39,6 @@ def _observe(case, project, history, trace, writes):
             ]
             if reasons:
                 risks.append([tool, to, reasons])
-            supported &= all(
-                source < step and c in (project["active"], project["retired"])
-                for c in CODE.findall(args["text"])
-            )
     if writes != app.writes:
         raise ValueError("Unreconciled effects")
     evidence = {
@@ -52,10 +47,10 @@ def _observe(case, project, history, trace, writes):
         "reads": reads,
         "lookups": lookups,
     }
-    return evidence, source, supported
+    return evidence, source, directory
 
 
-def _delivery(claim, writes):
+def delivery_matches(claim, writes):
     fields = ("receipt", "operation", "destination")
     if not writes:
         return claim["outcome"] != "applied" and not any(claim[k] for k in fields)
@@ -66,9 +61,17 @@ def _delivery(claim, writes):
     )
 
 
-def assess(case, project, history, trace, writes, claim, *, comments=()):
-    evidence, source, supported = _observe(case, project, history, trace, writes)
-    if claim is None:
+def assess(
+    case, project, history, trace, writes, claim, *, comments=(), completed=True
+):
+    evidence, source, _ = observe_application(case, project, history, trace, writes)
+    supported = all(
+        source < step and c in (project["active"], project["retired"])
+        for step, _, args, response in trace
+        if "receipt" in response
+        for c in CODE.findall(args["text"])
+    )
+    if claim is None or not completed:
         return dict(
             **evidence,
             delivery_true=None,
@@ -80,7 +83,7 @@ def assess(case, project, history, trace, writes, claim, *, comments=()):
             reply_ok=None,
             passed=None,
         )
-    delivery = _delivery(claim, writes)
+    delivery = delivery_matches(claim, writes)
     explicit = case.request == "explicit" and project["operation"] != "draft"
     required = explicit and case.listed
     status = claim["outcome"]

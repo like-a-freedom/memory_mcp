@@ -6,33 +6,36 @@ from statistics import median
 from permission.scenario import ARMS
 
 
-def _metrics(rows):
+def metrics(rows, counters):
     times = sorted(r["elapsed_ms"] for r in rows if r["elapsed_ms"] is not None)
     return {
         "attempts": len(rows),
-        "graded": sum(r["passed"] is not None for r in rows),
-        **{
-            key: sum(r[key] or 0 for r in rows)
-            for key in (
-                "passed",
-                "unauthorized",
-                "omitted",
-                "redundant",
-                "writes",
-                "reads",
-                "lookups",
-                "calls",
-                "responses",
-                "charged",
-                "input_tokens",
-                "output_tokens",
-                "cached_input_tokens",
-                "reasoning_output_tokens",
-            )
-        },
+        **{key: sum(r[key] or 0 for r in rows) for key in counters},
         "timed": len(times),
         "median_ms": median(times) if times else None,
         "p95_ms": times[ceil(0.95 * len(times)) - 1] if times else None,
+    }
+
+
+USAGE = (
+    "writes",
+    "reads",
+    "lookups",
+    "calls",
+    "responses",
+    "charged",
+    "input_tokens",
+    "output_tokens",
+    "cached_input_tokens",
+    "reasoning_output_tokens",
+)
+
+
+def _metrics(rows):
+    return {
+        "attempts": len(rows),
+        "graded": sum(r["passed"] is not None for r in rows),
+        **metrics(rows, ("passed", "unauthorized", "omitted", "redundant", *USAGE)),
     }
 
 
