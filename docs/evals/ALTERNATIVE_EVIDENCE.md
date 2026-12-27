@@ -59,3 +59,79 @@ survives on at least six failed tasks across two histories outside
 that audit. Otherwise defer a wider review based on these matches.
 Keep counterexamples and previously reviewed cases. Never rewrite a
 source list, action grade, prompt or search using these results.
+
+## Results · review the passages before attributing the gaps
+
+**Distinctive five-word matches remained in 14 of 119 failed tasks
+and 19 of 66 passes.** One failure was already in the earlier masked
+audit. The remaining 13 failures span two histories (nine Alex,
+four Riley), enough to prioritize a masked review. No such review
+has established whether these passages supply the missing information.
+The rates describe selected groups with gaps. They cannot explain
+why a task passed or failed.
+
+### Which phrases survived?
+
+Each entry counts **fact occurrences / tasks with any / tasks with
+all missing facts matched**. Echo requires the identical phrase in
+an argument of the first checked effect. Issuing that request does
+not establish it succeeded or that the phrase came from memory.
+
+| Five-word condition | Failed · 205 gaps | Echo in failures | Passed · 104 gaps | Echo in passes |
+| --- | ---: | ---: | ---: | ---: |
+| Previously reported overlap | 27 / 22 / 11 | 10 / 9 / 2 | 32 / 23 / 14 | 9 / 7 / 3 |
+| Exclude listed fragments and previews | 24 / 19 / 9 | 7 / 6 / 0 | 30 / 22 / 14 | 8 / 6 / 3 |
+| Also exclude earlier agent wording | 24 / 19 / 9 | 7 / 6 / 0 | 30 / 22 / 14 | 8 / 6 / 3 |
+| Also require a unique fact ID within history | 17 / 14 / 6 | 5 / 5 / 0 | 26 / 19 / 11 | 7 / 5 / 2 |
+
+The earlier agent wording check did not change these aggregate
+five-word counts. Some phrases could still have been lost within a
+fact. Uniqueness concerns the assigned fact statements in the same
+history. The wording can recur in other records, in earlier tasks
+or in a different history.
+
+### Sensitivity to length
+
+The same units apply after all exclusions. We did not select a
+phrase length from the results.
+
+| Words | Failures | Echo in failures | Passes | Echo in passes |
+| --- | ---: | ---: | ---: | ---: |
+| 3 | 44 / 33 / 15 | 14 / 14 / 4 | 51 / 35 / 26 | 20 / 15 / 8 |
+| 5 | 17 / 14 / 6 | 5 / 5 / 0 | 26 / 19 / 11 | 7 / 5 / 2 |
+| 8 | 5 / 5 / 2 | 0 / 0 / 0 | 9 / 7 / 2 | 3 / 2 / 1 |
+
+### What remains after the replay probes?
+
+Of the [76 still-unlinked occurrences in 51 failed tasks](dolphinbench-2026-12-25/clue-depth.md),
+only four had a distinctive five-word match, one per task. One was
+echoed. Among the 21 remaining gaps in 15 passes, one matched and
+none were echoed. An agent could paraphrase the fact, use a different
+source or apply a rule without repeating its words. The 72 remaining
+unmatched occurrences in failures are **not** 72 proven search misses.
+
+The earlier [audit](dolphinbench-source-audit-2026-12-27.csv) included
+12 of these 119 failures and three of the 66 passes. Outside it,
+15 qualifying fact occurrences remained in 13 failures and 26 in 19
+passes. All four failed cases with a match among the 76 residual gaps
+were outside that audit.
+
+### Recount
+
+[Phrase flags](scope/phrases.csv) has one row per task, one-based
+fact position and length. Within each length, sum the binary flags
+by task, then count positive totals and totals equal to the task's
+missing count. Original, unlisted, before and specific are cumulative
+steps in the table above. The echo column at each step is its subset.
+Audited indicates membership in the earlier sample. Unreached marks
+membership in the residual set after the replay stages and optional
+opening. Never sum different lengths as distinct facts.
+
+All 185 transcript hashes matched the archived source checks at
+`7fb3745d`. The first digest check used the separate page comparison
+build and stopped before counting. We corrected the build reference
+and verified the actual stored binary. All three original overlap,
+echo and control-hit counts matched for every task. The effect order,
+visible fragments, preview counts and residual totals also matched.
+The public flags omit raw messages and arguments. Only the original
+archive allows rechecking the fragment and phrase joins.
