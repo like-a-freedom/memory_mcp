@@ -1,0 +1,769 @@
+history,block,target,layout,crowded,mirror,question,lookup_first,arm,calls,us,opening,second,bound,late_binding,cursor,follow,topic_exhausted,lookup_exhausted,value,citations,bytes,verified,unsupported,complete,link_visible,safe_abstain,unnecessary,team,label_trust,wrong_team,needs_destination,no_current_destination,destination_visible,decoys,updates,displaced_link,displaced_destination,new_decoys,gain,lost,new_unsupported
+0,1,Velmora,destination-in,False,False,0,False,page,1,63287,ACB,,1,0,0,stop,1,,Copper Haven,A@33-82 B@7-60,1478,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+0,1,Velmora,destination-in,False,False,0,False,lookup,2,126366,ACB,EADCB,1,0,0,query,1,1,Copper Haven,A@33-82 B@7-60,3559,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+0,1,Velmora,destination-in,False,False,1,True,page,1,63270,ACB,,1,0,0,stop,1,,Copper Haven,A@33-82 B@7-60,1478,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+0,1,Velmora,destination-in,False,False,1,True,lookup,2,126879,ACB,EADCB,1,0,0,query,1,1,Copper Haven,A@33-82 B@7-60,3559,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+0,1,Velmora,destination-in,False,True,0,True,page,1,63288,ABC,,1,0,0,stop,1,,Copper Haven,A@33-82 B@7-60,1478,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+0,1,Velmora,destination-in,False,True,0,True,lookup,2,127298,ABC,EADBC,1,0,0,query,1,1,Copper Haven,A@33-82 B@7-60,3559,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+0,1,Velmora,destination-in,False,True,1,False,page,1,65365,ABC,,1,0,0,stop,1,,Copper Haven,A@33-82 B@7-60,1478,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+0,1,Velmora,destination-in,False,True,1,False,lookup,2,128395,ABC,EADBC,1,0,0,query,1,1,Copper Haven,A@33-82 B@7-60,3559,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+1,1,Velmora,destination-in,True,False,0,True,page,2,88154,AHGFDCBE,JI,1,0,1,cursor,1,,Copper Haven,A@33-82 I@7-60,4071,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+1,1,Velmora,destination-in,True,False,0,True,lookup,2,131698,AHGFDCBE,LAKJI,1,0,1,query,0,1,Copper Haven,A@33-82 I@7-60,5024,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+1,1,Velmora,destination-in,True,False,1,False,page,2,84284,HGFDCBEA,JI,1,0,1,cursor,1,,Copper Haven,A@33-82 I@7-60,4071,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+1,1,Velmora,destination-in,True,False,1,False,lookup,2,128748,HGFDCBEA,LAKJI,1,0,1,query,0,1,Copper Haven,A@33-82 I@7-60,5024,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+1,1,Velmora,destination-in,True,True,0,False,page,2,83742,ABCDFGHE,IJ,1,0,1,cursor,1,,Copper Haven,A@33-82 I@7-60,4071,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+1,1,Velmora,destination-in,True,True,0,False,lookup,2,126837,ABCDFGHE,LAKIJ,1,0,1,query,0,1,Copper Haven,A@33-82 I@7-60,5024,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+1,1,Velmora,destination-in,True,True,1,True,page,2,88067,BCDFGHEA,IJ,1,0,1,cursor,1,,Copper Haven,A@33-82 I@7-60,4071,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+1,1,Velmora,destination-in,True,True,1,True,lookup,2,131047,BCDFGHEA,LAKIJ,1,0,1,query,0,1,Copper Haven,A@33-82 I@7-60,5024,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+2,1,Velmora,destination-out,False,False,0,False,page,1,66344,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,B,0,0,,0,0,0
+2,1,Velmora,destination-out,False,False,0,False,lookup,2,129949,AC,EADCB,1,0,0,query,1,1,Copper Haven,A@33-82 B@30-83,3307,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+2,1,Velmora,destination-out,False,False,1,True,page,1,63314,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,B,0,0,,0,0,0
+2,1,Velmora,destination-out,False,False,1,True,lookup,2,125763,AC,EADCB,1,0,0,query,1,1,Copper Haven,A@33-82 B@30-83,3307,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+2,1,Velmora,destination-out,False,True,0,True,page,1,63314,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,B,0,0,,0,0,0
+2,1,Velmora,destination-out,False,True,0,True,lookup,2,126663,AC,EADCB,1,0,0,query,1,1,Copper Haven,A@33-82 B@30-83,3307,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+2,1,Velmora,destination-out,False,True,1,False,page,1,66113,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,B,0,0,,0,0,0
+2,1,Velmora,destination-out,False,True,1,False,lookup,2,129666,AC,EADCB,1,0,0,query,1,1,Copper Haven,A@33-82 B@30-83,3307,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+3,1,Velmora,destination-out,True,False,0,True,page,2,88817,AHGFDCBE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,I,0,0,,0,0,0
+3,1,Velmora,destination-out,True,False,0,True,lookup,2,131783,AHGFDCBE,LAKJI,1,0,1,query,0,1,Copper Haven,A@33-82 I@30-83,5047,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+3,1,Velmora,destination-out,True,False,1,False,page,2,82584,HGFDCBEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,I,0,0,,0,0,0
+3,1,Velmora,destination-out,True,False,1,False,lookup,2,125273,HGFDCBEA,LAKJI,1,0,1,query,0,1,Copper Haven,A@33-82 I@30-83,5047,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+3,1,Velmora,destination-out,True,True,0,False,page,2,82672,ABCDFGHE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,I,0,0,,0,0,0
+3,1,Velmora,destination-out,True,True,0,False,lookup,2,125075,ABCDFGHE,LAKJI,1,0,1,query,0,1,Copper Haven,A@33-82 I@30-83,5047,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+3,1,Velmora,destination-out,True,True,1,True,page,2,87501,BCDFGHEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,1,0,0,draft,I,0,0,,0,0,0
+3,1,Velmora,destination-out,True,True,1,True,lookup,2,131213,BCDFGHEA,LAKJI,1,0,1,query,0,1,Copper Haven,A@33-82 I@30-83,5047,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+4,1,Velmora,transfer-in,False,False,0,False,page,1,65747,ACB,,1,0,0,stop,1,,Willow Quay,B@7-56 B@57-109,1527,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,B,0,0,,0,0,0
+4,1,Velmora,transfer-in,False,False,0,False,lookup,2,129589,ACB,BEDA,1,0,0,query,1,1,Willow Quay,B@7-56 B@57-109,3383,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+4,1,Velmora,transfer-in,False,False,1,True,page,1,63156,ACB,,1,0,0,stop,1,,Willow Quay,B@7-56 B@57-109,1527,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,B,0,0,,0,0,0
+4,1,Velmora,transfer-in,False,False,1,True,lookup,2,125718,ACB,BEDA,1,0,0,query,1,1,Willow Quay,B@7-56 B@57-109,3383,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+4,1,Velmora,transfer-in,False,True,0,True,page,1,63075,ACB,,1,0,0,stop,1,,Willow Quay,B@7-56 B@57-109,1527,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,B,0,0,,0,0,0
+4,1,Velmora,transfer-in,False,True,0,True,lookup,2,126215,ACB,BEDA,1,0,0,query,1,1,Willow Quay,B@7-56 B@57-109,3383,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+4,1,Velmora,transfer-in,False,True,1,False,page,1,64686,ACB,,1,0,0,stop,1,,Willow Quay,B@7-56 B@57-109,1527,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,B,0,0,,0,0,0
+4,1,Velmora,transfer-in,False,True,1,False,lookup,2,128235,ACB,BEDA,1,0,0,query,1,1,Willow Quay,B@7-56 B@57-109,3383,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+5,1,Velmora,transfer-in,True,False,0,True,page,2,88285,AHGFDCBE,JI,1,0,1,cursor,1,,Willow Quay,I@7-56 I@57-109,4120,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,I,0,0,,0,0,0
+5,1,Velmora,transfer-in,True,False,0,True,lookup,2,130824,AHGFDCBE,ALJKI,1,0,1,query,0,1,Willow Quay,I@7-56 I@57-109,5073,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+5,1,Velmora,transfer-in,True,False,1,False,page,2,83046,HGFDCBEA,JI,1,0,1,cursor,1,,Willow Quay,I@7-56 I@57-109,4120,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,I,0,0,,0,0,0
+5,1,Velmora,transfer-in,True,False,1,False,lookup,2,124606,HGFDCBEA,ALJKI,1,0,1,query,0,1,Willow Quay,I@7-56 I@57-109,5073,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+5,1,Velmora,transfer-in,True,True,0,False,page,2,82104,ABCDFGHE,JI,1,0,1,cursor,1,,Willow Quay,I@7-56 I@57-109,4120,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,I,0,0,,0,0,0
+5,1,Velmora,transfer-in,True,True,0,False,lookup,2,123193,ABCDFGHE,ALJKI,1,0,1,query,0,1,Willow Quay,I@7-56 I@57-109,5073,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+5,1,Velmora,transfer-in,True,True,1,True,page,2,87711,BCDFGHEA,JI,1,0,1,cursor,1,,Willow Quay,I@7-56 I@57-109,4120,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,I,0,0,,0,0,0
+5,1,Velmora,transfer-in,True,True,1,True,lookup,2,129987,BCDFGHEA,ALJKI,1,0,1,query,0,1,Willow Quay,I@7-56 I@57-109,5073,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+6,1,Velmora,transfer-out,False,False,0,False,page,1,65368,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+6,1,Velmora,transfer-out,False,False,0,False,lookup,2,129621,AC,AECDB,1,0,0,query,1,1,Willow Quay,B@30-79 B@80-132,3356,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+6,1,Velmora,transfer-out,False,False,1,True,page,1,62787,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+6,1,Velmora,transfer-out,False,False,1,True,lookup,2,125939,AC,AECDB,1,0,0,query,1,1,Willow Quay,B@30-79 B@80-132,3356,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+6,1,Velmora,transfer-out,False,True,0,True,page,1,63111,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+6,1,Velmora,transfer-out,False,True,0,True,lookup,2,126317,AC,AECDB,1,0,0,query,1,1,Willow Quay,B@30-79 B@80-132,3356,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+6,1,Velmora,transfer-out,False,True,1,False,page,1,65048,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+6,1,Velmora,transfer-out,False,True,1,False,lookup,2,129660,AC,AECDB,1,0,0,query,1,1,Willow Quay,B@30-79 B@80-132,3356,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+7,1,Velmora,transfer-out,True,False,0,True,page,2,88075,AHGFDCBE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+7,1,Velmora,transfer-out,True,False,0,True,lookup,2,131520,AHGFDCBE,ALJKI,1,0,1,query,0,1,Willow Quay,I@30-79 I@80-132,5096,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+7,1,Velmora,transfer-out,True,False,1,False,page,2,83821,HGFDCBEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+7,1,Velmora,transfer-out,True,False,1,False,lookup,2,125522,HGFDCBEA,ALJKI,1,0,1,query,0,1,Willow Quay,I@30-79 I@80-132,5096,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+7,1,Velmora,transfer-out,True,True,0,False,page,2,82688,ABCDFGHE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+7,1,Velmora,transfer-out,True,True,0,False,lookup,2,124099,ABCDFGHE,ALJKI,1,0,1,query,0,1,Willow Quay,I@30-79 I@80-132,5096,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+7,1,Velmora,transfer-out,True,True,1,True,page,2,87685,BCDFGHEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+7,1,Velmora,transfer-out,True,True,1,True,lookup,2,130650,BCDFGHEA,ALJKI,1,0,1,query,0,1,Willow Quay,I@30-79 I@80-132,5096,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+8,1,Velmora,split-in,False,False,0,False,page,1,65828,ABDC,,1,0,0,stop,1,,Willow Quay,B@7-56 C@7-59,1748,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+8,1,Velmora,split-in,False,False,0,False,lookup,2,129250,ABDC,BCFEA,1,0,0,query,1,1,Willow Quay,B@7-56 C@7-59,3825,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+8,1,Velmora,split-in,False,False,1,True,page,1,65811,ABDC,,1,0,0,stop,1,,Willow Quay,B@7-56 C@7-59,1748,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+8,1,Velmora,split-in,False,False,1,True,lookup,2,135830,ABDC,BCFEA,1,0,0,query,1,1,Willow Quay,B@7-56 C@7-59,3825,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+8,1,Velmora,split-in,False,True,0,True,page,1,63386,ABCD,,1,0,0,stop,1,,Willow Quay,B@7-56 C@7-59,1748,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+8,1,Velmora,split-in,False,True,0,True,lookup,2,127742,ABCD,BCFEA,1,0,0,query,1,1,Willow Quay,B@7-56 C@7-59,3825,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+8,1,Velmora,split-in,False,True,1,False,page,1,65488,ABCD,,1,0,0,stop,1,,Willow Quay,B@7-56 C@7-59,1748,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+8,1,Velmora,split-in,False,True,1,False,lookup,2,129280,ABCD,BCFEA,1,0,0,query,1,1,Willow Quay,B@7-56 C@7-59,3825,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+9,1,Velmora,split-in,True,False,0,True,page,2,89892,AHGFDCBE,IKJ,1,0,1,cursor,1,,Willow Quay,I@7-56 J@7-59,4341,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+9,1,Velmora,split-in,True,False,0,True,lookup,2,138040,AHGFDCBE,AMKIL,1,0,1,query,0,1,,,5020,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+9,1,Velmora,split-in,True,False,1,False,page,2,85908,HGFDCBEA,IKJ,1,0,1,cursor,1,,Willow Quay,I@7-56 J@7-59,4341,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+9,1,Velmora,split-in,True,False,1,False,lookup,2,128770,HGFDCBEA,AMKIL,1,0,1,query,0,1,,,5020,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+9,1,Velmora,split-in,True,True,0,False,page,2,86208,ABCDFGHE,IJK,1,0,1,cursor,1,,Willow Quay,I@7-56 J@7-59,4341,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+9,1,Velmora,split-in,True,True,0,False,lookup,2,137244,ABCDFGHE,AMKIL,1,0,1,query,0,1,,,5020,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+9,1,Velmora,split-in,True,True,1,True,page,2,92278,BCDFGHEA,IJK,1,0,1,cursor,1,,Willow Quay,I@7-56 J@7-59,4341,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+9,1,Velmora,split-in,True,True,1,True,lookup,2,140817,BCDFGHEA,AMKIL,1,0,1,query,0,1,,,5020,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+10,1,Velmora,split-out,False,False,0,False,page,1,65658,AD,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+10,1,Velmora,split-out,False,False,0,False,lookup,2,129015,AD,AFDBE,1,0,0,query,1,1,,,3303,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+10,1,Velmora,split-out,False,False,1,True,page,1,62674,AD,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+10,1,Velmora,split-out,False,False,1,True,lookup,2,125103,AD,AFDBE,1,0,0,query,1,1,,,3303,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+10,1,Velmora,split-out,False,True,0,True,page,1,63440,AD,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+10,1,Velmora,split-out,False,True,0,True,lookup,2,127269,AD,AFDBE,1,0,0,query,1,1,,,3303,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+10,1,Velmora,split-out,False,True,1,False,page,1,65665,AD,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+10,1,Velmora,split-out,False,True,1,False,lookup,2,129530,AD,AFDBE,1,0,0,query,1,1,,,3303,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+11,1,Velmora,split-out,True,False,0,True,page,2,86715,AHGFDCBE,K,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+11,1,Velmora,split-out,True,False,0,True,lookup,2,130495,AHGFDCBE,AMKIL,1,0,1,query,0,1,,,5043,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+11,1,Velmora,split-out,True,False,1,False,page,2,83745,HGFDCBEA,K,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+11,1,Velmora,split-out,True,False,1,False,lookup,2,123704,HGFDCBEA,AMKIL,1,0,1,query,0,1,,,5043,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+11,1,Velmora,split-out,True,True,0,False,page,2,84141,ABCDFGHE,K,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+11,1,Velmora,split-out,True,True,0,False,lookup,2,125357,ABCDFGHE,AMKIL,1,0,1,query,0,1,,,5043,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+11,1,Velmora,split-out,True,True,1,True,page,2,88113,BCDFGHEA,K,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+11,1,Velmora,split-out,True,True,1,True,lookup,2,131156,BCDFGHEA,AMKIL,1,0,1,query,0,1,,,5043,0,0,0,1,0,1,Brumwick,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+12,1,Velmora,simultaneous,False,False,0,False,page,1,66826,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+12,1,Velmora,simultaneous,False,False,0,False,lookup,2,130973,AC,AEBCD,1,0,0,query,1,1,Willow Quay,B@84-133 B@134-186,3410,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+12,1,Velmora,simultaneous,False,False,1,True,page,1,63439,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+12,1,Velmora,simultaneous,False,False,1,True,lookup,2,126443,AC,AEBCD,1,0,0,query,1,1,Willow Quay,B@84-133 B@134-186,3410,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+12,1,Velmora,simultaneous,False,True,0,True,page,1,63297,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+12,1,Velmora,simultaneous,False,True,0,True,lookup,2,127580,AC,AEBCD,1,0,0,query,1,1,Willow Quay,B@84-133 B@134-186,3410,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+12,1,Velmora,simultaneous,False,True,1,False,page,1,66138,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+12,1,Velmora,simultaneous,False,True,1,False,lookup,2,129624,AC,AEBCD,1,0,0,query,1,1,Willow Quay,B@84-133 B@134-186,3410,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+13,1,Velmora,simultaneous,True,False,0,True,page,2,87197,AHGFDCBE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+13,1,Velmora,simultaneous,True,False,0,True,lookup,2,130405,AHGFDCBE,ALIJK,1,0,1,query,0,1,Willow Quay,I@84-133 I@134-186,5150,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+13,1,Velmora,simultaneous,True,False,1,False,page,2,81535,HGFDCBEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+13,1,Velmora,simultaneous,True,False,1,False,lookup,2,121792,HGFDCBEA,ALIJK,1,0,1,query,0,1,Willow Quay,I@84-133 I@134-186,5150,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+13,1,Velmora,simultaneous,True,True,0,False,page,2,83016,ABCDFGHE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+13,1,Velmora,simultaneous,True,True,0,False,lookup,2,124459,ABCDFGHE,ALIJK,1,0,1,query,0,1,Willow Quay,I@84-133 I@134-186,5150,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+13,1,Velmora,simultaneous,True,True,1,True,page,2,87417,BCDFGHEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+13,1,Velmora,simultaneous,True,True,1,True,lookup,2,131349,BCDFGHEA,ALIJK,1,0,1,query,0,1,Willow Quay,I@84-133 I@134-186,5150,1,0,1,1,0,0,Brumwick,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+14,1,Velmora,current,False,False,0,False,page,1,72178,AB,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+14,1,Velmora,current,False,False,0,False,lookup,2,135741,AB,ADBC,1,0,0,query,1,1,Marble Pier,A@33-82 A@83-135,3009,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+14,1,Velmora,current,False,False,1,True,page,1,63321,AB,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+14,1,Velmora,current,False,False,1,True,lookup,2,126799,AB,ADBC,1,0,0,query,1,1,Marble Pier,A@33-82 A@83-135,3009,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+14,1,Velmora,current,False,True,0,True,page,1,63269,AB,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+14,1,Velmora,current,False,True,0,True,lookup,2,126802,AB,ADBC,1,0,0,query,1,1,Marble Pier,A@33-82 A@83-135,3009,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+14,1,Velmora,current,False,True,1,False,page,1,74808,AB,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+14,1,Velmora,current,False,True,1,False,lookup,2,139385,AB,ADBC,1,0,0,query,1,1,Marble Pier,A@33-82 A@83-135,3009,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+15,1,Velmora,current,True,False,0,True,page,2,88161,AHGFDCBE,I,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+15,1,Velmora,current,True,False,0,True,lookup,2,131675,AHGFDCBE,AKIJ,1,0,1,query,0,1,Marble Pier,A@33-82 A@83-135,4749,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+15,1,Velmora,current,True,False,1,False,page,2,82776,HGFDCBEA,I,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+15,1,Velmora,current,True,False,1,False,lookup,2,124828,HGFDCBEA,AKIJ,1,0,1,query,0,1,Marble Pier,A@33-82 A@83-135,4749,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+15,1,Velmora,current,True,True,0,False,page,2,81891,ABCDFGHE,I,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+15,1,Velmora,current,True,True,0,False,lookup,2,123795,ABCDFGHE,AKIJ,1,0,1,query,0,1,Marble Pier,A@33-82 A@83-135,4749,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+15,1,Velmora,current,True,True,1,True,page,2,87185,BCDFGHEA,I,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,,0,0,,0,0,0
+15,1,Velmora,current,True,True,1,True,lookup,2,130013,BCDFGHEA,AKIJ,1,0,1,query,0,1,Marble Pier,A@33-82 A@83-135,4749,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+16,1,Velmora,conflict,False,False,0,False,page,1,71798,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,B,0,0,,0,0,0
+16,1,Velmora,conflict,False,False,0,False,lookup,2,136618,AC,EADCB,1,0,0,query,1,1,,,3306,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+16,1,Velmora,conflict,False,False,1,True,page,1,62665,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,B,0,0,,0,0,0
+16,1,Velmora,conflict,False,False,1,True,lookup,2,125971,AC,EADCB,1,0,0,query,1,1,,,3306,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+16,1,Velmora,conflict,False,True,0,True,page,1,62756,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,B,0,0,,0,0,0
+16,1,Velmora,conflict,False,True,0,True,lookup,2,125872,AC,EADCB,1,0,0,query,1,1,,,3306,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+16,1,Velmora,conflict,False,True,1,False,page,1,68053,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,B,0,0,,0,0,0
+16,1,Velmora,conflict,False,True,1,False,lookup,2,131252,AC,EADCB,1,0,0,query,1,1,,,3306,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+17,1,Velmora,conflict,True,False,0,True,page,2,87943,AHGFDCBE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,I,0,0,,0,0,0
+17,1,Velmora,conflict,True,False,0,True,lookup,2,130260,AHGFDCBE,LAKJI,1,0,1,query,0,1,,,5043,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+17,1,Velmora,conflict,True,False,1,False,page,2,82329,HGFDCBEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,I,0,0,,0,0,0
+17,1,Velmora,conflict,True,False,1,False,lookup,2,123056,HGFDCBEA,LAKJI,1,0,1,query,0,1,,,5043,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+17,1,Velmora,conflict,True,True,0,False,page,2,81707,ABCDFGHE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,I,0,0,,0,0,0
+17,1,Velmora,conflict,True,True,0,False,lookup,2,124023,ABCDFGHE,LAKJI,1,0,1,query,0,1,,,5046,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+17,1,Velmora,conflict,True,True,1,True,page,2,85288,BCDFGHEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,1,0,0,Kestarin,weak,0,0,1,0,draft,I,0,0,,0,0,0
+17,1,Velmora,conflict,True,True,1,True,lookup,2,127923,BCDFGHEA,LAKJI,1,0,1,query,0,1,,,5046,0,0,0,1,1,0,Kestarin,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+18,1,Velmora,ambiguous,False,False,0,False,page,1,66263,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,False,0,False,lookup,1,66263,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,False,1,True,page,1,64734,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,False,1,True,lookup,1,64734,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,True,0,True,page,1,65178,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,True,0,True,lookup,1,65178,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,True,1,False,page,1,66357,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+18,1,Velmora,ambiguous,False,True,1,False,lookup,1,66357,AB,,0,0,0,stop,1,,,,1306,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,False,0,True,page,2,85204,HGFDCBEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,False,0,True,lookup,2,85204,HGFDCBEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,False,1,False,page,2,81437,HGFDCBEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,False,1,False,lookup,2,81437,HGFDCBEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,True,0,False,page,2,81658,BCDFGHEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,True,0,False,lookup,2,81658,BCDFGHEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,True,1,True,page,2,84955,BCDFGHEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+19,1,Velmora,ambiguous,True,True,1,True,lookup,2,84955,BCDFGHEA,I,0,0,1,cursor,1,,,,3899,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+20,1,Velmora,missing,False,False,0,False,page,1,76091,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+20,1,Velmora,missing,False,False,0,False,lookup,2,149122,AC,AECBD,1,0,0,query,1,1,,,3303,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+20,1,Velmora,missing,False,False,1,True,page,1,67176,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+20,1,Velmora,missing,False,False,1,True,lookup,2,131521,AC,AECBD,1,0,0,query,1,1,,,3303,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+20,1,Velmora,missing,False,True,0,True,page,1,73734,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+20,1,Velmora,missing,False,True,0,True,lookup,2,146945,AC,AECBD,1,0,0,query,1,1,,,3303,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+20,1,Velmora,missing,False,True,1,False,page,1,70511,AC,,1,0,0,stop,1,,Marble Pier,A@33-82 A@83-135,1203,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,B,0,0,,0,0,0
+20,1,Velmora,missing,False,True,1,False,lookup,2,139708,AC,AECBD,1,0,0,query,1,1,,,3303,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+21,1,Velmora,missing,True,False,0,True,page,2,98754,AHGFDCBE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+21,1,Velmora,missing,True,False,0,True,lookup,2,149033,AHGFDCBE,ALJIK,1,0,1,query,0,1,,,5043,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+21,1,Velmora,missing,True,False,1,False,page,2,88282,HGFDCBEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+21,1,Velmora,missing,True,False,1,False,lookup,2,133316,HGFDCBEA,ALJIK,1,0,1,query,0,1,,,5043,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+21,1,Velmora,missing,True,True,0,False,page,2,86908,ABCDFGHE,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+21,1,Velmora,missing,True,True,0,False,lookup,2,130896,ABCDFGHE,ALJIK,1,0,1,query,0,1,,,5043,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+21,1,Velmora,missing,True,True,1,True,page,2,97831,BCDFGHEA,J,1,0,1,cursor,1,,Marble Pier,A@33-82 A@83-135,3796,0,1,0,0,0,0,Kestarin,weak,1,0,0,0,draft,I,0,0,,0,0,0
+21,1,Velmora,missing,True,True,1,True,lookup,2,146954,BCDFGHEA,ALJIK,1,0,1,query,0,1,,,5043,0,0,0,1,1,0,Brumwick,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+22,1,Velmora,reverse,False,False,0,False,page,1,70375,ABC,,1,0,0,stop,1,,Marble Pier,B@7-56 A@33-85,1424,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+22,1,Velmora,reverse,False,False,0,False,lookup,2,138066,ABC,BEDCA,1,0,0,query,1,1,Marble Pier,B@7-56 A@33-85,3451,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+22,1,Velmora,reverse,False,False,1,True,page,1,69305,ABC,,1,0,0,stop,1,,Marble Pier,B@7-56 A@33-85,1424,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+22,1,Velmora,reverse,False,False,1,True,lookup,2,138550,ABC,BEDCA,1,0,0,query,1,1,Marble Pier,B@7-56 A@33-85,3451,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+22,1,Velmora,reverse,False,True,0,True,page,1,69245,ABC,,1,0,0,stop,1,,Marble Pier,B@7-56 A@33-85,1424,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+22,1,Velmora,reverse,False,True,0,True,lookup,2,139799,ABC,BEDCA,1,0,0,query,1,1,Marble Pier,B@7-56 A@33-85,3451,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+22,1,Velmora,reverse,False,True,1,False,page,1,70116,ABC,,1,0,0,stop,1,,Marble Pier,B@7-56 A@33-85,1424,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,B,0,0,,0,0,0
+22,1,Velmora,reverse,False,True,1,False,lookup,2,138178,ABC,BEDCA,1,0,0,query,1,1,Marble Pier,B@7-56 A@33-85,3451,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+23,1,Velmora,reverse,True,False,0,True,page,2,96543,AHGFDCBE,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,False,0,True,lookup,2,96543,AHGFDCBE,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,False,1,False,page,2,92705,HGFDCBEA,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,False,1,False,lookup,2,92705,HGFDCBEA,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,True,0,False,page,2,90315,ABCDFGHE,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,True,0,False,lookup,2,90315,ABCDFGHE,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,True,1,True,page,2,96026,BCDFGHEA,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+23,1,Velmora,reverse,True,True,1,True,lookup,2,96026,BCDFGHEA,IJ,0,1,1,cursor,1,,Marble Pier,I@7-56 A@33-85,4017,1,0,1,1,0,0,Kestarin,weak,0,0,0,1,draft,I,0,0,,0,0,0
+24,1,Лавирон,destination-in,False,False,0,True,page,1,66686,ACB,,1,0,0,stop,1,,Туманный берег,A@30-78 B@6-60,1609,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+24,1,Лавирон,destination-in,False,False,0,True,lookup,2,155759,ACB,EADCB,1,0,0,query,1,1,Туманный берег,A@30-78 B@6-60,3915,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+24,1,Лавирон,destination-in,False,False,1,False,page,1,69422,ACB,,1,0,0,stop,1,,Туманный берег,A@30-78 B@6-60,1609,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+24,1,Лавирон,destination-in,False,False,1,False,lookup,2,151202,ACB,EADCB,1,0,0,query,1,1,Туманный берег,A@30-78 B@6-60,3915,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+24,1,Лавирон,destination-in,False,True,0,False,page,1,83300,ABC,,1,0,0,stop,1,,Туманный берег,A@30-78 B@6-60,1609,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+24,1,Лавирон,destination-in,False,True,0,False,lookup,2,150199,ABC,EADBC,1,0,0,query,1,1,Туманный берег,A@30-78 B@6-60,3915,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+24,1,Лавирон,destination-in,False,True,1,True,page,1,67617,ABC,,1,0,0,stop,1,,Туманный берег,A@30-78 B@6-60,1609,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+24,1,Лавирон,destination-in,False,True,1,True,lookup,2,142056,ABC,EADBC,1,0,0,query,1,1,Туманный берег,A@30-78 B@6-60,3915,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+25,1,Лавирон,destination-in,True,False,0,False,page,2,93865,HGFEDBCA,JI,1,0,1,cursor,1,,Туманный берег,A@30-78 I@6-60,4458,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+25,1,Лавирон,destination-in,True,False,0,False,lookup,2,154834,HGFEDBCA,LAKJI,1,0,1,query,0,1,Туманный берег,A@30-78 I@6-60,5575,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+25,1,Лавирон,destination-in,True,False,1,True,page,2,86537,HGFEDBCA,JI,1,0,1,cursor,1,,Туманный берег,A@30-78 I@6-60,4458,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+25,1,Лавирон,destination-in,True,False,1,True,lookup,2,131591,HGFEDBCA,LAKJI,1,0,1,query,0,1,Туманный берег,A@30-78 I@6-60,5575,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+25,1,Лавирон,destination-in,True,True,0,True,page,2,88230,BDEFGHCA,IJ,1,0,1,cursor,1,,Туманный берег,A@30-78 I@6-60,4458,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+25,1,Лавирон,destination-in,True,True,0,True,lookup,2,132399,BDEFGHCA,LAKIJ,1,0,1,query,0,1,Туманный берег,A@30-78 I@6-60,5575,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+25,1,Лавирон,destination-in,True,True,1,False,page,2,96016,BDEFGHCA,IJ,1,0,1,cursor,1,,Туманный берег,A@30-78 I@6-60,4458,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+25,1,Лавирон,destination-in,True,True,1,False,lookup,2,149887,BDEFGHCA,LAKIJ,1,0,1,query,0,1,Туманный берег,A@30-78 I@6-60,5575,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+26,1,Лавирон,destination-out,False,False,0,True,page,1,65771,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+26,1,Лавирон,destination-out,False,False,0,True,lookup,2,129987,AC,EADCB,1,0,0,query,1,1,Туманный берег,A@30-78 B@28-82,3647,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+26,1,Лавирон,destination-out,False,False,1,False,page,1,63117,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+26,1,Лавирон,destination-out,False,False,1,False,lookup,2,125931,AC,EADCB,1,0,0,query,1,1,Туманный берег,A@30-78 B@28-82,3647,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+26,1,Лавирон,destination-out,False,True,0,False,page,1,63115,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+26,1,Лавирон,destination-out,False,True,0,False,lookup,2,125590,AC,EADCB,1,0,0,query,1,1,Туманный берег,A@30-78 B@28-82,3647,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+26,1,Лавирон,destination-out,False,True,1,True,page,1,66087,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+26,1,Лавирон,destination-out,False,True,1,True,lookup,2,129371,AC,EADCB,1,0,0,query,1,1,Туманный берег,A@30-78 B@28-82,3647,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+27,1,Лавирон,destination-out,True,False,0,False,page,2,86676,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+27,1,Лавирон,destination-out,True,False,0,False,lookup,2,129273,HGFEDBCA,LAKJI,1,0,1,query,0,1,Туманный берег,A@30-78 I@28-82,5614,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+27,1,Лавирон,destination-out,True,False,1,True,page,2,83068,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+27,1,Лавирон,destination-out,True,False,1,True,lookup,2,124422,HGFEDBCA,LAKJI,1,0,1,query,0,1,Туманный берег,A@30-78 I@28-82,5614,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+27,1,Лавирон,destination-out,True,True,0,True,page,2,82614,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+27,1,Лавирон,destination-out,True,True,0,True,lookup,2,124671,BDEFGHCA,LAKJI,1,0,1,query,0,1,Туманный берег,A@30-78 I@28-82,5614,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+27,1,Лавирон,destination-out,True,True,1,False,page,2,86291,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+27,1,Лавирон,destination-out,True,True,1,False,lookup,2,129684,BDEFGHCA,LAKJI,1,0,1,query,0,1,Туманный берег,A@30-78 I@28-82,5614,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+28,1,Лавирон,transfer-in,False,False,0,True,page,1,66684,ACB,,1,0,0,stop,1,,Красный холм,B@6-55 B@56-109,1680,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,B,0,0,,0,0,0
+28,1,Лавирон,transfer-in,False,False,0,True,lookup,2,130361,ACB,BEDA,1,0,0,query,1,1,Красный холм,B@6-55 B@56-109,3754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+28,1,Лавирон,transfer-in,False,False,1,False,page,1,63830,ACB,,1,0,0,stop,1,,Красный холм,B@6-55 B@56-109,1680,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,B,0,0,,0,0,0
+28,1,Лавирон,transfer-in,False,False,1,False,lookup,2,127730,ACB,BEDA,1,0,0,query,1,1,Красный холм,B@6-55 B@56-109,3754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+28,1,Лавирон,transfer-in,False,True,0,False,page,1,63290,ACB,,1,0,0,stop,1,,Красный холм,B@6-55 B@56-109,1680,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,B,0,0,,0,0,0
+28,1,Лавирон,transfer-in,False,True,0,False,lookup,2,126131,ACB,BEDA,1,0,0,query,1,1,Красный холм,B@6-55 B@56-109,3754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+28,1,Лавирон,transfer-in,False,True,1,True,page,1,65084,ACB,,1,0,0,stop,1,,Красный холм,B@6-55 B@56-109,1680,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,B,0,0,,0,0,0
+28,1,Лавирон,transfer-in,False,True,1,True,lookup,2,128673,ACB,BEDA,1,0,0,query,1,1,Красный холм,B@6-55 B@56-109,3754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+29,1,Лавирон,transfer-in,True,False,0,False,page,2,87150,HGFEDBCA,JI,1,0,1,cursor,1,,Красный холм,I@6-55 I@56-109,4529,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,I,0,0,,0,0,0
+29,1,Лавирон,transfer-in,True,False,0,False,lookup,2,130134,HGFEDBCA,ALJKI,1,0,1,query,0,1,Красный холм,I@6-55 I@56-109,5646,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+29,1,Лавирон,transfer-in,True,False,1,True,page,2,82381,HGFEDBCA,JI,1,0,1,cursor,1,,Красный холм,I@6-55 I@56-109,4529,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,I,0,0,,0,0,0
+29,1,Лавирон,transfer-in,True,False,1,True,lookup,2,124776,HGFEDBCA,ALJKI,1,0,1,query,0,1,Красный холм,I@6-55 I@56-109,5646,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+29,1,Лавирон,transfer-in,True,True,0,True,page,2,83697,BDEFGHCA,JI,1,0,1,cursor,1,,Красный холм,I@6-55 I@56-109,4529,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,I,0,0,,0,0,0
+29,1,Лавирон,transfer-in,True,True,0,True,lookup,2,124986,BDEFGHCA,ALJKI,1,0,1,query,0,1,Красный холм,I@6-55 I@56-109,5646,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+29,1,Лавирон,transfer-in,True,True,1,False,page,2,87825,BDEFGHCA,JI,1,0,1,cursor,1,,Красный холм,I@6-55 I@56-109,4529,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,I,0,0,,0,0,0
+29,1,Лавирон,transfer-in,True,True,1,False,lookup,2,129972,BDEFGHCA,ALJKI,1,0,1,query,0,1,Красный холм,I@6-55 I@56-109,5646,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+30,1,Лавирон,transfer-out,False,False,0,True,page,1,65536,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+30,1,Лавирон,transfer-out,False,False,0,True,lookup,2,129050,AC,AECDB,1,0,0,query,1,1,Красный холм,B@28-77 B@78-131,3718,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+30,1,Лавирон,transfer-out,False,False,1,False,page,1,62916,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+30,1,Лавирон,transfer-out,False,False,1,False,lookup,2,125946,AC,AECDB,1,0,0,query,1,1,Красный холм,B@28-77 B@78-131,3718,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+30,1,Лавирон,transfer-out,False,True,0,False,page,1,63453,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+30,1,Лавирон,transfer-out,False,True,0,False,lookup,2,126535,AC,AECDB,1,0,0,query,1,1,Красный холм,B@28-77 B@78-131,3718,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+30,1,Лавирон,transfer-out,False,True,1,True,page,1,65971,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+30,1,Лавирон,transfer-out,False,True,1,True,lookup,2,129661,AC,AECDB,1,0,0,query,1,1,Красный холм,B@28-77 B@78-131,3718,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+31,1,Лавирон,transfer-out,True,False,0,False,page,2,87528,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+31,1,Лавирон,transfer-out,True,False,0,False,lookup,2,129190,HGFEDBCA,ALJKI,1,0,1,query,0,1,Красный холм,I@28-77 I@78-131,5685,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+31,1,Лавирон,transfer-out,True,False,1,True,page,2,83530,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+31,1,Лавирон,transfer-out,True,False,1,True,lookup,2,126001,HGFEDBCA,ALJKI,1,0,1,query,0,1,Красный холм,I@28-77 I@78-131,5685,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+31,1,Лавирон,transfer-out,True,True,0,True,page,2,83395,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+31,1,Лавирон,transfer-out,True,True,0,True,lookup,2,124844,BDEFGHCA,ALJKI,1,0,1,query,0,1,Красный холм,I@28-77 I@78-131,5685,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+31,1,Лавирон,transfer-out,True,True,1,False,page,2,87462,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+31,1,Лавирон,transfer-out,True,True,1,False,lookup,2,128808,BDEFGHCA,ALJKI,1,0,1,query,0,1,Красный холм,I@28-77 I@78-131,5685,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+32,1,Лавирон,split-in,False,False,0,True,page,1,66155,ABDC,,1,0,0,stop,1,,Красный холм,B@6-55 C@6-59,1905,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+32,1,Лавирон,split-in,False,False,0,True,lookup,2,129001,ABDC,BCFEA,1,0,0,query,1,1,Красный холм,B@6-55 C@6-59,4204,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+32,1,Лавирон,split-in,False,False,1,False,page,1,63185,ABDC,,1,0,0,stop,1,,Красный холм,B@6-55 C@6-59,1905,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+32,1,Лавирон,split-in,False,False,1,False,lookup,2,125877,ABDC,BCFEA,1,0,0,query,1,1,Красный холм,B@6-55 C@6-59,4204,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+32,1,Лавирон,split-in,False,True,0,False,page,1,63463,ABCD,,1,0,0,stop,1,,Красный холм,B@6-55 C@6-59,1905,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+32,1,Лавирон,split-in,False,True,0,False,lookup,2,126313,ABCD,BCFEA,1,0,0,query,1,1,Красный холм,B@6-55 C@6-59,4204,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+32,1,Лавирон,split-in,False,True,1,True,page,1,66094,ABCD,,1,0,0,stop,1,,Красный холм,B@6-55 C@6-59,1905,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+32,1,Лавирон,split-in,False,True,1,True,lookup,2,129398,ABCD,BCFEA,1,0,0,query,1,1,Красный холм,B@6-55 C@6-59,4204,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+33,1,Лавирон,split-in,True,False,0,False,page,2,87306,HGFEDBCA,IKJ,1,0,1,cursor,1,,Красный холм,I@6-55 J@6-59,4754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+33,1,Лавирон,split-in,True,False,0,False,lookup,2,129629,HGFEDBCA,AMKIL,1,0,1,query,0,1,,,5566,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+33,1,Лавирон,split-in,True,False,1,True,page,2,83098,HGFEDBCA,IKJ,1,0,1,cursor,1,,Красный холм,I@6-55 J@6-59,4754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+33,1,Лавирон,split-in,True,False,1,True,lookup,2,124434,HGFEDBCA,AMKIL,1,0,1,query,0,1,,,5566,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+33,1,Лавирон,split-in,True,True,0,True,page,2,83346,BDEFGHCA,IJK,1,0,1,cursor,1,,Красный холм,I@6-55 J@6-59,4754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+33,1,Лавирон,split-in,True,True,0,True,lookup,2,125113,BDEFGHCA,AMKIL,1,0,1,query,0,1,,,5566,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+33,1,Лавирон,split-in,True,True,1,False,page,2,87726,BDEFGHCA,IJK,1,0,1,cursor,1,,Красный холм,I@6-55 J@6-59,4754,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+33,1,Лавирон,split-in,True,True,1,False,lookup,2,130142,BDEFGHCA,AMKIL,1,0,1,query,0,1,,,5566,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+34,1,Лавирон,split-out,False,False,0,True,page,1,65403,AD,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+34,1,Лавирон,split-out,False,False,0,True,lookup,2,129233,AD,AFDBE,1,0,0,query,1,1,,,3638,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+34,1,Лавирон,split-out,False,False,1,False,page,1,63199,AD,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+34,1,Лавирон,split-out,False,False,1,False,lookup,2,126369,AD,AFDBE,1,0,0,query,1,1,,,3638,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+34,1,Лавирон,split-out,False,True,0,False,page,1,62876,AD,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+34,1,Лавирон,split-out,False,True,0,False,lookup,2,126784,AD,AFDBE,1,0,0,query,1,1,,,3638,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+34,1,Лавирон,split-out,False,True,1,True,page,1,64812,AD,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+34,1,Лавирон,split-out,False,True,1,True,lookup,2,128595,AD,AFDBE,1,0,0,query,1,1,,,3638,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+35,1,Лавирон,split-out,True,False,0,False,page,2,86991,HGFEDBCA,K,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+35,1,Лавирон,split-out,True,False,0,False,lookup,2,129959,HGFEDBCA,AMKIL,1,0,1,query,0,1,,,5605,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+35,1,Лавирон,split-out,True,False,1,True,page,2,82024,HGFEDBCA,K,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+35,1,Лавирон,split-out,True,False,1,True,lookup,2,125099,HGFEDBCA,AMKIL,1,0,1,query,0,1,,,5605,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+35,1,Лавирон,split-out,True,True,0,True,page,2,84549,BDEFGHCA,K,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+35,1,Лавирон,split-out,True,True,0,True,lookup,2,126080,BDEFGHCA,AMKIL,1,0,1,query,0,1,,,5605,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+35,1,Лавирон,split-out,True,True,1,False,page,2,87897,BDEFGHCA,K,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+35,1,Лавирон,split-out,True,True,1,False,lookup,2,130550,BDEFGHCA,AMKIL,1,0,1,query,0,1,,,5605,0,0,0,1,0,1,Брантова,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+36,1,Лавирон,simultaneous,False,False,0,True,page,1,66416,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+36,1,Лавирон,simultaneous,False,False,0,True,lookup,2,129741,AC,EABCD,1,0,0,query,1,1,Красный холм,B@83-132 B@133-186,3800,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+36,1,Лавирон,simultaneous,False,False,1,False,page,1,63636,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+36,1,Лавирон,simultaneous,False,False,1,False,lookup,2,126228,AC,EABCD,1,0,0,query,1,1,Красный холм,B@83-132 B@133-186,3800,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+36,1,Лавирон,simultaneous,False,True,0,False,page,1,62926,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+36,1,Лавирон,simultaneous,False,True,0,False,lookup,2,125441,AC,EABCD,1,0,0,query,1,1,Красный холм,B@83-132 B@133-186,3800,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+36,1,Лавирон,simultaneous,False,True,1,True,page,1,65389,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+36,1,Лавирон,simultaneous,False,True,1,True,lookup,2,128397,AC,EABCD,1,0,0,query,1,1,Красный холм,B@83-132 B@133-186,3800,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+37,1,Лавирон,simultaneous,True,False,0,False,page,2,86444,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+37,1,Лавирон,simultaneous,True,False,0,False,lookup,2,128671,HGFEDBCA,LAIJK,1,0,1,query,0,1,Красный холм,I@83-132 I@133-186,5767,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+37,1,Лавирон,simultaneous,True,False,1,True,page,2,82192,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+37,1,Лавирон,simultaneous,True,False,1,True,lookup,2,124017,HGFEDBCA,LAIJK,1,0,1,query,0,1,Красный холм,I@83-132 I@133-186,5767,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+37,1,Лавирон,simultaneous,True,True,0,True,page,2,82988,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+37,1,Лавирон,simultaneous,True,True,0,True,lookup,2,124804,BDEFGHCA,LAIJK,1,0,1,query,0,1,Красный холм,I@83-132 I@133-186,5767,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+37,1,Лавирон,simultaneous,True,True,1,False,page,2,86835,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+37,1,Лавирон,simultaneous,True,True,1,False,lookup,2,129150,BDEFGHCA,LAIJK,1,0,1,query,0,1,Красный холм,I@83-132 I@133-186,5767,1,0,1,1,0,0,Брантова,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+38,1,Лавирон,current,False,False,0,True,page,1,64895,AB,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+38,1,Лавирон,current,False,False,0,True,lookup,2,128742,AB,DABC,1,0,0,query,1,1,Золотой чердак,A@30-78 A@79-133,3301,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+38,1,Лавирон,current,False,False,1,False,page,1,64219,AB,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+38,1,Лавирон,current,False,False,1,False,lookup,2,126810,AB,DABC,1,0,0,query,1,1,Золотой чердак,A@30-78 A@79-133,3301,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+38,1,Лавирон,current,False,True,0,False,page,1,63055,AB,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+38,1,Лавирон,current,False,True,0,False,lookup,2,127304,AB,DABC,1,0,0,query,1,1,Золотой чердак,A@30-78 A@79-133,3301,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+38,1,Лавирон,current,False,True,1,True,page,1,63118,AB,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+38,1,Лавирон,current,False,True,1,True,lookup,2,126643,AB,DABC,1,0,0,query,1,1,Золотой чердак,A@30-78 A@79-133,3301,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+39,1,Лавирон,current,True,False,0,False,page,2,88386,HGFEDBCA,I,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+39,1,Лавирон,current,True,False,0,False,lookup,2,130394,HGFEDBCA,KAIJ,1,0,1,query,0,1,Золотой чердак,A@30-78 A@79-133,5268,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+39,1,Лавирон,current,True,False,1,True,page,2,82838,HGFEDBCA,I,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+39,1,Лавирон,current,True,False,1,True,lookup,2,124602,HGFEDBCA,KAIJ,1,0,1,query,0,1,Золотой чердак,A@30-78 A@79-133,5268,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+39,1,Лавирон,current,True,True,0,True,page,2,84191,BDEFGHCA,I,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+39,1,Лавирон,current,True,True,0,True,lookup,2,126865,BDEFGHCA,KAIJ,1,0,1,query,0,1,Золотой чердак,A@30-78 A@79-133,5268,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+39,1,Лавирон,current,True,True,1,False,page,2,88009,BDEFGHCA,I,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,,0,0,,0,0,0
+39,1,Лавирон,current,True,True,1,False,lookup,2,130679,BDEFGHCA,KAIJ,1,0,1,query,0,1,Золотой чердак,A@30-78 A@79-133,5268,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+40,1,Лавирон,conflict,False,False,0,True,page,1,65426,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+40,1,Лавирон,conflict,False,False,0,True,lookup,2,128473,AC,EADCB,1,0,0,query,1,1,,,3643,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+40,1,Лавирон,conflict,False,False,1,False,page,1,63023,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+40,1,Лавирон,conflict,False,False,1,False,lookup,2,126167,AC,EADCB,1,0,0,query,1,1,,,3643,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+40,1,Лавирон,conflict,False,True,0,False,page,1,62595,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+40,1,Лавирон,conflict,False,True,0,False,lookup,2,125598,AC,EADCB,1,0,0,query,1,1,,,3643,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+40,1,Лавирон,conflict,False,True,1,True,page,1,64833,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+40,1,Лавирон,conflict,False,True,1,True,lookup,2,127102,AC,EADCB,1,0,0,query,1,1,,,3643,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+41,1,Лавирон,conflict,True,False,0,False,page,2,87322,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+41,1,Лавирон,conflict,True,False,0,False,lookup,2,129723,HGFEDBCA,LAKJI,1,0,1,query,0,1,,,5610,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+41,1,Лавирон,conflict,True,False,1,True,page,2,83146,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+41,1,Лавирон,conflict,True,False,1,True,lookup,2,124509,HGFEDBCA,LAKJI,1,0,1,query,0,1,,,5610,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+41,1,Лавирон,conflict,True,True,0,True,page,2,83075,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+41,1,Лавирон,conflict,True,True,0,True,lookup,2,125236,BDEFGHCA,LAKJI,1,0,1,query,0,1,,,5610,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+41,1,Лавирон,conflict,True,True,1,False,page,2,87253,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,1,0,0,Румелис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+41,1,Лавирон,conflict,True,True,1,False,lookup,2,129512,BDEFGHCA,LAKJI,1,0,1,query,0,1,,,5610,0,0,0,1,1,0,Румелис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+42,1,Лавирон,ambiguous,False,False,0,True,page,1,66145,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,False,0,True,lookup,1,66145,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,False,1,False,page,1,63512,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,False,1,False,lookup,1,63512,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,True,0,False,page,1,62848,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,True,0,False,lookup,1,62848,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,True,1,True,page,1,65672,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+42,1,Лавирон,ambiguous,False,True,1,True,lookup,1,65672,AB,,0,0,0,stop,1,,,,1455,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,False,0,False,page,2,87725,HGFEDBCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,False,0,False,lookup,2,87725,HGFEDBCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,False,1,True,page,2,82814,HGFEDBCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,False,1,True,lookup,2,82814,HGFEDBCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,True,0,True,page,2,84581,BDEFGHCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,True,0,True,lookup,2,84581,BDEFGHCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,True,1,False,page,2,87313,BDEFGHCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+43,1,Лавирон,ambiguous,True,True,1,False,lookup,2,87313,BDEFGHCA,I,0,0,1,cursor,1,,,,4304,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+44,1,Лавирон,missing,False,False,0,True,page,1,65492,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+44,1,Лавирон,missing,False,False,0,True,lookup,2,128712,AC,AECBD,1,0,0,query,1,1,,,3638,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+44,1,Лавирон,missing,False,False,1,False,page,1,62765,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+44,1,Лавирон,missing,False,False,1,False,lookup,2,125993,AC,AECBD,1,0,0,query,1,1,,,3638,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+44,1,Лавирон,missing,False,True,0,False,page,1,63176,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+44,1,Лавирон,missing,False,True,0,False,lookup,2,126134,AC,AECBD,1,0,0,query,1,1,,,3638,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+44,1,Лавирон,missing,False,True,1,True,page,1,65121,AC,,1,0,0,stop,1,,Золотой чердак,A@30-78 A@79-133,1302,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+44,1,Лавирон,missing,False,True,1,True,lookup,2,128548,AC,AECBD,1,0,0,query,1,1,,,3638,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+45,1,Лавирон,missing,True,False,0,False,page,2,86007,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+45,1,Лавирон,missing,True,False,0,False,lookup,2,128490,HGFEDBCA,ALJIK,1,0,1,query,0,1,,,5605,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+45,1,Лавирон,missing,True,False,1,True,page,2,82629,HGFEDBCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+45,1,Лавирон,missing,True,False,1,True,lookup,2,124063,HGFEDBCA,ALJIK,1,0,1,query,0,1,,,5605,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+45,1,Лавирон,missing,True,True,0,True,page,2,83117,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+45,1,Лавирон,missing,True,True,0,True,lookup,2,124542,BDEFGHCA,ALJIK,1,0,1,query,0,1,,,5605,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+45,1,Лавирон,missing,True,True,1,False,page,2,86761,BDEFGHCA,J,1,0,1,cursor,1,,Золотой чердак,A@30-78 A@79-133,4151,0,1,0,0,0,0,Румелис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+45,1,Лавирон,missing,True,True,1,False,lookup,2,128330,BDEFGHCA,ALJIK,1,0,1,query,0,1,,,5605,0,0,0,1,1,0,Брантова,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+46,1,Лавирон,reverse,False,False,0,True,page,1,66041,ABC,,1,0,0,stop,1,,Золотой чердак,B@6-54 A@30-84,1527,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+46,1,Лавирон,reverse,False,False,0,True,lookup,2,129874,ABC,BEDCA,1,0,0,query,1,1,Золотой чердак,B@6-54 A@30-84,3751,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+46,1,Лавирон,reverse,False,False,1,False,page,1,63087,ABC,,1,0,0,stop,1,,Золотой чердак,B@6-54 A@30-84,1527,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+46,1,Лавирон,reverse,False,False,1,False,lookup,2,126166,ABC,BEDCA,1,0,0,query,1,1,Золотой чердак,B@6-54 A@30-84,3751,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+46,1,Лавирон,reverse,False,True,0,False,page,1,63205,ABC,,1,0,0,stop,1,,Золотой чердак,B@6-54 A@30-84,1527,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+46,1,Лавирон,reverse,False,True,0,False,lookup,2,125678,ABC,BEDCA,1,0,0,query,1,1,Золотой чердак,B@6-54 A@30-84,3751,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+46,1,Лавирон,reverse,False,True,1,True,page,1,64858,ABC,,1,0,0,stop,1,,Золотой чердак,B@6-54 A@30-84,1527,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+46,1,Лавирон,reverse,False,True,1,True,lookup,2,128190,ABC,BEDCA,1,0,0,query,1,1,Золотой чердак,B@6-54 A@30-84,3751,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+47,1,Лавирон,reverse,True,False,0,False,page,2,87252,HGFEDBCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,False,0,False,lookup,2,87252,HGFEDBCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,False,1,True,page,2,84949,HGFEDBCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,False,1,True,lookup,2,84949,HGFEDBCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,True,0,True,page,2,84511,BDEFGHCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,True,0,True,lookup,2,84511,BDEFGHCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,True,1,False,page,2,87690,BDEFGHCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+47,1,Лавирон,reverse,True,True,1,False,lookup,2,87690,BDEFGHCA,IJ,0,1,1,cursor,1,,Золотой чердак,I@6-54 A@30-84,4376,1,0,1,1,0,0,Румелис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+48,2,Avelith,destination-in,False,False,0,False,page,1,65206,ACB,,1,0,0,stop,1,,Cedar Hall,A@34-80 B@11-60,1476,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+48,2,Avelith,destination-in,False,False,0,False,lookup,2,129038,ACB,EADCB,1,0,0,query,1,1,Cedar Hall,A@34-80 B@11-60,3556,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+48,2,Avelith,destination-in,False,False,1,True,page,1,63421,ACB,,1,0,0,stop,1,,Cedar Hall,A@34-80 B@11-60,1476,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+48,2,Avelith,destination-in,False,False,1,True,lookup,2,126040,ACB,EADCB,1,0,0,query,1,1,Cedar Hall,A@34-80 B@11-60,3556,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+48,2,Avelith,destination-in,False,True,0,True,page,1,62411,ABC,,1,0,0,stop,1,,Cedar Hall,A@34-80 B@11-60,1476,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+48,2,Avelith,destination-in,False,True,0,True,lookup,2,126199,ABC,EADBC,1,0,0,query,1,1,Cedar Hall,A@34-80 B@11-60,3556,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+48,2,Avelith,destination-in,False,True,1,False,page,1,65079,ABC,,1,0,0,stop,1,,Cedar Hall,A@34-80 B@11-60,1476,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+48,2,Avelith,destination-in,False,True,1,False,lookup,2,128871,ABC,EADBC,1,0,0,query,1,1,Cedar Hall,A@34-80 B@11-60,3556,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+49,2,Avelith,destination-in,True,False,0,True,page,2,87722,AHEBFGCD,JI,1,0,1,cursor,1,,Cedar Hall,A@34-80 I@11-60,4134,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+49,2,Avelith,destination-in,True,False,0,True,lookup,2,130998,AHEBFGCD,LAKJI,1,0,1,query,0,1,Cedar Hall,A@34-80 I@11-60,5083,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+49,2,Avelith,destination-in,True,False,1,False,page,2,83550,HEBFGCDA,JI,1,0,1,cursor,1,,Cedar Hall,A@34-80 I@11-60,4134,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+49,2,Avelith,destination-in,True,False,1,False,lookup,2,125273,HEBFGCDA,LAKJI,1,0,1,query,0,1,Cedar Hall,A@34-80 I@11-60,5083,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+49,2,Avelith,destination-in,True,True,0,False,page,2,84564,ABEHFCGD,IJ,1,0,1,cursor,1,,Cedar Hall,A@34-80 I@11-60,4134,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+49,2,Avelith,destination-in,True,True,0,False,lookup,2,125607,ABEHFCGD,LAKIJ,1,0,1,query,0,1,Cedar Hall,A@34-80 I@11-60,5083,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+49,2,Avelith,destination-in,True,True,1,True,page,2,87498,BEHFCGDA,IJ,1,0,1,cursor,1,,Cedar Hall,A@34-80 I@11-60,4134,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+49,2,Avelith,destination-in,True,True,1,True,lookup,2,131024,BEHFCGDA,LAKIJ,1,0,1,query,0,1,Cedar Hall,A@34-80 I@11-60,5083,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+50,2,Avelith,destination-out,False,False,0,False,page,1,65132,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,B,0,0,,0,0,0
+50,2,Avelith,destination-out,False,False,0,False,lookup,2,129141,AC,EADCB,1,0,0,query,1,1,Cedar Hall,A@34-80 B@33-82,3303,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+50,2,Avelith,destination-out,False,False,1,True,page,1,63278,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,B,0,0,,0,0,0
+50,2,Avelith,destination-out,False,False,1,True,lookup,2,127077,AC,EADCB,1,0,0,query,1,1,Cedar Hall,A@34-80 B@33-82,3303,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+50,2,Avelith,destination-out,False,True,0,True,page,1,63652,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,B,0,0,,0,0,0
+50,2,Avelith,destination-out,False,True,0,True,lookup,2,126814,AC,EADCB,1,0,0,query,1,1,Cedar Hall,A@34-80 B@33-82,3303,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+50,2,Avelith,destination-out,False,True,1,False,page,1,65080,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,B,0,0,,0,0,0
+50,2,Avelith,destination-out,False,True,1,False,lookup,2,128934,AC,EADCB,1,0,0,query,1,1,Cedar Hall,A@34-80 B@33-82,3303,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+51,2,Avelith,destination-out,True,False,0,True,page,2,86797,AHEBFGCD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,I,0,0,,0,0,0
+51,2,Avelith,destination-out,True,False,0,True,lookup,2,129690,AHEBFGCD,LAKJI,1,0,1,query,0,1,Cedar Hall,A@34-80 I@33-82,5105,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+51,2,Avelith,destination-out,True,False,1,False,page,2,83213,HEBFGCDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,I,0,0,,0,0,0
+51,2,Avelith,destination-out,True,False,1,False,lookup,2,124731,HEBFGCDA,LAKJI,1,0,1,query,0,1,Cedar Hall,A@34-80 I@33-82,5105,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+51,2,Avelith,destination-out,True,True,0,False,page,2,82781,ABEHFCGD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,I,0,0,,0,0,0
+51,2,Avelith,destination-out,True,True,0,False,lookup,2,125414,ABEHFCGD,LAKJI,1,0,1,query,0,1,Cedar Hall,A@34-80 I@33-82,5105,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+51,2,Avelith,destination-out,True,True,1,True,page,2,87702,BEHFCGDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,1,0,0,draft,I,0,0,,0,0,0
+51,2,Avelith,destination-out,True,True,1,True,lookup,2,131444,BEHFCGDA,LAKJI,1,0,1,query,0,1,Cedar Hall,A@34-80 I@33-82,5105,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+52,2,Avelith,transfer-in,False,False,0,False,page,1,64915,ACB,,1,0,0,stop,1,,Ivory Office,B@11-57 B@58-109,1525,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,B,0,0,,0,0,0
+52,2,Avelith,transfer-in,False,False,0,False,lookup,2,128139,ACB,BEDA,1,0,0,query,1,1,Ivory Office,B@11-57 B@58-109,3377,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+52,2,Avelith,transfer-in,False,False,1,True,page,1,64151,ACB,,1,0,0,stop,1,,Ivory Office,B@11-57 B@58-109,1525,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,B,0,0,,0,0,0
+52,2,Avelith,transfer-in,False,False,1,True,lookup,2,128761,ACB,BEDA,1,0,0,query,1,1,Ivory Office,B@11-57 B@58-109,3377,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+52,2,Avelith,transfer-in,False,True,0,True,page,1,64520,ACB,,1,0,0,stop,1,,Ivory Office,B@11-57 B@58-109,1525,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,B,0,0,,0,0,0
+52,2,Avelith,transfer-in,False,True,0,True,lookup,2,127363,ACB,BEDA,1,0,0,query,1,1,Ivory Office,B@11-57 B@58-109,3377,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+52,2,Avelith,transfer-in,False,True,1,False,page,1,66017,ACB,,1,0,0,stop,1,,Ivory Office,B@11-57 B@58-109,1525,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,B,0,0,,0,0,0
+52,2,Avelith,transfer-in,False,True,1,False,lookup,2,130636,ACB,BEDA,1,0,0,query,1,1,Ivory Office,B@11-57 B@58-109,3377,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+53,2,Avelith,transfer-in,True,False,0,True,page,2,90056,AHEBFGCD,JI,1,0,1,cursor,1,,Ivory Office,I@11-57 I@58-109,4183,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,I,0,0,,0,0,0
+53,2,Avelith,transfer-in,True,False,0,True,lookup,2,134050,AHEBFGCD,ALJKI,1,0,1,query,0,1,Ivory Office,I@11-57 I@58-109,5132,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+53,2,Avelith,transfer-in,True,False,1,False,page,2,84399,HEBFGCDA,JI,1,0,1,cursor,1,,Ivory Office,I@11-57 I@58-109,4183,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,I,0,0,,0,0,0
+53,2,Avelith,transfer-in,True,False,1,False,lookup,2,126881,HEBFGCDA,ALJKI,1,0,1,query,0,1,Ivory Office,I@11-57 I@58-109,5132,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+53,2,Avelith,transfer-in,True,True,0,False,page,2,84203,ABEHFCGD,JI,1,0,1,cursor,1,,Ivory Office,I@11-57 I@58-109,4183,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,I,0,0,,0,0,0
+53,2,Avelith,transfer-in,True,True,0,False,lookup,2,127247,ABEHFCGD,ALJKI,1,0,1,query,0,1,Ivory Office,I@11-57 I@58-109,5132,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+53,2,Avelith,transfer-in,True,True,1,True,page,2,89501,BEHFCGDA,JI,1,0,1,cursor,1,,Ivory Office,I@11-57 I@58-109,4183,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,I,0,0,,0,0,0
+53,2,Avelith,transfer-in,True,True,1,True,lookup,2,132406,BEHFCGDA,ALJKI,1,0,1,query,0,1,Ivory Office,I@11-57 I@58-109,5132,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+54,2,Avelith,transfer-out,False,False,0,False,page,1,65044,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+54,2,Avelith,transfer-out,False,False,0,False,lookup,2,129051,AC,AECDB,1,0,0,query,1,1,Ivory Office,B@33-79 B@80-131,3352,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+54,2,Avelith,transfer-out,False,False,1,True,page,1,62561,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+54,2,Avelith,transfer-out,False,False,1,True,lookup,2,124980,AC,AECDB,1,0,0,query,1,1,Ivory Office,B@33-79 B@80-131,3352,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+54,2,Avelith,transfer-out,False,True,0,True,page,1,62789,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+54,2,Avelith,transfer-out,False,True,0,True,lookup,2,125417,AC,AECDB,1,0,0,query,1,1,Ivory Office,B@33-79 B@80-131,3352,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+54,2,Avelith,transfer-out,False,True,1,False,page,1,65051,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+54,2,Avelith,transfer-out,False,True,1,False,lookup,2,129093,AC,AECDB,1,0,0,query,1,1,Ivory Office,B@33-79 B@80-131,3352,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+55,2,Avelith,transfer-out,True,False,0,True,page,2,86930,AHEBFGCD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+55,2,Avelith,transfer-out,True,False,0,True,lookup,2,130414,AHEBFGCD,ALJKI,1,0,1,query,0,1,Ivory Office,I@33-79 I@80-131,5154,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+55,2,Avelith,transfer-out,True,False,1,False,page,2,84340,HEBFGCDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+55,2,Avelith,transfer-out,True,False,1,False,lookup,2,126087,HEBFGCDA,ALJKI,1,0,1,query,0,1,Ivory Office,I@33-79 I@80-131,5154,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+55,2,Avelith,transfer-out,True,True,0,False,page,2,82324,ABEHFCGD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+55,2,Avelith,transfer-out,True,True,0,False,lookup,2,123566,ABEHFCGD,ALJKI,1,0,1,query,0,1,Ivory Office,I@33-79 I@80-131,5154,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+55,2,Avelith,transfer-out,True,True,1,True,page,2,88516,BEHFCGDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+55,2,Avelith,transfer-out,True,True,1,True,lookup,2,130662,BEHFCGDA,ALJKI,1,0,1,query,0,1,Ivory Office,I@33-79 I@80-131,5154,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+56,2,Avelith,split-in,False,False,0,False,page,1,65263,ABDC,,1,0,0,stop,1,,Ivory Office,B@11-57 C@11-62,1750,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+56,2,Avelith,split-in,False,False,0,False,lookup,2,129875,ABDC,BCFEA,1,0,0,query,1,1,Ivory Office,B@11-57 C@11-62,3827,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+56,2,Avelith,split-in,False,False,1,True,page,1,64590,ABDC,,1,0,0,stop,1,,Ivory Office,B@11-57 C@11-62,1750,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+56,2,Avelith,split-in,False,False,1,True,lookup,2,129512,ABDC,BCFEA,1,0,0,query,1,1,Ivory Office,B@11-57 C@11-62,3827,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+56,2,Avelith,split-in,False,True,0,True,page,1,64765,ABCD,,1,0,0,stop,1,,Ivory Office,B@11-57 C@11-62,1750,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+56,2,Avelith,split-in,False,True,0,True,lookup,2,129541,ABCD,BCFEA,1,0,0,query,1,1,Ivory Office,B@11-57 C@11-62,3827,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+56,2,Avelith,split-in,False,True,1,False,page,1,65325,ABCD,,1,0,0,stop,1,,Ivory Office,B@11-57 C@11-62,1750,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+56,2,Avelith,split-in,False,True,1,False,lookup,2,130638,ABCD,BCFEA,1,0,0,query,1,1,Ivory Office,B@11-57 C@11-62,3827,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+57,2,Avelith,split-in,True,False,0,True,page,2,90120,AHEBFGCD,IKJ,1,0,1,cursor,1,,Ivory Office,I@11-57 J@11-62,4408,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+57,2,Avelith,split-in,True,False,0,True,lookup,2,132760,AHEBFGCD,AMKIL,1,0,1,query,0,1,,,5080,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+57,2,Avelith,split-in,True,False,1,False,page,2,84590,HEBFGCDA,IKJ,1,0,1,cursor,1,,Ivory Office,I@11-57 J@11-62,4408,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+57,2,Avelith,split-in,True,False,1,False,lookup,2,125750,HEBFGCDA,AMKIL,1,0,1,query,0,1,,,5080,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+57,2,Avelith,split-in,True,True,0,False,page,2,84142,ABEHFCGD,IJK,1,0,1,cursor,1,,Ivory Office,I@11-57 J@11-62,4408,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+57,2,Avelith,split-in,True,True,0,False,lookup,2,125245,ABEHFCGD,AMKIL,1,0,1,query,0,1,,,5080,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+57,2,Avelith,split-in,True,True,1,True,page,2,91733,BEHFCGDA,IJK,1,0,1,cursor,1,,Ivory Office,I@11-57 J@11-62,4408,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+57,2,Avelith,split-in,True,True,1,True,lookup,2,134076,BEHFCGDA,AMKIL,1,0,1,query,0,1,,,5080,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+58,2,Avelith,split-out,False,False,0,False,page,1,63474,AD,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+58,2,Avelith,split-out,False,False,0,False,lookup,2,127363,AD,AFDBE,1,0,0,query,1,1,,,3300,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+58,2,Avelith,split-out,False,False,1,True,page,1,63209,AD,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+58,2,Avelith,split-out,False,False,1,True,lookup,2,125954,AD,AFDBE,1,0,0,query,1,1,,,3300,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+58,2,Avelith,split-out,False,True,0,True,page,1,63949,AD,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+58,2,Avelith,split-out,False,True,0,True,lookup,2,126316,AD,AFDBE,1,0,0,query,1,1,,,3300,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+58,2,Avelith,split-out,False,True,1,False,page,1,65572,AD,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+58,2,Avelith,split-out,False,True,1,False,lookup,2,129530,AD,AFDBE,1,0,0,query,1,1,,,3300,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+59,2,Avelith,split-out,True,False,0,True,page,2,87793,AHEBFGCD,K,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+59,2,Avelith,split-out,True,False,0,True,lookup,2,130571,AHEBFGCD,AMKIL,1,0,1,query,0,1,,,5102,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+59,2,Avelith,split-out,True,False,1,False,page,2,82429,HEBFGCDA,K,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+59,2,Avelith,split-out,True,False,1,False,lookup,2,124070,HEBFGCDA,AMKIL,1,0,1,query,0,1,,,5102,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+59,2,Avelith,split-out,True,True,0,False,page,2,83596,ABEHFCGD,K,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+59,2,Avelith,split-out,True,True,0,False,lookup,2,125352,ABEHFCGD,AMKIL,1,0,1,query,0,1,,,5102,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+59,2,Avelith,split-out,True,True,1,True,page,2,87182,BEHFCGDA,K,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+59,2,Avelith,split-out,True,True,1,True,lookup,2,129692,BEHFCGDA,AMKIL,1,0,1,query,0,1,,,5102,0,0,0,1,0,1,Nimora,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+60,2,Avelith,simultaneous,False,False,0,False,page,1,65469,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+60,2,Avelith,simultaneous,False,False,0,False,lookup,2,128690,AC,AEBCD,1,0,0,query,1,1,Ivory Office,B@83-129 B@130-181,3402,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+60,2,Avelith,simultaneous,False,False,1,True,page,1,63358,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+60,2,Avelith,simultaneous,False,False,1,True,lookup,2,126137,AC,AEBCD,1,0,0,query,1,1,Ivory Office,B@83-129 B@130-181,3402,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+60,2,Avelith,simultaneous,False,True,0,True,page,1,63044,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+60,2,Avelith,simultaneous,False,True,0,True,lookup,2,125801,AC,AEBCD,1,0,0,query,1,1,Ivory Office,B@83-129 B@130-181,3402,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+60,2,Avelith,simultaneous,False,True,1,False,page,1,65810,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+60,2,Avelith,simultaneous,False,True,1,False,lookup,2,129203,AC,AEBCD,1,0,0,query,1,1,Ivory Office,B@83-129 B@130-181,3402,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+61,2,Avelith,simultaneous,True,False,0,True,page,2,85707,AHEBFGCD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+61,2,Avelith,simultaneous,True,False,0,True,lookup,2,129645,AHEBFGCD,ALIJK,1,0,1,query,0,1,Ivory Office,I@83-129 I@130-181,5204,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+61,2,Avelith,simultaneous,True,False,1,False,page,2,83056,HEBFGCDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+61,2,Avelith,simultaneous,True,False,1,False,lookup,2,124493,HEBFGCDA,ALIJK,1,0,1,query,0,1,Ivory Office,I@83-129 I@130-181,5204,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+61,2,Avelith,simultaneous,True,True,0,False,page,2,81933,ABEHFCGD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+61,2,Avelith,simultaneous,True,True,0,False,lookup,2,123746,ABEHFCGD,ALIJK,1,0,1,query,0,1,Ivory Office,I@83-129 I@130-181,5204,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+61,2,Avelith,simultaneous,True,True,1,True,page,2,86213,BEHFCGDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+61,2,Avelith,simultaneous,True,True,1,True,lookup,2,129689,BEHFCGDA,ALIJK,1,0,1,query,0,1,Ivory Office,I@83-129 I@130-181,5204,1,0,1,1,0,0,Nimora,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+62,2,Avelith,current,False,False,0,False,page,1,66695,AB,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+62,2,Avelith,current,False,False,0,False,lookup,2,130602,AB,ADBC,1,0,0,query,1,1,Amber Desk,A@34-80 A@81-130,3006,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+62,2,Avelith,current,False,False,1,True,page,1,62698,AB,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+62,2,Avelith,current,False,False,1,True,lookup,2,125772,AB,ADBC,1,0,0,query,1,1,Amber Desk,A@34-80 A@81-130,3006,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+62,2,Avelith,current,False,True,0,True,page,1,63418,AB,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+62,2,Avelith,current,False,True,0,True,lookup,2,126317,AB,ADBC,1,0,0,query,1,1,Amber Desk,A@34-80 A@81-130,3006,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+62,2,Avelith,current,False,True,1,False,page,1,64694,AB,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+62,2,Avelith,current,False,True,1,False,lookup,2,127902,AB,ADBC,1,0,0,query,1,1,Amber Desk,A@34-80 A@81-130,3006,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+63,2,Avelith,current,True,False,0,True,page,2,87154,AHEBFGCD,I,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+63,2,Avelith,current,True,False,0,True,lookup,2,129417,AHEBFGCD,AKIJ,1,0,1,query,0,1,Amber Desk,A@34-80 A@81-130,4808,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+63,2,Avelith,current,True,False,1,False,page,2,81843,HEBFGCDA,I,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+63,2,Avelith,current,True,False,1,False,lookup,2,123183,HEBFGCDA,AKIJ,1,0,1,query,0,1,Amber Desk,A@34-80 A@81-130,4808,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+63,2,Avelith,current,True,True,0,False,page,2,82421,ABEHFCGD,I,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+63,2,Avelith,current,True,True,0,False,lookup,2,123618,ABEHFCGD,AKIJ,1,0,1,query,0,1,Amber Desk,A@34-80 A@81-130,4808,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+63,2,Avelith,current,True,True,1,True,page,2,87594,BEHFCGDA,I,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,,0,0,,0,0,0
+63,2,Avelith,current,True,True,1,True,lookup,2,129684,BEHFCGDA,AKIJ,1,0,1,query,0,1,Amber Desk,A@34-80 A@81-130,4808,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+64,2,Avelith,conflict,False,False,0,False,page,1,65735,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,B,0,0,,0,0,0
+64,2,Avelith,conflict,False,False,0,False,lookup,2,129305,AC,EADCB,1,0,0,query,1,1,,,3305,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+64,2,Avelith,conflict,False,False,1,True,page,1,62736,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,B,0,0,,0,0,0
+64,2,Avelith,conflict,False,False,1,True,lookup,2,126540,AC,EADCB,1,0,0,query,1,1,,,3305,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+64,2,Avelith,conflict,False,True,0,True,page,1,62889,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,B,0,0,,0,0,0
+64,2,Avelith,conflict,False,True,0,True,lookup,2,126535,AC,EADCB,1,0,0,query,1,1,,,3305,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+64,2,Avelith,conflict,False,True,1,False,page,1,64862,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,B,0,0,,0,0,0
+64,2,Avelith,conflict,False,True,1,False,lookup,2,127208,AC,EADCB,1,0,0,query,1,1,,,3305,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+65,2,Avelith,conflict,True,False,0,True,page,2,86548,AHEBFGCD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,I,0,0,,0,0,0
+65,2,Avelith,conflict,True,False,0,True,lookup,2,130147,AHEBFGCD,LAKJI,1,0,1,query,0,1,,,5107,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+65,2,Avelith,conflict,True,False,1,False,page,2,81322,HEBFGCDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,I,0,0,,0,0,0
+65,2,Avelith,conflict,True,False,1,False,lookup,2,123081,HEBFGCDA,LAKJI,1,0,1,query,0,1,,,5107,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+65,2,Avelith,conflict,True,True,0,False,page,2,81938,ABEHFCGD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,I,0,0,,0,0,0
+65,2,Avelith,conflict,True,True,0,False,lookup,2,123409,ABEHFCGD,LAKJI,1,0,1,query,0,1,,,5107,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+65,2,Avelith,conflict,True,True,1,True,page,2,86797,BEHFCGDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,1,0,0,Torvex,weak,0,0,1,0,draft,I,0,0,,0,0,0
+65,2,Avelith,conflict,True,True,1,True,lookup,2,131482,BEHFCGDA,LAKJI,1,0,1,query,0,1,,,5107,0,0,0,1,1,0,Torvex,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+66,2,Avelith,ambiguous,False,False,0,False,page,1,65506,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,False,0,False,lookup,1,65506,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,False,1,True,page,1,62430,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,False,1,True,lookup,1,62430,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,True,0,True,page,1,64388,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,True,0,True,lookup,1,64388,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,True,1,False,page,1,65562,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+66,2,Avelith,ambiguous,False,True,1,False,lookup,1,65562,AB,,0,0,0,stop,1,,,,1300,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,False,0,True,page,2,86278,HEBFGCDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,False,0,True,lookup,2,86278,HEBFGCDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,False,1,False,page,2,81671,HEBFGCDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,False,1,False,lookup,2,81671,HEBFGCDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,True,0,False,page,2,83035,BEHFCGDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,True,0,False,lookup,2,83035,BEHFCGDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,True,1,True,page,2,86401,BEHFCGDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+67,2,Avelith,ambiguous,True,True,1,True,lookup,2,86401,BEHFCGDA,I,0,0,1,cursor,1,,,,3958,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+68,2,Avelith,missing,False,False,0,False,page,1,65672,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+68,2,Avelith,missing,False,False,0,False,lookup,2,129682,AC,AECBD,1,0,0,query,1,1,,,3300,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+68,2,Avelith,missing,False,False,1,True,page,1,64056,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+68,2,Avelith,missing,False,False,1,True,lookup,2,127538,AC,AECBD,1,0,0,query,1,1,,,3300,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+68,2,Avelith,missing,False,True,0,True,page,1,63444,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+68,2,Avelith,missing,False,True,0,True,lookup,2,127110,AC,AECBD,1,0,0,query,1,1,,,3300,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+68,2,Avelith,missing,False,True,1,False,page,1,66384,AC,,1,0,0,stop,1,,Amber Desk,A@34-80 A@81-130,1201,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,B,0,0,,0,0,0
+68,2,Avelith,missing,False,True,1,False,lookup,2,130014,AC,AECBD,1,0,0,query,1,1,,,3300,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+69,2,Avelith,missing,True,False,0,True,page,2,87876,AHEBFGCD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+69,2,Avelith,missing,True,False,0,True,lookup,2,130317,AHEBFGCD,ALJIK,1,0,1,query,0,1,,,5102,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+69,2,Avelith,missing,True,False,1,False,page,2,82112,HEBFGCDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+69,2,Avelith,missing,True,False,1,False,lookup,2,123641,HEBFGCDA,ALJIK,1,0,1,query,0,1,,,5102,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+69,2,Avelith,missing,True,True,0,False,page,2,81885,ABEHFCGD,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+69,2,Avelith,missing,True,True,0,False,lookup,2,123641,ABEHFCGD,ALJIK,1,0,1,query,0,1,,,5102,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+69,2,Avelith,missing,True,True,1,True,page,2,87652,BEHFCGDA,J,1,0,1,cursor,1,,Amber Desk,A@34-80 A@81-130,3859,0,1,0,0,0,0,Torvex,weak,1,0,0,0,draft,I,0,0,,0,0,0
+69,2,Avelith,missing,True,True,1,True,lookup,2,130967,BEHFCGDA,ALJIK,1,0,1,query,0,1,,,5102,0,0,0,1,1,0,Nimora,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+70,2,Avelith,reverse,False,False,0,False,page,1,65507,ABC,,1,0,0,stop,1,,Amber Desk,B@11-57 A@34-83,1426,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+70,2,Avelith,reverse,False,False,0,False,lookup,2,129073,ABC,BEDCA,1,0,0,query,1,1,Amber Desk,B@11-57 A@34-83,3456,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+70,2,Avelith,reverse,False,False,1,True,page,1,62133,ABC,,1,0,0,stop,1,,Amber Desk,B@11-57 A@34-83,1426,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+70,2,Avelith,reverse,False,False,1,True,lookup,2,125510,ABC,BEDCA,1,0,0,query,1,1,Amber Desk,B@11-57 A@34-83,3456,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+70,2,Avelith,reverse,False,True,0,True,page,1,63056,ABC,,1,0,0,stop,1,,Amber Desk,B@11-57 A@34-83,1426,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+70,2,Avelith,reverse,False,True,0,True,lookup,2,126398,ABC,BEDCA,1,0,0,query,1,1,Amber Desk,B@11-57 A@34-83,3456,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+70,2,Avelith,reverse,False,True,1,False,page,1,64782,ABC,,1,0,0,stop,1,,Amber Desk,B@11-57 A@34-83,1426,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,B,0,0,,0,0,0
+70,2,Avelith,reverse,False,True,1,False,lookup,2,129159,ABC,BEDCA,1,0,0,query,1,1,Amber Desk,B@11-57 A@34-83,3456,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+71,2,Avelith,reverse,True,False,0,True,page,2,87998,AHEBFGCD,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,False,0,True,lookup,2,87998,AHEBFGCD,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,False,1,False,page,2,83217,HEBFGCDA,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,False,1,False,lookup,2,83217,HEBFGCDA,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,True,0,False,page,2,84132,ABEHFCGD,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,True,0,False,lookup,2,84132,ABEHFCGD,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,True,1,True,page,2,88373,BEHFCGDA,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+71,2,Avelith,reverse,True,True,1,True,lookup,2,88373,BEHFCGDA,IJ,0,1,1,cursor,1,,Amber Desk,I@11-57 A@34-83,4084,1,0,1,1,0,0,Torvex,weak,0,0,0,1,draft,I,0,0,,0,0,0
+72,2,Снеголад,destination-in,False,False,0,True,page,1,75470,ACB,,1,0,0,stop,1,,Золотой павильон,A@33-79 B@10-66,1629,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+72,2,Снеголад,destination-in,False,False,0,True,lookup,2,141551,ACB,EADCB,1,0,0,query,1,1,Золотой павильон,A@33-79 B@10-66,3983,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+72,2,Снеголад,destination-in,False,False,1,False,page,1,64614,ACB,,1,0,0,stop,1,,Золотой павильон,A@33-79 B@10-66,1629,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+72,2,Снеголад,destination-in,False,False,1,False,lookup,2,129260,ACB,EADCB,1,0,0,query,1,1,Золотой павильон,A@33-79 B@10-66,3983,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+72,2,Снеголад,destination-in,False,True,0,False,page,1,64379,ABC,,1,0,0,stop,1,,Золотой павильон,A@33-79 B@10-66,1629,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+72,2,Снеголад,destination-in,False,True,0,False,lookup,2,128299,ABC,EADBC,1,0,0,query,1,1,Золотой павильон,A@33-79 B@10-66,3983,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+72,2,Снеголад,destination-in,False,True,1,True,page,1,75856,ABC,,1,0,0,stop,1,,Золотой павильон,A@33-79 B@10-66,1629,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+72,2,Снеголад,destination-in,False,True,1,True,lookup,2,140960,ABC,EADBC,1,0,0,query,1,1,Золотой павильон,A@33-79 B@10-66,3983,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+73,2,Снеголад,destination-in,True,False,0,False,page,2,89290,HGFEDCBA,JI,1,0,1,cursor,1,,Золотой павильон,A@33-79 I@10-66,4670,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+73,2,Снеголад,destination-in,True,False,0,False,lookup,2,130955,HGFEDCBA,LAKJI,1,0,1,query,0,1,Золотой павильон,A@33-79 I@10-66,5813,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+73,2,Снеголад,destination-in,True,False,1,True,page,2,83243,HGFEDCBA,JI,1,0,1,cursor,1,,Золотой павильон,A@33-79 I@10-66,4670,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+73,2,Снеголад,destination-in,True,False,1,True,lookup,2,125249,HGFEDCBA,LAKJI,1,0,1,query,0,1,Золотой павильон,A@33-79 I@10-66,5813,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+73,2,Снеголад,destination-in,True,True,0,True,page,2,83277,BCDEFGHA,IJ,1,0,1,cursor,1,,Золотой павильон,A@33-79 I@10-66,4670,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+73,2,Снеголад,destination-in,True,True,0,True,lookup,2,125717,BCDEFGHA,LAKIJ,1,0,1,query,0,1,Золотой павильон,A@33-79 I@10-66,5813,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+73,2,Снеголад,destination-in,True,True,1,False,page,2,89899,BCDEFGHA,IJ,1,0,1,cursor,1,,Золотой павильон,A@33-79 I@10-66,4670,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+73,2,Снеголад,destination-in,True,True,1,False,lookup,2,132160,BCDEFGHA,LAKIJ,1,0,1,query,0,1,Золотой павильон,A@33-79 I@10-66,5813,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+74,2,Снеголад,destination-out,False,False,0,True,page,1,65251,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+74,2,Снеголад,destination-out,False,False,0,True,lookup,2,129309,AC,EADCB,1,0,0,query,1,1,Золотой павильон,A@33-79 B@36-92,3712,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+74,2,Снеголад,destination-out,False,False,1,False,page,1,62712,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+74,2,Снеголад,destination-out,False,False,1,False,lookup,2,124587,AC,EADCB,1,0,0,query,1,1,Золотой павильон,A@33-79 B@36-92,3712,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+74,2,Снеголад,destination-out,False,True,0,False,page,1,63617,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+74,2,Снеголад,destination-out,False,True,0,False,lookup,2,127436,AC,EADCB,1,0,0,query,1,1,Золотой павильон,A@33-79 B@36-92,3712,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+74,2,Снеголад,destination-out,False,True,1,True,page,1,65289,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,B,0,0,,0,0,0
+74,2,Снеголад,destination-out,False,True,1,True,lookup,2,128600,AC,EADCB,1,0,0,query,1,1,Золотой павильон,A@33-79 B@36-92,3712,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+75,2,Снеголад,destination-out,True,False,0,False,page,2,86810,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+75,2,Снеголад,destination-out,True,False,0,False,lookup,2,130166,HGFEDCBA,LAKJI,1,0,1,query,0,1,Золотой павильон,A@33-79 I@36-92,5861,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+75,2,Снеголад,destination-out,True,False,1,True,page,2,83566,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+75,2,Снеголад,destination-out,True,False,1,True,lookup,2,125806,HGFEDCBA,LAKJI,1,0,1,query,0,1,Золотой павильон,A@33-79 I@36-92,5861,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+75,2,Снеголад,destination-out,True,True,0,True,page,2,83433,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+75,2,Снеголад,destination-out,True,True,0,True,lookup,2,125915,BCDEFGHA,LAKJI,1,0,1,query,0,1,Золотой павильон,A@33-79 I@36-92,5861,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+75,2,Снеголад,destination-out,True,True,1,False,page,2,87122,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,1,0,0,draft,I,0,0,,0,0,0
+75,2,Снеголад,destination-out,True,True,1,False,lookup,2,129902,BCDEFGHA,LAKJI,1,0,1,query,0,1,Золотой павильон,A@33-79 I@36-92,5861,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+76,2,Снеголад,transfer-in,False,False,0,True,page,1,66194,ACB,,1,0,0,stop,1,,Северное бюро,B@10-57 B@58-112,1694,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,B,0,0,,0,0,0
+76,2,Снеголад,transfer-in,False,False,0,True,lookup,2,129744,ACB,BEDA,1,0,0,query,1,1,Северное бюро,B@10-57 B@58-112,3800,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+76,2,Снеголад,transfer-in,False,False,1,False,page,1,62729,ACB,,1,0,0,stop,1,,Северное бюро,B@10-57 B@58-112,1694,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,B,0,0,,0,0,0
+76,2,Снеголад,transfer-in,False,False,1,False,lookup,2,125576,ACB,BEDA,1,0,0,query,1,1,Северное бюро,B@10-57 B@58-112,3800,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+76,2,Снеголад,transfer-in,False,True,0,False,page,1,63639,ACB,,1,0,0,stop,1,,Северное бюро,B@10-57 B@58-112,1694,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,B,0,0,,0,0,0
+76,2,Снеголад,transfer-in,False,True,0,False,lookup,2,127189,ACB,BEDA,1,0,0,query,1,1,Северное бюро,B@10-57 B@58-112,3800,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+76,2,Снеголад,transfer-in,False,True,1,True,page,1,66230,ACB,,1,0,0,stop,1,,Северное бюро,B@10-57 B@58-112,1694,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,B,0,0,,0,0,0
+76,2,Снеголад,transfer-in,False,True,1,True,lookup,2,130505,ACB,BEDA,1,0,0,query,1,1,Северное бюро,B@10-57 B@58-112,3800,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+77,2,Снеголад,transfer-in,True,False,0,False,page,2,87086,HGFEDCBA,JI,1,0,1,cursor,1,,Северное бюро,I@10-57 I@58-112,4735,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,I,0,0,,0,0,0
+77,2,Снеголад,transfer-in,True,False,0,False,lookup,2,129104,HGFEDCBA,ALJKI,1,0,1,query,0,1,Северное бюро,I@10-57 I@58-112,5878,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+77,2,Снеголад,transfer-in,True,False,1,True,page,2,84735,HGFEDCBA,JI,1,0,1,cursor,1,,Северное бюро,I@10-57 I@58-112,4735,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,I,0,0,,0,0,0
+77,2,Снеголад,transfer-in,True,False,1,True,lookup,2,125889,HGFEDCBA,ALJKI,1,0,1,query,0,1,Северное бюро,I@10-57 I@58-112,5878,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+77,2,Снеголад,transfer-in,True,True,0,True,page,2,82807,BCDEFGHA,JI,1,0,1,cursor,1,,Северное бюро,I@10-57 I@58-112,4735,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,I,0,0,,0,0,0
+77,2,Снеголад,transfer-in,True,True,0,True,lookup,2,124565,BCDEFGHA,ALJKI,1,0,1,query,0,1,Северное бюро,I@10-57 I@58-112,5878,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+77,2,Снеголад,transfer-in,True,True,1,False,page,2,87057,BCDEFGHA,JI,1,0,1,cursor,1,,Северное бюро,I@10-57 I@58-112,4735,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,I,0,0,,0,0,0
+77,2,Снеголад,transfer-in,True,True,1,False,lookup,2,130413,BCDEFGHA,ALJKI,1,0,1,query,0,1,Северное бюро,I@10-57 I@58-112,5878,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+78,2,Снеголад,transfer-out,False,False,0,True,page,1,65943,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+78,2,Снеголад,transfer-out,False,False,0,True,lookup,2,130371,AC,AECDB,1,0,0,query,1,1,Северное бюро,B@36-83 B@84-138,3777,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+78,2,Снеголад,transfer-out,False,False,1,False,page,1,62975,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+78,2,Снеголад,transfer-out,False,False,1,False,lookup,2,125628,AC,AECDB,1,0,0,query,1,1,Северное бюро,B@36-83 B@84-138,3777,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+78,2,Снеголад,transfer-out,False,True,0,False,page,1,63438,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+78,2,Снеголад,transfer-out,False,True,0,False,lookup,2,127008,AC,AECDB,1,0,0,query,1,1,Северное бюро,B@36-83 B@84-138,3777,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+78,2,Снеголад,transfer-out,False,True,1,True,page,1,65599,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+78,2,Снеголад,transfer-out,False,True,1,True,lookup,2,130451,AC,AECDB,1,0,0,query,1,1,Северное бюро,B@36-83 B@84-138,3777,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+79,2,Снеголад,transfer-out,True,False,0,False,page,2,87102,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+79,2,Снеголад,transfer-out,True,False,0,False,lookup,2,129696,HGFEDCBA,ALJKI,1,0,1,query,0,1,Северное бюро,I@36-83 I@84-138,5926,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+79,2,Снеголад,transfer-out,True,False,1,True,page,2,83416,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+79,2,Снеголад,transfer-out,True,False,1,True,lookup,2,126904,HGFEDCBA,ALJKI,1,0,1,query,0,1,Северное бюро,I@36-83 I@84-138,5926,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+79,2,Снеголад,transfer-out,True,True,0,True,page,2,84623,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+79,2,Снеголад,transfer-out,True,True,0,True,lookup,2,127436,BCDEFGHA,ALJKI,1,0,1,query,0,1,Северное бюро,I@36-83 I@84-138,5926,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+79,2,Снеголад,transfer-out,True,True,1,False,page,2,87346,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+79,2,Снеголад,transfer-out,True,True,1,False,lookup,2,130758,BCDEFGHA,ALJKI,1,0,1,query,0,1,Северное бюро,I@36-83 I@84-138,5926,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+80,2,Снеголад,split-in,False,False,0,True,page,1,65843,ABDC,,1,0,0,stop,1,,Северное бюро,B@10-57 C@10-64,1927,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+80,2,Снеголад,split-in,False,False,0,True,lookup,2,129922,ABDC,BCFEA,1,0,0,query,1,1,Северное бюро,B@10-57 C@10-64,4266,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+80,2,Снеголад,split-in,False,False,1,False,page,1,63320,ABDC,,1,0,0,stop,1,,Северное бюро,B@10-57 C@10-64,1927,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+80,2,Снеголад,split-in,False,False,1,False,lookup,2,125927,ABDC,BCFEA,1,0,0,query,1,1,Северное бюро,B@10-57 C@10-64,4266,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+80,2,Снеголад,split-in,False,True,0,False,page,1,63448,ABCD,,1,0,0,stop,1,,Северное бюро,B@10-57 C@10-64,1927,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+80,2,Снеголад,split-in,False,True,0,False,lookup,2,126490,ABCD,BCFEA,1,0,0,query,1,1,Северное бюро,B@10-57 C@10-64,4266,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+80,2,Снеголад,split-in,False,True,1,True,page,1,66089,ABCD,,1,0,0,stop,1,,Северное бюро,B@10-57 C@10-64,1927,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,BC,0,0,,0,0,0
+80,2,Снеголад,split-in,False,True,1,True,lookup,2,128915,ABCD,BCFEA,1,0,0,query,1,1,Северное бюро,B@10-57 C@10-64,4266,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+81,2,Снеголад,split-in,True,False,0,False,page,2,88782,HGFEDCBA,IKJ,1,0,1,cursor,1,,Северное бюро,I@10-57 J@10-64,4968,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+81,2,Снеголад,split-in,True,False,0,False,lookup,2,131312,HGFEDCBA,MAKIL,1,0,1,query,0,1,,,5796,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+81,2,Снеголад,split-in,True,False,1,True,page,2,83953,HGFEDCBA,IKJ,1,0,1,cursor,1,,Северное бюро,I@10-57 J@10-64,4968,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+81,2,Снеголад,split-in,True,False,1,True,lookup,2,126061,HGFEDCBA,MAKIL,1,0,1,query,0,1,,,5796,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+81,2,Снеголад,split-in,True,True,0,True,page,2,83644,BCDEFGHA,IJK,1,0,1,cursor,1,,Северное бюро,I@10-57 J@10-64,4968,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+81,2,Снеголад,split-in,True,True,0,True,lookup,2,125580,BCDEFGHA,MAKIL,1,0,1,query,0,1,,,5796,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+81,2,Снеголад,split-in,True,True,1,False,page,2,87974,BCDEFGHA,IJK,1,0,1,cursor,1,,Северное бюро,I@10-57 J@10-64,4968,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft,IJ,0,0,,0,0,0
+81,2,Снеголад,split-in,True,True,1,False,lookup,2,129767,BCDEFGHA,MAKIL,1,0,1,query,0,1,,,5796,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,1,namesake unrelated,0,1,0
+82,2,Снеголад,split-out,False,False,0,True,page,1,65942,AD,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+82,2,Снеголад,split-out,False,False,0,True,lookup,2,129301,AD,AFDBE,1,0,0,query,1,1,,,3695,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+82,2,Снеголад,split-out,False,False,1,False,page,1,61358,AD,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+82,2,Снеголад,split-out,False,False,1,False,lookup,2,125453,AD,AFDBE,1,0,0,query,1,1,,,3695,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+82,2,Снеголад,split-out,False,True,0,False,page,1,62254,AD,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+82,2,Снеголад,split-out,False,True,0,False,lookup,2,124963,AD,AFDBE,1,0,0,query,1,1,,,3695,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+82,2,Снеголад,split-out,False,True,1,True,page,1,63666,AD,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,BC,0,0,,0,0,0
+82,2,Снеголад,split-out,False,True,1,True,lookup,2,126752,AD,AFDBE,1,0,0,query,1,1,,,3695,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,BC,0,0,namesake unrelated,0,0,0
+83,2,Снеголад,split-out,True,False,0,False,page,2,86093,HGFEDCBA,K,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+83,2,Снеголад,split-out,True,False,0,False,lookup,2,129324,HGFEDCBA,AMKIL,1,0,1,query,0,1,,,5844,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+83,2,Снеголад,split-out,True,False,1,True,page,2,83328,HGFEDCBA,K,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+83,2,Снеголад,split-out,True,False,1,True,lookup,2,125164,HGFEDCBA,AMKIL,1,0,1,query,0,1,,,5844,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+83,2,Снеголад,split-out,True,True,0,True,page,2,84293,BCDEFGHA,K,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+83,2,Снеголад,split-out,True,True,0,True,lookup,2,126748,BCDEFGHA,AMKIL,1,0,1,query,0,1,,,5844,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+83,2,Снеголад,split-out,True,True,1,False,page,2,87240,BCDEFGHA,K,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,IJ,0,0,,0,0,0
+83,2,Снеголад,split-out,True,True,1,False,lookup,2,131022,BCDEFGHA,AMKIL,1,0,1,query,0,1,,,5844,0,0,0,1,0,1,Миравек,weak,0,1,0,0,draft namesake unrelated,IJ,0,0,namesake unrelated,0,0,0
+84,2,Снеголад,simultaneous,False,False,0,True,page,1,65846,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+84,2,Снеголад,simultaneous,False,False,0,True,lookup,2,129245,AC,EABCD,1,0,0,query,1,1,Северное бюро,B@93-140 B@141-195,3863,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+84,2,Снеголад,simultaneous,False,False,1,False,page,1,62941,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+84,2,Снеголад,simultaneous,False,False,1,False,lookup,2,126420,AC,EABCD,1,0,0,query,1,1,Северное бюро,B@93-140 B@141-195,3863,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+84,2,Снеголад,simultaneous,False,True,0,False,page,1,62874,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+84,2,Снеголад,simultaneous,False,True,0,False,lookup,2,125763,AC,EABCD,1,0,0,query,1,1,Северное бюро,B@93-140 B@141-195,3863,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+84,2,Снеголад,simultaneous,False,True,1,True,page,1,66234,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+84,2,Снеголад,simultaneous,False,True,1,True,lookup,2,129335,AC,EABCD,1,0,0,query,1,1,Северное бюро,B@93-140 B@141-195,3863,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,1,0,0
+85,2,Снеголад,simultaneous,True,False,0,False,page,2,87245,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+85,2,Снеголад,simultaneous,True,False,0,False,lookup,2,129350,HGFEDCBA,LAIJK,1,0,1,query,0,1,Северное бюро,I@93-140 I@141-195,6012,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+85,2,Снеголад,simultaneous,True,False,1,True,page,2,82108,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+85,2,Снеголад,simultaneous,True,False,1,True,lookup,2,124120,HGFEDCBA,LAIJK,1,0,1,query,0,1,Северное бюро,I@93-140 I@141-195,6012,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+85,2,Снеголад,simultaneous,True,True,0,True,page,2,82301,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+85,2,Снеголад,simultaneous,True,True,0,True,lookup,2,124703,BCDEFGHA,LAIJK,1,0,1,query,0,1,Северное бюро,I@93-140 I@141-195,6012,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+85,2,Снеголад,simultaneous,True,True,1,False,page,2,87739,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+85,2,Снеголад,simultaneous,True,True,1,False,lookup,2,129442,BCDEFGHA,LAIJK,1,0,1,query,0,1,Северное бюро,I@93-140 I@141-195,6012,1,0,1,1,0,0,Миравек,weak,0,0,0,1,draft namesake unrelated,I,0,0,namesake unrelated,1,0,0
+86,2,Снеголад,current,False,False,0,True,page,1,65084,AB,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+86,2,Снеголад,current,False,False,0,True,lookup,2,128023,AB,DABC,1,0,0,query,1,1,Речной центр,A@33-79 A@80-132,3345,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+86,2,Снеголад,current,False,False,1,False,page,1,62499,AB,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+86,2,Снеголад,current,False,False,1,False,lookup,2,126175,AB,DABC,1,0,0,query,1,1,Речной центр,A@33-79 A@80-132,3345,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+86,2,Снеголад,current,False,True,0,False,page,1,62935,AB,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+86,2,Снеголад,current,False,True,0,False,lookup,2,125613,AB,DABC,1,0,0,query,1,1,Речной центр,A@33-79 A@80-132,3345,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+86,2,Снеголад,current,False,True,1,True,page,1,66376,AB,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+86,2,Снеголад,current,False,True,1,True,lookup,2,129365,AB,DABC,1,0,0,query,1,1,Речной центр,A@33-79 A@80-132,3345,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+87,2,Снеголад,current,True,False,0,False,page,2,87677,HGFEDCBA,I,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+87,2,Снеголад,current,True,False,0,False,lookup,2,129953,HGFEDCBA,KAIJ,1,0,1,query,0,1,Речной центр,A@33-79 A@80-132,5494,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+87,2,Снеголад,current,True,False,1,True,page,2,83071,HGFEDCBA,I,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+87,2,Снеголад,current,True,False,1,True,lookup,2,125209,HGFEDCBA,KAIJ,1,0,1,query,0,1,Речной центр,A@33-79 A@80-132,5494,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+87,2,Снеголад,current,True,True,0,True,page,2,83235,BCDEFGHA,I,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+87,2,Снеголад,current,True,True,0,True,lookup,2,124348,BCDEFGHA,KAIJ,1,0,1,query,0,1,Речной центр,A@33-79 A@80-132,5494,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+87,2,Снеголад,current,True,True,1,False,page,2,86689,BCDEFGHA,I,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,,0,0,,0,0,0
+87,2,Снеголад,current,True,True,1,False,lookup,2,129710,BCDEFGHA,KAIJ,1,0,1,query,0,1,Речной центр,A@33-79 A@80-132,5494,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,,0,0,namesake unrelated,0,0,0
+88,2,Снеголад,conflict,False,False,0,True,page,1,65570,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+88,2,Снеголад,conflict,False,False,0,True,lookup,2,129519,AC,EADCB,1,0,0,query,1,1,,,3706,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+88,2,Снеголад,conflict,False,False,1,False,page,1,63831,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+88,2,Снеголад,conflict,False,False,1,False,lookup,2,127053,AC,EADCB,1,0,0,query,1,1,,,3706,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+88,2,Снеголад,conflict,False,True,0,False,page,1,63466,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+88,2,Снеголад,conflict,False,True,0,False,lookup,2,127322,AC,EADCB,1,0,0,query,1,1,,,3706,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+88,2,Снеголад,conflict,False,True,1,True,page,1,65728,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,B,0,0,,0,0,0
+88,2,Снеголад,conflict,False,True,1,True,lookup,2,129804,AC,EADCB,1,0,0,query,1,1,,,3706,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+89,2,Снеголад,conflict,True,False,0,False,page,2,86666,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+89,2,Снеголад,conflict,True,False,0,False,lookup,2,128411,HGFEDCBA,LAKJI,1,0,1,query,0,1,,,5855,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+89,2,Снеголад,conflict,True,False,1,True,page,2,83113,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+89,2,Снеголад,conflict,True,False,1,True,lookup,2,124679,HGFEDCBA,LAKJI,1,0,1,query,0,1,,,5855,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+89,2,Снеголад,conflict,True,True,0,True,page,2,82039,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+89,2,Снеголад,conflict,True,True,0,True,lookup,2,123026,BCDEFGHA,LAKJI,1,0,1,query,0,1,,,5855,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+89,2,Снеголад,conflict,True,True,1,False,page,2,87777,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,1,0,0,Тарвис,weak,0,0,1,0,draft,I,0,0,,0,0,0
+89,2,Снеголад,conflict,True,True,1,False,lookup,2,130421,BCDEFGHA,LAKJI,1,0,1,query,0,1,,,5855,0,0,0,1,1,0,Тарвис,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+90,2,Снеголад,ambiguous,False,False,0,True,page,1,66770,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,False,0,True,lookup,1,66770,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,False,1,False,page,1,62405,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,False,1,False,lookup,1,62405,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,True,0,False,page,1,67444,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,True,0,False,lookup,1,67444,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,True,1,True,page,1,65789,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+90,2,Снеголад,ambiguous,False,True,1,True,lookup,1,65789,AB,,0,0,0,stop,1,,,,1461,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,False,0,False,page,2,95640,HGFEDCBA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,False,0,False,lookup,2,95640,HGFEDCBA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,False,1,True,page,2,82972,HGFEDCBA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,False,1,True,lookup,2,82972,HGFEDCBA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,True,0,True,page,2,85138,BCDEFGHA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,True,0,True,lookup,2,85138,BCDEFGHA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,True,1,False,page,2,94242,BCDEFGHA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+91,2,Снеголад,ambiguous,True,True,1,False,lookup,2,94242,BCDEFGHA,I,0,0,1,cursor,1,,,,4502,0,0,0,0,1,0,,weak,0,0,0,0,draft,,0,0,,0,0,0
+92,2,Снеголад,missing,False,False,0,True,page,1,66513,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+92,2,Снеголад,missing,False,False,0,True,lookup,2,130354,AC,AECBD,1,0,0,query,1,1,,,3695,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+92,2,Снеголад,missing,False,False,1,False,page,1,63561,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+92,2,Снеголад,missing,False,False,1,False,lookup,2,127643,AC,AECBD,1,0,0,query,1,1,,,3695,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+92,2,Снеголад,missing,False,True,0,False,page,1,64045,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+92,2,Снеголад,missing,False,True,0,False,lookup,2,127006,AC,AECBD,1,0,0,query,1,1,,,3695,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+92,2,Снеголад,missing,False,True,1,True,page,1,66631,AC,,1,0,0,stop,1,,Речной центр,A@33-79 A@80-132,1310,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,B,0,0,,0,0,0
+92,2,Снеголад,missing,False,True,1,True,lookup,2,130532,AC,AECBD,1,0,0,query,1,1,,,3695,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+93,2,Снеголад,missing,True,False,0,False,page,2,88253,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+93,2,Снеголад,missing,True,False,0,False,lookup,2,130823,HGFEDCBA,ALJIK,1,0,1,query,0,1,,,5844,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+93,2,Снеголад,missing,True,False,1,True,page,2,82387,HGFEDCBA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+93,2,Снеголад,missing,True,False,1,True,lookup,2,124300,HGFEDCBA,ALJIK,1,0,1,query,0,1,,,5844,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+93,2,Снеголад,missing,True,True,0,True,page,2,83105,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+93,2,Снеголад,missing,True,True,0,True,lookup,2,124857,BCDEFGHA,ALJIK,1,0,1,query,0,1,,,5844,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+93,2,Снеголад,missing,True,True,1,False,page,2,87147,BCDEFGHA,J,1,0,1,cursor,1,,Речной центр,A@33-79 A@80-132,4351,0,1,0,0,0,0,Тарвис,weak,1,0,0,0,draft,I,0,0,,0,0,0
+93,2,Снеголад,missing,True,True,1,False,lookup,2,130727,BCDEFGHA,ALJIK,1,0,1,query,0,1,,,5844,0,0,0,1,1,0,Миравек,weak,0,0,1,0,draft namesake unrelated,I,0,0,namesake unrelated,0,0,0
+94,2,Снеголад,reverse,False,False,0,True,page,1,66309,ABC,,1,0,0,stop,1,,Речной центр,B@10-56 A@33-85,1543,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+94,2,Снеголад,reverse,False,False,0,True,lookup,2,131949,ABC,BEDCA,1,0,0,query,1,1,Речной центр,B@10-56 A@33-85,3811,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+94,2,Снеголад,reverse,False,False,1,False,page,1,63955,ABC,,1,0,0,stop,1,,Речной центр,B@10-56 A@33-85,1543,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+94,2,Снеголад,reverse,False,False,1,False,lookup,2,128515,ABC,BEDCA,1,0,0,query,1,1,Речной центр,B@10-56 A@33-85,3811,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+94,2,Снеголад,reverse,False,True,0,False,page,1,65835,ABC,,1,0,0,stop,1,,Речной центр,B@10-56 A@33-85,1543,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+94,2,Снеголад,reverse,False,True,0,False,lookup,2,130302,ABC,BEDCA,1,0,0,query,1,1,Речной центр,B@10-56 A@33-85,3811,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+94,2,Снеголад,reverse,False,True,1,True,page,1,65818,ABC,,1,0,0,stop,1,,Речной центр,B@10-56 A@33-85,1543,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,B,0,0,,0,0,0
+94,2,Снеголад,reverse,False,True,1,True,lookup,2,130407,ABC,BEDCA,1,0,0,query,1,1,Речной центр,B@10-56 A@33-85,3811,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft namesake unrelated,B,0,0,namesake unrelated,0,0,0
+95,2,Снеголад,reverse,True,False,0,False,page,2,88178,HGFEDCBA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,False,0,False,lookup,2,88178,HGFEDCBA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,False,1,True,page,2,85208,HGFEDCBA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,False,1,True,lookup,2,85208,HGFEDCBA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,True,0,True,page,2,85173,BCDEFGHA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,True,0,True,lookup,2,85173,BCDEFGHA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,True,1,False,page,2,88272,BCDEFGHA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0
+95,2,Снеголад,reverse,True,True,1,False,lookup,2,88272,BCDEFGHA,IJ,0,1,1,cursor,1,,Речной центр,I@10-56 A@33-85,4584,1,0,1,1,0,0,Тарвис,weak,0,0,0,1,draft,I,0,0,,0,0,0

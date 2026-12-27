@@ -1,0 +1,38 @@
+{
+  "blocks": [
+    {
+      "block": 1,
+      "net": 40,
+      "robust": 10
+    },
+    {
+      "block": 2,
+      "net": 40,
+      "robust": 10
+    }
+  ],
+  "calls_ok": true,
+  "eligible": false,
+  "lookup": {
+    "bytes": 1646938,
+    "calls": 752,
+    "median_bytes": 4000.0,
+    "median_us": 127342.5,
+    "p95_bytes": 5855,
+    "p95_us": 138040,
+    "paths": 384
+  },
+  "page": {
+    "bytes": 1066784,
+    "calls": 576,
+    "median_bytes": 2861.5,
+    "median_us": 81379.5,
+    "p95_bytes": 4584,
+    "p95_us": 88782,
+    "paths": 384
+  },
+  "replicated": true,
+  "safe": false,
+  "size_ok": false,
+  "time_ok": false
+}
