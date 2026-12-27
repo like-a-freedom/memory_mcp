@@ -1,7 +1,8 @@
 # Does a request for clarification actually hold up a draft?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 13
 
 ## Question
