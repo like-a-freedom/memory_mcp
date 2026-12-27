@@ -8,7 +8,7 @@ Keep negative results. Record what changed, the control, the unit, gains and los
 unresolved cases and the decision. Reopen a question only if the new
 test can change that decision.
 
-[Task results](#task-results) · [Search](#search) · [Actions](#actions-and-grading)
+[Task results](#task-results) · [Replays](#replays) · [Search](#search) · [Actions](#actions-and-grading)
 · [Open questions](#open-questions) · [Earlier tests](#earlier-tests)
 
 ## Task results
@@ -30,6 +30,22 @@ We used all 600 task keys. Keep these grades fixed.
 Use [the same actor and judge](DOLPHINBENCH_LOCAL.md#paired-calibration-without-model-calls)
 on both sides of a new comparison. Score direct checks separately.
 Do not pool the earlier Luna judgments with Terra judgments.
+
+## Replays
+
+The [279 failures](DOLPHINBENCH_FULL_RESULTS.md#where-the-279-graded-failures-occurred)
+fall into three groups before the first attempted change. In 119, the
+agent read memory but lacked some links. In 89, it attempted no change
+or tried one without a read. In 71, it had every link. These counts
+help choose a test. They cannot predict how many tasks a fix will recover.
+
+| Hypothesis | Finding on archived requests | Decision |
+| --- | --- | --- |
+| [Replace every strict search with hints](DOLPHINBENCH_FULL_RESULTS.md#what-changed-on-the-first-page) | **Rejected.** Across 482 openings, hints gained 381 links and lost 52. Only 97 gains added to what the agent eventually saw before the first checked request. | Keep literal constraints. Count displacement after all reads. |
+| [Replace the agent's clues with the full request](dolphinbench-2026-12-25/request-probe.md#results) | **Rejected.** Optional request text found 438/1,014 links versus 644 for agent clues. Nine failures gained evidence only from the request. | Test one omitted condition at a time. Adding the question is a separate test. |
+| [Treat every year as an observation filter](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) | **Rejected.** On 161 openings the filter gained 12 links and lost 63 relative to keeping the year as a clue. | Check what the year refers to. |
+| [Only empty results need another read](DOLPHINBENCH_FULL_RESULTS.md#how-much-would-one-more-read-have-found-before-the-effect) | **Rejected.** Of 42 failures with a possible gain, only 17 began with an empty reply. | Test incomplete and misleading answers. Do not select a continuation with the key. |
+| [More text alone resolves the remaining errors](DOLPHINBENCH_FULL_RESULTS.md#reading-a-source-did-not-guarantee-faithful-execution) | **Insufficient.** The agent received a complete listed message per fact in 69/71 failures with all links. | Check exceptions, authorship, time and the actual change. A listed source may omit the decisive clause. |
 
 ## Search
 
@@ -69,7 +85,7 @@ agent prompts and product rules.
 | --- | --- |
 | Does a missing address block a chat draft? | Vary only the [directory entry](DRAFT_CLARIFICATION.md). Cross with missing content. Count usable, partial and withheld drafts, unauthorized changes and false receipts. Repeat on new projects. |
 | Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
-| Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](dolphinbench-2026-12-25/clue-depth.md) using only dates in the request. Reject wrong-period actions. |
+| Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
 | Can a rule transfer to a new identifier? | Contrast an exact object, its class and a namesake. Count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |
 | Where could another read help? | Of [76 remaining gaps](dolphinbench-2026-12-25/clue-depth.md), 23 appeared deeper, 22 only in shorter periods and 31 stayed absent on the listed day. Test page allocation, time density and independent paraphrases separately. |
 | When should a client open a long source? | Compare [prefix and full text](ATTRIBUTION.md#results) at equal budgets. Vary where the binding appears. Count needless reads and missed updates in other notes. |

@@ -6,7 +6,8 @@ stdio sessions or imports evidence from a benchmark that owns execution.
 [Status, results and open work](../../docs/evals/README.md) ·
 [Build, replay and extend](../../docs/evals/ADDING_A_SUITE.md) ·
 [DolphinBench participant setup](../../docs/evals/DOLPHINBENCH_P0.md) ·
-[Full local run and diagnostics](../../docs/evals/DOLPHINBENCH_FULL_RESULTS.md)
+[Full local run and diagnostics](../../docs/evals/DOLPHINBENCH_FULL_RESULTS.md) ·
+[DolphinBench hypothesis log](../../docs/evals/DOLPHINBENCH_HYPOTHESES.md)
 
 From the repository root, list the registered suites without building the server.
 

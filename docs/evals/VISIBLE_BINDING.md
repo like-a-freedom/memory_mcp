@@ -225,7 +225,8 @@ The private manifest has SHA-256
 Use the [participant environment](DOLPHINBENCH_P0.md) and a separate
 3.5.0 binary. Run from the repository root with a fresh output path.
 Keep `sessions.jsonl` and `manifest.json` local. For an existing private
-capture, set the paths and run only the replay command. Replay checks
+capture, use the code at `8320c322`, set the paths and run only the
+replay command. Later studies changed the shared reader files. Replay checks
 input and journal digests, rebuilds missing reports and compares existing
 ones byte for byte. Timings can vary on a new run.
 

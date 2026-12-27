@@ -7,7 +7,8 @@ its own dated history and use simulated applications. Every required
 check had to pass. The run measures that whole combination.
 
 [Protocol](DOLPHINBENCH_FULL.md) · [Auditable counts and method](dolphinbench-2026-12-25/README.md)
-· [Experiments to run next](DOLPHINBENCH_STUDIES.md)
+· [Hypothesis log](DOLPHINBENCH_HYPOTHESES.md)
+· [Study designs](DOLPHINBENCH_STUDIES.md)
 · [Database pressure](../performance/RECALL_PRESSURE_4_1_5.md)
 
 | History | Assigned | Passed | Failed | Tool limit | Confirmed |
