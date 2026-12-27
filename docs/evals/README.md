@@ -17,6 +17,15 @@ with both grades, 78 passed only with history and one only without it.
 Nine pairs remain unresolved. The comparison recorded at least
 3,107,005 tokens.
 
+**27 December · [Two ways of finding the missing note](COMPLEMENTARY_EVIDENCE.md#primary-comparison).**
+On 12 synthetic projects, new query words or pairs did not reliably
+identify the needed sources. [Switching the second search](BOUND_REWORDING.md#results--keep-the-cursor-option)
+gained 13 complete sets and lost 15 in 96 comparisons. Separately,
+[year probes](YEAR_AND_CONSTRAINTS.md) covered the same two of three
+eligible failures among 12 where the optional opening could supply
+all gaps beyond paging. Nine had no such probe. Keep current search
+behavior and grades.
+
 **27 December · [How far paging can reach](HINT_EXPOSURE.md#what-the-actual-selections-contained).**
 In 119 failures with incomplete sources before the first checked tool
 request, all pages of the original searches held every missing listed
