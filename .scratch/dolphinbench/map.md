@@ -38,10 +38,12 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does search miss corrections under paraphrase when both topic clues stay?](issues/21-paraphrased-corrections.md) Only one correction disappeared. Neither wording found the destination in either split handoff. [Check crowded histories](issues/22-crowded-sources.md) first. The [client clarification study](issues/20-check-before-asking.md) needs a separate budget.
 - [Can a full first page preserve related evidence without displacing corrections?](issues/22-crowded-sources.md) A fixed time split lost complete sets without a gain. Only two of eight split projects kept both links across variants with hints. [Separate repeated prose and term coverage](issues/23-repeated-logs.md).
 - [Does routine wording or overlap with the request displace a matching update?](issues/23-repeated-logs.md) Role labels in routine notes affected complete evidence in six projects at 64. Sentence variation alone did not. No retrieval change.
+- [Which scores displaced matching updates?](issues/24-hint-scoring.md) All 36 omitted required matches per mode scored below the 64th note. Seven of eight gains in the term replacement came from competing counts and pairs at fixed weights.
+- [How many missing sources reached the original selections?](issues/25-archive-ranking.md) All pages could cover 31 of 119 failed tasks with incomplete links. In the reconstruction only three of 57 missing links matched outside the 512 candidates.
 
 ## Next question
 
-[Which scoring component pushes matching updates below the selection limit?](issues/24-hint-scoring.md) Start with a faithful reproduction of the existing order. The [archive counts](../../docs/evals/ROUTINE_LOGS.md#what-appeared-on-the-archived-pages) give little reason to prioritize page-level duplicate removal.
+[Can one page cover different parts of a request without losing the correction?](issues/26-complementary-evidence.md) Start with the difference between genuinely new clues and repeated ones on fresh histories. Keep follow-up searches and the separately budgeted [client check](issues/20-check-before-asking.md) apart.
 
 ## Not yet specified
 

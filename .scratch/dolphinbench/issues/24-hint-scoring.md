@@ -1,7 +1,7 @@
 # Which scoring component pushes matching updates below the selection limit?
 Type: task
 Label: wayfinder:task
-Status: in progress
+Status: resolved
 Assignee: like-a-freedom
 Blocked by: 23
 
@@ -35,3 +35,15 @@ change needs fresh independently written histories, a separate safety
 check on decisions and a cost check before implementation. Reject new
 unsupported answers, lost verified links or a need to load all raw texts.
 No paid calls or historical regrading.
+
+## Answer
+
+The [reconstruction](../../../docs/evals/HINT_SCORING.md#replay-result)
+matched every observed order. Ties did not cost a required note.
+Replacing role words in competing records brought eight complete
+sets into the first 64 per mode. Seven came from the counts and pairs
+at the original weights, one from changing weights alone. Some old
+assignments appeared without a correction. The two new controlled
+panels showed that adding a matching role to other records can also
+displace evidence. Keep scoring unchanged and [measure the reach of
+the original searches](25-archive-ranking.md).
