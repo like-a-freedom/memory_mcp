@@ -23,6 +23,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does verification preserve conditions and attribution?](issues/07-attribution.md) Full evidence yielded 28 control passes versus 26 with verification in 29 pairs. All six citation omissions with sufficient evidence lost a link between facts. Keep guidance unchanged and [test when to open a source](issues/12-read-choice.md).
 - [Can paired prose quotes require every term regardless of source punctuation?](issues/09-quoted-prose.md) Yes on bilingual controls. The revised server recovered five missing sources per affected search and matched all 54 mixed conditions. Task impact remains unknown.
 - [Does the leading change improve completed actions on independent histories?](issues/08-confirmation.md) Unknown. Defer a separate paid trial of quoted search. At most 16 of 600 recorded tasks could change under the stated assumptions, below the 30 net gains needed. Wording varied on repeated tasks.
+- [When does an apparently supported action omit a required condition?](issues/10-evidence-scope.md) Explicit and standing requirements mattered even when every assertion had support. Check the actual change, factual support, reply restrictions and delivery claims separately. All 40 repeated synthetic packets agreed. Historical verdicts stand.
 
 ## Not yet specified
 
