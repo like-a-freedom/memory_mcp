@@ -1,0 +1,102 @@
+[
+  {
+    "target": "Velunor",
+    "scope": "tuning",
+    "alias": "calibration",
+    "extra": "archiving",
+    "team": "Zorvex",
+    "alternate": "Nalmir",
+    "similar": "Zorvax",
+    "initial": "Cedar Hall",
+    "revised": "Silver Loft",
+    "other": "Amber Studio",
+    "common": "flute",
+    "word2": "cymbal",
+    "heading": "Velunor flute cymbal sketches",
+    "margins": [
+      "Velunor pairs flute with cymbal in the opening sketch.",
+      "For Velunor, flute and cymbal need separate cases.",
+      "Velunor leaves flute and cymbal silent during the pause.",
+      "A Velunor diagram places flute beside cymbal.",
+      "Velunor records flute before cymbal on the checklist.",
+      "Within Velunor, flute and cymbal share a soft entrance.",
+      "Velunor marks flute and cymbal passages in pencil."
+    ],
+    "aside": "A quiet afternoon passed without incident."
+  },
+  {
+    "target": "Лумерон",
+    "scope": "навигация",
+    "alias": "ориентирование",
+    "extra": "финансирование",
+    "team": "Селвик",
+    "alternate": "Торнум",
+    "similar": "Селвок",
+    "initial": "Сосновая Обсерватория",
+    "revised": "Хрустальная Башня",
+    "other": "Южный Купол",
+    "common": "телескоп",
+    "word2": "метеорит",
+    "heading": "Лумерон телескоп метеорит",
+    "margins": [
+      "Лумерон: телескоп и метеорит внесены в черновой каталог.",
+      "Для Лумерон нужны телескоп и метеорит без видимых повреждений.",
+      "Лумерон отмечает: телескоп готов, метеорит ещё изучают.",
+      "На схеме Лумерон телескоп и метеорит показаны отдельно.",
+      "Лумерон уточняет размеры: телескоп выше, метеорит шире.",
+      "В записи Лумерон телескоп и метеорит получили новые номера.",
+      "Лумерон напоминает: телескоп и метеорит требуют сухого воздуха."
+    ],
+    "aside": "Вечер прошёл спокойно."
+  },
+  {
+    "target": "Ossivale",
+    "scope": "curation",
+    "alias": "stewardship",
+    "extra": "plumbing",
+    "team": "Veltrix",
+    "alternate": "Norbex",
+    "similar": "Veltrax",
+    "initial": "Amber Gallery",
+    "revised": "Slate Annex",
+    "other": "Birch Pavilion",
+    "common": "fossil",
+    "word2": "lantern",
+    "heading": "Ossivale fossil lantern studies",
+    "margins": [
+      "Ossivale pairs a fossil with a lantern for the opening display.",
+      "For Ossivale, the fossil needs shade; the lantern needs softer glass.",
+      "Ossivale keeps the fossil label beside the lantern sketch.",
+      "A low shelf lets Ossivale frame the fossil beneath the lantern.",
+      "Ossivale records dust near the fossil and glare from the lantern.",
+      "Can Ossivale show the fossil clearly with only one lantern?",
+      "Ossivale leaves space between the fossil case and the lantern base."
+    ],
+    "aside": "Rain cleared before noon."
+  },
+  {
+    "target": "Бризора",
+    "scope": "навигация",
+    "alias": "судовождение",
+    "extra": "озеленение",
+    "team": "Талвик",
+    "alternate": "Мерсук",
+    "similar": "Талвок",
+    "initial": "Лазурная бухта",
+    "revised": "Каменный причал",
+    "other": "Северный рейд",
+    "common": "парус",
+    "word2": "компас",
+    "heading": "Бризора парус компас",
+    "margins": [
+      "Бризора: парус просох, компас готов к проверке.",
+      "Для выхода Бризора нужны запасной парус и исправный компас.",
+      "Бризора проверяет, закрывает ли парус обзор на компас.",
+      "В описи Бризора парус указан выше, чем компас.",
+      "Бризора: после дождя парус потяжелел, а компас остался сухим.",
+      "Получит ли Бризора новый парус, прежде чем заменят компас?",
+      "Бризора сохраняет старый парус и латунный компас для выставки."
+    ],
+    "aside": "К вечеру стало тише."
+  }
+]

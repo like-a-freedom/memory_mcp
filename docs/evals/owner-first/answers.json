@@ -1,0 +1,14 @@
+{
+  "current": ["link", "initial", "initial"],
+  "destination": ["link", "revision", "revised"],
+  "together": ["transfer", "alternate", "other"],
+  "separate": ["transfer", "alternate", "other"],
+  "early": ["transfer", "alternate", "other"],
+  "first-topic": ["transfer", "alternate", "other"],
+  "second-topic": ["transfer", "alternate", "other"],
+  "exception": ["link", "initial", "initial"],
+  "missing": ["transfer", null, null],
+  "disputed": [null, null, null],
+  "unspecified": [null, null, null],
+  "ambiguous": [null, null, null]
+}
