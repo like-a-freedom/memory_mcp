@@ -178,12 +178,54 @@ covered zero answers in the original write order and 88 in reverse.
 The last three inserted notes in the original order are distractors.
 This explains the instability of that control.
 
-At eight, the reader correctly abstained on 24/32 missing destinations
-and 24/32 disputed assignments under L. E and R each achieved 20/32
-on each group. LE, LR and F achieved 32/32 on each. On answerable
-variants, unnecessary abstentions numbered 120 for L, 12 for E, 32
-for R and 96 for each combined method. These are **one-read** checks.
-The [two-read result](OWNER_FIRST.md#results) has a different budget.
+### What a shorter list hid
+
+For E5 alone, cutting the list from eight to three raised the number
+of old assignments visible without their replacement from 70 to 122.
+Newest-first had the same total number of correct abstentions as E5
+at eight, but it handled missing and disputed destinations differently.
+
+The next table counts verified answers by write order (128 possible
+per order), histories verified under both wordings and orders (64),
+and old evidence without a replacement (192 variants). The final
+columns count notes shown to the reader across all 320 variants.
+A note counts once per appearance in a prefix.
+
+| Order | Slots | Original / reversed | Stable | Old only | Draft / namesake / unrelated | All notes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| L | 3 | 28 / 32 | 8 | 72 | 156 / 40 / 112 | 888 |
+| E | 3 | 34 / 34 | 11 | 122 | 210 / 100 / 24 | 960 |
+| R | 3 | 0 / 88 | 0 | 40 | 192 / 168 / 160 | 960 |
+| LE | 3 | 29 / 33 | 8 | 62 | 156 / 70 / 136 | 960 |
+| LR | 3 | 28 / 40 | 8 | 56 | 156 / 44 / 148 | 960 |
+| F | 3 | 28 / 33 | 8 | 81 | 154 / 50 / 56 | 960 |
+| L | 8 | 40 / 40 | 12 | 56 | 232 / 160 / 160 | 1848 |
+| E | 8 | 87 / 87 | 42 | 70 | 318 / 180 / 178 | 2160 |
+| R | 8 | 96 / 88 | 32 | 40 | 240 / 240 / 240 | 2160 |
+| LE | 8 | 76 / 76 | 32 | 8 | 232 / 240 / 240 | 2160 |
+| LR | 8 | 76 / 76 | 32 | 8 | 232 / 240 / 240 | 2160 |
+| F | 8 | 76 / 76 | 32 | 8 | 232 / 240 / 240 | 2160 |
+
+Correct abstentions are separate for missing destinations and
+conflicting assignments, 32 variants each. Count an abstention on
+any of the 256 answerable variants as unnecessary. These are
+**one-read** checks. The [two-read result](OWNER_FIRST.md#results)
+has a different budget.
+
+| Order | Slots | Missing / 32 | Disputed / 32 | Unnecessary / 256 |
+| --- | ---: | ---: | ---: | ---: |
+| L | 3 | 24 | 24 | 124 |
+| E | 3 | 8 | 8 | 66 |
+| R | 3 | 24 | 24 | 128 |
+| LE | 3 | 26 | 26 | 132 |
+| LR | 3 | 28 | 28 | 132 |
+| F | 3 | 19 | 19 | 114 |
+| L | 8 | 24 | 24 | 120 |
+| E | 8 | 20 | 20 | 12 |
+| R | 8 | 24 | 16 | 32 |
+| LE | 8 | 32 | 32 | 96 |
+| LR | 8 | 32 | 32 | 96 |
+| F | 8 | 32 | 32 | 96 |
 
 ### Was the missing evidence on the next page?
 
