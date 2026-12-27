@@ -1,0 +1,6 @@
+[
+  {"target": "Claremont", "scope": "overnight", "hints": "dispatch register", "request": "Which bay handles overnight dispatch at Claremont under the latest confirmed team assignment?"},
+  {"target": "Fenwick", "scope": "ceramics", "hints": "museum inventory", "request": "Where is Fenwick's ceramics collection stored under the latest confirmed custody roster?"},
+  {"target": "Синица", "scope": "экскурсии", "hints": "расписание встреч", "request": "Где собирается группа на экскурсии клуба «Синица» по последнему утверждённому распределению?"},
+  {"target": "Таймыр", "scope": "рассада", "hints": "склад посадки", "request": "В какую теплицу проекта «Таймыр» направить рассаду по последнему утверждённому назначению?"}
+]
