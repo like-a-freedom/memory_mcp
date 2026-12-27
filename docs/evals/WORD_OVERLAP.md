@@ -5,8 +5,9 @@ recall made the right change or abstained correctly on 13 histories.
 With word overlap it did so on 11. Only two pairs separated the methods.
 Both struggled when the current value depended on a correction or a
 second message. See [field changes](#field-changes) for the failure
-analysis. This diagnostic leaves the [full DolphinBench
-result](DOLPHINBENCH_FULL_RESULTS.md) unchanged.
+analysis. The [supplement](#recovery-results) completed the 15 missing
+judgments. All 24 pairs now have both checks. This diagnostic leaves
+the [full DolphinBench result](DOLPHINBENCH_FULL_RESULTS.md) unchanged.
 
 ## Design · 27 December 2026
 
@@ -286,3 +287,49 @@ Use a separate ledger, replacement judgments and paired report. Replay
 with `python -B -m comparison.recovery.retry --output "$RUN" --replay`.
 Report the extra tokens and time separately. Any gains in the number
 of resolved pairs reflect measurement coverage.
+
+### Recovery results
+
+**15 of 15 judgments recovered on the first retry.** The
+[additional ledger](word-overlap/recovery-costs.csv) used 15 of 40
+permitted attempts. The authorization is closed. No Luna decision,
+completed Terra judgment or other failure was repeated. An offline
+replay and a separate recount verified the original order, identical
+prompts and settings, and unchanged primary CSVs. The recovery manifest
+at `e7119ef8` had SHA-256
+`d4e69d692a981f2ee6f6212ba43bd4ff12a6e5f08988758767169110bca8bcef`.
+
+| Combined outcome | Original pairs | [With recovery](word-overlap/recovery-pairs.csv) |
+| --- | ---: | ---: |
+| Both passed | 7 | 11 |
+| Ranked only | 0 | 2 |
+| Overlap only | 0 | 0 |
+| Both failed | 5 | 11 |
+| Unresolved | 12 | 0 |
+
+Terra found the explanation consistent with the visible records in
+47 of 48 decisions, including **all nine stale writes**. Only 24 decisions
+matched the required field state. The sole unsupported decision selected
+the hall for a different session and already failed the direct check.
+Terra saw the same partial evidence as Luna. It could not detect a
+correction omitted from that evidence. Keeping the independent field
+check prevents plausible explanations from hiding wrong actions.
+
+| Terra retries | Attempts | Input tokens | Output tokens | Median / p95 in seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Ranked | 9 | 2,440 | 401 | 7.741 / 11.823 |
+| Overlap | 6 | 1,698 | 275 | 7.302 / 8.327 |
+
+Recovery added 4,814 tokens. Across the 96 original and 15 supplemental
+reservations the CLI reported **at least 29,506 tokens** (25,569 input,
+3,937 output). Usage for the original HTTP 429 errors remains unknown.
+
+### Decision
+
+Keep the current server and client guidance. With only two discordant
+pairs, a general advantage over word overlap remains uncertain. Test
+whether a caller can recognize when to read on, including when a
+plausible value hides a correction. Separately test whether putting
+the user's question into the initial search retrieves missing links
+on new histories. Count newly displaced facts and stale values in
+both tests before measuring action quality again.

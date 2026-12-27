@@ -18,8 +18,11 @@ Nine pairs remain unresolved. The comparison recorded at least
 On 24 new synthetic histories, Luna made the right change or abstained
 correctly **13 times with ranked recall and 11 with word overlap**.
 Both methods failed all six requests that required linking two messages.
-Only two pairs differed. This 3.5.0 test used one fixed search and up
-to three visible notes. The effect on full DolphinBench tasks is unknown.
+Only two pairs differed. [Recovery](WORD_OVERLAP.md#recovery-results)
+completed all 15 interrupted judgments. Terra accepted the explanations
+for all nine stale writes. The corrections were missing from view.
+This 3.5.0 test used one fixed search and up to three visible notes.
+The effect on full DolphinBench tasks is unknown.
 
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the

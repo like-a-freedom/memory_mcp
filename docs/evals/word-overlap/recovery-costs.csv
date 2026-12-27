@@ -1,0 +1,16 @@
+name,status,reserved,elapsed_ms,input_tokens,cached_input_tokens,cache_write_input_tokens,output_tokens,reasoning_output_tokens
+1-05-ranked-judge,recorded,1,4878,283,0,0,47,0
+1-04-overlap-judge,recorded,1,7939,275,0,0,45,0
+1-03-ranked-judge,recorded,1,7741,258,0,0,49,0
+1-06-ranked-judge,recorded,1,7273,277,0,0,44,0
+1-17-overlap-judge,recorded,1,6724,299,0,0,51,0
+1-10-overlap-judge,recorded,1,5220,273,0,0,38,0
+1-22-ranked-judge,recorded,1,8646,254,0,0,48,0
+1-13-ranked-judge,recorded,1,7892,252,0,0,46,0
+1-13-overlap-judge,recorded,1,7879,279,0,0,51,0
+1-16-overlap-judge,recorded,1,8327,291,0,0,45,0
+1-16-ranked-judge,recorded,1,6187,261,0,0,45,0
+1-11-ranked-judge,recorded,1,5225,292,0,0,40,0
+1-07-overlap-judge,recorded,1,6535,281,0,0,45,0
+1-07-ranked-judge,recorded,1,11823,281,0,0,44,0
+1-02-ranked-judge,recorded,1,9942,282,0,0,38,0
