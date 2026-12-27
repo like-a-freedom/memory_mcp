@@ -120,7 +120,7 @@ with the last record retracted. Each other arm changes O independently.
 | A | On rows with roles swap words four and five | Adjacent pairs can change. Lengths and term counts stay fixed. |
 | D | Also insert both roles for j modulo 4 equal to 1 | Document frequency changes through 17 long rows. Track unchanged notes separately. |
 | C | Insert roles on even rows only | Coverage shifts from long to short rows at fixed document frequencies, lengths and pairs. |
-| L | Append five extra words to every row | Lengths change at a fixed mean. Term counts and pairs stay fixed. |
+| L | Replace the odd/even suffix rule with the first five words of extra on every row | Lengths change at a fixed mean. Term counts and pairs stay fixed. |
 | T | In rows with roles copy word five over six and seven over eight | Within-note frequency changes at fixed lengths, pairs and document frequencies. |
 
 The compact input digest in panel order, then O A D C L T, is
@@ -292,7 +292,8 @@ all 72 wide pools. Scores tied across eight in 189/216 searches
 (58 wide, 59 early and 72 late). All 72 wide searches tied across
 64. Neither half could reach 64. Within each project all intended
 changes to word counts, pair flags and lengths were checked on the
-actual analyzer outputs. No records escaped their windows or reappeared after withdrawal.
+actual analyzer outputs. No records escaped their windows or
+reappeared after withdrawal.
 The 12 private captures in collection index order have concatenated
 SHA-256 `b20b61aff2d5acaec5db27ca831e5609f13437c5e5fcdc5ae8daa09953517fd2`.
 

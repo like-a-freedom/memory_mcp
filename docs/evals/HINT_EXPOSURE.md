@@ -71,8 +71,8 @@ persona and ledger order is
 | Over 512 | 78 |
 
 The largest reconstructed pool had 1,562 matching messages before
-the cap. Exclusions in precedence order were two scope overrides
-or windows, one quoted query, 161 containing digits, three negations
+the cap. Exclusions in precedence order were two requests specifying
+a window, one quoted query, 161 containing digits, three negations
 and one other syntax. The remaining requests used ASCII letters,
 spaces or punctuation from `,.;!?-` and passed the two-word minimum.
 Exclusions can overlap. Count each once.
@@ -252,9 +252,12 @@ The 88 missing occurrences in failures with hints split into 55
 already selected, 15 more found through date partitions and 18
 unreached. Changing the time range can change eligibility, competition
 and weights. It cannot identify the precise cause of each omission.
-One limited call in a pass had a scope restriction. All missing links
-in that task were already accounted for, so no gap remains unclassified
-on that account. The 116 occurrences without hints did not test this
+One limited search in a passing task requested a window. The server
+left it unapplied because the time axis was ambiguous. The replay
+skipped partitioning whenever a window was requested, even in this
+case. See [the scope rules](dolphinbench-2026-12-25/README.md#row-keys-and-denominators).
+All missing links in that task were already accounted for through
+the other checks. The 116 occurrences without hints did not test this
 path at all.
 
 [Reach by task](scoring/reach.csv) supersedes the preliminary bounds
@@ -295,7 +298,7 @@ only the optional opening with the original wording and detail, as
 one extra page alongside all existing reads. The [probe](../../crates/eval-harness/participants/dolphinbench/study_diagnostics.py#L512)
 kept the original detail setting (126 full, 42 standard and 18
 default). This clarifies “full-text” in the registration at
-`4a5158fe`. We used the hints probe throughout. Leave the observed requests
+`4a5158fe`. We used `probe=hints` throughout. Leave the observed requests
 and grades unchanged. Include graded passes with the same gap condition.
 Split by whether any hints-only search succeeded, report new links,
 tasks helped, complete coverage, primary bytes and unlisted items.
