@@ -3,6 +3,8 @@
 **[Results](#results) · 27 December 2026.** Searching for the visible
 team raised verified answers from 96 to 112 of 144. It missed every
 transfer of responsibility that paging found. Reject the rule.
+The [next comparison](RESPONSIBILITY.md#results) tested optional team
+and responsibility clues on fresh histories.
 
 ## Registration · 27 December 2026
 

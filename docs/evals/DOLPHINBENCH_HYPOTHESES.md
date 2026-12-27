@@ -61,7 +61,7 @@ comparisons measured sources, passages or decisions from a fixed reader.
 | [Decide when to read on from the first reply](READ_CHOICE.md#results) | **Rejected.** Verified answers rose from 40 to 72 on 120 pairs. Eight abstentions became stale answers. | A complete excerpt can still omit a later correction elsewhere. |
 | [Add the question to the opening search](FIRST_SEARCH.md#results) | **Rejected.** Both passages appeared in 42/48 answerable variants, up from 32. Only one of four linked histories improved across wordings. | Require gains across paraphrases before changing guidance. |
 | [Require the visible team on the second read](VISIBLE_BINDING.md#results) | **Rejected.** The lookup gained 32 verified answers and lost 16 on 192 pairs. Every loss followed a transfer. | A transfer can omit the former team. |
-| [Use the team and responsibility as hints](RESPONSIBILITY.md) | **Registered.** Compare with paging or stopping in 384 paired variants. | Check transfers and revisions separately with and without a cursor. |
+| [Use the team and responsibility as hints](RESPONSIBILITY.md#results) | **Rejected.** Verified answers rose from 160 to 240 of 288. Unsupported choices fell from 192 to zero across 384 pairs. The search gained 96 answers but lost 16 separate destinations. | The new team appeared too late. Bytes and p95 exceeded limits. Keep the two-read budget. |
 
 ## Actions and grading
 
@@ -84,6 +84,7 @@ agent prompts and product rules.
 | Question | What would resolve it? |
 | --- | --- |
 | Does a missing address block a chat draft? | Vary only the [directory entry](DRAFT_CLARIFICATION.md). Cross with missing content. Count usable, partial and withheld drafts, unauthorized changes and false receipts. Repeat on new projects. |
+| Can the first read identify the current owner? | Replace one topic clue with the requested responsibility. Hold the second read fixed. Check [separate destinations](RESPONSIBILITY.md#which-evidence-reached-the-reader), paraphrases and missing answers. Keep paging as the cost and safety reference. |
 | Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
 | Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
 | Can a rule transfer to a new identifier? | Contrast an exact object, its class and a namesake. Count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |

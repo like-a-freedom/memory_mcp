@@ -32,6 +32,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does including the request in the first search preserve corrections and links?](issues/14-first-search.md) It recovered ten complete links without losing a correction. Only one of four linked histories improved across wordings. Keep guidance unchanged and test [a lookup using the visible binding](issues/15-current-version.md).
 - [Does a lookup using a visible binding catch revisions outside the initial search?](issues/15-current-version.md) It gained 32 verified answers but lost 16 when another team took over. Reject the rule. Test [whether one follow-up can find both a new team and a new destination](issues/17-responsibility.md).
 - [Does a request for clarification actually hold up a draft?](issues/16-draft-clarification.md) Eight user requests accompanied usable work. Required codes identified all 16 usable drafts, but the wait rule left 18 of 44 known cases unresolved. Test [whether an unlisted address causes the client to withhold a usable draft](issues/18-draft-directory.md).
+- [Can one follow-up find both a new team and a new destination?](issues/17-responsibility.md) It verified 80 more answers overall but lost 16 separate destinations and exceeded byte and latency limits. Reject the rule and [test when to identify the owner](issues/19-responsibility-first.md).
 
 ## Not yet specified
 

@@ -79,9 +79,13 @@ on new histories or the power to detect a five-point gain.
    a second search for the visible team gained 32 verified answers
    and lost 16. With a visible team and a cursor, both paths verified
    48 of 64. Paging missed corrections outside the topic and the lookup
-   missed transfers. Next, check whether a single follow-up can surface
-   both types of change on independent material. Keep fuller agent
-   workflows and longer histories as separate tests.
+   missed transfers. In [384 new pairs](RESPONSIBILITY.md#results),
+   optional hints recovered both types of change. The new search
+   gained 96 verified answers and lost 16 separate destinations. It
+   also exceeded the limits on bytes and p95. Keep current guidance.
+   Next, vary one clue in the opening. Check whether the first read
+   can identify the current owner in time to verify the destination
+   on the second read. Use fresh projects and keep both budgets fixed.
 2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
    and timed phases for import, interaction and grading. Record median
    and p95 on completed attempts, failures and timeouts separately.
