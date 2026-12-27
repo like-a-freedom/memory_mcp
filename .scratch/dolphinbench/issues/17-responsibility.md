@@ -1,7 +1,8 @@
 # Can one follow-up find both a new team and a new destination?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 15
 
 ## Question
