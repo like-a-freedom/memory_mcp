@@ -33,9 +33,9 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does a lookup using a visible binding catch revisions outside the initial search?](issues/15-current-version.md) It gained 32 verified answers but lost 16 when another team took over. Reject the rule. Test [whether one follow-up can find both a new team and a new destination](issues/17-responsibility.md).
 - [Does a request for clarification actually hold up a draft?](issues/16-draft-clarification.md) Eight user requests accompanied usable work. Required codes identified all 16 usable drafts, but the wait rule left 18 of 44 known cases unresolved. Test [whether an unlisted address causes the client to withhold a usable draft](issues/18-draft-directory.md).
 - [Can one follow-up find both a new team and a new destination?](issues/17-responsibility.md) It verified 80 more answers overall but lost 16 separate destinations and exceeded byte and latency limits. Reject the rule and [test when to identify the owner](issues/19-responsibility-first.md).
-- [Does an unlisted address cause the client to withhold a usable draft?](issues/18-draft-directory.md) Both losses occurred on one project and only one followed a directory read. No replication. Check [whether the client can check available facts before asking the user to repeat them](issues/20-check-before-asking.md).
+- [Does an unlisted address cause the client to withhold a usable draft?](issues/18-draft-directory.md) Both losses occurred on one project and only one followed a directory read. No replication.
 - [Can the first read identify the current owner in time to verify the destination?](issues/19-responsibility-first.md) Replacing a topic word with the role gained 72 verified answers and lost 16 against each control. All losses involved paraphrases. Reject the rule and [test wording while keeping both topic clues](issues/21-paraphrased-corrections.md).
-- [Does search miss corrections under paraphrase when both topic clues stay?](issues/21-paraphrased-corrections.md) Only one correction disappeared. Neither wording found the destination in either split handoff. [Check crowded histories](issues/22-crowded-sources.md) first. The [client clarification study](issues/20-check-before-asking.md) needs a separate budget.
+- [Does search miss corrections under paraphrase when both topic clues stay?](issues/21-paraphrased-corrections.md) Only one correction disappeared. Neither wording found the destination in either split handoff. [Check crowded histories](issues/22-crowded-sources.md) first.
 - [Can a full first page preserve related evidence without displacing corrections?](issues/22-crowded-sources.md) A fixed time split lost complete sets without a gain. Only two of eight split projects kept both links across variants with hints. [Separate repeated prose and term coverage](issues/23-repeated-logs.md).
 - [Does routine wording or overlap with the request displace a matching update?](issues/23-repeated-logs.md) Role labels in routine notes affected complete evidence in six projects at 64. Sentence variation alone did not. No retrieval change.
 - [Which scores displaced matching updates?](issues/24-hint-scoring.md) All 36 omitted required matches per mode scored below the 64th note. Seven of eight gains in the term replacement came from competing counts and pairs at fixed weights.
@@ -50,14 +50,17 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Could a longer read of the same source add evidence?](issues/33-excerpt-scope.md) Three failures had more text available for a missing listed link. The agent already saw the full text of every qualifying alternative in the reviewed failures.
 - [Were other missing messages observed nearby?](issues/34-nearby-observations.md) Around the first visible time four failures had a new listed source. Every matching position also appeared in one of two existing probes.
 - [Can a client choose a follow-up by cursor type?](issues/35-one-follow-up.md) Preferring a hints-only continuation gained six complete sets and lost eight against the optional opening in failures. Keep both options.
+- [Does a missing word recover evidence?](issues/36-missing-clue.md) The extra word gained one complete set in failures against the original optional wording and lost six. Leave wording to the caller.
+- [Does checking the record before asking help?](issues/20-check-before-asking.md) Both arms passed eight of eight available cases. The new instruction lost an abstention and a send. Keep existing behavior. No remaining budget.
 
-## Next question
+## Implementation
 
-[Can one omitted clue help without losing the subject?](issues/36-missing-clue.md) Test one addition from the public request at the original request study's cutoff. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
-
-## Not yet specified
-
-Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test still depends on independent evidence. Revisit server changes after isolating losses that persist across client search and revision checks.
+All 36 study decisions are recorded. Review the two changes to
+`recall` that preserve source order and eligibility. Mark clipped
+prefixes individually and allow an explicit overview page size.
+Verify budget and cursor behavior, default compatibility and access
+boundaries before closing. Reopen a study only if new evidence could
+change a product decision.
 
 ## Out of scope
 
