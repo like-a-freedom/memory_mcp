@@ -244,6 +244,21 @@ class Journal(unittest.IsolatedAsyncioTestCase):
 
 
 class Transport(unittest.IsolatedAsyncioTestCase):
+    async def test_stream_error_keeps_only_the_category_status_and_retry_flag(self):
+        from native_transport import Connection
+
+        child = AsyncMock()
+        child.stdout.readline.return_value = (
+            b'{"method":"error","params":{"willRetry":true,"error":{"message":"private",'
+            b'"codexErrorInfo":{"responseStreamDisconnected":{"httpStatusCode":503}}}}}'
+        )
+        with self.assertRaises(ValueError) as caught:
+            await Connection(child, None).read()
+        self.assertIn("responseStreamDisconnected", str(caught.exception))
+        self.assertIn("503", str(caught.exception))
+        self.assertIn("willRetry=True", str(caught.exception))
+        self.assertNotIn("private", str(caught.exception))
+
     def setUp(self):
         from pathlib import Path
 

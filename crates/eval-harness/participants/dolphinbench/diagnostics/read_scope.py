@@ -118,7 +118,7 @@ async def execute(output, cli, auth, panel, *, reserved=None):
 
     for r, order in enumerate(orders):
         pending = [i for i in order if f"{r}-{i:02}" not in (reserved or {})]
-        for batch in batched(pending, 2 if reserved else 4):
+        for batch in batched(pending, 1 if reserved else 4):
             async with asyncio.TaskGroup() as group:
                 for i in batch:
                     group.create_task(review(root / f"{r}-{i:02}", panel[i].text))
@@ -182,7 +182,11 @@ def verify_plan(output, plan):
         update["previous"] != sha(path)
         or update["scripts"] != current
         or prior.keys() != current.keys()
-        or any(prior[k] != current[k] for k in prior if k != controller)
+        or any(
+            prior[k] != current[k]
+            for k in prior
+            if k not in {controller, "native_transport.py"}
+        )
         or not update["reserved"]
     ):
         raise ValueError("Unregistered continuation")

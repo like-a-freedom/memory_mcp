@@ -13,6 +13,29 @@ from action_scope import cases
 
 
 class FrozenPanel(unittest.TestCase):
+    def test_reviewed_error_diagnostics_preserve_the_original_request_set(self):
+        from read_scope import manifest, verify_plan
+        from release import sha
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        path = root / "plan.json"
+        plan = manifest(list(cases()), Path(sys.executable))
+        old = json.loads(json.dumps(plan))
+        old["scripts"]["native_transport.py"] = "previous"
+        path.write_text(json.dumps(old))
+        reserved = {"0-00": {"native.json": [1, "original"]}}
+        (root / "continuation.json").write_text(
+            json.dumps(
+                {
+                    "previous": sha(path),
+                    "scripts": plan["scripts"],
+                    "reserved": reserved,
+                }
+            )
+        )
+
+        self.assertEqual(verify_plan(root, plan), reserved)
+
     def test_controller_update_cannot_authorize_changed_judge_instructions(self):
         from read_scope import manifest, verify_plan
         from release import sha

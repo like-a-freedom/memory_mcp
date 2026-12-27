@@ -81,6 +81,46 @@ async def isolated(binary, auth):
                 await asyncio.wait_for(child.wait(), 5)
 
 
+def _failure(event):
+    # Never include server-supplied messages, URLs, identifiers or unknown keys.
+    params = event.get("params", {})
+    if not isinstance(params, dict):
+        return "Codex request failed"
+    error = event.get("error", params.get("error"))
+    info = error.get("codexErrorInfo") if isinstance(error, dict) else None
+    category, status = "unknown", None
+    if isinstance(info, str) and info in {
+        "rateLimitExceeded",
+        "usageLimitExceeded",
+        "sessionBudgetExceeded",
+        "serverOverloaded",
+        "internalServerError",
+        "badRequest",
+        "unauthorized",
+        "modelNotFound",
+        "contextWindowExceeded",
+        "policyCapacityUnavailable",
+    }:
+        category = info
+    elif isinstance(info, dict):
+        for key in (
+            "httpConnectionFailed",
+            "responseStreamConnectionFailed",
+            "responseStreamDisconnected",
+            "responseTooManyFailedAttempts",
+        ):
+            if isinstance(info.get(key), dict):
+                category = key
+                code = info[key].get("httpStatusCode")
+                if type(code) is int and 100 <= code <= 599:
+                    status = code
+                break
+    retry = params.get("willRetry")
+    if type(retry) is not bool:
+        retry = None
+    return f"Codex request failed ({category}, HTTP={status}, willRetry={retry})"
+
+
 class Connection:
     def __init__(self, child, cwd):
         self.child = child
@@ -99,7 +139,7 @@ class Connection:
             raise ValueError("Unexpected Codex EOF")
         event = load_json(line)
         if "error" in event or event.get("method") == "error":
-            raise ValueError("Codex request failed")
+            raise ValueError(_failure(event))
         return event
 
     async def request(self, index, method, params):

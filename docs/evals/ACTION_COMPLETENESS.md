@@ -126,3 +126,12 @@ concurrency settings.
 
 Original plan SHA-256 `b3e96fb1eec4a8db45fce7bb15c278d93b2d1b3c8e0770463510a6bb8849a53a`.
 Reservation inventory SHA-256 `fe64565d02cb040ee8d0cc34bed8a279a3ddca8d6cb35030eb6298235011ffa5`.
+
+The first continuation completed two more readings and stopped on
+another request error. Charge both new interrupted slots. Preserve all
+12 reservations, including six without recorded usage. Continue serially
+on the untouched suffix with the same stop rule. The reviewed transport
+change may expose only allowlisted failure categories, HTTP status and
+the retry flag. It leaves requests, tools, retry behavior and scoring
+unchanged. Pin each new inventory and check the earlier files against
+their original hashes before proceeding.
