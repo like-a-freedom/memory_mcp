@@ -189,3 +189,85 @@ def identify(text,args):
 With all 596 traces before the cutoff check, 377 had no shared
 non-year run, including those without a search. Exactly one run
 matched in 166 and more than one in 53. No values are exported.
+
+## Results · the recognizer missed the positive controls
+
+**Inconclusive for identifier scope.** Zero of the 119 failures
+met the strict rule. That says little about the mechanism. In the
+[earlier annotated subset](dolphinbench-2026-12-25/numbers.csv),
+**all ten** requests with a number naming an action target landed
+in the ambiguous group. This was a selected set of numerical
+mismatches. It cannot estimate recall on all requests. We did not
+adapt the patterns to those examples or start a transfer trial.
+
+### Where the three references went
+
+Of the 596 completed traces, 36 had no request for a checked tool
+and 78 had no successful search before that request. Of those 114,
+66 did have a successful search elsewhere in the trace and 48 had
+none. This leaves 482 early openings, all using query alone. The
+first search order and selector agreed with the archived read
+ledger throughout. The three unique codes were all in this subset.
+
+* The same code occurred in the first query in two tasks. Both
+  subsequently reached every listed link before the cutoff. One
+  passed and one failed.
+* The third query did not contain the code. That task failed with
+  two missing links. Each had a listed text with the digits, but
+  none had the complete form.
+* No typed reference qualified, including for the weaker digits-only
+  comparison. No opening offered a code in the hints field.
+
+### Broader sensitivity check
+
+The three middle columns count **tasks** by the number of non-year
+digit runs shared between the public request and the first query.
+For exactly one shared run, the last two columns count tasks with
+at least one missing fact lacking that run in every listed text,
+then such facts / all missing facts in those one-run tasks. The
+run can refer to an amount, a date fragment or a different object.
+
+| Grade and early coverage | Tasks | Zero | One | Several | Tasks lacking digits | Affected / missing facts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fail · complete on opening | 27 | 22 | 4 | 1 | 0 | 0 / 0 |
+| Fail · complete later | 32 | 18 | 9 | 5 | 0 | 0 / 0 |
+| Fail · gaps | 119 | 79 | 27 | 13 | 18 | 31 / 44 |
+| Pass · complete on opening | 95 | 74 | 18 | 3 | 0 | 0 / 0 |
+| Pass · complete later | 142 | 63 | 58 | 21 | 0 | 0 / 0 |
+| Pass · gaps | 67 | 39 | 23 | 5 | 15 | 25 / 38 |
+
+The broad pattern occurred in **18/27 failures and 15/23 passes**
+with gaps and one shared run. Six of those 18 failures had an
+action target in the old annotations, two an instance and one a
+period. Nine had no annotation. The optional opening added at least
+one link in six and all missing links in four of the 18. It gave
+no new link in the other 12. Among the 15 passes the corresponding
+counts were five, four and ten. No gain need involve the same fact
+as the digit mismatch.
+
+Of the [12 failures beyond paging](YEAR_AND_CONSTRAINTS.md#starting-groups-and-intersections)
+without a successful hints-only search, nine had no shared non-year
+run. Three had one. Two of those three lacked that run in all sources
+of at least one missing fact. The prior annotations describe one
+action target and one instance. The other ten cases remain outside
+that narrower observation. Do not equate any of these results with
+a failed search or authorization to transfer a rule.
+
+### Recount
+
+[Overlap](scope/overlap.csv) covers the 482 early searches. Join
+persona and task to the two frozen tables, [tasks](dolphinbench-2026-12-25/tasks.csv),
+[reach](scoring/reach.csv) and [openings](dolphinbench-2026-12-25/openings.csv).
+A blank is inapplicable. Lack columns count missing fact occurrences
+with no listed alternative containing the reference, its numeric
+part, or the one shared run respectively. Compare prior_facts_first_query
+and prior_facts_with_source against facts for the three coverage groups.
+Use new_to_prior from hints to count extra links at the same cutoff.
+Only the private archive supports rechecking the underlying joins.
+
+We checked stored source counts, first-page counts and earlier primary
+links against the recorded IDs. The 36 traces without a checked
+request have an undefined cutoff. They were kept out of the early
+groups. The strict test needs an independent reference set spanning
+written forms and meanings before reuse. Check alternative evidence
+first. Keep the original grades and literal matching rules.
