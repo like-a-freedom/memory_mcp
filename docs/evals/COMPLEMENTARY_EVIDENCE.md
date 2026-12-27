@@ -138,3 +138,19 @@ unverified per-call tails identified in the [archive cross-check](HINT_EXPOSURE.
 explicit. This is a retrospective check of reach. It cannot change
 the synthetic decision, identify the decisive passage or measure a
 new action score.
+
+## Archive flags before joining links
+
+The [144 plain searches](complement/archive.csv) matched the frozen
+prediction digest and every original opening ID in order. One had
+no further source. Among 7,983 later source occurrences in the other
+143 searches, 1,386 added a hint word and 224 added an adjacent pair.
+Either feature was present in 1,542 occurrences across 93 searches
+and 88 tasks. A source may supply both.
+
+Read mask as a **string**, one character per later position in
+reconstructed order. The low bit means a new word and the next bit
+a new pair. Zero is neither. Retain leading zeroes. Counts use
+distinct primary sources per search. A continuation within an already
+seen source cannot qualify. This feature ledger has SHA-256
+`b0dad9722a6e1ca1cf7df8115560292f847b75fbdfe08bfc3f20b9680fe9ce97`.
