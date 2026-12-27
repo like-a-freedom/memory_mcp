@@ -1,7 +1,8 @@
 # Does ranked recall beat word overlap under the same evidence budget?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 04
 
 ## Question
