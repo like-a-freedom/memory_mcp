@@ -170,6 +170,51 @@ class Journal(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "ledger"):
             replay(self.folder)
 
+    async def test_repeated_usage_before_final_message_is_one_boundary(self):
+        import json
+        from unittest.mock import MagicMock, patch
+
+        from native_codex import NativeCodex
+
+        path = self.folder / "repetition"
+        path.mkdir()
+        backend = NativeCodex(None, None, path)
+        client = AsyncMock()
+        client.start.return_value = ("T", "A")
+        count = {
+            "method": "thread/tokenUsage/updated",
+            "params": {"tokenUsage": usage(1)},
+        }
+        client.read.side_effect = [
+            {"method": "item/completed", "params": {"item": USER}},
+            {
+                "method": "item/tool/call",
+                "params": {**call("x"), "threadId": "T", "turnId": "A"},
+                "id": 9,
+            },
+            {"method": "item/completed", "params": {"item": completed("x")}},
+            count,
+            {"method": "item/started", "params": {"item": ANSWER}},
+            count,
+            {"method": "item/completed", "params": {"item": ANSWER}},
+            {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": usage(2)}},
+            {
+                "method": "turn/completed",
+                "params": {"turn": {"id": "A", "status": "completed"}},
+            },
+        ]
+        connection = MagicMock()
+        connection.__aenter__.return_value = client
+        with patch("native_transport.isolated", return_value=connection):
+            messages = await backend.interact(
+                TEXT, backend.settings(CATALOG), AsyncMock(return_value=RESULT)
+            )
+        self.assertEqual(messages, self.messages)
+        self.assertEqual(backend.accounting()["model_calls"], 2)
+        self.assertEqual(
+            json.loads((path / "native.json").read_bytes())["repeated_usage_after"], [4]
+        )
+
     async def test_unmatched_usage_keeps_evidence_without_accepting_a_response(self):
         import json
         from unittest.mock import MagicMock, patch

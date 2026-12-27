@@ -283,6 +283,14 @@ class NativeCodex:
                         raise
                     events.append({"item": item})
                 elif method == "thread/tokenUsage/updated":
+                    # The CLI may repeat the last cumulative update at item/start.
+                    # Never coalesce across a new call or completed item.
+                    if events and events[-1] == {"usage": p["tokenUsage"]}:
+                        journal.setdefault("repeated_usage_after", []).append(
+                            len(events)
+                        )
+                        save(self.folder / "native.json", journal)
+                        continue
                     # Persist even a rejected boundary, without settling the ledger.
                     events.append({"usage": p["tokenUsage"]})
                     save(self.folder / "native.json", journal)
