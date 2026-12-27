@@ -31,6 +31,13 @@ gains involved two linked notes. Only one of the four linked histories
 improved with both wordings. The change failed the replication check.
 These 16 synthetic histories tested retrieval on 3.5.0 without an agent.
 
+**27 December · [A second search for the visible team](VISIBLE_BINDING.md#results).**
+On 3.5.0 a deterministic reader verified **112 of 144** answerable
+variants with the lookup and 96 with paging. It gained 32 and lost
+16. All losses came from missing a transfer to another team. Both
+paths started from the same reply in each of 192 synthetic pairs.
+We rejected the rule. No actions were tested.
+
 **27 December · [When to read on](READ_CHOICE.md#results).** On 120
 synthetic pairs, one optional read raised verified answers from 40 to
 72. It corrected eight stale answers and introduced eight others.
@@ -146,8 +153,10 @@ The original task grades stand.
    found identical openings with three different revision histories.
    The [first-search test](FIRST_SEARCH.md#where-the-second-fact-disappeared)
    left six cases with the right team and no value anywhere in the
-   reply. Test whether a lookup using a visible group finds the missing
-   value and later revisions.
+   reply. A [lookup using the visible team](VISIBLE_BINDING.md#what-the-second-read-changed)
+   recovered separate destinations but missed transfers of responsibility.
+   Test whether one follow-up can check both the original responsibility
+   and the team's destination within the same budget.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing

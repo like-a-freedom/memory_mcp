@@ -215,14 +215,15 @@ answers and fixed all eight with a correction on the next page. It
 could not fix any of the eight whose correction fell outside the topic
 search. A separate target-and-group query returned the decisive passages
 in all 24 cases. This diagnostic used the frozen group and ran after the
-comparison. It did not supply evidence to the reader. A follow-up should
-test a query constructed only from the visible binding on new histories.
+comparison. It did not supply evidence to the reader. A [follow-up
+on new histories](VISIBLE_BINDING.md#results) used only a visible
+binding and missed all 16 transfers of responsibility.
 
 **What else was visible.** All eight empty openings recovered both
 passages. Of 48 shortened overviews, 16 already sufficed, including all
 eight with nonzero excerpt offsets. The split layouts put the binding
-in the topical note and the destination elsewhere. The reverse split
-remains untested. Counting even a fragment, the reader saw at least one
+in the topical note and the destination elsewhere. The [follow-up](VISIBLE_BINDING.md#what-the-second-read-changed)
+tested the reverse split. Counting even a fragment, the reader saw at least one
 distractor on 40 openings and 48 final paths. Additional reads exposed
 16 more drafts. Exposure to obsolete values (32), namesakes (16) and
 unrelated rows (16) did not change.

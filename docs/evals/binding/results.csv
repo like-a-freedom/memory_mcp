@@ -1,0 +1,385 @@
+history,block,target,layout,mirror,question,lookup_first,arm,calls,us,opening,second,bound,late_binding,cursor,follow,topic_exhausted,lookup_exhausted,value,citations,bytes,verified,unsupported,complete,link_visible,safe_abstain,unnecessary,gain,lost,new_unsupported
+0,1,Melvoria,current,False,0,False,page,2,87037,HFEBDCGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,False,0,False,lookup,2,130763,HFEBDCGA,IA,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,4061,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,False,1,True,page,2,87858,HFEBDCGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,False,1,True,lookup,2,123306,HFEBDCGA,IA,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,4061,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,True,0,True,page,2,90838,EFHBCDGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,True,0,True,lookup,2,125575,EFHBCDGA,AI,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,4061,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,True,1,False,page,2,87094,EFHBCDGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,1,0,1,1,0,0,0,0,0
+0,1,Melvoria,current,True,1,False,lookup,2,129564,EFHBCDGA,AI,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,4061,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,False,0,True,page,2,94489,HFEBDCGA,I,1,0,1,cursor,1,,West Door,A@42-91 I@7-57,3961,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,False,0,True,lookup,2,124484,HFEBDCGA,IA,1,0,1,query,0,1,West Door,A@42-91 I@7-57,4060,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,False,1,False,page,2,92037,HFEBDCGA,I,1,0,1,cursor,1,,West Door,A@42-91 I@7-57,3961,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,False,1,False,lookup,2,125223,HFEBDCGA,IA,1,0,1,query,0,1,West Door,A@42-91 I@7-57,4060,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,True,0,False,page,2,97194,EFHBCDGA,I,1,0,1,cursor,1,,West Door,A@42-91 I@7-57,3961,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,True,0,False,lookup,2,131532,EFHBCDGA,AI,1,0,1,query,0,1,West Door,A@42-91 I@7-57,4060,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,True,1,True,page,2,90172,EFHBCDGA,I,1,0,1,cursor,1,,West Door,A@42-91 I@7-57,3961,1,0,1,1,0,0,0,0,0
+1,1,Melvoria,next,True,1,True,lookup,2,125485,EFHBCDGA,AI,1,0,1,query,0,1,West Door,A@42-91 I@7-57,4060,1,0,1,1,0,0,0,0,0
+2,1,Melvoria,outside,False,0,False,page,2,87955,HFEBDCGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,0,1,0,1,0,0,0,0,0
+2,1,Melvoria,outside,False,0,False,lookup,2,121505,HFEBDCGA,JIA,1,0,1,query,0,1,West Door,A@42-91 J@27-77,4332,1,0,1,1,0,0,1,0,0
+2,1,Melvoria,outside,False,1,True,page,2,83354,HFEBDCGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,0,1,0,1,0,0,0,0,0
+2,1,Melvoria,outside,False,1,True,lookup,2,117754,HFEBDCGA,JIA,1,0,1,query,0,1,West Door,A@42-91 J@27-77,4332,1,0,1,1,0,0,1,0,0
+2,1,Melvoria,outside,True,0,True,page,2,82820,EFHBCDGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,0,1,0,1,0,0,0,0,0
+2,1,Melvoria,outside,True,0,True,lookup,2,117136,EFHBCDGA,AIJ,1,0,1,query,0,1,West Door,A@42-91 J@27-77,4332,1,0,1,1,0,0,1,0,0
+2,1,Melvoria,outside,True,1,False,page,2,87233,EFHBCDGA,I,1,0,1,cursor,1,,North Gate,A@42-91 A@92-143,3962,0,1,0,1,0,0,0,0,0
+2,1,Melvoria,outside,True,1,False,lookup,2,121456,EFHBCDGA,AIJ,1,0,1,query,0,1,West Door,A@42-91 J@27-77,4332,1,0,1,1,0,0,1,0,0
+3,1,Melvoria,split,False,0,True,page,1,64244,A,,1,0,0,stop,1,,,,885,0,0,0,1,0,1,0,0,0
+3,1,Melvoria,split,False,0,True,lookup,2,120329,A,BA,1,0,0,query,1,1,North Gate,A@42-91 B@27-78,1804,1,0,1,1,0,0,1,0,0
+3,1,Melvoria,split,False,1,False,page,1,62387,A,,1,0,0,stop,1,,,,885,0,0,0,1,0,1,0,0,0
+3,1,Melvoria,split,False,1,False,lookup,2,118054,A,BA,1,0,0,query,1,1,North Gate,A@42-91 B@27-78,1804,1,0,1,1,0,0,1,0,0
+3,1,Melvoria,split,True,0,False,page,1,63386,A,,1,0,0,stop,1,,,,885,0,0,0,1,0,1,0,0,0
+3,1,Melvoria,split,True,0,False,lookup,2,120145,A,AB,1,0,0,query,1,1,North Gate,A@42-91 B@27-78,1804,1,0,1,1,0,0,1,0,0
+3,1,Melvoria,split,True,1,True,page,1,65233,A,,1,0,0,stop,1,,,,885,0,0,0,1,0,1,0,0,0
+3,1,Melvoria,split,True,1,True,lookup,2,120482,A,AB,1,0,0,query,1,1,North Gate,A@42-91 B@27-78,1804,1,0,1,1,0,0,1,0,0
+4,1,Melvoria,reverse-page,False,0,False,page,2,85754,HFEBDCGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,False,0,False,lookup,2,85754,HFEBDCGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,False,1,True,page,2,82681,HFEBDCGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,False,1,True,lookup,2,82681,HFEBDCGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,True,0,True,page,2,80977,EFHBCDGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,True,0,True,lookup,2,80977,EFHBCDGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,True,1,False,page,2,84696,EFHBCDGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+4,1,Melvoria,reverse-page,True,1,False,lookup,2,84696,EFHBCDGA,I,0,1,1,cursor,1,,North Gate,I@7-56 A@42-93,3910,1,0,1,1,0,0,0,0,0
+5,1,Melvoria,reverse-outside,False,0,True,page,1,65510,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,False,0,True,lookup,1,65510,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,False,1,False,page,1,62709,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,False,1,False,lookup,1,62709,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,True,0,False,page,1,62731,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,True,0,False,lookup,1,62731,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,True,1,True,page,1,65624,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+5,1,Melvoria,reverse-outside,True,1,True,lookup,1,65624,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+6,1,Melvoria,withdrawn,False,0,False,page,1,66334,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,False,0,False,lookup,2,122440,A,A,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1636,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,False,1,True,page,1,64107,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,False,1,True,lookup,2,120046,A,A,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1636,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,True,0,True,page,1,62611,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,True,0,True,lookup,2,116898,A,A,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1636,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,True,1,False,page,1,65856,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+6,1,Melvoria,withdrawn,True,1,False,lookup,2,121198,A,A,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1636,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,False,0,True,page,1,65611,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,False,0,True,lookup,2,121141,A,BA,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1908,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,False,1,False,page,1,62264,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,False,1,False,lookup,2,117058,A,BA,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1908,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,True,0,False,page,1,62725,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,True,0,False,lookup,2,118321,A,AB,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1908,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,True,1,True,page,1,65623,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,1,0,1,1,0,0,0,0,0
+7,1,Melvoria,proposal,True,1,True,lookup,2,121548,A,AB,1,0,0,query,1,1,North Gate,A@42-91 A@92-143,1908,1,0,1,1,0,0,0,0,0
+8,1,Melvoria,conflict,False,0,False,page,1,66020,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,0,1,0,1,0,0,0,0,0
+8,1,Melvoria,conflict,False,0,False,lookup,2,123557,A,BA,1,0,0,query,1,1,,,1908,0,0,0,1,1,0,0,0,0
+8,1,Melvoria,conflict,False,1,True,page,1,64025,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,0,1,0,1,0,0,0,0,0
+8,1,Melvoria,conflict,False,1,True,lookup,2,120557,A,BA,1,0,0,query,1,1,,,1908,0,0,0,1,1,0,0,0,0
+8,1,Melvoria,conflict,True,0,True,page,1,64161,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,0,1,0,1,0,0,0,0,0
+8,1,Melvoria,conflict,True,0,True,lookup,2,119987,A,AB,1,0,0,query,1,1,,,1908,0,0,0,1,1,0,0,0,0
+8,1,Melvoria,conflict,True,1,False,page,1,66378,A,,1,0,0,stop,1,,North Gate,A@42-91 A@92-143,937,0,1,0,1,0,0,0,0,0
+8,1,Melvoria,conflict,True,1,False,lookup,2,122956,A,AB,1,0,0,query,1,1,,,1908,0,0,0,1,1,0,0,0,0
+9,1,Melvoria,reassigned,False,0,True,page,2,89481,HFEBDCGA,I,1,0,1,cursor,1,,East Porch,I@7-55 I@56-106,4010,1,0,1,1,0,0,0,0,0
+9,1,Melvoria,reassigned,False,0,True,lookup,2,124873,HFEBDCGA,A,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,3809,0,1,0,0,0,0,0,1,1
+9,1,Melvoria,reassigned,False,1,False,page,2,84468,HFEBDCGA,I,1,0,1,cursor,1,,East Porch,I@7-55 I@56-106,4010,1,0,1,1,0,0,0,0,0
+9,1,Melvoria,reassigned,False,1,False,lookup,2,119614,HFEBDCGA,A,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,3809,0,1,0,0,0,0,0,1,1
+9,1,Melvoria,reassigned,True,0,False,page,2,83492,EFHBCDGA,I,1,0,1,cursor,1,,East Porch,I@7-55 I@56-106,4010,1,0,1,1,0,0,0,0,0
+9,1,Melvoria,reassigned,True,0,False,lookup,2,117564,EFHBCDGA,A,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,3809,0,1,0,0,0,0,0,1,1
+9,1,Melvoria,reassigned,True,1,True,page,2,87832,EFHBCDGA,I,1,0,1,cursor,1,,East Porch,I@7-55 I@56-106,4010,1,0,1,1,0,0,0,0,0
+9,1,Melvoria,reassigned,True,1,True,lookup,2,124270,EFHBCDGA,A,1,0,1,query,0,1,North Gate,A@42-91 A@92-143,3809,0,1,0,0,0,0,0,1,1
+10,1,Melvoria,ambiguous,False,0,False,page,1,67113,BA,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,False,0,False,lookup,1,67113,BA,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,False,1,True,page,1,64336,BA,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,False,1,True,lookup,1,64336,BA,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,True,0,True,page,1,64875,AB,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,True,0,True,lookup,1,64875,AB,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,True,1,False,page,1,66855,AB,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+10,1,Melvoria,ambiguous,True,1,False,lookup,1,66855,AB,,0,0,0,stop,1,,,,1293,0,0,0,0,1,0,0,0,0
+11,1,Melvoria,missing,False,0,True,page,1,67129,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,False,0,True,lookup,2,123870,AB,CA,1,0,0,query,1,1,,,2112,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,False,1,False,page,1,63532,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,False,1,False,lookup,2,118393,AB,CA,1,0,0,query,1,1,,,2112,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,True,0,False,page,1,62300,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,True,0,False,lookup,2,117997,AB,AC,1,0,0,query,1,1,,,2112,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,True,1,True,page,1,66485,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+11,1,Melvoria,missing,True,1,True,lookup,2,122234,AB,AC,1,0,0,query,1,1,,,2112,0,0,0,1,1,0,0,0,0
+12,1,Лирвэно,current,False,0,True,page,2,89569,FHDCBGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4437,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,False,0,True,lookup,2,123668,FHDCBGEA,JIA,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4909,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,False,1,False,page,2,103289,FHDCBGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4437,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,False,1,False,lookup,2,137356,FHDCBGEA,JIA,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4909,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,True,0,False,page,2,105824,FBCDHGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4440,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,True,0,False,lookup,2,138240,FBCDHGEA,AIJ,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4912,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,True,1,True,page,2,90871,FBCDHGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4440,1,0,1,1,0,0,0,0,0
+12,1,Лирвэно,current,True,1,True,lookup,2,125800,FBCDHGEA,AIJ,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4912,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,False,0,False,page,2,94079,FHDCBGEA,I,1,0,1,cursor,1,,Тихий двор,A@34-80 I@7-57,4440,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,False,0,False,lookup,2,129611,FHDCBGEA,JIA,1,0,1,query,0,1,Тихий двор,A@34-80 I@7-57,4912,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,False,1,True,page,2,89881,FHDCBGEA,I,1,0,1,cursor,1,,Тихий двор,A@34-80 I@7-57,4440,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,False,1,True,lookup,2,133704,FHDCBGEA,JIA,1,0,1,query,0,1,Тихий двор,A@34-80 I@7-57,4912,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,True,0,True,page,2,101891,FBCDHGEA,I,1,0,1,cursor,1,,Тихий двор,A@34-80 I@7-57,4440,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,True,0,True,lookup,2,137337,FBCDHGEA,AIJ,1,0,1,query,0,1,Тихий двор,A@34-80 I@7-57,4912,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,True,1,False,page,2,88362,FBCDHGEA,I,1,0,1,cursor,1,,Тихий двор,A@34-80 I@7-57,4440,1,0,1,1,0,0,0,0,0
+13,1,Лирвэно,next,True,1,False,lookup,2,125704,FBCDHGEA,AIJ,1,0,1,query,0,1,Тихий двор,A@34-80 I@7-57,4912,1,0,1,1,0,0,0,0,0
+14,1,Лирвэно,outside,False,0,True,page,2,93497,FHDCBGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4440,0,1,0,1,0,0,0,0,0
+14,1,Лирвэно,outside,False,0,True,lookup,2,129530,FHDCBGEA,JIA,1,0,1,query,0,1,Тихий двор,A@34-80 J@28-78,4912,1,0,1,1,0,0,1,0,0
+14,1,Лирвэно,outside,False,1,False,page,2,83303,FHDCBGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4440,0,1,0,1,0,0,0,0,0
+14,1,Лирвэно,outside,False,1,False,lookup,2,118272,FHDCBGEA,JIA,1,0,1,query,0,1,Тихий двор,A@34-80 J@28-78,4912,1,0,1,1,0,0,1,0,0
+14,1,Лирвэно,outside,True,0,False,page,2,83987,FBCDHGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4440,0,1,0,1,0,0,0,0,0
+14,1,Лирвэно,outside,True,0,False,lookup,2,117811,FBCDHGEA,AIJ,1,0,1,query,0,1,Тихий двор,A@34-80 J@28-78,4912,1,0,1,1,0,0,1,0,0
+14,1,Лирвэно,outside,True,1,True,page,2,94181,FBCDHGEA,I,1,0,1,cursor,1,,Белый зал,A@34-80 A@81-130,4440,0,1,0,1,0,0,0,0,0
+14,1,Лирвэно,outside,True,1,True,lookup,2,131376,FBCDHGEA,AIJ,1,0,1,query,0,1,Тихий двор,A@34-80 J@28-78,4912,1,0,1,1,0,0,1,0,0
+15,1,Лирвэно,split,False,0,False,page,1,67917,A,,1,0,0,stop,1,,,,921,0,0,0,1,0,1,0,0,0
+15,1,Лирвэно,split,False,0,False,lookup,2,127068,A,BA,1,0,0,query,1,1,Белый зал,A@34-80 B@28-77,1916,1,0,1,1,0,0,1,0,0
+15,1,Лирвэно,split,False,1,True,page,1,66340,A,,1,0,0,stop,1,,,,921,0,0,0,1,0,1,0,0,0
+15,1,Лирвэно,split,False,1,True,lookup,2,127172,A,BA,1,0,0,query,1,1,Белый зал,A@34-80 B@28-77,1916,1,0,1,1,0,0,1,0,0
+15,1,Лирвэно,split,True,0,True,page,1,64684,A,,1,0,0,stop,1,,,,921,0,0,0,1,0,1,0,0,0
+15,1,Лирвэно,split,True,0,True,lookup,2,126102,A,AB,1,0,0,query,1,1,Белый зал,A@34-80 B@28-77,1919,1,0,1,1,0,0,1,0,0
+15,1,Лирвэно,split,True,1,False,page,1,66896,A,,1,0,0,stop,1,,,,921,0,0,0,1,0,1,0,0,0
+15,1,Лирвэно,split,True,1,False,lookup,2,124745,A,AB,1,0,0,query,1,1,Белый зал,A@34-80 B@28-77,1919,1,0,1,1,0,0,1,0,0
+16,1,Лирвэно,reverse-page,False,0,True,page,2,89678,FHDCBGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,False,0,True,lookup,2,89678,FHDCBGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,False,1,False,page,2,104133,FHDCBGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,False,1,False,lookup,2,104133,FHDCBGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,True,0,False,page,2,86725,FBCDHGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,True,0,False,lookup,2,86725,FBCDHGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,True,1,True,page,2,105353,FBCDHGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+16,1,Лирвэно,reverse-page,True,1,True,lookup,2,105353,FBCDHGEA,I,0,1,1,cursor,1,,Белый зал,I@7-53 A@34-83,4366,1,0,1,1,0,0,0,0,0
+17,1,Лирвэно,reverse-outside,False,0,False,page,1,65962,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,False,0,False,lookup,1,65962,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,False,1,True,page,1,63473,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,False,1,True,lookup,1,63473,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,True,0,True,page,1,64170,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,True,0,True,lookup,1,64170,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,True,1,False,page,1,66651,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+17,1,Лирвэно,reverse-outside,True,1,False,lookup,1,66651,A,,0,0,0,stop,1,,,,926,0,0,0,0,0,1,0,0,0
+18,1,Лирвэно,withdrawn,False,0,True,page,1,66026,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,False,0,True,lookup,2,122329,A,BA,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,False,1,False,page,1,64240,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,False,1,False,lookup,2,119784,A,BA,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,True,0,False,page,1,62850,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,True,0,False,lookup,2,119352,A,AB,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,True,1,True,page,1,66920,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+18,1,Лирвэно,withdrawn,True,1,True,lookup,2,122921,A,AB,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,False,0,False,page,1,67070,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,False,0,False,lookup,2,123476,A,BA,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,False,1,True,page,1,63804,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,False,1,True,lookup,2,120119,A,BA,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,True,0,True,page,1,63521,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,True,0,True,lookup,2,120309,A,AB,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,True,1,False,page,1,67047,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,1,0,1,1,0,0,0,0,0
+19,1,Лирвэно,proposal,True,1,False,lookup,2,124066,A,AB,1,0,0,query,1,1,Белый зал,A@34-80 A@81-130,2065,1,0,1,1,0,0,0,0,0
+20,1,Лирвэно,conflict,False,0,True,page,1,65695,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,0,1,0,1,0,0,0,0,0
+20,1,Лирвэно,conflict,False,0,True,lookup,2,122740,A,BA,1,0,0,query,1,1,,,2065,0,0,0,1,1,0,0,0,0
+20,1,Лирвэно,conflict,False,1,False,page,1,63780,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,0,1,0,1,0,0,0,0,0
+20,1,Лирвэно,conflict,False,1,False,lookup,2,120389,A,BA,1,0,0,query,1,1,,,2065,0,0,0,1,1,0,0,0,0
+20,1,Лирвэно,conflict,True,0,False,page,1,65192,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,0,1,0,1,0,0,0,0,0
+20,1,Лирвэно,conflict,True,0,False,lookup,2,121160,A,AB,1,0,0,query,1,1,,,2065,0,0,0,1,1,0,0,0,0
+20,1,Лирвэно,conflict,True,1,True,page,1,66692,A,,1,0,0,stop,1,,Белый зал,A@34-80 A@81-130,993,0,1,0,1,0,0,0,0,0
+20,1,Лирвэно,conflict,True,1,True,lookup,2,123602,A,AB,1,0,0,query,1,1,,,2065,0,0,0,1,1,0,0,0,0
+21,1,Лирвэно,reassigned,False,0,False,page,2,88589,FHDCBGEA,I,1,0,1,cursor,1,,Малый холл,I@7-52 I@53-102,4503,1,0,1,1,0,0,0,0,0
+21,1,Лирвэно,reassigned,False,0,False,lookup,2,123832,FHDCBGEA,A,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4315,0,1,0,0,0,0,0,1,1
+21,1,Лирвэно,reassigned,False,1,True,page,2,91777,FHDCBGEA,I,1,0,1,cursor,1,,Малый холл,I@7-52 I@53-102,4503,1,0,1,1,0,0,0,0,0
+21,1,Лирвэно,reassigned,False,1,True,lookup,2,129260,FHDCBGEA,A,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4315,0,1,0,0,0,0,0,1,1
+21,1,Лирвэно,reassigned,True,0,True,page,2,86766,FBCDHGEA,I,1,0,1,cursor,1,,Малый холл,I@7-52 I@53-102,4503,1,0,1,1,0,0,0,0,0
+21,1,Лирвэно,reassigned,True,0,True,lookup,2,121584,FBCDHGEA,A,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4315,0,1,0,0,0,0,0,1,1
+21,1,Лирвэно,reassigned,True,1,False,page,2,88684,FBCDHGEA,I,1,0,1,cursor,1,,Малый холл,I@7-52 I@53-102,4503,1,0,1,1,0,0,0,0,0
+21,1,Лирвэно,reassigned,True,1,False,lookup,2,124062,FBCDHGEA,A,1,0,1,query,0,1,Белый зал,A@34-80 A@81-130,4315,0,1,0,0,0,0,0,1,1
+22,1,Лирвэно,ambiguous,False,0,True,page,1,64770,BA,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,False,0,True,lookup,1,64770,BA,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,False,1,False,page,1,62959,BA,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,False,1,False,lookup,1,62959,BA,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,True,0,False,page,1,63808,AB,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,True,0,False,lookup,1,63808,AB,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,True,1,True,page,1,66671,AB,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+22,1,Лирвэно,ambiguous,True,1,True,lookup,1,66671,AB,,0,0,0,stop,1,,,,1405,0,0,0,0,1,0,0,0,0
+23,1,Лирвэно,missing,False,0,False,page,1,65514,AB,,1,0,0,stop,1,,,,1270,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,False,0,False,lookup,2,121872,AB,CBA,1,0,0,query,1,1,,,2598,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,False,1,True,page,1,62988,AB,,1,0,0,stop,1,,,,1270,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,False,1,True,lookup,2,118212,AB,CBA,1,0,0,query,1,1,,,2598,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,True,0,True,page,1,63162,AB,,1,0,0,stop,1,,,,1270,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,True,0,True,lookup,2,118348,AB,ABC,1,0,0,query,1,1,,,2598,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,True,1,False,page,1,65555,AB,,1,0,0,stop,1,,,,1270,0,0,0,1,1,0,0,0,0
+23,1,Лирвэно,missing,True,1,False,lookup,2,120965,AB,ABC,1,0,0,query,1,1,,,2598,0,0,0,1,1,0,0,0,0
+24,2,Velnora,current,False,0,False,page,2,86509,DCHGFBEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,False,0,False,lookup,2,122391,DCHGFBEA,IA,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,4060,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,False,1,True,page,2,85001,DHGFCBEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,False,1,True,lookup,2,119866,DHGFCBEA,IA,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,4060,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,True,0,True,page,2,85677,DCBFGHEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,True,0,True,lookup,2,120149,DCBFGHEA,AI,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,4060,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,True,1,False,page,2,87114,DBCFGHEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,1,0,1,1,0,0,0,0,0
+24,2,Velnora,current,True,1,False,lookup,2,122867,DBCFGHEA,AI,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,4060,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,False,0,True,page,2,87486,DCHGFBEA,I,1,0,1,cursor,1,,Cedar Desk,A@43-90 I@8-58,3962,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,False,0,True,lookup,2,122277,DCHGFBEA,IA,1,0,1,query,0,1,Cedar Desk,A@43-90 I@8-58,4059,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,False,1,False,page,2,84402,DHGFCBEA,I,1,0,1,cursor,1,,Cedar Desk,A@43-90 I@8-58,3962,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,False,1,False,lookup,2,118271,DHGFCBEA,IA,1,0,1,query,0,1,Cedar Desk,A@43-90 I@8-58,4059,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,True,0,False,page,2,84484,DCBFGHEA,I,1,0,1,cursor,1,,Cedar Desk,A@43-90 I@8-58,3962,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,True,0,False,lookup,2,118591,DCBFGHEA,AI,1,0,1,query,0,1,Cedar Desk,A@43-90 I@8-58,4059,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,True,1,True,page,2,88067,DBCFGHEA,I,1,0,1,cursor,1,,Cedar Desk,A@43-90 I@8-58,3962,1,0,1,1,0,0,0,0,0
+25,2,Velnora,next,True,1,True,lookup,2,123621,DBCFGHEA,AI,1,0,1,query,0,1,Cedar Desk,A@43-90 I@8-58,4059,1,0,1,1,0,0,0,0,0
+26,2,Velnora,outside,False,0,False,page,2,87975,DCHGFBEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,0,1,0,1,0,0,0,0,0
+26,2,Velnora,outside,False,0,False,lookup,2,123090,DCHGFBEA,JIA,1,0,1,query,0,1,Cedar Desk,A@43-90 J@30-80,4334,1,0,1,1,0,0,1,0,0
+26,2,Velnora,outside,False,1,True,page,2,84592,DHGFCBEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,0,1,0,1,0,0,0,0,0
+26,2,Velnora,outside,False,1,True,lookup,2,120210,DHGFCBEA,JIA,1,0,1,query,0,1,Cedar Desk,A@43-90 J@30-80,4334,1,0,1,1,0,0,1,0,0
+26,2,Velnora,outside,True,0,True,page,2,84958,DCBFGHEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,0,1,0,1,0,0,0,0,0
+26,2,Velnora,outside,True,0,True,lookup,2,118870,DCBFGHEA,AIJ,1,0,1,query,0,1,Cedar Desk,A@43-90 J@30-80,4334,1,0,1,1,0,0,1,0,0
+26,2,Velnora,outside,True,1,False,page,2,86343,DBCFGHEA,I,1,0,1,cursor,1,,Maple Desk,A@43-90 A@91-141,3963,0,1,0,1,0,0,0,0,0
+26,2,Velnora,outside,True,1,False,lookup,2,120698,DBCFGHEA,AIJ,1,0,1,query,0,1,Cedar Desk,A@43-90 J@30-80,4334,1,0,1,1,0,0,1,0,0
+27,2,Velnora,split,False,0,True,page,1,63594,A,,1,0,0,stop,1,,,,884,0,0,0,1,0,1,0,0,0
+27,2,Velnora,split,False,0,True,lookup,2,119282,A,BA,1,0,0,query,1,1,Maple Desk,A@43-90 B@30-80,1804,1,0,1,1,0,0,1,0,0
+27,2,Velnora,split,False,1,False,page,1,62537,A,,1,0,0,stop,1,,,,884,0,0,0,1,0,1,0,0,0
+27,2,Velnora,split,False,1,False,lookup,2,118518,A,BA,1,0,0,query,1,1,Maple Desk,A@43-90 B@30-80,1804,1,0,1,1,0,0,1,0,0
+27,2,Velnora,split,True,0,False,page,1,62821,A,,1,0,0,stop,1,,,,884,0,0,0,1,0,1,0,0,0
+27,2,Velnora,split,True,0,False,lookup,2,118421,A,AB,1,0,0,query,1,1,Maple Desk,A@43-90 B@30-80,1804,1,0,1,1,0,0,1,0,0
+27,2,Velnora,split,True,1,True,page,1,64815,A,,1,0,0,stop,1,,,,884,0,0,0,1,0,1,0,0,0
+27,2,Velnora,split,True,1,True,lookup,2,121229,A,AB,1,0,0,query,1,1,Maple Desk,A@43-90 B@30-80,1804,1,0,1,1,0,0,1,0,0
+28,2,Velnora,reverse-page,False,0,False,page,2,86753,DCHGFBEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,False,0,False,lookup,2,86753,DCHGFBEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,False,1,True,page,2,82554,DHGFCBEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,False,1,True,lookup,2,82554,DHGFCBEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,True,0,True,page,2,83549,DCBFGHEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,True,0,True,lookup,2,83549,DCBFGHEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,True,1,False,page,2,85226,DBCFGHEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+28,2,Velnora,reverse-page,True,1,False,lookup,2,85226,DBCFGHEA,I,0,1,1,cursor,1,,Maple Desk,I@8-55 A@43-93,3911,1,0,1,1,0,0,0,0,0
+29,2,Velnora,reverse-outside,False,0,True,page,1,65504,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,False,0,True,lookup,1,65504,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,False,1,False,page,1,63244,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,False,1,False,lookup,1,63244,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,True,0,False,page,1,63085,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,True,0,False,lookup,1,63085,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,True,1,True,page,1,65456,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+29,2,Velnora,reverse-outside,True,1,True,lookup,1,65456,A,,0,0,0,stop,1,,,,887,0,0,0,0,0,1,0,0,0
+30,2,Velnora,withdrawn,False,0,False,page,1,65436,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,False,0,False,lookup,2,121163,A,A,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1632,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,False,1,True,page,1,68272,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,False,1,True,lookup,2,125591,A,A,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1632,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,True,0,True,page,1,67882,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,True,0,True,lookup,2,125192,A,A,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1632,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,True,1,False,page,1,65338,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+30,2,Velnora,withdrawn,True,1,False,lookup,2,122759,A,A,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1632,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,False,0,True,page,1,65783,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,False,0,True,lookup,2,122352,A,BA,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1907,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,False,1,False,page,1,68276,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,False,1,False,lookup,2,125575,A,BA,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1907,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,True,0,False,page,1,67137,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,True,0,False,lookup,2,124928,A,AB,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1907,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,True,1,True,page,1,64955,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,1,0,1,1,0,0,0,0,0
+31,2,Velnora,proposal,True,1,True,lookup,2,123242,A,AB,1,0,0,query,1,1,Maple Desk,A@43-90 A@91-141,1907,1,0,1,1,0,0,0,0,0
+32,2,Velnora,conflict,False,0,False,page,1,68504,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,0,1,0,1,0,0,0,0,0
+32,2,Velnora,conflict,False,0,False,lookup,2,127016,A,BA,1,0,0,query,1,1,,,1907,0,0,0,1,1,0,0,0,0
+32,2,Velnora,conflict,False,1,True,page,1,63481,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,0,1,0,1,0,0,0,0,0
+32,2,Velnora,conflict,False,1,True,lookup,2,123468,A,BA,1,0,0,query,1,1,,,1907,0,0,0,1,1,0,0,0,0
+32,2,Velnora,conflict,True,0,True,page,1,63654,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,0,1,0,1,0,0,0,0,0
+32,2,Velnora,conflict,True,0,True,lookup,2,119267,A,AB,1,0,0,query,1,1,,,1907,0,0,0,1,1,0,0,0,0
+32,2,Velnora,conflict,True,1,False,page,1,71698,A,,1,0,0,stop,1,,Maple Desk,A@43-90 A@91-141,935,0,1,0,1,0,0,0,0,0
+32,2,Velnora,conflict,True,1,False,lookup,2,130775,A,AB,1,0,0,query,1,1,,,1907,0,0,0,1,1,0,0,0,0
+33,2,Velnora,reassigned,False,0,True,page,2,93278,DCHGFBEA,I,1,0,1,cursor,1,,Willow Desk,I@8-55 I@56-107,4011,1,0,1,1,0,0,0,0,0
+33,2,Velnora,reassigned,False,0,True,lookup,2,131544,DCHGFBEA,A,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,3807,0,1,0,0,0,0,0,1,1
+33,2,Velnora,reassigned,False,1,False,page,2,88752,DHGFCBEA,I,1,0,1,cursor,1,,Willow Desk,I@8-55 I@56-107,4011,1,0,1,1,0,0,0,0,0
+33,2,Velnora,reassigned,False,1,False,lookup,2,121985,DHGFCBEA,A,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,3807,0,1,0,0,0,0,0,1,1
+33,2,Velnora,reassigned,True,0,False,page,2,90327,DCBFGHEA,I,1,0,1,cursor,1,,Willow Desk,I@8-55 I@56-107,4011,1,0,1,1,0,0,0,0,0
+33,2,Velnora,reassigned,True,0,False,lookup,2,123014,DCBFGHEA,A,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,3807,0,1,0,0,0,0,0,1,1
+33,2,Velnora,reassigned,True,1,True,page,2,91768,DBCFGHEA,I,1,0,1,cursor,1,,Willow Desk,I@8-55 I@56-107,4011,1,0,1,1,0,0,0,0,0
+33,2,Velnora,reassigned,True,1,True,lookup,2,130473,DBCFGHEA,A,1,0,1,query,0,1,Maple Desk,A@43-90 A@91-141,3807,0,1,0,0,0,0,0,1,1
+34,2,Velnora,ambiguous,False,0,False,page,1,66282,BA,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,False,0,False,lookup,1,66282,BA,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,False,1,True,page,1,64089,BA,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,False,1,True,lookup,1,64089,BA,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,True,0,True,page,1,64320,AB,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,True,0,True,lookup,1,64320,AB,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,True,1,False,page,1,65933,AB,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+34,2,Velnora,ambiguous,True,1,False,lookup,1,65933,AB,,0,0,0,stop,1,,,,1292,0,0,0,0,1,0,0,0,0
+35,2,Velnora,missing,False,0,True,page,1,66666,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,False,0,True,lookup,2,122682,AB,CA,1,0,0,query,1,1,,,2114,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,False,1,False,page,1,63215,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,False,1,False,lookup,2,118377,AB,CA,1,0,0,query,1,1,,,2114,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,True,0,False,page,1,63612,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,True,0,False,lookup,2,118270,AB,AC,1,0,0,query,1,1,,,2114,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,True,1,True,page,1,67354,AB,,1,0,0,stop,1,,,,1193,0,0,0,1,1,0,0,0,0
+35,2,Velnora,missing,True,1,True,lookup,2,124063,AB,AC,1,0,0,query,1,1,,,2114,0,0,0,1,1,0,0,0,0
+36,2,Терваэль,current,False,0,True,page,2,104338,HEDBGFCA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,False,0,True,lookup,2,147065,HEDBGFCA,IA,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4791,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,False,1,False,page,2,85837,HEDBGFCA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,False,1,False,lookup,2,123699,HEDBGFCA,IA,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4791,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,True,0,False,page,2,91781,EHBDGCFA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,True,0,False,lookup,2,126642,EHBDGCFA,AI,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4791,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,True,1,True,page,2,103562,EHBDGCFA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,1,0,1,1,0,0,0,0,0
+36,2,Терваэль,current,True,1,True,lookup,2,148476,EHBDGCFA,AI,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4791,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,False,0,False,page,2,107353,HEDBGFCA,I,1,0,1,cursor,1,,Северная арка,A@39-84 I@8-62,4614,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,False,0,False,lookup,2,146236,HEDBGFCA,IA,1,0,1,query,0,1,Северная арка,A@39-84 I@8-62,4787,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,False,1,True,page,2,87608,HEDBGFCA,I,1,0,1,cursor,1,,Северная арка,A@39-84 I@8-62,4614,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,False,1,True,lookup,2,124288,HEDBGFCA,IA,1,0,1,query,0,1,Северная арка,A@39-84 I@8-62,4787,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,True,0,True,page,2,87241,EHBDGCFA,I,1,0,1,cursor,1,,Северная арка,A@39-84 I@8-62,4614,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,True,0,True,lookup,2,124507,EHBDGCFA,AI,1,0,1,query,0,1,Северная арка,A@39-84 I@8-62,4787,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,True,1,False,page,2,105451,EHBDGCFA,I,1,0,1,cursor,1,,Северная арка,A@39-84 I@8-62,4614,1,0,1,1,0,0,0,0,0
+37,2,Терваэль,next,True,1,False,lookup,2,143390,EHBDGCFA,AI,1,0,1,query,0,1,Северная арка,A@39-84 I@8-62,4787,1,0,1,1,0,0,0,0,0
+38,2,Терваэль,outside,False,0,True,page,2,88181,HEDBGFCA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,0,1,0,1,0,0,0,0,0
+38,2,Терваэль,outside,False,0,True,lookup,2,123294,HEDBGFCA,JIA,1,0,1,query,0,1,Северная арка,A@39-84 J@32-86,5124,1,0,1,1,0,0,1,0,0
+38,2,Терваэль,outside,False,1,False,page,2,82868,HEDBGFCA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,0,1,0,1,0,0,0,0,0
+38,2,Терваэль,outside,False,1,False,lookup,2,117946,HEDBGFCA,JIA,1,0,1,query,0,1,Северная арка,A@39-84 J@32-86,5124,1,0,1,1,0,0,1,0,0
+38,2,Терваэль,outside,True,0,False,page,2,83582,EHBDGCFA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,0,1,0,1,0,0,0,0,0
+38,2,Терваэль,outside,True,0,False,lookup,2,117503,EHBDGCFA,AIJ,1,0,1,query,0,1,Северная арка,A@39-84 J@32-86,5124,1,0,1,1,0,0,1,0,0
+38,2,Терваэль,outside,True,1,True,page,2,88456,EHBDGCFA,I,1,0,1,cursor,1,,Южная трибуна,A@39-84 A@85-139,4618,0,1,0,1,0,0,0,0,0
+38,2,Терваэль,outside,True,1,True,lookup,2,122367,EHBDGCFA,AIJ,1,0,1,query,0,1,Северная арка,A@39-84 J@32-86,5124,1,0,1,1,0,0,1,0,0
+39,2,Терваэль,split,False,0,False,page,1,65989,A,,1,0,0,stop,1,,,,929,0,0,0,1,0,1,0,0,0
+39,2,Терваэль,split,False,0,False,lookup,2,122511,A,BA,1,0,0,query,1,1,Южная трибуна,A@39-84 B@32-86,1953,1,0,1,1,0,0,1,0,0
+39,2,Терваэль,split,False,1,True,page,1,62576,A,,1,0,0,stop,1,,,,929,0,0,0,1,0,1,0,0,0
+39,2,Терваэль,split,False,1,True,lookup,2,117791,A,BA,1,0,0,query,1,1,Южная трибуна,A@39-84 B@32-86,1953,1,0,1,1,0,0,1,0,0
+39,2,Терваэль,split,True,0,True,page,1,63486,A,,1,0,0,stop,1,,,,929,0,0,0,1,0,1,0,0,0
+39,2,Терваэль,split,True,0,True,lookup,2,119273,A,AB,1,0,0,query,1,1,Южная трибуна,A@39-84 B@32-86,1953,1,0,1,1,0,0,1,0,0
+39,2,Терваэль,split,True,1,False,page,1,65990,A,,1,0,0,stop,1,,,,929,0,0,0,1,0,1,0,0,0
+39,2,Терваэль,split,True,1,False,lookup,2,121505,A,AB,1,0,0,query,1,1,Южная трибуна,A@39-84 B@32-86,1953,1,0,1,1,0,0,1,0,0
+40,2,Терваэль,reverse-page,False,0,True,page,2,86475,HEDBGFCA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,False,0,True,lookup,2,86475,HEDBGFCA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,False,1,False,page,2,83133,HEDBGFCA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,False,1,False,lookup,2,83133,HEDBGFCA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,True,0,False,page,2,82640,EHBDGCFA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,True,0,False,lookup,2,82640,EHBDGCFA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,True,1,True,page,2,86711,EHBDGCFA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+40,2,Терваэль,reverse-page,True,1,True,lookup,2,86711,EHBDGCFA,I,0,1,1,cursor,1,,Южная трибуна,I@8-53 A@39-93,4532,1,0,1,1,0,0,0,0,0
+41,2,Терваэль,reverse-outside,False,0,False,page,1,65522,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,False,0,False,lookup,1,65522,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,False,1,True,page,1,63911,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,False,1,True,lookup,1,63911,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,True,0,True,page,1,63173,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,True,0,True,lookup,1,63173,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,True,1,False,page,1,65689,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+41,2,Терваэль,reverse-outside,True,1,False,lookup,1,65689,A,,0,0,0,stop,1,,,,946,0,0,0,0,0,1,0,0,0
+42,2,Терваэль,withdrawn,False,0,True,page,1,65424,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,False,0,True,lookup,2,120941,A,A,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,1784,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,False,1,False,page,1,62038,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,False,1,False,lookup,2,117899,A,A,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,1784,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,True,0,False,page,1,62835,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,True,0,False,lookup,2,117293,A,A,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,1784,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,True,1,True,page,1,65277,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+42,2,Терваэль,withdrawn,True,1,True,lookup,2,120649,A,A,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,1784,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,False,0,False,page,1,65953,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,False,0,False,lookup,2,121598,A,BA,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,2121,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,False,1,True,page,1,62794,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,False,1,True,lookup,2,118566,A,BA,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,2121,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,True,0,True,page,1,62773,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,True,0,True,lookup,2,117626,A,AB,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,2121,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,True,1,False,page,1,65871,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,1,0,1,1,0,0,0,0,0
+43,2,Терваэль,proposal,True,1,False,lookup,2,121244,A,AB,1,0,0,query,1,1,Южная трибуна,A@39-84 A@85-139,2121,1,0,1,1,0,0,0,0,0
+44,2,Терваэль,conflict,False,0,True,page,1,64084,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,0,1,0,1,0,0,0,0,0
+44,2,Терваэль,conflict,False,0,True,lookup,2,119531,A,BA,1,0,0,query,1,1,,,2121,0,0,0,1,1,0,0,0,0
+44,2,Терваэль,conflict,False,1,False,page,1,62982,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,0,1,0,1,0,0,0,0,0
+44,2,Терваэль,conflict,False,1,False,lookup,2,119498,A,BA,1,0,0,query,1,1,,,2121,0,0,0,1,1,0,0,0,0
+44,2,Терваэль,conflict,True,0,False,page,1,62478,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,0,1,0,1,0,0,0,0,0
+44,2,Терваэль,conflict,True,0,False,lookup,2,119069,A,AB,1,0,0,query,1,1,,,2121,0,0,0,1,1,0,0,0,0
+44,2,Терваэль,conflict,True,1,True,page,1,65241,A,,1,0,0,stop,1,,Южная трибуна,A@39-84 A@85-139,1011,0,1,0,1,0,0,0,0,0
+44,2,Терваэль,conflict,True,1,True,lookup,2,121045,A,AB,1,0,0,query,1,1,,,2121,0,0,0,1,1,0,0,0,0
+45,2,Терваэль,reassigned,False,0,False,page,2,88005,HEDBGFCA,I,1,0,1,cursor,1,,Западная скамья,I@8-52 I@53-108,4679,1,0,1,1,0,0,0,0,0
+45,2,Терваэль,reassigned,False,0,False,lookup,2,125121,HEDBGFCA,A,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4497,0,1,0,0,0,0,0,1,1
+45,2,Терваэль,reassigned,False,1,True,page,2,85269,HEDBGFCA,I,1,0,1,cursor,1,,Западная скамья,I@8-52 I@53-108,4679,1,0,1,1,0,0,0,0,0
+45,2,Терваэль,reassigned,False,1,True,lookup,2,121205,HEDBGFCA,A,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4497,0,1,0,0,0,0,0,1,1
+45,2,Терваэль,reassigned,True,0,True,page,2,84697,EHBDGCFA,I,1,0,1,cursor,1,,Западная скамья,I@8-52 I@53-108,4679,1,0,1,1,0,0,0,0,0
+45,2,Терваэль,reassigned,True,0,True,lookup,2,119855,EHBDGCFA,A,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4497,0,1,0,0,0,0,0,1,1
+45,2,Терваэль,reassigned,True,1,False,page,2,87267,EHBDGCFA,I,1,0,1,cursor,1,,Западная скамья,I@8-52 I@53-108,4679,1,0,1,1,0,0,0,0,0
+45,2,Терваэль,reassigned,True,1,False,lookup,2,124307,EHBDGCFA,A,1,0,1,query,0,1,Южная трибуна,A@39-84 A@85-139,4497,0,1,0,0,0,0,0,1,1
+46,2,Терваэль,ambiguous,False,0,True,page,1,64182,BA,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,False,0,True,lookup,1,64182,BA,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,False,1,False,page,1,64807,BA,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,False,1,False,lookup,1,64807,BA,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,True,0,False,page,1,64341,AB,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,True,0,False,lookup,1,64341,AB,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,True,1,True,page,1,68049,AB,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+46,2,Терваэль,ambiguous,True,1,True,lookup,1,68049,AB,,0,0,0,stop,1,,,,1443,0,0,0,0,1,0,0,0,0
+47,2,Терваэль,missing,False,0,False,page,1,68168,AB,,1,0,0,stop,1,,,,1300,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,False,0,False,lookup,2,125874,AB,CA,1,0,0,query,1,1,,,2328,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,False,1,True,page,1,64510,AB,,1,0,0,stop,1,,,,1300,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,False,1,True,lookup,2,123200,AB,CA,1,0,0,query,1,1,,,2328,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,True,0,True,page,1,64282,AB,,1,0,0,stop,1,,,,1300,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,True,0,True,lookup,2,122017,AB,AC,1,0,0,query,1,1,,,2328,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,True,1,False,page,1,68406,AB,,1,0,0,stop,1,,,,1300,0,0,0,1,1,0,0,0,0
+47,2,Терваэль,missing,True,1,False,lookup,2,125076,AB,AC,1,0,0,query,1,1,,,2328,0,0,0,1,1,0,0,0,0

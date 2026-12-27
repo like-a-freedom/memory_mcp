@@ -74,11 +74,13 @@ on new histories or the power to detect a five-point gain.
    hide a correction on another page or outside the entire result set.
    [Appending the question](FIRST_SEARCH.md#results) found both linked
    notes in 10 of 16 variants, up from zero. The gain held across
-   wordings for just one of four linked histories. Keep the opening
-   fixed on new histories and test a second lookup using a group
-   visible in that opening. Check for newly exposed stale or unrelated
-   assignments. Keep fuller agent workflows and longer histories as
-   separate tests.
+   wordings for just one of four linked histories. In [192 new pairs](VISIBLE_BINDING.md#results)
+   a second search for the visible team gained 32 verified answers
+   and lost 16. With a visible team and a cursor, both paths verified
+   48 of 64. Paging missed corrections outside the topic and the lookup
+   missed transfers. Next, check whether a single follow-up can surface
+   both types of change on independent material. Keep fuller agent
+   workflows and longer histories as separate tests.
 2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
    and timed phases for import, interaction and grading. Record median
    and p95 on completed attempts, failures and timeouts separately.

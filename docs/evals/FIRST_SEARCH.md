@@ -147,12 +147,12 @@ team” found the Alder room. The other wording used “safety crew”
 and surfaced an unapproved proposal. Several words changed together,
 so these results cannot identify a particular matching rule.
 
-The next comparison should keep the opening fixed. Test whether a
-second lookup using a team actually named in the visible assignment
-recovers a missing value or later correction. Compare against continuing
-the existing result when possible. Keep ambiguous and absent bindings
-as controls. The measurements here cover evidence only. Their effect
-on action quality is unknown. The historical DolphinBench grade stands.
+The [next comparison](VISIBLE_BINDING.md#what-the-second-read-changed)
+kept the opening fixed on new histories. A second search using a
+visible team recovered missing values and later corrections but
+missed transfers to other teams. Both studies measured evidence only.
+Their effect on action quality is unknown. The historical DolphinBench
+grade stands.
 
 ### Distractors and cost
 
