@@ -118,15 +118,21 @@ def schedule(panel):
     ]
 
 
+def validate(reading):
+    if (
+        not isinstance(reading, dict)
+        or set(reading) != {*AXES, "reason"}
+        or any(reading[k] not in ANSWERS for k in AXES)
+        or not isinstance(reading["reason"], str)
+        or not reading["reason"].strip()
+    ):
+        raise ValueError("Invalid scope judgment")
+
+
 def compare(case, first, second):
     for reading in (first, second):
-        if reading is not None and (
-            set(reading) != {*AXES, "reason"}
-            or any(reading[k] not in ANSWERS for k in AXES)
-            or not isinstance(reading["reason"], str)
-            or not reading["reason"].strip()
-        ):
-            raise ValueError("Invalid scope judgment")
+        if reading is not None:
+            validate(reading)
     rows = []
     for axis, expected in case.key.items():
         votes = tuple(r[axis] if r is not None else "missing" for r in (first, second))
