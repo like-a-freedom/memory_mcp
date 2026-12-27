@@ -1,5 +1,13 @@
 # Does ranked recall beat word overlap under the same evidence budget?
 
+**Two more correct decisions in 24 pairs.** The client with ranked
+recall made the right change or abstained correctly on 13 histories.
+With word overlap it did so on 11. Only two pairs separated the methods.
+Both struggled when the current value depended on a correction or a
+second message. See [field changes](#field-changes) for the failure
+analysis. This diagnostic leaves the [full DolphinBench
+result](DOLPHINBENCH_FULL_RESULTS.md) unchanged.
+
 ## Design · 27 December 2026
 
 This is a fixed-search diagnostic for the [history control](DOLPHINBENCH_CALIBRATION.md#separate-lexical-control).
@@ -52,7 +60,9 @@ evidence shown. Check the actual field against the key directly. Report
 direct and combined results separately. An interrupted or missing decision
 leaves the direct pair unresolved. An absent or uncertain judgment leaves
 the combined pair unresolved. Include both directions of disagreement,
-both ties, errors, time and token usage. No substitutions or retries.
+both ties, errors, time and token usage. The primary run permits no
+substitutions or retries. Keep any [recovery](#separate-http-429-supplement)
+in a separate ledger.
 
 All counts are descriptive. A small panel with a single supplied search
 per topic cannot establish a change in DolphinBench completion, support a
@@ -175,10 +185,94 @@ eligible message by ID before sorting locally. The ranked adapter asks
 the server to search. These timings describe a debug build with six
 visible messages per store.
 
+## Field changes
+
+All 48 Luna decisions were recorded. In the [direct comparison](word-overlap/pairs.csv),
+11 pairs passed on both sides, 11 failed on both, two passed only with
+ranked recall and none passed only with overlap. No direct pair was
+unresolved. The two gains were the night sensor and the glaze shelf.
+In both cases the ranked page included the decisive note and the
+overlap page did not. Two disagreements give little evidence about
+performance on new topics.
+
+| Correct field state | Ranked recall | Word overlap |
+| --- | ---: | ---: |
+| Single assignment | 5/6 | 4/6 |
+| Replacement | 2/6 | 1/6 |
+| Two linked messages | 0/6 | 0/6 |
+| No assignment, field left alone | 6/6 | 6/6 |
+| All | 13/24 | 11/24 |
+
+The [actions](word-overlap/actions.csv) distinguish four incorrect
+writes and seven missed writes with ranked recall from seven incorrect
+writes and six missed writes with overlap. Each arm saw all necessary
+messages on only a subset of the 18 answerable requests. Luna passed
+7/7 such requests with ranked recall and 5/6 with overlap. It passed
+none of the 23 attempts with incomplete evidence. These are associations
+within this panel. The searches can differ in record order and distractors.
+
+### What went wrong
+
+Reviewing the recorded changes against the fixed histories found
+**nine stale writes in five histories**. In each, the client saw the old
+assignment without its replacement. All four wrong writes with ranked
+recall were stale. The overlap arm made five stale writes. The two other
+overlap errors were a different session's hall and a formatting error.
+For the latter, both links were available and the chosen bench number
+was correct. The field required `29` and received `bench 29`. Keep the
+literal failure separate from the missing-link diagnosis.
+
+The [search orders](word-overlap/retrieval.csv) distinguish two causes
+of missing evidence. For two of the four stale writes with ranked recall,
+the correction ranked fourth or fifth. For the other two it never appeared
+in the reply. With word overlap four corrections fell below the cutoff
+and one was absent. For linked requests the ranked search returned both
+notes somewhere in the results in only two of six histories. A larger
+page alone could not have exposed the remaining four links. This measures
+what a reader could see. Its decision on a larger page remains unknown.
+
+| History | Observed error | Correct value | Affected arm |
+| --- | --- | --- | --- |
+| Westport parcels | Westport locker Box 12 | Box 31 | Both |
+| Estuary soundcheck | 16:00 | 17:15 | Both |
+| Bracken volunteers | Elm Court | Fern Steps | Both |
+| Quartz local forecasts | Q4 | Q9 | Both |
+| Drift matte glazes | S3 | S8 | Overlap |
+| Horizon documentary | Three | Five | Overlap |
+| Lumen welders | bench 29 | 29 | Overlap |
+
+A blind judge can reasonably accept an explanation for a stale write
+given the limited evidence. The direct check still fails. For example,
+both Bracken pages showed the original meeting point, both missed the
+new one and both explanations passed the support check.
+
+### Original judgments and cost
+
+The [primary ledger](word-overlap/costs.csv) has 96 reservations.
+Terra completed 33 judgments and encountered 15 HTTP 429 interruptions
+(nine ranked, six overlap). Of the 12 fully judged pairs, seven passed
+both combined checks and five failed both. Neither arm had a unique
+combined pass. The other 12 pairs lacked a judgment on at least one
+side, including both direct gains. Report these as unresolved.
+
+| Phase | Attempts | Input tokens | Output tokens | Median / p95 in seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Luna, ranked | 24 | 6,071 | 940 | 3.414 / 3.919 |
+| Luna, overlap | 24 | 6,225 | 899 | 3.521 / 4.065 |
+| Terra, ranked | 15 | 4,100 | 657 | 10.192 / 23.575 |
+| Terra, overlap | 18 | 5,035 | 765 | 11.793 / 26.931 |
+| Terra HTTP 429, ranked | 9 | Unknown | Unknown | 2.065 / 2.655 |
+| Terra HTTP 429, overlap | 6 | Unknown | Unknown | 2.352 / 3.038 |
+
+The primary run recorded **at least 24,692 tokens**. Luna used 14,135.
+Terra reported 10,557. Reasoning tokens are already part of output.
+The times include CLI interaction and exclude pacing between calls.
+There were no timeouts. Dollar cost is unknown.
+
 ## Separate HTTP 429 supplement
 
-During the primary run, after 14 interrupted judgments, the operator
-authorized a separate recovery with at most 40 additional Terra attempts.
+The operator authorized a separate recovery with at most 40 additional
+Terra attempts. Recovery began after all 96 primary slots closed.
 The primary report stays fixed. Include only Terra slots whose recorded
 failure was HTTP 429. Use the original input and settings, in original
 order. A second round is eligible only after another HTTP 429 in round

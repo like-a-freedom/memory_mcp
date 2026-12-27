@@ -66,12 +66,14 @@ at least 3,107,005 tokens. All keys were exposed. Use the disagreement
 and cost estimates for planning. These data cannot establish performance
 on new histories or the power to detect a five-point gain.
 
-1. **Measure retrieval separately.** On independent histories compare the
-   full system with a simple lexical search over the same raw messages.
-   Match clocks, permissions, withdrawal rules, tool description, payload
-   and call limits. The [offline control](DOLPHINBENCH_CALIBRATION.md#separate-lexical-control)
-   checks visibility for a bounded set of IDs. A client adapter and
-   equivalent pagination and evidence budgets are still required.
+1. **Measure retrieval separately.** The [fixed-search comparison](WORD_OVERLAP.md)
+   on 3.5.0 matched visibility, calls and page budgets on 24 synthetic
+   histories. Ranked recall yielded 13 correct decisions and word overlap
+   yielded 11. Both clients applied stale values. On fresh histories,
+   distinguish missing candidates from corrections below the display
+   limit. Vary the first query separately from any decision to read on.
+   Check for newly exposed stale or unrelated assignments. Keep fuller
+   agent workflows and longer histories as separate tests.
 2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
    and timed phases for import, interaction and grading. Record median
    and p95 on completed attempts, failures and timeouts separately.

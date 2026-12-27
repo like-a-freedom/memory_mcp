@@ -12,7 +12,14 @@ changed between dates. On 120 previously attempted assignments, Luna
 passed **80 with history and two with an empty store**. Of 111 pairs
 with both grades, 78 passed only with history and one only without it.
 Nine pairs remain unresolved. The comparison recorded at least
-3,107,005 tokens. An equivalent simple-search comparison is still open.
+3,107,005 tokens.
+
+**27 December · [Ranked recall and word overlap](WORD_OVERLAP.md#field-changes).**
+On 24 new synthetic histories, Luna made the right change or abstained
+correctly **13 times with ranked recall and 11 with word overlap**.
+Both methods failed all six requests that required linking two messages.
+Only two pairs differed. This 3.5.0 test used one fixed search and up
+to three visible notes. The effect on full DolphinBench tasks is unknown.
 
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the
@@ -108,8 +115,10 @@ The original task grades stand.
 
 1. **Verify the controls.** Two missing tools were reproducible. Recheck
    the catalog on any new simulator. Review ambiguous cases blind to
-   verdicts. Match [simple search](DOLPHINBENCH_STUDIES.md#matched-controls)
-   to the same visible sources, permissions, pagination and payload limits.
+   verdicts. The [matched search comparison](WORD_OVERLAP.md#what-went-wrong)
+   exposed both missing corrections and corrections below the page limit.
+   Test which losses a reader can detect and whether including the
+   request in the first search recovers the missing notes.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing

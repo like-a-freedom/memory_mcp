@@ -78,10 +78,11 @@ facts, search ranking or historical outcomes enter this control.
 
 Disposable tests cover a read-only window, a recording cutoff, a snapshot,
 an unavailable ID, a long Unicode continuation and withdrawal. This
-establishes eligibility on the checked cases. A separate task comparison
-still requires fresh histories and an actor-facing adapter with the same
-schema, response budget, pagination and call accounting. No paid lexical
-comparison is included.
+establishes eligibility on the checked cases. A [separate comparison
+on 3.5.0](WORD_OVERLAP.md#field-changes) matched the client, page,
+byte and call limits on 24 new synthetic histories. Two decisions
+favored ranked recall and 22 tied. It used different histories and
+cannot estimate a lexical baseline for the 120 pairs below.
 
 ## Results
 
