@@ -1,7 +1,8 @@
 # Does including the request in the first search preserve corrections and links?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 11
 
 ## Question
