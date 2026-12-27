@@ -183,3 +183,9 @@ def identify(text,args):
                 status='digits_'+('both' if len(weak)==2 else weak[0])
     return bucket,status,*flags,int(bool(bare)),len(refs),int(uncertain)
 ```
+
+[Digit overlap](scope/runs.csv) SHA-256
+`e0255fe616b12efd5c7ab7a6a31f582f9cc8229ce450a9c5a039a88f44bced72`.
+With all 596 traces before the cutoff check, 377 had no shared
+non-year run, including those without a search. Exactly one run
+matched in 166 and more than one in 53. No values are exported.
