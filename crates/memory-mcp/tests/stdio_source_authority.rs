@@ -281,10 +281,10 @@ fn modern_stdio_ignores_cancellation_of_unknown_request() {
     let response: Value = serde_json::from_str(&line).unwrap();
     assert_eq!(response["id"], 2, "{response}");
     assert!(response.get("result").is_some(), "{response}");
-    assert!(matches!(
+    std::assert_matches!(
         server.responses.recv_timeout(Duration::from_millis(100)),
         Err(mpsc::RecvTimeoutError::Timeout)
-    ));
+    );
     let logs = server.close();
     assert!(!logs.contains("op=main.serve_failed"));
 }

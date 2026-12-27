@@ -461,10 +461,7 @@ async fn legacy_batch_stream_defers_later_dispatch_and_releases_capacity_on_drop
     let mut body = response.into_body();
     let frame = body.frame().await.expect("frame").expect("first reply");
     let bytes = frame.into_data().expect("data");
-    assert_eq!(
-        events(std::str::from_utf8(&bytes).expect("utf8"))[0]["id"],
-        1
-    );
+    assert_eq!(events(str::from_utf8(&bytes).expect("utf8"))[0]["id"], 1);
     assert_eq!(dispatches.load(Ordering::SeqCst), 1);
     drop(body);
     let released = router

@@ -19,7 +19,7 @@ use base64::Engine;
 use bytes::{Bytes, BytesMut};
 use http_body_util::BodyExt;
 use serde_json::Value;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use super::preflight_budget::{PreflightRefusal, PreflightReservation};
@@ -148,10 +148,7 @@ fn header_mismatch(
 }
 
 fn decode_mcp_name(value: &str) -> Option<String> {
-    match value
-        .strip_prefix("=?base64?")
-        .and_then(|v| v.strip_suffix("?="))
-    {
+    match value.strip_circumfix("=?base64?", "?=") {
         Some(encoded) => String::from_utf8(
             base64::engine::general_purpose::STANDARD
                 .decode(encoded)
@@ -343,7 +340,8 @@ impl PreflightLogRateLimiter {
     }
 }
 
-static PREFLIGHT_LOG_RATE_LIMITER: OnceLock<Mutex<PreflightLogRateLimiter>> = OnceLock::new();
+static PREFLIGHT_LOG_RATE_LIMITER: LazyLock<Mutex<PreflightLogRateLimiter>> =
+    LazyLock::new(|| Mutex::new(PreflightLogRateLimiter::new()));
 
 fn log_preflight_observation(
     kind: PreflightLogKind,
@@ -351,8 +349,7 @@ fn log_preflight_observation(
     request_id: Option<uuid::Uuid>,
 ) {
     let slot = kind.slot();
-    let limiter =
-        PREFLIGHT_LOG_RATE_LIMITER.get_or_init(|| Mutex::new(PreflightLogRateLimiter::new()));
+    let limiter = &*PREFLIGHT_LOG_RATE_LIMITER;
     let should_log = limiter
         .lock()
         .is_ok_and(|mut limiter| limiter.allow_at(slot, Instant::now()));
