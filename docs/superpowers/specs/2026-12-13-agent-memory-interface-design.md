@@ -298,9 +298,11 @@ other. If no term matches the source by spelling, use the same priorities
 with English and Russian word stems. Never approximate numbers or codes.
 If neither pass finds a match, return the prefix. This fallback only
 chooses text within a selected source. It cannot change source selection,
-order or eligibility for additional previews. A nonzero
-`items[].preview_offset` locates that excerpt in Unicode scalars from the
-original start. Omission means zero in overview. The page-level
+order or eligibility for additional previews. On a shortened overview
+item or secondary preview, return `preview_offset` in Unicode scalars
+from the original start. Zero marks a clipped prefix. Omit the field
+when that source text fits in full. Earlier servers omitted zero even on
+a clipped prefix. Keep the page warning for compatibility. The page-level
 `source_offset` stays zero. A cursor advances only
 to another position. Set `source_preview` and partial coverage when any
 returned source text is shortened, even on the last page. Verify selected

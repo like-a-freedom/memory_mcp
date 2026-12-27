@@ -1841,6 +1841,59 @@ async fn a_long_addressed_read_keeps_later_positions_for_the_cursor_only() {
 }
 
 #[tokio::test]
+async fn overview_marks_only_the_clipped_prefix_when_both_texts_are_300_scalars() {
+    let mut client = Client::new().await;
+    let prefix = "⚓".repeat(300);
+    let receipt = client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":prefix},
+                {"content":format!("{prefix} Погрузка отменена.")}
+            ]}),
+        )
+        .await;
+    let ids = &receipt["structuredContent"]["results"];
+    let response = client
+        .call(
+            "recall",
+            json!({"ids":[ids[0]["id"],ids[1]["id"]],"detail":"overview"}),
+        )
+        .await;
+    let items = &response["structuredContent"]["items"];
+    assert_eq!(items[0]["content"], prefix);
+    assert_eq!(items[1]["content"], prefix);
+    assert!(items[0].get("preview_offset").is_none());
+    assert_eq!(items[1]["preview_offset"], 0, "{response}");
+}
+
+#[tokio::test]
+async fn later_matches_mark_a_clipped_prefix_without_marking_the_full_note() {
+    let mut client = Client::new().await;
+    let prefix = format!("Buoy {}", "Ж".repeat(295));
+    client
+        .call(
+            "remember",
+            json!({"items":[
+                {"content":prefix},
+                {"content":format!("{prefix} Trip cancelled.")},
+                {"content":format!("Buoy {}", "x".repeat(1300))}
+            ]}),
+        )
+        .await;
+
+    let response = client.call("recall", json!({"query":"Buoy"})).await;
+    let page = &response["structuredContent"];
+    let later = &page["other_matches"];
+    assert_eq!(later[0]["content"], prefix);
+    assert_eq!(later[0]["preview_offset"], 0);
+    assert_eq!(later[1]["content"], prefix);
+    assert!(later[1].get("preview_offset").is_none());
+    assert_eq!(page["next_source_offset"], 1200);
+    assert!(page["items"][0].get("preview_offset").is_none());
+}
+
+#[tokio::test]
 async fn overview_exposes_later_matches_without_consuming_the_first_source() {
     let mut client = Client::new().await;
     let text = format!("Kiln {}", "陶".repeat(900));

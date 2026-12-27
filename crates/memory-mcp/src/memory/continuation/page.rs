@@ -176,9 +176,9 @@ impl SourcePage {
             ),
             next if read.limitations.contains(&SourceLimitation::SourcePreview) => {
                 Some(if next.is_some() {
-                    "Previews only. Use cursor alone for more sources. Verify selected ids with this snapshot, the same window and detail=full."
+                    "preview_offset marks clipped text, even at zero. Use cursor alone for more sources. Verify selected ids with this snapshot, the same window and detail=full."
                 } else {
-                    "Previews only. Verify selected ids with this snapshot, the same window and detail=full."
+                    "preview_offset marks clipped text, even at zero. Verify selected ids with this snapshot, the same window and detail=full."
                 })
             }
             Some(0) => Some("Call recall with cursor alone for the next position."),
@@ -267,21 +267,19 @@ impl SourcePage {
         let mut first_preview = None;
         for index in 0..positions {
             if let Some(source) = &mut self.read.selection[index] {
-                if let Some(terms) = terms {
-                    center_preview(source, terms)?;
+                if overview {
+                    render_preview(source, terms)?;
+                } else {
+                    let (prefix, _) = crate::memory::retrieval::citation_prefix(
+                        &source.content,
+                        detail.scalar_limit(),
+                    );
+                    // Only the first position can split across text pages.
+                    if prefix.len() < source.content.len() {
+                        break;
+                    }
                 }
-                let (prefix, _) = crate::memory::retrieval::citation_prefix(
-                    &source.content,
-                    detail.scalar_limit(),
-                );
-                let shortened = prefix.len() < source.content.len();
-                // Only the first position can split. A preview is complete
-                // at its scalar limit and never needs a text continuation.
-                if shortened && !overview {
-                    break;
-                }
-                source.content.truncate(prefix.len());
-                if first_preview.is_none() && (shortened || source.preview_offset.is_some()) {
+                if first_preview.is_none() && source.preview_offset.is_some() {
                     first_preview = Some(index);
                     self.read.limitations.push(SourceLimitation::SourcePreview);
                     (terminal, continued) = self.position_headers(forced);
@@ -332,6 +330,11 @@ impl SourcePage {
             .first_mut()
             .and_then(Option::as_mut)
             .ok_or_else(too_large)?;
+        if overview {
+            // Metadata can clip even a short prefix. Include its offset
+            // before measuring the room left for escaped text.
+            first.preview_offset.get_or_insert(0);
+        }
         let body = std::mem::take(&mut first.content);
         let room = MAX_PAYLOAD.saturating_sub(header + item_size(Some(first)));
         let (prefix, len) =
@@ -360,13 +363,7 @@ impl SourcePage {
             .min(before + MAX_PAYLOAD / 4);
         let mut remaining = 0;
         for mut source in later.into_iter().flatten() {
-            center_preview(&mut source, terms)?;
-            let (excerpt, _) = crate::memory::retrieval::bounded_prefix(
-                &source.content,
-                RecallDetail::Overview.scalar_limit(),
-                MAX_PAYLOAD / 4,
-            );
-            source.content = excerpt.to_owned();
+            render_preview(&mut source, Some(terms))?;
             if self.other_matches.is_empty() {
                 self.other_matches.push(source);
                 self.read.limitations.push(SourceLimitation::SourcePreview);
@@ -405,11 +402,14 @@ impl SourcePage {
     }
 }
 
-fn center_preview(
+/// Presence distinguishes a clipped prefix from a complete note of
+/// exactly the same length. Offsets count Unicode scalars, including zero.
+fn render_preview(
     source: &mut RecalledObservation,
-    terms: &PreviewTerms,
+    terms: Option<&PreviewTerms>,
 ) -> Result<(), MemoryError> {
-    let offset = terms.offset(&source.content, RecallDetail::Overview.scalar_limit());
+    let width = RecallDetail::Overview.scalar_limit();
+    let offset = terms.map_or(0, |terms| terms.offset(&source.content, width));
     if offset > 0 {
         let byte = source
             .content
@@ -418,7 +418,11 @@ fn center_preview(
             .ok_or_else(invalid_cursor)?
             .0;
         source.content.drain(..byte);
+    }
+    let (excerpt, _) = crate::memory::retrieval::citation_prefix(&source.content, width);
+    if offset > 0 || excerpt.len() < source.content.len() {
         source.preview_offset = Some(offset);
+        source.content.truncate(excerpt.len());
     }
     Ok(())
 }
