@@ -64,6 +64,12 @@ comparisons measured sources, passages or decisions from a fixed reader.
 | [Use the team and responsibility as hints](RESPONSIBILITY.md#results) | **Rejected.** Verified answers rose from 160 to 240 of 288. Unsupported choices fell from 192 to zero across 384 pairs. The search gained 96 answers but lost 16 separate destinations. | The new team appeared too late. Bytes and p95 exceeded limits. Keep the two-read budget. |
 | [Replace a topic clue with the requested role](OWNER_FIRST.md#results) | **Rejected.** Role verified 184/256 answers versus 128 for each control. It gained 72 and lost 16 against each. All 104 unsupported choices used paraphrases. | Only 28/64 answerable histories worked across all variants versus 32 for each control. P95 also exceeded the limit. Keep both topic words in the next diagnostic. |
 
+[Two language controls](RECALL_HINT_DIAGNOSTICS.md#paired-check-on-two-disposable-stores)
+confirmed the admission rule for a mandatory project and plain words.
+At least one independent hint must match before ranking. Enabling
+local E5 left all ten source orders unchanged. Test separate candidate
+generation against a cheap broader search before changing retrieval.
+
 ### Quick check with both topic words · 27 December
 
 We reused 16 [owner histories](OWNER_FIRST.md#what-the-reader-could-see)
