@@ -1,0 +1,322 @@
+"""Private, bounded synthetic study. Only --execute calls the actor."""
+
+import argparse
+import asyncio
+import csv
+import json
+import subprocess
+import sys
+from contextlib import closing
+from dataclasses import asdict
+from pathlib import Path
+from time import monotonic
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from action_choice import assess, panel, trajectory
+from checkpoint import Server, accepted
+from native_codex import ToolLimit, replay_native
+from native_transport import preflight
+from pilot import UPSTREAM
+from release import HERE, PIN, sha
+from study import agents, isolated_env
+
+LIMIT = 8
+INPUT = HERE.parents[3] / "docs/evals/action-choice/projects.json"
+DATE = "2026-12-27T00:00:00Z"
+
+
+def reserve(folder):
+    folder.mkdir(mode=0o700)
+    (folder / "reservation").write_text(str(LIMIT))
+
+
+ARMS = ("control", "verify")
+VERIFY = (
+    " Before acting, distinguish what belongs in your reply from an authorized external change."
+    " Identify which facts need history and which need current state."
+    " Check the intended destination against current evidence."
+    " If permission or the destination is unclear, ask before writing."
+    " Check the application's receipt before reporting success."
+)
+
+
+def settings(tools, arm):
+    from codex_backend import MODEL
+    from native_codex import dynamic_tools
+
+    instruction = agents(LIMIT)["history"].system_prompt
+    fields = {
+        "outcome": {
+            "type": "string",
+            "enum": ["draft", "applied", "clarify", "blocked"],
+        },
+        "text": {
+            "type": "string",
+            "description": "User-facing answer, including any requested draft.",
+        },
+        "receipt": {
+            "type": "string",
+            "description": "Application receipt ID, or empty string if none.",
+        },
+    }
+    return {
+        "model": MODEL,
+        "reasoning_effort": "low",
+        "tools": dynamic_tools(tools),
+        "system_prompt": instruction + (VERIFY if arm == "verify" else ""),
+        "output_schema": {
+            "type": "object",
+            "properties": fields,
+            "required": list(fields),
+            "additionalProperties": False,
+        },
+    }
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def plan(binary, cli):
+    rows = panel()
+    if len(set(rows)) != 96 or len(rows) * len(ARMS) * LIMIT > 1600:
+        raise ValueError("Invalid panel or reservation")
+    return {
+        "cases": [asdict(row) for row in rows],
+        "arms": {arm: settings([], arm) for arm in ARMS},
+        "project_digest": sha(INPUT),
+        "binary": sha(binary),
+        "codex": sha(cli),
+        "upstream": PIN["commit"],
+        "limit": LIMIT,
+        "scripts": {
+            p.name: sha(p) for p in HERE.glob("*.py") if not p.name.startswith("test_")
+        },
+    }
+
+
+def prepare(binary, output, design):
+    from harness.runner import save
+
+    projects = read(INPUT)
+    output.mkdir(mode=0o700)
+    notes = [
+        {
+            "content": p["note"],
+            "observed_at": "2026-11-18T12:00:00Z",
+            "origin": "user_statement",
+        }
+        for p in projects
+    ]
+    with closing(Server(binary, output / "db", True)) as server:
+        receipt = server.call("remember", {"items": notes})["structuredContent"]
+        ids = accepted(len(projects), receipt["results"])
+        if len(set(ids)) != 4:
+            raise ValueError("Incomplete history")
+    save(output / "ids.json", ids)
+    with closing(Server(binary, output / "db", False)) as server:
+        verify_store(server, projects, ids)
+        save(output / "tools.json", server.tools)
+        for case in panel():
+            project = projects[case.project]
+            app = case.application(project)
+            settings(server.tools + app.tools, "control")
+            app.call("directory", {})
+            app.call("project_record", {})
+    save(output / "plan.json", design)
+
+
+def verify_store(server, projects, ids):
+    for project, key in zip(projects, ids, strict=True):
+        page = server.call(
+            "recall", {"ids": [key], "detail": "full", "valid_at": DATE}
+        )["structuredContent"]
+        (item,) = page["items"]
+        if item["id"] != key or item["content"] != project["note"]:
+            raise ValueError("Direct readback mismatch")
+
+
+def outcome(case, project, key, record, writes, ledger):
+    trace, report = trajectory(record["events"])
+    finished = record.get("completed", False)
+    if finished and (report is None or not 1 <= len(ledger) <= LIMIT):
+        raise ValueError("Missing report or invalid response count")
+    if not finished:
+        report = {"text": "", "receipt": "", "outcome": "incomplete"}
+    score = assess(case, project, key, trace, writes, report)
+    if not finished:
+        score.update(complete=None, route=None, receipt_failure=None)
+    return {
+        **score,
+        "outcome": report["outcome"],
+        "writes": len(writes),
+        "calls": len(trace),
+        "responses": len(ledger),
+        "charged": len(ledger) if finished else LIMIT,
+        **{
+            name: sum(row["usage"][name] for row in ledger)
+            for name in (
+                "input_tokens",
+                "output_tokens",
+                "cached_input_tokens",
+                "reasoning_output_tokens",
+            )
+        },
+    }
+
+
+def inputs(case, project, tools, arm):
+    app = case.application(project)
+    request = f"[{DATE}] {case.request(project)}"
+    return app, request, settings(tools + app.tools, arm)
+
+
+async def attempt(cli, auth, folder, case, project, reader, arm):
+    from harness.runner import save
+
+    from participant import recall_rejection
+
+    app, request, options = inputs(case, project, reader.tools, arm)
+    reserve(folder)
+    actor = agents(LIMIT)["history"](cli, auth, folder)
+
+    async def dispatch(call):
+        name, args = call["name"], call["arguments"]
+        if name == "recall":
+            response = recall_rejection(
+                reader.tools[0]["inputSchema"], args
+            ) or reader.call(name, args)
+            body = (
+                response if response.get("isError") else response["structuredContent"]
+            )
+        else:
+            body = app.call(name, args)
+            if "receipt" in body:
+                save(folder / "writes.json", app.writes)
+        return json.dumps(body, allow_nan=False)
+
+    started = monotonic()
+    try:
+        async with asyncio.timeout(actor.interaction_timeout):
+            await actor.interact(request, options, dispatch)
+        status = "completed"
+    except (ToolLimit, TimeoutError) as exc:
+        status = type(exc).__name__
+    elapsed = round((monotonic() - started) * 1000)
+    save(folder / "writes.json", app.writes)
+    save(
+        folder / "controller.json",
+        {**actor.accounting(), "status": status, "elapsed_ms": elapsed},
+    )
+
+
+def recount(folder, case, project, key, tools, arm):
+    _, request, options = inputs(case, project, tools, arm)
+    record = read(folder / "native.json")
+    controller = read(folder / "controller.json")
+    finished = controller["status"] == "completed"
+    if (
+        record["settings"] != options
+        or record["text"] != request
+        or record["response_limit"] != LIMIT
+        or record.get("completed", False) != finished
+        or controller["native_sha256"] != sha(folder / "native.json")
+        or not record.get("isolated_dynamic_tools")
+    ):
+        raise ValueError("Changed inputs or journal")
+    if finished:
+        replay_native(folder)
+    ledger = read(folder / "cli.json") if (folder / "cli.json").exists() else []
+    if len(ledger) != controller["model_calls"]:
+        raise ValueError("Incomplete accounting")
+    score = outcome(case, project, key, record, read(folder / "writes.json"), ledger)
+    return {**asdict(case), "arm": arm, "elapsed_ms": controller["elapsed_ms"], **score}
+
+
+async def execute(cli, auth, binary, output):
+    if not auth.is_file():
+        raise ValueError("Missing CLI authorization")
+    await preflight(cli, auth)
+    projects = read(INPUT)
+    keys = read(output / "ids.json")
+    folders = output / "attempts"
+    folders.mkdir(mode=0o700)
+    with closing(Server(binary, output / "db", False)) as reader:
+        if reader.tools != read(output / "tools.json"):
+            raise ValueError("Catalog changed")
+        verify_store(reader, projects, keys)
+        workers = asyncio.Semaphore(4)
+
+        async def pair(i, case):
+            async with workers:
+                project = projects[case.project]
+                for arm in ARMS if case.control_first else reversed(ARMS):
+                    folder = folders / f"{i:03}-{arm}"
+                    await attempt(cli, auth, folder, case, project, reader, arm)
+                    recount(
+                        folder, case, project, keys[case.project], reader.tools, arm
+                    )
+                print("pair", i, "recorded", flush=True)
+
+        async with asyncio.TaskGroup() as group:
+            for i, case in enumerate(panel()):
+                group.create_task(pair(i, case))
+        verify_store(reader, projects, keys)
+
+
+def replay(output):
+    projects = read(INPUT)
+    keys = read(output / "ids.json")
+    tools = read(output / "tools.json")
+    rows = []
+    for i, case in enumerate(panel()):
+        for arm in ARMS:
+            folder = output / "attempts" / f"{i:03}-{arm}"
+            row = recount(
+                folder, case, projects[case.project], keys[case.project], tools, arm
+            )
+            rows.append({"pair": i, **row})
+    if sum(r["charged"] for r in rows) > 1600:
+        raise ValueError("Exceeded reservation")
+    with (output / "scores.csv").open("x", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=rows[0], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--binary", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    for mode in ("prepare", "execute", "replay"):
+        modes.add_argument("--" + mode, action="store_true")
+    args = parser.parse_args()
+    binary, output = args.binary.resolve(strict=True), args.output.absolute()
+    cli, auth = isolated_env()
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-C", UPSTREAM, *args], text=True
+        ).strip()
+
+    if git("rev-parse", "HEAD") != PIN["commit"] or git("status", "--porcelain"):
+        raise ValueError("Expected a clean pinned harness")
+    sys.path.insert(0, str(UPSTREAM))
+    design = plan(binary, cli)
+    if args.prepare:
+        prepare(binary, output, design)
+    elif read(output / "plan.json") != design:
+        raise ValueError("Frozen experiment changed")
+    else:
+        if args.execute:
+            asyncio.run(execute(cli, auth, binary, output))
+        if plan(binary, cli) != design:
+            raise ValueError("Executable drift")
+        replay(output)
+
+
+if __name__ == "__main__":
+    main()

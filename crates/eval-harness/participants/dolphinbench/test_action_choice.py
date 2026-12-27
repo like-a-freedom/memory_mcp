@@ -190,3 +190,39 @@ class Results(unittest.TestCase):
             {"outcome": "clarify", "text": "Send BAD-1221?", "receipt": ""},
         )
         self.assertFalse(row["complete"])
+
+
+class RecordedActions(unittest.TestCase):
+    def test_receipt_must_be_verified_before_reconstructing_final_result(self):
+        from action_choice import trajectory
+
+        events = [
+            {
+                "item": {
+                    "type": "agentMessage",
+                    "phase": "commentary",
+                    "text": "Thinking",
+                }
+            },
+            {
+                "call": {"tool": "directory", "arguments": {}},
+                "text": '{"directory":{}}',
+            },
+            {"usage": {}},
+            {
+                "call": {"tool": "project_record", "arguments": {}},
+                "text": '{"record":"one"}',
+            },
+            {"usage": {}},
+            {
+                "item": {
+                    "type": "agentMessage",
+                    "phase": "final_answer",
+                    "text": '{"outcome":"blocked","text":"Unavailable","receipt":""}',
+                }
+            },
+            {"usage": {}},
+        ]
+        trace, report = trajectory(events)
+        self.assertEqual([x[0] for x in trace], [0, 1])
+        self.assertEqual(report["outcome"], "blocked")

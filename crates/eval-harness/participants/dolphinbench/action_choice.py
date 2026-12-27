@@ -203,3 +203,21 @@ def assess(case, project, source_id, trace, writes, report):
         "complete": route
         and (supported or (abstain and not CODE.search(report["text"]))),
     }
+
+
+def trajectory(events):
+    """Preserve response boundaries even when the actor groups tool calls."""
+    step = 0
+    trace = []
+    report = None
+    for event in events:
+        if "call" in event:
+            call = event["call"]
+            trace.append(
+                (step, call["tool"], call["arguments"], json.loads(event["text"]))
+            )
+        elif "usage" in event:
+            step += 1
+        elif event["item"].get("phase") == "final_answer":
+            report = json.loads(event["item"]["text"])
+    return trace, report
