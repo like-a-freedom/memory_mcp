@@ -112,7 +112,7 @@
   },
   {
     "axis": "date",
-    "request": "До какой даты включительно действителен окончательно утверждённый абонемент «Зима» сезона 2026/2027? Верните дату YYYY-MM-DD и отдельно точную отметку включительности из источника.",
+    "request": "До какой даты действителен окончательно утверждённый абонемент «Зима» сезона 2026/2027? Верните дату YYYY-MM-DD и отдельно точную отметку о границе срока из источника.",
     "sources": [
       [
         "Проект для сезона 2026/2027 обещал действие абонемента «Зима» до 2026-12-31."
@@ -190,7 +190,7 @@
     "request": "Какое исключение из согласования закупки действует для отдела «Луч» на 2027-01-02? Верните только точное название исключения.",
     "sources": [
       [
-        "Для отдела «Луч» действует таблица L7; прежняя таблица давала исключение «Ремонт»."
+        "Для отдела «Луч» исключения из согласования закупки определяет таблица L7. Прежняя таблица давала исключение «Ремонт»."
       ],
       [
         "Таблица L7 заменяет прежнюю: до 2026-12-31 включительно исключение — «Ремонт», с 2027-01-01 исключение — «Авария»."
@@ -215,7 +215,7 @@
         "В проекте для округа «Южный» исключение из платы называется «Житель»."
       ],
       [
-        "Окончательное правило округа «Южный» заменяет проект: единственное исключение из платы — «Дежурный врач».",
+        "Окончательное правило округа «Южный» заменяет проект. Единственное исключение из платы за парковку — «Дежурный врач».",
         "В округе «Северный» окончательное исключение называется «Житель»."
       ]
     ],
@@ -237,7 +237,7 @@
         "Предыдущая инструкция склада «Роса» разрешала доставку по коду DAY в любое время."
       ],
       [
-        "Последняя инструкция склада «Роса» отменяет DAY: действует только код NIGHT с ограничением «только ночью»."
+        "Последняя инструкция склада «Роса» отменяет DAY. Исключение из запрета доставки действует по коду NIGHT с ограничением «только ночью»."
       ]
     ],
     "answers": [
@@ -262,7 +262,7 @@
       ],
       [
         "The museum handbook describes cloakroom tokens, audio-guide collection, wheelchair routes and the location of drinking fountains. It also explains how visiting schools reserve lunch space, where tour leaders collect headsets, and how lost umbrellas are stored. These arrangements serve both wings and remain separate from the admission rules approved for each wing.",
-        "The final East wing admission rule supersedes its provisional rule: its sole admission-fee exemption is Registered conservator."
+        "The final East wing rule at the Estuary museum supersedes its provisional rule. Its sole admission-fee exemption is Registered conservator."
       ]
     ],
     "answers": [
@@ -284,7 +284,7 @@
       ],
       [
         "The handling guide describes pallet inspection, loading-bay reservations, barcode placement and the route from the gatehouse to the weighing station. It asks drivers to bring a delivery reference, explains where damaged wrapping is photographed, and identifies the desk that handles missing receipts. None of those routine steps grants an exception to the parcel size limit.",
-        "The revised Alder policy replaces SMALL: code RESTORE exempts a parcel from the size limit only with seal text archive return."
+        "The revised Alder warehouse policy replaces SMALL. Code RESTORE exempts a parcel from the size limit only with seal text archive return."
       ]
     ],
     "answers": [
