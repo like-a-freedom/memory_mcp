@@ -65,3 +65,61 @@ or outcomes calculated for this comparison yet. The required sets
 and the earlier signal check are unchanged. Some old notes explicitly
 say “former” or “previous”. An isolated old value denotes exposure,
 not a misleading statement or a wrong answer.
+
+## Results · keep the cursor option
+
+**Switching wording gained 13 complete sets and lost 15.** Six
+comparisons newly exposed a former value without its replacement.
+The rule fails both safety checks. We did not change client guidance.
+
+Across 96 pairs, P found both notes 24 times and W did so 22 times.
+Nine complete sets survived either way. In 24 pairs W added 26
+individual required notes. In 34 pairs W lost 38. Both can happen
+in the same pair. Only Brindleford and Marlden in English and
+Ключница in Russian had a gain that repeated within a direction
+and width across write orders. Marlden supplied eight of the 13
+gains. This falls short of two projects per language.
+
+| Start | Days | Writes | Both notes P / W | W gains / losses | Notes added / lost | Old only P / W | New / removed old only | First required without second P / W |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| B0 | 32 | Forward | 3 / 4 | 3 / 2 | 5 / 6 | 2 / 2 | 0 / 0 | 3 / 2 |
+| B0 | 32 | Reverse | 3 / 3 | 2 / 2 | 5 / 7 | 2 / 2 | 0 / 0 | 3 / 3 |
+| B0 | 78 | Forward | 0 / 2 | 2 / 0 | 5 / 1 | 2 / 1 | 0 / 1 | 2 / 4 |
+| B0 | 78 | Reverse | 0 / 2 | 2 / 0 | 5 / 2 | 2 / 1 | 0 / 1 | 2 / 4 |
+| B1 | 32 | Forward | 8 / 4 | 1 / 5 | 2 / 10 | 1 / 2 | 2 / 1 | 4 / 2 |
+| B1 | 32 | Reverse | 8 / 3 | 1 / 6 | 2 / 11 | 1 / 2 | 2 / 1 | 4 / 3 |
+| B1 | 78 | Forward | 1 / 2 | 1 / 0 | 1 / 1 | 1 / 1 | 1 / 1 | 5 / 4 |
+| B1 | 78 | Reverse | 1 / 2 | 1 / 0 | 1 / 0 | 1 / 1 | 1 / 1 | 5 / 4 |
+| Total | | | 24 / 22 | 13 / 15 | 26 / 38 | 12 / 12 | 6 / 6 | 28 / 26 |
+
+B0 starts with the broad heading and B1 with the two aspects.
+Each row covers the same 12 projects. The W union is identical
+in both directions within a store and width. Its 22 complete sets
+represent 11 of 48 distinct unions. All six new old-only exposures
+came from Kestren (four) and Velmora (two). The original day rule
+would have counted eight old-only paths for P and 12 for W, with
+six new and two removed. The decision holds under either count.
+
+### Cost and audit
+
+| Path | Calls | Item slots | Repeats within paths | Structured bytes | Median / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| P · next page | 192 | 1,536 | 0 | 625,547 | 100.3 / 122.4 |
+| W · other opening | 192 | 1,536 | 16 | 615,922 | 151.0 / 174.2 |
+
+Every opening had a cursor. Both rows charge reused calls each time
+they appear in a path. There were no additional calls. The cost of
+issuing a new search and that of a cursor page differ. The original
+sequence and machine load could also affect timings.
+
+For the [paired ledger](complement/paths.csv), join [searches](complement/searches.csv)
+by project, write order and span. For P combine pages one and two of
+the starting arm. For W combine page one from B0 and B1. Days identify
+sources within the store. Intersect each union with the two required
+days. Count gains and losses of individual days by set difference.
+Done means both, partial means the first required day alone, old
+means day 2 without the replacement for projects with an old value,
+and initial records the earlier definition. Compare flags within
+each pair before summing. Dup counts repeated days after the first
+occurrence. Sum the corresponding size and time entries. All original
+IDs, text, scopes, snapshots and cursors matched the recorded pages.
