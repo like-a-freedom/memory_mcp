@@ -218,7 +218,9 @@ mod tests {
                 .is_err()
         );
         let trace = session.finish();
-        trace.validate().expect("failed transient call is valid record");
+        trace
+            .validate()
+            .expect("failed transient call is valid record");
         assert!(trace.calls[0].call_failed);
         assert!(trace.calls[0].response.is_none());
 

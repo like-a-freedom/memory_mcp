@@ -883,7 +883,10 @@ mod tests {
             }
         });
 
-        assert_eq!(read_result(&unauthorized), (MemoryReadOutcome::Failed, None));
+        assert_eq!(
+            read_result(&unauthorized),
+            (MemoryReadOutcome::Failed, None)
+        );
         assert!(read_evidence(&unauthorized, None).is_none());
         assert!(successful_read_fact_source_pairs(&unauthorized).is_empty());
     }

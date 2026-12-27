@@ -1649,24 +1649,16 @@ mod tests {
             budget_used: 1,
             completed: true,
         };
-        let passing = crate::independent_probe::score_probe(
-            &input,
-            &oracle,
-            Some(&observation),
-            &product,
-        )
-        .expect("score alternate");
+        let passing =
+            crate::independent_probe::score_probe(&input, &oracle, Some(&observation), &product)
+                .expect("score alternate");
         assert!(passing.evidence_success);
 
         observation.source_event_ids.push("event-prohibited".into());
         observation.budget_used = 2;
-        let failing = crate::independent_probe::score_probe(
-            &input,
-            &oracle,
-            Some(&observation),
-            &product,
-        )
-        .expect("score contaminated");
+        let failing =
+            crate::independent_probe::score_probe(&input, &oracle, Some(&observation), &product)
+                .expect("score contaminated");
         assert!(!failing.evidence_success);
     }
 }
