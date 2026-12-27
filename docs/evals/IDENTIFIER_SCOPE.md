@@ -122,8 +122,32 @@ columns after selector are the return values of identify in order.
 Unresolved means no unique reference to compare. Match status does
 not describe what the server actually matched.
 
+**Correction after review.** The original code at `860377ed` removed
+years before checking untyped numbers with a number sign. For example,
+it reported a unique code in “PR 42 and #2024”. The reference below
+checks for a remaining number sign before consuming dates or years
+and uses named fields for the reference. Rechecking all 596 rows
+changed two classifications from numbers to ambiguous and set their
+uncertain flag. Neither had a supported code. All matches and digit
+counts stayed fixed. The corrected totals are 224 numbers and 206
+ambiguous, including 199 with no supported code. The ten earlier
+action targets remained ambiguous.
+
+Keep the frozen inventory above for provenance. Apply the two
+[corrections](scope/inventory-corrections.csv) by persona and task,
+replacing form and uncertain only. The resulting CSV in the same row
+order with LF line endings has SHA-256
+`d16c98b0055ce7e743c2ddf3f628df56d266cce313b9e6a7dfb3b9165c175db6`.
+
 ```python
 import re
+from typing import NamedTuple
+
+class Reference(NamedTuple):
+    form: str
+    label: str
+    digits: str
+    suffix: str = ""
 
 left = r"(?<![\w/.-])"
 right = r"(?![\w/-]|\.\w|,\d)"
@@ -145,15 +169,18 @@ def scan(text):
     def take(m):
         nonlocal uncertain
         if m['label']:
-            key = re.sub('pull +request', 'pr', m['label']), m['num'], ''
+            label = re.sub('pull +request', 'pr', m['label'])
+            key = Reference('typed', label, m['num'])
         else:
-            key = m['prefix'] + m['sep'], m['digits'], m['tail']
-        if m['prefix'] in reserved or (not m['hash'] and re.fullmatch(year,key[1])):
+            key = Reference('literal', m['prefix'] + m['sep'], m['digits'], m['tail'])
+        if m['prefix'] in reserved or (not m['hash'] and re.fullmatch(year,key.digits)):
             uncertain = True
         else:
             found.add(key)
         return ' '
     rest = codes.sub(take,text.lower())
+    if re.search(r"# *[0-9]+", rest):
+        uncertain = True
     flags = []
     for pattern in (date,amount,year,unknown):
         rest, n = re.subn(pattern,' ',rest)
@@ -169,7 +196,7 @@ def identify(text,args):
         bucket='ambiguous'
     elif refs:
         key=next(iter(refs))
-        bucket='literal' if key[0][-1] in '-_' else 'typed'
+        bucket=key.form
     else:
         bucket='numbers' if any(flags) or bare else 'absent'
     status='no_search' if not args else 'unresolved'
@@ -178,7 +205,7 @@ def identify(text,args):
         hits=[k for k,v in fields.items() if key in v[0]]
         status='both' if len(hits)==2 else hits[0] if hits else 'absent'
         if not hits and bucket=='typed':
-            weak=[k for k in fields if key[1] in scan(re.sub(r'# *(?=[0-9])',' ',args.get(k,'')))[3]]
+            weak=[k for k in fields if key.digits in scan(re.sub(r'# *(?=[0-9])',' ',args.get(k,'')))[3]]
             if weak:
                 status='digits_'+('both' if len(weak)==2 else weak[0])
     return bucket,status,*flags,int(bool(bare)),len(refs),int(uncertain)

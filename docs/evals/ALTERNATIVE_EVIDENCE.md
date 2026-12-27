@@ -189,7 +189,7 @@ source for the matched fact. The 51 exact fragments appeared in 64
 deliveries. Forty appeared once, nine twice and two three times.
 Whitespace and case normalization did not collapse further fragments.
 
-One failed task used a source displayed in the earlier sample. None
+In one failed task the actor saw a source also displayed in the earlier sample. None
 of the qualifying fact IDs or supporting source IDs overlapped the
 earlier assigned facts or their listed sources respectively. The
 full-text check added no further overlaps. We used the entire trace
@@ -206,3 +206,15 @@ ordinals within each history. Group identifies connected tasks across
 the table. The other columns flag an exact normalized copy among the
 fact's listed texts and earlier exposure by fact ID, listed source ID,
 displayed source ID and full text. No raw identifiers are included.
+
+
+### Reuse verification after review
+
+The time test belongs to a phrase at its **first** display. In a
+synthetic control, a phrase appeared in A, then in an agent argument,
+then in B. The initial reuse calculation wrongly dropped B. It now
+establishes eligibility once across all displays, then includes every
+matching excerpt, including B. If the agent supplied the phrase before
+A, neither qualifies. We checked both cases and re-extracted the
+32 tasks. The entire reuse table stayed byte-identical (SHA-256
+`4bf423b1e06dc12b5d12f8d7fe881a27e1a8dc22679de4e356235d0ac53ac208`).
