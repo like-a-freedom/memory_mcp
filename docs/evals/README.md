@@ -107,10 +107,12 @@ The original task grades stand.
    continuation policy in the 48 primary histories. Keep the existing
    guidance. The [action study](ACTION_CHOICE.md#results) found three
    fewer unverified sends and only one more pass in 91 graded pairs.
-   Both clients edited records without clear authority. Next, vary
-   permission separately from a known target and test whether the
-   client binds conditions, authors and dates to the intended action.
-   Score the proposed change separately from the explanation.
+   Both clients edited records without clear authority. The
+   [attribution study](ATTRIBUTION.md#results) found no benefit from
+   adding a general verification step on full evidence. Next, test
+   when to open a source behind a partial answer, vary permission
+   separately from a known target and score the proposed change
+   separately from the explanation.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.

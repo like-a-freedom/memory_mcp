@@ -245,20 +245,25 @@ deliverable. Leave the recorded decisions intact.
 
 ### 3. Preserve conditions, time and attribution
 
-**71 failures despite links to all facts.** Give both agents identical
-evidence and live state, with no free access to the rest of the history.
-Change only a pre-action verification step. Ask which source supports
-each material condition, who it applies to, and which dates and
-exceptions belong together. Include inconsistent records, later
-corrections, indirect speech, relative dates and unknown authors.
+**71 historical failures despite links to all facts.** A link cannot
+establish that the decisive clause reached the client in time.
 
-Measure unsupported assertions, missing qualifiers, timezone errors,
-actor swaps and decisions that exceed the supplied evidence. Include
-tasks where the right behavior is to abstain. If both agents fail with
-the observed excerpts, repeat offline with the complete original
-sources and score that as a separate diagnostic. Only test a change
-to server presentation when the missing context was actually in the
-source. Keep generation changes and retrieval changes in separate arms.
+**Measured 27 December.** In the [fixed evidence diagnostic](ATTRIBUTION.md#results),
+the control passed 28 of 29 matched decisions on full records and the
+extra verification instruction passed 26. The three losses involved
+incomplete citations. The one gain involved punctuation. All 78 replies
+with sufficient visible evidence across both views had the right
+primary value. Keep the existing instruction. These short histories
+cannot explain the rate of factual errors on the original tasks.
+
+On eight histories with a decisive clause deliberately placed late,
+14 of 15 comparable readings passed with the full source. Neither
+instruction could establish support from the prefix alone. Test a
+targeted read when the visible evidence omits the link between a
+value and the requested target or period. Include long records whose
+visible opening already suffices. Measure unnecessary reads, unsupported
+transfers, time and bytes. Use ordinary query excerpts as well as ID
+previews. Keep retrieval and instruction changes in separate comparisons.
 
 ## P2 · Qualify the leading intervention
 
