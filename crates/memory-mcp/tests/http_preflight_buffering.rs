@@ -23,7 +23,7 @@ use tokio::sync::Notify;
 use tower_service::Service;
 
 const MCP_BODY: &str = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"preflight-test","version":"0.0.0"},"io.modelcontextprotocol/clientCapabilities":{}}}}"#;
-const SUBSCRIPTION_BODY: &str = r#"{"jsonrpc":"2.0","id":2,"method":"subscriptions/listen","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"preflight-test","version":"0.0.0"},"io.modelcontextprotocol/clientCapabilities":{}}}}"#;
+const SUBSCRIPTION_BODY: &str = r#"{"jsonrpc":"2.0","id":2,"method":"subscriptions/listen","params":{"notifications":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"preflight-test","version":"0.0.0"},"io.modelcontextprotocol/clientCapabilities":{}}}}"#;
 
 struct BodyGate {
     started: Notify,

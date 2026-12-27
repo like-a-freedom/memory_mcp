@@ -710,6 +710,29 @@ async fn full_request_gate_rejects_remember_without_spending_tenant_quota() {
 }
 
 #[tokio::test]
+async fn missing_subscription_filter_is_rejected_before_admission() {
+    use memory_mcp::http::{config::HttpConfig, router::build_router};
+
+    let mut config = HttpConfig::default_for_test();
+    config.subscription_limit = 1;
+    let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
+    let router = build_router(state.clone(), None).expect("router");
+    let _slot = state.admission.try_acquire_for(true).expect("subscription");
+    let (status, body) = agent_http::response(
+        &router,
+        &key,
+        "subscriptions/listen",
+        "",
+        serde_json::json!({}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::BAD_REQUEST);
+    let response: serde_json::Value =
+        serde_json::from_str(body.as_str().expect("error body")).expect("JSON-RPC error");
+    assert_eq!(response["error"]["code"], -32602);
+}
+
+#[tokio::test]
 async fn full_subscription_gate_counts_a_separate_refusal() {
     use memory_mcp::http::{config::HttpConfig, router::build_router};
 
@@ -725,7 +748,7 @@ async fn full_subscription_gate_counts_a_separate_refusal() {
         &key,
         "subscriptions/listen",
         "",
-        serde_json::json!({}),
+        serde_json::json!({"notifications": {}}),
     )
     .await;
     assert_eq!(status, axum::http::StatusCode::SERVICE_UNAVAILABLE);
