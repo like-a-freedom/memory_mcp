@@ -164,8 +164,8 @@ all four variants and lost four, for a net decline of two.
 
 **The two controls exposed different losses.** Role lost 16 verified
 answers against Page and 16 against Topic. Eight losses overlap.
-Across the 24 distinct losses, the reader always selected an outdated
-value.
+The 24 distinct losses came from 12 histories, each written in both
+orders. The reader always selected an outdated value.
 
 * In 16 cases the transfer and destination mentioned only the second
   topic noun. The paraphrase replaced that noun. In the short stores
