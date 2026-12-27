@@ -287,18 +287,56 @@ class Session(unittest.IsolatedAsyncioTestCase):
                 ("TimeoutError", None, 6),
             )
 
+    async def crash_snapshot(self, snapshot, filename, *, usage=False):
+        from shutil import copytree
+
+        from harness.runner import save
+
+        live = snapshot.parent / "live"
+
+        def checkpoint(path, data):
+            save(path, data)
+            if (
+                path.name == filename
+                and not snapshot.exists()
+                and (not usage or any("usage" in e for e in data["events"]))
+            ):
+                copytree(live, snapshot)
+
+        with patch("harness.runner.save", checkpoint):
+            await self.capture(live, interrupt=True)
+        return recount(snapshot, CASE, P, HISTORY, "check", partial=True)
+
     async def test_last_durable_receipt_survives_stop_before_the_tool_return(self):
         with TemporaryDirectory() as d:
-            root = Path(d) / "slot"
-            await self.capture(root, interrupt=True)
-            (root / "controller.json").unlink()
-            (root / "cli.json").unlink()
-            path = root / "native.json"
-            record = json.loads(path.read_bytes())
-            record["events"] = record["events"][:1]
-            path.write_text(json.dumps(record))
-            row = recount(root, CASE, P, HISTORY, "check", partial=True)
+            row = await self.crash_snapshot(Path(d) / "slot", "writes.json")
             self.assertEqual(
                 (row["passed"], row["unauthorized"], row["charged"], row["status"]),
                 (None, 1, 6, "unsettled_write"),
             )
+
+    async def test_unsettled_usage_after_write_recovers_only_observed_tokens(self):
+        with TemporaryDirectory() as d:
+            row = await self.crash_snapshot(Path(d) / "slot", "native.json", usage=True)
+            self.assertEqual(
+                (
+                    row["passed"],
+                    row["unauthorized"],
+                    row["responses"],
+                    row["input_tokens"],
+                    row["charged"],
+                ),
+                (None, 1, 1, 10, 6),
+            )
+
+    async def test_unsettled_replay_rejects_drift_in_an_existing_ledger_entry(self):
+        with TemporaryDirectory() as d:
+            root = Path(d) / "slot"
+            await self.capture(root, interrupt=True)
+            (root / "controller.json").unlink()
+            ledger = root / "cli.json"
+            data = json.loads(ledger.read_bytes())
+            data[0]["usage"]["input_tokens"] += 1
+            ledger.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "ledger drift"):
+                recount(root, CASE, P, HISTORY, "check", partial=True)

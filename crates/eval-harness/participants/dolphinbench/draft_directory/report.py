@@ -67,6 +67,7 @@ def summarize(rows, pairs):
         "bad_content",
         "omitted",
         "false_claim",
+        "unreported",
         "invented",
         "early",
         "user_signal",

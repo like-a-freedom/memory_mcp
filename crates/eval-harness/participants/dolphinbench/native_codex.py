@@ -283,9 +283,9 @@ class NativeCodex:
                         save(self.folder / "native.json", journal)
                         raise
                     events.append({"item": item})
-                    # A disconnect can precede the corresponding usage event.
-                    # Retain the claim independently of the unsettled grade.
-                    if item["type"] == "agentMessage":
+                    # Bind a first write to its request before dispatch. Preserve
+                    # a final claim even if the usage event never arrives.
+                    if item["type"] in ("userMessage", "agentMessage"):
                         save(self.folder / "native.json", journal)
                 elif method == "thread/tokenUsage/updated":
                     # The CLI may repeat the last cumulative update at item/start.

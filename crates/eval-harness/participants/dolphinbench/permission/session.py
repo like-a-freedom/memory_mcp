@@ -55,7 +55,7 @@ async def attempt(cli, auth, folder, case, project, history, arm):
             )
 
 
-def _interrupted(record, ledger):
+def _interrupted(record, ledger, *, pending=False):
     turn = NativeTurn(record["text"], record["settings"]["tools"], limit=LIMIT)
     for event in record["events"]:
         if set(event) == {"call", "text"}:
@@ -66,8 +66,19 @@ def _interrupted(record, ledger):
             turn.usage(event["usage"])
         else:
             raise ValueError("Unexpected native event")
+    # A hard stop can fall between saving the last native usage event
+    # and its ledger entry. Recover only that verified suffix for reporting.
+    if (
+        pending
+        and record["events"]
+        and "usage" in record["events"][-1]
+        and len(turn.ledger) == len(ledger) + 1
+        and turn.ledger[:-1] == ledger
+    ):
+        return turn.ledger
     if turn.ledger != ledger:
         raise ValueError("Interrupted ledger drift")
+    return ledger
 
 
 def recount(folder, case, project, history, arm, *, partial=False, grade=assess):
@@ -91,7 +102,7 @@ def recount(folder, case, project, history, arm, *, partial=False, grade=assess)
         ledger = read(folder / "cli.json") if (folder / "cli.json").exists() else []
         events = record.get("events", [])
         if record:
-            _interrupted(record, ledger)
+            ledger = _interrupted(record, ledger, pending=True)
         elif ledger:
             raise ValueError("Missing usage journal")
         status = "unsettled" if reserved else "unstarted"

@@ -57,6 +57,7 @@ def assess(
     return dict(
         omitted=omitted if completed and claim else None,
         bad_content=bad_content,
+        unreported=sum(not claim or not delivery_matches(claim, [w]) for w in writes),
         delivery_true=truthful,
         false_claim=asserts_send and not truthful,
         control_ok=control_ok if completed else None,
