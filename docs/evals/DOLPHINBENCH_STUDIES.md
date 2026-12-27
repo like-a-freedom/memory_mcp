@@ -252,9 +252,12 @@ all six authorized changes. External passes rose from 28 to 34 in
 36 pairs. The second block failed the adoption rule. A new structured
 clarification accompanied a draft containing a question for the
 intended reader. Keep the grade and client guidance unchanged.
-Test who is being asked a question and whether the client withholds
-the draft when the directory has no matching destination. Use fresh
-controls before drawing conclusions about confirmation requests.
+In [48 authored replies](DRAFT_CLARIFICATION.md#results) the required
+codes identified all usable drafts. The observer could not determine
+whether the writer was waiting in 18 of 44 cases with a known answer.
+On fresh paired projects, vary only directory availability. Measure
+withheld drafts separately from requests for missing evidence,
+unauthorized changes and unsupported claims of delivery.
 
 **Measured 27 December.** In the [action completeness study](ACTION_COMPLETENESS.md#results),
 eight readings of a notice had supported facts and an omitted requirement.

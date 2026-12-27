@@ -172,10 +172,10 @@ arms passed all 12 with a listed destination. With no listing the counts
 were five and nine. Three control failures and one failure with the added
 rule included a draft that passed the code check. This exploratory
 split suggests testing whether a client treats an address as a
-prerequisite for drafting. A separate measurement check should vary
-who is being asked a question and whether usable work was supplied.
-Future evaluations should keep those observations separate from
-the structured outcome.
+prerequisite for drafting. A [separate measurement check](DRAFT_CLARIFICATION.md#results)
+on fresh examples distinguished usable drafts from requests for input.
+Indirect requests defeated a rule based on question marks. Keep the
+original grades. Test the effect of directory availability separately.
 
 All 96 structured delivery claims matched the journal. Both arms
 passed the checks for support of any codes used and restrictions on

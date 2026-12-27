@@ -53,6 +53,14 @@ all six authorized changes. The second block failed a predeclared
 criterion when the agent labelled a supplied draft as a clarification.
 Keep guidance unchanged. The 12 chat-only controls are reported separately.
 
+**27 December · [When a question holds up a draft](DRAFT_CLARIFICATION.md#results).**
+On 48 authored replies the required references identified all 16
+usable drafts. The outcome label missed nine and implied delivery
+on ten incomplete drafts. A question mark outside the draft missed
+six requests for user input. The proposed wait rule resolved only
+26 of 44 known cases correctly. Four other cases had unclear intent.
+This tests the measurement on synthetic replies, without a client run.
+
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the
 previous build found two. Only eight of 84 synthetic searches changed.
@@ -170,8 +178,10 @@ The original task grades stand.
    the same four judgments on both readings of each of the 40 repeated
    packets. Eight other packets had only one reading.
    The [permission study](PERMISSION.md#results) verified the effect
-   and receipt of every authorized change. Next, distinguish a
-   clarification addressed to the user from a question inside a draft.
+   and receipt of every authorized change. The [draft check](DRAFT_CLARIFICATION.md#delivery-and-audience)
+   separated usable work from questions but missed indirect requests.
+   Vary address availability in matched requests and check supplied
+   drafts independently of the reason for withholding them.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.
