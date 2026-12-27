@@ -17,6 +17,19 @@ with both grades, 78 passed only with history and one only without it.
 Nine pairs remain unresolved. The comparison recorded at least
 3,107,005 tokens.
 
+**27 December · [How far paging can reach](HINT_EXPOSURE.md#what-the-actual-selections-contained).**
+In 119 failures with incomplete sources before the first checked tool
+request, all pages of the original searches held every missing listed
+link in 31 tasks. For 66 tasks without a successful hints-only search,
+one optional opening could cover 15, with 404 of 432 items outside
+the listed set. No action was rerun.
+
+**27 December · [What displaces a matching note](HINT_SCORING.md).**
+A reconstruction reproduced 896 saved synthetic orders. None of the
+36 matching required notes omitted at 64 per mode tied at the cut.
+In two new panels, adding role words to 17 competing entries displaced
+exceptions, linked messages and disagreements. Keep ranking unchanged.
+
 **27 December · [Ranked recall and word overlap](WORD_OVERLAP.md#field-changes).**
 On 24 new synthetic histories, Luna made the right change or abstained
 correctly **13 times with ranked recall and 11 with word overlap**.

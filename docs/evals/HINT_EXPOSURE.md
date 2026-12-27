@@ -271,3 +271,33 @@ tasks helped, complete coverage, primary bytes and unlisted items.
 Also restrict to tasks with an unused call (reads plus app calls
 below seven). This measures headroom only. Do not select a trigger,
 prompt or call from any grade or required fact.
+
+## One extra page with the original wording
+
+In the 66 failures without a successful hints-only search, the
+optional opening supplied every missing link in 15 cases. Exhausting
+the actual selections could do so in four. These groups can overlap.
+The extra page also showed **404 items outside the listed source set
+out of 432**. A message outside the list may still be useful, and
+a listed item does not necessarily contain the decisive clause.
+
+| Prior hints-only search | Tasks | New links | Any / all tasks | Outside list / items | Primary text bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No, failed | 66 | 31 | 19 / 15 | 404 / 432 | 347,043 |
+| Yes, failed | 53 | 25 | 17 / 13 | 337 / 363 | 255,689 |
+| No, passed | 34 | 23 | 16 / 14 | 194 / 216 | 166,140 |
+| Yes, passed | 33 | 18 | 12 / 12 | 186 / 205 | 153,920 |
+
+Restricting to an unused call leaves all failures and 66 passes.
+The last row becomes 32 tasks, 18 links, 12 / 12 tasks, 178 / 197
+items and 146,214 bytes. Join the hints probe to the reach table.
+Use new_to_prior, counting positive rows and rows equal to missing.
+Spare calls only measure room in the tool budget. Time, safety and
+the ability to notice an omission were not measured here.
+
+**Decision.** Defer expanding the 512 pool or changing tie order.
+Test whether a fixed first-page budget can expose complementary
+evidence in already eligible records without hiding a correction.
+Test a follow-up that keeps a hard constraint separately. Preserve
+both unlisted messages and apparently complete openings as controls.
+These data cannot justify automatically relaxing a request.
