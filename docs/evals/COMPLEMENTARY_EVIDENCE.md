@@ -184,7 +184,9 @@ The difference was zero in every short H1 search. Across both widths
 the signal marked **8/81** later required occurrences and **192/1,579**
 distractors. The pooled fractions (9.9% and 12.2%) weight searches by
 their different numbers of notes. The registered comparison weights
-projects equally. Neither result supports a new ordering.
+projects equally. Counting each project and day once instead, 21
+different required notes appeared after page one and four were
+flagged at least once. Neither calculation supports a new ordering.
 
 Of the 81 later required occurrences, eight added a query word,
 none added only a query pair, 72 added vocabulary outside the request
@@ -216,6 +218,8 @@ not verify whether they were used together or a dispute was resolved.
 
 ### Archived plain searches with missing links
 
+Count source occurrences per search. A source returned in two searches
+counts twice here. Count each fact position just once per task.
 These are the [same gap groups](HINT_EXPOSURE.md#results-for-plain-hints)
 before the first checked tool request. A later source counts as needed
 if listed for at least one fact missing across **all** the original

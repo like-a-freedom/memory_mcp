@@ -4,8 +4,9 @@
 
 The [six year probes](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help)
 already counted gains per opening. The [paging comparison](HINT_EXPOSURE.md#how-much-of-the-opportunity-overlaps)
-found 12 failures where one optional opening covered every gap and
-all original pages could not. We know those marginal totals. Before
+found 12 failures **without an earlier successful hints-only search**
+where one optional opening covered every gap and all original pages
+could not. We know those marginal totals. Before
 joining them, ask which opportunities coincide. This is diagnostic.
 The caller cannot observe the reference set, its gaps or the outcome.
 
@@ -52,7 +53,9 @@ third, only the optional opening did. The other nine had no matching
 year probe. They are outside this comparison. Neither variant meets
 the threshold of six documented cases for a year-only study.
 
-These 12 tasks lacked 21 links. The three eligible ones lacked nine.
+Across both failure groups, 15 tasks met the coverage condition.
+The other three already had a successful hints-only search.
+The 12 without one lacked 21 links. The three eligible ones lacked nine.
 The two query variants each added seven of the nine and covered the
 same two tasks. Their pages cost 58,387 primary text bytes for omit
 and 35,729 for window, against 25,792 for the optional opening. The
