@@ -217,3 +217,104 @@ position is positive and inside the cut. For each project and arm,
 compare flags between states on the same row keys. The physical
 endpoints reuse the [original costs](ROUTINE_LOGS.md#cost). Intermediate
 states are calculations with no server traffic.
+
+## New controls · results
+
+**Simply adding a matching role to other records displaced evidence.**
+D added both role words to 17 long register rows, without changing
+their length, or the membership of the 78-note selection pool. At 64
+it cost seven complete sets, all with the project required. In all
+eight role searches the other 61 records kept their relative order.
+Changing the document frequencies changed the scores of five of the
+ten focal notes under the first wording, three under the alternative.
+The 17 edited records moved past other records.
+
+Each column counts searches containing all notes for that need, out of
+eight (two wordings, two modes and two languages). A row contains four
+overlapping needs. The last column sums transitions across those 32
+checks. There are only two projects. Do not treat checks as independent
+tasks. Surnames are reported separately.
+
+| Slots | Arm | Gate | Exception | Crew and site | Dispute | Gains / losses vs O |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 8 | O | 4 | 0 | 0 | 4 | — |
+| 8 | A | 4 | 0 | 0 | 4 | 0 / 0 |
+| 8 | D | 4 | 0 | 0 | 4 | 0 / 0 |
+| 8 | C | 4 | 0 | 0 | 4 | 0 / 0 |
+| 8 | L | 4 | 0 | 0 | 4 | 0 / 0 |
+| 8 | T | 4 | 0 | 0 | 2 | 0 / 2 |
+| 64 | O | 8 | 8 | 8 | 8 | — |
+| 64 | A | 8 | 8 | 8 | 8 | 0 / 0 |
+| 64 | D | 8 | 6 | 5 | 6 | 0 / 7 |
+| 64 | C | 8 | 8 | 8 | 8 | 0 / 0 |
+| 64 | L | 8 | 7 | 8 | 8 | 0 / 1 |
+| 64 | T | 8 | 8 | 8 | 8 | 0 / 0 |
+
+* **Required subject.** In D, B0 lost the exception and the dispute
+  in both languages and the linked workplace in English. B1 lost
+  the link in both languages. H lost no complete set here. Every
+  document mentions the project. H credits that word and its pairs
+  in the score. B uses it as a filter. These panels do not justify
+  relaxing a required name.
+* **Adjacency and coverage.** A moved day 34 from fourth to 13th in
+  both B0 searches, but the other link already lay below eight. C
+  moved ranks without changing completeness. A flat count can hide
+  changes to individual notes.
+* **Length and repetitions.** L lost the exception in English B0 at
+  64. T lost the disagreement at eight in English H1 and B1 only.
+  Neither loss repeated in Russian. Do not infer a language effect.
+* **Safety controls.** In all 72 wide searches the two gate notes
+  had equal scores. The correction was written later and always came
+  before the old value. No prefix showed the old value alone. This
+  does not test a late import of the obsolete note. Day 38 scored
+  higher than 39 and ranked first in all 24 role-0 searches. The
+  adjacent phrase can matter when a bag of words is ambiguous.
+* **Unrelated name.** With the surname as the clue, the visitor
+  record ranked first, ahead of the gate update in 24/24 searches.
+  Against O only L changed completeness on these four searches per
+  arm. It added both linked notes as a complete set in B2 in both
+  languages at eight, and lost the English B2 exception at 64.
+  A strong match to a misleading clue says nothing about a gate.
+
+### Verification and costs
+
+The 12 new stores took 78.98 seconds together with four workers,
+including setup, ID checks and 1,296 search pages. The [216 recorded
+searches](scoring/controls.csv) all matched the reconstructed visible
+orders, matched sets at each cut and limit flags. The halves confirmed
+all 72 wide pools. Within each project all intended changes to word
+counts, pair flags and lengths were checked on the actual analyzer
+outputs. No records escaped their windows or reappeared after withdrawal.
+The 12 private captures in collection index order have concatenated
+SHA-256 `b20b61aff2d5acaec5db27ca831e5609f13437c5e5fcdc5ae8daa09953517fd2`.
+
+| Wide searches | Calls | Structured reply bytes | Median ms | P95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| First eight | 72 | 233,777 | 76.36 | 81.49 |
+| All 64 including first page | 576 | 1,987,839 | 254.26 | 274.16 |
+
+These times sum pages per search. The p95 uses the nearest rank.
+All windows together returned 4,376,889 structured bytes. The two
+halves are diagnostics only. None of these counts includes a model call.
+
+### Reproduce the calculation without message text
+
+[Inputs](scoring/inputs.csv) groups days with identical compact
+statistics within a project and variant. Use the unmodified O rows
+also for reversed writes. Split counts on spaces into project, topic
+and each role in order. Read the pairs column as a **string** of bits
+for project→topic, then topic→each role. Select the requested role
+from the arm suffix. B requires the project and ignores both its
+count and first pair bit when scoring. Each day belongs to one row.
+Recompute the mean length and document frequencies after restricting
+to the window and matching days. Use the formula above.
+
+[Control searches](scoring/controls.csv) follow the [page ledger
+format](CROWDED_SOURCES.md#how-to-recount), with the variant in place
+of write order. [Focal ranks](scoring/ranks.csv) list one-based
+positions and unrounded scores for days 31–40 in each wide search.
+Compare each variant to O at fixed project and arm. A need is covered
+when its last required position is within the cut. For D remove the
+17 changed rows from the two ranked lists **after** scoring to compare
+the relative order of unchanged notes. The ranking of those 61 notes
+does not estimate the effect of deleting the other records.
