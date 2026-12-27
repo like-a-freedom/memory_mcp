@@ -36,16 +36,20 @@ pub(in crate::memory) async fn observation_subject(
     let mut forms = [Some(query), question, topic]
         .into_iter()
         .flatten()
-        .map(|raw| (raw, normalize_entity_name(&normalized_subject(raw))))
-        .filter(|(_, form)| !form.is_empty())
+        .map(|raw| {
+            let (subject, quoted_name) = subject_parts(raw);
+            let lookup = quoted_name.as_deref().map(normalize_entity_name);
+            (raw, normalize_entity_name(&subject), lookup)
+        })
+        .filter(|(_, form, _)| !form.is_empty())
         .collect::<Vec<_>>();
-    forms.dedup_by(|a, b| a.1 == b.1);
+    forms.dedup_by(|a, b| a.1 == b.1 && a.2 == b.2);
     fn prefixes(form: &str) -> impl Iterator<Item = &str> {
         std::iter::once(form).chain(form.rmatch_indices(' ').map(|(i, _)| &form[..i]))
     }
     let keys = forms
         .iter()
-        .flat_map(|(_, form)| prefixes(form))
+        .flat_map(|(_, form, quoted)| prefixes(quoted.as_deref().unwrap_or(form)))
         .collect::<Vec<_>>();
     let mut bindings = if keys.is_empty() {
         Vec::new()
@@ -68,8 +72,8 @@ pub(in crate::memory) async fn observation_subject(
             .chain(&binding.aliases)
             .any(|value| normalize_entity_name(value) == key)
     };
-    let Some((raw, form, key)) = forms.iter().find_map(|(raw, form)| {
-        prefixes(form)
+    let Some((raw, form, key)) = forms.iter().find_map(|(raw, form, quoted)| {
+        prefixes(quoted.as_deref().unwrap_or(form))
             .find(|key| bindings.iter().any(|b| matches(b, key)))
             .map(|key| (*raw, form, key))
     }) else {
@@ -172,6 +176,12 @@ fn profile_body(query: &str) -> Option<&str> {
 }
 
 pub(super) fn normalized_subject(query: &str) -> String {
+    subject_parts(query).0
+}
+
+// A closing quote ends the identity even when a longer stored alias
+// matches the following search terms. Keep these terms in the query.
+fn subject_parts(query: &str) -> (String, Option<String>) {
     let query_surface = super::query_mode::evidence_query_surface(query);
     let lowered = query_surface.trim().to_lowercase();
     let subject = profile_body(&lowered).unwrap_or(&lowered);
@@ -182,9 +192,12 @@ pub(super) fn normalized_subject(query: &str) -> String {
         && let Some((name, suffix)) = span.split_once(close)
         && suffix.starts_with(char::is_whitespace)
     {
-        return crate::shared::search::normalize_text(&format!("{name}{suffix}"));
+        return (
+            crate::shared::search::normalize_text(&format!("{name}{suffix}")),
+            Some(crate::shared::search::normalize_text(name)),
+        );
     }
-    crate::shared::search::normalize_text(span)
+    (crate::shared::search::normalize_text(span), None)
 }
 
 fn closing_quote(text: &str) -> Option<char> {

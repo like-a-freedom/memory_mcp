@@ -313,6 +313,7 @@ async fn ambiguous_name_in_prose(query: &str) {
             json!({"items":[
                 {"content":"Morning roster.","identity":{"name":"Mara Hale","aliases":["Scout"]}},
                 {"content":"Evening roster.","identity":{"name":"Nora Lane","aliases":["Scout"]}},
+                {"content":"Night roster.","identity":{"name":"Lee Evans","aliases":["Scout Gate"]}},
                 {"content":"Scout signed the gate log."}
             ]}),
         )
