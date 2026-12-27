@@ -1229,3 +1229,42 @@ fn candidate_read_only_guidance_hides_mutations() {
     assert_eq!(skills[0]["uri"], "skill://memory-recall/SKILL.md");
     assert!(hidden["error"].is_object());
 }
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+fn operator_catalog_describes_session_effects_and_arguments() {
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
+    server.initialize();
+    let list = server.request(2, "tools/list", json!({}));
+    server.close();
+    let tools = list["result"]["tools"].as_array().expect("tools");
+    let tool = |name: &str| {
+        tools
+            .iter()
+            .find(|t| t["name"] == name)
+            .expect("operator tool")
+    };
+    let command = tool("app_command");
+    let open = tool("open_app");
+    let resolve = tool("resolve");
+    let additive = json!({"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false});
+    assert_eq!(open["annotations"], additive);
+    assert_eq!(
+        command["annotations"],
+        json!({"readOnlyHint":false,"destructiveHint":true,"idempotentHint":false,"openWorldHint":false})
+    );
+    assert_eq!(resolve["annotations"]["destructiveHint"], false);
+    assert_eq!(resolve["annotations"]["openWorldHint"], false);
+    assert!(
+        open["inputSchema"]["properties"]["app"]["enum"]
+            .as_array()
+            .expect("apps")
+            .contains(&json!("inspector"))
+    );
+    assert!(
+        command["inputSchema"]["properties"]["action"]["enum"]
+            .as_array()
+            .expect("actions")
+            .contains(&json!("close_session"))
+    );
+}
