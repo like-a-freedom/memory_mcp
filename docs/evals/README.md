@@ -21,8 +21,10 @@ Nine pairs remain unresolved. The comparison recorded at least
 An unlisted message shared a distinctive five-word phrase with a
 missing fact in 14 of 119 failures and 19 of 66 passes before the
 first attempted effect. Only four of the 76 residual gaps in failed
-tasks had such a match. Whether the text supplied the right condition
-is open. The [identifier check](IDENTIFIER_SCOPE.md) missed all ten
+tasks had such a match. In a [masked review](PASSAGE_REVIEW.md)
+on selected cases, two readers found a common decision-relevant detail
+in 26 of 41 comparisons. They did not assess the full hidden fact.
+The [identifier check](IDENTIFIER_SCOPE.md) missed all ten
 known action targets in a selected sample. Keep literal constraints.
 
 **27 December · [Two ways of finding the missing note](COMPLEMENTARY_EVIDENCE.md#primary-comparison).**
