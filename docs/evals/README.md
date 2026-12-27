@@ -22,8 +22,9 @@ An unlisted message shared a distinctive five-word phrase with a
 missing fact in 14 of 119 failures and 19 of 66 passes before the
 first attempted effect. Only four of the 76 residual gaps in failed
 tasks had such a match. In a [masked review](PASSAGE_REVIEW.md)
-on selected cases, two readers found a common decision-relevant detail
-in 26 of 41 comparisons. They did not assess the full hidden fact.
+on selected cases, both readers assigned Same in 26 of 41 comparisons.
+Each found a relevant detail shared by the two sides. They may have
+picked different details. They did not see the hidden fact statement.
 The [identifier check](IDENTIFIER_SCOPE.md) missed all ten
 known action targets in a selected sample. Keep literal constraints.
 

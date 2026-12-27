@@ -161,7 +161,8 @@ date = r"(?<!\w)(?:[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}|[0-9]{1,2}[./-][0-9]{1,2
 year = r"\b(?:19|20)[0-9]{2}\b"
 money = r"(?:[$€£¥₽]|\b(?:usd|eur|gbp|rub|cad|aud|jpy|chf|inr)\b)"
 amount = rf"(?:{money} *[0-9]+(?:[.,][0-9]+)*|[0-9]+(?:[.,][0-9]+)* *{money})"
-unknown = r"# *[0-9]+|[\w./-]*[a-z_/.-][0-9][\w./-]*|[0-9]+[a-z_][\w-]*"
+untyped_number = r"# *[0-9]+"
+unknown = untyped_number + r"|[\w./-]*[a-z_/.-][0-9][\w./-]*|[0-9]+[a-z_][\w-]*"
 
 def scan(text):
     found = set()
@@ -179,7 +180,7 @@ def scan(text):
             found.add(key)
         return ' '
     rest = codes.sub(take,text.lower())
-    if re.search(r"# *[0-9]+", rest):
+    if re.search(untyped_number, rest):
         uncertain = True
     flags = []
     for pattern in (date,amount,year,unknown):

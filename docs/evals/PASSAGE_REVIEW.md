@@ -78,8 +78,9 @@ clause. No extra deliberation or tie-break round.
 
 ## Results · a shared detail does not settle a whole task
 
-**Both readers found a shared decision-relevant detail in 26 of
-41 comparisons.** This includes seven failed tasks across seven
+**Both readers independently assigned Same in 26 of 41 comparisons.**
+Each identified a shared detail. The labels cannot show whether
+they meant the same detail. This includes seven failed tasks across seven
 groups in two histories, five in Alex and two in Riley. Keep
 alternative passages in future source audits. A missing reference
 link alone cannot establish that the agent lacked the detail.
