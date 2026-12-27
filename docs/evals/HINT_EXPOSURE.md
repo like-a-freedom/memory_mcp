@@ -158,3 +158,52 @@ link came from an original search chain. Include all successful
 selectors as a separate ceiling. Do not claim that paging is affordable,
 that a caller can pick a source with the key or that missing a listed
 message caused a failure.
+
+## Archive cross-check
+
+We matched 114 of 116 hints-only searches in the graded gap groups
+to archived per-call selections. Records came from the [two replay
+builds](dolphinbench-2026-12-25/README.md#boundaries-and-provenance)
+at `8cef1d14` and `7fb3745d`. We used the original request's call
+number and checked the digest of the complete original transcript.
+The second study followed activity longer. We discarded any call
+outside the earlier cutoff. Both records existed on 22 calls and
+agreed on their selected and partitioned fact sets.
+
+* Predicted and replayed **sets of listed fact positions** in the
+  full selection agreed on all 62 plain searches with per-call records.
+  The two other plain searches had no per-call record in these files.
+* On the 60 limited plain searches with a record, sets also agreed
+  between full date partitions and predicted matches before the 512
+  cut. This does not verify how the unseen matches divide at 512.
+* [Search checks](scoring/cross-check.csv) uses blanks where a comparison
+  was unavailable. Linked counts include known links. Added counts
+  subtract all prior primary links for the task. Do not sum added
+  over calls. The same link can occur several times.
+
+The first [task bounds](scoring/bounds.csv) use per-call selections
+only. Of 53 failures with hints, 52 had complete records. Across them
+52 missing links were in the selections, helping 29 tasks and covering
+all gaps in 25. One unmatched call left the bounds at 52–55 links,
+29–30 tasks with any and 25–26 with all. Among 33 passes with hints,
+32 had complete records, giving 37–38 links, 24–25 tasks with any and
+23–24 with all. We left the all-selector column blank on four tasks
+with direct reads pending a subset check.
+
+### Resolve only the missing cases
+
+Inspection after this comparison found that the [saved next-page
+counts](dolphinbench-2026-12-25/continuations.csv) can resolve both
+missing selections at the level of missing links. Accept a lower
+bound from the exact same call and require it to equal all remaining
+gaps before calling the result complete. Leave the two missing
+per-call comparisons blank. For the four direct-read cases verify
+that every observed primary link was also present on a search page
+before subtracting the prior count from the aggregate replay.
+
+As a further breakdown, separate links selected by any hint search
+from those found only by subdividing its original observation period.
+Use the saved partition sets only for limited, unwindowed searches,
+never as a proposed date policy. Keep unresolved links separate if
+partition coverage is uncertain. Count each gap once. Report any
+and all per task, keeping failed and passed tasks separate.
