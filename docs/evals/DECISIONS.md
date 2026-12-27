@@ -172,3 +172,100 @@ rows in all three files. The local plan SHA-256 was
 Repeated scenarios on four synthetic projects cannot estimate a
 population effect. The checks cover reference codes and structured
 delivery claims, leaving free prose ungraded.
+
+## Recall changes
+
+The server now marks clipped prefixes with `preview_offset: 0`. A
+positive offset counts skipped Unicode scalars. A complete overview
+item has no offset. Before this change, a 300-character prefix could
+look identical to a complete 300-character note on the same page.
+Check the full source before relying on its conditions or attribution.
+
+For `detail: "overview"`, the caller can set `page_size` from 1 to 64.
+The default with hints stays at eight. A larger page can save round
+trips when the caller needs to compare several sources. A smaller
+one limits the context spent on a single read. Neither setting expands
+the selection or changes ranking. The compact payload still has a
+32 KiB ceiling. Always follow the returned cursor on its own.
+
+### Page replay
+
+We took [all 312 successful hints-only searches](dolphinbench-2026-12-25/reads.csv)
+before the first checked request in 256 graded tasks. Filter on
+`when=before`, `selector=hints` and `failed=0`. In separate local copies
+of each frozen history we kept the terms, both clocks and the requested
+window. We set detail to overview, followed all cursors and compared
+source IDs, order, content, offsets and attribution. We checked each
+excerpt against the original text. We count repeated positions across
+searches. A complete scan here stops at the end of the pinned selection.
+
+| Overview | Search calls | All first pages, bytes | All pages, bytes | Largest page, bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Previous build, default | 2,410 | 1,497,294 | 11,817,092 | 5,148 |
+| Updated build, default | 2,410 | 1,525,761 | 12,038,641 | 5,183 |
+| Updated build, 16 | 1,211 | 2,802,907 | 11,078,642 | 9,551 |
+
+All **19,177 positions** matched across the three traversals. Of
+17,381 clipped excerpts, 7,337 lacked an individual marker in the
+control, across 306 searches. Every clipped excerpt now has one.
+At the default size total bytes grew 1.9%. With 16 positions instead
+of eight on the updated build, **304 searches needed fewer calls**,
+eight tied and none needed more. Scanning everything took 49.8% fewer
+calls and 8.0% fewer bytes. Stopping after the first page cost 83.7%
+more bytes. This is why the larger page is opt-in.
+
+The [per-read counts](decisions/page-replay.csv) use the same
+persona, task and call order as the read log. Bytes count compact
+UTF-8 `structuredContent`, excluding framing. No calls were throttled.
+In 293 searches the server reported `selection_limit`. More pages
+cannot recover sources outside those selections. The replay measures
+neither model tokens nor what the agent would choose to do.
+
+For the final compatibility check use the same requests, both page
+sizes and the reviewed executable. Freeze the two first pages per
+request before joining any listed sources. Count the distinct required
+fact positions linked to those pages per task, across these searches
+only. Show passes and failures separately. A source link can point to
+a clause outside the excerpt. Do not select a different page size,
+change the default or grade actions from these counts.
+
+### Independent controls
+
+We combined the [four bilingual projects](check-first/projects.json)
+with 0, 7, 15 or 31 routine notes to exercise page boundaries, in
+both write orders. We required a project and a numeric label, added
+one optional topic word and used a February 2025 observation window.
+The controls included an earlier note, a retracted note and a namesake.
+We corrected the fixture check to allow a namesake when its text
+also explicitly mentioned the required project. The server stayed
+unchanged. This tests matching words, without judging identity by text.
+
+The [32 cases](decisions/overview.csv) preserved all 504 positions in
+order. Reading both designated notes took 88 search calls by default
+and 56 at size 16. In each case we verified both notes in full with
+one additional call on the same snapshot and window. The two notes
+were together on the first page in eight versus 16 cases. These
+placements reflect the constructed density. They cannot estimate
+success on natural histories. Project and note positions are zero-based.
+Positions 0 and 1 designate the two notes. Each space-separated byte
+count is one page. The last column counts the full verification reply.
+
+### Two-word searches
+
+An unbound search with exactly two independent words needs both to
+match. The source query now intersects the two indexed postings once
+and reuses the matched stems for scoring. On SurrealDB 4.1.5 the
+[physical plan check](../../crates/memory-mcp/tests/retrieval_query_projection.rs)
+found two text scans instead of four in that candidate lookup. This
+counts plan operators, not disk reads, process memory or latency.
+At 512 eligible candidates a short exact phrase could still rank first.
+At 513 the same phrase fell outside the pool. Temporarily bypassing
+the cutoff made the second [test](../../crates/memory-mcp/tests/agent_contract/hints.rs)
+fail.
+
+None of the 312 archived inputs had just two whitespace-separated
+words. We put all 120 notes from [12 independently written projects](hint-prose/projects.json)
+in one store and queried each ordered pair of the project and its
+two topic words. All 72 searches preserved the same ordered items,
+page boundaries and limitations. Fifty returned 98 items in total,
+22 were empty. These fixtures were already known to the team.
