@@ -3,7 +3,7 @@ name: memory-mcp
 description: Choose an authorized operation on the memory connection.
 ---
 
-Start with the actual tool list. The connection fixes the storage binding. Never supply a namespace or probe another tenant.
+Read the tool list for the current credential. Keep it private and refresh it when grants change. Only `recall` is read-only. Check authorization for writes even if the client labels them safe. The connection fixes the storage binding. Never supply a namespace or probe another tenant.
 
 Before choosing an action, check relevant prior decisions, preferences, exceptions and corrections with `recall`. Live state may omit them. Verify current state in the relevant application.
 

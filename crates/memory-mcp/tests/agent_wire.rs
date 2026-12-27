@@ -22,6 +22,7 @@ async fn modern_catalog_matches_the_built_artifact() {
     let mut io = BufReader::new(client);
     let reply = request(&mut io, "tools/list", json!({})).await;
     assert_catalog(&reply);
+    assert_eq!(reply["result"]["cacheScope"], "private");
     drop(io);
     worker.abort();
 }
@@ -201,6 +202,25 @@ fn assert_catalog(reply: &Value) {
         .collect::<Vec<_>>();
     let expected = vec!["recall", "remember", "retract"];
     assert_eq!(names, expected);
+    let tools = &reply["result"]["tools"];
+    let check = |tool: &Value, read_only: bool, destructive: bool, idempotent: bool| {
+        assert!(tool["title"].as_str().is_some_and(|s| !s.trim().is_empty()));
+        assert_eq!(
+            tool["annotations"],
+            json!({
+                "readOnlyHint":read_only, "destructiveHint":destructive,
+                "idempotentHint":idempotent, "openWorldHint":false
+            }),
+            "{}",
+            tool["name"]
+        );
+        assert_eq!(tool["inputSchema"]["type"], "object");
+        assert_eq!(tool["inputSchema"]["additionalProperties"], false);
+        assert_eq!(tool["outputSchema"]["type"], "object");
+    };
+    check(&tools[0], true, false, true);
+    check(&tools[1], false, false, false);
+    check(&tools[2], false, true, true);
 }
 
 fn initialize() -> Value {
@@ -727,9 +747,10 @@ async fn candidate_oversized_without_negotiation_does_not_reserve_key() {
     let mut io = BufReader::new(client);
     let large = json!({"name":"remember","arguments":{"items":[{"content":"\\".repeat(24)}],"idempotency_key":"small"}});
     let reply = request(&mut io, "tools/call", large).await;
+    assert_eq!(reply["error"]["code"], -32021, "{reply}");
     assert_eq!(
-        reply["result"]["structuredContent"]["code"], "invalid_arguments",
-        "{reply}"
+        reply["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"],
+        json!({})
     );
     let result = call(
         &mut io,

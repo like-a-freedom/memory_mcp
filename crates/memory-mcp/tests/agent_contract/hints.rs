@@ -1980,3 +1980,27 @@ async fn single_decimal_hint_rewards_exact_spelling_inside_unicode_brackets() {
     assert_eq!(items.len(), 4, "{response}");
     assert_eq!(items[0]["content"], exact, "{response}");
 }
+
+#[tokio::test]
+async fn overview_page_size_accepts_integral_json_numbers() {
+    let mut client = Client::new().await;
+    let page = client
+        .call(
+            "recall",
+            json!({"query":"Tide","detail":"overview","page_size":1.0}),
+        )
+        .await;
+    assert_eq!(page["structuredContent"]["items"], json!([]), "{page}");
+}
+
+#[tokio::test]
+async fn overview_page_size_rejects_fractional_json_numbers() {
+    let mut client = Client::new().await;
+    let page = client
+        .call(
+            "recall",
+            json!({"query":"Tide","detail":"overview","page_size":1.5}),
+        )
+        .await;
+    assert_eq!(page["structuredContent"]["field"], "page_size");
+}

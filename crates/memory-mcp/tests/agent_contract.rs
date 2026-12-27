@@ -144,9 +144,15 @@ async fn observation_contract() {
         properties["valid_from"]["description"],
         "Start of validity as an RFC 3339 instant with offset (not a calendar date)."
     );
-    assert_eq!(
-        remember["description"],
-        "Store a batch of observations. Reuse idempotency_key only for an identical resend; after any edit use a fresh key. Rules: skill://memory-capture/SKILL.md."
+    assert_eq!(properties["content"]["maxLength"], 262144);
+    assert_eq!(schema["properties"]["idempotency_key"]["maxLength"], 512);
+    assert_eq!(properties["source_ref"]["pattern"], r"\S");
+    assert_eq!(properties["interpretation"]["pattern"], r"\S");
+    let description = remember["description"].as_str().expect("description");
+    assert!(description.contains("idempotency_key"));
+    assert!(
+        !description.contains("skill://"),
+        "write-only grants cannot read skills"
     );
     assert!(
         !remember["outputSchema"].to_string().contains("guidance"),
@@ -166,6 +172,7 @@ async fn withdrawal_contract() {
     assert_eq!(schema["properties"]["ids"]["minItems"], 1);
     assert_eq!(schema["properties"]["ids"]["maxItems"], 64);
     assert_eq!(schema["properties"]["reason"]["pattern"], r"\S");
+    assert_eq!(schema["properties"]["reason"]["maxLength"], 4096);
     let missing = client
         .call("retract", json!({"ids":["src_absent"],"reason":"retired"}))
         .await;

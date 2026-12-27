@@ -119,7 +119,7 @@ pub struct MemoryMcp {
     #[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
     durable_app_sessions: Option<std::sync::Arc<crate::http::app_sessions::store::AppSessionStore>>,
     /// Durable task overlay. When `Some`, `get_task`,
-    /// `cancel_task`, and the `extract` path dispatch
+    /// `cancel_task`, and the `remember` path dispatch
     /// through the `DurableTaskPort` seam rather than the
     /// in-memory `TaskManager`.
     #[cfg(feature = "streamable-http")]
@@ -359,14 +359,58 @@ async fn extract_response(
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for MemoryMcp {
+    async fn on_custom_request(
+        &self,
+        request: rmcp::model::CustomRequest,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::CustomResult, ErrorData> {
+        if context
+            .protocol_version()
+            .is_some_and(|version| version >= PROTOCOL_VERSION_2026_07_28)
+            && matches!(
+                request.method.as_str(),
+                "initialize"
+                    | "ping"
+                    | "resources/subscribe"
+                    | "resources/unsubscribe"
+                    | "logging/setLevel"
+            )
+        {
+            return Err(ErrorData::new(
+                rmcp::model::ErrorCode::METHOD_NOT_FOUND,
+                "method not found",
+                None,
+            ));
+        }
+        // rmcp's untagged fallback preserves malformed standard requests as
+        // custom requests. Classify them only here, after SDK metadata checks.
+        let mut frame = serde_json::json!({"id": 0, "method": request.method});
+        if let Some(params) = request.params {
+            frame["params"] = params;
+        }
+        Err(
+            crate::mcp::method::request_dispatch_error(&frame).unwrap_or_else(|| {
+                ErrorData::new(
+                    rmcp::model::ErrorCode::METHOD_NOT_FOUND,
+                    "method not found",
+                    None,
+                )
+            }),
+        )
+    }
+
     fn get_info(&self) -> ServerConfig {
         let mut info = if self.operator_catalog() {
-            ServerConfig::new(
-                ServerCapabilities::builder()
-                    .enable_tools()
-                    .enable_resources()
-                    .build(),
-            )
+            let builder = ServerCapabilities::builder()
+                .enable_tools()
+                .enable_resources();
+            #[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
+            let builder = if self.subscription_store.is_some() {
+                builder.enable_resources_subscribe()
+            } else {
+                builder
+            };
+            ServerConfig::new(builder.build())
         } else {
             let builder = ServerCapabilities::builder().enable_tools();
             ServerConfig::new(match (self.permitted("recall"), self.remember_tasks()) {
@@ -406,6 +450,28 @@ impl ServerHandler for MemoryMcp {
         &self,
     ) -> std::borrow::Cow<'static, [rmcp::model::ProtocolVersion]> {
         supported_mcp_protocol_versions()
+    }
+
+    async fn list_tools(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::ListToolsResult, ErrorData> {
+        rmcp::handler::server::common::reject_cursor(request.as_ref())?;
+        let tools = rmcp::model::ListToolsResult::with_all_items(self.tool_router.list_all());
+        // The SDK defaults to public caching. The catalog depends on the credential.
+        Ok(
+            if context
+                .protocol_version()
+                .is_some_and(|v| v >= PROTOCOL_VERSION_2026_07_28)
+            {
+                tools
+                    .with_ttl_ms(0)
+                    .with_cache_scope(rmcp::model::CacheScope::Private)
+            } else {
+                tools
+            },
+        )
     }
 
     async fn call_tool(
@@ -460,16 +526,12 @@ impl ServerHandler for MemoryMcp {
                     );
                     return Ok(super::error::execution_error_result(error).into());
                 }
-                let client_supports_tasks = context
-                    .protocol_version()
-                    .is_some_and(|version| version >= PROTOCOL_VERSION_2026_07_28)
-                    && context
-                        .client_capabilities()
-                        .is_some_and(|caps| caps.supports_tasks());
-
-                if request.name == "remember" && client_supports_tasks && self.remember_tasks() {
+                if request.name == "remember" && self.remember_tasks()
+                    && context.protocol_version().is_some_and(|v| v >= PROTOCOL_VERSION_2026_07_28)
+                {
+                    let supports_tasks = context.client_capabilities().is_some_and(|caps| caps.supports_tasks());
                     let arguments = serde_json::Value::Object(request.arguments.unwrap_or_default());
-                    return self.negotiated_remember(arguments).await;
+                    return self.negotiated_remember(arguments, supports_tasks).await;
                 }
 
                 self.tool_router.call(ToolCallContext::new(self, request, context)).await
@@ -639,6 +701,7 @@ impl ServerHandler for MemoryMcp {
         request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
+        rmcp::handler::server::common::reject_cursor(request.as_ref())?;
         #[cfg(feature = "mcp-apps")]
         if self.operator_catalog() {
             self.require("open_app").await.map_err(super::mcp_error)?;
@@ -646,9 +709,6 @@ impl ServerHandler for MemoryMcp {
         }
         request_execution::RequestExecution::from_context(&context)
             .run(async {
-                if request.and_then(|p| p.cursor).is_some() {
-                    return Err(ErrorData::invalid_params("invalid cursor", None));
-                }
                 let skills = self.skill_catalog().await?.resources();
                 Ok(ListResourcesResult::with_all_items(skills))
             })
@@ -816,10 +876,11 @@ impl MemoryMcp {
     }
 
     #[tool(
-        description = "Resolve a canonical entity identifier for a name and its aliases. Use this tool when a person, company, or project may appear under multiple names. Do not use this tool for full-text retrieval. Arguments must be a flat snake_case object with `entity_type`, `canonical_name`, and optional `aliases`. Do not wrap arguments in `payload`. Returns the canonical `entity_id`. On error, fix the entity fields and retry.",
+        title = "Resolve or create an entity",
+        description = "Find a canonical entity by name, alias or fuzzy match. A match can add a spelling. A miss creates an entity with the supplied aliases. Use verified names only. The result is the entity ID.",
         annotations(
             read_only_hint = false,
-            destructive_hint = true,
+            destructive_hint = false,
             idempotent_hint = false,
             open_world_hint = false
         )
@@ -854,12 +915,13 @@ impl MemoryMcp {
     }
 
     #[tool(
-        description = "Open a Memory MCP app through the minimal public launcher. Use this tool only when an interactive app workflow is required and no canonical memory tool already matches the intent. Arguments must be a flat snake_case object. Required fields depend on `app`: inspector -> `target_type` + `target_id`; diff -> `as_of_left` + `as_of_right`; graph -> `from_entity_id` + `to_entity_id`; ingestion_review -> optional `source_text` or `draft_episode_id`; lifecycle -> no partition field. Do not wrap arguments in `payload`. Returns `session_id`, `resource_uri`, `fallback`, and `guidance`.",
+        title = "Open a memory app",
+        description = "Create a session to inspect records, compare dates, review ingestion, manage lifecycle or explore a graph. Use the returned session_id with app_command. Read resource_uri with the same credential.",
         annotations(
             read_only_hint = false,
-            destructive_hint = true,
+            destructive_hint = false,
             idempotent_hint = false,
-            open_world_hint = true
+            open_world_hint = false
         )
     )]
     pub async fn open_app(
@@ -929,12 +991,13 @@ impl MemoryMcp {
     }
 
     #[tool(
-        description = "Execute a coarse-grained command for an app session opened via open_app. Use this only for session-scoped workflows that are not already covered by canonical memory tools. Arguments must be a flat snake_case object and must not be wrapped in `payload`. Supports ingestion review actions (`approve_items`, `reject_items`, `edit_item`, `commit_review`, `cancel_review`), lifecycle actions (`archive_candidates`, `restore_archived`, `recompute_decay`, `rebuild_communities`), diff export (`export_diff`), graph exploration actions (`expand_neighbors`, `open_edge_details`, `use_path_as_context`), and the generic `close_session`. Returns command status and whether the caller should re-read the app resource.",
+        title = "Run a memory app command",
+        description = "Run an action available in the open session. Changes can commit a review or archive records. Check the preview and obtain approval before setting confirmed. Use close_session when finished.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,
             idempotent_hint = false,
-            open_world_hint = true
+            open_world_hint = false
         )
     )]
     pub async fn app_command(

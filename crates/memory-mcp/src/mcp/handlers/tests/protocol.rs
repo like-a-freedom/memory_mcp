@@ -202,11 +202,13 @@ async fn durable_task_ignores_unknown_input_responses() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-async fn oversized_sync_remember_is_rejected() {
+async fn oversized_modern_remember_requires_tasks_capability() {
     let response = submit_observation(create_test_mcp().await.with_task_sync_max_bytes(1)).await;
-    let error = &response["result"]["structuredContent"];
-    assert_eq!(error["code"], "invalid_arguments", "{response}");
-    assert_eq!(error["retryable"], false);
+    assert_eq!(response["error"]["code"], -32021, "{response}");
+    assert_eq!(
+        response["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"],
+        json!({})
+    );
 }
 
 #[tokio::test]
@@ -299,7 +301,7 @@ async fn repeated_remember_returns_existing_task_status_and_timestamps() {
 
 #[tokio::test]
 async fn resource_list_rejects_an_invalid_cursor() {
-    assert_invalid_resource_cursor("resources/list").await;
+    assert_invalid_resource_cursor(create_test_mcp().await, "resources/list").await;
 }
 
 #[tokio::test]
@@ -388,13 +390,22 @@ async fn assert_task_capability_required(method: &str, mut params: Value) {
 
 #[tokio::test]
 async fn resource_template_list_rejects_an_invalid_cursor() {
-    assert_invalid_resource_cursor("resources/templates/list").await;
+    assert_invalid_resource_cursor(create_test_mcp().await, "resources/templates/list").await;
 }
 
-async fn assert_invalid_resource_cursor(method: &str) {
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn operator_resource_list_rejects_an_invalid_cursor() {
+    assert_invalid_resource_cursor(
+        create_test_mcp().await.with_operator_catalog(),
+        "resources/list",
+    )
+    .await;
+}
+
+async fn assert_invalid_resource_cursor(server: MemoryMcp, method: &str) {
     use rmcp::ServiceExt;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let server = create_test_mcp().await;
     let (server_io, client_io) = tokio::io::duplex(8192);
     let task = tokio::spawn(async move { server.serve(server_io).await });
     let (reader, mut writer) = tokio::io::split(client_io);

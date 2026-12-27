@@ -46,6 +46,7 @@ impl MemoryMcp {
     pub(super) async fn negotiated_remember(
         &self,
         raw: Value,
+        client_supports_tasks: bool,
     ) -> Result<CallToolResponse, ErrorData> {
         let (batch, encoded) =
             match parse_remember(raw, self.sync_limit().max(agent::MAX_ARGUMENT_BYTES)) {
@@ -56,6 +57,13 @@ impl MemoryMcp {
             return Ok(execute_remember(self.service.as_ref(), self, &batch)
                 .await
                 .into());
+        }
+        if !client_supports_tasks {
+            return Err(ErrorData::missing_required_client_capability(
+                rmcp::model::ClientCapabilities::builder()
+                    .enable_tasks()
+                    .build(),
+            ));
         }
         #[cfg(feature = "streamable-http")]
         if let Some(store) = self.durable_tasks.as_deref() {
@@ -215,7 +223,18 @@ pub(super) fn failure(error: MemoryError) -> CallToolResult {
 
 #[tool_router(router=agent_router,vis="pub(super)")]
 impl MemoryMcp {
-    #[tool(description="Store a batch of observations. Reuse idempotency_key only for an identical resend; after any edit use a fresh key. Rules: skill://memory-capture/SKILL.md.",input_schema=schema_for_type::<RememberBatch>(),output_schema=schema_for_output::<AgentOutput<Receipts<WriteReceipt>>>(),annotations(read_only_hint=false,destructive_hint=false,idempotent_hint=false))]
+    #[tool(
+        title = "Save observations",
+        description = "Store 1–64 source observations. Check each receipt for rejection. Reuse idempotency_key only for an identical resend. Use a fresh key after editing.",
+        input_schema = schema_for_type::<RememberBatch>(),
+        output_schema = schema_for_output::<AgentOutput<Receipts<WriteReceipt>>>(),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = false,
+            idempotent_hint = false,
+            open_world_hint = false
+        )
+    )]
     async fn remember(
         &self,
         Parameters(raw): Parameters<Value>,
@@ -227,7 +246,18 @@ impl MemoryMcp {
         Ok(execute_remember(self.service.as_ref(), self, &batch).await)
     }
 
-    #[tool(description="Check prior decisions, preferences, exceptions and corrections before acting. Current state may omit them. Supply hints as one string of clues about one subject. Put required terms or exact codes in query. You can combine both. Verify partial_match leads against the source. Check independent details separately on the same snapshot and window. Compare sources with detail=overview, optionally setting page_size. Verify selected ids with detail=full. Send cursor alone to continue.",input_schema=schema_for_type::<RecallParams>(),output_schema=schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),annotations(read_only_hint=true,destructive_hint=false))]
+    #[tool(
+        title = "Recall evidence",
+        description = "Check prior decisions, preferences, exceptions and corrections before acting. Current state may omit them. Supply hints as one string of clues about one subject. Put required terms or exact codes in query. You can combine both. Verify partial_match leads against the source. Check independent details separately on the same snapshot and window. Compare sources with detail=overview, optionally setting page_size. Verify selected ids with detail=full. Send cursor alone to continue.",
+        input_schema = schema_for_type::<RecallParams>(),
+        output_schema = schema_for_output::<AgentOutput<crate::memory::api::RecallPayload<'static>>>(),
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
     async fn recall(
         &self,
         Parameters(raw): Parameters<Value>,
@@ -256,7 +286,18 @@ impl MemoryMcp {
         Ok(result.map_or_else(failure, CallToolResult::structured))
     }
 
-    #[tool(description="Withdraw specific source or claim IDs with a reason. Preserves audit history.",input_schema=schema_for_type::<RetractParams>(),output_schema=schema_for_output::<AgentOutput<Receipts<WithdrawalReceipt>>>(),annotations(read_only_hint=false,destructive_hint=true,idempotent_hint=true))]
+    #[tool(
+        title = "Withdraw evidence",
+        description = "Withdraw sources or claims by ID. Give a reason and check each receipt. History is preserved. Repeating a withdrawal adds no further change.",
+        input_schema = schema_for_type::<RetractParams>(),
+        output_schema = schema_for_output::<AgentOutput<Receipts<WithdrawalReceipt>>>(),
+        annotations(
+            read_only_hint = false,
+            destructive_hint = true,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
+    )]
     async fn retract(
         &self,
         Parameters(raw): Parameters<Value>,

@@ -16,7 +16,7 @@ use crate::models::EntityCandidate;
 pub struct IdentityAssertion {
     #[schemars(extend("pattern"=r"\S"))]
     pub name: String,
-    #[schemars(extend("minItems"=1,"uniqueItems"=true))]
+    #[schemars(extend("minItems"=1,"uniqueItems"=true,"items"={"type":"string","pattern":r"\S"}))]
     pub aliases: Vec<String>,
 }
 

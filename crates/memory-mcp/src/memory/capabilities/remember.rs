@@ -20,29 +20,34 @@ const DECLARED_ORIGINS: [&str; 4] = [
 #[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RememberItem {
-    #[schemars(extend("pattern"=r"\S"))]
+    /// Literal source text, up to 256 KiB in UTF-8. URLs and paths are stored as text.
+    #[schemars(extend("pattern"=r"\S","maxLength"=crate::memory::api::MAX_OBSERVATION_BYTES))]
     pub content: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default, with = "IdentityAssertion")]
     pub identity: Option<IdentityAssertion>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default, with = "String", extend("pattern"=r"\S","maxLength"=128))]
+    /// Only a verified integration can supersede a claim. Omit on ordinary agent connections.
     pub corrects: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default, with = "Vec<String>", extend("maxItems"=64,"items"={"type":"string","pattern":r"\S","maxLength":128}))]
+    /// IDs of accessible evidence supporting this observation, up to 128 UTF-8 bytes each.
     pub based_on: Option<Vec<String>>,
     /// RFC 3339 instant with offset (not a calendar date); omit when the time is unknown.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String", extend("format"="date-time"))]
     pub observed_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default, with = "String", extend("maxLength"=MAX_ATTRIBUTION_FIELD))]
+    #[schemars(default, with = "String", extend("pattern"=r"\S","maxLength"=MAX_ATTRIBUTION_FIELD))]
+    /// Separate inference from quoted content. Limit 8192 JSON-escaped bytes.
     pub interpretation: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schemars(default,with="String",extend("enum"=DECLARED_ORIGINS))]
     pub origin: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default, with = "String", extend("maxLength"=MAX_ATTRIBUTION_FIELD))]
+    #[schemars(default, with = "String", extend("pattern"=r"\S","maxLength"=MAX_ATTRIBUTION_FIELD))]
+    /// Source reference for attribution. Limit 8192 JSON-escaped bytes.
     pub source_ref: Option<String>,
     /// Start of validity as an RFC 3339 instant with offset (not a calendar date).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -177,7 +182,7 @@ pub struct SubmittedBatch<T> {
     #[schemars(extend("minItems"=1,"maxItems"=64))]
     pub items: Vec<T>,
     /// Binds the exact batch, including rejected items. Reuse only for an identical resend; after edits use a fresh key.
-    #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
+    #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S","maxLength"=crate::memory::api::MAX_RETRY_KEY_BYTES))]
     pub idempotency_key: Option<String>,
 }
 

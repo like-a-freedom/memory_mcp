@@ -104,17 +104,21 @@ pub(crate) async fn inspect_source_record(
         .then_some(serde_json::Value::Object(record)))
 }
 
+pub(crate) const MAX_RETRY_KEY_BYTES: usize = 512;
+pub(crate) const MAX_WITHDRAWAL_REASON_BYTES: usize = 4096;
+pub(crate) const MAX_OBSERVATION_BYTES: usize = 256 * 1024;
+
 pub(crate) fn valid_retry_key(key: &str) -> bool {
-    !key.trim().is_empty() && key.len() <= 512
+    !key.trim().is_empty() && key.len() <= MAX_RETRY_KEY_BYTES
 }
 
 pub(crate) fn valid_withdrawal_reason(reason: &str) -> bool {
-    !reason.trim().is_empty() && reason.len() <= 4096
+    !reason.trim().is_empty() && reason.len() <= MAX_WITHDRAWAL_REASON_BYTES
 }
 
 /// Bound every receipt position before queue admission or reservation.
 pub(crate) fn bounded_observations(mut sizes: impl ExactSizeIterator<Item = usize>) -> bool {
-    (1..=64).contains(&sizes.len()) && sizes.all(|bytes| bytes <= 256 * 1024)
+    (1..=64).contains(&sizes.len()) && sizes.all(|bytes| bytes <= MAX_OBSERVATION_BYTES)
 }
 
 /// Maximum number of pinned source positions, including unavailable IDs.

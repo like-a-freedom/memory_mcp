@@ -15,7 +15,9 @@ When the source identifies a speaker, keep that context with the quote. Preserve
 
 For a correction, capture the new evidence and cite the earlier claim in `based_on` when relevant. Omit `corrects` on ordinary CLI and MCP connections. Only a verified source integration can replace a projection.
 
-Send up to 64 items per call and up to 64 evidence IDs per item. Keep each ID within 128 UTF-8 bytes and each source within 256 KiB. Use a retry key of at most 512 bytes.
+Send up to 64 items per call and up to 64 evidence IDs per item. Keep each ID within 128 UTF-8 bytes and each source within 256 KiB. Use a nonblank retry key of at most 512 UTF-8 bytes. Keep each `source_ref` and `interpretation` nonblank and within 8192 JSON-escaped bytes.
+
+On a modern connection, error `-32021` with `io.modelcontextprotocol/tasks` means the request needs task support. No task started. Enable that capability or split the request into smaller batches with fresh keys. A task handle alone confirms no writes.
 
 On a batch-level `rate_limited` error, wait before resending the identical batch with its original key. Limit retries. This refusal precedes writes.
 

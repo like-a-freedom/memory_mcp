@@ -113,7 +113,7 @@ impl RecallParams {
 
     /// Only static, caller-safe advice crosses the CLI and MCP boundaries.
     pub(crate) fn parse_input(
-        value: Value,
+        mut value: Value,
     ) -> Result<RecallPageRequest, (&'static str, &'static str)> {
         let invalid = || {
             (
@@ -134,12 +134,16 @@ impl RecallParams {
                 "Use an integer from 1 to 64 with detail=overview.",
             )
         };
-        if fields
+        // JSON Schema integers include values such as 1.0 and 1e1.
+        let page_size = fields
             .get("page_size")
-            .is_some_and(|v| v.as_u64().is_none_or(|n| n > u64::from(u8::MAX)))
-        {
-            return Err(bad_size());
-        }
+            .map(|v| {
+                v.as_f64()
+                    .filter(|n| n.fract() == 0.0 && (1.0..=64.0).contains(n))
+                    .map(|n| n as u8)
+                    .ok_or_else(bad_size)
+            })
+            .transpose()?;
         if fields
             .get("hints")
             .is_some_and(|v| v.as_str().is_none_or(|s| s.trim().is_empty()))
@@ -171,6 +175,9 @@ impl RecallParams {
                 .is_some_and(|window| window.values().any(Value::is_null))
         {
             return Err(invalid());
+        }
+        if let Some(size) = page_size {
+            value["page_size"] = Value::from(size);
         }
         let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
         let detail = p.detail.unwrap_or_default();
@@ -230,9 +237,11 @@ impl RecallParams {
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RetractParams {
+    /// Source or claim IDs, up to 128 UTF-8 bytes each.
     #[schemars(schema_with = "addressed_ids")]
     pub ids: Vec<String>,
-    #[schemars(extend("pattern"=r"\S"))]
+    /// Audit reason, up to 4096 UTF-8 bytes.
+    #[schemars(extend("pattern"=r"\S","maxLength"=crate::memory::api::MAX_WITHDRAWAL_REASON_BYTES))]
     pub reason: String,
 }
 
