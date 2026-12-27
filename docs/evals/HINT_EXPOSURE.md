@@ -215,6 +215,13 @@ and all per task, keeping failed and passed tasks separate.
 
 ## What the actual selections contained
 
+Here “with hints” means at least one successful hints-only search
+before the first checked request. “Without hints” allows combined
+query and hints requests. The two groups together lack 204 links.
+The [later cutoff](DOLPHINBENCH_FULL_RESULTS.md#was-the-source-simply-further-down)
+also has 119 failures but 205 missing links. Only 114 task keys
+overlap. Do not mix the denominators.
+
 **Across 119 failures, reading all pages of every original search
 could have supplied all missing listed links in 31 tasks.** Hints-only
 selections contained those links in 26. This is a ceiling for paging
@@ -257,6 +264,27 @@ replay.csv. Subtract prior_facts_with_source from facts_after_pages.
 The selected and partition-only columns are disjoint **within hints**.
 Do not add them to all_selectors. All computations reused local records.
 No benchmark task or search was run again.
+
+### Why the two hint totals differ
+
+The plain reconstruction and the broader replay answer different
+questions. Joining the two task tables gives the following breakdown.
+The three rows are disjoint. The last two columns count missing
+occurrences present on the selected pages, before partitions.
+
+| Hints-only requests in failed tasks | Tasks | Missing | From plain requests | From all hints-only requests |
+| --- | ---: | ---: | ---: | ---: |
+| Plain only | 26 | 40 | 18 | 18 |
+| Plain and excluded syntax | 7 | 17 | 3 | 15 |
+| Excluded syntax only | 20 | 31 | 0 | 22 |
+
+On every task using only plain hints, including the 21 passing
+controls, both the selected count and the additional count after
+partitioning agreed with the prediction. The latter combines matches
+below 64 and matches outside 512. The 12 additional links in the
+seven mixed failures show why the plain results cannot be extrapolated
+to all searches. Multiple calls and different query contents prevent
+attributing that difference to syntax.
 
 ### Last check before choosing a follow-up
 

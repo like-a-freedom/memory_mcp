@@ -324,3 +324,9 @@ when its last required position is within the cut. For D remove the
 17 changed rows from the two ranked lists **after** scoring to compare
 the relative order of unchanged notes. The ranking of those 61 notes
 does not estimate the effect of deleting the other records.
+
+A separate recount used the published counts and bit strings alone,
+without the source texts or the original feature extractor. It matched
+all 1,112 page sequences (896 earlier and 216 new), all 392 state rows
+and all 720 focal scores and positions. These checks cover arithmetic
+and order, not the semantic quality of the weak labels.
