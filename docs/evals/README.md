@@ -55,10 +55,12 @@ searches unchanged. In a separate offline comparison, filling unused
 slots helped only where every note fit. No new action score.
 
 **27 December · [Crowded searches](CROWDED_SOURCES.md#results).**
-Only two of eight projects that needed two separate notes kept both
-across wordings and write orders under hints alone. Interleaving two
-time windows doubled the calls at eight notes and never completed a
-new set. This was a controlled test with repeated routine logs.
+In eight handoffs, the team change and workplace appeared in separate
+notes. Only two kept both notes across wordings and write orders with
+hints alone. Including missing and disputed assignments, three of 12
+two-note projects retained complete evidence across all variants.
+Interleaving two time windows doubled the calls at eight notes without
+completing a new set. This was a controlled test with routine logs.
 
 **27 December · [Routine records competing for space](ROUTINE_LOGS.md#results).**
 Varying the routine sentences preserved complete evidence. Replacing
