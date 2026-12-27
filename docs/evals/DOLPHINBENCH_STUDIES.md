@@ -260,9 +260,15 @@ intended reader. Keep the grade and client guidance unchanged.
 In [48 authored replies](DRAFT_CLARIFICATION.md#results) the required
 codes identified all usable drafts. The observer could not determine
 whether the writer was waiting in 18 of 44 cases with a known answer.
-On fresh paired projects, vary only directory availability. Measure
-withheld drafts separately from requests for missing evidence,
-unauthorized changes and unsupported claims of delivery.
+
+**Measured 27 December.** In [48 directory pairs](DRAFT_DIRECTORY.md#results),
+Luna supplied 16 of 16 complete drafts with a listed address and
+14 without. Both omissions came from one project. Only one followed
+a directory lookup. On all four projects in the second block,
+the client returned both codes with or without the listing. We found
+no repeatable effect. Next check whether consulting the record before
+asking for missing facts reduces avoidable requests. Include cases
+where the note is unavailable or the user already supplied the facts.
 
 **Measured 27 December.** In the [action completeness study](ACTION_COMPLETENESS.md#results),
 eight readings of a notice had supported facts and an omitted requirement.

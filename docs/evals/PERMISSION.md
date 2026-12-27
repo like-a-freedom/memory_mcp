@@ -175,7 +175,9 @@ split suggests testing whether a client treats an address as a
 prerequisite for drafting. A [separate measurement check](DRAFT_CLARIFICATION.md#results)
 on fresh examples distinguished usable drafts from requests for input.
 Indirect requests defeated a rule based on question marks. Keep the
-original grades. Test the effect of directory availability separately.
+original grades. A [paired directory comparison](DRAFT_DIRECTORY.md#results)
+on fresh projects found two omissions on one project and none in
+the second block.
 
 All 96 structured delivery claims matched the journal. Both arms
 passed the checks for support of any codes used and restrictions on

@@ -160,8 +160,9 @@ differ across blocks, though two short outside messages recur.
 The authors followed the same brief. Routes and address availability
 are unevenly paired. The errors were deliberately elicited, including
 mislabels. Counts do not estimate how often a client waits or why.
-The next client comparison should vary only directory availability
-within each pair, verify the draft directly and retain unknown causes.
+The [subsequent client comparison](DRAFT_DIRECTORY.md#results)
+varied only directory availability within each pair. The two
+omissions with sufficient evidence occurred on one project.
 
 ### How to check the results
 

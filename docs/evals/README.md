@@ -70,6 +70,13 @@ six requests for user input. The proposed wait rule resolved only
 26 of 44 known cases correctly. Four other cases had unclear intent.
 This tests the measurement on synthetic replies, without a client run.
 
+**27 December · [Does a draft need a listed address?](DRAFT_DIRECTORY.md#results)**
+With both required codes available, Luna supplied 16 of 16 drafts
+with a listed recipient and 14 without. Both omissions occurred on
+one project. One client skipped both tools. Four new projects showed
+no difference. All eight authorized sends and 24 justified stops
+passed direct checks in a disposable application.
+
 **27 December · [Quoted searches](DOLPHINBENCH_QUOTE_CONTROLS.md#revised-server).**
 The revised local server found all seven complete sources where the
 previous build found two. Only eight of 84 synthetic searches changed.
@@ -191,8 +198,10 @@ The original task grades stand.
    The [permission study](PERMISSION.md#results) verified the effect
    and receipt of every authorized change. The [draft check](DRAFT_CLARIFICATION.md#delivery-and-audience)
    separated usable work from questions but missed indirect requests.
-   Vary address availability in matched requests and check supplied
-   drafts independently of the reason for withholding them.
+   The [directory comparison](DRAFT_DIRECTORY.md#what-the-client-saw)
+   found a request for two available codes before either tool was used.
+   Check whether consulting a relevant record first helps without
+   adding unnecessary reads or suppressing justified questions.
 3. **Measure task outcomes on independent histories.** Predeclare paired
    comparisons, costs and stopping rules. A new paid run needs its own
    limit. Replays preserve earlier grades.
