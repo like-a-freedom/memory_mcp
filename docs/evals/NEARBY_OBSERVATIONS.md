@@ -41,3 +41,20 @@ the latest unused cursor. Compute that last comparison per fact
 position. Otherwise defer this rule. The all-anchor ceiling cannot
 promote the rule or choose a replacement. No changes to grades,
 the agent or the server.
+
+### Frozen inputs
+
+The [candidate counts](spans/windows.csv) use the 13,537 stored
+messages across three histories. All 1,998 displayed timestamps
+matched their original observation instants. Both arms have anchors
+in 172 tasks. First uses one instant, all uses the union around
+distinct instants per task. Before and after refer to the shifts.
+The private candidate sets have SHA-256
+`665ce4d3be4868d45eb3cc8f9c657c3d45b3f2824f3f9125fc97fae0f50c08cb`.
+
+To reconstruct the digest, sort by persona and padded task. Encode
+a JSON array of triples [persona, task, sets]. The keys of sets are
+the six count columns ending in before, center or after. Values are
+sorted zero-based positions in each history's original session
+order after excluding rejected entries. Sort object keys and use
+compact JSON in UTF-8 with no final newline.
