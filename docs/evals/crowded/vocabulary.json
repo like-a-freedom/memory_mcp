@@ -1,0 +1,24 @@
+{
+  "en": {
+    "names": "Mila Noel Ravi Chloe Theo Hugo Lara Bruno Eva",
+    "verbs": "reviewed checked filed translated copied archived scanned photographed",
+    "objects": "timetables invoices sketches invitations minutes permits forms brochures",
+    "extras": {
+      "2": "yesterday morning",
+      "3": "after the meeting",
+      "5": "at the office before lunch"
+    },
+    "neutral": "agenda / attendance"
+  },
+  "ru": {
+    "names": "Ирина Ольга Вера Мария Анна Юлия Нина Елена Алиса",
+    "verbs": "проверила изучила подшила перевела скопировала сохранила отсканировала сфотографировала",
+    "objects": "таблицы счета эскизы приглашения протоколы разрешения анкеты брошюры",
+    "extras": {
+      "1": "вчера",
+      "2": "вчера утром",
+      "3": "до начала встречи"
+    },
+    "neutral": "повестка / посещаемость"
+  }
+}
