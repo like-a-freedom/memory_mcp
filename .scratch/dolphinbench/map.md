@@ -22,6 +22,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does the client choose and verify the requested action?](issues/06-action.md) Verification passed 73 of 91 matched cases and the control passed 72. Unchecked sends fell from three to zero. Both clients edited records without clear permission on the same three requests. Keep guidance unchanged and [test authority separately](issues/13-permission.md).
 - [Does verification preserve conditions and attribution?](issues/07-attribution.md) Full evidence yielded 28 control passes versus 26 with verification in 29 pairs. All six citation omissions with sufficient evidence lost a link between facts. Keep guidance unchanged and [test when to open a source](issues/12-read-choice.md).
 - [Can paired prose quotes require every term regardless of source punctuation?](issues/09-quoted-prose.md) Yes on bilingual controls. The revised server recovered five missing sources per affected search and matched all 54 mixed conditions. Task impact remains unknown.
+- [Does the leading change improve completed actions on independent histories?](issues/08-confirmation.md) Unknown. Defer a separate paid trial of quoted search. At most 16 of 600 recorded tasks could change under the stated assumptions, below the 30 net gains needed. Wording varied on repeated tasks.
 
 ## Not yet specified
 
