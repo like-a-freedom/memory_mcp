@@ -29,3 +29,7 @@ bytes by over 10% against the opening or fewer than three additional
 complete sets in failures with a spare call across two histories
 against either control. Even a positive screen needs independent
 safety checks. No alternative word selection on this archive.
+
+Frozen private choices (sorted history, padded task, complete search
+string in a compact UTF-8 JSON array) have SHA-256
+`75a95e76d20163f47c91ec671fdb4cf8c06ec399117f3c4bdf21643360b80391`.
