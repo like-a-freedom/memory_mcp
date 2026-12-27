@@ -64,6 +64,31 @@ comparisons measured sources, passages or decisions from a fixed reader.
 | [Use the team and responsibility as hints](RESPONSIBILITY.md#results) | **Rejected.** Verified answers rose from 160 to 240 of 288. Unsupported choices fell from 192 to zero across 384 pairs. The search gained 96 answers but lost 16 separate destinations. | The new team appeared too late. Bytes and p95 exceeded limits. Keep the two-read budget. |
 | [Replace a topic clue with the requested role](OWNER_FIRST.md#results) | **Rejected.** Role verified 184/256 answers versus 128 for each control. It gained 72 and lost 16 against each. All 104 unsupported choices used paraphrases. | Only 28/64 answerable histories worked across all variants versus 32 for each control. P95 also exceeded the limit. Keep both topic words in the next diagnostic. |
 
+### Quick check with both topic words · 27 December
+
+We reused 16 [owner histories](OWNER_FIRST.md#what-the-reader-could-see)
+where the transfer note contains neither topic word. The transfer
+appeared on page one in 12 cases and page two in four with the literal
+role. With its paraphrase the source was absent from all 16 searches
+after exhausting every cursor. The project name alone returned the
+transfer on page one in all 16. Paging alone cannot recover these
+misses. The public replies cannot identify the internal filter.
+
+We took Together and Missing, short and crowded, for each of the four
+projects in original write order. We used the same 3.5.0 binary, grants,
+withdrawals and window with embeddings off. At the addressed read's
+snapshot we required the project in `query` and used `overview`.
+Each search kept both topic words in order and appended the requested
+role to `hints`. We varied which wording ran first across stores.
+A third search omitted `hints` as a control. We checked source identity
+and the exact transfer passage.
+All 48 searches ended within two pages (64 search calls). Four workers
+took 91 seconds including store setup. No agent or judge ran.
+
+These are selected, previously inspected fixtures with shared layouts.
+Keep the independent prose test open. Measure distractors before
+considering a broader query. No change to guidance or task grades.
+
 ## Actions and grading
 
 | Hypothesis | Finding | Decision |
@@ -86,7 +111,7 @@ agent prompts and product rules.
 | Question | What would resolve it? |
 | --- | --- |
 | Does checking available facts before asking help? | One [unread record](DRAFT_DIRECTORY.md#what-the-client-saw) contained both requested codes. Compare a reminder with the same client on fresh projects. Track unnecessary reads, justified questions, unsupported claims and completed work. |
-| Does paraphrasing still hide a correction when both topic clues stay? | In [16 matched pairs](OWNER_FIRST.md#what-the-reader-could-see), different answers required evidence missing from both reads. Keep both topics, vary the role wording on new prose and separate later pages from exhausted searches. |
+| Does the [paraphrase loss](#quick-check-with-both-topic-words--27-december) persist in independent prose? | Keep both topics, vary the role wording on new prose with and without topic overlap, and separate later pages from exhausted searches. Check how candidate selection and filtering handle the missing terms. |
 | Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
 | Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
 | Can a rule transfer to a new identifier? | Contrast an exact object, its class and a namesake. Count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |
