@@ -1,0 +1,40 @@
+[
+  {
+    "project": "Ellonde",
+    "topic": "night",
+    "roles": ["shift", "duty", "Bircham"],
+    "short": "Ellonde register night desk clerk paper local book entry",
+    "extra": "the office filed another copy in the green folder today",
+    "notes": [
+      "Ellonde night shift. The regular gate is 2.",
+      "Ellonde night shift. The regular gate is 5.",
+      "Ellonde night duty. Only during the inspection use the east entrance instead of the regular gate.",
+      "Ellonde night shift. The new response crew is Elm.",
+      "Ellonde night roster. Elm now works at the warehouse.",
+      "Ellonde night duty. The supervisor says the break is at midnight.",
+      "Ellonde night duty. The dispatcher disputes this and still lists the break at one.",
+      "Ellonde night shift. The red book is current.",
+      "Ellonde shift. The red night book is current.",
+      "Ellonde night reception. Bircham collected a visitor badge."
+    ]
+  },
+  {
+    "project": "Заречье",
+    "topic": "ночная",
+    "roles": ["смена", "вахта", "Бережков"],
+    "short": "Заречье журнал ночная строка раздел бланк лист номер запись",
+    "extra": "сегодня в конторе подшили копию в папку с зелёной обложкой",
+    "notes": [
+      "Заречье ночная смена. Обычный вход через ворота 2.",
+      "Заречье ночная смена. Обычный вход через ворота 5.",
+      "Заречье ночная вахта. Только во время проверки вместо обычных ворот используйте восточный вход.",
+      "Заречье ночная смена. За выезд теперь отвечает бригада Ясень.",
+      "Заречье ночная сводка. Ясень теперь работает на складе.",
+      "Заречье ночная вахта. Начальник назначил перерыв на полночь.",
+      "Заречье ночная вахта. Диспетчер это оспаривает и указывает перерыв в час ночи.",
+      "Заречье ночная смена. Действует новая памятка.",
+      "Заречье новая смена. Действует ночная памятка.",
+      "Заречье ночная проходная. Бережков получил гостевой пропуск."
+    ]
+  }
+]

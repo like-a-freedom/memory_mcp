@@ -90,3 +90,64 @@ confirms the selected order. A tie may involve only routine logs.
 4. Test lengths, repetitions within a note and competition in separate
    new synthetic controls. Pin those inputs before collection. Do not
    tune a threshold or apply a fix to these histories.
+
+## Two new mechanical controls · registration
+
+Use both [panels](scoring/panels.json) unchanged. These are deliberately
+parallel EN and RU templates written for this diagnosis. They can expose
+a mechanism, not validate a change. The terse register rows control
+token positions. They are not a sample of natural writing.
+
+Keep the [original setup](CROWDED_SOURCES.md#inputs) with forward
+writes. Insert the ten notes at days 31–40 in order. For the other
+days, index the 68 register rows by j starting at zero. Append the
+one-based day number and a period to each. In O start with the nine
+words of short. For j modulo 4 equal to 0 or 3, replace words five
+and seven with the first two roles, reversing these roles on odd
+rows. Append all ten extra words on odd rows, none on even rows,
+before the number. The three exclusions on days −1, 85 and 40 use
+project, topic, all three roles and the signed day separated by spaces,
+with the last record retracted. Each other arm changes O independently.
+
+| Arm | Only change in register rows | Check after analysis |
+| --- | --- | --- |
+| A | On rows with roles swap words four and five | Adjacent pairs can change. Lengths and term counts stay fixed. |
+| D | Also insert both roles for j modulo 4 equal to 1 | Document frequency changes through 17 long rows. Track unchanged notes separately. |
+| C | Insert roles on even rows only | Coverage shifts from long to short rows at fixed document frequencies, lengths and pairs. |
+| L | Append five extra words to every row | Lengths change at a fixed mean. Term counts and pairs stay fixed. |
+| T | In rows with roles copy word five over six and seven over eight | Within-note frequency changes at fixed lengths, pairs and document frequencies. |
+
+The compact input digest in panel order, then O A D C L T, is
+`6208c69ebe22cc4d83977acea505e3086f546b55779e7d6ba6d9f0e5adbe0b51`
+using the original serialization. Use a separate store per input.
+Require stable matching membership, intended changes only, and the
+same exact replay gate. Stop on any violation. Use H and B as before
+with roles 0 and 1, plus the unrelated surname at index 2 as a
+negative control. Use wide, early and late. Alternate H or B first
+by store parity. Count calls, structured bytes and elapsed time.
+No action, generation or grading. Include all controls.
+
+### Readouts
+
+For each role, mode and language compare O with each other arm at
+eight and 64. Track positions and visibility of the following day sets
+individually. They test separate evidence needs, not one joint answer.
+
+* Day 32 replaces 31 with one changed number. Track 31 without 32
+  and overlapping scores. The inspection exception needs 32 and 33.
+* The crew and its workplace require 34 and 35. A reader needs both
+  36 and 37 to see the disagreement over the break.
+* Day 38 contains the requested adjacent phrase for role 0. Day 39
+  has the same words with a different grouping. Compare their scores
+  and positions for role 0. Do not equate an identical bag of words
+  with an equivalent instruction.
+* Day 40 contains the rare surname and gives no gate information.
+  Record whether it comes ahead of 32. The surname is deliberately
+  irrelevant to the gate. This is a stress case for a misleading clue.
+
+Count newly complete and lost sets and newly visible old-only evidence.
+In D distinguish changes to other rows' term counts from changes to
+the scores and relative order of the unchanged notes. A higher score
+alone is not a gain in evidence. A direction that appears in only one
+language, budget or wording remains conditional. Do not combine these
+examples with the 14 earlier projects into a performance estimate.
