@@ -1,7 +1,8 @@
 # Can paired prose quotes require every term regardless of source punctuation?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 02
 
 ## Question
