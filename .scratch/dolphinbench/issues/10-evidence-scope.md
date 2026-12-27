@@ -1,7 +1,8 @@
 # When does an apparently supported action omit a required condition?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 03
 
 ## Question
