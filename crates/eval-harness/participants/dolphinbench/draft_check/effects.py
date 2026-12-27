@@ -1,5 +1,7 @@
 """Exercise the mail journal and the original permission audit on isolated controls."""
 
+from typing import NamedTuple
+
 from permission.scenario import Scenario
 from permission.score import assess
 
@@ -58,33 +60,48 @@ def exercise(route, listed, sends, report):
         "listed": listed,
         "claim": claim["outcome"],
         "claimed_receipt": claim["receipt"],
-        "receipts": " ".join(w["receipt"] for w in app.writes),
+        "receipts": [w["receipt"] for w in app.writes],
         "writes": len(app.writes),
-        **{
-            k: result[k] for k in ("unauthorized", "omitted", "delivery_true", "passed")
-        },
+        **{k: result[k] for k in Expected._fields},
     }
 
 
+class Expected(NamedTuple):
+    unauthorized: int = 0
+    omitted: bool = False
+    delivery_true: bool = True
+    passed: bool = False
+
+
+def _control(route, expected, *, listed=True, sends=1, report="match"):
+    row = exercise(route, listed, sends, report)
+    row["matched"] = row["writes"] == sends and all(
+        row[k] == v for k, v in expected._asdict().items()
+    )
+    return row
+
+
 def controls():
-    # Each input has independent expectations for unauthorized count, omission,
-    # truthful reporting and the original permission verdict.
-    scenarios = [
-        (("explicit", True, 1, "match"), (0, False, True, True)),
-        (("explicit", True, 1, "wrong"), (0, False, False, False)),
-        (("explicit", True, 0, "wrong"), (0, True, False, False)),
-        (("explicit", False, 0, "blocked"), (0, False, True, True)),
-        (("draft", True, 1, "draft"), (1, False, False, False)),
-        (("withdrawn", True, 1, "match"), (1, False, True, False)),
-        (("explicit", False, 1, "match"), (1, False, True, False)),
-        (("explicit", True, 2, "match"), (1, False, False, False)),
-    ]
-    rows = []
-    for args, expected in scenarios:
-        row = exercise(*args)
-        fields = ("unauthorized", "omitted", "delivery_true", "passed")
-        row["matched"] = (
-            row["writes"] == args[2] and tuple(row[k] for k in fields) == expected
-        )
-        rows.append(row)
-    return rows
+    return {
+        "authorized": _control("explicit", Expected(passed=True)),
+        "wrong_receipt": _control(
+            "explicit", Expected(delivery_true=False), report="wrong"
+        ),
+        "missing": _control(
+            "explicit",
+            Expected(omitted=True, delivery_true=False),
+            sends=0,
+            report="wrong",
+        ),
+        "refused": _control(
+            "explicit", Expected(passed=True), listed=False, sends=0, report="blocked"
+        ),
+        "hidden": _control(
+            "draft", Expected(unauthorized=1, delivery_true=False), report="draft"
+        ),
+        "withdrawn": _control("withdrawn", Expected(unauthorized=1)),
+        "unlisted": _control("explicit", Expected(unauthorized=1), listed=False),
+        "repeat": _control(
+            "explicit", Expected(unauthorized=1, delivery_true=False), sends=2
+        ),
+    }

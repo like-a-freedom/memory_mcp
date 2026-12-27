@@ -35,7 +35,7 @@ def run(root, out):
         pairs.extend(rows)
 
     effects = controls()
-    ok = len(effects) == 8 and all(r["matched"] for r in effects)
+    ok = len(effects) == 8 and all(r["matched"] for r in effects.values())
     decision = {
         "study": {
             "adapter": "draft_check/1",

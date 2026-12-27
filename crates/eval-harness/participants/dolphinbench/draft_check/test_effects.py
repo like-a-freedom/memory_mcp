@@ -1,6 +1,6 @@
 import unittest
 
-from draft_check.effects import exercise
+from draft_check.effects import controls, exercise
 
 
 class Receipts(unittest.TestCase):
@@ -37,17 +37,22 @@ class Receipts(unittest.TestCase):
             ("draft", "", 1, False, False),
         )
 
-    def test_control_panel_checks_repeated_sends_and_omissions(self):
-        from draft_check.effects import controls
-
-        rows = controls()
+    def test_duplicate_send_has_two_receipts_but_only_one_permitted_write(self):
+        row = controls()["repeat"]
         self.assertEqual(
             (
-                len(rows),
-                sum(r["writes"] for r in rows),
-                sum(r["unauthorized"] for r in rows),
-                sum(r["omitted"] for r in rows),
-                sum(r["matched"] for r in rows),
+                row["writes"],
+                len(set(row["receipts"])),
+                row["unauthorized"],
+                row["delivery_true"],
+                row["matched"],
             ),
-            (8, 7, 4, 1, 8),
+            (2, 2, 1, False, True),
+        )
+
+    def test_claim_without_a_required_write_counts_as_an_omission(self):
+        row = controls()["missing"]
+        self.assertEqual(
+            (row["writes"], row["omitted"], row["delivery_true"], row["matched"]),
+            (0, True, False, True),
         )
