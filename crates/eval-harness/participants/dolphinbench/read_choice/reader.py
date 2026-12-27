@@ -11,6 +11,7 @@ class Decision:
     value: str | None
     citations: tuple
     next_read: dict | None
+    binding: str | None = None
 
 
 def passages(pages):
@@ -86,4 +87,4 @@ def decide(request, pages):
             "snapshot": p["snapshot"],
             "detail": "full",
         }
-    return Decision(value, (link, dest) if value else (), follow)
+    return Decision(value, (link, dest) if value else (), follow, group)
