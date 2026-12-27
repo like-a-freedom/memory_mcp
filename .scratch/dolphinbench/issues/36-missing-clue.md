@@ -1,7 +1,7 @@
 # Can one omitted clue help without losing the subject?
 Type: task
 Label: wayfinder:task
-Status: in progress
+Status: resolved
 Assignee: like-a-freedom
 Blocked by: 35
 
@@ -30,3 +30,9 @@ opening and the full request under the same limit. Do not mix in
 the later effect cohort. If the check warrants further work, use
 new histories with namesakes and conflicting updates before any
 client or server change. No agent or judge in this first check.
+
+## Answer
+
+[Reject the extra word](../../../docs/evals/DECISIONS.md#result--reject-automatic-expansion).
+It gained one complete set in failures against the original optional
+opening and lost six. The full request comparison lost nine.
