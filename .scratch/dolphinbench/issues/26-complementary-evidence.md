@@ -1,7 +1,7 @@
 # Can one page cover different parts of a request without losing the correction?
 Type: task
 Label: wayfinder:task
-Status: in progress
+Status: resolved
 Assignee: like-a-freedom
 Blocked by: 25
 
@@ -39,3 +39,10 @@ in both languages and both write orders. Reject any lost verified
 link, new unsupported choice or old value without its correction.
 Report time, bytes and calls. Do not mix this with widening eligibility
 or issuing another search. Any client or agent trial is separate.
+
+## Answer
+
+**Stop before reordering.** Only one project per language met the
+[signal criterion](../../../docs/evals/COMPLEMENTARY_EVIDENCE.md#primary-comparison).
+The archive did not support relying on the signal either. Keep the
+existing order. No variant was chosen from these outcomes.

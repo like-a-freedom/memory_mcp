@@ -40,10 +40,13 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does routine wording or overlap with the request displace a matching update?](issues/23-repeated-logs.md) Role labels in routine notes affected complete evidence in six projects at 64. Sentence variation alone did not. No retrieval change.
 - [Which scores displaced matching updates?](issues/24-hint-scoring.md) All 36 omitted required matches per mode scored below the 64th note. Seven of eight gains in the term replacement came from competing counts and pairs at fixed weights.
 - [How many missing sources reached the original selections?](issues/25-archive-ranking.md) All pages could cover 31 of 119 failed tasks with incomplete links. In the reconstruction only three of 57 missing links matched outside the 512 candidates.
+- [Does a new query word or pair identify missing evidence?](issues/26-complementary-evidence.md) Only one of six projects per language passed the signal check. Stop before changing order.
+- [Does switching wording beat a second page while keeping the subject?](issues/27-bound-rewording.md) In 96 pairs it gained 13 complete sets and lost 15. It also exposed six new old values without replacements. Keep the cursor option.
+- [Can a year probe account for opportunities beyond paging?](issues/28-year-and-constraints.md) Three of 12 failures without an earlier successful hints-only search qualified. Both variants covered the same two. Defer blanket date changes.
 
 ## Next question
 
-[Can one page cover different parts of a request without losing the correction?](issues/26-complementary-evidence.md) Start with the difference between genuinely new clues and repeated ones on fresh histories. Keep follow-up searches and the separately budgeted [client check](issues/20-check-before-asking.md) apart.
+[When does an identifier constrain the action or the rule?](issues/29-identifier-scope.md) Check the frequency first. Preserve the target and test rule scope separately. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
 
 ## Not yet specified
 
