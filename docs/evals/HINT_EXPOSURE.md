@@ -291,8 +291,11 @@ attributing that difference to syntax.
 Most failures with gaps had no successful hints-only search. Use the
 existing [opening comparisons](dolphinbench-2026-12-25/openings.csv)
 to estimate whether that group warrants a separate experiment. Count
-only the optional full-text opening with the original wording, as one
-extra page alongside all existing reads. Leave the observed requests
+only the optional opening with the original wording and detail, as
+one extra page alongside all existing reads. The [probe](../../crates/eval-harness/participants/dolphinbench/study_diagnostics.py#L512)
+kept the original detail setting (126 full, 42 standard and 18
+default). This clarifies “full-text” in the registration at
+`4a5158fe`. We used the hints probe throughout. Leave the observed requests
 and grades unchanged. Include graded passes with the same gap condition.
 Split by whether any hints-only search succeeded, report new links,
 tasks helped, complete coverage, primary bytes and unlisted items.
@@ -322,6 +325,26 @@ items and 146,214 bytes. Join the hints probe to the reach table.
 Use new_to_prior, counting positive rows and rows equal to missing.
 Spare calls only measure room in the tool budget. Time, safety and
 the ability to notice an omission were not measured here.
+
+### How much of the opportunity overlaps?
+
+This additional check counts tasks on which each option independently
+covered every missing link, not whether combining two partial answers
+might have done so.
+
+* Among the 66 failures without a hints-only search, three could reach
+  full coverage either way, 12 only with the extra optional opening,
+  one only by exhausting the original searches and 50 neither way.
+* Of the 18 failures with all gaps reachable in the reconstructed
+  plain scoring pool, **12 already had full coverage somewhere on
+  the original searches' pages**. Six had a missing link beyond
+  those selections. Finding a link sooner can still matter. The 18
+  cannot be treated as 18 new opportunities beyond paging.
+
+Join by persona and task. Compare all_selectors to missing and test
+the same equality separately for new_to_prior from the hints opening
+and for selected plus below64 from the plain reconstruction. Match
+tasks, not just totals.
 
 **Decision.** Defer expanding the 512 pool or changing tie order.
 Test whether a fixed first-page budget can expose complementary

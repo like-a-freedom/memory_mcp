@@ -288,9 +288,11 @@ The 12 new stores took 78.98 seconds together with four workers,
 including setup, ID checks and 1,296 search pages. The [216 recorded
 searches](scoring/controls.csv) all matched the reconstructed visible
 orders, matched sets at each cut and limit flags. The halves confirmed
-all 72 wide pools. Within each project all intended changes to word
-counts, pair flags and lengths were checked on the actual analyzer
-outputs. No records escaped their windows or reappeared after withdrawal.
+all 72 wide pools. Scores tied across eight in 189/216 searches
+(58 wide, 59 early and 72 late). All 72 wide searches tied across
+64. Neither half could reach 64. Within each project all intended
+changes to word counts, pair flags and lengths were checked on the
+actual analyzer outputs. No records escaped their windows or reappeared after withdrawal.
 The 12 private captures in collection index order have concatenated
 SHA-256 `b20b61aff2d5acaec5db27ca831e5609f13437c5e5fcdc5ae8daa09953517fd2`.
 
