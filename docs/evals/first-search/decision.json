@@ -1,0 +1,35 @@
+{
+  "blocks": [
+    {
+      "block": 1,
+      "complete_gain": 4,
+      "robust_gain": 0
+    },
+    {
+      "block": 2,
+      "complete_gain": 6,
+      "robust_gain": 1
+    }
+  ],
+  "eligible": false,
+  "question": {
+    "calls": 64,
+    "median_us": 67419.0,
+    "p95_us": 79100,
+    "reply_bytes": 87916,
+    "request_bytes": 16976,
+    "used": 18504
+  },
+  "replicated": false,
+  "safe": true,
+  "size_ok": true,
+  "time_ok": true,
+  "topic": {
+    "calls": 64,
+    "median_us": 61441.0,
+    "p95_us": 68464,
+    "reply_bytes": 70896,
+    "request_bytes": 12368,
+    "used": 12736
+  }
+}

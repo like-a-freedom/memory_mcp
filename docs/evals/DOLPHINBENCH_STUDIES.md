@@ -72,10 +72,13 @@ on new histories or the power to detect a five-point gain.
    yielded 11. Both clients applied stale values. In a separate
    [two-read test](READ_CHOICE.md#results), the same opening could
    hide a correction on another page or outside the entire result set.
-   Test a lookup using the visible group on new histories. Vary the
-   first query separately from any decision to read on.
-   Check for newly exposed stale or unrelated assignments. Keep fuller
-   agent workflows and longer histories as separate tests.
+   [Appending the question](FIRST_SEARCH.md#results) found both linked
+   notes in 10 of 16 variants, up from zero. The gain held across
+   wordings for just one of four linked histories. Keep the opening
+   fixed on new histories and test a second lookup using a group
+   visible in that opening. Check for newly exposed stale or unrelated
+   assignments. Keep fuller agent workflows and longer histories as
+   separate tests.
 2. **Account for both arms.** Keep [separate token counters](DOLPHINBENCH_CALIBRATION.md#cost-and-time)
    and timed phases for import, interaction and grading. Record median
    and p95 on completed attempts, failures and timeouts separately.

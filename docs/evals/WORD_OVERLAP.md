@@ -330,7 +330,9 @@ Keep the current server and client guidance. With only two discordant
 pairs, a general advantage over word overlap remains uncertain. The
 [continuation study](READ_CHOICE.md#results) recovered corrections below
 the first page and missed those outside the search. It used new
-synthetic records and measured evidence only. On fresh histories, test
-whether including the user's question in the initial search retrieves
-missing links. Count displaced facts and stale values before measuring
-action quality again.
+synthetic records and measured evidence only. A separate
+[first-search comparison](FIRST_SEARCH.md#results) on fresh histories
+found ten additional complete links when the caller included the
+question. No required passage was displaced, but three of four linked
+histories depended on how the question was phrased. The change failed
+its replication check.

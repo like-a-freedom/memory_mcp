@@ -24,6 +24,13 @@ for all nine stale writes. The corrections were missing from view.
 This 3.5.0 test used one fixed search and up to three visible notes.
 The effect on full DolphinBench tasks is unknown.
 
+**27 December · [What to include in the first search](FIRST_SEARCH.md#results).**
+Adding the full question to the topic made all required passages
+visible in **42 of 48** answerable variants, up from 32. All ten
+gains involved two linked notes. Only one of the four linked histories
+improved with both wordings. The change failed the replication check.
+These 16 synthetic histories tested retrieval on 3.5.0 without an agent.
+
 **27 December · [When to read on](READ_CHOICE.md#results).** On 120
 synthetic pairs, one optional read raised verified answers from 40 to
 72. It corrected eight stale answers and introduced eight others.
@@ -137,8 +144,10 @@ The original task grades stand.
    exposed both missing corrections and corrections below the page limit.
    The [continuation test](READ_CHOICE.md#what-the-second-read-changed)
    found identical openings with three different revision histories.
-   Test whether a lookup using a visible group finds later revisions.
-   Separately vary the wording of the first search.
+   The [first-search test](FIRST_SEARCH.md#where-the-second-fact-disappeared)
+   left six cases with the right team and no value anywhere in the
+   reply. Test whether a lookup using a visible group finds the missing
+   value and later revisions.
 2. **Separate retrieval from action.** The [second-read comparison](SECOND_READ.md#results)
    found more complete passages and more distractors under every
    continuation policy in the 48 primary histories. Keep the existing
