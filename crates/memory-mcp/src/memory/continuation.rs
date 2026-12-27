@@ -4,8 +4,8 @@ mod page;
 mod selection;
 mod shared;
 use super::api::{
-    EvidenceWindow, PolicyTagVisibility, RecallBoundary, RecallDetail, RecallRequest,
-    RecallSelector, RecalledObservation, SourceLimitation, SourceRead, SubjectMatch,
+    EvidenceWindow, PolicyTagVisibility, RecallBoundary, RecallDetail, RecallPageRequest,
+    RecallRequest, RecallSelector, RecalledObservation, SourceLimitation, SourceRead, SubjectMatch,
 };
 use super::episode_store::EpisodeStoreClient;
 use crate::error::MemoryError;
@@ -33,8 +33,6 @@ struct Cursor {
     snapshot: String,
     ids: Vec<String>,
     detail: RecallDetail,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    page_size: Option<std::num::NonZeroU8>,
     digest: [u8; 32],
     index: usize,
     offset: usize,
@@ -47,6 +45,9 @@ enum Handle {
         include_unversioned: bool,
     },
     Cursor(Cursor),
+    // Older readers ignore unknown fields inside Cursor. A distinct variant
+    // makes them reject this handle instead of silently exceeding the cap.
+    SizedOverview(Cursor, std::num::NonZeroU8),
 }
 
 /// Stdio keeps handles in its runtime. CLI invocations and HTTP replicas
@@ -119,7 +120,6 @@ impl RecallPages {
             RecallRequest::Select {
                 selector: RecallSelector::AutomaticQuery(query.into()),
                 detail,
-                page_size: None,
                 boundary: snapshot.into(),
                 window: None,
             },
@@ -133,19 +133,26 @@ impl RecallPages {
         access: &PolicyTagVisibility,
         request: RecallRequest,
     ) -> Result<SourcePage, MemoryError> {
-        let (selector, detail, page_size, boundary, window) = match request {
+        self.recall_page(owner, access, RecallPageRequest::new(request, None)?)
+            .await
+    }
+
+    /// Read a selection with its explicit overview limit, or resume a pinned page.
+    pub async fn recall_page(
+        &self,
+        owner: &str,
+        access: &PolicyTagVisibility,
+        page: RecallPageRequest,
+    ) -> Result<SourcePage, MemoryError> {
+        let (selector, detail, boundary, window) = match page.request {
             RecallRequest::Resume(token) => return self.resume(owner, access, &token).await,
             RecallRequest::Select {
                 selector,
                 detail,
-                page_size,
                 boundary,
                 window,
-            } => (selector, detail, page_size, boundary, window),
+            } => (selector, detail, boundary, window),
         };
-        if page_size.is_some_and(|size| !detail.accepts_page_size(size)) {
-            return Err(MemoryError::Validation("invalid overview page size".into()));
-        }
         match &selector {
             RecallSelector::Ids(ids) => validate_selection(owner, ids)?,
             RecallSelector::Hints { query, hints } => {
@@ -214,13 +221,13 @@ impl RecallPages {
             selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
             snapshot,
             detail,
-            page_size,
             ids,
             digest: membership(&read, subject.as_ref())?,
             index: 0,
             offset: 0,
         };
-        self.page(owner, read, cursor, subject).await
+        self.page(owner, read, cursor, subject, page.page_size)
+            .await
     }
 
     pub async fn addressed(
@@ -236,7 +243,6 @@ impl RecallPages {
             RecallRequest::Select {
                 selector: RecallSelector::Ids(ids.to_vec()),
                 detail,
-                page_size: None,
                 boundary: None.into(),
                 window: None,
             },
@@ -276,7 +282,6 @@ impl RecallPages {
             RecallRequest::Select {
                 selector: RecallSelector::Ids(ids.to_vec()),
                 detail,
-                page_size: None,
                 boundary: Some(snapshot).into(),
                 window: None,
             },
@@ -290,8 +295,10 @@ impl RecallPages {
         access: &PolicyTagVisibility,
         key: &str,
     ) -> Result<SourcePage, MemoryError> {
-        let Some(Handle::Cursor(cursor)) = self.handles.lookup(owner, key).await? else {
-            return Err(invalid_cursor());
+        let (cursor, page_size) = match self.handles.lookup(owner, key).await? {
+            Some(Handle::Cursor(cursor)) => (cursor, None),
+            Some(Handle::SizedOverview(cursor, size)) => (cursor, Some(size)),
+            _ => return Err(invalid_cursor()),
         };
         let view = self
             .pinned(owner, &cursor.snapshot)
@@ -325,7 +332,7 @@ impl RecallPages {
         if membership(&read, subject.as_ref())? != cursor.digest {
             return Err(invalid_cursor());
         }
-        self.page(owner, read, cursor, subject).await
+        self.page(owner, read, cursor, subject, page_size).await
     }
 }
 

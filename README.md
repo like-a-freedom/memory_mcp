@@ -2413,6 +2413,13 @@ Wider pages use more context. Compact pages still fit in 32 KiB. When
 Reopen the relevant IDs with the same snapshot and window at full detail.
 See the [recall guide](skills/memory-recall/SKILL.md).
 
+When embedding the Rust crate, existing `RecallRequest::Select` calls
+keep their original fields. For an explicit cap, use
+`RecallParams::parse_page` or `RecallPageRequest::new`, then
+`RecallPages::recall_page`. Older replicas reject sized cursors. During
+a [rolling upgrade](docs/operations/RETRIEVAL_QUALITY.md), omit the
+cap until every reader supports it.
+
 Replace MCP `ingest` and `extract` with one `remember`. Replace `assemble_context`
 and `explain` with `recall` and use `detail` set to `full` for evidence. Internal
 episode and fact identifiers are invalid withdrawal targets. Refresh client

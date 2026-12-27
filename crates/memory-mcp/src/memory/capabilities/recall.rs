@@ -92,23 +92,43 @@ pub enum RecallDetail {
     Overview,
 }
 
-impl RecallDetail {
-    pub(crate) fn accepts_page_size(self, size: std::num::NonZeroU8) -> bool {
-        self == Self::Overview
-            && usize::from(size.get()) <= crate::memory::api::RECALL_SELECTION_LIMIT
-    }
-}
-
 pub enum RecallRequest {
     Resume(String),
     Select {
         selector: RecallSelector,
         detail: RecallDetail,
-        /// Optional position cap for an overview page, independent of selection.
-        page_size: Option<std::num::NonZeroU8>,
         boundary: RecallBoundary,
         window: Option<EvidenceWindow>,
     },
+}
+
+/// Page presentation is separate from the public selection and resume contract.
+pub struct RecallPageRequest {
+    pub(crate) request: RecallRequest,
+    pub(crate) page_size: Option<std::num::NonZeroU8>,
+}
+
+impl RecallPageRequest {
+    /// Only a new overview can choose a size. A cursor already carries it.
+    pub fn new(request: RecallRequest, page_size: Option<u8>) -> Result<Self, MemoryError> {
+        let page_size = match page_size {
+            None => None,
+            Some(size)
+                if matches!(
+                    request,
+                    RecallRequest::Select {
+                        detail: RecallDetail::Overview,
+                        ..
+                    }
+                ) && (1..=crate::memory::api::RECALL_SELECTION_LIMIT)
+                    .contains(&usize::from(size)) =>
+            {
+                std::num::NonZeroU8::new(size)
+            }
+            Some(_) => return Err(MemoryError::Validation("invalid overview page size".into())),
+        };
+        Ok(Self { request, page_size })
+    }
 }
 
 pub enum RecallSelector {

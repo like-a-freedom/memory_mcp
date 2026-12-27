@@ -26,7 +26,6 @@ async fn discovery_continuation_keeps_the_original_lead_and_its_limitations() {
                     hints: "Cobalt diary archive".into(),
                 },
                 detail: RecallDetail::Brief,
-                page_size: None,
                 boundary: None.into(),
                 window: None,
             },
@@ -227,7 +226,6 @@ async fn discovery_ranking_ignores_the_vocabulary_of_inaccessible_sources() {
                     hints: "silk linen gallery exhibit".into(),
                 },
                 detail: RecallDetail::Overview,
-                page_size: None,
                 boundary: None.into(),
                 window: None,
             },
@@ -872,6 +870,29 @@ fn recall_selector_conflicts_fail_before_lookup() {
     assert!(RecallParams::parse(json!({"ids":[]})).is_err());
     assert!(RecallParams::parse(json!({"query":"x","namespace":"other"})).is_err());
     assert!(RecallParams::parse(json!({"query":"x","window":{"axis":"event"}})).is_err());
+}
+
+#[tokio::test]
+async fn rust_page_parser_retains_the_cap_and_the_selection_parser_never_drops_it() {
+    use memory_mcp::mcp::RecallParams;
+    use serde_json::json;
+    let memory = common::TestMemory::new(false).await;
+    let a = store_observation(&memory.service, "East")
+        .await
+        .expect("first");
+    let b = store_observation(&memory.service, "West")
+        .await
+        .expect("second");
+    let input = json!({"ids":[a.source_id, b.source_id], "detail":"overview", "page_size":1});
+    assert!(RecallParams::parse(input.clone()).is_err());
+    let request = RecallParams::parse_page(input).expect("sized selection");
+    let pages = RecallPages::new(EpisodeStoreClient::from(&memory.service));
+    let page = pages
+        .recall_page("local", &PolicyTagVisibility::new(vec![]), request)
+        .await
+        .expect("page");
+    assert_eq!(page.read.selection.len(), 1);
+    assert!(page.cursor.is_some());
 }
 
 #[tokio::test]

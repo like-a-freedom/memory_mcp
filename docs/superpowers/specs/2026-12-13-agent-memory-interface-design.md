@@ -302,7 +302,9 @@ For queries and IDs, `overview` preserves selection order and returns up to
 the default position cap for overview, including discovery. Count
 unavailable positions. The byte limit can end the page sooner.
 The cursor carries the cap across reads. Earlier handles retain
-the defaults. Changing page size cannot change selection, ranking,
+the defaults. An explicitly sized cursor uses a distinct saved
+variant. A replica that cannot honor it returns `cursor_invalidated`.
+Changing page size cannot change selection, ranking,
 access checks, date limits or the number of sources pinned.
 IDs return prefixes. Combined searches
 prioritize matching required terms. Search previews favor a contiguous

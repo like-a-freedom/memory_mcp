@@ -378,7 +378,6 @@ async fn observation_query_plan(
             RecallRequest::Select {
                 selector,
                 detail: RecallDetail::Overview,
-                page_size: None,
                 boundary: None.into(),
                 window: None,
             },

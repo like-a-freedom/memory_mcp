@@ -10,7 +10,8 @@ use crate::memory::episode_store::ItemRejection;
 use serde_json::Value;
 
 use crate::memory::api::{
-    EvidenceWindow, RecallBoundary, RecallDetail, RecallRequest, RecallSelector, WindowAxis,
+    EvidenceWindow, RecallBoundary, RecallDetail, RecallPageRequest, RecallRequest, RecallSelector,
+    WindowAxis,
 };
 
 fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
@@ -93,13 +94,27 @@ struct RecallWindow {
     before: Option<String>,
 }
 impl RecallParams {
+    /// Parse the original selection interface without losing an explicit cap.
+    /// Use [Self::parse_page] for inputs that may set `page_size`.
     pub fn parse(value: serde_json::Value) -> Result<RecallRequest, crate::MemoryError> {
+        let page = Self::parse_page(value)?;
+        if page.page_size.is_some() {
+            return Err(crate::MemoryError::Validation(
+                "Use RecallParams::parse_page for page_size.".into(),
+            ));
+        }
+        Ok(page.request)
+    }
+
+    pub fn parse_page(value: Value) -> Result<RecallPageRequest, crate::MemoryError> {
         Self::parse_input(value)
             .map_err(|(_, message)| crate::MemoryError::Validation(message.into()))
     }
 
     /// Only static, caller-safe advice crosses the CLI and MCP boundaries.
-    pub(crate) fn parse_input(value: Value) -> Result<RecallRequest, (&'static str, &'static str)> {
+    pub(crate) fn parse_input(
+        value: Value,
+    ) -> Result<RecallPageRequest, (&'static str, &'static str)> {
         let invalid = || {
             (
                 "input",
@@ -159,16 +174,11 @@ impl RecallParams {
         }
         let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
         let detail = p.detail.unwrap_or_default();
-        let page_size = p
-            .page_size
-            .map(|size| {
-                std::num::NonZeroU8::new(size)
-                    .filter(|&size| detail.accepts_page_size(size))
-                    .ok_or_else(bad_size)
-            })
-            .transpose()?;
         let selector = match (p.query, p.hints, p.ids, p.cursor) {
-            (None, None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
+            (None, None, None, Some(key)) => {
+                return RecallPageRequest::new(RecallRequest::Resume(key), None)
+                    .map_err(|_| invalid());
+            }
             (query, Some(hints), None, None)
                 if !hints.trim().is_empty()
                     && query.as_ref().is_none_or(|q| !q.trim().is_empty()) =>
@@ -204,13 +214,16 @@ impl RecallParams {
             .map(|w| EvidenceWindow::resolve(w.axis, w.from.as_deref(), w.before.as_deref(), query))
             .transpose()
             .map_err(|_| ("window", "Supply from or before as a UTC date or RFC 3339 instant. If both are present, from must precede before."))?;
-        Ok(RecallRequest::Select {
-            selector,
-            boundary,
-            window,
-            detail,
-            page_size,
-        })
+        RecallPageRequest::new(
+            RecallRequest::Select {
+                selector,
+                boundary,
+                window,
+                detail,
+            },
+            p.page_size,
+        )
+        .map_err(|_| bad_size())
     }
 }
 

@@ -245,7 +245,7 @@ impl MemoryMcp {
                 .await?;
             let page = self
                 .recall
-                .recall(self.owner(), &PolicyTagVisibility::new(vec![]), request)
+                .recall_page(self.owner(), &PolicyTagVisibility::new(vec![]), request)
                 .await;
             RecallStage::GrantRecheck
                 .measure(self.require("recall"))

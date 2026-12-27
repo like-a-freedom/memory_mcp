@@ -440,6 +440,7 @@ impl RecallPages {
         mut read: Addressed,
         mut cursor: Cursor,
         subject: Option<SubjectMatch>,
+        page_size: Option<std::num::NonZeroU8>,
     ) -> Result<SourcePage, MemoryError> {
         let snapshot = cursor.snapshot.clone();
         if cursor.hints.is_some() {
@@ -449,7 +450,7 @@ impl RecallPages {
             read.limitations.push(SourceLimitation::PartialMatchesOnly);
         }
         read.selection.drain(..cursor.index);
-        let limit = match cursor.page_size {
+        let limit = match page_size {
             Some(size) => usize::from(size.get()),
             None if cursor.hints.is_some() => HINT_PAGE_SIZE,
             None => read.selection.len(),
@@ -525,7 +526,11 @@ impl RecallPages {
                 .truncate(index + usize::from(offset > 0));
             cursor.index += index;
             cursor.offset = offset;
-            Some(self.handles.save(owner, Handle::Cursor(cursor)).await?)
+            let handle = match page_size {
+                Some(size) => Handle::SizedOverview(cursor, size),
+                None => Handle::Cursor(cursor),
+            };
+            Some(self.handles.save(owner, handle).await?)
         } else {
             None
         };

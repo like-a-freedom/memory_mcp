@@ -23,8 +23,8 @@ pub use super::capabilities::recall::{
     ClaimEvidence, ConflictQuote, IdentityEvidence, InterpretationStatus, ObservationAttribution,
     ObservationCandidate, ObservationExcerpt, ObservationReader, ObservationSearch,
     ObservationSelection, ObservationVisibility, PolicyTagVisibility, RecallBoundary, RecallDetail,
-    RecallRequest, RecallSelector, RecalledObservation, SourceLimitation, SourceRead, SourceView,
-    SubjectMatch, recall_observation, search_observations,
+    RecallPageRequest, RecallRequest, RecallSelector, RecalledObservation, SourceLimitation,
+    SourceRead, SourceView, SubjectMatch, recall_observation, search_observations,
 };
 
 pub use crate::memory::capabilities::retract::{

@@ -470,6 +470,35 @@ async fn recall_hints_only_rank_the_authenticated_tenants_sources() {
 }
 
 #[tokio::test]
+async fn sized_overview_cursor_cannot_be_resumed_by_another_tenant() {
+    use serde_json::json;
+    let (_state, router) = tenants().await;
+    invoke(
+        &router,
+        ALPHA,
+        "remember",
+        json!({"items":[
+            {"content":"Birch workshop materials."},
+            {"content":"Birch workshop timetable."}
+        ]}),
+    )
+    .await;
+    let first = invoke(
+        &router,
+        ALPHA,
+        "recall",
+        json!({"hints":"birch workshop","detail":"overview","page_size":1}),
+    )
+    .await;
+    let cursor = first["cursor"].as_str().expect("next page");
+
+    let denied = invoke(&router, BETA, "recall", json!({"cursor":cursor})).await;
+
+    assert_eq!(denied["code"], "cursor_invalidated", "{denied}");
+    assert!(denied.get("items").is_none());
+}
+
+#[tokio::test]
 async fn candidate_namespace_foreign_alias_cannot_supply_a_basis() {
     use serde_json::json;
     let (_state, router) = tenants().await;

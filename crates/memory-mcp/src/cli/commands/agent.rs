@@ -118,7 +118,7 @@ pub async fn run_recall(service: &MemoryService, args: AgentArgs) -> Result<(), 
             .map_err(|(field, message)| AgentError::invalid(field, message))?;
         let pages = RecallPages::for_tenant(service.into(), "local-cli");
         let page = pages
-            .recall(Local.owner(), &PolicyTagVisibility::new(vec![]), request)
+            .recall_page(Local.owner(), &PolicyTagVisibility::new(vec![]), request)
             .await?;
         Ok(page.payload()?)
     }
