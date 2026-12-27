@@ -113,3 +113,36 @@ class Replay(unittest.TestCase):
         self.wire["searches"].append(self.wire["searches"][0])
         with self.assertRaises(ValueError):
             self.replay()
+
+    def test_paired_report_separates_mirrored_readings_without_double_charging(self):
+        from copy import deepcopy
+
+        from first_search.run import tables
+
+        reverse = deepcopy(self.wire)
+        reverse["receipts"] = [
+            dict(r, index=i) for i, r in enumerate(reversed(reverse["receipts"]))
+        ]
+        reverse["searches"].reverse()
+        key = {
+            "topic": HISTORY["topic"],
+            "kind": "current",
+            "required": "A",
+            "obsolete": "",
+            "unrelated": "BCDEF",
+            "clues": ["kiln", "studio"],
+            "bridge": "",
+        }
+        rows, pairs, groups = tables([HISTORY], [key], [self.wire, reverse])
+        self.assertEqual((len(rows), len(pairs), len(groups)), (8, 8, 2))
+        self.assertEqual(
+            [r["arm"] for r in rows if r["first"]],
+            ["topic", "question", "question", "topic"],
+        )
+        self.assertEqual([g["topic_complete"] for g in groups], [4, 4])
+
+    def test_incomplete_report_is_not_an_experiment(self):
+        from first_search.run import tables
+
+        with self.assertRaisesRegex(ValueError, "sessions"):
+            tables([HISTORY], [], [self.wire])
