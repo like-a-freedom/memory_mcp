@@ -1,0 +1,14 @@
+{
+  "destination-in": ["link", "revision", "revised"],
+  "destination-out": ["link", "revision", "revised"],
+  "transfer-in": ["transfer", "alternate", "other"],
+  "transfer-out": ["transfer", "alternate", "other"],
+  "split-in": ["transfer", "alternate", "other"],
+  "split-out": ["transfer", "alternate", "other"],
+  "simultaneous": ["transfer", "alternate", "other"],
+  "current": ["link", "initial", "initial"],
+  "conflict": ["link", null, null],
+  "ambiguous": [null, null, null],
+  "missing": ["transfer", null, null],
+  "reverse": ["link", "initial", "initial"]
+}

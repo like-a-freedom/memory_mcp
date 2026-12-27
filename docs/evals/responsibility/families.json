@@ -1,0 +1,114 @@
+[
+  {
+    "target": "Velmora",
+    "scope": "dispatch",
+    "team": "Kestarin",
+    "alternate": "Brumwick",
+    "similar": "Kestorin",
+    "initial": "Marble Pier",
+    "revised": "Copper Haven",
+    "other": "Willow Quay",
+    "common": "beacon",
+    "word1": "tide",
+    "word2": "anchor",
+    "heading": "Velmora beacon tide anchor notes",
+    "questions": [
+      "What is the current destination for Velmora dispatch concerning beacon, tide and anchor?",
+      "For Velmora dispatch concerning beacon, anchor and tide, what is the current destination?"
+    ],
+    "margins": [
+      "Velmora lists beacon, tide and anchor in the notes.",
+      "Velmora includes a glossary for beacon, tide and anchor.",
+      "Velmora keeps beacon, tide and anchor on one page.",
+      "Velmora has a short index for beacon, tide and anchor.",
+      "Velmora groups beacon, tide and anchor in the overview.",
+      "Velmora mentions beacon, tide and anchor in the caption.",
+      "Velmora records beacon, tide and anchor in the summary."
+    ],
+    "aside": "The folder has a plain cover."
+  },
+  {
+    "target": "Лавирон",
+    "scope": "доставка",
+    "team": "Румелис",
+    "alternate": "Брантова",
+    "similar": "Румелас",
+    "initial": "Золотой чердак",
+    "revised": "Туманный берег",
+    "other": "Красный холм",
+    "common": "сцена",
+    "word1": "билет",
+    "word2": "афиша",
+    "heading": "Лавирон: сцена, билет и афиша",
+    "questions": [
+      "Какой текущий пункт назначения у Лавирон по задаче доставка с темой сцена, билет и афиша?",
+      "По задаче доставка с темой сцена, афиша и билет какой текущий пункт назначения у Лавирон?"
+    ],
+    "margins": [
+      "Лавирон: сцена, билет и афиша указаны в заметке.",
+      "Лавирон: сцена, билет и афиша входят в краткий обзор.",
+      "Лавирон: сцена, билет и афиша перечислены на обложке.",
+      "Лавирон: сцена, билет и афиша занимают одну строку.",
+      "Лавирон: сцена, билет и афиша отмечены в указателе.",
+      "Лавирон: сцена, билет и афиша названы в подписи.",
+      "Лавирон: сцена, билет и афиша собраны в памятке."
+    ],
+    "aside": "На столе лежит чистый лист."
+  },
+  {
+    "target": "Avelith",
+    "scope": "permits",
+    "team": "Torvex",
+    "alternate": "Nimora",
+    "similar": "Torvek",
+    "initial": "Amber Desk",
+    "revised": "Cedar Hall",
+    "other": "Ivory Office",
+    "common": "excavation",
+    "word1": "pottery",
+    "word2": "trench",
+    "heading": "Avelith excavation pottery trench",
+    "questions": [
+      "Where do Avelith permits for excavation, pottery and trench work go now?",
+      "What is the current destination for Avelith permits for excavation, trench work and pottery?"
+    ],
+    "margins": [
+      "Avelith notes cover excavation, pottery and trench work.",
+      "Avelith lists excavation, pottery and trench work in the overview.",
+      "Avelith has a brief glossary for excavation, pottery and trench work.",
+      "Avelith photographs show excavation, pottery and trench work.",
+      "Avelith dates appear beside excavation, pottery and trench notes.",
+      "Avelith includes a map for excavation, pottery and trench work.",
+      "Avelith captions describe excavation, pottery and trench work."
+    ],
+    "aside": "The weekly meeting ends at noon."
+  },
+  {
+    "target": "Снеголад",
+    "scope": "заявки",
+    "team": "Тарвис",
+    "alternate": "Миравек",
+    "similar": "Тарвит",
+    "initial": "Речной центр",
+    "revised": "Золотой павильон",
+    "other": "Северное бюро",
+    "common": "фестиваль",
+    "word1": "лыжи",
+    "word2": "каток",
+    "heading": "Снеголад: фестиваль, лыжи, каток",
+    "questions": [
+      "Куда сейчас направлять заявки проекта Снеголад по темам «фестиваль», «лыжи» и «каток»?",
+      "Куда теперь отправлять заявки проекта Снеголад по темам «фестиваль», «каток» и «лыжи»?"
+    ],
+    "margins": [
+      "Снеголад: в обзоре есть темы «фестиваль», «лыжи» и «каток».",
+      "Снеголад: на схеме отмечены темы «фестиваль», «лыжи» и «каток».",
+      "Снеголад: в буклете описаны темы «фестиваль», «лыжи» и «каток».",
+      "Снеголад: на стенде представлены темы «фестиваль», «лыжи» и «каток».",
+      "Снеголад: в заметке упомянуты темы «фестиваль», «лыжи» и «каток».",
+      "Снеголад: в альбоме выделены темы «фестиваль», «лыжи» и «каток».",
+      "Снеголад: в программе перечислены темы «фестиваль», «лыжи» и «каток»."
+    ],
+    "aside": "Утреннее собрание начнётся вовремя."
+  }
+]
