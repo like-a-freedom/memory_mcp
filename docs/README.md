@@ -28,6 +28,7 @@ For results, start with [evaluation status](evals/README.md) and
 * Start with the [contributor rules](../AGENTS.md), [architecture](../README.md#architecture),
   [domain terms](../CONTEXT.md), [glossary](../GLOSSARY.md) and [decisions](adr/).
 * Check [product tests](../README.md#testing), [HTTP validation](operations/HTTP_RELEASE_GATE.md),
+  [current protocol contract and coverage](operations/CONFORMANCE.md),
   [client interoperability](operations/HTTP_INTEROP_MATRIX.md) and [CI](operations/CI.md).
 * [Run or add a v3 suite](evals/ADDING_A_SUITE.md). For DolphinBench see
   [all 600 results](evals/DOLPHINBENCH_FULL_RESULTS.md),
@@ -42,7 +43,7 @@ For results, start with [evaluation status](evals/README.md) and
 ## Read historical evidence
 
 Use the binary, guides, corpus and scorer named in each report. Older
-[profiles](evals/LEGACY_PROFILES.md), [protocol conformance](operations/CONFORMANCE.md)
+[profiles](evals/LEGACY_PROFILES.md), [v2 protocol coverage](operations/CONFORMANCE_V2.md)
 and [temporal context](compatibility/TEMPORAL_CONTEXT.md) describe their
 own interfaces. [ADR-0090](adr/0090-v3-release-boundary.md) records why
 publication and comparative qualification have separate evidence.
