@@ -1,7 +1,8 @@
 # Does the leading change improve completed actions on independent histories?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 04, 05, 06, 07, 09
 
 ## Question
