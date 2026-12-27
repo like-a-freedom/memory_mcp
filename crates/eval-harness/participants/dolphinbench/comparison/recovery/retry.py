@@ -28,6 +28,7 @@ from release import sha
 from study import isolated_env
 
 BUDGET = 40
+REGISTERED = "2ee1d0ee5779f552ee9f32503fdb39d42cffc63fd62b194ee03ab3387ebde68d"
 
 
 def bind(out, costs):
@@ -116,14 +117,26 @@ def eligible(costs):
 
 
 def original(out, cli):
+    if sha(out / "plan.json") != REGISTERED:
+        raise ValueError("Not the registered primary comparison")
     panel = views(out)
     plan = manifest(out, cli, panel)
     check_plan(out / "plan.json", plan, plan)
     keys = read(INPUTS / "expectations.json")
     validate_keys(histories(), keys)
-    rows, costs, _ = report(out / "attempts", panel, keys)
+    rows, costs, pairs = report(out / "attempts", panel, keys)
     if len(costs) != 96 or any(c["status"] == "unstarted" for c in costs):
         raise ValueError("Expected the closed primary comparison")
+    columns = dict.fromkeys(k for row in costs for k in row)
+    for name, table in (
+        ("costs", [columns | r for r in costs]),
+        ("actions", rows),
+        ("pairs", pairs),
+    ):
+        path = INPUTS / (name + ".csv")
+        if not path.is_file() or sha(path) != sha(out / path.name):
+            raise ValueError("Primary report changed")
+        export(out / path.name, table)
     # Rebuild the actor inputs and judge prompts in report before taking
     # the exact original bytes from the interrupted judge journals.
     prompts = bind(out, costs)

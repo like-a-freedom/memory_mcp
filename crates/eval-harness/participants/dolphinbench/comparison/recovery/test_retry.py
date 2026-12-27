@@ -111,3 +111,66 @@ class Recovery(unittest.TestCase):
                 "failure": "http429",
             }
             self.assertEqual(bind(out, [row]), {})
+
+
+class Dispatch(unittest.IsolatedAsyncioTestCase):
+    async def test_only_terra_runs_in_original_order_with_one_extra_round(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        from comparison.recovery.retry import execute
+
+        out = Path(self.enterContext(TemporaryDirectory()))
+        auth = out / "offline"
+        auth.touch()
+        client = AsyncMock()
+        client.start.side_effect = [
+            ValueError(
+                "Codex request failed (responseStreamDisconnected, HTTP=429, willRetry=False)"
+            ),
+            TimeoutError(),
+            ValueError(
+                "Codex request failed (httpConnectionFailed, HTTP=429, willRetry=False)"
+            ),
+        ]
+        connection = MagicMock()
+        connection.__aenter__.return_value = client
+        with (
+            patch("native_transport.isolated", return_value=connection),
+            patch("asyncio.sleep", new=AsyncMock()),
+        ):
+            await execute(
+                out,
+                {"05-overlap-judge": "alpha", "05-ranked-judge": "beta"},
+                None,
+                auth,
+                lambda: None,
+            )
+        self.assertEqual(
+            [
+                (call.args[0]["model"], call.args[1])
+                for call in client.start.await_args_list
+            ],
+            [
+                ("gpt-6.1-terra", "alpha"),
+                ("gpt-6.1-terra", "beta"),
+                ("gpt-6.1-terra", "alpha"),
+            ],
+        )
+        self.assertEqual(
+            (out / "reservations").read_text().splitlines(),
+            ["1-05-overlap-judge", "1-05-ranked-judge", "2-05-overlap-judge"],
+        )
+
+    def test_unregistered_primary_cannot_authorize_spending(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from comparison.recovery.retry import original
+
+        with TemporaryDirectory() as root:
+            out = Path(root)
+            (out / "plan.json").write_text('{"ceiling":96}')
+            with self.assertRaisesRegex(ValueError, "registered"):
+                original(out, None)
