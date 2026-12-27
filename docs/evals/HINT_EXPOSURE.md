@@ -47,3 +47,38 @@ uses different inputs and a different cutoff. Keep the two separate.
    with a better action or assume perfect selection is possible.
    Report only counts and anonymous row keys. No query or message
    text, handles, live stores, new model calls or changes to grades.
+
+## Before joining the reference links
+
+All **144** plain searches across **135** tasks reproduced the primary
+IDs in order and both flags. The [search ledger](scoring/plain-searches.csv)
+records counts before joining the reference links. It includes all
+312 searches. The SHA-256 of the private, compact predictions in
+persona and ledger order is
+`dce699524a6eaaa512d4c1b2ac820d2f74f2a5ca702ff4adc2fd5cd24ce3f58f`.
+
+| Matching messages before selection | Searches |
+| --- | ---: |
+| 0 | 0 |
+| 1–8 | 1 |
+| 9–64 | 5 |
+| 65–512 | 60 |
+| Over 512 | 78 |
+
+The largest reconstructed pool had 1,562 matching messages before
+the cap. Exclusions in precedence order were two scope overrides
+or windows, one quoted query, 161 containing digits, three negations
+and one other syntax. The remaining requests used ASCII letters,
+spaces or punctuation from `,.;!?-` and passed the two-word minimum.
+Exclusions can overlap. Count each once.
+
+We checked the [receipt sequence](../../crates/eval-harness/participants/dolphinbench/raw_history.py)
+and mapping for all 13,537 stored messages against the frozen manifest.
+The two rejected inputs were not eligible. The store was never opened.
+The analyzer ran in memory with networking disabled. We used the
+3.4.0 English stop list, split on non-alphanumerics, omitted one-byte
+terms, and counted each analyzed hint once for eligibility. We kept
+the original adjacent words, including separators introduced by words
+excluded from scoring. The submitted order breaks ties because these
+were sequential forward writes. Each candidate gets a score only after
+the 512 cut. Reconstruct the join by persona, task and call order.
