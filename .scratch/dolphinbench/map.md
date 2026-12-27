@@ -17,17 +17,18 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Can new paired studies use the same semantic judge as the full run?](issues/01-paired-judging.md) Yes. New semantic comparisons use Luna as actor and Terra as sole judge. Historical Luna pairs are replay-only.
 - [Which failures can be attributed to the simulator or client?](issues/02-measurement-audit.md) Two required tools were missing. All 13 invalid reads recovered. Straight quotes independently suppressed complete sources.
 - [Where does the decisive passage first disappear?](issues/03-source-audit.md) Seven sampled failures lacked a decisive passage. Track application delivery separately and verify evidence before each effect.
-- [What does history access add over empty memory and simple search?](issues/04-controls.md) Among 120 pairs, 78 passed only with history and one only with empty memory. Simple search passed scoped visibility checks. Its task performance is unknown.
+- [What does history access add over empty memory and simple search?](issues/04-controls.md) Among 120 pairs, 78 passed only with history and one only with empty memory. Simple search passed scoped visibility checks. Its performance on those 120 assignments is unknown.
 - [Which second read recovers missing evidence without relaxing constraints?](issues/05-retrieval.md) Pagination recovered passages within a note and focused searches recovered passages across notes. Every fixed continuation also exposed new distractors. Keep guidance unchanged.
 - [Does the client choose and verify the requested action?](issues/06-action.md) Verification passed 73 of 91 matched cases and the control passed 72. Unchecked sends fell from three to zero. Both clients edited records without clear permission on the same three requests. Keep guidance unchanged and [test authority separately](issues/13-permission.md).
 - [Does verification preserve conditions and attribution?](issues/07-attribution.md) Full evidence yielded 28 control passes versus 26 with verification in 29 pairs. All six citation omissions with sufficient evidence lost a link between facts. Keep guidance unchanged and [test when to open a source](issues/12-read-choice.md).
 - [Can paired prose quotes require every term regardless of source punctuation?](issues/09-quoted-prose.md) Yes on bilingual controls. The revised server recovered five missing sources per affected search and matched all 54 mixed conditions. Task impact remains unknown.
 - [Does the leading change improve completed actions on independent histories?](issues/08-confirmation.md) Unknown. Defer a separate paid trial of quoted search. At most 16 of 600 recorded tasks could change under the stated assumptions, below the 30 net gains needed. Wording varied on repeated tasks.
 - [When does an apparently supported action omit a required condition?](issues/10-evidence-scope.md) Explicit and standing requirements mattered even when every assertion had support. Check the actual change, factual support, reply restrictions and delivery claims separately. All 40 repeated synthetic packets agreed. Historical verdicts stand.
+- [Does ranked recall beat word overlap under the same evidence budget?](issues/11-lexical-comparison.md) Only two of 24 pairs differed, both favoring ranked recall. Neither search solved a linked request. Nine stale writes had plausible explanations. Test [when to read on](issues/12-read-choice.md) and [what to include in the first search](issues/14-first-search.md) separately.
 
 ## Not yet specified
 
-Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test still depends on independent evidence. The choice between changing how the server assembles evidence and how the client applies it remains open.
+Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test still depends on independent evidence. Revisit server changes after isolating losses that persist across client search and continuation choices.
 
 ## Out of scope
 
