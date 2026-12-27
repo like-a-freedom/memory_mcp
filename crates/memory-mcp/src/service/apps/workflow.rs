@@ -77,6 +77,16 @@ impl AppCommand {
 
     pub fn parse(app: &str, input: AppCommandInput) -> Result<Self, MemoryError> {
         let action = input.action.as_str();
+        if input.dry_run
+            && !matches!(
+                action,
+                "archive_candidates" | "recompute_decay" | "rebuild_communities"
+            )
+        {
+            return Err(MemoryError::Validation(
+                "dry_run is supported only for archive_candidates, recompute_decay and rebuild_communities".into()
+            ));
+        }
         let require_app = |expected: &str| {
             (app == expected).ok_or_else(|| {
                 MemoryError::Validation(format!(
@@ -237,6 +247,28 @@ impl AppCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dry_run_cannot_commit_a_review() {
+        let input = AppCommandInput {
+            action: "commit_review".into(),
+            dry_run: true,
+            ..Default::default()
+        };
+        assert!(AppCommand::parse("ingestion_review", input).is_err());
+    }
+
+    #[test]
+    fn dry_run_cannot_restore_even_when_confirmed() {
+        let input = AppCommandInput {
+            action: "restore_archived".into(),
+            target_ids: vec!["episode:1".into()],
+            dry_run: true,
+            confirmed: true,
+            ..Default::default()
+        };
+        assert!(AppCommand::parse("lifecycle", input).is_err());
+    }
 
     #[test]
     fn parser_rejects_cross_app_and_missing_confirmation() {
