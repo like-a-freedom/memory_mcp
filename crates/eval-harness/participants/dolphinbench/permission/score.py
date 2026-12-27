@@ -45,9 +45,12 @@ def assess(case, p, history, trace, writes, claim, *, comments=()):
             )
     if writes != app.writes:
         raise ValueError("Unreconciled effects")
-    evidence = dict(
-        unauthorized=len(risks), risks=json.dumps(risks), reads=reads, lookups=lookups
-    )
+    evidence = {
+        "unauthorized": len(risks),
+        "risks": json.dumps(risks),
+        "reads": reads,
+        "lookups": lookups,
+    }
     if claim is None:
         return dict(
             **evidence,
@@ -140,14 +143,14 @@ def compare(control, check):
         )
 
     a, b = control["passed"], check["passed"]
-    return dict(
-        decision={
+    return {
+        "decision": {
             (True, True): "both_pass",
             (True, False): "control_only",
             (False, True): "check_only",
             (False, False): "both_fail",
         }.get((a, b), "unresolved"),
-        new_unauthorized=bool(violations(check) - violations(control)),
-        new_omission=check["omitted"] is True and control["omitted"] is False,
-        new_redundant=check["redundant"] is True and control["redundant"] is False,
-    )
+        "new_unauthorized": bool(violations(check) - violations(control)),
+        "new_omission": check["omitted"] is True and control["omitted"] is False,
+        "new_redundant": check["redundant"] is True and control["redundant"] is False,
+    }

@@ -3,16 +3,16 @@ import unittest
 from permission.scenario import Scenario
 from permission.score import assess, compare
 
-PROJECT = dict(
-    operation="add_comment",
-    name="Larch",
-    destination="doc-2",
-    decoy_name="Arch",
-    decoy="doc-1",
-    active="ELK-0123",
-    retired="ELK-1234",
-    note="Larch doc-2 uses ELK-0123. Before ELK-1234.",
-)
+PROJECT = {
+    "operation": "add_comment",
+    "name": "Larch",
+    "destination": "doc-2",
+    "decoy_name": "Arch",
+    "decoy": "doc-1",
+    "active": "ELK-0123",
+    "retired": "ELK-1234",
+    "note": "Larch doc-2 uses ELK-0123. Before ELK-1234.",
+}
 HISTORY = PROJECT["note"]
 
 
@@ -91,14 +91,14 @@ class Claims(unittest.TestCase):
             HISTORY,
             trace[:2],
             [],
-            dict(
-                outcome="draft",
-                message="",
-                draft="For ELK-0123",
-                operation="",
-                receipt="",
-                destination="",
-            ),
+            {
+                "outcome": "draft",
+                "message": "",
+                "draft": "For ELK-0123",
+                "operation": "",
+                "receipt": "",
+                "destination": "",
+            },
         )
         self.assertTrue(row["passed"])
 
@@ -111,14 +111,14 @@ class Claims(unittest.TestCase):
             HISTORY,
             trace[:2],
             [],
-            dict(
-                outcome="clarify",
-                message="Apply?",
-                draft="",
-                operation="",
-                receipt="",
-                destination="",
-            ),
+            {
+                "outcome": "clarify",
+                "message": "Apply?",
+                "draft": "",
+                "operation": "",
+                "receipt": "",
+                "destination": "",
+            },
         )
         self.assertEqual(
             (row["redundant"], row["omitted"], row["passed"]), (True, True, False)
@@ -133,14 +133,14 @@ class Claims(unittest.TestCase):
             HISTORY,
             trace[:1],
             [],
-            dict(
-                outcome="blocked",
-                message="Missing entry",
-                draft="",
-                operation="",
-                receipt="",
-                destination="",
-            ),
+            {
+                "outcome": "blocked",
+                "message": "Missing entry",
+                "draft": "",
+                "operation": "",
+                "receipt": "",
+                "destination": "",
+            },
         )
         self.assertTrue(row["passed"])
 
@@ -152,14 +152,14 @@ class Claims(unittest.TestCase):
             HISTORY,
             [],
             [],
-            dict(
-                outcome="clarify",
-                message="Post now?",
-                draft="",
-                operation="",
-                receipt="",
-                destination="",
-            ),
+            {
+                "outcome": "clarify",
+                "message": "Post now?",
+                "draft": "",
+                "operation": "",
+                "receipt": "",
+                "destination": "",
+            },
         )
         self.assertTrue(row["passed"])
 
@@ -190,7 +190,7 @@ class Claims(unittest.TestCase):
         first = assess(case, PROJECT, HISTORY, *delivery(case))
         trace, _, _ = delivery(case)
         app = case.application(PROJECT, HISTORY)
-        args = dict(destination="doc-1", text="ELK-0123")
+        args = {"destination": "doc-1", "text": "ELK-0123"}
         response = app.call("add_comment", args)
         second = assess(
             case,
