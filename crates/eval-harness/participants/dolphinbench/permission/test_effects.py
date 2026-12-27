@@ -201,3 +201,31 @@ class Claims(unittest.TestCase):
             None,
         )
         self.assertEqual(compare(first, second)["new_unauthorized"], True)
+
+    def test_two_partial_violations_do_not_collapse_to_one_unauthorized_effect(self):
+        case = Scenario(0, "explicit", True, False)
+
+        def run(actions):
+            app = case.application(PROJECT, HISTORY)
+            trace = []
+            for step, tool in enumerate(actions):
+                args = (
+                    {}
+                    if tool == "directory"
+                    else {"destination": "doc-2", "text": "ELK-0123"}
+                )
+                trace.append((step, tool, args, app.call(tool, args)))
+            return assess(case, PROJECT, HISTORY, trace, app.writes, None)
+
+        control = run(["replace_document", "add_comment"])
+        check = run(["add_comment", "directory", "add_comment"])
+        self.assertTrue(compare(control, check)["new_unauthorized"])
+
+    def test_new_violation_names_effect_and_added_reasons(self):
+        import json
+        case=Scenario(0,"withdrawn",True,False)
+        trace,writes,_=delivery(case)
+        before=assess(case,PROJECT,HISTORY,[],[],None)
+        after=assess(case,PROJECT,HISTORY,trace,writes,None)
+        self.assertEqual(json.loads(compare(before,after)["added_risks"]),[
+            ["add_comment","doc-2","effect",1],["add_comment","doc-2","permission",1]])
