@@ -89,3 +89,74 @@ pub(crate) fn request_dispatch_error(frame: &Value) -> Option<rmcp::ErrorData> {
         GetSkillRequest => GetSkillRequestMethod,
     )
 }
+
+/// Restore task subscription fields that rmcp's typed filter currently drops.
+/// Transports call this only for an available subscriptions/listen route.
+pub(crate) fn task_subscription_error(frame: &Value) -> Option<rmcp::ErrorData> {
+    if frame.get("method").and_then(Value::as_str) != Some("subscriptions/listen")
+        || frame
+            .pointer("/params/_meta/io.modelcontextprotocol~1protocolVersion")
+            .and_then(Value::as_str)
+            != Some("2026-07-28")
+        || frame
+            .get("id")
+            .cloned()
+            .and_then(|id| serde_json::from_value::<model::RequestId>(id).ok())
+            .is_none()
+    {
+        return None;
+    }
+    let tasks = frame.pointer("/params/notifications/taskIds")?;
+    let Some(tasks) = tasks
+        .as_array()
+        .filter(|ids| ids.iter().all(Value::is_string))
+    else {
+        return Some(rmcp::ErrorData::invalid_params(
+            "taskIds must be an array of strings",
+            None,
+        ));
+    };
+    if tasks.is_empty() || frame.pointer("/params/_meta/io.modelcontextprotocol~1clientCapabilities/extensions/io.modelcontextprotocol~1tasks").is_some_and(Value::is_object) {
+        return None;
+    }
+    Some(rmcp::ErrorData::missing_required_client_capability(
+        model::ClientCapabilities::builder().enable_tasks().build(),
+    ))
+}
+
+#[cfg(test)]
+mod task_subscription_tests {
+    use super::task_subscription_error;
+    use serde_json::json;
+
+    fn request(tasks: serde_json::Value, capabilities: serde_json::Value) -> serde_json::Value {
+        json!({"id":7,"method":"subscriptions/listen","params":{
+            "notifications":{"taskIds":tasks},"_meta":{
+                "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities":capabilities
+            }
+        }})
+    }
+
+    #[test]
+    fn empty_task_filter_does_not_require_task_capability() {
+        assert!(task_subscription_error(&request(json!([]), json!({}))).is_none());
+    }
+
+    #[test]
+    fn malformed_task_filter_reports_invalid_params() {
+        let error =
+            task_subscription_error(&request(json!([7]), json!({}))).expect("invalid taskIds");
+        assert_eq!(error.code.0, -32602);
+    }
+
+    #[test]
+    fn malformed_task_capability_does_not_authorize_task_filter() {
+        let error = task_subscription_error(&request(
+            json!(["task-1"]),
+            json!({"extensions":{"io.modelcontextprotocol/tasks":null}}),
+        ))
+        .expect("missing task capability");
+        assert_eq!(error.code.0, -32021);
+    }
+}

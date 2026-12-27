@@ -807,6 +807,7 @@ fn modern_stdio_does_not_acknowledge_unsupported_task_notifications() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_task_subscription_requires_client_capability() {
     let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
@@ -833,6 +834,7 @@ fn modern_stdio_task_subscription_requires_client_capability() {
 }
 
 #[test]
+#[cfg(feature = "mcp-apps")]
 fn modern_stdio_invalid_task_subscription_reports_invalid_params() {
     let mut server = StdioServer::configured(None, "org", None, Some("operator"));
     let meta = json!({
@@ -1397,5 +1399,38 @@ fn legacy_stdio_initial_batch_negotiates_and_dispatches_requests() {
         "2025-03-26"
     );
     assert!(replies.iter().find(|r| r["id"] == 2).unwrap()["result"].is_object());
+    server.close();
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+fn modern_stdio_empty_task_subscription_does_not_require_task_capability() {
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
+    let request = json!({"jsonrpc":"2.0","id":7,"method":"subscriptions/listen","params":{
+        "_meta":{
+            "io.modelcontextprotocol/protocolVersion":"2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities":{}
+        },
+        "notifications":{"taskIds":[]}
+    }});
+    writeln!(server.stdin, "{request}").unwrap();
+    server.stdin.flush().unwrap();
+    let frame = server
+        .responses
+        .recv_timeout(Duration::from_secs(30))
+        .unwrap();
+    let response: Value = serde_json::from_str(&frame).unwrap();
+    assert_eq!(
+        response["method"], "notifications/subscriptions/acknowledged",
+        "{response}"
+    );
+    assert_eq!(response["params"]["notifications"], json!({}));
+    writeln!(
+        server.stdin,
+        "{}",
+        json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}})
+    )
+    .unwrap();
+    server.stdin.flush().unwrap();
     server.close();
 }

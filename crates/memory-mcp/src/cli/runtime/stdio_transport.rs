@@ -27,7 +27,8 @@ const SINGLE_MESSAGES: u8 = 2;
 
 enum Output {
     Frame(Value),
-    Batch(Vec<Value>, usize, OwnedSemaphorePermit),
+    Batch(Batch),
+    Cancel(Value),
 }
 
 pub(super) struct StdioTransport {
@@ -121,39 +122,11 @@ fn oversized_response(id: Value) -> Value {
     error(id, -32603, "batch member response too large")
 }
 
-/// Only restore checks lost by SDK deserialization. Every valid request is
-/// still dispatched through rmcp, including grant checks and negotiation.
-fn preflight(frame: &Value, subscriptions: bool) -> Option<Value> {
-    let id = frame.get("id")?;
-    if frame
-        .pointer("/params/_meta/io.modelcontextprotocol~1protocolVersion")?
-        .as_str()?
-        != "2026-07-28"
-    {
-        return None;
-    }
-    match frame.get("method")?.as_str()? {
-        "subscriptions/listen" if subscriptions => {
-            let tasks = frame.pointer("/params/notifications/taskIds")?;
-            if !tasks
-                .as_array()
-                .is_some_and(|ids| ids.iter().all(Value::is_string))
-            {
-                return Some(error(
-                    id.clone(),
-                    -32602,
-                    "taskIds must be an array of strings",
-                ));
-            }
-            if frame.pointer("/params/_meta/io.modelcontextprotocol~1clientCapabilities/extensions/io.modelcontextprotocol~1tasks").is_none() {
-                let mut response = error(id.clone(), -32021, "missing required client capability");
-                response["error"]["data"] = json!({"requiredCapabilities":{"extensions":{"io.modelcontextprotocol/tasks":{}}}});
-                return Some(response);
-            }
-            None
-        }
-        _ => None,
-    }
+fn canonical_id(id: Value) -> Value {
+    serde_json::from_value::<rmcp::model::RequestId>(id.clone())
+        .ok()
+        .and_then(|id| serde_json::to_value(id).ok())
+        .unwrap_or(id)
 }
 
 async fn read_frames(
@@ -182,9 +155,23 @@ async fn read_frames(
                     "stdio frame too large",
                 )))
                 .await;
-            return Ok(());
+            if !line.ends_with(b"\n") {
+                loop {
+                    let chunk = input.fill_buf().await?;
+                    if chunk.is_empty() {
+                        return Ok(());
+                    }
+                    let newline = chunk.iter().position(|byte| *byte == b'\n');
+                    let consumed = newline.map_or(chunk.len(), |position| position + 1);
+                    input.consume(consumed);
+                    if newline.is_some() {
+                        break;
+                    }
+                }
+            }
+            continue;
         }
-        let frame: Value = match serde_json::from_slice(&line) {
+        let mut frame: Value = match serde_json::from_slice(&line) {
             Ok(frame) => frame,
             Err(_) => {
                 let _ = output
@@ -193,6 +180,15 @@ async fn read_frames(
                 continue;
             }
         };
+        if let Some(members) = frame.as_array_mut() {
+            for member in members {
+                if let Some(id) = member.get_mut("id") {
+                    *id = canonical_id(id.take());
+                }
+            }
+        } else if let Some(id) = frame.get_mut("id") {
+            *id = canonical_id(id.take());
+        }
         let members = if let Value::Array(members) = frame {
             let initial_legacy_batch = protocol.load(Ordering::Acquire) == UNNEGOTIATED
                 && members
@@ -258,7 +254,18 @@ async fn read_frames(
                     continue;
                 }
                 output
-                    .send(Output::Batch(ids, reserved, permit))
+                    .send(Output::Batch(Batch {
+                        ids,
+                        responses: Vec::new(),
+                        size: reserved,
+                        initialize: members
+                            .iter()
+                            .find(|member| {
+                                member.get("method").and_then(Value::as_str) == Some("initialize")
+                            })
+                            .and_then(|member| member.get("id").cloned()),
+                        _permit: permit,
+                    }))
                     .await
                     .map_err(io::Error::other)?;
             }
@@ -271,10 +278,13 @@ async fn read_frames(
                 Ok(message) => {
                     if matches!(&message, rmcp::model::JsonRpcMessage::Request(request)
                         if matches!(&request.request, rmcp::model::ClientRequest::SubscriptionsListenRequest(_)))
-                        && let Some(response) = preflight(&member, subscriptions)
+                        && subscriptions
+                        && let Some(error) = crate::mcp::method::task_subscription_error(&member)
                     {
                         output
-                            .send(Output::Frame(response))
+                            .send(Output::Frame(
+                                json!({"jsonrpc":"2.0","id":member["id"],"error":error}),
+                            ))
                             .await
                             .map_err(io::Error::other)?;
                         continue;
@@ -294,6 +304,16 @@ async fn read_frames(
                             Ordering::AcqRel,
                             Ordering::Acquire,
                         );
+                    }
+                    if let rmcp::model::JsonRpcMessage::Notification(notification) = &message
+                        && let rmcp::model::ClientNotification::CancelledNotification(cancel) =
+                            &notification.notification
+                        && let Some(id) = &cancel.params.request_id
+                    {
+                        output
+                            .send(Output::Cancel(serde_json::to_value(id)?))
+                            .await
+                            .map_err(io::Error::other)?;
                     }
                     incoming.send(message).await.map_err(io::Error::other)?;
                 }
@@ -317,6 +337,7 @@ struct Batch {
     ids: Vec<Value>,
     responses: Vec<Value>,
     size: usize,
+    initialize: Option<Value>,
     _permit: OwnedSemaphorePermit,
 }
 
@@ -329,17 +350,34 @@ async fn write_frames(
     let mut serial = 0u64;
     while let Some(frame) = frames.recv().await {
         let frame = match frame {
-            Output::Batch(ids, reserved, permit) => {
-                batches.insert(
-                    serial,
-                    Batch {
-                        ids,
-                        responses: Vec::new(),
-                        size: reserved,
-                        _permit: permit,
-                    },
-                );
+            Output::Batch(batch) => {
+                batches.insert(serial, batch);
                 serial = serial.wrapping_add(1);
+                continue;
+            }
+            Output::Cancel(id) => {
+                let batch_id = batches.iter().find_map(|(key, batch)| {
+                    (batch.initialize.as_ref() != Some(&id) && batch.ids.contains(&id))
+                        .then_some(*key)
+                });
+                let Some(key) = batch_id else { continue };
+                let Some(batch) = batches.get_mut(&key) else {
+                    continue;
+                };
+                batch.ids.retain(|pending| pending != &id);
+                if !batch.ids.is_empty() {
+                    continue;
+                }
+                let Some(batch) = batches.remove(&key) else {
+                    continue;
+                };
+                if batch.responses.is_empty() {
+                    continue;
+                }
+                let mut bytes = serde_json::to_vec(&batch.responses)?;
+                bytes.push(b'\n');
+                output.write_all(&bytes).await?;
+                output.flush().await?;
                 continue;
             }
             Output::Frame(frame) => frame,
@@ -399,4 +437,155 @@ async fn write_frames(
         output.flush().await?;
     }
     output.shutdown().await
+}
+
+#[cfg(test)]
+mod integration_tests {
+    use super::StdioTransport;
+    use rmcp::RoleServer;
+    use rmcp::service::{RxJsonRpcMessage, TxJsonRpcMessage};
+    use rmcp::transport::Transport;
+    use serde_json::{Value, json};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
+
+    struct Session {
+        transport: StdioTransport,
+        input: DuplexStream,
+        output: BufReader<DuplexStream>,
+    }
+
+    impl Session {
+        async fn initialized() -> Self {
+            let (input, server_input) = tokio::io::duplex(8192);
+            let (server_output, output) = tokio::io::duplex(8192);
+            let mut session = Self {
+                transport: StdioTransport::new(server_input, server_output, false),
+                input,
+                output: BufReader::new(output),
+            };
+            session.write(json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+                "protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"test","version":"1"}
+            }})).await;
+            session.receive().await;
+            session.reply(json!({"jsonrpc":"2.0","id":1,"result":{
+                "protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"test","version":"1"}
+            }})).await;
+            session.read().await;
+            session
+        }
+
+        async fn write(&mut self, frame: Value) {
+            let mut bytes = serde_json::to_vec(&frame).expect("serialize frame");
+            bytes.push(b'\n');
+            self.input.write_all(&bytes).await.expect("write frame");
+        }
+
+        async fn receive(&mut self) -> RxJsonRpcMessage<RoleServer> {
+            tokio::time::timeout(std::time::Duration::from_secs(3), self.transport.receive())
+                .await
+                .expect("bounded incoming message")
+                .expect("incoming message")
+        }
+
+        async fn reply(&mut self, frame: Value) {
+            let message: TxJsonRpcMessage<RoleServer> =
+                serde_json::from_value(frame).expect("typed reply");
+            self.transport.send(message).await.expect("send reply");
+        }
+
+        async fn read(&mut self) -> Value {
+            let mut line = String::new();
+            tokio::time::timeout(
+                std::time::Duration::from_secs(3),
+                self.output.read_line(&mut line),
+            )
+            .await
+            .expect("bounded output frame")
+            .expect("read output frame");
+            serde_json::from_str(&line).expect("JSON-RPC output")
+        }
+    }
+
+    #[tokio::test]
+    async fn cancellation_releases_batch_siblings_and_pending_slots() {
+        let mut session = Session::initialized().await;
+        // Exceed the pending-batch cap while each canceled request deliberately
+        // receives no SDK reply. Each completed sibling must remain observable.
+        for id in 2..12 {
+            session
+                .write(json!([
+                    {"jsonrpc":"2.0","id":id,"method":"ping"},
+                    {"jsonrpc":"2.0","id":id + 100,"method":"ping"}
+                ]))
+                .await;
+            session.receive().await;
+            session.receive().await;
+            session
+                .reply(json!({"jsonrpc":"2.0","id":id + 100,"result":{}}))
+                .await;
+            session.write(json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":id}})).await;
+            session.receive().await;
+            assert_eq!(
+                session.read().await,
+                json!([{"jsonrpc":"2.0","id":id + 100,"result":{}}])
+            );
+        }
+        session.transport.close().await.expect("close transport");
+    }
+
+    #[tokio::test]
+    async fn integral_numeric_batch_ids_match_sdk_normalized_replies() {
+        let mut session = Session::initialized().await;
+        session
+            .write(json!([
+                {"jsonrpc":"2.0","id":2.0,"method":"ping"},
+                {"jsonrpc":"2.0","id":3,"method":"ping"}
+            ]))
+            .await;
+        session.receive().await;
+        session.receive().await;
+        session
+            .reply(json!({"jsonrpc":"2.0","id":2,"result":{}}))
+            .await;
+        session
+            .reply(json!({"jsonrpc":"2.0","id":3,"result":{}}))
+            .await;
+        assert_eq!(
+            session.read().await,
+            json!([
+                {"jsonrpc":"2.0","id":2,"result":{}},
+                {"jsonrpc":"2.0","id":3,"result":{}}
+            ])
+        );
+        session.transport.close().await.expect("close transport");
+    }
+
+    #[tokio::test]
+    async fn oversized_line_is_drained_before_the_next_request() {
+        let mut session = Session::initialized().await;
+        let chunk = [b'x'; 8192];
+        for _ in 0..2049 {
+            session
+                .input
+                .write_all(&chunk)
+                .await
+                .expect("write oversized line chunk");
+        }
+        session
+            .input
+            .write_all(b"\n")
+            .await
+            .expect("finish oversized line");
+        let rejected = session.read().await;
+        assert_eq!(rejected["error"]["code"], -32600);
+        session
+            .write(json!({"jsonrpc":"2.0","id":2,"method":"ping"}))
+            .await;
+        session.receive().await;
+        session
+            .reply(json!({"jsonrpc":"2.0","id":2,"result":{}}))
+            .await;
+        assert_eq!(session.read().await["id"], 2);
+        session.transport.close().await.expect("close transport");
+    }
 }
