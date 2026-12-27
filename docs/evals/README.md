@@ -17,6 +17,16 @@ with both grades, 78 passed only with history and one only without it.
 Nine pairs remain unresolved. The comparison recorded at least
 3,107,005 tokens.
 
+**27 December · [Which extra read could help?](ONE_FOLLOW_UP.md)**
+Before the first attempted effect, 119 failed tasks lacked a listed
+source for at least one fact. Repeating the opening as optional clues
+could close every gap in 29. Preferring a pending hints-only cursor
+reached 27, gaining six complete sets and losing eight. [More text
+from a listed preview](SOURCE_SPANS.md) could add evidence in at
+most three failures. [Other observations within a day](NEARBY_OBSERVATIONS.md)
+of the first item reached four. These are overlapping opportunities
+for evidence. No actions were rerun.
+
 **27 December · [What unlisted messages contributed](ALTERNATIVE_EVIDENCE.md).**
 An unlisted message shared a distinctive five-word phrase with a
 missing fact in 14 of 119 failures and 19 of 66 passes before the
