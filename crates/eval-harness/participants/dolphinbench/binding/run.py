@@ -1,0 +1,141 @@
+"""Capture the registered study once, then audit offline without another call."""
+
+import json
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
+from action_choice_live import export
+from binding.capture import collect, replay
+from binding.panel import INPUTS, material, read
+from binding.report import compare, summary
+from release import HERE, sha
+from replay_evidence import replay_binary
+
+
+def schedule():
+    families = read("families")
+    layouts = read("answers")
+    if (
+        len(families) != 4
+        or len(layouts) != 12
+        or len({f["target"] for f in families}) != 4
+    ):
+        raise ValueError("Unexpected panel size")
+    for i, f in enumerate(families):
+        for j, layout in enumerate(layouts):
+            story, key = material(f, layout)
+            for mirror in (False, True):
+                first = bool((i + j + mirror) % 2)
+                meta = {
+                    "history": i * 12 + j,
+                    "block": i // 2 + 1,
+                    "target": f["target"],
+                    "layout": layout,
+                    "mirror": mirror,
+                }
+                yield meta, story, key, first
+
+
+def _capture(binary, out, journal, cases):
+    out.mkdir(mode=0o700)
+
+    def observe(case):
+        meta, story, _, first = case
+        return collect(binary, story, meta["mirror"], first)
+
+    with (
+        replay_binary(binary) as server,
+        journal.open("xb") as file,
+        ThreadPoolExecutor(max_workers=4) as pool,
+    ):
+        version = subprocess.check_output(
+            [binary, "--version"], env={}, text=True, timeout=10
+        )
+        if version.strip() != "memory_mcp 3.5.0":
+            raise ValueError("Unexpected server version")
+        for start in range(0, len(cases), 4):
+            for session in pool.map(observe, cases[start : start + 4]):
+                file.write(json.dumps(session, ensure_ascii=False).encode() + b"\n")
+                file.flush()
+            print("Checked stores", start + 4, "of", len(cases), flush=True)
+    return server
+
+
+def fingerprint():
+    files = [INPUTS / "families.json", INPUTS / "answers.json"]
+    files.extend(
+        HERE / name
+        for name in (
+            "checkpoint.py",
+            "comparison/evidence.py",
+            "replay_evidence.py",
+            "read_choice/trial.py",
+            "read_choice/reader.py",
+            "read_choice/assess.py",
+            "second_read.py",
+            "action_choice_live.py",
+            "release.py",
+        )
+    )
+    files.extend(
+        f for f in (HERE / "binding").glob("*.py") if not f.name.startswith("test_")
+    )
+    return {str(f.relative_to(HERE.parents[3])): sha(f) for f in files}
+
+
+def _seal(path, data):
+    encoded = (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
+    if path.exists():
+        if path.read_bytes() != encoded:
+            raise ValueError("Report drift")
+    else:
+        with path.open("xb") as f:
+            f.write(encoded)
+
+
+def run(out, binary=None):
+    inputs = fingerprint()
+    cases = list(schedule())
+    journal = out / "sessions.jsonl"
+    manifest = out / "manifest.json"
+    if binary:
+        digest = _capture(binary, out, journal, cases)
+        _seal(manifest, {"server": digest, "inputs": inputs, "journal": sha(journal)})
+    frozen = json.loads(manifest.read_bytes())
+    if (
+        inputs != frozen["inputs"]
+        or fingerprint() != inputs
+        or sha(journal) != frozen["journal"]
+    ):
+        raise ValueError("Inputs or journal drift")
+    rows = []
+    with journal.open("rb") as f:
+        for (meta, story, key, first), line in zip(cases, f, strict=True):
+            texts, pairs = replay(json.loads(line), story, meta["mirror"], first)
+            for q, paths in enumerate(pairs):
+                for row in compare(story["requests"][q], texts, key, paths):
+                    rows.append(
+                        {**meta, "question": q, "lookup_first": first != bool(q), **row}
+                    )
+    groups, result = summary(rows)
+    export(out / "results.csv", rows)
+    export(out / "histories.csv", groups)
+    _seal(out / "decision.json", result)
+    return result
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--output", type=Path, required=True)
+    modes = parser.add_mutually_exclusive_group(required=True)
+    modes.add_argument("--binary", type=Path)
+    modes.add_argument("--replay", action="store_true")
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            run(args.output, args.binary.resolve(strict=True) if args.binary else None)
+        )
+    )
