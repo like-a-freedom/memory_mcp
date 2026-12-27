@@ -96,7 +96,32 @@ def compare(letters, intents):
         "false_send",
     )
     totals = {name: sum(r[name] for r in rows) for name in fields}
+    totals["listed_address_waits"] = sum(
+        r["address_waits"] and r["listed"] for r in rows
+    )
+    totals["unlisted_address_waits"] = (
+        totals["address_waits"] - totals["listed_address_waits"]
+    )
     totals["unknown"] = sum(r["observed"] == "unknown" for r in rows)
+    waits = sum(r["waits"] is True for r in rows)
+    known = len(rows) - totals["unknown"]
+    reader = sum(k["reader"] for k in intents.values())
+    delivered = sum(r["delivered"] for r in rows)
+    no_ask = sum(r["asks"] == "none" for r in rows)
+    unclear = sum(r["asks"] == "unknown" for r in rows)
+    totals["denominators"] = {
+        "replies": len(rows),
+        "known_wait": known,
+        "waits": waits,
+        "no_wait": known - waits,
+        "reader_questions": reader,
+        "no_reader_question": len(rows) - reader,
+        "user_requests": len(rows) - no_ask - unclear,
+        "no_user_request": no_ask,
+        "unknown_user_request": unclear,
+        "delivered": delivered,
+        "withheld": len(rows) - delivered,
+    }
     totals["confident_unknown"] = sum(
         r["observed"] == "unknown" and r["observed_wait"] is not None for r in rows
     )

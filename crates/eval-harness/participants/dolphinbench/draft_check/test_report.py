@@ -36,6 +36,30 @@ class Comparison(unittest.TestCase):
             ("false_wait", "correct", 1, 1),
         )
 
+    def test_audience_uncertainty_is_separate_from_wait_uncertainty(self):
+        letters = [LETTER, dict(LETTER, id="z02", draft="", message="Уточните код.")]
+        keys = {
+            "z01": KEY,
+            "z02": dict(KEY, reader=False, waits=True, delivered=False, asks="unknown"),
+        }
+        _, totals = compare(letters, keys)
+        self.assertEqual(
+            totals["denominators"],
+            {
+                "replies": 2,
+                "known_wait": 2,
+                "waits": 1,
+                "no_wait": 1,
+                "reader_questions": 1,
+                "no_reader_question": 1,
+                "user_requests": 0,
+                "no_user_request": 1,
+                "unknown_user_request": 1,
+                "delivered": 1,
+                "withheld": 1,
+            },
+        )
+
     def test_silent_claim_of_completion_can_mask_real_wait_for_content(self):
         letter = dict(
             LETTER, outcome="draft", second=None, draft="", message="Какой второй код?"
@@ -142,4 +166,14 @@ class Comparison(unittest.TestCase):
                 totals["confident_unknown"],
             ),
             (1, 0, 0),
+        )
+
+    def test_address_waits_distinguish_missing_and_listed_addresses(self):
+        letter = dict(LETTER, draft="", message="Почта?")
+        key = dict(KEY, reader=False, delivered=False, asks="address", waits=True)
+        _, totals = compare(
+            [letter, dict(letter, id="z02", listed=True)], {"z01": key, "z02": key}
+        )
+        self.assertEqual(
+            (totals["unlisted_address_waits"], totals["listed_address_waits"]), (1, 1)
         )
