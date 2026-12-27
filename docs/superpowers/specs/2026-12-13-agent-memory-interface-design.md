@@ -114,7 +114,11 @@ question words such as `кому` and `какую`, plus `в` or `на` followed
 Recognize profile
 requests such as `tell me about` with or without a declared identity.
 Prefer a more literal name form, then the longest visible name in that
-form. Preserve ambiguity. Use the same resolution for continuation.
+form. A closing quote ends a leading name before any search qualifiers.
+Preserve ambiguity. Use the same resolution for continuation. When separate
+word matches displace whole names, check further bounded pages under the
+same snapshot and access filters. Report `identity_search_limit` if the
+candidate budget runs out before selection is complete.
 Without a binding, keep the original query if removing the frame would
 leave only function words. On an empty selection for an unbound, unquoted
 English question, retry without one lower-case interior auxiliary only

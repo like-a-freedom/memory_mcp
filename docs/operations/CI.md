@@ -176,7 +176,9 @@ smoke checks as well and skip compiling a second test profile.
 ## Why these build settings matter
 
 - `setup-rust-toolchain` defaults to `RUSTFLAGS=-D warnings`. Our setup
-  explicitly disables that override; Clippy supplies `-D warnings` itself.
+  explicitly disables that override. CI sets `CARGO_BUILD_WARNINGS=deny`
+  for Clippy steps so warnings fail workspace builds without changing dependency
+  flags. The local Clippy command below passes `-D warnings` directly.
   Windows and its native dependencies use the toolchain's dynamic MSVC CRT.
 - Cache policy is explicit: the Linux x64 `dev` cache is shared by quality,
   remote compatibility and native dev builds. Quality is its sole

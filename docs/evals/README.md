@@ -9,6 +9,13 @@ There were 279 graded failures and four unresolved attempts. This
 measures one agent, memory configuration, simulator and judge. We have
 no official submission or paired estimate of the latest server changes.
 
+**3.6.0 verification.** The offline evaluator checks native usage counts
+before merging records. Fractional or floating-point counts fail validation
+even if a second record holds an equal integer. This protects future cost
+reports. The archived 600 grades and token evidence remain unchanged.
+The server tests cover quoted names, candidate limits and protocol behavior
+separately. They provide no new estimate of task completion.
+
 **27 December · [What changed in recall](DECISIONS.md#recall-changes).**
 All 36 study decisions are recorded. In a replay of 312 searches,
 the updated server marked 7,337 clipped prefixes that previously

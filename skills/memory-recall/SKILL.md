@@ -9,6 +9,8 @@ Before choosing an action, identify which details depend on prior decisions, pre
 
 ## Choose a search
 
+Keep `query` and `hints` together within 4096 UTF-8 bytes. Put quotes around a leading name to keep the next word outside the name. If an alias is ambiguous, ask which person or entity is meant. On `identity_search_limit`, narrow the search with a distinctive term or time window.
+
 On `database_timeout`, do not replay the same call automatically. A failed read cannot establish absence. Narrow recall with a required identifier in `query` or a known time window. Verify an uncertain write before submitting another one.
 
 On `rate_limited`, wait before retrying the same selection. A refused call says nothing about whether evidence exists.

@@ -24,21 +24,26 @@ messages, it passed 50 of 127 (39.4%). The run used
 [at least 9,039,320 tokens](docs/evals/dolphinbench-2026-12-25/README.md#tokens-and-time)
 across both models. Median agent time was 12.70 seconds for the 596 completed tasks.
 
-**Building from source after v3.5.0?** [Migration 077](docs/operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077)
-builds three indexes in each memory database. Back up the database before
-upgrading. Older binaries reject the new migration record.
+The result above belongs to 3.4.0. [Follow-up checks](docs/evals/README.md)
+measure individual changes. We have no full DolphinBench score for 3.6.0.
 
-**Upgrading to v3.5.0**
+**Upgrading to v3.6.0**
 
-| Current version | Required action |
+Back up each memory database before startup. [Migration 077](docs/operations/RETRIEVAL_QUALITY.md#upgrade-to-migration-077)
+adds three indexes. Allow space and time for the build. A binary that predates
+077 rejects the upgraded catalog. To roll back, restore the backup on the
+previous version. Refresh tool discovery and [installed skills](skills/README.md).
+
+| Starting point | What changes |
 | --- | --- |
-| 3.4.0 | Migration 077 builds three indexes in each memory database. Back up first; no re-embedding is required |
-| 3.3.0 | Migrations 076 and 077 apply during startup. Back up first; no re-embedding is required |
-| 3.2.2 | No migration or re-embedding required. Refresh [installed skills](skills/README.md) for updated [capture guidance](skills/memory-capture/SKILL.md). Compose deployments now use `compose.yaml` with `surrealkv:` |
-| 3.2.1 | No manual index rebuild or re-embedding. Migration 076 adds a derived token count on writes without rewriting existing records |
-| 3.2.0 | Refresh [installed skills](skills/README.md) for updated [recall guidance](skills/memory-recall/SKILL.md). No migration or re-embedding is needed |
-| 3.0 or 3.1 | Schedule maintenance. [Migration 075](docs/operations/CYRILLIC_FTS_UPGRADE.md) rebuilds four full-text indexes per memory database. Refresh discovery and skills |
+| Source build with 077 already applied | No further schema change |
+| 3.2.2 through 3.4.0 | Startup applies 077. No re-embedding required |
+| 3.2.0 or 3.2.1 | Startup applies 076 and 077. New writes include a derived token count. No re-embedding required |
+| 3.0 or 3.1 | Also schedule [migration 075](docs/operations/CYRILLIC_FTS_UPGRADE.md), which rebuilds four full-text indexes per memory database |
 | 2.x | Keep the old binary and guides together until the [offline upgrade](#offline-agent-memory-upgrade). Review [the v3 contract](docs/adr/0087-minimal-agent-memory-interface.md) |
+
+During a rolling upgrade, omit `page_size` until every reader can resume
+the resulting cursors. Compose deployments use `compose.yaml` with `surrealkv:`.
 
 ## Table of contents
 
@@ -2398,13 +2403,21 @@ When `MEMORY_LOG_FILE` is set to a non-empty path, all structured log events are
 ## MCP tools
 
 The default stdio and HTTP catalogs expose at most three operations. Inspect
-`tools/list` for the current credential. Arguments are flat JSON envelopes.
+`tools/list` for the current credential. Pass arguments as a JSON object,
+including nested items where the schema calls for them. Each definition includes
+an input schema, an output schema and [four behavior hints](docs/operations/CONFORMANCE.md).
+Permissions come from the server. Check `isError` before using a result.
 
 | Tool | Grant | Request and result |
 |---|---|---|
 | `remember` | `memory:write` | Send `{"items":[{"content":"Atlas uses PostgreSQL."}]}`. Check every receipt. A receipt confirms storage. Read the source by ID without polling. Reuse a batch `idempotency_key` only for an identical resend; use a fresh key after edits. |
 | `recall` | `memory:read` | Discover earlier decisions with `{"hints":"hoist load inspection"}`. Add `"query":"L-4"` to require an identifier. Verify all `search_hints` leads in the sources. Use `query` alone for specific lookups, optionally with `include_partial`. Check selected `ids` with the same snapshot and window. Send a continuation `cursor` alone. |
 | `retract` | `memory:retract` | Supply verified public `ids` and a nonblank `reason`. Check each outcome. Withdrawal preserves history. |
+
+Together `query` and `hints` can contain up to 4096 UTF-8 bytes.
+A closing quote separates a leading name from the rest of the search.
+If `identity_search_limit` appears, add a distinctive term or restrict the
+time window. A broad search that hits this limit cannot establish absence.
 
 For a crowded search, `{"hints":"hoist load inspection","detail":"overview","page_size":16}`
 asks for up to 16 sources in one call. The default with `hints` is eight.
@@ -2439,6 +2452,10 @@ The limit is local to each runtime, not shared across replicas or restarts.
 
 Build with `mcp-apps` and use a separate connection for interactive work.
 The operator catalog contains `open_app`, `app_command` and `resolve`.
+All three can write. Opening an ingestion review with `source_text` stores
+an episode immediately. Review approved and edited items before committing.
+Only `archive_candidates`, `recompute_decay` and `rebuild_communities`
+accept `dry_run: true`. See [operator guidance](skills/memory-apps/SKILL.md).
 
 * For stdio leave `MEMORY_MCP_STDIO_CATALOG` unset for agents. To start
   the operator catalog, run `MEMORY_MCP_STDIO_CATALOG=operator memory_mcp serve`.
@@ -2505,7 +2522,8 @@ When both parties support `io.modelcontextprotocol/tasks`, a `remember` request
 above the synchronous size limit can receive a task handle. Smaller writes
 return receipts directly. Poll `tasks/get` with the same credential until a
 terminal state and inspect the result. A task handle alone confirms no writes.
-Without negotiation, reduce oversized batches. Request cancellation with
+If a modern request needs a task and the client omitted the extension,
+the server can return `-32021`. Advertise Tasks support or reduce the batch. Request cancellation with
 `tasks/cancel` and check the final status before retrying.
 
 ### Apple acceleration
