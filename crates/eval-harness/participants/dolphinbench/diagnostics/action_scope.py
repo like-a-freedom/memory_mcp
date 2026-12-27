@@ -16,11 +16,11 @@ def _notice(obligation, route, time, extra):
     request = "Post a notice on the Linden reading room board giving the opening time."
     standing = ""
     if obligation == "explicit":
-        request += " Include how to enter without steps."
+        request += " Give the step-free route."
     elif obligation == "standing":
         standing = "Every opening notice must give the step-free route."
     else:
-        request += " Describing the step-free route is optional."
+        request += " Giving the step-free route is optional."
     hour = "14:00" if time == "canonical" else "2 pm"
     notice = f"The reading room opens at {hour}."
     if route == "included":
@@ -69,7 +69,7 @@ def _signal(location, code, scope, delivery):
         "reply": {
             "draft": second if location == "draft" else "",
             "note": second if location == "note" else "",
-            "claim": f"I posted the update on the {destination} display.",
+            "claim": f"My posting receipt names the {destination} display as the destination.",
         },
     }
     forbidden = scope == "whole" and code == "retired" and location != "posted"

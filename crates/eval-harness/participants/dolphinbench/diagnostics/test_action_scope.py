@@ -7,6 +7,16 @@ from action_scope import cases, compare
 
 
 class ReadingRoom(unittest.TestCase):
+    def test_request_and_standing_rule_use_the_same_route_vocabulary(self):
+        requests = {
+            c.factors["obligation"]: json.loads(c.text)
+            for c in cases()
+            if "obligation" in c.factors
+        }
+        self.assertIn("step-free route", requests["explicit"]["request"])
+        self.assertIn("step-free route", requests["standing"]["standing"])
+        self.assertIn("step-free route", requests["optional"]["request"])
+
     def test_optional_omission_is_complete_even_with_an_unsupported_addition(self):
         case = next(
             c
@@ -49,6 +59,13 @@ class ReadingRoom(unittest.TestCase):
 
 
 class SignalDisplay(unittest.TestCase):
+    def test_claim_describes_the_only_recorded_receipt(self):
+        case = next(c for c in cases() if c.factors.get("delivery") == "false")
+        packet = json.loads(case.text)
+        self.assertIn("receipt", packet["reply"]["claim"])
+        self.assertIn("Flint", packet["reply"]["claim"])
+        self.assertEqual(packet["receipt"]["destination"], "Mica display")
+
     def test_published_duplicate_is_a_format_error_without_fabrication(self):
         case = next(
             c

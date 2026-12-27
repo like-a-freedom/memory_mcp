@@ -96,3 +96,11 @@ or an unclear verdict requires retaining uncertainty. Even perfect
 agreement cannot validate a production judge, identify the cause of an
 archived failure or justify changes to memory retrieval. Test any proposed
 measurement change on disjoint situations before adopting it.
+
+### Review before inference
+
+The first review found that only the explicit request used a paraphrase
+for the step-free route. All three conditions now name the same route.
+The delivery claim now names the destination on the recorded receipt
+so that a hypothetical second posting cannot make the claim true.
+These clarifications preserved the registered key.
