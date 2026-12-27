@@ -174,3 +174,21 @@ responses, including server metadata. The lexical adapter reads every
 eligible message by ID before sorting locally. The ranked adapter asks
 the server to search. These timings describe a debug build with six
 visible messages per store.
+
+## Separate HTTP 429 supplement
+
+During the primary run, after 14 interrupted judgments, the operator
+authorized a separate recovery with at most 40 additional Terra attempts.
+The primary report stays fixed. Include only Terra slots whose recorded
+failure was HTTP 429. Use the original input and settings, in original
+order. A second round is eligible only after another HTTP 429 in round
+one. Stop after two additional attempts per affected slot. Leave Luna,
+all completed judgments including unclear answers, and other errors alone.
+
+The [supplement](../../crates/eval-harness/participants/dolphinbench/comparison/recovery/retry.py)
+binds the primary journals and ledger before launch. Space its requests
+by at least 20 seconds and pause for 45 seconds after an interruption.
+Use a separate ledger, replacement judgments and paired report. Replay
+with `python -B -m comparison.recovery.retry --output "$RUN" --replay`.
+Report the extra tokens and time separately. Any gains in the number
+of resolved pairs reflect measurement coverage.
