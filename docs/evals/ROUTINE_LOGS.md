@@ -236,7 +236,7 @@ both common words and a selection limit.
 | All | Any | 913 / 482 | 545 / 410 | 7 / 7 | 387 / 321 | 225 / 198 | 126 / 111 |
 | Gaps | Query | 152 / 119 | 59 / 49 | 2 / 2 | 24 / 22 | 24 / 22 | 3 / 3 |
 | Gaps | Hints | 72 / 53 | 64 / 47 | 0 / 0 | 59 / 43 | 20 / 17 | 20 / 17 |
-| Gaps | Both | 7 / 5 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Gaps | Both | 7 / 5 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
 | Gaps | Any | 231 / 119 | 123 / 86 | 2 / 2 | 83 / 63 | 44 / 38 | 23 / 20 |
 
 The [per-search counts](crowded/archive-exposure.csv) join to the
