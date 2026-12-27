@@ -77,21 +77,49 @@ class FrozenPanel(unittest.TestCase):
 
 
 class ReadingJournal(unittest.IsolatedAsyncioTestCase):
-    async def test_complete_transport_outage_stops_before_next_group(self):
+    async def test_error_after_buffered_answer_stops_even_with_an_empty_journal(self):
+        from action_scope import schedule
         from read_scope import execute
 
         root = Path(self.enterContext(TemporaryDirectory()))
+        panel = list(cases())
+        text = panel[schedule(panel)[0][0]].text
         client = AsyncMock()
         client.start.return_value = ("thread", "turn")
-        client.read.side_effect = ValueError("Codex request failed")
+        client.read.side_effect = [
+            {
+                "method": "item/completed",
+                "params": {
+                    "item": {
+                        "type": "userMessage",
+                        "content": [{"type": "text", "text": text}],
+                    }
+                },
+            },
+            {
+                "method": "item/completed",
+                "params": {
+                    "item": {
+                        "type": "agentMessage",
+                        "phase": "final_answer",
+                        "text": "Buffered",
+                    }
+                },
+            },
+            ValueError("Codex request failed"),
+            ValueError("Codex request failed"),
+            ValueError("Codex request failed"),
+            ValueError("Codex request failed"),
+        ]
         transport = MagicMock()
         transport.__aenter__.return_value = client
         with (
             patch("native_transport.isolated", return_value=transport),
-            self.assertRaisesRegex(ValueError, "interrupted"),
+            self.assertRaises(ExceptionGroup) as error,
         ):
-            await execute(root, None, None, list(cases()))
-        self.assertEqual(len(list((root / "attempts").iterdir())), 4)
+            await execute(root, None, None, panel)
+        self.assertEqual(str(error.exception.exceptions[0]), "Codex request failed")
+        self.assertLessEqual(len(list((root / "attempts").iterdir())), 4)
 
     async def test_changed_reservation_blocks_dispatch(self):
         from action_scope import schedule

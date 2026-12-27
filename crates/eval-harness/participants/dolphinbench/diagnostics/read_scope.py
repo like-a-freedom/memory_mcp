@@ -110,33 +110,18 @@ async def execute(output, cli, auth, panel, *, reserved=None):
 
     async def review(folder, text):
         options = settings()
-        try:
-            await attempt(cli, auth, folder, text, options)
-        except TimeoutError:
-            interrupted_usage(folder, text, options)
-            return False
-        except ValueError as error:
-            if str(error) != "Codex request failed":
-                raise
-            journal = read(folder / "native.json")
-            if journal.get("isolated_dynamic_tools") is not True or journal["events"]:
-                raise
-            interrupted_usage(folder, text, options)
-            return False
+        # A transport error may precede the next durable journal flush.
+        # Propagate it even when the file contains no recorded events.
+        await attempt(cli, auth, folder, text, options)
         reading, _ = replay(folder, text, options)
         validate(reading)
-        return True
 
     for r, order in enumerate(orders):
         pending = [i for i in order if f"{r}-{i:02}" not in (reserved or {})]
         for batch in batched(pending, 2 if reserved else 4):
             async with asyncio.TaskGroup() as group:
-                jobs = [
+                for i in batch:
                     group.create_task(review(root / f"{r}-{i:02}", panel[i].text))
-                    for i in batch
-                ]
-            if not any(job.result() for job in jobs):
-                raise ValueError("Entire reading batch interrupted")
         print("Closed reading pass", r + 1, flush=True)
 
 

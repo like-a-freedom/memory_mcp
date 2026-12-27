@@ -117,10 +117,12 @@ and their file inventories. Pin the reviewed controller separately.
 Only the launch and recovery logic may change. Send the remaining 88
 packets in the original order, at most two at a time. Never reuse a
 reserved slot. Keep request, schema, model, scoring and total cap fixed.
-Record a request error with confirmed isolation and no response events
-as an interruption. Stop on a whole failed pair of requests or any
-integrity failure. Keep the two reading passes distinct. Time per
-reading now spans two concurrency settings.
+On review we tightened the stop rule before resuming. A transport
+error can precede a journal flush. An empty file of events cannot
+establish that no answer was generated. Stop on any request failure,
+timeout or integrity error and keep the affected slots charged.
+Keep the two reading passes distinct. Time per reading now spans two
+concurrency settings.
 
 Original plan SHA-256 `b3e96fb1eec4a8db45fce7bb15c278d93b2d1b3c8e0770463510a6bb8849a53a`.
 Reservation inventory SHA-256 `fe64565d02cb040ee8d0cc34bed8a279a3ddca8d6cb35030eb6298235011ffa5`.
