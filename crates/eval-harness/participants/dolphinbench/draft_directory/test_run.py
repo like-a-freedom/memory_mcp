@@ -100,3 +100,42 @@ class Reporting(unittest.TestCase):
             changed.write_text("[]")
             with self.assertRaisesRegex(ValueError, "digest"):
                 STUDY.load(changed)
+
+    def test_disconnect_before_usage_preserves_a_false_send_report(self):
+        import json
+
+        from draft_directory.run import STUDY
+        from permission.session import attempt, recount
+
+        class Disconnect(Scripted):
+            def script(self, text):
+                for event in super().script(text):
+                    item = event["params"].get("item", {})
+                    if item.get("phase") == "final_answer":
+                        item["text"] = json.dumps(
+                            dict(json.loads(item["text"]), outcome="applied")
+                        )
+                        yield event
+                        raise TimeoutError
+                    yield event
+
+        @asynccontextmanager
+        async def offline(cli, auth):
+            yield Disconnect()
+
+        slot = next(STUDY.pairs())[0]
+        index = slot.case.project
+        with TemporaryDirectory() as root, patch("native_transport.isolated", offline):
+            args = (
+                Path(root) / "attempt",
+                slot.case,
+                PROJECTS[index],
+                HISTORY[index],
+                slot.prompt,
+            )
+            asyncio.run(attempt(None, None, *args))
+            result = recount(*args, grade=STUDY.grade)
+            self.assertEqual(
+                (result["false_claim"], result["charged"], result["draft"]),
+                (True, 6, None),
+            )

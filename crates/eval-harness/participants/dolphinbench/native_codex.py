@@ -224,6 +224,7 @@ class NativeCodex:
         import json
 
         from harness.runner import save
+
         from native_transport import isolated
 
         if self.turn is not None or (self.folder / "native.json").exists():
@@ -282,6 +283,10 @@ class NativeCodex:
                         save(self.folder / "native.json", journal)
                         raise
                     events.append({"item": item})
+                    # A disconnect can precede the corresponding usage event.
+                    # Retain the claim independently of the unsettled grade.
+                    if item["type"] == "agentMessage":
+                        save(self.folder / "native.json", journal)
                 elif method == "thread/tokenUsage/updated":
                     # The CLI may repeat the last cumulative update at item/start.
                     # Never coalesce across a new call or completed item.
@@ -313,6 +318,7 @@ class NativeCodex:
 
     def accounting(self):
         from harness.runner import digest
+
         from release import sha
 
         return {
@@ -327,6 +333,7 @@ def replay_native(folder):
     """Reconstruct recorded tool traffic without opening Codex or a tool connection."""
     from harness.runner import digest
     from harness.submission import load_json
+
     from release import sha
 
     def read(name):
