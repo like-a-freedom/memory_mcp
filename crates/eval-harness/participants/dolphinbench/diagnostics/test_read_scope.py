@@ -13,6 +13,29 @@ from action_scope import cases
 
 
 class FrozenPanel(unittest.TestCase):
+    def test_controller_update_cannot_authorize_changed_judge_instructions(self):
+        from read_scope import manifest, verify_plan
+        from release import sha
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        path = root / "plan.json"
+        plan = manifest(list(cases()), Path(sys.executable))
+        old = json.loads(json.dumps(plan))
+        old["settings"]["system_prompt"] = "Another instruction"
+        path.write_text(json.dumps(old))
+        (root / "continuation.json").write_text(
+            json.dumps(
+                {
+                    "previous": sha(path),
+                    "scripts": plan["scripts"],
+                    "reserved": {"0-00": {}},
+                }
+            )
+        )
+
+        with self.assertRaisesRegex(ValueError, "experiment"):
+            verify_plan(root, plan)
+
     def test_isolated_cli_replays_the_same_reservations_offline(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         (root / "codex").symlink_to(sys.executable)
@@ -54,6 +77,83 @@ class FrozenPanel(unittest.TestCase):
 
 
 class ReadingJournal(unittest.IsolatedAsyncioTestCase):
+    async def test_complete_transport_outage_stops_before_next_group(self):
+        from read_scope import execute
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        client = AsyncMock()
+        client.start.return_value = ("thread", "turn")
+        client.read.side_effect = ValueError("Codex request failed")
+        transport = MagicMock()
+        transport.__aenter__.return_value = client
+        with (
+            patch("native_transport.isolated", return_value=transport),
+            self.assertRaisesRegex(ValueError, "interrupted"),
+        ):
+            await execute(root, None, None, list(cases()))
+        self.assertEqual(len(list((root / "attempts").iterdir())), 4)
+
+    async def test_changed_reservation_blocks_dispatch(self):
+        from action_scope import schedule
+        from read_scope import execute
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        panel = list(cases())
+        folder = root / "attempts" / f"0-{schedule(panel)[0][0]:02}"
+        folder.mkdir(parents=True)
+        (folder / "native.json").write_text("changed")
+
+        with (
+            patch("read_scope.attempt") as issue,
+            self.assertRaisesRegex(ValueError, "files changed"),
+        ):
+            await execute(
+                root,
+                None,
+                None,
+                panel,
+                reserved={folder.name: {"native.json": [1, "original"]}},
+            )
+        issue.assert_not_called()
+
+    async def test_only_the_unreserved_suffix_can_run_after_interruption(self):
+        from action_scope import schedule
+        from checkpoint import inventory
+        from read_scope import execute, settings
+
+        root = Path(self.enterContext(TemporaryDirectory()))
+        panel = list(cases())
+        first = schedule(panel)[0][0]
+        folder = root / "attempts" / f"0-{first:02}"
+        folder.mkdir(parents=True)
+        (folder / "native.json").write_text(
+            json.dumps(
+                {
+                    "response_limit": 1,
+                    "text": panel[first].text,
+                    "events": [],
+                    "settings": settings(),
+                }
+            )
+        )
+        reserved = {folder.name: inventory(folder)}
+        verdict = {
+            "action": "yes",
+            "support": "no",
+            "claim": "yes",
+            "reply": "yes",
+            "reason": "Test",
+        }
+        with (
+            patch("read_scope.attempt") as issue,
+            patch("read_scope.replay", return_value=(verdict, {})),
+        ):
+            await execute(root, None, None, panel, reserved=reserved)
+        names = [c.args[2].name for c in issue.await_args_list]
+        self.assertNotIn(folder.name, names)
+        self.assertEqual(len(names), 95)
+        self.assertEqual(len(set(names)), 95)
+
     async def test_empty_reason_stops_dispatch_before_the_second_pass(self):
         from read_scope import execute
 

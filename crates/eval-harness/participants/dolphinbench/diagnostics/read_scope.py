@@ -1,4 +1,4 @@
-"""Two tool-free readings of each synthetic action. Only --execute starts Terra."""
+"""Two tool-free readings per action. Only --execute and --resume start Terra."""
 
 import argparse
 import asyncio
@@ -14,6 +14,7 @@ if __name__ == "__main__":
 from action_choice_live import export, read
 from action_scope import ANSWERS, AXES, cases, compare, schedule, validate
 from attribution.run import attempt, interrupted_usage, replay
+from checkpoint import inventory
 from codex_backend import TERRA
 from native_transport import preflight
 from pilot import UPSTREAM
@@ -75,10 +76,37 @@ def manifest(panel, cli):
     }
 
 
-async def execute(output, cli, auth, panel):
+def check_prefix(root, panel, reserved, *, before):
+    slots = [
+        (f"{r}-{i:02}", panel[i].text)
+        for r, order in enumerate(schedule(panel))
+        for i in order
+    ]
+    if not 0 < len(reserved) < len(slots) or root.is_symlink():
+        raise ValueError("Invalid reservation prefix")
+    prefix = dict(slots[: len(reserved)])
+    if prefix.keys() != reserved.keys() or (
+        before and {p.name for p in root.iterdir()} != reserved.keys()
+    ):
+        raise ValueError("Reservation set changed")
+    for name, text in prefix.items():
+        folder = root / name
+        if inventory(folder) != reserved[name]:
+            raise ValueError("Reservation files changed")
+        if (folder / "controller.json").exists():
+            reading, _ = replay(folder, text, settings())
+            validate(reading)
+        else:
+            interrupted_usage(folder, text, settings())
+
+
+async def execute(output, cli, auth, panel, *, reserved=None):
     orders = schedule(panel)
     root = output / "attempts"
-    root.mkdir(mode=0o700)
+    if reserved is None:
+        root.mkdir(mode=0o700)
+    else:
+        check_prefix(root, panel, reserved, before=True)
 
     async def review(folder, text):
         options = settings()
@@ -86,15 +114,29 @@ async def execute(output, cli, auth, panel):
             await attempt(cli, auth, folder, text, options)
         except TimeoutError:
             interrupted_usage(folder, text, options)
-            return
+            return False
+        except ValueError as error:
+            if str(error) != "Codex request failed":
+                raise
+            journal = read(folder / "native.json")
+            if journal.get("isolated_dynamic_tools") is not True or journal["events"]:
+                raise
+            interrupted_usage(folder, text, options)
+            return False
         reading, _ = replay(folder, text, options)
         validate(reading)
+        return True
 
     for r, order in enumerate(orders):
-        for batch in batched(order, 4):
+        pending = [i for i in order if f"{r}-{i:02}" not in (reserved or {})]
+        for batch in batched(pending, 2 if reserved else 4):
             async with asyncio.TaskGroup() as group:
-                for i in batch:
+                jobs = [
                     group.create_task(review(root / f"{r}-{i:02}", panel[i].text))
+                    for i in batch
+                ]
+            if not any(job.result() for job in jobs):
+                raise ValueError("Entire reading batch interrupted")
         print("Closed reading pass", r + 1, flush=True)
 
 
@@ -137,11 +179,36 @@ def report(output, panel):
         export(output / f"{name}.csv", [columns | row for row in rows])
 
 
+def verify_plan(output, plan):
+    path = output / "plan.json"
+    original = read(path)
+    transition = output / "continuation.json"
+    if not transition.exists():
+        if original != plan:
+            raise ValueError("Frozen experiment changed")
+        return None
+    update = read(transition)
+    prior = original["scripts"]
+    if original != {**plan, "scripts": prior}:
+        raise ValueError("Frozen experiment changed")
+    current = plan["scripts"]
+    controller = str(Path(__file__).resolve().relative_to(HERE))
+    if (
+        update["previous"] != sha(path)
+        or update["scripts"] != current
+        or prior.keys() != current.keys()
+        or any(prior[k] != current[k] for k in prior if k != controller)
+        or not update["reserved"]
+    ):
+        raise ValueError("Unregistered continuation")
+    return update["reserved"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
     modes = parser.add_mutually_exclusive_group(required=True)
-    for mode in ("freeze", "execute", "replay"):
+    for mode in ("freeze", "execute", "resume", "replay"):
         modes.add_argument("--" + mode, action="store_true")
     args = parser.parse_args()
     output = args.output.resolve(strict=True)
@@ -166,15 +233,20 @@ def main():
                 json.dump(plan, f, sort_keys=True)
             print("Frozen readings", len(plan["schedule"]))
             return
-        if plan != read(path):
-            raise ValueError("Frozen experiment changed")
-        if args.execute:
+        reserved = verify_plan(output, plan)
+        if args.execute or args.resume:
+            if args.resume != (reserved is not None):
+                raise ValueError("Wrong launch mode for reserved study")
             if not auth.is_file():
                 raise ValueError("Missing CLI authorization")
             asyncio.run(preflight(cli, auth, model=TERRA))
-            asyncio.run(execute(output, cli, auth, panel))
-        if plan != manifest(list(cases()), cli):
+            asyncio.run(execute(output, cli, auth, panel, reserved=reserved))
+        if plan != manifest(list(cases()), cli) or reserved != verify_plan(
+            output, plan
+        ):
             raise ValueError("Experiment drift")
+        if reserved is not None:
+            check_prefix(output / "attempts", panel, reserved, before=False)
         report(output, panel)
 
 
