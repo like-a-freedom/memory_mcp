@@ -1,7 +1,8 @@
 # Can a client distinguish preparing a change from permission to apply it?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: claimed
+Assignee: like-a-freedom
 Blocked by: 06, 10
 
 ## Question
