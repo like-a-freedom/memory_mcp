@@ -17,7 +17,7 @@ if __name__ == "__main__":
 
 from action_choice import assess, compare, panel, trajectory
 from checkpoint import Server, accepted, clone, inventory
-from native_codex import COUNTERS, NativeTurn, ToolLimit, replay_native
+from native_codex import COUNTERS, NativeTurn, ToolLimit, repeated_usage, replay_native
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import HERE, PIN, sha
@@ -281,7 +281,7 @@ def resume_attempt(folder, case, project, key, tools, arm):
     events = []
     for event in record["events"]:
         if "usage" in event:
-            if events and events[-1] == event:
+            if set(event) == {"usage"} and repeated_usage(events, event["usage"]):
                 continue
             turn.usage(event["usage"])
         elif "call" in event:

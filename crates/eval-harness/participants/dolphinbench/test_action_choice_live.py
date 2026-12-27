@@ -196,6 +196,18 @@ class Reservation(unittest.TestCase):
             (row["responses"], row["charged"], row["complete"]), (1, 8, None)
         )
 
+    def test_interrupted_duplicate_requires_integer_totals(self):
+        import json
+        from action_choice_live import resume_attempt
+
+        args = self.duplicate(1)
+        path = args[0] / "native.json"
+        record = json.loads(path.read_bytes())
+        record["events"][-1]["usage"]["total"]["outputTokens"] = 5.0
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(ValueError, "Invalid native usage"):
+            resume_attempt(*args)
+
     def test_interrupted_changed_usage_is_not_a_duplicate(self):
         from action_choice_live import resume_attempt
 

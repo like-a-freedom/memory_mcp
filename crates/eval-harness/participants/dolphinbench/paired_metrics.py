@@ -4,7 +4,7 @@ import math
 from collections import Counter, defaultdict
 from statistics import median
 
-from native_codex import COUNTERS
+from native_codex import COUNTERS, validated_counts
 from release import sha
 from study import cells
 
@@ -19,15 +19,6 @@ def _tokens(totals, responses):
     }
 
 
-def _validated_counts(counts):
-    values = {"cacheWriteInputTokens": 0, **counts}
-    for field in (*COUNTERS, "totalTokens"):
-        value = values.get(field)
-        if type(value) is not int or value < 0:
-            raise ValueError("Invalid partial usage")
-    return values
-
-
 def partial_usage(events, *, limit):
     """Include persisted native usage even if the final receipt never settled."""
     totals = dict.fromkeys(COUNTERS.values(), 0)
@@ -35,8 +26,8 @@ def partial_usage(events, *, limit):
     for index, event in enumerate(events):
         if "usage" not in event:
             continue
-        last = _validated_counts(event["usage"]["last"])
-        total = _validated_counts(event["usage"]["total"])
+        last = validated_counts(event["usage"]["last"], "partial")
+        total = validated_counts(event["usage"]["total"], "partial")
         # A repeated notification has no new cumulative usage. This is
         # accounting for an unfinished interaction, never a settled answer.
         if index and event == events[index - 1]:

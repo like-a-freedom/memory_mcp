@@ -20,6 +20,24 @@ COUNTERS = {
 }
 
 
+def validated_counts(counts, context="native"):
+    values = {"cacheWriteInputTokens": 0, **counts}
+    for field in (*COUNTERS, "totalTokens"):
+        value = values.get(field)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"Invalid {context} usage")
+    return values
+
+
+def repeated_usage(events, counts):
+    # JSON integers compare equal to floats and booleans in Python.
+    if not events or events[-1] != {"usage": counts}:
+        return False
+    validated_counts(counts["last"])
+    validated_counts(counts["total"])
+    return True
+
+
 def dynamic_tools(catalog):
     return [
         {
@@ -142,16 +160,13 @@ class NativeTurn:
             and not self.texts
         ):
             raise ValueError("Unmatched response or tool call")
-        last = counts["last"]
+        last = validated_counts(counts["last"])
+        total = validated_counts(counts["total"])
         raw = {}
         for name, key in COUNTERS.items():
-            value = last.get(name, 0 if name == "cacheWriteInputTokens" else None)
-            if type(value) is not int or value < 0:
-                raise ValueError("Invalid native usage")
+            value = last[name]
             self.totals[name] += value
-            if self.totals[name] != counts["total"].get(
-                name, 0 if name == "cacheWriteInputTokens" else None
-            ):
+            if self.totals[name] != total[name]:
                 raise ValueError("Cumulative usage drift")
             raw[key] = value
         if (
@@ -290,7 +305,7 @@ class NativeCodex:
                 elif method == "thread/tokenUsage/updated":
                     # The CLI may repeat the last cumulative update at item/start.
                     # Never coalesce across a new call or completed item.
-                    if events and events[-1] == {"usage": p["tokenUsage"]}:
+                    if repeated_usage(events, p["tokenUsage"]):
                         journal.setdefault("repeated_usage_after", []).append(
                             len(events)
                         )

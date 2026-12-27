@@ -171,6 +171,15 @@ class Journal(unittest.IsolatedAsyncioTestCase):
             replay(self.folder)
 
     async def test_repeated_usage_before_final_message_is_one_boundary(self):
+        await self.repeated_usage(usage(1))
+
+    async def test_equal_float_counter_is_not_a_repeat(self):
+        duplicate = usage(1)
+        duplicate["last"]["outputTokens"] = 5.0
+        with self.assertRaisesRegex(ValueError, "Invalid native usage"):
+            await self.repeated_usage(duplicate)
+
+    async def repeated_usage(self, duplicate):
         import json
         from unittest.mock import MagicMock, patch
 
@@ -195,7 +204,7 @@ class Journal(unittest.IsolatedAsyncioTestCase):
             {"method": "item/completed", "params": {"item": completed("x")}},
             count,
             {"method": "item/started", "params": {"item": ANSWER}},
-            count,
+            {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": duplicate}},
             {"method": "item/completed", "params": {"item": ANSWER}},
             {"method": "thread/tokenUsage/updated", "params": {"tokenUsage": usage(2)}},
             {
