@@ -25,7 +25,6 @@ use std::time::{Duration, Instant};
 use super::preflight_budget::{PreflightRefusal, PreflightReservation};
 use crate::http::HttpState;
 
-#[path = "legacy_batch.rs"]
 mod batch;
 use batch::legacy_batch;
 
