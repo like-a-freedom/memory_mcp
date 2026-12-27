@@ -43,10 +43,13 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Does a new query word or pair identify missing evidence?](issues/26-complementary-evidence.md) Only one of six projects per language passed the signal check. Stop before changing order.
 - [Does switching wording beat a second page while keeping the subject?](issues/27-bound-rewording.md) In 96 pairs it gained 13 complete sets and lost 15. It also exposed six new old values without replacements. Keep the cursor option.
 - [Can a year probe account for opportunities beyond paging?](issues/28-year-and-constraints.md) Three of 12 failures without an earlier successful hints-only search qualified. Both variants covered the same two. Defer blanket date changes.
+- [Did a code prevent access to a general rule?](issues/29-identifier-scope.md) The recognizer missed all ten known action targets. No conclusion on transferring a rule.
+- [Did an unlisted message contain distinctive wording?](issues/30-alternative-evidence.md) Yes for 14 failures and 19 passes. Repeated words alone cannot establish the same condition.
+- [How often was the same evidence repeated?](issues/31-evidence-reuse.md) The 32 tasks outside the prior audit formed 30 groups. Eleven groups contained failures with no known prior overlap.
 
 ## Next question
 
-[When does an identifier constrain the action or the rule?](issues/29-identifier-scope.md) Check the frequency first. Preserve the target and test rule scope separately. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
+[Do the passages support the same detail?](issues/32-passage-review.md) Keep both independent judgments without regrading. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
 
 ## Not yet specified
 

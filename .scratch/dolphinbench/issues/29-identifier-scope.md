@@ -1,7 +1,7 @@
 # Does an identifier constrain the action, the earlier rule, or both?
 Type: task
 Label: wayfinder:task
-Status: in progress
+Status: resolved
 Assignee: like-a-freedom
 Blocked by: 28
 
@@ -37,3 +37,11 @@ new stories with a family rule, an exact exception, a similarly named
 object, a revoked rule and no answer. Keep the requested target fixed.
 Reject any unsupported transfer, lost exception or wrong-target choice.
 No historical regrading or paid calls in this check.
+
+## Answer
+
+**Inconclusive.** Only three requests had unique supported codes.
+All ten [known action targets](../../../docs/evals/IDENTIFIER_SCOPE.md#results--the-recognizer-missed-the-positive-controls)
+in the previous annotations were ambiguous. An isolated digit
+mismatch occurred in both passes and failures. The screen cannot
+justify transferring a rule. No new transfer examples commissioned.
