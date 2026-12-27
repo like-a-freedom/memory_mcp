@@ -132,3 +132,24 @@ controls only. It tests the availability of the correction, independently
 of whether a reader could identify the need to look for one. The
 registrations and the analysis use only synthetic data. No result from
 these histories will be used to select a new policy for the same cases.
+
+## Separate review controls
+
+Static review during collection identified two missing contrasts. The
+original crossed case lacks the requested scope entirely. The original
+long notes do not test a shortened overview with a next-source cursor.
+Keep the primary panel unchanged. Before collecting any extra responses
+register five supplemental layouts per request in both insertion orders.
+
+- In one note, bind the requested scope to a second group and an
+  unrelated scope to the group with a destination. Include the latter
+  destination. All words are present but no applicable chain exists.
+- Cross short versus extended texts with eight versus nine eligible
+  sources. Use the same assignment, the seven neutral margin notes,
+  and optionally the aside with the first hint. Append the background
+  to every topical record for the long variant. Record actual shortening
+  and continuation, even if they differ from the intended grid.
+
+These 40 overview pairs are controls only. Use the same policy and
+verification rule. Report them separately from the original gates,
+counts and timings. No claim about acting on the result follows.
