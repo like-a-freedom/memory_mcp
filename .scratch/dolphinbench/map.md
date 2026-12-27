@@ -19,6 +19,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Where does the decisive passage first disappear?](issues/03-source-audit.md) Seven sampled failures lacked a decisive passage. Track application delivery separately and verify evidence before each effect.
 - [What does history access add over empty memory and simple search?](issues/04-controls.md) Among 120 pairs, 78 passed only with history and one only with empty memory. Simple search passed scoped visibility checks. Its task performance is unknown.
 - [Which second read recovers missing evidence without relaxing constraints?](issues/05-retrieval.md) Pagination recovered passages within a note and focused searches recovered passages across notes. Every fixed continuation also exposed new distractors. Keep guidance unchanged.
+- [Does the client choose and verify the requested action?](issues/06-action.md) Verification passed 73 of 91 matched cases and the control passed 72. Unchecked sends fell from three to zero. Both clients edited records without clear permission on the same three requests. Keep guidance unchanged and [test authority separately](issues/13-permission.md).
 
 ## Not yet specified
 

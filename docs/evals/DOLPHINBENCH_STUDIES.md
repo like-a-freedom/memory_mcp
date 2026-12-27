@@ -221,9 +221,10 @@ prerequisites. Then test whether the agent identifies both the source
 of truth and the requested destination.
 
 **Measured 27 December.** In the [synthetic action study](ACTION_CHOICE.md#results),
-both clients performed all eight required writes. The verification
-instruction prevented three sends without a directory check on the
-91 graded pairs. Both clients still edited records without clear
+both clients performed all eight required writes. On 91 graded pairs,
+the control sent three emails without a directory check. The other
+arm checked all three addresses, sent one email and withheld two.
+Both clients still edited records without clear
 authority on the same three requests. Overall the control passed 72 and
 verification passed 73. Keep client guidance unchanged. Four short
 projects cannot explain the 15 historical chat-only replies or eight

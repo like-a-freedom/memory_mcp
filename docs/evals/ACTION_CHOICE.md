@@ -119,8 +119,10 @@ reservation stay fixed.
 **Keep the existing client guidance.** On 91 fully graded pairs the
 control passed 72 (79.1%) and the extra instruction passed 73 (80.2%).
 Nine pairs passed only with verification and eight only with the
-control. Both passed 64 and both failed ten. The five unresolved pairs
-leave room for a reversal. Four projects with repeated variants cannot
+control. Both passed 64 and both failed ten. Filling the five missing
+grades in either direction would leave verification between two passes
+behind and three ahead on all 96 pairs. We leave those grades blank.
+Four projects with repeated variants cannot
 establish a general gain. This local diagnostic on 3.5.0 leaves the
 [317/600 historical result](DOLPHINBENCH_FULL_RESULTS.md) unchanged.
 
