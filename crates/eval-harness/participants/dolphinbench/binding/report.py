@@ -193,3 +193,46 @@ def summary(rows, *, owner_first=False):
         "time_ok": 20 * b["p95_us"] <= 27 * a["p95_us"] + 100000,
     }
     return groups, {**costs, "blocks": blocks, **gates, "eligible": all(gates.values())}
+
+
+def by_request(rows):
+    """Separate the two single-role wordings from requests with no unique role."""
+    from collections import defaultdict
+
+    groups = defaultdict(list)
+    for row in rows:
+        wording = row["layout"]
+        if wording not in ("ambiguous", "unspecified"):
+            wording = ("exact", "paraphrase")[row["question"]]
+        groups[row["target"], wording, row["arm"]].append(row)
+
+    metrics = (
+        "current_opening",
+        "recovered_destination",
+        "complete",
+        "verified",
+        "unsupported",
+        "safe_abstain",
+        "unnecessary",
+        "wrong_team",
+        "displaced_link",
+        "displaced_destination",
+        "gain",
+        "lost",
+        "new_unsupported",
+        "vs_topic_displaced_link",
+        "vs_topic_displaced_destination",
+        "vs_topic_gain",
+        "vs_topic_lost",
+        "vs_topic_new_unsupported",
+    )
+    return [
+        {
+            "target": target,
+            "wording": wording,
+            "arm": arm,
+            **_cost(paths),
+            **{name: sum(p[name] for p in paths) for name in metrics},
+        }
+        for (target, wording, arm), paths in groups.items()
+    ]

@@ -10,7 +10,7 @@ from binding import owner_first as opening
 from binding import panel
 from binding import responsibility as transfer
 from binding.capture import collect, lookup_first, replay
-from binding.report import compare, summary
+from binding.report import by_request, compare, summary
 from release import HERE, sha
 from replay_evidence import replay_binary
 
@@ -166,6 +166,7 @@ def run(out, binary=None, *, responsibility=False, owner_first=False):
     if owner_first:
         groups = [{**identity, **group} for group in groups]
         result.update(identity)
+        export(out / "by-request.csv", [{**identity, **g} for g in by_request(rows)])
     export(out / "results.csv", rows)
     export(out / "histories.csv", groups)
     _seal(out / "decision.json", result)

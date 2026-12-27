@@ -291,3 +291,11 @@ class Replay(unittest.TestCase):
         self.assertEqual({r["label_trust"] for r in rows}, {"weak"})
         self.assertEqual({r["corpus"] for r in rows}, {result["corpus"]})
         self.assertEqual(sum(int(r["unnecessary"]) for r in rows), 768)
+        with (out / "by-request.csv").open() as stream:
+            groups = list(csv.DictReader(stream))
+        self.assertEqual(len(groups), 48)
+        unspecified = [r for r in groups if r["wording"] == "unspecified"]
+        self.assertEqual(
+            {(r["safe_abstain"], r["calls"], r["p95_us"]) for r in unspecified},
+            {("8", "8", "11")},
+        )
