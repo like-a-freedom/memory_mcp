@@ -46,10 +46,11 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Did a code prevent access to a general rule?](issues/29-identifier-scope.md) The recognizer missed all ten known action targets. No conclusion on transferring a rule.
 - [Did an unlisted message contain distinctive wording?](issues/30-alternative-evidence.md) Yes for 14 failures and 19 passes. Repeated words alone cannot establish the same condition.
 - [How often was the same evidence repeated?](issues/31-evidence-reuse.md) The 32 tasks outside the prior audit formed 30 groups. Eleven groups contained failures with no known prior overlap.
+- [Do both sets of messages support the same detail?](issues/32-passage-review.md) Both readers assigned Same in 26 of 41 comparisons. In only three of 13 failures did every gap have that pair of ratings. Preserve alternative evidence and disagreements.
 
 ## Next question
 
-[Do the passages support the same detail?](issues/32-passage-review.md) Keep both independent judgments without regrading. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
+[Could a longer read of the same source add evidence?](issues/33-excerpt-scope.md) First measure how much text was still available at the same scope. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
 
 ## Not yet specified
 

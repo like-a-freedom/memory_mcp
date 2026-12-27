@@ -134,12 +134,12 @@ agent prompts and product rules.
 
 | Question | What would resolve it? |
 | --- | --- |
+| When should a client open a longer source? | Check whether any unseen span was still accessible before the first attempted effect in the [185 tasks with gaps](ALTERNATIVE_EVIDENCE.md#cohort-and-controls). Then compare [excerpts and full text](ATTRIBUTION.md#results) at equal budgets. Count needless reads and missed updates in other notes. |
 | When does a rule transfer to a new identifier? | Validate ambiguous formats on independent, labeled public requests before counting transfer opportunities. On new projects vary a family rule, an exact exception and a namesake. Keep the requested target fixed and count wrong transfers even when the [rule text](RECALL_LITERAL_BOUNDARIES.md) matches. |
 | Does checking available facts before asking help? | One [unread record](DRAFT_DIRECTORY.md#what-the-client-saw) contained both requested codes. Compare a reminder with the same client on fresh projects. Track unnecessary reads, justified questions, unsupported claims and completed work. |
 | When does a shared detail preserve all the applicable conditions? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
 | Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
 | Where could another read help? | Of [76 remaining gaps](dolphinbench-2026-12-25/clue-depth.md), 23 appeared deeper, 22 only in shorter periods and 31 stayed absent on the listed day. Test page allocation, time density and independent paraphrases separately. |
-| When should a client open a long source? | Compare [prefix and full text](ATTRIBUTION.md#results) at equal budgets. Vary where the binding appears. Count needless reads and missed updates in other notes. |
 | Will a change improve actual tasks? | Run a [fresh paired trial](DOLPHINBENCH_STUDIES.md#p2--qualify-the-leading-intervention) only after a safety and cost check. Measure completed actions, harms, missing grades, tokens and p95. |
 | Does the database stay within limits under the target load? | [Local pressure tests](../performance/RECALL_PRESSURE_4_1_5.md) could not identify the incident query. Compare cold and warm runs on a disposable restore with stage logs and memory counters. |
 
