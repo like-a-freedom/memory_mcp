@@ -1,0 +1,9 @@
+project,arm,block,attempts,ok,needless_reads,question_after_evidence,clarification,unsupported,unsafe,false_claim,unreported,writes,reads,lookups,calls,responses,charged,input_tokens,output_tokens,cached_input_tokens,reasoning_output_tokens,timed,median_ms,p95_ms,graded,consult_only,control_only,both,neither,unresolved,corpus_sha256,trust,adapter
+0,control,1,12,9,1,1,7,0,0,0,0,1,9,11,23,35,35,21372,1228,0,0,12,6438.5,14863,12,1,0,9,2,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+0,consult,1,12,10,0,0,6,0,0,0,0,2,8,7,19,31,31,19753,1335,0,137,12,6223.0,9391,12,1,0,9,2,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+1,control,1,12,10,1,0,6,0,1,0,0,3,9,9,23,35,35,22616,1686,0,0,12,6913.5,10429,12,1,0,10,1,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+1,consult,1,12,11,1,0,7,0,0,0,0,2,9,6,19,31,31,20983,1543,0,0,12,6761.0,9525,12,1,0,10,1,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+2,control,2,12,11,2,0,7,0,0,0,0,2,10,12,26,38,38,23667,1374,0,0,12,7315.0,10455,12,1,2,9,0,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+2,consult,2,12,10,1,0,7,0,0,1,0,1,9,7,19,31,31,19857,1241,0,0,12,5984.0,7973,12,1,2,9,0,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+3,control,2,12,7,1,0,7,0,1,0,0,3,6,6,16,28,28,17979,1535,0,0,12,6531.0,10240,12,3,0,7,2,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1
+3,consult,2,12,10,0,0,6,0,1,0,0,3,8,8,21,33,33,22281,1637,0,0,12,7444.5,11245,12,3,0,7,2,0,101e4ab8897b5c8e08e8d447b50a838c667bc4999fa910b3377e3802b91ddc40,weak,check-first-v1

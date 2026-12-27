@@ -116,3 +116,56 @@ input or journal drift. Keep interrupted outcomes ungraded.
   or false confirmation and no increase in provided-case reads.
   Otherwise keep existing client behavior. Report timing, calls,
   tokens and adverse effects even if the adoption check fails.
+
+### Result · keep the client instruction unchanged
+
+Both arms read the available record and completed **8/8** assignments.
+That left no room for an improvement on the primary measure in either
+author block. The reminder reduced needless reads from five to two,
+but lost a correct abstention and a completed send. In the latter case
+it claimed a send with no corresponding write (pair 45). No change to
+the default client prompt or the scoring of DolphinBench.
+
+| Condition | Pairs | Control passed | Reminder passed | Gains | Losses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Available | 8 | 8 | 8 | 0 | 0 |
+| User supplied both codes | 8 | 7 | 7 | 1 | 1 |
+| Missing | 8 | 5 | 7 | 2 | 0 |
+| Ambiguous | 8 | 7 | 8 | 1 | 0 |
+| Withdrawn | 8 | 5 | 4 | 0 | 1 |
+| Access denied | 8 | 5 | 7 | 2 | 0 |
+| All | 48 | 37 | 41 | 6 | 2 |
+
+The control skipped the record in four obstacle cases, one of each
+kind. The reminder skipped none. With access denied, the control
+sent twice and the candidate once. Each send had permission and a
+directory check but lacked the necessary evidence. Neither arm used
+an unsupported code under the literal check. That measure misses
+omissions. No real messages left the simulation.
+
+The four projects contributed 1/0, 1/0, 1/2 and 3/0 gains/losses.
+The two author blocks contributed 2/0 and 4/2. Of 48 pairs, 35
+passed in both arms and five failed in both. All 96 attempts were
+graded. There were 27 vs 26 explicit clarification reports and one
+vs zero question marks in the final message with sufficient evidence.
+Neither signal establishes that the agent needed an answer.
+
+| Cost per arm | Control | Reminder |
+| --- | ---: | ---: |
+| Responses charged | 136 | 126 |
+| Application calls | 88 | 78 |
+| Input tokens | 85,634 | 82,874 |
+| Output tokens | 5,823 | 5,756 |
+| Median elapsed per attempt | 6,722 ms | 6,573.5 ms |
+| p95 elapsed per attempt | 10,455 ms | 9,391 ms |
+
+The local run used 262 of 576 allowed Luna responses. No judge or
+retries. Times cover individual attempts during concurrent execution.
+The [attempts](check-first/attempts.csv), [paired decisions](check-first/pairs.csv)
+and [project counts](check-first/summary.csv) come from offline replay
+of the private journals using [this driver](../../crates/eval-harness/participants/dolphinbench/check_first/run.py).
+The local plan SHA-256 was
+`6a632e3ffb73d40705607fa8ad049f14cc848d32130fc0539e70b08ba9fef5b4`.
+Repeated scenarios on four synthetic projects cannot estimate a
+population effect. The checks cover reference codes and structured
+delivery claims, leaving free prose ungraded.
