@@ -1,7 +1,8 @@
 # Could opening the same record expose the missing detail?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: in progress
+Assignee: like-a-freedom
 Blocked by: 32
 
 ## Question
