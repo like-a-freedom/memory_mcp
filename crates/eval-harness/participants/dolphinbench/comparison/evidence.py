@@ -77,6 +77,9 @@ class _Search:
         self.pages = []
 
     def call(self, name, args):
+        if self.pages:
+            raise ValueError("Exceeded one-page allowance")
+        self.request = args
         response = self.reader.call(name, args)
         if response.get("isError"):
             raise ValueError("Search failed")
@@ -95,6 +98,7 @@ class _Search:
             order = [row["id"] for row in body["items"]]
         return {
             "pages": self.pages,
+            "request": self.request,
             "order": order,
             "search_us": (perf_counter_ns() - start) // 1000,
         }
@@ -105,6 +109,7 @@ def capture(binary, history, first="ranked"):
     with TemporaryDirectory(prefix="search-pair-") as root:
         db = Path(root) / "db"
         with closing(Server(binary, db, True, retract=True)) as writer:
+            start = perf_counter_ns()
             receipts = writer.call("remember", {"items": items})["structuredContent"][
                 "results"
             ]
@@ -112,6 +117,7 @@ def capture(binary, history, first="ranked"):
             withdrawal = writer.call(
                 "retract", {"ids": [ids[-1]], "reason": "Draft removed"}
             )["structuredContent"]["results"]
+            import_us = (perf_counter_ns() - start) // 1000
         with closing(Server(binary, db, False)) as reader:
             reference = reader.call(
                 "recall",
@@ -124,6 +130,7 @@ def capture(binary, history, first="ranked"):
             }
             return {
                 "receipts": receipts,
+                "import_us": import_us,
                 "withdrawal": withdrawal,
                 "reference": reference,
                 "searches": searches,
@@ -161,6 +168,7 @@ def packets(history, wire):
     ]:
         raise ValueError("Invalid history receipts")
     labels = dict(zip(ids[:6], LETTERS, strict=True))
+    originals = dict(zip(labels, reference["items"][:6], strict=True))
     expected = {
         key: (row["content"], row["observed_at"])
         for key, row in zip(ids[:6], _items(history)[:6], strict=True)
@@ -184,10 +192,19 @@ def packets(history, wire):
             if row != {"status": "unavailable"}
         ):
             raise ValueError("Unexpected source visibility")
+        if any(
+            row.get("preview_offset", 0)
+            or row.get("recorded_at") != originals[row["id"]].get("recorded_at")
+            or row.get("attribution") != originals[row["id"]].get("attribution")
+            for row in page["items"]
+            if "id" in row
+        ):
+            raise ValueError("Different source metadata")
         scope = {"snapshot": reference["snapshot"], "window": WINDOW}
-        order = _Search(_RecordedRead(page)).run(arm, ids, history["topic"], scope)[
-            "order"
-        ]
+        replay = _Search(_RecordedRead(page)).run(arm, ids, history["topic"], scope)
+        if replay["request"] != search["request"]:
+            raise ValueError("Changed search request")
+        order = replay["order"]
         if search["order"] != order or len(order) != len(set(order)):
             raise ValueError("Unexpected search order")
         records = {

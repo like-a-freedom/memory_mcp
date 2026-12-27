@@ -74,6 +74,15 @@ class Scope(unittest.TestCase):
         }
         self.ranked = {**self.reference, "items": notes[:1]}
         self.overlap = {**self.reference}
+        request = {
+            "snapshot": "s",
+            "window": {
+                "axis": "observation",
+                "from": "2025-02-01T00:00:00Z",
+                "before": "2025-04-01T00:00:00Z",
+            },
+            "detail": "full",
+        }
         self.wire = {
             "receipts": [
                 {"id": key, "index": i, "status": "stored"}
@@ -82,8 +91,18 @@ class Scope(unittest.TestCase):
             "withdrawal": [{"id": "9", "status": "retracted"}],
             "reference": self.reference,
             "searches": {
-                "ranked": {"pages": [self.ranked], "order": ["1"], "search_us": 4},
-                "overlap": {"pages": [self.overlap], "order": ["1"], "search_us": 5},
+                "ranked": {
+                    "request": {**request, "hints": "Pier ferry"},
+                    "pages": [self.ranked],
+                    "order": ["1"],
+                    "search_us": 4,
+                },
+                "overlap": {
+                    "request": {**request, "ids": self.ids},
+                    "pages": [self.overlap],
+                    "order": ["1"],
+                    "search_us": 5,
+                },
             },
         }
         self.views = lambda: packets(self.history, self.wire)
@@ -138,4 +157,16 @@ class Scope(unittest.TestCase):
     def test_declined_window_cannot_be_substituted_on_both_reads(self):
         self.reference["window"]["inferred"] = True
         with self.assertRaisesRegex(ValueError, "window"):
+            self.views()
+
+    def test_record_timestamp_changed_on_an_otherwise_identical_note_stops_replay(self):
+        self.ranked["items"] = [
+            {**self.ranked["items"][0], "recorded_at": "2027-01-01T10:00:00Z"}
+        ]
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            self.views()
+
+    def test_request_from_a_different_topic_invalidates_unchanged_results(self):
+        self.wire["searches"]["ranked"]["request"]["hints"] = "Unrelated"
+        with self.assertRaisesRegex(ValueError, "request"):
             self.views()
