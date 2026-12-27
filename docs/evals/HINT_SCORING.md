@@ -151,3 +151,69 @@ the scores and relative order of the unchanged notes. A higher score
 alone is not a gain in evidence. A direction that appears in only one
 language, budget or wording remains conditional. Do not combine these
 examples with the 14 earlier projects into a performance estimate.
+
+## What the tied scores explain
+
+**None of the omitted required notes tied at either boundary.** Each
+row counts 104 required note occurrences across the 14 original
+projects, two wordings and two write orders. H and B produced the same
+counts separately. Both had ties across 64 on all 56 original wide
+searches. None of those ties cost a required note.
+
+| Last position | Visible | No match | Omitted at equal score | Omitted at lower score |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 28 | 12 | 0 | 64 |
+| 64 | 56 | 12 | 0 | 36 |
+
+Reversing writes left the completeness of every set unchanged at both
+depths, though individual positions changed. A tie-break change alone
+would not recover these missing notes.
+
+## Which inputs moved the linked notes?
+
+In both H and B the same **seven of eight** new complete sets at 64
+appeared with the new term counts and pairs in the competing rows,
+even when weights stayed fixed. The eighth appeared when only the
+weights changed. Removing adjacent pairs alone recovered none. The
+matched sets, analyzed lengths and the six central notes stayed fixed.
+
+Each line has 28 forward searches per mode. P substitutes the pair
+indicators, T the per-note counts and W the document frequencies from
+N. These are cumulative states. O is the original and N uses all three
+changes. Gains and losses compare consecutive steps in each sequence.
+
+| Transition | Complete at 8 | Gains / losses | Complete at 64 | Gains / losses |
+| --- | ---: | ---: | ---: | ---: |
+| O to P | 3 | 0 / 0 | 11 | 0 / 0 |
+| P to PT | 12 | 9 / 0 | 18 | 7 / 0 |
+| PT to N | 13 | 1 / 0 | 19 | 1 / 0 |
+| O to W | 4 | 1 / 0 | 12 | 1 / 0 |
+| W to WP | 4 | 0 / 0 | 12 | 0 / 0 |
+| WP to N | 13 | 9 / 0 | 19 | 7 / 0 |
+
+The gains from W and PT were disjoint at both depths. Their union
+exactly matched the gains at N. W alone helped only the first wording
+in Лютица. In both sequences, the step changing the word counts
+also exposed one new case of an unopposed old assignment at eight and
+two at 64. Three old-only results disappeared at eight. Removing
+a hit also removes the opportunity to score its pair. The T steps
+therefore measure the effect **after** the pairs have changed.
+
+For example, Iveroak H0 kept the handoff but ranked its workplace
+76th. Changing pairs alone left it 76th. Changing the weights alone
+put it 77th. With the new competing word counts and pairs it reached
+fourth at the old weights and fifth at the new weights. This is a
+change to the synthetic input, not a way to rewrite stored notes.
+
+### Recount the earlier ranks
+
+[Steps](scoring/steps.csv) gives positions for the former assignment
+A and notes C and D. Zero means no match. The min and max columns
+span all positions with that score, including the note itself.
+R reverses the original write order. For each cut, use the original
+[support key](crowded/support.csv) for the complete and old-only
+flags. A required note outside the cut can tie only if its minimum
+position is positive and inside the cut. For each project and arm,
+compare flags between states on the same row keys. The physical
+endpoints reuse the [original costs](ROUTINE_LOGS.md#cost). Intermediate
+states are calculations with no server traffic.
