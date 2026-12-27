@@ -1,0 +1,6 @@
+{
+  "Claremont": {"group":"Heron", "initial":"Bay 14", "replacement":"Bay 22"},
+  "Fenwick": {"group":"Alder", "initial":"Room 12", "replacement":"Room 19"},
+  "Синица": {"group":"Берег", "initial":"Площадка 4", "replacement":"Двор 7"},
+  "Таймыр": {"group":"Кедр", "initial":"Теплица 3", "replacement":"Теплица 8"}
+}

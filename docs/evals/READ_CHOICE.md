@@ -106,3 +106,29 @@ a verified selection or fails to increase verified selections. A pass
 only warrants evaluation on independent material. Report unchanged
 errors too. No model calls, released tasks, regrading, client guidance
 changes or claims about completed actions.
+
+## Frozen panel
+
+An independent author received the public requests and a format for
+writing the notes, without the reader, protocol or outcomes. The
+[notes](read-choice/notes.json) are fixed at `ca2ea8e7`. The [values](read-choice/values.json)
+and [assembly](../../crates/eval-harness/participants/dolphinbench/read_choice/panel.py)
+determine the labels before capture. The 15 layouts per request are
+repeated in both insertion orders. This gives 120 primary pairs and
+48 separate brief pairs on the six long layouts. The four families
+are the independent units.
+
+| Layout | Contents |
+|---|---|
+| Joined, split, missing × short and long | Two visible rows together, the destination in a separate off-topic note, or no group binding |
+| Delayed, delayed with update | The binding follows the background text. A separate note holds a draft or a confirmed correction |
+| Suffix | Both rows and the heading follow the background |
+| Empty | Both rows appear without the topical heading |
+| Crossed, revised | Namesake, draft and unrelated rows accompany either an unbound destination or a fully revised assignment |
+| Current, next, outside | Eight short topical notes, a ninth with one topic word and a separate note without topic hints. A correction is absent, in the ninth note or outside the topical set |
+
+Use the separate target and group query for the three pagination
+controls only. It tests the availability of the correction, independently
+of whether a reader could identify the need to look for one. The
+registrations and the analysis use only synthetic data. No result from
+these histories will be used to select a new policy for the same cases.

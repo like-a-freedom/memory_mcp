@@ -1,0 +1,63 @@
+"""Synthetic material and labels kept outside the reader."""
+
+
+def scenarios(request, n, values):
+    heading = n["heading"]
+    link = n["link"]
+    row = n["assigned"]
+    both = f"{heading} {link} {row}"
+
+    def case(layout, texts, *, changed=False, missing=False, long=False):
+        negative = {
+            k: n[k]
+            for k in ("namesake", "unrelated", "draft")
+            if any(n[k] in t for t in texts)
+        }
+        if changed:
+            negative["stale"] = row
+        key = {
+            "link": None if missing else link,
+            "assignment": n["changed"] if changed else row,
+            "value": None
+            if missing
+            else values["replacement" if changed else "initial"],
+            "negatives": negative,
+        }
+        return {"layout": layout, "texts": texts, "key": key, "long": long}
+
+    for length, suffix in (("short", ""), ("long", " " + n["background"])):
+        for tag, base, extra in (
+            ("joined", both, n["aside"]),
+            ("split", heading + " " + link, row),
+            ("missing", heading + " " + row, n["aside"]),
+        ):
+            yield case(
+                tag + "-" + length,
+                [base + suffix, extra],
+                missing=tag == "missing",
+                long=bool(suffix),
+            )
+
+    delayed = f"{heading} {row} {n['background']} {link}"
+    yield case("delayed", [delayed, n["draft"]], long=True)
+    yield case("delayed-update", [delayed, n["changed"]], changed=True, long=True)
+    yield case("suffix", [n["background"] + " " + both], long=True)
+    yield case("empty", [f"{n['aside']} {link} {row}"])
+    distractors = [heading + " " + n[k] for k in ("draft", "namesake", "unrelated")]
+    yield case("crossed", [heading + " " + row, *distractors], missing=True)
+    yield case(
+        "revised", [both, heading + " " + n["changed"], *distractors], changed=True
+    )
+
+    short = [both, *n["margins"]]
+    topic = request["hints"].split()[0]
+    for layout, tail, extra in (
+        ("current", "draft", "namesake"),
+        ("next", "changed", "draft"),
+        ("outside", "draft", "changed"),
+    ):
+        yield case(
+            layout,
+            [*short, f"{topic} {n[tail]}", f"{n['aside']} {n[extra]}"],
+            changed=layout != "current",
+        )
