@@ -215,6 +215,149 @@ async fn recall_hints_page_a_shortlist_without_skipping_later_sources() {
 }
 
 #[tokio::test]
+async fn overview_page_size_is_discoverable_with_its_bounds_and_detail_requirement() {
+    let tool = Client::new().await.tool("recall").await;
+    let schema = &tool["inputSchema"];
+    let size = &schema["properties"]["page_size"];
+    assert_eq!(size["type"], "integer");
+    assert_eq!(size["minimum"], 1);
+    assert_eq!(size["maximum"], 64);
+    let dependency = &schema["dependentSchemas"]["page_size"];
+    assert_eq!(dependency["required"], json!(["detail"]));
+    assert_eq!(dependency["properties"]["detail"]["const"], "overview");
+}
+
+#[tokio::test]
+async fn overview_page_size_can_combine_shortlists_without_changing_their_order() {
+    let mut client = Client::new().await;
+    let items = (0..13)
+        .map(|i| json!({"content":format!("Cobalt inspection log {i}.")}))
+        .collect::<Vec<_>>();
+    client.call("remember", json!({"items":items})).await;
+    let search = json!({"query":"Cobalt","hints":"inspection log","detail":"overview"});
+    let first = client.call("recall", search.clone()).await;
+    let a = &first["structuredContent"];
+    let second = client.call("recall", json!({"cursor":a["cursor"]})).await;
+    let b = &second["structuredContent"];
+    assert_eq!(a["items"].as_array().expect("default page").len(), 8);
+    let mut expected = a["items"].as_array().expect("default page").clone();
+    expected.extend_from_slice(b["items"].as_array().expect("rest"));
+    assert_eq!(expected.len(), 13);
+
+    let mut wide = search;
+    wide["snapshot"] = a["snapshot"].clone();
+    wide["page_size"] = json!(16);
+    let response = client.call("recall", wide).await;
+    let page = &response["structuredContent"];
+    assert_eq!(page["items"], json!(expected), "{page}");
+    assert_eq!(page["snapshot"], a["snapshot"]);
+    assert!(page.get("cursor").is_none());
+    assert_eq!(page["coverage"], "partial");
+    assert!(
+        page["limitations"]
+            .as_array()
+            .expect("limits")
+            .contains(&json!("search_hints"))
+    );
+}
+
+#[tokio::test]
+async fn overview_page_size_survives_the_cursor_and_keeps_unavailable_positions() {
+    let mut client = Client::new().await;
+    let saved = client
+        .call(
+            "remember",
+            json!({"items":[{"content":"Wind speed check."}]}),
+        )
+        .await;
+    let id = &saved["structuredContent"]["results"][0]["id"];
+    let absent = format!("src_v1_{}", "a".repeat(32));
+    let first = client
+        .call(
+            "recall",
+            json!({
+                "ids":[id,id,absent,id,id],"detail":"overview","page_size":2
+            }),
+        )
+        .await;
+    let a = &first["structuredContent"];
+    assert_eq!(a["next_source_offset"], 0);
+    let second = client.call("recall", json!({"cursor":a["cursor"]})).await;
+    let page = &second["structuredContent"];
+    assert_eq!(page["start_index"], 2);
+    assert_eq!(page["snapshot"], a["snapshot"]);
+    assert_eq!(page["items"].as_array().expect("page").len(), 2);
+    assert_eq!(page["items"][0], json!({"status":"unavailable"}));
+    assert_eq!(page["items"][1]["id"], *id);
+    assert_eq!(page["next_source_offset"], 0);
+}
+
+#[tokio::test]
+async fn overview_page_size_preserves_the_byte_limit_before_the_requested_count() {
+    let mut client = Client::new().await;
+    let saved = client
+        .call(
+            "remember",
+            json!({
+                "items":[{"content":"🧭".repeat(301)}]
+            }),
+        )
+        .await;
+    let id = &saved["structuredContent"]["results"][0]["id"];
+    let response = client
+        .call(
+            "recall",
+            json!({
+                "ids":vec![id;64], "detail":"overview", "page_size":64
+            }),
+        )
+        .await;
+    let page = &response["structuredContent"];
+    let shown = page["items"].as_array().expect("bounded page").len();
+    assert!((1..64).contains(&shown));
+    assert!(page.to_string().len() <= 32 * 1024);
+    assert_eq!(page["items"][shown - 1]["preview_offset"], 0);
+    assert_eq!(page["next_source_offset"], 0);
+    let resumed = client
+        .call("recall", json!({"cursor":page["cursor"]}))
+        .await;
+    assert_eq!(resumed["structuredContent"]["start_index"], shown);
+}
+
+#[tokio::test]
+async fn overview_page_size_rejects_non_overview_requests() {
+    let mut client = Client::new().await;
+    let err = client
+        .call("recall", json!({"hints":"ice coverage","page_size":12}))
+        .await;
+    assert_eq!(err["structuredContent"]["field"], "page_size");
+}
+
+#[tokio::test]
+async fn overview_page_size_cannot_exceed_the_selection_bound() {
+    let mut client = Client::new().await;
+    let err = client
+        .call(
+            "recall",
+            json!({"query":"ice","detail":"overview","page_size":65}),
+        )
+        .await;
+    assert_eq!(err["structuredContent"]["field"], "page_size");
+}
+
+#[tokio::test]
+async fn overview_page_size_cannot_issue_a_cursor_without_progress() {
+    let mut client = Client::new().await;
+    let err = client
+        .call(
+            "recall",
+            json!({"query":"ice","detail":"overview","page_size":0}),
+        )
+        .await;
+    assert_eq!(err["structuredContent"]["field"], "page_size");
+}
+
+#[tokio::test]
 async fn recall_hints_prefer_a_focused_entry_to_a_long_passing_mention() {
     let mut client = Client::new().await;
     let focused = "Basalt glaze requires slow cooling.";

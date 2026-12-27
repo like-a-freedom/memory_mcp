@@ -22,7 +22,11 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
 #[serde(deny_unknown_fields)]
 #[schemars(extend(
     "oneOf"=[{"anyOf":[{"required":["query"]},{"required":["hints"]}]},{"required":["ids"]},{"required":["cursor"]}],
-    "dependentSchemas"={"cursor":{"maxProperties":1},"include_partial":{"required":["query"],"not":{"required":["hints"]}}},
+    "dependentSchemas"={
+        "cursor":{"maxProperties":1},
+        "include_partial":{"required":["query"],"not":{"required":["hints"]}},
+        "page_size":{"required":["detail"],"properties":{"detail":{"const":"overview"}}}
+    },
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
@@ -54,6 +58,9 @@ pub struct RecallParams {
         skip_serializing_if = "Option::is_none"
     )]
     detail: Option<RecallDetail>,
+    /// Only with detail=overview. Limit positions per page (1–64). With hints, default 8. Larger pages cost more context. Order and byte limit stay fixed. Send any cursor alone.
+    #[schemars(default, with = "u8", skip_serializing_if = "Option::is_none", extend("minimum"=1,"maximum"=64))]
+    page_size: Option<u8>,
     /// Reuse both cutoffs from a previous read. Omit valid_at and known_at.
     #[schemars(default, with = "String", skip_serializing_if = "Option::is_none")]
     snapshot: Option<String>,
@@ -106,6 +113,18 @@ impl RecallParams {
                 "Send the cursor alone. It carries the detail level and filters. With selection_limit, narrow the query or window on the same snapshot for matches outside this selection.",
             ));
         }
+        let bad_size = || {
+            (
+                "page_size",
+                "Use an integer from 1 to 64 with detail=overview.",
+            )
+        };
+        if fields
+            .get("page_size")
+            .is_some_and(|v| v.as_u64().is_none_or(|n| n > u64::from(u8::MAX)))
+        {
+            return Err(bad_size());
+        }
         if fields
             .get("hints")
             .is_some_and(|v| v.as_str().is_none_or(|s| s.trim().is_empty()))
@@ -139,6 +158,15 @@ impl RecallParams {
             return Err(invalid());
         }
         let p: Self = serde_json::from_value(value).map_err(|_| invalid())?;
+        let detail = p.detail.unwrap_or_default();
+        let page_size = p
+            .page_size
+            .map(|size| {
+                std::num::NonZeroU8::new(size)
+                    .filter(|&size| detail.accepts_page_size(size))
+                    .ok_or_else(bad_size)
+            })
+            .transpose()?;
         let selector = match (p.query, p.hints, p.ids, p.cursor) {
             (None, None, None, Some(key)) => return Ok(RecallRequest::Resume(key)),
             (query, Some(hints), None, None)
@@ -180,7 +208,8 @@ impl RecallParams {
             selector,
             boundary,
             window,
-            detail: p.detail.unwrap_or_default(),
+            detail,
+            page_size,
         })
     }
 }

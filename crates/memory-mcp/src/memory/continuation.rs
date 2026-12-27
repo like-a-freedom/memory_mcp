@@ -33,6 +33,8 @@ struct Cursor {
     snapshot: String,
     ids: Vec<String>,
     detail: RecallDetail,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    page_size: Option<std::num::NonZeroU8>,
     digest: [u8; 32],
     index: usize,
     offset: usize,
@@ -117,6 +119,7 @@ impl RecallPages {
             RecallRequest::Select {
                 selector: RecallSelector::AutomaticQuery(query.into()),
                 detail,
+                page_size: None,
                 boundary: snapshot.into(),
                 window: None,
             },
@@ -130,15 +133,19 @@ impl RecallPages {
         access: &PolicyTagVisibility,
         request: RecallRequest,
     ) -> Result<SourcePage, MemoryError> {
-        let (selector, detail, boundary, window) = match request {
+        let (selector, detail, page_size, boundary, window) = match request {
             RecallRequest::Resume(token) => return self.resume(owner, access, &token).await,
             RecallRequest::Select {
                 selector,
                 detail,
+                page_size,
                 boundary,
                 window,
-            } => (selector, detail, boundary, window),
+            } => (selector, detail, page_size, boundary, window),
         };
+        if page_size.is_some_and(|size| !detail.accepts_page_size(size)) {
+            return Err(MemoryError::Validation("invalid overview page size".into()));
+        }
         match &selector {
             RecallSelector::Ids(ids) => validate_selection(owner, ids)?,
             RecallSelector::Hints { query, hints } => {
@@ -207,6 +214,7 @@ impl RecallPages {
             selection_truncated: read.limitations.contains(&SourceLimitation::Truncated),
             snapshot,
             detail,
+            page_size,
             ids,
             digest: membership(&read, subject.as_ref())?,
             index: 0,
@@ -228,6 +236,7 @@ impl RecallPages {
             RecallRequest::Select {
                 selector: RecallSelector::Ids(ids.to_vec()),
                 detail,
+                page_size: None,
                 boundary: None.into(),
                 window: None,
             },
@@ -267,6 +276,7 @@ impl RecallPages {
             RecallRequest::Select {
                 selector: RecallSelector::Ids(ids.to_vec()),
                 detail,
+                page_size: None,
                 boundary: Some(snapshot).into(),
                 window: None,
             },

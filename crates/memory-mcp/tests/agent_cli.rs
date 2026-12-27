@@ -122,6 +122,41 @@ fn recall_hints_find_an_earlier_value_across_processes() {
 }
 
 #[test]
+fn overview_page_size_is_retained_across_cli_processes() {
+    let store = tempfile::tempdir().expect("temporary store");
+    let saved = invoke(
+        &store,
+        "remember",
+        json!({"items":[{"content":"North."},{"content":"East."},{"content":"South."}]}),
+        false,
+        true,
+    );
+    let rows = &saved["results"];
+    let page = invoke(
+        &store,
+        "recall",
+        json!({
+            "ids":[rows[0]["id"],rows[1]["id"],rows[2]["id"]],
+            "detail":"overview","page_size":1
+        }),
+        false,
+        true,
+    );
+    let next = invoke(
+        &store,
+        "recall",
+        json!({"cursor":page["cursor"]}),
+        false,
+        true,
+    );
+    assert_eq!(next["snapshot"], page["snapshot"]);
+    assert_eq!(next["start_index"], 1);
+    assert_eq!(next["items"].as_array().expect("page").len(), 1);
+    assert_eq!(next["items"][0]["content"], "East.");
+    assert_eq!(next["next_source_offset"], 0);
+}
+
+#[test]
 fn recall_continues_across_processes_only_in_the_original_store() {
     let store = tempfile::tempdir().unwrap();
     let content = "private-marker Atlas production database ".repeat(120);

@@ -117,9 +117,12 @@ pub(crate) fn bounded_observations(mut sizes: impl ExactSizeIterator<Item = usiz
     (1..=64).contains(&sizes.len()) && sizes.all(|bytes| bytes <= 256 * 1024)
 }
 
+/// Maximum number of pinned source positions, including unavailable IDs.
+pub(crate) const RECALL_SELECTION_LIMIT: usize = 64;
+
 /// Bound work and the maximum echoed ID bytes before processing a selection.
 pub(crate) fn bounded_ids(ids: &[String]) -> bool {
-    ids.len() <= 64
+    ids.len() <= RECALL_SELECTION_LIMIT
         && ids
             .iter()
             .all(|id| !id.trim().is_empty() && id.len() <= 128)

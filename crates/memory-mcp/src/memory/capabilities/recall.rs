@@ -92,11 +92,20 @@ pub enum RecallDetail {
     Overview,
 }
 
+impl RecallDetail {
+    pub(crate) fn accepts_page_size(self, size: std::num::NonZeroU8) -> bool {
+        self == Self::Overview
+            && usize::from(size.get()) <= crate::memory::api::RECALL_SELECTION_LIMIT
+    }
+}
+
 pub enum RecallRequest {
     Resume(String),
     Select {
         selector: RecallSelector,
         detail: RecallDetail,
+        /// Optional position cap for an overview page, independent of selection.
+        page_size: Option<std::num::NonZeroU8>,
         boundary: RecallBoundary,
         window: Option<EvidenceWindow>,
     },

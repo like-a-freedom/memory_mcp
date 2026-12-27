@@ -72,6 +72,7 @@ pub(crate) async fn verify_upgraded_recall(db: BoundDbClient) -> Result<usize, M
                     RecallRequest::Select {
                         selector: RecallSelector::Ids(ids),
                         detail: RecallDetail::Brief,
+                        page_size: None,
                         boundary: RecallBoundary::Times {
                             valid_at: Some(at),
                             known_at: Some(at),

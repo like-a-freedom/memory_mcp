@@ -2406,6 +2406,13 @@ The default stdio and HTTP catalogs expose at most three operations. Inspect
 | `recall` | `memory:read` | Discover earlier decisions with `{"hints":"hoist load inspection"}`. Add `"query":"L-4"` to require an identifier. Verify all `search_hints` leads in the sources. Use `query` alone for specific lookups, optionally with `include_partial`. Check selected `ids` with the same snapshot and window. Send a continuation `cursor` alone. |
 | `retract` | `memory:retract` | Supply verified public `ids` and a nonblank `reason`. Check each outcome. Withdrawal preserves history. |
 
+For a crowded search, `{"hints":"hoist load inspection","detail":"overview","page_size":16}`
+asks for up to 16 sources in one call. The default with `hints` is eight.
+Wider pages use more context. The 32 KiB cap still applies. When
+`preview_offset` is present, even at zero, part of the text is missing.
+Reopen the relevant IDs with the same snapshot and window at full detail.
+See the [recall guide](skills/memory-recall/SKILL.md).
+
 Replace MCP `ingest` and `extract` with one `remember`. Replace `assemble_context`
 and `explain` with `recall` and use `detail` set to `full` for evidence. Internal
 episode and fact identifiers are invalid withdrawal targets. Refresh client

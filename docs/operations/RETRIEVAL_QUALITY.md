@@ -13,6 +13,7 @@ queries, tokens and credentials out of diagnostics.
 | Empty result | Verify required names, codes and values. Move optional words to `hints`. If all clues are optional, use `hints` alone |
 | Only partial matches or `search_hints` | Inspect the actual source for each condition. A lead can omit a required detail |
 | Many long items | Scan with `detail: "overview"` and reopen selected `ids` at full detail. Check quotes, attribution and conflicts |
+| Crowded results | With `detail: "overview"`, set `page_size` (1–64) to trade context per page for fewer reads. A present `preview_offset`, including zero, marks shortened text. Reopen relevant IDs on the same snapshot and window |
 | More pages | Send `cursor` alone. With `selection_limit`, narrow the request or split the time window |
 | Unexpected time range | Check the returned window and axis. Reuse the same `snapshot` for a related read, repeat the window and omit both clocks |
 | Existing Russian terms miss inflections | Check [migration 075](CYRILLIC_FTS_UPGRADE.md) for the affected database |

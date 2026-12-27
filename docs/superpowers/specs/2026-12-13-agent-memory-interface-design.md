@@ -79,6 +79,7 @@ source. Reject request-wide failures before accepting any item.
 | `ids` | Addressed array of source or claim IDs |
 | `cursor` | Opaque continuation used alone |
 | `detail` | Optional `brief`, `standard` (default), `full` or `overview` |
+| `page_size` | Optional integer from 1 to 64, only with `detail: "overview"` |
 | `valid_at` | Optional world-time cutoff |
 | `known_at` | Optional knowledge-time cutoff |
 | `snapshot` | Optional opaque handle for reusing temporal boundaries across reads |
@@ -262,8 +263,8 @@ considers every term optional. Do not suggest dropping a resolved
 subject, relaxing a mixed selection or repeating an existing discovery
 request unchanged. Never relax a required term automatically.
 
-Keep the ordinary pinned selection and cap discovery pages at eight
-positions. Return partial coverage and `search_hints` on every page, even
+Keep the ordinary pinned selection. Cap discovery pages at eight
+positions by default. Return partial coverage and `search_hints` on every page, even
 on a miss. Mark every selected item `partial_match`. Use the same
 continuation and addressed verification rules as other searches.
 
@@ -291,7 +292,13 @@ Return `next_source_offset` only alongside a cursor. A positive offset
 continues the current source, and zero starts the next selection position.
 This is a hint, never a request parameter. A cursor can still be invalidated.
 For queries and IDs, `overview` preserves selection order and returns up to
-300 Unicode scalars per source. IDs return prefixes. Combined searches
+300 Unicode scalars per source. An explicit `page_size` replaces
+the default position cap for overview, including discovery. Count
+unavailable positions. The byte limit can end the page sooner.
+The cursor carries the cap across reads. Earlier handles retain
+the defaults. Changing page size cannot change selection, ranking,
+access checks, date limits or the number of sources pinned.
+IDs return prefixes. Combined searches
 prioritize matching required terms. Search previews favor a contiguous
 passage containing distinct numeric tokens and then distinct words near each
 other. If no term matches the source by spelling, use the same priorities

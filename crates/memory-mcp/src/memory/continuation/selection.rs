@@ -2,12 +2,13 @@
 use super::Addressed;
 use crate::MemoryError;
 use crate::memory::{
-    api::{PolicyTagVisibility, RecallSelector, RecalledObservation, SourceRead, SubjectMatch},
+    api::{
+        PolicyTagVisibility, RECALL_SELECTION_LIMIT, RecallSelector, RecalledObservation,
+        SourceRead, SubjectMatch,
+    },
     episode_context_store::AssertionLookup,
     episode_store::ObservationSnapshot,
 };
-
-const SEARCH_LIMIT: usize = 64;
 
 pub(super) struct Selection {
     pub(super) read: Addressed,
@@ -41,7 +42,9 @@ pub(super) async fn select(
         .as_deref()
         .or(hints.as_deref())
         .ok_or_else(|| MemoryError::Validation("invalid recall query".into()))?;
-    let mut found = view.search_sources(access, topic, SEARCH_LIMIT).await?;
+    let mut found = view
+        .search_sources(access, topic, RECALL_SELECTION_LIMIT)
+        .await?;
     project_evidence(view, access, &mut found.selection.items).await?;
     let ids = found
         .selection
@@ -79,7 +82,7 @@ async fn project_evidence(
     let claims = view
         .visible_assertions(AssertionLookup::ForSources, &ids, access.allowed_tags())
         .await?;
-    if claims.len() <= SEARCH_LIMIT {
+    if claims.len() <= RECALL_SELECTION_LIMIT {
         for source in sources {
             let mut matching = claims.iter().filter(|c| {
                 c.source == source.source_id

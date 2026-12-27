@@ -443,10 +443,13 @@ impl RecallPages {
             read.limitations.push(SourceLimitation::PartialMatchesOnly);
         }
         read.selection.drain(..cursor.index);
-        let more = cursor.hints.is_some() && read.selection.len() > HINT_PAGE_SIZE;
-        if more {
-            read.selection.truncate(HINT_PAGE_SIZE);
-        }
+        let limit = match cursor.page_size {
+            Some(size) => usize::from(size.get()),
+            None if cursor.hints.is_some() => HINT_PAGE_SIZE,
+            None => read.selection.len(),
+        };
+        let more = read.selection.len() > limit;
+        read.selection.truncate(limit);
         if cursor.offset > 0 {
             let item = read
                 .selection
