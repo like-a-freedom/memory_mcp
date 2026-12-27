@@ -191,3 +191,24 @@ The private V and N JSON records have concatenated SHA-256
 `7f341d2d06fd6212f629e14d552bc21b94cb56ad2751588b42a1a3d6cfb8fd88`
 in project order, V before N. Recounting against the replies matched
 all 224 comparisons, including order, exposure, timing and bytes.
+
+## Archive exposure · rules before counting
+
+The synthetic records repeat their headings. How often do the actual
+[3.4.0 searches](dolphinbench-2026-12-25/reads.csv) even show a similar
+pattern? Use all successful query, hints and combined searches before
+the first request for a required tool. Verify counts, selectors and
+primary bytes on the archived replies. Include blank searches in the
+denominator. Inspect up to the first eight primary texts in order.
+Do not score answers, replay calls, select by outcome or publish text.
+
+Count pages with at least one pair of nonempty Unicode word sets at
+Jaccard similarity ≥ 0.70 after case folding. Use the same threshold
+as in the [earlier design](CROWDED_SOURCES.md#decision-and-costs).
+Separately, on full eight-item prefixes, check for at least two distinct
+words from the public query and hints together, each appearing in at
+least seven items. Neither indicator implies redundant meaning. Count
+distinct tasks as well as searches. Break out the previously defined
+[119 failures with incomplete sources](RECALL_HINT_DIAGNOSTICS.md#before-the-first-request-for-a-required-tool)
+only after computing both indicators. Report counts for all selectors.
+No answer key contributes to the indicators or any product rule.

@@ -60,6 +60,12 @@ across wordings and write orders under hints alone. Interleaving two
 time windows doubled the calls at eight notes and never completed a
 new set. This was a controlled test with repeated routine logs.
 
+**27 December · [Routine records competing for space](ROUTINE_LOGS.md#results).**
+Varying the routine sentences preserved complete evidence. Replacing
+role labels in those records changed ranking without changing which
+notes matched. It revealed more complete sets and introduced new
+unopposed old assignments. The search implementation stayed fixed.
+
 **27 December · [A second search for the visible team](VISIBLE_BINDING.md#results).**
 On 3.5.0 a deterministic reader verified **112 of 144** answerable
 variants with the lookup and 96 with paging. It gained 32 and lost

@@ -37,6 +37,7 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Can the first read identify the current owner in time to verify the destination?](issues/19-responsibility-first.md) Replacing a topic word with the role gained 72 verified answers and lost 16 against each control. All losses involved paraphrases. Reject the rule and [test wording while keeping both topic clues](issues/21-paraphrased-corrections.md).
 - [Does search miss corrections under paraphrase when both topic clues stay?](issues/21-paraphrased-corrections.md) Only one correction disappeared. Neither wording found the destination in either split handoff. [Check crowded histories](issues/22-crowded-sources.md) first. The [client clarification study](issues/20-check-before-asking.md) needs a separate budget.
 - [Can a full first page preserve related evidence without displacing corrections?](issues/22-crowded-sources.md) A fixed time split lost complete sets without a gain. Only two of eight split projects kept both links across variants with hints. [Separate repeated prose and term coverage](issues/23-repeated-logs.md).
+- [Does routine wording or overlap with the request displace a matching update?](issues/23-repeated-logs.md) Role labels in routine notes affected complete evidence in six projects at 64. Sentence variation alone did not. No retrieval change.
 
 ## Not yet specified
 
