@@ -132,6 +132,10 @@ def _view(record, labels):
 
 
 def _single(page):
+    if {"truncated", "selection_limit", "source_preview"}.intersection(
+        page.get("limitations", [])
+    ):
+        raise ValueError("Unexpected search truncation")
     if (
         "cursor" in page
         or "next_source_offset" in page
@@ -141,6 +145,19 @@ def _single(page):
         or page["window"].get("inferred") is not False
     ):
         raise ValueError("Unexpected page boundary or window")
+
+
+def _check_references(data, originals):
+    if isinstance(data, list):
+        for item in data:
+            _check_references(item, originals)
+    if isinstance(data, dict):
+        if "source_id" in data:
+            entry = originals.get(data["source_id"])
+            if not entry or data.get("quote", "") not in entry["content"]:
+                raise ValueError("Reference outside verified source scope")
+        for value in data.values():
+            _check_references(value, originals)
 
 
 def _reference(history, ids, withdrawn, ref):
@@ -159,7 +176,9 @@ def _reference(history, ids, withdrawn, ref):
             note["observed_at"],
         ):
             raise ValueError("Changed source text or date")
-    return {r["id"]: r for r in ref["items"][:6]}
+    originals = {r["id"]: r for r in ref["items"][:6]}
+    _check_references(ref, originals)
+    return originals
 
 
 def _validate(record, args, ref, originals):
@@ -170,6 +189,7 @@ def _validate(record, args, ref, originals):
     page = record["page"]
     check_scope(page, args, {}, within=ref)
     _single(page)
+    _check_references(page, originals)
     seen = set()
     for row in page["items"]:
         key = row.get("id")
@@ -184,11 +204,11 @@ def _validate(record, args, ref, originals):
         ):
             raise ValueError("Unexpected search passage")
         seen.add(key)
+    return _view(record, dict(zip(originals, LETTERS, strict=True)))
 
 
 def verify(history, wire, *, mirror, topic_first):
     ids = _ids(wire["receipts"], mirror)
-    labels = dict(zip(ids[:6], LETTERS, strict=True))
     ref = wire["reference"]
     originals = _reference(history, ids, wire["withdrawn"], ref)
     views = {}
@@ -197,6 +217,5 @@ def verify(history, wire, *, mirror, topic_first):
         wire["searches"],
         strict=True,
     ):
-        _validate(record, args, ref, originals)
-        views[q, arm] = _view(record, labels)
+        views[q, arm] = _validate(record, args, ref, originals)
     return [(views[q, 0], views[q, 1]) for q in (0, 1)]

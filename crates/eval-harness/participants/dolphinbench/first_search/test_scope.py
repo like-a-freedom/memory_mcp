@@ -146,3 +146,59 @@ class Replay(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "sessions"):
             tables([HISTORY], [], [self.wire])
+
+    def test_partial_keyword_match_can_still_return_the_full_passage(self):
+        self.page["items"] = [
+            dict(self.page["items"][0], partial_match=True, preview_offset=0)
+        ]
+        self.page["limitations"] = ["search_hints"]
+        self.assertEqual(self.replay()[0][1].order, "A")
+
+    def test_truncation_without_a_cursor_is_not_a_complete_ranking(self):
+        self.page["limitations"] = ["search_hints", "truncated", "selection_limit"]
+        with self.assertRaisesRegex(ValueError, "truncation"):
+            self.replay()
+
+    def test_conflict_cannot_reference_the_withdrawn_note(self):
+        self.page["conflicts"] = [
+            [{"source_id": "9", "claim_id": "c"}, {"source_id": "1", "claim_id": "d"}]
+        ]
+        with self.assertRaisesRegex(ValueError, "scope"):
+            self.replay()
+
+    def test_excluded_source_cannot_establish_a_subject(self):
+        self.page["subject"] = {"bindings": [{"source_id": "7", "name": "Raven"}]}
+        with self.assertRaisesRegex(ValueError, "scope"):
+            self.replay()
+
+    def test_nested_evidence_cannot_cite_a_future_observation(self):
+        self.page["items"] = [
+            dict(self.page["items"][0], evidence=[{"source_id": "8", "quote": "Later"}])
+        ]
+        with self.assertRaisesRegex(ValueError, "scope"):
+            self.replay()
+
+    def test_source_preview_without_cursor_stops_replay(self):
+        self.page["limitations"] = ["source_preview"]
+        with self.assertRaisesRegex(ValueError, "truncation"):
+            self.replay()
+
+    def test_collection_stops_at_first_oversized_record(self):
+        from unittest.mock import patch
+
+        from first_search.search import capture
+
+        big = "Ж" * 114
+        history = {**HISTORY, "messages": [big, *HISTORY["messages"][1:]]}
+        self.wire["reference"]["items"][0]["content"] = big
+        with patch("first_search.search.Server") as server:
+            call = server.return_value.call
+            call.side_effect = [
+                {"structuredContent": {"results": self.wire["receipts"]}},
+                {"structuredContent": {"results": self.wire["withdrawn"]}},
+                {"structuredContent": self.wire["reference"]},
+                {"structuredContent": self.wire["searches"][0]["page"]},
+                AssertionError("Continued past the first byte violation"),
+            ]
+            with self.assertRaisesRegex(ValueError, "byte"):
+                capture("unused", history, mirror=False, topic_first=True)
