@@ -238,14 +238,16 @@ On 2026-12-27, the focused stdio work passed six controlled transport/shared
 validation tests and five subprocess regressions with two test threads.
 An earlier 25-way subprocess attempt hit startup timeouts; it does not
 establish parallel startup capacity. Use bounded test concurrency.
-On the same date the HTTP batch/protocol targets passed 29/78 tests locally
-with the CI feature set and two test threads. Final shipping checks must be
-taken from the release commit's CI logs; a source/test link alone is not a
-recorded pass.
+On the same date all 29 HTTP batch tests and all 78 HTTP protocol tests
+passed locally with the CI feature set and two test threads. A separate
+stdio probe used Python jsonschema with Draft 2020-12 and format checking.
+It validated the input and output schemas of all six tools, representative
+requests and successful results, and JSON text against structured content.
+These samples cannot cover every argument combination or client.
 
-No new complete official conformance-suite run, independent six-tool schema
-validation, client-version matrix, production proxy qualification or capacity
-certification is recorded by this guide. The dated v2 experiments remain
+Use the release commit's CI logs for shipping checks. This guide records
+no complete official conformance-suite run, client-version matrix, production
+proxy qualification or capacity certification for v3. The dated v2 experiments remain
 [historical evidence](CONFORMANCE_V2.md). HTTP cancellation tests that use
 an in-process router or controlled transport do not prove direct TCP/proxy
 disconnect behavior. Optional prompts, completion, sampling, roots and
