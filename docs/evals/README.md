@@ -67,6 +67,9 @@ Varying the routine sentences preserved complete evidence. Replacing
 role labels in those records changed ranking without changing which
 notes matched. It revealed more complete sets and introduced new
 unopposed old assignments. The search implementation stayed fixed.
+In a separate [archive check](ROUTINE_LOGS.md#what-appeared-on-the-archived-pages),
+seven of 545 replies with two or more primary texts showed a similar
+pair among the first eight.
 
 **27 December · [A second search for the visible team](VISIBLE_BINDING.md#results).**
 On 3.5.0 a deterministic reader verified **112 of 144** answerable

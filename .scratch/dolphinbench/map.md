@@ -39,6 +39,10 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Can a full first page preserve related evidence without displacing corrections?](issues/22-crowded-sources.md) A fixed time split lost complete sets without a gain. Only two of eight split projects kept both links across variants with hints. [Separate repeated prose and term coverage](issues/23-repeated-logs.md).
 - [Does routine wording or overlap with the request displace a matching update?](issues/23-repeated-logs.md) Role labels in routine notes affected complete evidence in six projects at 64. Sentence variation alone did not. No retrieval change.
 
+## Next question
+
+[Which scoring component pushes matching updates below the selection limit?](issues/24-hint-scoring.md) Start with a faithful reproduction of the existing order. The [archive counts](../../docs/evals/ROUTINE_LOGS.md#what-appeared-on-the-archived-pages) give little reason to prioritize page-level duplicate removal.
+
 ## Not yet specified
 
 Which change to date interpretation, identifier handling, ranking, semantic search or context assembly merits a paired test still depends on independent evidence. Revisit server changes after isolating losses that persist across client search and revision checks.

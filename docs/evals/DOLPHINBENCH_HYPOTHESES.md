@@ -47,6 +47,7 @@ help choose a test. They cannot predict how many tasks a fix will recover.
 | [Only empty results need another read](DOLPHINBENCH_FULL_RESULTS.md#how-much-would-one-more-read-have-found-before-the-effect) | **Rejected.** Of 42 failures with a possible gain, only 17 began with an empty reply. | Test incomplete and misleading answers. Do not select a continuation with the key. |
 | [More text alone resolves the remaining errors](DOLPHINBENCH_FULL_RESULTS.md#reading-a-source-did-not-guarantee-faithful-execution) | **Insufficient.** The agent received a complete listed message per fact in 69/71 failures with all links. | Check exceptions, authorship, time and the actual change. A listed source may omit the decisive clause. |
 | [Relaxing the combined query and hints would address most gaps](RECALL_HINT_DIAGNOSTICS.md#how-often-the-full-run-used-these-searches) | **Little exposure.** Before the first required tool request, only 5/119 failures with incomplete links had used this combination. In the separate replay before the first required effect, optional clues closed all gaps on page one in 4/46 failures needing separate sources and in 20/46 after 690 pages. | Investigate selection and ordering on crowded histories. Preserve explicit constraints. The two samples of 119 overlap on 114 keys. |
+| [Nearly identical texts crowd the first page](ROUTINE_LOGS.md#what-appeared-on-the-archived-pages) | **Little visible exposure.** Seven of 545 replies with at least two primary texts had a similar pair in the first eight. In 17 of 119 failures with incomplete sources, a hints-only reply had both repeated query words and a selection limit. | Defer page-level duplicate removal. Repeated terms need not imply duplicate content. The counts do not explain individual failures. |
 
 ## Search
 
@@ -120,6 +121,7 @@ agent prompts and product rules.
 
 | Question | What would resolve it? |
 | --- | --- |
+| What displaces a matching update before the 64-source cut? | Reproduce the [current ranking](../../crates/memory-mcp/src/memory/episode_store/observations/hints.rs) on small stores. Isolate adjacent pairs, word frequency, coverage and length one at a time. Include one-value corrections, namesakes, essential phrases and controls without a unique answer. |
 | Does checking available facts before asking help? | One [unread record](DRAFT_DIRECTORY.md#what-the-client-saw) contained both requested codes. Compare a reminder with the same client on fresh projects. Track unnecessary reads, justified questions, unsupported claims and completed work. |
 | Can a different message supply the same evidence? | Compare [faithful restatements](DOLPHINBENCH_STUDIES.md#check-the-multi-source-diagnosis), stale versions and other speakers. Hide which messages were listed. Check each effect at its own cutoff. |
 | Do dates constrain the note or the fact? | Cross announcement time with validity and later withdrawal. Compare [clues and time filters](DOLPHINBENCH_FULL_RESULTS.md#does-turning-a-year-into-a-date-filter-help) using only dates in the request. Reject wrong-period actions. |
