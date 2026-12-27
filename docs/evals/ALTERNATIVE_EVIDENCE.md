@@ -167,3 +167,42 @@ reuse, not statistical independence. If at least six such groups
 remain across two histories, keep the masked check next. Otherwise
 include independent new cases before interpreting a wider review.
 Keep mixed and repeated groups together in any later sampling.
+
+## Reuse results · 30 groups for 32 tasks
+
+**Eleven groups contained a failure and shared no qualifying fact
+or source ID with the earlier audit.** Eight were in Alex and three
+in Riley. The threshold holds. Keep all 32 tasks in the review,
+including passes, repeated evidence and the case with a prior display.
+
+| Grade | Tasks | Fact occurrences | Distinct facts | Sources | Full texts | Exact fragments | Fact–source pairs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fail | 13 | 15 | 14 | 25 | 25 | 25 | 26 |
+| Pass | 19 | 26 | 26 | 32 | 32 | 32 | 39 |
+| Combined | 32 | 41 | 38 | 51 | 51 | 51 | 58 |
+
+Twenty-nine tasks stood alone. The three tasks in the other group
+shared evidence across two failures and one success. That overlap
+is why the grade rows do not add up to the combined distinct counts.
+No supporting source duplicated the normalized full text of a listed
+source for the matched fact. The 51 exact fragments appeared in 64
+deliveries. Forty appeared once, nine twice and two three times.
+Whitespace and case normalization did not collapse further fragments.
+
+One failed task used a source displayed in the earlier sample. None
+of the qualifying fact IDs or supporting source IDs overlapped the
+earlier assigned facts or their listed sources respectively. The
+full-text check added no further overlaps. We used the entire trace
+for six earlier cases without a checked effect request. These are
+bounds on exposure, not a record of what a reader noticed.
+
+[Reuse rows](scope/reuse.csv) join the five-word table by persona,
+task and fact_index. Each row represents a fact and a qualifying
+display. Count distinct deliveries before counting fragments. A
+delivery can support several facts. All 73 rows correspond to 67
+task–fact–source combinations. Fact, source, full text (text),
+normalized fragment, exact fragment and delivery are separate local
+ordinals within each history. Group identifies connected tasks across
+the table. The other columns flag an exact normalized copy among the
+fact's listed texts and earlier exposure by fact ID, listed source ID,
+displayed source ID and full text. No raw identifiers are included.
