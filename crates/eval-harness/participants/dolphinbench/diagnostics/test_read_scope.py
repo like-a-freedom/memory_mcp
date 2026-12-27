@@ -198,12 +198,16 @@ class ReadingJournal(unittest.IsolatedAsyncioTestCase):
         with (
             patch("read_scope.attempt") as issue,
             patch("read_scope.replay", return_value=(verdict, {})),
+            patch("read_scope.asyncio.sleep") as wait,
+            patch("read_scope.monotonic", return_value=100),
         ):
             await execute(root, None, None, panel, reserved=reserved)
         names = [c.args[2].name for c in issue.await_args_list]
         self.assertNotIn(folder.name, names)
         self.assertEqual(len(names), 95)
         self.assertEqual(len(set(names)), 95)
+        self.assertEqual(wait.await_count, 94)
+        self.assertEqual({c.args[0] for c in wait.await_args_list}, {15})
 
     async def test_empty_reason_stops_dispatch_before_the_second_pass(self):
         from read_scope import execute

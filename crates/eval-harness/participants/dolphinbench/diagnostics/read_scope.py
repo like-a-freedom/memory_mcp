@@ -7,6 +7,7 @@ import subprocess
 import sys
 from itertools import batched
 from pathlib import Path
+from time import monotonic
 
 if __name__ == "__main__":
     sys.path[:0] = [str(Path(__file__).resolve().parents[i]) for i in (0, 1)]
@@ -116,9 +117,14 @@ async def execute(output, cli, auth, panel, *, reserved=None):
         reading, _ = replay(folder, text, options)
         validate(reading)
 
+    next_start = None
     for r, order in enumerate(orders):
         pending = [i for i in order if f"{r}-{i:02}" not in (reserved or {})]
         for batch in batched(pending, 1 if reserved else 4):
+            if reserved:
+                if next_start is not None:
+                    await asyncio.sleep(max(0, next_start - monotonic()))
+                next_start = monotonic() + 15
             async with asyncio.TaskGroup() as group:
                 for i in batch:
                     group.create_task(review(root / f"{r}-{i:02}", panel[i].text))

@@ -135,3 +135,11 @@ change may expose only allowlisted failure categories, HTTP status and
 the retry flag. It leaves requests, tools, retry behavior and scoring
 unchanged. Pin each new inventory and check the earlier files against
 their original hashes before proceeding.
+
+The serial continuation recorded eight readings before a stream
+disconnect with HTTP 429. The client reported that it would retry.
+We stopped the process and charged that slot. This error cannot
+identify the earlier failures. Keep all 21 reservations and space
+subsequent starts by at least 15 seconds, including across passes.
+Preserve the stop rule. The pacing delay falls outside individual
+reading times.
