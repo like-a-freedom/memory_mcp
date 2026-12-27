@@ -5,6 +5,15 @@ executable as the [owner study](OWNER_FIRST.md#costs-and-verification).
 These checks measure source selection. They do not grade actions or
 change the [full run](DOLPHINBENCH_FULL_RESULTS.md).
 
+**Decision.** Investigate how to keep related passages together when
+the result list is already full. [New prose](#what-changed-on-new-prose)
+showed two lost links after a wording change, but only one involved a
+correction. Both split handoffs lost the location even under literal
+wording. [Offline E5](#what-the-extra-candidates-bought) displaced
+useful evidence. Simply adding notes worked only when every note fit.
+The [full-run traces](#how-often-the-full-run-used-these-searches) give
+little reason to prioritize relaxing a mandatory query with hints.
+
 ## Where a paraphrase can lose a source
 
 The [earlier check](DOLPHINBENCH_HYPOTHESES.md#quick-check-with-both-topic-words--27-december)
@@ -272,6 +281,94 @@ and seedling preparation can extend beyond growing. Report these four
 broad pairs separately. The other eight are close in the stated contexts.
 Shared words remain eligible. The questions are public context, only the
 project, two topic words and supplied role terms enter the relevant calls.
+
+### What changed on new prose
+
+The two authors independently supplied six projects each. The rules
+were fixed in `b4d5e436`, the complete texts and weak labels in
+`cca88c98`. **Two of twelve projects lost complete evidence on changing
+A to B. None gained it.** One loss in each block, both in Russian.
+Only one was a correction. The other was a standing rule. These are
+the results for the first page of each search.
+
+| Search | Complete by block (of 6 each) | Close / 8 | Broad / 4 | Notes | Noise | Bytes | Median ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| T · topics | 0 + 0 | 0 | 0 | 47 | 41 | 21,920 | 64.4 |
+| A · topics and original wording | 4 + 3 | 4 | 3 | 78 | 42 | 32,021 | 66.9 |
+| B · topics and alternative wording | 3 + 2 | 2 | 3 | 67 | 42 | 28,017 | 66.3 |
+| P · project alone | 6 + 6 | 8 | 4 | 120 | 65 | 40,743 | 51.3 |
+
+* **Wording.** In Зарелика the change from lighting setup to lighting
+  adjustment lost both the original room and its correction. In
+  Лиорель the alternative for exhibition installation lost the standing
+  rule. Neither B search returned anything beyond the topic discussion.
+  Both A and B kept every T note in every project. B lost 11 notes
+  relative to A and added none. Several alternatives shared words with
+  the original role. This contrast tests the supplied wording, not
+  specifically synonyms with zero lexical overlap.
+* **Linked evidence.** In Pelunara and Тавериль both wordings found
+  the transfer F, which mentions one topic. Neither found the location
+  G, which names the new team but omits both topics and the role.
+  Even the literal wording missed that second link in both languages.
+* **Reasons to stop.** A and B each found explicit uncertainty with
+  responsibility in Orvenza. In Невалис both found the transfer but
+  missed the new team's unresolved location. Neither search covered
+  the required passages for either dispute. In Миролесь A returned
+  both orders without the priority rule or resolution status. B lost
+  both orders. In Brumelle both wordings omitted that context.
+* **Stale evidence.** None of the four searches showed the original
+  assignment without a challenge in the ten changed or unresolved
+  projects. A search that hides both also passes this narrow check.
+  We did not measure what an agent would decide.
+
+Every [search](hint-prose/reads.csv) finished in one call. No missing
+passage appeared later. No clipping, selection limit or unresolved
+cursor occurred. All 120 notes matched their addressed texts and dates.
+All 36 early, future or withdrawn controls were unavailable. P returned
+all ten notes per project, including 23 more incidental notes in total
+than A or B. These tiny projects all fit in one reply.
+
+**Equal count check.** The [eight-item cap](../../crates/memory-mcp/src/memory/continuation/page.rs)
+applies to searches with hints. An initial capture stopped on an
+incorrect assertion that it applied to P too. We discarded that
+attempt and repeated the panel with unchanged inputs. In a supplementary
+comparison, the first eight P notes covered 10/12 projects, missing
+both standing assignments. Offline E5 at eight also covered 10/12 with
+each wording. It kept the two standing assignments but missed the
+separate destination in Тавериль and the explicit uncertainty in
+Невалис. Both losses came from the second author. Of 96 notes, the P
+prefix included 53 noise notes, E5 included 53 with A and 55 with B.
+Neither policy dominates. P used newest observations first here.
+This panel did not reverse the write order.
+
+### How to check the prose rows
+
+Use the [capture setup](../../crates/eval-harness/participants/dolphinbench/binding/capture.py)
+with one isolated store per project. Set `texts` to the notes and
+`control` to the project and both topics. For `withdrawn` append both
+role strings to that control. Join terms with single spaces. Verify
+the Feb 1–10 observations by ID at Feb 28 UTC, in the Feb 1 inclusive
+to Apr 1 exclusive observation window of 2025. Also check the Jan 31,
+Mar 1 and retracted Feb 19 exclusions. Use the resulting snapshot for
+all four searches in the recorded order, cycling T A B P by zero-based
+project index. Use `overview`. Keep the supplied forms including the
+grammatical slip in the second Ветролия question. No question text
+outside the search terms enters the request.
+
+In reads.csv, first and later give the observed letters in order.
+Each row reports search calls, compact UTF-8 bytes of structured
+content and elapsed microseconds around the stdio tool call, excluding
+setup and validation. Totals include any continuation. Four workers
+completed capture in 66.64 seconds including setup. Single measurements
+on this host cannot establish a latency improvement. Raw replies with
+snapshot handles stay local. The SHA-256 of the concatenated JSON files
+in project order was `652115fd6b7287dd01e8642017bca456b2bece2e251be95fe5817df5b3b4f1d0`.
+
+For [offline orders](hint-prose/vectors.csv) use the same local E5
+procedure as above on all ten verified notes and the project followed
+by the exact hints for A or B. Take the first eight letters. The
+120 passages and 24 queries were ranked without the key. Neither
+offline ordering nor a prefix simulates an extra MCP call.
 
 ## How often the full run used these searches
 
