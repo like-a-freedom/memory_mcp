@@ -1,7 +1,8 @@
 # Does an identifier constrain the action, the earlier rule, or both?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: in progress
+Assignee: like-a-freedom
 Blocked by: 28
 
 ## Question
