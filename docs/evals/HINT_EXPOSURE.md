@@ -82,3 +82,79 @@ the original adjacent words, including separators introduced by words
 excluded from scoring. The submitted order breaks ties because these
 were sequential forward writes. Each candidate gets a score only after
 the 512 cut. Reconstruct the join by persona, task and call order.
+
+## Results for plain hints
+
+**In 18 of 119 failures, every missing listed link had a source in the
+reconstructed scoring pool of at least one plain search per link.**
+For nine of those failures every missing link even had a source in
+the selected list. These are counts of tasks that could potentially
+receive evidence. They are not estimates of extra passes.
+
+Only 33 of the 119 failures with prior reads and incomplete sources
+had a validated plain hint search. Twenty had other hints only.
+The remaining 66 had no successful hints-only search before the first
+checked request. In the 33 with plain hints, 26 had only plain searches
+among their hints and seven had a mix. The corresponding counts for
+the 67 passes with gaps were 21 plain only, two mixed, ten other hints
+only and 34 without any hints-only search. All groups can use queries.
+
+| Best stage per missing occurrence | Failed | Passed |
+| --- | ---: | ---: |
+| In the selected list but not seen | 21 | 28 |
+| Ranked below 64 within the first 512 | 17 | 1 |
+| Matched, outside the 512 | 3 | 1 |
+| Available at the clock, insufficient matching words | 16 | 8 |
+| Outside the clock only | 0 | 0 |
+| No plain search to inspect | 147 | 63 |
+| **Missing before the checked request** | **204** | **101** |
+
+Each cell below gives tasks with at least one / all missing links
+reachable at that depth. The columns accumulate. One task can use
+several searches. A listed message can support several occurrences.
+
+| Tasks with plain hints | Count | In 64 | In 512 | Any match |
+| --- | ---: | ---: | ---: | ---: |
+| Failures | 33 | 13 / 9 | 22 / 18 | 23 / 21 |
+| Of which plain only | 26 | 11 / 9 | 18 / 15 | 19 / 17 |
+| Of which mixed | 7 | 2 / 0 | 4 / 3 | 4 / 4 |
+| Passes | 23 | 17 / 16 | 18 / 17 | 19 / 18 |
+| Of which plain only | 21 | 15 / 14 | 16 / 15 | 17 / 16 |
+| Of which mixed | 2 | 2 / 2 | 2 / 2 | 2 / 2 |
+
+The [per-task rows](scoring/plain-gaps.csv) join to the task ledger.
+Keep graded rows with a positive prior read count and fewer prior
+facts with a primary source than required facts. We rechecked
+each read's linked count, the prior distinct listed source count
+and the union of prior links against the original records. Subtract
+the latter from the required count. For each stage add the columns
+through that stage. Compare with zero and with missing to obtain the
+two task totals. Verified and excluded count hints-only searches.
+
+## Cross-check registered after the plain results
+
+Prior replays already exhausted the agent's selections. Use those
+measurements to check the prediction beyond page one and extend
+the selected-list count to other hint syntax. Do not reopen any
+store. Restrict the earlier per-call replay records to the exact
+original persona, task, call order, transcript digest and the same
+cutoff as above. Where both records exist, require agreement.
+Use only the original selected list, never a broader search or a
+different date range as a substitute. Report any mismatch.
+
+Check the full set of listed occurrences in each predicted top 64
+against the available per-search records, including already seen
+links. On limited plain searches with an exhausted date partition,
+also compare the union to the predicted matches before the 512
+cut. Counts of linked facts cannot validate every ID or its rank.
+
+Across all 186 graded tasks with gaps, group hints-only calls under
+the original cutoff. Count tasks with all calls available, no calls
+or incomplete coverage separately. For any missing records bound the
+unknown contribution between zero and all remaining missing links.
+Use the [original aggregate replay](dolphinbench-2026-12-25/README.md#replay)
+to constrain this upper bound only where every previously seen primary
+link came from an original search chain. Include all successful
+selectors as a separate ceiling. Do not claim that paging is affordable,
+that a caller can pick a source with the key or that missing a listed
+message caused a failure.
