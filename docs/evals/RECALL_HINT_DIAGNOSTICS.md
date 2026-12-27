@@ -7,10 +7,10 @@ change the [full run](DOLPHINBENCH_FULL_RESULTS.md).
 
 **Decision.** Investigate how to keep related passages together when
 the result list is already full. [New prose](#what-changed-on-new-prose)
-showed two lost links after a wording change, but only one involved a
+lost complete support in two projects after a wording change. One lost a
 correction. Both split handoffs lost the location even under literal
 wording. [Offline E5](#what-the-extra-candidates-bought) displaced
-useful evidence. Simply adding notes worked only when every note fit.
+useful evidence. At eight slots, filling vacancies helped only where every note fit.
 The [full-run traces](#how-often-the-full-run-used-these-searches) give
 little reason to prioritize relaxing a mandatory query with hints.
 
@@ -185,6 +185,31 @@ variants, unnecessary abstentions numbered 120 for L, 12 for E, 32
 for R and 96 for each combined method. These are **one-read** checks.
 The [two-read result](OWNER_FIRST.md#results) has a different budget.
 
+### Was the missing evidence on the next page?
+
+This extra check uses the archived [path ledger](owner-first/results.csv).
+Keep the 128 crowded, answerable variants. Match letters as below.
+Check for both required letters in `opening`, then also in `second`
+**only when** `follow=cursor`. Count a remaining gap as absent only
+if the original search was exhausted. A new search for a team leaves
+the original cursor untested.
+
+| Opening | Both on page one | Completed later | Incomplete at exhaustion | Unread cursor with a gap |
+| --- | ---: | ---: | ---: | ---: |
+| Page · two topic words | 32 | 32 | 64 | 0 |
+| Role · one topic and role (L) | 24 | 16 | 40 | 48 |
+
+For the 80 variants needing two separate notes, Page never had both
+on the first page. It recovered 32 on the next page and still lacked
+a link in 48. Both wordings made the same Page request. Grouping by
+history, **eight of 20** recovered both links in both write orders.
+Those were the two layouts where both updates repeated a topic word.
+The other 12 histories never did. Role left 48 of the 80 cursors
+unread and the other 32 exhausted without complete evidence. No
+estimate of what those 48 cursors contained follows from this check.
+These small histories fit below the selection bound. They separate
+ordering from exclusion without measuring large-store effects.
+
 ### How to check the ranks
 
 Use the [320 rows](owner-first/diagnostic-ranks.csv). Match history,
@@ -196,8 +221,8 @@ is one note. R is reverse insertion order. For LE and LR keep the
 first occurrence of each letter in the concatenation. For F sum
 1/(60 + position) in L and E using one-based positions.
 
-The link and dest columns locate the two required passages. An empty
-field means no unique answer. The old column marks the original
+The link and dest columns locate the two required passages. If either
+is empty there is no unique answer. The old column marks the original
 assignment and address. The changes column lists update notes in
 observation order, which can differ from revision order. The three
 distractor columns are independent of selection. A split answer has
@@ -206,7 +231,11 @@ Exception, Missing and Disputed. Check for old without link, or old
 without dest in Destination.
 
 We checked all eligible texts and the three exclusions per store
-against the original journal. The 160 stores had 4–13 in-scope notes
+against the original journal. To rebuild the inputs use
+[schedule](../../crates/eval-harness/participants/dolphinbench/binding/run.py)
+with [owner_first](../../crates/eval-harness/participants/dolphinbench/binding/owner_first.py).
+Use each story’s texts and join the request target and role_hints
+with one space. These labels are weak. The 160 stores had 4–13 in-scope notes
 each. All contained the requested project. No search terms came from
 the key. The 84 distinct texts and eight query strings used the pinned
 local weights, tokenizer and config, verified by SHA-256. We used
@@ -321,6 +350,25 @@ the results for the first page of each search.
   projects. A search that hides both also passes this narrow check.
   We did not measure what an agent would decide.
 
+The two yes/no columns show complete support under the frozen key.
+Lost letters are notes in A missing from B. Noise counts follow the
+order T, A, B, P.
+
+| Project | A complete | B complete | Lost letters | Noise by search |
+| --- | --- | --- | --- | --- |
+| Lumetra | yes | yes | — | 4 / 4 / 4 / 5 |
+| Ветролия | yes | yes | — | 4 / 4 / 4 / 6 |
+| Pelunara | no | no | — | 3 / 3 / 3 / 5 |
+| Зарелика | yes | no | AEFJ | 4 / 4 / 4 / 5 |
+| Orvenza | yes | yes | — | 4 / 4 / 4 / 5 |
+| Миролесь | no | no | AFG | 2 / 2 / 2 / 3 |
+| Лиорель | yes | no | AG | 4 / 4 / 4 / 6 |
+| Vellun | yes | yes | — | 4 / 5 / 5 / 7 |
+| Тавериль | no | no | A | 3 / 3 / 3 / 7 |
+| Orvessa | yes | yes | A | 4 / 4 / 4 / 6 |
+| Невалис | no | no | — | 3 / 3 / 3 / 5 |
+| Brumelle | no | no | — | 2 / 2 / 2 / 5 |
+
 Every [search](hint-prose/reads.csv) finished in one call. No missing
 passage appeared later. No clipping, selection limit or unresolved
 cursor occurred. All 120 notes matched their addressed texts and dates.
@@ -333,7 +381,10 @@ applies to searches with hints. An initial capture stopped on an
 incorrect assertion that it applied to P too. We discarded that
 attempt and repeated the panel with unchanged inputs. In a supplementary
 comparison, the first eight P notes covered 10/12 projects, missing
-both standing assignments. Offline E5 at eight also covered 10/12 with
+both standing assignments under the frozen key. In Лиорель, G and J
+together could suggest the answer. Neither explicitly assigns exhibition
+work to the named team. The key requires A for that link.
+Offline E5 at eight also covered 10/12 with
 each wording. It kept the two standing assignments but missed the
 separate destination in Тавериль and the explicit uncertainty in
 Невалис. Both losses came from the second author. Of 96 notes, the P
