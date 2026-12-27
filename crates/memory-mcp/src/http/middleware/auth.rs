@@ -47,9 +47,9 @@ fn unauthorized_response(
             .and_then(|requirement| match requirement {
                 ScopeRequirement::Specific(scope) => Some(scope),
                 ScopeRequirement::AnyMemory => None,
+                ScopeRequirement::AllMemory => Some("memory:read memory:write memory:retract"),
             })
-            .map(|scope| format!(", scope=\"{scope}\""))
-            .unwrap_or_default();
+            .map_or_default(|scope| format!(", scope=\"{scope}\""));
         if let Ok(value) = axum::http::HeaderValue::from_str(&format!(
             "Bearer realm=\"memory-mcp\", resource_metadata=\"{metadata}\"{scope}"
         )) {
@@ -220,6 +220,9 @@ pub async fn authorize_scope(
             ScopeRequirement::AnyMemory => crate::http::principal::MEMORY_SCOPES
                 .iter()
                 .any(|grant| principal.permits(grant)),
+            ScopeRequirement::AllMemory => crate::http::principal::MEMORY_SCOPES
+                .iter()
+                .all(|grant| principal.permits(grant)),
         };
         if !permitted {
             if request.method == "tools/call"
@@ -244,6 +247,9 @@ pub async fn authorize_scope(
             let scope_parameter = match required {
                 ScopeRequirement::Specific(scope) => format!(", scope=\"{scope}\""),
                 ScopeRequirement::AnyMemory => String::new(),
+                ScopeRequirement::AllMemory => {
+                    ", scope=\"memory:read memory:write memory:retract\"".to_owned()
+                }
             };
             let challenge = format!(
                 "Bearer error=\"insufficient_scope\"{scope_parameter}, resource_metadata=\"{metadata}\""
@@ -266,13 +272,14 @@ pub async fn authorize_scope(
 #[derive(Clone, Copy)]
 enum ScopeRequirement {
     AnyMemory,
+    AllMemory,
     Specific(&'static str),
 }
 
 #[cfg(feature = "control-plane")]
 fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequirement> {
     use crate::http::principal::{MEMORY_READ_SCOPE, MEMORY_RETRACT_SCOPE, MEMORY_WRITE_SCOPE};
-    use ScopeRequirement::{AnyMemory, Specific};
+    use ScopeRequirement::{AllMemory, AnyMemory, Specific};
     match (request.method.as_str(), request.name.as_deref()) {
         (
             "initialize" | "notifications/initialized" | "ping" | "tools/list" | "server/discover",
@@ -298,7 +305,9 @@ fn required_scope(request: &super::ValidatedMcpRequest) -> Option<ScopeRequireme
                 | "use_path_as_context"
                 | "close_session",
             ) => Some(Specific(MEMORY_WRITE_SCOPE)),
-            _ => None,
+            // Unknown/missing actions reach tool validation only with the full
+            // operator grant set. A malformed action must never weaken access.
+            _ => Some(AllMemory),
         },
         ("tools/call", Some(name)) => crate::mcp::access::tool_scope(name).map(Specific),
         ("tasks/cancel" | "tasks/get" | "tasks/update" | "tasks/list" | "tasks/result", _) => {

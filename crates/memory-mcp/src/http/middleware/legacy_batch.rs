@@ -12,12 +12,14 @@ use super::{plain_error, request_error, validate_collected};
 /// Bound dispatches independently of the byte limit (tiny notifications can
 /// otherwise multiply authentication/database work). Dispatch is sequential.
 const MAX_MEMBERS: usize = 64;
+/// Reply size is independent of upload policy: a tiny tools/list request can
+/// legitimately return a much larger catalog. Only one reply is buffered.
+const MAX_MEMBER_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
 
 pub(super) async fn legacy_batch(
     parts: Parts,
     members: Vec<Value>,
     next: Next,
-    body_limit: usize,
     state: std::sync::Arc<crate::http::HttpState>,
     reservation: super::PreflightReservation,
 ) -> Response {
@@ -77,7 +79,6 @@ pub(super) async fn legacy_batch(
         parts,
         members: members.into_iter(),
         next,
-        body_limit,
         deadline_at,
         _reservation: reservation,
     };
@@ -87,7 +88,7 @@ pub(super) async fn legacy_batch(
         if notifications_only && !response.status().is_success() {
             return response;
         }
-        if let Some(first) = encode_response(member, response, body_limit).await {
+        if let Some(first) = encode_response(member, response).await {
             let body = Body::new(BatchBody {
                 first: Some(first),
                 state: Some(batch),
@@ -112,7 +113,6 @@ struct BatchState {
     parts: Parts,
     members: std::vec::IntoIter<Value>,
     next: Next,
-    body_limit: usize,
     deadline_at: std::time::Instant,
     // Keep input capacity charged until the response ends or is dropped.
     _reservation: super::PreflightReservation,
@@ -136,7 +136,7 @@ impl BatchState {
     async fn next_reply(mut self) -> (Option<Bytes>, Self) {
         crate::platform::request_budget::scope(self.deadline_at, async move {
             while let Some((member, response)) = self.dispatch_next().await {
-                if let Some(bytes) = encode_response(member, response, self.body_limit).await {
+                if let Some(bytes) = encode_response(member, response).await {
                     return (Some(bytes), self);
                 }
             }
@@ -192,7 +192,7 @@ impl http_body::Body for BatchBody {
     }
 }
 
-async fn encode_response(member: Value, response: Response, body_limit: usize) -> Option<Bytes> {
+async fn encode_response(member: Value, response: Response) -> Option<Bytes> {
     let notification = is_notification(&member);
     let id = member.get("id").cloned().unwrap_or(Value::Null);
     let status = response.status();
@@ -200,7 +200,7 @@ async fn encode_response(member: Value, response: Response, body_limit: usize) -
         .headers()
         .get(header::CONTENT_TYPE)
         .is_some_and(|value| value == "text/event-stream");
-    let bytes = to_bytes(response.into_body(), body_limit).await;
+    let bytes = to_bytes(response.into_body(), MAX_MEMBER_RESPONSE_BYTES).await;
     if notification {
         return None;
     }
@@ -220,12 +220,27 @@ async fn encode_response(member: Value, response: Response, body_limit: usize) -
             output.extend_from_slice(b"\n\n");
         }
         Ok(_) => append_error(&mut output, id, "batch member refused", status),
-        Err(_) => append_error(
-            &mut output,
-            id,
-            "batch member response exceeded its limit",
-            StatusCode::PAYLOAD_TOO_LARGE,
-        ),
+        Err(error) => {
+            use std::error::Error;
+            if error
+                .source()
+                .is_some_and(|source| source.is::<http_body_util::LengthLimitError>())
+            {
+                append_error(
+                    &mut output,
+                    id,
+                    "batch member response exceeded its limit",
+                    StatusCode::PAYLOAD_TOO_LARGE,
+                );
+            } else {
+                append_error(
+                    &mut output,
+                    id,
+                    "batch member response could not be read",
+                    StatusCode::BAD_GATEWAY,
+                );
+            }
+        }
     }
     Some(Bytes::from(output))
 }

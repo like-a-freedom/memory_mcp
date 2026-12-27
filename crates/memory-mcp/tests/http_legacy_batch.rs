@@ -338,8 +338,23 @@ async fn legacy_batch_response_only_input_is_refused_like_single_response() {
     );
 }
 
+#[derive(Clone, Copy)]
+enum ReplyMode {
+    Normal,
+    Large(usize),
+    ReadFailure,
+    PendingSecond,
+}
+
 async fn streaming_router(
     deadline: std::time::Duration,
+) -> (axum::Router, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    streaming_router_with_reply(deadline, ReplyMode::Normal).await
+}
+
+async fn streaming_router_with_reply(
+    deadline: std::time::Duration,
+    reply_mode: ReplyMode,
 ) -> (axum::Router, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     use memory_mcp::http::principal::api_keys::ApiKeyCredential;
     use memory_mcp::http::registry::models::{
@@ -353,16 +368,12 @@ async fn streaming_router(
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
     config.preflight_request_limit = 1;
     config.request_deadline = deadline.max(std::time::Duration::from_nanos(1));
-    let mut state = HttpStateTestBuilder::new()
+    let state = HttpStateTestBuilder::new()
         .await
         .with_config(config)
         .build()
         .await
         .expect("HTTP state");
-    std::sync::Arc::get_mut(&mut state)
-        .expect("single state owner")
-        .config
-        .request_deadline = deadline;
     state
         .registry
         .stores()
@@ -411,10 +422,22 @@ async fn streaming_router(
                         .await
                         .expect("body");
                     let member: Value = serde_json::from_slice(&bytes).expect("member");
+                    use axum::response::IntoResponse;
+                    if matches!(reply_mode, ReplyMode::PendingSecond) && member["id"] == 2 {
+                        std::future::pending::<()>().await;
+                    }
+                    if matches!(reply_mode, ReplyMode::ReadFailure) {
+                        return axum::response::Response::new(axum::body::Body::new(FailingReply));
+                    }
+                    let result = match reply_mode {
+                        ReplyMode::Large(bytes) => json!({"text":"x".repeat(bytes)}),
+                        _ => json!({}),
+                    };
                     (
                         [(axum::http::header::CONTENT_TYPE, "application/json")],
-                        json!({"jsonrpc":"2.0","id":member["id"],"result":{}}).to_string(),
+                        json!({"jsonrpc":"2.0","id":member["id"],"result":result}).to_string(),
                     )
+                        .into_response()
                 }
             }),
         )
@@ -475,11 +498,25 @@ async fn legacy_batch_stream_defers_later_dispatch_and_releases_capacity_on_drop
 }
 
 #[tokio::test]
-async fn legacy_batch_stream_uses_one_total_deadline() {
+async fn legacy_batch_stream_preserves_shorter_outer_deadline_after_headers() {
     use http_body_util::BodyExt;
     use std::sync::atomic::Ordering;
     use tower_service::Service;
-    let (mut router, dispatches) = streaming_router(std::time::Duration::ZERO).await;
+    let (router, dispatches) =
+        streaming_router_with_reply(std::time::Duration::from_secs(30), ReplyMode::PendingSecond)
+            .await;
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.request_deadline = std::time::Duration::from_secs(1);
+    let state = memory_mcp::http::test_state::HttpStateTestBuilder::new()
+        .await
+        .with_config(config)
+        .build()
+        .await
+        .expect("outer deadline state");
+    let mut router = router.layer(axum::middleware::from_fn_with_state(
+        state,
+        memory_mcp::http::middleware::request_deadline,
+    ));
     let response = router
         .call(local_request(json!([
             {"jsonrpc":"2.0","id":1,"method":"ping"},
@@ -487,9 +524,14 @@ async fn legacy_batch_stream_uses_one_total_deadline() {
         ])))
         .await
         .expect("batch");
+    assert_eq!(response.status(), 200);
     let mut body = response.into_body();
-    assert!(body.frame().await.expect("deadline frame").is_err());
-    assert_eq!(dispatches.load(Ordering::SeqCst), 1);
+    assert!(body.frame().await.expect("first reply").is_ok());
+    let result = tokio::time::timeout(std::time::Duration::from_secs(5), body.frame())
+        .await
+        .expect("the original 1s budget must bound the stream, rather than a renewed 30s budget");
+    assert!(result.expect("deadline frame").is_err());
+    assert_eq!(dispatches.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -508,4 +550,301 @@ async fn http_unimplemented_standard_method_returns_not_found_after_authenticati
     let reply: Value = response.json().await.expect("body");
     assert_eq!(reply["error"]["code"], -32601);
     assert_eq!(reply["id"], 1);
+}
+
+struct FailingReply;
+
+impl http_body::Body for FailingReply {
+    type Data = bytes::Bytes;
+    type Error = std::io::Error;
+
+    fn poll_frame(
+        self: std::pin::Pin<&mut Self>,
+        _cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
+        std::task::Poll::Ready(Some(Err(std::io::Error::other(
+            "controlled response read failure",
+        ))))
+    }
+}
+
+#[tokio::test]
+async fn legacy_batch_small_upload_limit_preserves_larger_tool_catalog() {
+    let f = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(TestTenant::new("batch", KEY))
+            .with_env("MEMORY_MCP_HTTP_BODY_LIMIT", "256"),
+    )
+    .await;
+    let response = post(&f, json!([{"jsonrpc":"2.0","id":1,"method":"tools/list"}]))
+        .send()
+        .await
+        .expect("batch");
+    assert_eq!(response.status(), 200);
+    let body = response.text().await.expect("body");
+    assert!(body.len() > 256);
+    let replies = events(&body);
+    assert!(replies[0]["result"]["tools"].is_array());
+}
+
+#[tokio::test]
+async fn legacy_batch_small_upload_limit_preserves_successful_remember_receipt() {
+    let f = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(TestTenant::new("batch", KEY))
+            .with_env("MEMORY_MCP_HTTP_BODY_LIMIT", "256"),
+    )
+    .await;
+    let response = post(&f,json!([{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+        "name":"remember","arguments":{"items":[{"content":"a small input with a full receipt"}]}
+    }}])).send().await.expect("batch");
+    assert_eq!(response.status(), 200);
+    let body = response.text().await.expect("body");
+    assert!(body.len() > 256);
+    let replies = events(&body);
+    assert_eq!(
+        replies[0]["result"]["structuredContent"]["results"][0]["status"],
+        "stored"
+    );
+}
+
+#[tokio::test]
+async fn legacy_batch_response_has_independent_bounded_capacity() {
+    use tower_service::Service;
+    let (mut router, _) = streaming_router_with_reply(
+        std::time::Duration::from_secs(30),
+        ReplyMode::Large(9 * 1024 * 1024),
+    )
+    .await;
+    let response = router
+        .call(local_request(
+            json!([{"jsonrpc":"2.0","id":1,"method":"ping"}]),
+        ))
+        .await
+        .expect("batch");
+    assert_eq!(response.status(), 200);
+    let body = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .expect("error receipt");
+    let replies = events(str::from_utf8(&body).expect("utf8"));
+    assert_eq!(replies[0]["error"]["data"]["httpStatus"], 413);
+    assert_eq!(
+        replies[0]["error"]["message"],
+        "batch member response exceeded its limit"
+    );
+}
+
+#[tokio::test]
+async fn legacy_batch_response_read_failure_is_distinct_from_capacity_refusal() {
+    use tower_service::Service;
+    let (mut router, _) =
+        streaming_router_with_reply(std::time::Duration::from_secs(30), ReplyMode::ReadFailure)
+            .await;
+    let response = router
+        .call(local_request(
+            json!([{"jsonrpc":"2.0","id":1,"method":"ping"}]),
+        ))
+        .await
+        .expect("batch");
+    let body = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .expect("error receipt");
+    let replies = events(str::from_utf8(&body).expect("utf8"));
+    assert_eq!(replies[0]["error"]["data"]["httpStatus"], 502);
+    assert_eq!(
+        replies[0]["error"]["message"],
+        "batch member response could not be read"
+    );
+}
+
+#[tokio::test]
+async fn future_protocol_version_precedes_unknown_tool_classification() {
+    let f = fixture().await;
+    let response = post(
+        &f,
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+            "name":"does_not_exist","arguments":{},"_meta":{
+                "io.modelcontextprotocol/protocolVersion":"2099-01-01",
+                "io.modelcontextprotocol/clientCapabilities":{}
+            }
+        }}),
+    )
+    .header("MCP-Protocol-Version", "2099-01-01")
+    .header("Mcp-Method", "tools/call")
+    .header("Mcp-Name", "does_not_exist")
+    .send()
+    .await
+    .expect("request");
+    assert_eq!(response.status(), 400);
+    let body = response.text().await.expect("body");
+    assert!(body.contains("-32022"), "{body}");
+    assert!(body.contains("2026-07-28"), "{body}");
+    assert!(body.contains("2025-11-25"), "{body}");
+}
+
+const OPERATOR_KEY: &str =
+    "mem_sk_ak_11234567-89ab-4cde-8f01-23456789abcd_operatorbatchtest0123456789abcdef";
+
+async fn operator_router(grants: &[&str]) -> axum::Router {
+    use memory_mcp::http::principal::api_keys::ApiKeyCredential;
+    let credential = ApiKeyCredential::parse(OPERATOR_KEY).expect("credential");
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.operator_key_ids = Some(vec![credential.key_id().to_owned()]);
+    let state = memory_mcp::http::test_state::HttpStateTestBuilder::new()
+        .await
+        .with_config(config)
+        .build()
+        .await
+        .expect("operator state");
+    memory_mcp::http::test_bootstrap::apply_bootstrap_entries(
+        &state,
+        &format!("batch_operator={KEY}"),
+    )
+    .await
+    .expect("operator bootstrap");
+    let store = state.registry.stores().api_keys();
+    let bootstrap = ApiKeyCredential::parse(KEY).expect("bootstrap credential");
+    let mut key = store
+        .find_api_key(bootstrap.key_id())
+        .await
+        .expect("key lookup")
+        .expect("key");
+    key.id = credential.key_id().to_owned();
+    key.verifier = memory_mcp::http::registry::models::KeyedVerifier::compute(
+        state.config.api_key_pepper.as_bytes(),
+        credential.secret(),
+    );
+    key.grants = grants.iter().map(|grant| (*grant).to_owned()).collect();
+    store
+        .write_api_key(&key)
+        .await
+        .expect("operator fixture key");
+    memory_mcp::http::router::build_router(state, None).expect("operator router")
+}
+
+async fn operator_app_command(
+    router: &mut axum::Router,
+    arguments: Value,
+) -> axum::response::Response {
+    use tower_service::Service;
+    let mut request = local_request(
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
+            "name":"app_command","arguments":arguments
+        }}),
+    );
+    *request.uri_mut() = "/mcp".parse().expect("uri");
+    request.headers_mut().insert(
+        "authorization",
+        axum::http::HeaderValue::from_str(&format!("Bearer {OPERATOR_KEY}"))
+            .expect("authorization"),
+    );
+    request
+        .headers_mut()
+        .insert("host", axum::http::HeaderValue::from_static("localhost"));
+    router.call(request).await.expect("operator request")
+}
+
+#[tokio::test]
+async fn authorized_operator_missing_app_action_is_tool_validation_error() {
+    let mut router = operator_router(&["memory:read", "memory:write", "memory:retract"]).await;
+    let response = operator_app_command(&mut router, json!({"session_id":"unused"})).await;
+    assert_eq!(response.status(), 200);
+    let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .expect("body");
+    let replies = events(str::from_utf8(&body).expect("utf8"));
+    assert_eq!(replies[0]["result"]["isError"], true, "{:?}", replies[0]);
+}
+
+#[tokio::test]
+async fn authorized_operator_unknown_app_action_is_tool_validation_error() {
+    let mut router = operator_router(&["memory:read", "memory:write", "memory:retract"]).await;
+    let response = operator_app_command(
+        &mut router,
+        json!({"session_id":"unused","action":"does_not_exist"}),
+    )
+    .await;
+    assert_eq!(response.status(), 200);
+    let body = axum::body::to_bytes(response.into_body(), 1024 * 1024)
+        .await
+        .expect("body");
+    let replies = events(str::from_utf8(&body).expect("utf8"));
+    assert_eq!(replies[0]["result"]["isError"], true, "{:?}", replies[0]);
+}
+
+#[tokio::test]
+async fn missing_app_action_cannot_weaken_operator_grants() {
+    let mut router = operator_router(&["memory:read", "memory:write"]).await;
+    let response = operator_app_command(&mut router, json!({"session_id":"unused"})).await;
+    assert_eq!(response.status(), 403);
+}
+
+#[tokio::test]
+async fn http_empty_task_subscription_does_not_require_tasks_capability() {
+    let f = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(TestTenant::new("batch", KEY))
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
+    let mut response = post(
+        &f,
+        json!({"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{
+            "notifications":{"taskIds":[]},"_meta":common::http_server::modern_meta()
+        }}),
+    )
+    .header("MCP-Protocol-Version", "2026-07-28")
+    .header("Mcp-Method", "subscriptions/listen")
+    .send()
+    .await
+    .expect("request");
+    assert_eq!(response.status(), 200);
+    let bytes = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let mut bytes = Vec::new();
+        while !bytes.array_windows::<2>().any(|window| window == b"\n\n") {
+            bytes.extend_from_slice(
+                &response
+                    .chunk()
+                    .await
+                    .expect("body")
+                    .expect("acknowledgement"),
+            );
+            assert!(bytes.len() <= 65536);
+        }
+        bytes
+    })
+    .await
+    .expect("acknowledgement deadline");
+    let replies = events(str::from_utf8(&bytes).expect("utf8"));
+    assert_eq!(
+        replies[0]["method"],
+        "notifications/subscriptions/acknowledged"
+    );
+    assert_eq!(replies[0]["params"]["notifications"], json!({}));
+}
+
+#[tokio::test]
+async fn http_task_subscription_null_extension_does_not_advertise_tasks() {
+    let f = fixture().await;
+    let mut meta = common::http_server::modern_meta();
+    meta["io.modelcontextprotocol/clientCapabilities"] =
+        json!({"extensions":{"io.modelcontextprotocol/tasks":null}});
+    let response = post(
+        &f,
+        json!({"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{
+            "notifications":{"taskIds":["task-1"]},"_meta":meta
+        }}),
+    )
+    .header("MCP-Protocol-Version", "2026-07-28")
+    .header("Mcp-Method", "subscriptions/listen")
+    .send()
+    .await
+    .expect("request");
+    assert_eq!(response.status(), 400);
+    let reply: Value = response.json().await.expect("body");
+    assert_eq!(reply["error"]["code"], -32021);
+    assert!(reply["error"]["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"].is_object());
 }

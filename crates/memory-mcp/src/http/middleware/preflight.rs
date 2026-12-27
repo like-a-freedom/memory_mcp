@@ -65,8 +65,14 @@ struct PrevalidatedRpcError {
     error: rmcp::ErrorData,
 }
 
+/// Unsupported revisions must reach the SDK's version check before method
+/// classification, while still passing authentication and grant checks.
+#[derive(Clone, Debug)]
+struct SdkVersionValidation;
+
 pub(super) fn has_prevalidated_error(req: &axum::extract::Request) -> bool {
     req.extensions().get::<PrevalidatedRpcError>().is_some()
+        || req.extensions().get::<SdkVersionValidation>().is_some()
 }
 
 pub async fn validate_task_subscription(req: axum::extract::Request, next: Next) -> Response {
@@ -592,15 +598,7 @@ pub async fn prevalidate_mcp(
         }
     };
     if let Ok(Value::Array(members)) = serde_json::from_slice::<Value>(&bytes) {
-        return legacy_batch(
-            parts,
-            members,
-            next,
-            state.config.body_limit_bytes,
-            state,
-            reservation,
-        )
-        .await;
+        return legacy_batch(parts, members, next, state, reservation).await;
     }
     let response = validate_collected(parts, bytes, next).await;
     drop(reservation);
@@ -772,53 +770,23 @@ async fn validate_collected(
         subscription: body_method == "subscriptions/listen",
         ingest_cost: inline_ingest_cost(body_method, &value),
     };
-    let task_subscription_error = (body_method == "subscriptions/listen"
-        && modern_version == Some(crate::http::transport::PROTOCOL_VERSION.as_str()))
-    .then(|| {
-        let params = params?;
-        let task_ids = params.get("notifications")?.get("taskIds")?;
-        let id = value.get("id")?.clone();
-        if !id.is_string() && !id.is_number() {
-            return None;
-        }
-        let Some(task_ids) = task_ids
-            .as_array()
-            .filter(|ids| ids.iter().all(Value::is_string))
-        else {
-            return Some(PrevalidatedRpcError {
-                id,
-                error: rmcp::ErrorData::invalid_params("taskIds must be an array of strings", None),
-            });
-        };
-        if task_ids.is_empty() {
-            return None;
-        }
-        let capabilities = params
-            .get("_meta")
-            .and_then(|meta| meta.get("io.modelcontextprotocol/clientCapabilities"));
-        let capabilities: rmcp::model::ClientCapabilities = match capabilities {
-            Some(capabilities) => serde_json::from_value(capabilities.clone()).ok()?,
-            None => Default::default(),
-        };
-        if capabilities.supports_tasks() {
-            return None;
-        }
-        Some(PrevalidatedRpcError {
-            id,
-            error: rmcp::ErrorData::missing_required_client_capability(
-                rmcp::model::ClientCapabilities::builder()
-                    .enable_tasks()
-                    .build(),
-            ),
-        })
-    })
-    .flatten();
-    let dispatch_error = (!modern_version
-        .is_some_and(|_| matches!(body_method, "initialize" | "ping")))
+    let task_subscription_error =
+        crate::mcp::method::task_subscription_error(&value).map(|error| PrevalidatedRpcError {
+            id: value["id"].clone(),
+            error,
+        });
+    let known_version = modern_version.is_none_or(|version| {
+        rmcp::model::ProtocolVersion::KNOWN_VERSIONS
+            .iter()
+            .any(|known| known.as_str() == version)
+    });
+    let dispatch_error = (known_version
+        && !modern_version.is_some_and(|_| matches!(body_method, "initialize" | "ping")))
     .then(|| crate::mcp::method::request_dispatch_error(&value))
     .flatten()
     .or_else(|| {
-        (body_method == "tools/call"
+        (known_version
+            && body_method == "tools/call"
             && expected_name.is_some_and(|name| crate::mcp::access::tool_scope(name).is_none()))
         .then(|| rmcp::ErrorData::invalid_params("unknown tool", None))
     })
@@ -829,6 +797,9 @@ async fn validate_collected(
     drop(value);
     let mut request = axum::http::Request::from_parts(parts, axum::body::Body::from(bytes));
     request.extensions_mut().insert(validated);
+    if !known_version {
+        request.extensions_mut().insert(SdkVersionValidation);
+    }
     if let Some(error) = task_subscription_error.or(dispatch_error) {
         request.extensions_mut().insert(error);
     }
