@@ -38,6 +38,35 @@ def check_citations(page, texts):
 
 
 def explore(request, reference, read, *, lookup_first):
+    if "role_hints" not in request:
+        return _opening(request, reference, read, lookup_first=lookup_first)
+
+    records = []
+
+    def shared(args):
+        for record in records:
+            if record["args"] == args:
+                return record
+        result = read(args)
+        records.append(result)
+        return result
+
+    paths = {}
+    for arm in ("role", "topic") if lookup_first else ("topic", "role"):
+        query = (
+            request if arm == "topic" else dict(request, hints=request["role_hints"])
+        )
+        paths[arm] = _opening(
+            query,
+            reference,
+            shared,
+            lookup_first=lookup_first,
+            include_page=arm == "topic",
+        )
+    return (*paths["topic"], paths["role"][1])
+
+
+def _opening(request, reference, read, *, lookup_first, include_page=True):
     originals = {r["id"]: r for r in reference["items"] if "id" in r}
     texts = {i: r["content"] for i, r in originals.items()}
 
@@ -79,6 +108,8 @@ def explore(request, reference, read, *, lookup_first):
     }
     first = checked(start, [])
     follow = options(request, first["page"])
+    if not include_page:
+        return None, [first, checked(follow[1], [first])] if follow[1] else [first]
     paths = ([first], [first])
     if follow[0] == follow[1]:
         shared = [first, checked(follow[0], [first])] if follow[0] else [first]

@@ -81,7 +81,7 @@ def decide(request, pages):
             "snapshot": p["snapshot"],
             "detail": "full",
         }
-    elif not value:
+    elif not value and request["scope"]:
         follow = {
             "query": target + " " + (group or request["scope"]),
             "snapshot": p["snapshot"],
