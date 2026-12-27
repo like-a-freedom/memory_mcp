@@ -404,12 +404,6 @@ impl ServerHandler for MemoryMcp {
             let builder = ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources();
-            #[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
-            let builder = if self.subscription_store.is_some() {
-                builder.enable_resources_subscribe()
-            } else {
-                builder
-            };
             ServerConfig::new(builder.build())
         } else {
             let builder = ServerCapabilities::builder().enable_tools();
@@ -436,6 +430,26 @@ impl ServerHandler for MemoryMcp {
             info = info.with_protocol_version(PROTOCOL_VERSION_2026_07_28);
         }
         info
+    }
+
+    // Only modern clients can listen through the durable outbox. The
+    // legacy initialize response must not promise resources/subscribe.
+    #[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
+    async fn discover(
+        &self,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<rmcp::model::DiscoverResult, ErrorData> {
+        let mut info = self.get_info();
+        if self.operator_catalog()
+            && self.subscription_store.is_some()
+            && let Some(resources) = &mut info.capabilities.resources
+        {
+            resources.subscribe = Some(true);
+        }
+        Ok(rmcp::model::DiscoverResult::from_server_info(
+            self.supported_protocol_versions().into_owned(),
+            info,
+        ))
     }
 
     /// Advertise every revision this server can serve.
@@ -992,7 +1006,7 @@ impl MemoryMcp {
 
     #[tool(
         title = "Run a memory app command",
-        description = "Run an action available in the open session. Changes can commit a review or archive records. Check the preview and obtain approval before setting confirmed. Use close_session when finished.",
+        description = "Run an action available in the open session. Committing a review writes both approved and edited items. Preview supported changes and obtain approval before setting confirmed. Use close_session when finished.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,

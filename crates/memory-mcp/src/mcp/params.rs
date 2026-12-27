@@ -71,7 +71,7 @@ pub struct OpenAppParams {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 #[schemars(extend("allOf"=[
     {"if":{"required":["dry_run"],"properties":{"dry_run":{"const":true}}},
-     "then":{"properties":{"action":{"enum":["archive_candidates","recompute_decay","rebuild_communities"]}}}},
+     "then":{"properties":{"action":{"enum":crate::service::apps::PREVIEW_ACTIONS}}}},
     {"if":{"properties":{"action":{"enum":["approve_items","approve_ingestion_items","reject_items","reject_ingestion_items"]}}},
      "then":{"required":["item_ids"],"properties":{"item_ids":{"minItems":1}}}},
     {"if":{"properties":{"action":{"const":"edit_item"}}},
@@ -80,7 +80,7 @@ pub struct OpenAppParams {
      "then":{"required":["target_ids"],"properties":{"target_ids":{"minItems":1}}}},
     {"if":{"properties":{"action":{"const":"restore_archived"}}},
      "then":{"required":["confirmed"],"properties":{"confirmed":{"const":true}}}},
-    {"if":{"properties":{"action":{"enum":["archive_candidates","recompute_decay","rebuild_communities"]}}},
+    {"if":{"properties":{"action":{"enum":crate::service::apps::PREVIEW_ACTIONS}}},
      "then":{"anyOf":[{"required":["dry_run"],"properties":{"dry_run":{"const":true}}},
                       {"required":["confirmed"],"properties":{"confirmed":{"const":true}}}]}},
     {"if":{"properties":{"action":{"const":"export_diff"}}},
@@ -93,7 +93,7 @@ pub struct OpenAppParams {
 pub struct AppCommandParams {
     /// Session identifier returned by `open_app`.
     pub session_id: String,
-    /// Coarse-grained action name for the active app session.
+    /// Action for the active session. edit_item marks an unclassified item edited, even with an empty patch. commit_review and commit_ingestion_review write approved and edited items and close the session.
     #[schemars(extend("enum"=[
         "approve_items","approve_ingestion_items","reject_items","reject_ingestion_items",
         "edit_item","commit_review","commit_ingestion_review","cancel_review","cancel_ingestion_review",

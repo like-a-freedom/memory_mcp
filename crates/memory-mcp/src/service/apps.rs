@@ -7,6 +7,12 @@ pub(crate) mod session_lifecycle;
 #[cfg(feature = "mcp-apps")]
 mod workflow;
 
+pub(crate) const PREVIEW_ACTIONS: [&str; 3] = [
+    "archive_candidates",
+    "recompute_decay",
+    "rebuild_communities",
+];
+
 pub mod graph;
 #[cfg(test)]
 pub use crate::knowledge::graph_traversal::edge_neighbor;

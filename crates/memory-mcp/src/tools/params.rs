@@ -31,10 +31,12 @@ fn addressed_ids(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
     "not"={"required":["snapshot"],"anyOf":[{"required":["valid_at"]},{"required":["known_at"]}]}
 ))]
 pub struct RecallParams {
+    /// The combined UTF-8 size of query and hints must be at most 4096 bytes.
     /// Find a specific source by subject and distinctive words. Short questions ending in ? can match answers without the opener.
     /// With hints, all query terms constrain the search. Keep required numbers, signs, units and codes as written. A standalone 7 excludes A7, -7 and 7%. Dates are literal. Use window for time filters.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     query: Option<String>,
+    /// The combined UTF-8 size of hints and query must be at most 4096 bytes.
     /// Discover related sources with distinct clues about one subject. Use different words, as inflections can count once. A whole alphanumeric code and a word outside it can match even when a proposed amount is absent. Verify names, numbers and dates in the source. Put mandatory terms in query alongside hints. Omit include_partial.
     #[schemars(default,with="String",skip_serializing_if="Option::is_none",extend("pattern"=r"\S"))]
     hints: Option<String>,

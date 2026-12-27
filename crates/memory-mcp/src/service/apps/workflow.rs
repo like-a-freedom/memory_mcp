@@ -77,15 +77,11 @@ impl AppCommand {
 
     pub fn parse(app: &str, input: AppCommandInput) -> Result<Self, MemoryError> {
         let action = input.action.as_str();
-        if input.dry_run
-            && !matches!(
-                action,
-                "archive_candidates" | "recompute_decay" | "rebuild_communities"
-            )
-        {
-            return Err(MemoryError::Validation(
-                "dry_run is supported only for archive_candidates, recompute_decay and rebuild_communities".into()
-            ));
+        if input.dry_run && !super::PREVIEW_ACTIONS.contains(&action) {
+            return Err(MemoryError::Validation(format!(
+                "dry_run is supported only for {}",
+                super::PREVIEW_ACTIONS.join(", ")
+            )));
         }
         let require_app = |expected: &str| {
             (app == expected).ok_or_else(|| {

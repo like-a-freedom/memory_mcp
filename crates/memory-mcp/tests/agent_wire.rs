@@ -923,3 +923,23 @@ async fn isolated_memory_round_trip_honors_the_catalog_and_withdrawal() {
     assert_eq!(withdrawal["results"][0]["status"], "retracted");
     assert_eq!(call("recall", search).await["items"], json!([]));
 }
+
+#[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
+#[tokio::test]
+async fn operator_advertises_subscriptions_only_for_modern_discovery() {
+    let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
+    config.operator_key_ids = Some(vec![agent_http::SCOPED_ID.into()]);
+    let (state, _, operator) =
+        agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
+    let router = memory_mcp::http::router::build_router(state, None).unwrap();
+    let discover = agent_http::request(&router, &operator, "server/discover", "", json!({})).await;
+    let init = agent_http::legacy(&router, &operator, "initialize", initialize()).await;
+
+    assert_eq!(
+        discover["result"]["capabilities"]["resources"]["subscribe"], true,
+        "{discover}"
+    );
+    let resources = &init["result"]["capabilities"]["resources"];
+    assert!(resources.is_object(), "{init}");
+    assert_ne!(resources["subscribe"], true, "{init}");
+}
