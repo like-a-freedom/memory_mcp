@@ -1,7 +1,7 @@
 # Could opening the same record expose the missing detail?
 Type: task
 Label: wayfinder:task
-Status: in progress
+Status: resolved
 Assignee: like-a-freedom
 Blocked by: 32
 
@@ -32,3 +32,11 @@ investigate missing clauses in different messages instead. If there
 is room, use fresh material with a binding at different offsets,
 a later correction elsewhere and equal call and byte limits.
 Freeze the threshold before inspecting outcomes. No regrading.
+
+## Answer
+
+One page could show additional text for a listed source in [three
+of 119 failures](../../../docs/evals/SOURCE_SPANS.md#results--few-gaps-had-more-text-to-read).
+The 25 distinct alternatives in the reviewed failures were already
+complete across all 27 task–source pairs. Defer a general rule to read more of the same source.
+Check [other messages nearby](34-nearby-observations.md).

@@ -47,10 +47,13 @@ Keep historical grades immutable. Exposed tasks are diagnostics only. No benchma
 - [Did an unlisted message contain distinctive wording?](issues/30-alternative-evidence.md) Yes for 14 failures and 19 passes. Repeated words alone cannot establish the same condition.
 - [How often was the same evidence repeated?](issues/31-evidence-reuse.md) The 32 tasks outside the prior audit formed 30 groups. Eleven groups contained failures with no known prior overlap.
 - [Do both sets of messages support the same detail?](issues/32-passage-review.md) Both readers assigned Same in 26 of 41 comparisons. In only three of 13 failures did every gap have that pair of ratings. Preserve alternative evidence and disagreements.
+- [Could a longer read of the same source add evidence?](issues/33-excerpt-scope.md) Three failures had more text available for a missing listed link. The agent already saw the full text of every qualifying alternative in the reviewed failures.
+- [Were other missing messages observed nearby?](issues/34-nearby-observations.md) Around the first visible time four failures had a new listed source. Every matching position also appeared in one of two existing probes.
+- [Can a client choose a follow-up by cursor type?](issues/35-one-follow-up.md) Preferring a hints-only continuation gained six complete sets and lost eight against the optional opening in failures. Keep both options.
 
 ## Next question
 
-[Could a longer read of the same source add evidence?](issues/33-excerpt-scope.md) First measure how much text was still available at the same scope. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
+[Can one omitted clue help without losing the subject?](issues/36-missing-clue.md) Test one addition from the public request at the original request study's cutoff. The [client check](issues/20-check-before-asking.md) still needs a separate budget.
 
 ## Not yet specified
 
