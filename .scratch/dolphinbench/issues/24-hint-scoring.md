@@ -1,7 +1,8 @@
 # Which scoring component pushes matching updates below the selection limit?
 Type: task
 Label: wayfinder:task
-Status: open
+Status: in progress
+Assignee: like-a-freedom
 Blocked by: 23
 
 ## Question
