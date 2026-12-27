@@ -2408,7 +2408,7 @@ The default stdio and HTTP catalogs expose at most three operations. Inspect
 
 For a crowded search, `{"hints":"hoist load inspection","detail":"overview","page_size":16}`
 asks for up to 16 sources in one call. The default with `hints` is eight.
-Wider pages use more context. The 32 KiB cap still applies. When
+Wider pages use more context. Compact pages still fit in 32 KiB. When
 `preview_offset` is present, even at zero, part of the text is missing.
 Reopen the relevant IDs with the same snapshot and window at full detail.
 See the [recall guide](skills/memory-recall/SKILL.md).

@@ -192,7 +192,7 @@ pub(super) fn statement(
     // A code can contain a topic word. Such matches need the masked
     // source to establish independent support. Plain numbers do not.
     let indexed_words = codes.is_empty() && terms.len() <= query::MAX_INDEXED_WORDS;
-    let both_required = binding.is_none() && codes.is_empty() && terms.len() == 2;
+    let mut matched_stems = None;
     let ((mut predicate, next_slot), support, prepare_terms) = if let Some(binding) = &binding {
         // The subject and its alternate spelling occupy slots 1 and 2.
         // indexed_hits supplies the OR over the individual hint words.
@@ -208,11 +208,13 @@ pub(super) fn statement(
         }
         // Only the index analyzer knows when different spellings reduce
         // to one word. NULL requests the ordinary all-terms fallback.
-        let postings = if both_required {
+        let postings = if let [first, second] = terms.as_slice() {
             // Both slots must match to supply two distinct hits. Do not
             // intersect the same postings a second time to score the row.
-            vars["word0"] = json!(terms[0]);
-            vars["word1"] = json!(terms[1]);
+            vars["word0"] = json!(first);
+            vars["word1"] = json!(second);
+            vars["surface"] = json!(terms);
+            matched_stems = Some("array::intersect($words, $stems)".to_owned());
             ("content @0@ $word0 AND content @1@ $word1".into(), 2)
         } else {
             query::two_term_candidates(vars, &terms, 0)
@@ -238,14 +240,8 @@ pub(super) fn statement(
     let mut prepare_stems = "";
     let projection = if indexed_words {
         prepare_stems = query::PREPARE_STEMS;
-        let indexed = if both_required {
-            // Keep the same analyzed stems, including the single-stem
-            // fallback above. Neither spelling can count twice.
-            vars["surface"] = json!(terms);
-            "array::intersect($words, $stems)".to_owned()
-        } else {
-            query::indexed_hits(vars, &terms, &mut predicate, next_slot)
-        };
+        let indexed = matched_stems
+            .unwrap_or_else(|| query::indexed_hits(vars, &terms, &mut predicate, next_slot));
         format!(
             "id, episode_id, known_revision, {aligned} AS aligned, {literals} AS literals, {indexed} AS hits"
         )

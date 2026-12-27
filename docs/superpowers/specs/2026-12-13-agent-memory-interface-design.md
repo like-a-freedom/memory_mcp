@@ -261,7 +261,10 @@ terms in `query`, optional clues in `hints`, and the same snapshot and
 window. For an unbound subject also suggest `hints` alone if the caller
 considers every term optional. Do not suggest dropping a resolved
 subject, relaxing a mixed selection or repeating an existing discovery
-request unchanged. On a discovery miss, explain that a caller who
+request unchanged. For `ambiguous_subject`, ask the caller to confirm
+the identity before using attributes. Changing hints cannot resolve
+a shared alias in the required query. After resolving ambiguity,
+on a discovery miss explain that a caller who
 supplied both fields can retry the same `query` without optional hints.
 Keep the snapshot and window, and verify every required condition.
 Never relax a required term automatically.

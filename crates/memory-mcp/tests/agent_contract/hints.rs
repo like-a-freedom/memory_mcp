@@ -182,6 +182,52 @@ async fn recall_hints_rank_distinctive_terms_ahead_of_newer_generic_overlap() {
 }
 
 #[tokio::test]
+async fn adjacent_words_can_win_at_the_last_position_in_the_candidate_pool() {
+    let winner = first_of_equal_support(512).await;
+    assert_eq!(winner, "Lantern workshop.");
+}
+
+#[tokio::test]
+async fn adjacent_words_cannot_win_from_outside_the_candidate_pool() {
+    let winner = first_of_equal_support(513).await;
+    assert_eq!(winner, "Lantern inspection at the workshop, shift 512.");
+}
+
+// Each note supplies both words. Recency decides admission, then the
+// short adjacent phrase wins if the oldest note made the pool.
+async fn first_of_equal_support(count: usize) -> String {
+    let mut client = Client::new().await;
+    let notes = std::iter::once(json!({"content":"Lantern workshop."}))
+        .chain((1..count).map(|i| {
+            json!({
+                "content":format!("Lantern inspection at the workshop, shift {i}.")
+            })
+        }))
+        .collect::<Vec<_>>();
+    let mut stored = 0;
+    for batch in notes.chunks(64) {
+        let response = client.call("remember", json!({"items": batch})).await;
+        stored += response["structuredContent"]["results"]
+            .as_array()
+            .expect("receipts")
+            .iter()
+            .filter(|item| item["status"] == "stored")
+            .count();
+    }
+    assert_eq!(stored, count);
+    let response = client
+        .call(
+            "recall",
+            json!({"hints":"lantern workshop","detail":"overview"}),
+        )
+        .await;
+    response["structuredContent"]["items"][0]["content"]
+        .as_str()
+        .expect("winner")
+        .to_owned()
+}
+
+#[tokio::test]
 async fn recall_hints_page_a_shortlist_without_skipping_later_sources() {
     let mut client = Client::new().await;
     let items = (0..10)
@@ -1714,6 +1760,33 @@ async fn recall_hints_repeated_adjacent_codes_cannot_supply_a_separate_word() {
         json!([]),
         "{response}"
     );
+}
+
+#[tokio::test]
+async fn ambiguous_discovery_asks_which_identity_before_changing_the_clues() {
+    let mut client = Client::new().await;
+    client.call("remember", json!({"items":[
+        {"content":"Morning roster.","identity":{"name":"Mara Hale","aliases":["Keeper 12"]}},
+        {"content":"Evening roster.","identity":{"name":"Nora Lane","aliases":["Keeper 12"]}},
+        {"content":"Keeper 12 signed the gate log."}
+    ]})).await;
+
+    let response = client
+        .call("recall", json!({"query":"Keeper 12","hints":"gate log"}))
+        .await;
+
+    let body = &response["structuredContent"];
+    assert_eq!(body["items"], json!([]), "{body}");
+    assert_eq!(
+        body["subject"]["Ambiguous"]
+            .as_array()
+            .expect("identities")
+            .len(),
+        2
+    );
+    let guidance = body["guidance"].as_str().expect("disambiguation");
+    assert!(guidance.contains("identity"), "{guidance}");
+    assert!(!guidance.contains("query alone"), "{guidance}");
 }
 
 #[tokio::test]

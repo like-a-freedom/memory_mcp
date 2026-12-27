@@ -164,6 +164,12 @@ impl SourcePage {
         if read.limitations.contains(&SourceLimitation::AmbiguousAxis) {
             return Some("Date range not applied. Repeat the selection with the snapshot and set window.axis to observation, recording or event.".into());
         }
+        if read
+            .limitations
+            .contains(&SourceLimitation::AmbiguousSubject)
+        {
+            return Some("Several people or entities share this name. Confirm the intended identity before using any attributes. Use a unique name on the same snapshot and window.".into());
+        }
         let unbound = matches!(self.subject, Some(SubjectMatch::Unbound));
         let discovery = read.limitations.contains(&SourceLimitation::SearchHints);
         let partial_only = read
@@ -183,9 +189,9 @@ impl SourcePage {
             }
             Some(0) => Some("Call recall with cursor alone for the next position."),
             Some(_) => Some("Call recall with cursor alone for more text from this source."),
-            None if discovery && read.selection.is_empty() => {
-                Some("Try different hints on the same snapshot and window. If you also supplied query and the hints are optional, retry query alone. Keep all required terms and verify each condition.")
-            }
+            None if discovery && read.selection.is_empty() => Some(
+                "Try different hints on the same snapshot and window. If you also supplied query and the hints are optional, retry query alone. Keep all required terms and verify each condition.",
+            ),
             None if empty_query => Some(
                 "Numbers and dates in query are literal. Use window for time filters. Check a proposed value separately from a prior rule.",
             ),
