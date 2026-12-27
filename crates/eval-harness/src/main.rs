@@ -168,11 +168,7 @@ async fn main() -> std::process::ExitCode {
                 let report =
                     accept_candidate(&p, [&a, &aa], [&b, &bb]).map_err(|e| e.to_string())?;
                 let bytes = serde_json::to_vec_pretty(&report).map_err(|e| e.to_string())?;
-                let mut file = std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(output)
-                    .map_err(|e| e.to_string())?;
+                let mut file = std::fs::File::create_new(output).map_err(|e| e.to_string())?;
                 file.write_all(&bytes).map_err(|e| e.to_string())?;
                 file.sync_all().map_err(|e| e.to_string())?;
                 Ok(report)
@@ -259,11 +255,7 @@ async fn main() -> std::process::ExitCode {
             corpus,
             output,
         } => {
-            let mut destination = match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&output)
-            {
+            let mut destination = match std::fs::File::create_new(&output) {
                 Ok(file) => file,
                 Err(error) => {
                     eprintln!(
@@ -485,11 +477,8 @@ async fn main() -> std::process::ExitCode {
                 .map_err(|error| error.to_string())?;
                 let bytes =
                     serde_json::to_vec_pretty(&capture).map_err(|error| error.to_string())?;
-                let mut file = std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(output)
-                    .map_err(|error| error.to_string())?;
+                let mut file =
+                    std::fs::File::create_new(output).map_err(|error| error.to_string())?;
                 file.write_all(&bytes).map_err(|error| error.to_string())
             }
             .await;
@@ -521,11 +510,8 @@ async fn main() -> std::process::ExitCode {
                 .map_err(|error| error.to_string())?;
                 let bytes = serde_json::to_vec_pretty(&score).map_err(|error| error.to_string())?;
                 use std::io::Write;
-                let mut file = std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .open(output)
-                    .map_err(|error| error.to_string())?;
+                let mut file =
+                    std::fs::File::create_new(output).map_err(|error| error.to_string())?;
                 file.write_all(&bytes).map_err(|error| error.to_string())
             })();
             match result {
@@ -807,10 +793,7 @@ fn cmd_compare_agent_managed(
         )
         .map_err(|error| format!("invalid agent-managed paired evaluation: {error}"))?;
         let bytes = serde_json::to_vec_pretty(&report).map_err(|error| error.to_string())?;
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&output_path)
+        let mut file = std::fs::File::create_new(&output_path)
             .map_err(|error| format!("cannot create report {}: {error}", output_path.display()))?;
         use std::io::Write;
         file.write_all(&bytes)
@@ -965,12 +948,7 @@ fn cmd_summarize_pilot(
             return std::process::ExitCode::from(2);
         }
     };
-    match std::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&output_path)
-        .and_then(|mut file| file.write_all(&bytes))
-    {
+    match std::fs::File::create_new(&output_path).and_then(|mut file| file.write_all(&bytes)) {
         Ok(()) => {
             eprintln!(
                 "paired pilot report wrote {} ({} preregistered independent families)",
@@ -1020,12 +998,7 @@ fn cmd_plan_paired_power(
             return std::process::ExitCode::from(2);
         }
     };
-    match std::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&output_path)
-        .and_then(|mut file| file.write_all(&bytes))
-    {
+    match std::fs::File::create_new(&output_path).and_then(|mut file| file.write_all(&bytes)) {
         Ok(()) => {
             eprintln!(
                 "paired power analysis wrote {} ({} discordant of {} independent families; no promotion decision)",
@@ -1070,10 +1043,7 @@ fn cmd_summarize_paired_reliability(
         .map_err(|error| format!("invalid paired reliability inputs: {error}"))?;
         let bytes = serde_json::to_vec_pretty(&report)
             .map_err(|error| format!("cannot serialize paired reliability report: {error}"))?;
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&output_path)
+        let mut file = std::fs::File::create_new(&output_path)
             .map_err(|error| format!("cannot create {}: {error}", output_path.display()))?;
         file.write_all(&bytes)
             .and_then(|()| file.sync_all())
@@ -1419,16 +1389,12 @@ fn cmd_qualify_agent_workflow(
         let eligible = report.eligible;
         let bytes = serde_json::to_vec_pretty(&report)
             .map_err(|error| format!("cannot serialize qualification report: {error}"))?;
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&output_path)
-            .map_err(|error| {
-                format!(
-                    "cannot create qualification report {}: {error}",
-                    output_path.display()
-                )
-            })?;
+        let mut file = std::fs::File::create_new(&output_path).map_err(|error| {
+            format!(
+                "cannot create qualification report {}: {error}",
+                output_path.display()
+            )
+        })?;
         file.write_all(&bytes)
             .and_then(|()| file.write_all(b"\n"))
             .and_then(|()| file.sync_all())

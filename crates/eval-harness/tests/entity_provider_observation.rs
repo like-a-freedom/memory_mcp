@@ -11,11 +11,7 @@ async fn observe_local_gliner_candidates() {
     let output = std::env::var("ENTITY_PROVIDER_CAPTURE").expect("new output path");
     let model =
         PathBuf::from(std::env::var("ENTITY_PROVIDER_MODEL").expect("local model directory"));
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(output)
-        .unwrap();
+    let mut file = std::fs::File::create_new(output).unwrap();
     let corpora = [
         (
             "role20",

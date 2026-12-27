@@ -497,17 +497,15 @@ impl BudgetMonitor {
                         > usize::try_from(config.tool_call_budget).unwrap_or(usize::MAX);
                 }
             }
-            "turn.completed" | "turn.failed" => {
-                if let Some(usage) = event.get("usage") {
-                    let input = usage.get("input_tokens").and_then(Value::as_u64);
-                    let output = usage.get("output_tokens").and_then(Value::as_u64);
-                    if input.is_some_and(|tokens| tokens > config.context_budget_tokens) {
-                        self.exceeded = true;
-                    }
-                    if let Some(output) = output {
-                        self.output_tokens = self.output_tokens.saturating_add(output);
-                        self.exceeded |= self.output_tokens > config.output_token_budget;
-                    }
+            "turn.completed" | "turn.failed" if let Some(usage) = event.get("usage") => {
+                let input = usage.get("input_tokens").and_then(Value::as_u64);
+                let output = usage.get("output_tokens").and_then(Value::as_u64);
+                if input.is_some_and(|tokens| tokens > config.context_budget_tokens) {
+                    self.exceeded = true;
+                }
+                if let Some(output) = output {
+                    self.output_tokens = self.output_tokens.saturating_add(output);
+                    self.exceeded |= self.output_tokens > config.output_token_budget;
                 }
             }
             _ => {}
@@ -958,14 +956,10 @@ fn toml_string_value(value: &str) -> String {
 
 fn write_output_schema(path: &std::path::Path) -> Result<(), EvalError> {
     const SCHEMA: &str = r#"{"type":"object","properties":{"answer":{"type":"string"},"citations":{"type":"array","items":{"type":"string"}},"needs_clarification":{"type":"boolean"}},"required":["answer","citations","needs_clarification"],"additionalProperties":false}"#;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|source| EvalError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+    let mut file = std::fs::File::create_new(path).map_err(|source| EvalError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
     file.write_all(SCHEMA.as_bytes())
         .map_err(|source| EvalError::Io {
             path: path.to_path_buf(),
@@ -978,14 +972,10 @@ fn write_system_instructions(
     path: &std::path::Path,
     profile: CodexMemoryToolProfile,
 ) -> Result<(), EvalError> {
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|source| EvalError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+    let mut file = std::fs::File::create_new(path).map_err(|source| EvalError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
     file.write_all(profile.system_instructions().as_bytes())
         .map_err(|source| EvalError::Io {
             path: path.to_path_buf(),

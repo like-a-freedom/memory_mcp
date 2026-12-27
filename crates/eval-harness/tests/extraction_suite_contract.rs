@@ -145,11 +145,7 @@ async fn observe_registered_multilingual_admission() {
     let cases: Vec<serde_json::Value> =
         serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let output = PathBuf::from(std::env::var("ENTITY_ADMISSION_CAPTURE").expect("new output file"));
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(output)
-        .unwrap();
+    let mut file = std::fs::File::create_new(output).unwrap();
     let mut rows = vec![];
     for case in &cases {
         let service = eval_harness::test_support::make_service().await;

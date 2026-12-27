@@ -14,11 +14,7 @@ use serde_json::json;
 #[ignore = "explicit stage observation; create-new output and external process deadline required"]
 async fn observe_ner_candidates_and_resolved_identities() {
     let output = std::env::var("ENTITY_STAGE_CAPTURE").expect("new JSONL output path");
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(output)
-        .unwrap();
+    let mut file = std::fs::File::create_new(output).unwrap();
     let corpus = match std::env::var("ENTITY_STAGE_CORPUS") {
         Ok(path) => std::fs::read_to_string(path).expect("read explicitly selected corpus"),
         Err(_) => {

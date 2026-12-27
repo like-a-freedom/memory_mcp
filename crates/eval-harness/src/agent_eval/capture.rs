@@ -85,7 +85,7 @@ pub async fn capture(
     journal: &mut File,
 ) -> Result<Trace> {
     let start = Instant::now();
-    let deadline = deadline.min(start + Duration::from_secs(60));
+    let deadline = deadline.min(start + Duration::from_mins(1));
     let mut trace = Trace {
         key: key.clone(),
         events: vec![],

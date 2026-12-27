@@ -1,7 +1,7 @@
 //! Optional live Codex adapter for the paired evaluator.
 
 use std::ffi::OsString;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -921,13 +921,9 @@ pub(crate) fn stage_operator_import_fixtures(
                 EvalError::InvalidInput("registered operator fixture could not be staged".into())
             })?;
         }
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)
-            .map_err(|_| {
-                EvalError::InvalidInput("registered operator fixture could not be staged".into())
-            })?;
+        let mut file = std::fs::File::create_new(path).map_err(|_| {
+            EvalError::InvalidInput("registered operator fixture could not be staged".into())
+        })?;
         file.write_all(fixture.content.as_bytes()).map_err(|_| {
             EvalError::InvalidInput("registered operator fixture could not be staged".into())
         })?;

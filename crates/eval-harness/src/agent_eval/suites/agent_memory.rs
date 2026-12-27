@@ -114,6 +114,6 @@ mod tests {
             })
             .await
             .unwrap();
-        assert!(matches!(action,Action::Answer(s) if s=="unknown"));
+        std::assert_matches!(action,Action::Answer(s) if s=="unknown");
     }
 }

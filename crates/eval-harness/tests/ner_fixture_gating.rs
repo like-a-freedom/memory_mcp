@@ -44,7 +44,7 @@ fn reject_fixture(kind: &str, directory: &str, partial: bool) {
             "--exact",
             "fixture_builder_child",
             "--ignored",
-            "--nocapture",
+            "--no-capture",
         ])
         .env("GATING_ROOT", root.path())
         .env("GATING_KIND", kind)

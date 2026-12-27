@@ -22,11 +22,7 @@ async fn observe_source_backed_memory_outcomes() {
         });
     let registration: serde_json::Value = serde_json::from_str(&registration_text).unwrap();
     let path = std::env::var("MEMORY_IDENTITY_CAPTURE").unwrap();
-    let mut output = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .unwrap();
+    let mut output = std::fs::File::create_new(path).unwrap();
     writeln!(
         output,
         "{}",

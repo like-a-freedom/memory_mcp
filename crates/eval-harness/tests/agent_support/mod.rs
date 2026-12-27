@@ -20,7 +20,7 @@ impl BoundedOutput for Command {
             .build()?
             .block_on(async {
                 let mut child = self.kill_on_drop(true).spawn()?;
-                match tokio::time::timeout(Duration::from_secs(120), child.wait()).await {
+                match tokio::time::timeout(Duration::from_mins(2), child.wait()).await {
                     Ok(status) => status,
                     Err(_) => {
                         child.kill().await?;

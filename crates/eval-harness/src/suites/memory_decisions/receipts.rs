@@ -62,14 +62,10 @@ pub(super) fn write_receipt(
 ) -> Result<(PathBuf, String), EvalError> {
     let path = root.join(format!("receipt-{case_id}.json"));
     let bytes = serde_json::to_vec_pretty(value)?;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|source| EvalError::Io {
-            path: path.clone(),
-            source,
-        })?;
+    let mut file = std::fs::File::create_new(&path).map_err(|source| EvalError::Io {
+        path: path.clone(),
+        source,
+    })?;
     file.write_all(&bytes).map_err(|source| EvalError::Io {
         path: path.clone(),
         source,
@@ -92,14 +88,10 @@ pub(super) fn write_index(
 ) -> Result<(PathBuf, String), EvalError> {
     let path = root.join("index.json");
     let bytes = serde_json::to_vec_pretty(index)?;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|source| EvalError::Io {
-            path: path.clone(),
-            source,
-        })?;
+    let mut file = std::fs::File::create_new(&path).map_err(|source| EvalError::Io {
+        path: path.clone(),
+        source,
+    })?;
     file.write_all(&bytes).map_err(|source| EvalError::Io {
         path: path.clone(),
         source,

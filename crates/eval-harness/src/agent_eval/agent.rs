@@ -6,6 +6,7 @@ pub struct PublicTurn<'a> {
     pub tools: &'a [Tool],
     pub previous: Option<&'a Value>,
 }
+#[cfg_attr(test, derive(Debug))]
 pub enum Action {
     Call(Tool, Value),
     Answer(String),

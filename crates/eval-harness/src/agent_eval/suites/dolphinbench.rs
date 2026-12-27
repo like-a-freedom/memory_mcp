@@ -45,7 +45,7 @@ impl external::Verifier for DolphinBench {
             .env("GIT_NO_LAZY_FETCH", "1")
             .stdin(Stdio::null())
             .kill_on_drop(true);
-        let output = tokio::time::timeout(Duration::from_secs(600), command.output()).await??;
+        let output = tokio::time::timeout(Duration::from_mins(10), command.output()).await??;
         if !output.status.success() {
             return Err("DolphinBench verification failed (check pinned environment, archive and controller evidence)".into());
         }

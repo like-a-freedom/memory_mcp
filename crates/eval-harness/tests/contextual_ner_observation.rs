@@ -13,11 +13,8 @@ async fn observe_registered_contextual_candidates() {
     .unwrap();
     let labels: Vec<String> =
         serde_json::from_str(&std::env::var("CONTEXTUAL_NER_LABELS").unwrap()).unwrap();
-    let mut output = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(std::env::var("CONTEXTUAL_NER_OUTPUT").unwrap())
-        .unwrap();
+    let mut output =
+        std::fs::File::create_new(std::env::var("CONTEXTUAL_NER_OUTPUT").unwrap()).unwrap();
     let extractor = Arc::new(GlinerEntityExtractor::new(&model, labels.clone(), 0.5).unwrap());
     writeln!(output, "{}", json!({"event":"scheduled","ids":cases.iter().map(|c| &c["id"]).collect::<Vec<_>>(),"labels":labels,"threshold":0.5,"scope":"public candidates; not resolve or default promotion"})).unwrap();
     output.flush().unwrap();

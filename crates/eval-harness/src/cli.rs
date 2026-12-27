@@ -361,10 +361,7 @@ mod tests {
         ])
         .expect("agent-managed task fingerprint command parses");
 
-        assert!(matches!(
-            parsed.command,
-            Command::HashAgentManagedTasks { .. }
-        ));
+        std::assert_matches!(parsed.command, Command::HashAgentManagedTasks { .. });
 
         let maintenance = Cli::try_parse_from([
             "memory-eval",
@@ -375,13 +372,13 @@ mod tests {
             "agent_maintenance",
         ])
         .expect("maintenance fingerprints select a distinct registered profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance"
-        ));
+        );
 
         let maintenance_v2 = Cli::try_parse_from([
             "memory-eval",
@@ -392,13 +389,13 @@ mod tests {
             "agent_maintenance_v2",
         ])
         .expect("v2 maintenance fingerprints select a separately pinned profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v2.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v2"
-        ));
+        );
 
         let maintenance_v3 = Cli::try_parse_from([
             "memory-eval",
@@ -409,13 +406,13 @@ mod tests {
             "agent_maintenance_v3",
         ])
         .expect("v3 maintenance fingerprints select an independently pinned profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v3.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v3"
-        ));
+        );
 
         let maintenance_v4 = Cli::try_parse_from([
             "memory-eval",
@@ -426,13 +423,13 @@ mod tests {
             "agent_maintenance_v4",
         ])
         .expect("v4 maintenance fingerprints select a separately pinned profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v4.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v4"
-        ));
+        );
 
         let maintenance_v5 = Cli::try_parse_from([
             "memory-eval",
@@ -443,13 +440,13 @@ mod tests {
             "agent_maintenance_v5",
         ])
         .expect("v5 maintenance fingerprints select a separately pinned profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v5.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v5"
-        ));
+        );
 
         let maintenance_v6 = Cli::try_parse_from([
             "memory-eval",
@@ -460,13 +457,13 @@ mod tests {
             "agent_maintenance_v6",
         ])
         .expect("v6 maintenance fingerprints select a separately pinned profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v6.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v6"
-        ));
+        );
 
         let maintenance_v7 = Cli::try_parse_from([
             "memory-eval",
@@ -477,13 +474,13 @@ mod tests {
             "agent_maintenance_v7",
         ])
         .expect("v7 maintenance fingerprints select a separately pinned profile");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v7.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v7"
-        ));
+        );
     }
 
     #[test]
@@ -511,7 +508,7 @@ mod tests {
             "report.json",
         ])
         .expect("complete paired comparison command parses");
-        assert!(matches!(parsed.command, Command::ComparePaired { .. }));
+        std::assert_matches!(parsed.command, Command::ComparePaired { .. });
     }
 
     #[test]
@@ -536,13 +533,13 @@ mod tests {
         ])
         .expect("v5 maintenance workflow is explicitly opt in");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v5"
-        ));
+        );
     }
 
     #[test]
@@ -567,13 +564,13 @@ mod tests {
         ])
         .expect("v6 partial-read workflow is explicitly opt in");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v6"
-        ));
+        );
     }
 
     #[test]
@@ -598,13 +595,13 @@ mod tests {
         ])
         .expect("v7 snapshot-consistent workflow is explicitly opt in");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v7"
-        ));
+        );
     }
 
     #[test]
@@ -642,7 +639,7 @@ mod tests {
             "/tmp/paired",
         ])
         .expect("complete paired agent command parses");
-        assert!(matches!(parsed.command, Command::RunPairedCodex { .. }));
+        std::assert_matches!(parsed.command, Command::RunPairedCodex { .. });
     }
 
     #[test]
@@ -727,7 +724,7 @@ mod tests {
         ])
         .expect("local Codex authentication home is an explicit option");
 
-        assert!(matches!(parsed.command, Command::RunPairedCodex { .. }));
+        std::assert_matches!(parsed.command, Command::RunPairedCodex { .. });
     }
 
     #[test]
@@ -776,13 +773,13 @@ mod tests {
             "agent_managed_memory",
         ])
         .expect("explicit write profile parses");
-        assert!(matches!(
+        std::assert_matches!(
             write_enabled.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_managed_memory"
-        ));
+        );
 
         let source_authority = Cli::try_parse_from([
             "memory-eval",
@@ -803,13 +800,13 @@ mod tests {
             "agent_source_authority",
         ])
         .expect("source-authority workflow profile is an explicit opt-in");
-        assert!(matches!(
+        std::assert_matches!(
             source_authority.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_source_authority"
-        ));
+        );
 
         let literal_source_authority = Cli::try_parse_from([
             "memory-eval",
@@ -820,13 +817,13 @@ mod tests {
             "agent_source_authority_literal_input",
         ])
         .expect("literal-source workflow is an explicit opt-in profile");
-        assert!(matches!(
+        std::assert_matches!(
             literal_source_authority.command,
             Command::HashAgentManagedTasks {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_source_authority_literal_input"
-        ));
+        );
 
         let maintenance = Cli::try_parse_from([
             "memory-eval",
@@ -847,13 +844,13 @@ mod tests {
             "agent_maintenance",
         ])
         .expect("maintenance profile is explicitly opt in");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance"
-        ));
+        );
 
         let maintenance_v2 = Cli::try_parse_from([
             "memory-eval",
@@ -874,13 +871,13 @@ mod tests {
             "agent_maintenance_v2",
         ])
         .expect("v2 maintenance profile is explicitly opt in");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v2.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v2"
-        ));
+        );
 
         let maintenance_v3 = Cli::try_parse_from([
             "memory-eval",
@@ -901,13 +898,13 @@ mod tests {
             "agent_maintenance_v3",
         ])
         .expect("v3 maintenance profile is explicitly opt in");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v3.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v3"
-        ));
+        );
 
         let maintenance_v4 = Cli::try_parse_from([
             "memory-eval",
@@ -928,13 +925,13 @@ mod tests {
             "agent_maintenance_v4",
         ])
         .expect("v4 maintenance profile is explicitly opt in");
-        assert!(matches!(
+        std::assert_matches!(
             maintenance_v4.command,
             Command::RunPairedCodex {
                 memory_tool_profile,
                 ..
             } if memory_tool_profile == "agent_maintenance_v4"
-        ));
+        );
     }
 
     #[test]
@@ -967,10 +964,7 @@ mod tests {
         ])
         .expect("complete agent-managed comparison parses");
 
-        assert!(matches!(
-            parsed.command,
-            Command::CompareAgentManaged { .. }
-        ));
+        std::assert_matches!(parsed.command, Command::CompareAgentManaged { .. });
     }
 
     #[test]
@@ -1000,7 +994,7 @@ mod tests {
             "pilot-report.json",
         ])
         .expect("complete pilot summary command parses");
-        assert!(matches!(parsed.command, Command::SummarizePilot { .. }));
+        std::assert_matches!(parsed.command, Command::SummarizePilot { .. });
     }
 
     #[test]
@@ -1023,10 +1017,7 @@ mod tests {
         ])
         .expect("Chat Completions runner does not require Codex flags or credentials");
 
-        assert!(matches!(
-            parsed.command,
-            Command::RunPairedChatCompletions { .. }
-        ));
+        std::assert_matches!(parsed.command, Command::RunPairedChatCompletions { .. });
     }
 
     #[test]
@@ -1065,10 +1056,7 @@ mod tests {
         ])
         .expect("generic runner task fingerprint command parses");
 
-        assert!(matches!(
-            parsed.command,
-            Command::HashChatCompletionsTasks { .. }
-        ));
+        std::assert_matches!(parsed.command, Command::HashChatCompletionsTasks { .. });
     }
 
     #[test]
@@ -1083,13 +1071,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can optionally hash a local endpoint");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::HashChatCompletionsTasks {
                 model_endpoint: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1104,13 +1092,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can fingerprint a sampling configuration");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::HashChatCompletionsTasks {
                 sampling_config: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1125,13 +1113,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can fingerprint a response format");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::HashChatCompletionsTasks {
                 response_format_config: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1146,13 +1134,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can fingerprint provider request parameters");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::HashChatCompletionsTasks {
                 request_parameters_config: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1177,13 +1165,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can load a registered sampling configuration");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedChatCompletions {
                 sampling_config: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1208,13 +1196,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can load a registered response format");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedChatCompletions {
                 response_format_config: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1239,13 +1227,13 @@ mod tests {
         ])
         .expect("provider-neutral runner can load pinned provider request parameters");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedChatCompletions {
                 request_parameters_config: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1292,13 +1280,13 @@ mod tests {
         ])
         .expect("provider-neutral recall capture accepts independent probes");
 
-        assert!(matches!(
+        std::assert_matches!(
             parsed.command,
             Command::RunPairedChatCompletions {
                 independent_probes: Some(_),
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -1335,9 +1323,6 @@ mod tests {
         ])
         .expect("qualification command requires two complete paired captures");
 
-        assert!(matches!(
-            parsed.command,
-            Command::QualifyAgentWorkflow { .. }
-        ));
+        std::assert_matches!(parsed.command, Command::QualifyAgentWorkflow { .. });
     }
 }

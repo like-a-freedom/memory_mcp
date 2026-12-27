@@ -1753,10 +1753,7 @@ fn validate_output_directory(path: &Path) -> Result<(), EvalError> {
 }
 
 fn create_empty_file(path: &Path) -> Result<(), EvalError> {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
+    std::fs::File::create_new(path)
         .map(|_| ())
         .map_err(|source| EvalError::Io {
             path: path.to_path_buf(),
@@ -1854,14 +1851,10 @@ fn receipt_journal_schema(
 
 fn write_json_new<T: Serialize>(path: &Path, value: &T) -> Result<(), EvalError> {
     let bytes = serde_json::to_vec_pretty(value)?;
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|source| EvalError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
+    let mut file = std::fs::File::create_new(path).map_err(|source| EvalError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
     file.write_all(&bytes).map_err(|source| EvalError::Io {
         path: path.to_path_buf(),
         source,
