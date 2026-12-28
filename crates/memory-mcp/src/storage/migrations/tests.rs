@@ -712,6 +712,6 @@ async fn long_ddl_does_not_extend_a_successor_lease() {
         Ok(())
     })
     .await;
-    assert!(matches!(result, Err(MemoryError::Storage(_))));
+    std::assert_matches!(result, Err(MemoryError::Storage(_)));
     assert_eq!(client.select_one(&id, "ddl").await.expect("lease"), before);
 }

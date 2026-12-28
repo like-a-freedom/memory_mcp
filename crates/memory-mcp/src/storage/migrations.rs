@@ -150,12 +150,11 @@ pub(crate) struct MemoryCatalog {
 
 impl MemoryCatalog {
     pub(crate) fn require_online(&self) -> Result<(), MemoryError> {
-        if self.offline_conversion {
-            return Err(MemoryError::Unavailable(
+        (!self.offline_conversion).ok_or_else(|| {
+            MemoryError::Unavailable(
                 "unfinished offline conversion; resume on the isolated copy".into(),
-            ));
-        }
-        Ok(())
+            )
+        })
     }
 }
 
