@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.7.0] - 2026-12-28
+
+### HTTP admission
+
+- Ordinary HTTP MCP requests now wait briefly in FIFO order for a global admission slot instead of failing immediately with `503 admission capacity exhausted` during short bursts. The wait is bounded by the smaller of `MEMORY_MCP_HTTP_RUNTIME_CAPACITY_WAIT_MS` and the remaining request deadline, and the deadline is rechecked before loading the plan or reserving quota so expired requests are never admitted.
+- Streaming subscriptions (`subscriptions/listen`) remain nonblocking and keep their separate budget.
+- Closing the admission gate during shutdown wakes queued waiters promptly. Warning logs distinguish `"admission gate closed"` from `"admission capacity exhausted"` while keeping the HTTP `503` response body and metric labels unchanged.
+- Added `AdmissionGate::waiting_requests()` to observe queued ordinary request waiters.
+
+### Upgrade
+
+- No database migration or re-embedding is required from 3.6.0.
+- For small-host deployments where short bursts of concurrent calls hit `503 preflight buffering capacity exhausted`, ensure `MEMORY_MCP_HTTP_PREFLIGHT_REQUEST_LIMIT` stays higher than `MEMORY_MCP_HTTP_GLOBAL_REQUEST_LIMIT` (default `20` vs `2` in `compose.yaml`) so burst requests can queue at admission instead of failing at preflight.
+
 ## [3.6.0] - 2026-12-27
 
 This release includes the unpublished 3.5.0 preparation on master. Changes below are relative to 3.4.0.
