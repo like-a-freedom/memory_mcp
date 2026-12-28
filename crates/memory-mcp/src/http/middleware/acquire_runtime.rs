@@ -64,9 +64,21 @@ pub async fn acquire_runtime(
     let is_subscription = validated
         .as_ref()
         .is_some_and(|request| request.subscription);
-    // Shed excess traffic before loading the plan or committing any
-    // quota. A client can retry a capacity refusal after a slot opens.
-    let Ok(permit) = state.admission.try_acquire_for(is_subscription) else {
+    // Wait briefly for an ordinary request slot (bounded by both the
+    // configured capacity wait and the remaining request deadline) so short
+    // bursts queue instead of immediately returning 503. Subscriptions stay
+    // nonblocking because long-lived streams do not free quickly. Excess
+    // traffic is still shed before loading the plan or committing any quota.
+    let permit_result = if is_subscription {
+        state.admission.try_acquire_for(true)
+    } else {
+        let wait_budget = match crate::platform::request_budget::remaining() {
+            Some(remaining) => state.config.runtime_capacity_wait.min(remaining),
+            None => state.config.runtime_capacity_wait,
+        };
+        state.admission.acquire_request_within(wait_budget).await
+    };
+    let Ok(permit) = permit_result else {
         use crate::http::logging::{REQUEST_REFUSED, SUBSCRIPTION_REFUSED, log_warn_at};
 
         let op = if is_subscription {
