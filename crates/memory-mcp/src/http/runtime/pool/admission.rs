@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -11,11 +11,27 @@ pub enum AdmissionRefusal {
     Exhausted,
 }
 
+struct WaitingGuard<'a>(&'a AtomicUsize);
+
+impl<'a> WaitingGuard<'a> {
+    fn enter(counter: &'a AtomicUsize) -> Self {
+        counter.fetch_add(1, Ordering::Release);
+        Self(counter)
+    }
+}
+
+impl Drop for WaitingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 /// Admission gate. Provides global request and subscription
 /// budgets plus the `AdmissionPermit` RAII handle.
 pub struct AdmissionGate {
     requests: Arc<Semaphore>,
     subscriptions: Arc<Semaphore>,
+    waiting: AtomicUsize,
     closed: AtomicBool,
 }
 
@@ -38,6 +54,7 @@ impl AdmissionGate {
         Self {
             requests: Arc::new(Semaphore::new(request_limit)),
             subscriptions: Arc::new(Semaphore::new(subscription_limit)),
+            waiting: AtomicUsize::new(0),
             closed: AtomicBool::new(false),
         }
     }
@@ -49,6 +66,11 @@ impl AdmissionGate {
 
     pub fn is_closed(&self) -> bool {
         self.closed.load(Ordering::SeqCst)
+    }
+
+    /// Number of ordinary request callers currently queued for a permit.
+    pub fn waiting_requests(&self) -> usize {
+        self.waiting.load(Ordering::Acquire)
     }
 
     pub fn close(&self) {
@@ -124,6 +146,7 @@ impl AdmissionGate {
         if self.is_closed() {
             return Err(AdmissionRefusal::Closed);
         }
+        let _waiting = WaitingGuard::enter(&self.waiting);
         let acquire = self.requests.clone().acquire_owned();
         let acquired = match deadline {
             Some(limit) => tokio::time::timeout_at(limit, acquire).await,
@@ -210,7 +233,8 @@ mod admission_gate_tests {
         assert_pending_once(waiter.as_mut()).await;
 
         drop(second);
-        assert!(poll_once(waiter).await.is_ready());
+        assert!(matches!(poll_once(waiter).await, Poll::Ready(Ok(_))));
+        assert_eq!(gate.waiting_requests(), 0);
     }
 
     #[tokio::test(start_paused = true)]

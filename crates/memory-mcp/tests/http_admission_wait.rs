@@ -89,6 +89,21 @@ async fn assert_recall_succeeded(response: Response) {
     );
 }
 
+async fn wait_for_waiters(gate: &memory_mcp::http::runtime::pool::AdmissionGate, expected: usize) {
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while gate.waiting_requests() < expected {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| {
+        panic!(
+            "expected {expected} queued admission waiter(s), saw {}",
+            gate.waiting_requests()
+        )
+    });
+}
+
 #[tokio::test]
 async fn request_waits_for_released_admission_slot_without_503() {
     let mut config = HttpConfig::default_for_test();
@@ -99,17 +114,16 @@ async fn request_waits_for_released_admission_slot_without_503() {
     let _first = state.admission.try_acquire().expect("first slot");
     let second = state.admission.try_acquire().expect("second slot");
 
-    let mut pending = tokio::spawn({
+    let pending = tokio::spawn({
         let router = router.clone();
         let key = key.clone();
         async move { open_recall(&router, &key, "sample").await }
     });
 
-    // Ensure the request does not fail immediately while both slots are held.
-    let early = tokio::time::timeout(Duration::from_millis(100), &mut pending).await;
+    wait_for_waiters(&state.admission, 1).await;
     assert!(
-        early.is_err(),
-        "request should wait for a freed slot rather than failing immediately"
+        !pending.is_finished(),
+        "request must wait while both admission slots are held"
     );
     drop(second);
 
@@ -118,6 +132,7 @@ async fn request_waits_for_released_admission_slot_without_503() {
         .expect("waiting request finishes after slot release")
         .expect("request task");
     assert_recall_succeeded(response).await;
+    assert_eq!(state.admission.waiting_requests(), 0);
 }
 
 #[tokio::test]
@@ -137,30 +152,20 @@ async fn four_concurrent_recalls_wait_behind_two_held_responses_without_503() {
         "both global admission slots must be held by open responses"
     );
 
-    let mut third = tokio::spawn({
+    let third = tokio::spawn({
         let router = router.clone();
         let key = key.clone();
         async move { open_recall(&router, &key, "sample 2").await }
     });
-    let mut fourth = tokio::spawn({
+    let fourth = tokio::spawn({
         let router = router.clone();
         let key = key.clone();
         async move { open_recall(&router, &key, "sample 3").await }
     });
 
-    // Confirm neither queued request receives an immediate 503 while both slots are held.
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut third)
-            .await
-            .is_err(),
-        "third recall must wait rather than fail while both slots are occupied"
-    );
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut fourth)
-            .await
-            .is_err(),
-        "fourth recall must wait rather than fail while both slots are occupied"
-    );
+    wait_for_waiters(&state.admission, 2).await;
+    assert!(!third.is_finished(), "third recall must be queued");
+    assert!(!fourth.is_finished(), "fourth recall must be queued");
 
     // Draining the first two responses releases both slots; all four must return valid MCP results.
     assert_recall_succeeded(first).await;
@@ -175,6 +180,7 @@ async fn four_concurrent_recalls_wait_behind_two_held_responses_without_503() {
         .expect("fourth task");
     assert_recall_succeeded(third_resp).await;
     assert_recall_succeeded(fourth_resp).await;
+    assert_eq!(state.admission.waiting_requests(), 0);
 }
 
 #[tokio::test]
@@ -182,27 +188,36 @@ async fn request_admission_wait_is_bounded_by_request_deadline() {
     let mut config = HttpConfig::default_for_test();
     config.global_request_limit = 1;
     config.runtime_capacity_wait = Duration::from_secs(30);
-    config.request_deadline = Duration::from_millis(100);
+    config.request_deadline = Duration::from_millis(200);
     let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
     let router = build_router(state.clone(), None).expect("router");
     let _held = state.admission.try_acquire().expect("held slot");
 
-    let (status, body) = tokio::time::timeout(
-        Duration::from_secs(2),
-        agent_http::response(
-            &router,
-            &key,
-            "tools/call",
-            "recall",
-            json!({"name":"recall","arguments":{"query":"sample"}}),
-        ),
-    )
-    .await
-    .expect("admission wait must not exceed request deadline");
+    let pending = tokio::spawn({
+        let router = router.clone();
+        let key = key.clone();
+        async move {
+            agent_http::response(
+                &router,
+                &key,
+                "tools/call",
+                "recall",
+                json!({"name":"recall","arguments":{"query":"sample"}}),
+            )
+            .await
+        }
+    });
+    wait_for_waiters(&state.admission, 1).await;
+
+    let (status, body) = tokio::time::timeout(Duration::from_secs(2), pending)
+        .await
+        .expect("admission wait must not exceed request deadline")
+        .expect("request task");
     assert!(
         status == StatusCode::SERVICE_UNAVAILABLE || status == StatusCode::REQUEST_TIMEOUT,
         "unexpected status {status}: {body:?}"
     );
+    assert_eq!(state.admission.waiting_requests(), 0);
 }
 
 #[tokio::test]
@@ -214,7 +229,7 @@ async fn request_admission_wait_wakes_promptly_when_gate_closes() {
     let router = build_router(state.clone(), None).expect("router");
     let _held = state.admission.try_acquire().expect("held slot");
 
-    let mut pending = tokio::spawn(async move {
+    let pending = tokio::spawn(async move {
         agent_http::response(
             &router,
             &key,
@@ -225,10 +240,10 @@ async fn request_admission_wait_wakes_promptly_when_gate_closes() {
         .await
     });
 
-    let early = tokio::time::timeout(Duration::from_millis(100), &mut pending).await;
+    wait_for_waiters(&state.admission, 1).await;
     assert!(
-        early.is_err(),
-        "request should wait while gate is open: {early:?}"
+        !pending.is_finished(),
+        "request must be parked before close"
     );
     state.admission.close();
 
@@ -238,6 +253,7 @@ async fn request_admission_wait_wakes_promptly_when_gate_closes() {
         .expect("request task");
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(body, "admission capacity exhausted");
+    assert_eq!(state.admission.waiting_requests(), 0);
 }
 
 #[tokio::test]

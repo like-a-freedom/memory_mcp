@@ -204,3 +204,113 @@ pub async fn acquire_runtime(
         });
     resp
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        Router,
+        body::Body,
+        http::{Request, StatusCode},
+        routing::post,
+    };
+    use http_body_util::BodyExt;
+    use std::time::{Duration, Instant};
+    use tower_service::Service;
+
+    struct StubReadyResolver;
+
+    #[async_trait::async_trait]
+    impl crate::tenancy::api::ResolveTenantPort for StubReadyResolver {
+        async fn resolve_tenant(
+            &self,
+            account_id: &str,
+        ) -> Result<crate::tenancy::api::TenantResolution, crate::error::MemoryError> {
+            Ok(crate::tenancy::api::TenantResolution::Ready(
+                crate::tenancy::api::TenantRuntimeSpec {
+                    tenant_id: format!("tenant-{account_id}"),
+                    namespace: "ns".into(),
+                    database: "db".into(),
+                    plan_version: 1,
+                    schema_version: 1,
+                    status: crate::tenancy::api::TenantLifecycleStatus::Ready,
+                },
+            ))
+        }
+    }
+
+    fn test_principal() -> AuthenticatedPrincipal {
+        AuthenticatedPrincipal::ApiKey {
+            account: Arc::new(crate::http::registry::models::Account {
+                id: "acct-1".into(),
+                tenant_id: "tenant-acct-1".into(),
+                display_name: None,
+                status: crate::http::registry::models::AccountStatus::Active,
+                created_at: chrono::Utc::now(),
+            }),
+            key_id: "ak-1".into(),
+            grants: vec!["memory:read".into()],
+            verifier_binding: crate::http::principal::KeyVerifierBinding::from(
+                &crate::http::registry::models::KeyedVerifier([1; 32]),
+            ),
+        }
+    }
+
+    async fn test_state_with_one_slot() -> Arc<HttpState> {
+        let mut state = HttpState::default_for_test().await;
+        let inner = Arc::get_mut(&mut state).expect("unique test state");
+        inner.config.runtime_capacity_wait = Duration::from_secs(30);
+        inner.admission = Arc::new(crate::http::runtime::pool::AdmissionGate::new(1));
+        inner.tenant_resolver = Arc::new(StubReadyResolver);
+        state
+    }
+
+    fn test_request() -> Request<Body> {
+        let mut req = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .body(Body::empty())
+            .expect("request");
+        req.extensions_mut().insert(test_principal());
+        req
+    }
+
+    #[tokio::test]
+    async fn inner_request_budget_bounds_admission_wait_without_outer_deadline() {
+        let state = test_state_with_one_slot().await;
+        let _held = state.admission.try_acquire().expect("held slot");
+        let mut router = Router::new()
+            .route("/mcp", post(|| async { StatusCode::OK }))
+            .layer(axum::middleware::from_fn_with_state(state, acquire_runtime));
+
+        let resp = tokio::time::timeout(
+            Duration::from_secs(2),
+            crate::platform::request_budget::scope(
+                Instant::now() + Duration::from_millis(80),
+                router.call(test_request()),
+            ),
+        )
+        .await
+        .expect("acquire_runtime must respect ambient request_budget rather than waiting 30s")
+        .expect("response");
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let body = resp.into_body().collect().await.expect("body").to_bytes();
+        assert_eq!(&body[..], b"admission capacity exhausted");
+    }
+
+    #[tokio::test]
+    async fn expired_request_budget_refuses_even_when_slot_is_free() {
+        let state = test_state_with_one_slot().await;
+        let mut router = Router::new()
+            .route("/mcp", post(|| async { StatusCode::OK }))
+            .layer(axum::middleware::from_fn_with_state(state, acquire_runtime));
+
+        let resp =
+            crate::platform::request_budget::scope(Instant::now(), router.call(test_request()))
+                .await
+                .expect("response");
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let body = resp.into_body().collect().await.expect("body").to_bytes();
+        assert_eq!(&body[..], b"admission capacity exhausted");
+    }
+}
