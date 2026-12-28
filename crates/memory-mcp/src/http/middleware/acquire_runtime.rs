@@ -14,6 +14,7 @@ use std::sync::Arc;
 use crate::http::HttpState;
 use crate::http::principal::AuthenticatedPrincipal;
 use crate::http::runtime::guard::{AdmissionPermitRef, OperationGuardRef};
+use crate::http::runtime::pool::AdmissionRefusal;
 use crate::operations::quota::{QuotaDecision, QuotaPlan};
 
 use super::preflight::{ValidatedMcpRequest, quota_denied_response};
@@ -70,25 +71,47 @@ pub async fn acquire_runtime(
     // nonblocking because long-lived streams do not free quickly. Excess
     // traffic is still shed before loading the plan or committing any quota.
     let permit_result = if is_subscription {
-        state.admission.try_acquire_for(true)
+        state.admission.try_acquire_for(true).map_err(|()| {
+            if state.admission.is_closed() {
+                AdmissionRefusal::Closed
+            } else {
+                AdmissionRefusal::Exhausted
+            }
+        })
     } else {
         let wait_budget = match crate::platform::request_budget::remaining() {
             Some(remaining) => state.config.runtime_capacity_wait.min(remaining),
             None => state.config.runtime_capacity_wait,
         };
-        state.admission.acquire_request_within(wait_budget).await
+        match state.admission.acquire_request_within(wait_budget).await {
+            Ok(permit)
+                if crate::platform::request_budget::remaining()
+                    .is_some_and(|remaining| remaining.is_zero()) =>
+            {
+                drop(permit);
+                Err(AdmissionRefusal::Exhausted)
+            }
+            other => other,
+        }
     };
-    let Ok(permit) = permit_result else {
-        use crate::http::logging::{REQUEST_REFUSED, SUBSCRIPTION_REFUSED, log_warn_at};
+    let permit = match permit_result {
+        Ok(permit) => permit,
+        Err(refusal) => {
+            use crate::http::logging::{REQUEST_REFUSED, SUBSCRIPTION_REFUSED, log_warn_at};
 
-        let op = if is_subscription {
-            SUBSCRIPTION_REFUSED
-        } else {
-            REQUEST_REFUSED
-        };
-        let detail = "admission capacity exhausted";
-        log_warn_at(op, detail, request_id);
-        return (axum::http::StatusCode::SERVICE_UNAVAILABLE, detail).into_response();
+            let op = if is_subscription {
+                SUBSCRIPTION_REFUSED
+            } else {
+                REQUEST_REFUSED
+            };
+            let response_detail = "admission capacity exhausted";
+            let log_detail = match refusal {
+                AdmissionRefusal::Closed => "admission gate closed",
+                AdmissionRefusal::Exhausted => response_detail,
+            };
+            log_warn_at(op, log_detail, request_id);
+            return (axum::http::StatusCode::SERVICE_UNAVAILABLE, response_detail).into_response();
+        }
     };
     let ingest_cost = validated.and_then(|request| request.ingest_cost);
     let registry_plan = match state.registry.usage().load_plan(tenant.plan_version).await {

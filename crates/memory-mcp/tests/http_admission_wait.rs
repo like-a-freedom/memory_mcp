@@ -4,10 +4,90 @@
 #[allow(dead_code)]
 mod agent_http;
 
-use axum::http::StatusCode;
+use axum::{
+    Router,
+    body::Body,
+    http::{Request, StatusCode},
+    response::Response,
+};
 use memory_mcp::http::{config::HttpConfig, router::build_router};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::time::Duration;
+use tower_service::Service;
+
+fn recall_request(key: &str, query: &str) -> Request<Body> {
+    let params = json!({
+        "name": "recall",
+        "arguments": { "query": query },
+        "_meta": {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": { "name": "admission-wait-test", "version": "1" },
+            "io.modelcontextprotocol/clientCapabilities": {}
+        }
+    });
+    Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("MCP-Protocol-Version", "2026-07-28")
+        .header("Mcp-Method", "tools/call")
+        .header("Mcp-Name", "recall")
+        .header("authorization", format!("Bearer {key}"))
+        .body(Body::from(
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":params}).to_string(),
+        ))
+        .expect("recall request")
+}
+
+async fn open_recall(router: &Router, key: &str, query: &str) -> Response {
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        router.clone().call(recall_request(key, query)),
+    )
+    .await
+    .expect("recall headers deadline")
+    .expect("recall response")
+}
+
+async fn assert_recall_succeeded(response: Response) {
+    let status = response.status();
+    let bytes = tokio::time::timeout(
+        Duration::from_secs(5),
+        axum::body::to_bytes(response.into_body(), 64 * 1024),
+    )
+    .await
+    .expect("recall body deadline")
+    .expect("recall body");
+    let text = std::str::from_utf8(&bytes).expect("utf8 body");
+    assert_eq!(status, StatusCode::OK, "unexpected body: {text}");
+    let payload: Value =
+        if text.trim_start().starts_with("event:") || text.trim_start().starts_with("data:") {
+            let data = text
+                .lines()
+                .filter_map(|line| line.strip_prefix("data:").map(str::trim))
+                .find(|line| !line.is_empty())
+                .expect("SSE data line");
+            serde_json::from_str(data).expect("JSON-RPC payload in SSE")
+        } else {
+            serde_json::from_str(text).expect("JSON-RPC payload")
+        };
+    assert!(
+        payload.get("error").is_none(),
+        "unexpected JSON-RPC error: {payload}"
+    );
+    let result = &payload["result"];
+    assert_ne!(
+        result.get("isError").and_then(Value::as_bool),
+        Some(true),
+        "tool returned error: {payload}"
+    );
+    assert!(
+        result["structuredContent"].is_object(),
+        "expected structuredContent object in recall result: {payload}"
+    );
+}
 
 #[tokio::test]
 async fn request_waits_for_released_admission_slot_without_503() {
@@ -19,62 +99,82 @@ async fn request_waits_for_released_admission_slot_without_503() {
     let _first = state.admission.try_acquire().expect("first slot");
     let second = state.admission.try_acquire().expect("second slot");
 
-    let mut pending = tokio::spawn(async move {
-        agent_http::response(
-            &router,
-            &key,
-            "tools/call",
-            "recall",
-            json!({"name":"recall","arguments":{"query":"sample"}}),
-        )
-        .await
+    let mut pending = tokio::spawn({
+        let router = router.clone();
+        let key = key.clone();
+        async move { open_recall(&router, &key, "sample").await }
     });
 
-    let early = tokio::time::timeout(Duration::from_millis(50), &mut pending).await;
+    // Ensure the request does not fail immediately while both slots are held.
+    let early = tokio::time::timeout(Duration::from_millis(100), &mut pending).await;
     assert!(
         early.is_err(),
-        "request should wait for a freed slot rather than failing immediately: {early:?}"
+        "request should wait for a freed slot rather than failing immediately"
     );
     drop(second);
 
-    let (status, body) = tokio::time::timeout(Duration::from_secs(2), pending)
+    let response = tokio::time::timeout(Duration::from_secs(2), pending)
         .await
         .expect("waiting request finishes after slot release")
         .expect("request task");
-    assert_eq!(status, StatusCode::OK, "body: {body:?}");
+    assert_recall_succeeded(response).await;
 }
 
 #[tokio::test]
-async fn four_concurrent_recalls_share_two_admission_slots_without_503() {
+async fn four_concurrent_recalls_wait_behind_two_held_responses_without_503() {
     let mut config = HttpConfig::default_for_test();
     config.global_request_limit = 2;
     config.runtime_capacity_wait = Duration::from_secs(5);
     let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
-    let router = build_router(state, None).expect("router");
+    let router = build_router(state.clone(), None).expect("router");
 
-    let mut tasks = Vec::new();
-    for i in 0..4 {
+    // Open the first two recalls and hold their response bodies so their
+    // ResponseLease keeps both global admission slots occupied simultaneously.
+    let first = open_recall(&router, &key, "sample 0").await;
+    let second = open_recall(&router, &key, "sample 1").await;
+    assert!(
+        state.admission.try_acquire().is_err(),
+        "both global admission slots must be held by open responses"
+    );
+
+    let mut third = tokio::spawn({
         let router = router.clone();
         let key = key.clone();
-        tasks.push(tokio::spawn(async move {
-            agent_http::response(
-                &router,
-                &key,
-                "tools/call",
-                "recall",
-                json!({"name":"recall","arguments":{"query":format!("sample {i}")}}),
-            )
-            .await
-        }));
-    }
+        async move { open_recall(&router, &key, "sample 2").await }
+    });
+    let mut fourth = tokio::spawn({
+        let router = router.clone();
+        let key = key.clone();
+        async move { open_recall(&router, &key, "sample 3").await }
+    });
 
-    for task in tasks {
-        let (status, body) = tokio::time::timeout(Duration::from_secs(5), task)
+    // Confirm neither queued request receives an immediate 503 while both slots are held.
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut third)
             .await
-            .expect("concurrent recall finishes within budget")
-            .expect("recall task");
-        assert_eq!(status, StatusCode::OK, "body: {body:?}");
-    }
+            .is_err(),
+        "third recall must wait rather than fail while both slots are occupied"
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut fourth)
+            .await
+            .is_err(),
+        "fourth recall must wait rather than fail while both slots are occupied"
+    );
+
+    // Draining the first two responses releases both slots; all four must return valid MCP results.
+    assert_recall_succeeded(first).await;
+    assert_recall_succeeded(second).await;
+    let third_resp = tokio::time::timeout(Duration::from_secs(5), third)
+        .await
+        .expect("third recall completes after release")
+        .expect("third task");
+    let fourth_resp = tokio::time::timeout(Duration::from_secs(5), fourth)
+        .await
+        .expect("fourth recall completes after release")
+        .expect("fourth task");
+    assert_recall_succeeded(third_resp).await;
+    assert_recall_succeeded(fourth_resp).await;
 }
 
 #[tokio::test]
@@ -125,7 +225,7 @@ async fn request_admission_wait_wakes_promptly_when_gate_closes() {
         .await
     });
 
-    let early = tokio::time::timeout(Duration::from_millis(50), &mut pending).await;
+    let early = tokio::time::timeout(Duration::from_millis(100), &mut pending).await;
     assert!(
         early.is_err(),
         "request should wait while gate is open: {early:?}"

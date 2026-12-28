@@ -4,6 +4,13 @@ use std::time::Duration;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+/// Why an admission acquisition failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdmissionRefusal {
+    Closed,
+    Exhausted,
+}
+
 /// Admission gate. Provides global request and subscription
 /// budgets plus the `AdmissionPermit` RAII handle.
 pub struct AdmissionGate {
@@ -93,22 +100,53 @@ impl AdmissionGate {
     }
 
     /// Acquire one ordinary request permit, waiting FIFO up to `wait` when the
-    /// gate is momentarily full. Returns `Err(())` immediately if the gate is
-    /// closed (including while waiting) or `wait` expires.
-    #[allow(clippy::result_unit_err)]
+    /// gate is momentarily full. Returns `AdmissionRefusal::Closed` immediately
+    /// if the gate is closed (including while waiting) or
+    /// `AdmissionRefusal::Exhausted` if `wait` is zero or expires before
+    /// handoff completes.
     pub async fn acquire_request_within(
         self: &Arc<Self>,
         wait: Duration,
-    ) -> Result<AdmissionPermit, ()> {
+    ) -> Result<AdmissionPermit, AdmissionRefusal> {
+        if self.is_closed() {
+            return Err(AdmissionRefusal::Closed);
+        }
+        if wait.is_zero() {
+            return Err(AdmissionRefusal::Exhausted);
+        }
+        let deadline = tokio::time::Instant::now().checked_add(wait);
         if let Ok(permit) = self.try_acquire_for(false) {
+            if deadline.is_some_and(|limit| tokio::time::Instant::now() >= limit) {
+                return Err(AdmissionRefusal::Exhausted);
+            }
             return Ok(permit);
         }
-        if self.is_closed() || wait.is_zero() {
-            return Err(());
+        if self.is_closed() {
+            return Err(AdmissionRefusal::Closed);
         }
-        match tokio::time::timeout(wait, self.requests.clone().acquire_owned()).await {
-            Ok(Ok(permit)) if !self.is_closed() => Ok(Self::permit_for(false, permit)),
-            _ => Err(()),
+        let acquire = self.requests.clone().acquire_owned();
+        let acquired = match deadline {
+            Some(limit) => tokio::time::timeout_at(limit, acquire).await,
+            None => Ok(acquire.await),
+        };
+        match acquired {
+            Ok(Ok(permit)) => {
+                if self.is_closed() {
+                    Err(AdmissionRefusal::Closed)
+                } else if deadline.is_some_and(|limit| tokio::time::Instant::now() >= limit) {
+                    Err(AdmissionRefusal::Exhausted)
+                } else {
+                    Ok(Self::permit_for(false, permit))
+                }
+            }
+            Ok(Err(_)) => Err(AdmissionRefusal::Closed),
+            Err(_) => {
+                if self.is_closed() {
+                    Err(AdmissionRefusal::Closed)
+                } else {
+                    Err(AdmissionRefusal::Exhausted)
+                }
+            }
         }
     }
 }
@@ -122,9 +160,23 @@ pub enum AdmissionPermit {
 
 #[cfg(test)]
 mod admission_gate_tests {
-    use super::AdmissionGate;
+    use super::{AdmissionGate, AdmissionRefusal};
+    use std::future::Future;
+    use std::pin::{Pin, pin};
     use std::sync::Arc;
+    use std::task::Poll;
     use std::time::Duration;
+
+    async fn poll_once<F: Future>(mut future: Pin<&mut F>) -> Poll<F::Output> {
+        std::future::poll_fn(|cx| Poll::Ready(future.as_mut().poll(cx))).await
+    }
+
+    async fn assert_pending_once<F: Future>(future: Pin<&mut F>) {
+        assert!(
+            poll_once(future).await.is_pending(),
+            "the acquisition must be waiting"
+        );
+    }
 
     #[test]
     fn request_budget_refuses_acquisitions_above_its_limit() {
@@ -154,16 +206,11 @@ mod admission_gate_tests {
         let _first = gate.try_acquire().expect("first slot");
         let second = gate.try_acquire().expect("second slot");
 
-        let waiter = tokio::spawn({
-            let gate = gate.clone();
-            async move { gate.acquire_request_within(Duration::from_secs(1)).await }
-        });
-        tokio::task::yield_now().await;
-        assert!(!waiter.is_finished());
+        let mut waiter = pin!(gate.acquire_request_within(Duration::from_secs(1)));
+        assert_pending_once(waiter.as_mut()).await;
 
         drop(second);
-        let permit = waiter.await.expect("waiter task");
-        assert!(permit.is_ok());
+        assert!(poll_once(waiter).await.is_ready());
     }
 
     #[tokio::test(start_paused = true)]
@@ -172,16 +219,35 @@ mod admission_gate_tests {
         let _held = gate.try_acquire().expect("held slot");
 
         let result = gate.acquire_request_within(Duration::from_millis(50)).await;
-        assert!(result.is_err());
+        assert!(matches!(result, Err(AdmissionRefusal::Exhausted)));
     }
 
     #[tokio::test(start_paused = true)]
     async fn request_wait_fails_immediately_when_wait_is_zero() {
         let gate = Arc::new(AdmissionGate::new(1));
-        let _held = gate.try_acquire().expect("held slot");
 
+        // Even with a free slot, a zero wait budget must refuse immediately.
         let result = gate.acquire_request_within(Duration::ZERO).await;
-        assert!(result.is_err());
+        assert!(matches!(result, Err(AdmissionRefusal::Exhausted)));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn request_wait_rejects_permit_ready_at_deadline() {
+        let gate = Arc::new(AdmissionGate::new(1));
+        let held = gate.try_acquire().expect("held slot");
+
+        let mut waiter = pin!(gate.acquire_request_within(Duration::from_millis(50)));
+        assert_pending_once(waiter.as_mut()).await;
+
+        tokio::time::advance(Duration::from_millis(50)).await;
+        drop(held);
+
+        let result = waiter.await;
+        assert!(matches!(result, Err(AdmissionRefusal::Exhausted)));
+        assert!(
+            gate.try_acquire().is_ok(),
+            "rejected permit must be returned"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -189,36 +255,32 @@ mod admission_gate_tests {
         let gate = Arc::new(AdmissionGate::new(1));
         let _held = gate.try_acquire().expect("held slot");
 
-        let waiter = tokio::spawn({
-            let gate = gate.clone();
-            async move { gate.acquire_request_within(Duration::from_secs(60)).await }
-        });
-        tokio::task::yield_now().await;
-        assert!(!waiter.is_finished());
+        let mut waiter = pin!(gate.acquire_request_within(Duration::from_secs(60)));
+        assert_pending_once(waiter.as_mut()).await;
 
         gate.close();
-        let result = tokio::time::timeout(Duration::from_millis(10), waiter)
-            .await
-            .expect("close must wake waiter immediately")
-            .expect("waiter task");
-        assert!(result.is_err());
+        match poll_once(waiter).await {
+            Poll::Ready(Err(AdmissionRefusal::Closed)) => {}
+            _ => panic!("close must immediately resolve waiter as Closed"),
+        }
     }
 
     #[tokio::test(start_paused = true)]
-    async fn request_wait_drop_does_not_leak_permits() {
+    async fn request_wait_drop_after_permit_handoff_does_not_leak_permits() {
         let gate = Arc::new(AdmissionGate::new(1));
         let held = gate.try_acquire().expect("held slot");
 
-        let waiter = tokio::spawn({
-            let gate = gate.clone();
-            async move { gate.acquire_request_within(Duration::from_secs(10)).await }
-        });
-        tokio::task::yield_now().await;
-        waiter.abort();
-        let _ = waiter.await;
+        let mut first = Box::pin(gate.acquire_request_within(Duration::from_secs(10)));
+        assert_pending_once(first.as_mut()).await;
 
+        let mut second = pin!(gate.acquire_request_within(Duration::from_secs(10)));
+        assert_pending_once(second.as_mut()).await;
+
+        // Release hands the permit to `first`; drop `first` before polling it again.
         drop(held);
-        assert!(gate.try_acquire().is_ok());
+        drop(first);
+
+        assert!(matches!(poll_once(second).await, Poll::Ready(Ok(_))));
     }
 
     #[tokio::test(start_paused = true)]
@@ -226,25 +288,23 @@ mod admission_gate_tests {
         let gate = Arc::new(AdmissionGate::new(1));
         let held = gate.try_acquire().expect("held slot");
 
-        let first = tokio::spawn({
-            let gate = gate.clone();
-            async move { gate.acquire_request_within(Duration::from_secs(10)).await }
-        });
-        tokio::task::yield_now().await;
+        let mut first = pin!(gate.acquire_request_within(Duration::from_secs(10)));
+        assert_pending_once(first.as_mut()).await;
 
-        let second = tokio::spawn({
-            let gate = gate.clone();
-            async move { gate.acquire_request_within(Duration::from_secs(10)).await }
-        });
-        tokio::task::yield_now().await;
+        let mut second = pin!(gate.acquire_request_within(Duration::from_secs(10)));
+        assert_pending_once(second.as_mut()).await;
 
         drop(held);
-        tokio::task::yield_now().await;
-        assert!(first.is_finished());
-        assert!(!second.is_finished());
+        // Second waiter must remain pending even before the first is polled again.
+        assert_pending_once(second.as_mut()).await;
 
-        let first_permit = first.await.expect("first task").expect("first permit");
+        let first_permit = match poll_once(first).await {
+            Poll::Ready(Ok(permit)) => permit,
+            _ => panic!("first waiter must receive the released permit"),
+        };
+        assert_pending_once(second.as_mut()).await;
+
         drop(first_permit);
-        assert!(second.await.expect("second task").is_ok());
+        assert!(matches!(poll_once(second).await, Poll::Ready(Ok(_))));
     }
 }

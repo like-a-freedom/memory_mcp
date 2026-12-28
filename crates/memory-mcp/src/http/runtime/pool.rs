@@ -32,7 +32,7 @@ pub enum PoolError {
 }
 
 mod admission;
-pub use admission::{AdmissionGate, AdmissionPermit};
+pub use admission::{AdmissionGate, AdmissionPermit, AdmissionRefusal};
 
 // ─── Pool ─────────────────────────────────────────────────
 
