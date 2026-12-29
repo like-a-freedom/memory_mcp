@@ -237,6 +237,53 @@ Evidence: [agent_wire.rs](../../crates/memory-mcp/tests/agent_wire.rs)
 `empty_task_filter_does_not_require_task_capability`,
 `malformed_task_capability_does_not_authorize_task_filter`.
 
+## Official suite run on 2026-12-29
+
+The [MCP conformance runner](https://github.com/modelcontextprotocol/conformance)
+version `0.2.0` ran against each v3 catalog on a separate loopback HTTP
+server. Both used the CI features, a disposable SurrealDB 4.1.5 instance and
+a fixture key with all three memory grants. The runner accepts a URL and has
+no bearer option. A local Node preload added the fixture credential only to
+that endpoint's requests and paced traffic below the key limit. It did not
+change requests' JSON, routing headers, server responses or expected failures.
+No failure baseline was used.
+
+The CLI exited with failures on every run. Counts below are individual
+checks, including the runner's wire-schema checks. Rows overlap. The
+[2026-07-28 requirement set](https://github.com/modelcontextprotocol/conformance/blob/main/requirements/2026-07-28.yaml)
+separates 37 scored server scenarios from 13 pending or extension scenarios.
+
+| Server selection | Scenarios per catalog | Agent passed / failed | Operator passed / failed |
+| --- | ---: | ---: | ---: |
+| `--requirements 2026-07-28`, scored | 37 | 76 / 33 | 78 / 31 |
+| Same run, unscored | 13 | 31 / 33 | 28 / 36 |
+| `--suite all --spec-version 2026-07-28` | 40 | 92 / 39 | 94 / 37 |
+| `--requirements 2025-11-25`, including unscored | 33 | 36 / 25 | 36 / 25 |
+
+In each modern requirements run 28 of 37 scored scenarios had failures.
+There were also two warnings and three skipped checks across the 50
+scenarios. All 46 emitted wire-schema checks passed, as did all 14
+standard HTTP header checks. With a read/write-only operator key, the
+whitespace case gets 403 because its `app_command` omits the action. That
+requires the withdrawal grant too. See the [grant check](../../crates/memory-mcp/src/http/middleware/auth.rs).
+
+The scored failures include named demonstration tools and resource URIs,
+prompts, completion and multi-round requests. Caching checks include
+`prompts/list`. The stateless scenario expects diagnostic tools and an
+acknowledged subscription. Only the operator catalog supports that stream.
+The unscored scenarios also assume specific Tasks fixtures, custom header
+annotations and a demonstration schema tool. These results remain failures
+in the suite. Adding demonstration routes to the live catalogs would violate
+the [agent contract](../adr/0087-minimal-agent-memory-interface.md).
+
+The server runner targets HTTP. A separate probe launched both binaries,
+checked discovery and resource reads against the [published schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.json),
+and validated real tool results against each discovered output schema using
+Draft 2020-12. Per transport it checked six successes, nine tool errors,
+JSON text parity and nine refused names per catalog. These samples cover
+the product tools. They cannot establish full certification or replace
+the failed suite scenarios.
+
 ## Evidence boundaries
 
 On 2026-12-27, the focused stdio work passed six controlled transport/shared
@@ -251,8 +298,8 @@ requests and successful results, and JSON text against structured content.
 These samples cannot cover every argument combination or client.
 
 Use the release commit's CI logs for shipping checks. This guide records
-no complete official conformance-suite run, client-version matrix, production
-proxy qualification or capacity certification for v3. The dated v2 experiments remain
+no complete client-version matrix, production proxy qualification or
+capacity certification for v3. The dated v2 experiments remain
 [historical evidence](CONFORMANCE_V2.md). HTTP cancellation tests that use
 an in-process router or controlled transport do not prove direct TCP/proxy
 disconnect behavior. Optional prompts, completion, sampling, roots and
