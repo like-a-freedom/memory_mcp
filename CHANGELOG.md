@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.8.0] - 2026-12-29
+
+### Reliability
+
+- Enforce tenant admission limits and report re-embedding capacity accurately. Durable app sessions check idle and absolute expiry and serialize competing review commits and cancellations. Interrupted review commits can be retried while the session remains valid.
+- Recover filesystem inbox claims, renew leases, drain workers on shutdown and report actual scan and backlog outcomes.
+- Preserve storage errors when resuming recall pages. Report deletion recovery status and isolate scheduled jobs during shutdown.
+
+### MCP and operations
+
+- Align operator errors with schemas and reject unknown protocol versions consistently. Subscriptions deliver bounded batches and acknowledge supported resources.
+- Validate review selections before mutation and report changed items once. Closed sessions provide appropriate guidance.
+- The conformance report fails when required checks are skipped. The official suite still reports failures for scenarios outside the supported product profile. See [the conformance coverage map](docs/operations/CONFORMANCE.md).
+
+### Upgrade
+
+- No new database migration or re-embedding is required from 3.7.0. Refresh tool discovery and installed skills to pick up updated guidance.
+
 ## [3.7.0] - 2026-12-28
 
 ### HTTP admission
