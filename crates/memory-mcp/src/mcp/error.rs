@@ -73,8 +73,11 @@ impl rmcp::handler::server::tool::IntoCallToolResult for ToolFailure {
 #[derive(serde::Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 #[schemars(extend("type" = "object"))]
-#[allow(dead_code)]
 pub(crate) enum OperatorOutput<T> {
+    #[expect(
+        dead_code,
+        reason = "rmcp serializes successful ToolResponse values directly. This variant describes their wire schema."
+    )]
     Success(crate::tools::response::ToolResponse<T>),
     Failure(OperatorError),
 }
