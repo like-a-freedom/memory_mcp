@@ -821,11 +821,7 @@ async fn an_invitation_is_accepted_and_signs_the_browser_in() {
     assert_eq!(linked.id, "acct_invited");
 }
 
-/// A session whose Account holds an allowlisted identity clears the
-/// operator gate — the success path the refusal tests could not reach.
-#[tokio::test]
-async fn an_allowlisted_identity_grants_operator_access() {
-    let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+async fn signed_in_operator(provider: &MockProvider) -> Arc<HttpState> {
     let issuer = provider.base_url().to_string();
     let verifier = crate::control::oidc::identity_subject_verifier(
         &crate::http::config::HttpConfig::default_for_test()
@@ -836,9 +832,13 @@ async fn an_allowlisted_identity_grants_operator_access() {
     )
     .expect("identity index");
     let allowlist = vec![format!("{issuer}|{}", hex::encode(verifier))];
-    let state = state_for_operator(&provider, allowlist).await;
-    seed_linked_account(&state, &provider, "operator-1").await;
+    let state = state_for_operator(provider, allowlist).await;
+    seed_linked_account(&state, provider, "operator-1").await;
     seed_session(&state, "acct_invited", "operator-cookie").await;
+    state
+}
+
+async fn assert_recovery_status(state: Arc<HttpState>, expected: &str) {
     let router = build_router(state, None).expect("router builds");
 
     let response = get_with_cookie(
@@ -848,12 +848,71 @@ async fn an_allowlisted_identity_grants_operator_access() {
     )
     .await;
 
-    assert_ne!(
-        response.status(),
-        StatusCode::FORBIDDEN,
-        "an allowlisted identity must clear the operator gate"
-    );
-    assert_ne!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), 1024)
+        .await
+        .expect("small status body");
+    let body: serde_json::Value = serde_json::from_slice(&bytes).expect("JSON status");
+    assert_eq!(body, serde_json::json!({"status": expected}));
+}
+
+#[tokio::test]
+async fn an_allowlisted_identity_grants_operator_access() {
+    let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+    assert_recovery_status(signed_in_operator(&provider).await, "ok").await;
+}
+
+async fn operator_observes_deletion(age: chrono::Duration, expected: &str) {
+    use crate::http::registry::models::{
+        Account, AccountStatus, NamespaceBinding, Tenant, TenantStatus,
+    };
+    let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+    let state = signed_in_operator(&provider).await;
+    let started = chrono::Utc::now() - age;
+    let account = Account {
+        id: "acct_deleting".into(),
+        tenant_id: "ten_deleting".into(),
+        status: AccountStatus::Active,
+        created_at: started,
+        display_name: None,
+    };
+    let tenant = Tenant {
+        id: account.tenant_id.clone(),
+        status: TenantStatus::Ready,
+        namespace_binding: NamespaceBinding {
+            namespace: "tns_deleting".into(),
+            database: "memory".into(),
+        },
+        plan_version: 1,
+        schema_version: 0,
+        retry_stage: None,
+        provisioning_lease: None,
+        created_at: started,
+        version: 0,
+    };
+    state
+        .registry
+        .accounts()
+        .create_account_bundle(&account, &tenant, None)
+        .await
+        .expect("second tenant");
+    state
+        .registry
+        .tenants()
+        .begin_operator_deletion(&tenant.id, "operator-1", started)
+        .await
+        .expect("start deletion");
+    assert_recovery_status(state, expected).await;
+}
+
+#[tokio::test]
+async fn operator_recovery_status_includes_pending_deletion() {
+    operator_observes_deletion(chrono::Duration::seconds(1), "pending").await;
+}
+
+#[tokio::test]
+async fn operator_recovery_status_reports_stalled_deletion_without_identifiers() {
+    operator_observes_deletion(chrono::Duration::minutes(10), "stalled").await;
 }
 
 /// The same request without the allowlist entry is refused: the allowlist is

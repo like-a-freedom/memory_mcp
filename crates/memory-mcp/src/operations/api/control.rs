@@ -176,6 +176,42 @@ pub trait DeletionRecoveryPort: Send + Sync {
     ) -> Result<(), MemoryError>;
 }
 
+/// Read only the aggregate state of deletion recovery; no tenant identifiers leave Operations.
+#[async_trait::async_trait]
+pub trait DeletionRecoveryStatusPort: Send + Sync {
+    async fn has_pending_deletions(&self) -> Result<bool, MemoryError>;
+    async fn has_stalled_deletions(
+        &self,
+        now: DateTime<Utc>,
+        cutoff: DateTime<Utc>,
+    ) -> Result<bool, MemoryError>;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeletionRecoveryStatus {
+    #[serde(rename = "ok")]
+    Healthy,
+    Pending,
+    Stalled,
+}
+
+pub async fn deletion_recovery_status(
+    port: &dyn DeletionRecoveryStatusPort,
+    now: DateTime<Utc>,
+) -> Result<DeletionRecoveryStatus, MemoryError> {
+    if port
+        .has_stalled_deletions(now, now - chrono::Duration::minutes(5))
+        .await?
+    {
+        Ok(DeletionRecoveryStatus::Stalled)
+    } else if port.has_pending_deletions().await? {
+        Ok(DeletionRecoveryStatus::Pending)
+    } else {
+        Ok(DeletionRecoveryStatus::Healthy)
+    }
+}
+
 /// How long a deletion lease stays valid without a heartbeat.
 pub const DELETION_LEASE_TTL_SECS: i64 = 60;
 
@@ -292,4 +328,31 @@ pub async fn begin_account_deletion(
     )
     .await
     .map_err(OperationsError::Persistence)
+}
+
+#[cfg(test)]
+mod recovery_status_tests {
+    use super::*;
+
+    struct PendingLookupFailure;
+
+    #[async_trait::async_trait]
+    impl DeletionRecoveryStatusPort for PendingLookupFailure {
+        async fn has_pending_deletions(&self) -> Result<bool, MemoryError> {
+            Err(MemoryError::DatabaseTimeout)
+        }
+        async fn has_stalled_deletions(
+            &self,
+            _: DateTime<Utc>,
+            _: DateTime<Utc>,
+        ) -> Result<bool, MemoryError> {
+            Ok(false)
+        }
+    }
+
+    #[tokio::test]
+    async fn pending_lookup_failure_cannot_be_treated_as_healthy() {
+        let observed = deletion_recovery_status(&PendingLookupFailure, Utc::now()).await;
+        assert!(matches!(observed, Err(MemoryError::DatabaseTimeout)));
+    }
 }

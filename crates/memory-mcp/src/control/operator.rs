@@ -1,12 +1,8 @@
-//! Operator principal seam.
+//! Operator-only tenant lifecycle and recovery endpoints.
 //!
-//! Stub: with the `test-fixtures` feature, the stub
-//! middleware accepts `X-Operator-Auth: stub`; without
-//! `test-fixtures` there is no operator injection
-//! (operator endpoints are unreachable until OIDC).
-//!
-//! OIDC replaces this with derived operator
-//! identity; the accessor name (`require_recent_auth`) stays.
+//! The HTTP router authenticates a browser session and checks its linked
+//! identity against the operator allowlist. Destructive actions also require
+//! recent authentication. Only the test router accepts a stub principal.
 
 use crate::provisioning::api::transition_tenant;
 use std::sync::Arc;
@@ -90,18 +86,7 @@ pub async fn get_tenant(
         .find_tenant_by_id(&tenant_id)
         .await?;
     let tenant = tenant.ok_or(super::error::ApiError::NotFound)?;
-    let body = serde_json::to_vec(&tenant).map_err(|error| {
-        super::error::ApiError::Internal(crate::error::MemoryError::Transient(format!(
-            "serialize tenant response: {error}"
-        )))
-    })?;
-    let mut response = axum::response::Response::new(axum::body::Body::from(body));
-    *response.status_mut() = axum::http::StatusCode::OK;
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/json"),
-    );
-    Ok(response)
+    super::json_response(axum::http::StatusCode::OK, &tenant)
 }
 
 /// POST /api/v1/operator/tenants/:id/retry — retry failed provisioning stage.
@@ -328,20 +313,36 @@ async fn reembed_task_store(
 }
 
 /// GET /api/v1/operator/recovery/status — read recovery status.
-pub async fn recovery_status() -> Result<axum::response::Response, super::error::ApiError> {
-    let body = serde_json::json!({ "status": "ok" });
-    let body = serde_json::to_vec(&body).map_err(|error| {
-        super::error::ApiError::Internal(crate::error::MemoryError::Transient(format!(
-            "serialize recovery response: {error}"
-        )))
-    })?;
-    let mut response = axum::response::Response::new(axum::body::Body::from(body));
-    *response.status_mut() = axum::http::StatusCode::OK;
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static("application/json"),
+pub async fn recovery_status(
+    axum::extract::State(state): axum::extract::State<Arc<crate::http::HttpState>>,
+) -> Result<axum::response::Response, super::error::ApiError> {
+    let port = crate::bootstrap::integration::registry_operations::RegistryRecoveryStatusAdapter(
+        state.registry.tenants(),
     );
-    Ok(response)
+    recovery_status_response(&port).await
+}
+
+async fn recovery_status_response(
+    port: &dyn crate::operations::api::DeletionRecoveryStatusPort,
+) -> Result<axum::response::Response, super::error::ApiError> {
+    let (http_status, body) =
+        match crate::operations::api::deletion_recovery_status(port, chrono::Utc::now()).await {
+            Ok(status) => (
+                axum::http::StatusCode::OK,
+                serde_json::json!({ "status": status }),
+            ),
+            Err(error) => {
+                let mut event = std::collections::HashMap::new();
+                event.insert("op".into(), "control.internal_error".into());
+                event.insert("error".into(), error.to_string().into());
+                crate::logging::emit(event, error.log_level());
+                (
+                    axum::http::StatusCode::SERVICE_UNAVAILABLE,
+                    serde_json::json!({ "status": "unavailable" }),
+                )
+            }
+        };
+    super::json_response(http_status, &body)
 }
 
 #[cfg(test)]
@@ -1171,9 +1172,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_recovery_status_endpoint_reports_ok() {
-        let observed = recovery_status().await.expect("recovery status");
-
-        assert_eq!(observed.status(), axum::http::StatusCode::OK);
+    async fn recovery_status_response_reports_unavailable_without_leaking_error() {
+        struct Unreadable;
+        #[async_trait::async_trait]
+        impl crate::operations::api::DeletionRecoveryStatusPort for Unreadable {
+            async fn has_pending_deletions(&self) -> Result<bool, crate::MemoryError> {
+                Err(crate::MemoryError::Storage("private tenant".into()))
+            }
+            async fn has_stalled_deletions(
+                &self,
+                _: chrono::DateTime<chrono::Utc>,
+                _: chrono::DateTime<chrono::Utc>,
+            ) -> Result<bool, crate::MemoryError> {
+                Err(crate::MemoryError::Storage("private tenant".into()))
+            }
+        }
+        let response = recovery_status_response(&Unreadable).await.expect("status");
+        assert_eq!(
+            response.status(),
+            axum::http::StatusCode::SERVICE_UNAVAILABLE
+        );
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&body).expect("json");
+        assert_eq!(body, serde_json::json!({"status": "unavailable"}));
     }
 }

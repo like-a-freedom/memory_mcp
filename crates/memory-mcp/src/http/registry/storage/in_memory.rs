@@ -794,6 +794,43 @@ impl TenantStore for InMemoryStore {
         Ok(out)
     }
 
+    #[cfg(feature = "control-plane")]
+    async fn has_pending_deletions(&self) -> Result<bool, MemoryError> {
+        Ok(self
+            .lock_tenants()
+            .iter()
+            .any(|tenant| tenant.status == TenantStatus::Deleting))
+    }
+
+    #[cfg(feature = "control-plane")]
+    async fn has_stalled_deletions(
+        &self,
+        now: DateTime<Utc>,
+        cutoff: DateTime<Utc>,
+    ) -> Result<bool, MemoryError> {
+        let accounts = self.lock_accounts();
+        let tenants = self.lock_tenants();
+        let events = self.lock_audit_events();
+        Ok(tenants.iter().any(|tenant| {
+            tenant.status == TenantStatus::Deleting
+                && tenant
+                    .provisioning_lease
+                    .as_ref()
+                    .is_none_or(|lease| lease.expires_at <= now)
+                && accounts
+                    .iter()
+                    .filter(|account| account.tenant_id == tenant.id)
+                    .any(|account| {
+                        events.iter().any(|event| {
+                            event.account_id == account.id
+                                && (event.action == "account_deletion_started"
+                                    || event.action == "account_deletion_started_operator")
+                                && event.occurred_at <= cutoff
+                        })
+                    })
+        }))
+    }
+
     async fn list_deleting_tenants(
         &self,
         limit: usize,

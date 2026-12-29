@@ -1126,3 +1126,57 @@ async fn a_refused_identity_change_appends_no_audit_row() {
         "the refusal must not have removed anything"
     );
 }
+
+#[cfg(feature = "control-plane")]
+#[tokio::test]
+async fn deletion_recovery_status_includes_leased_work_and_detects_stalls() {
+    let store = SurrealRegistryStore::connect_in_memory("recovery_status_test", "registry")
+        .await
+        .expect("registry");
+    store
+        .ensure_plan(&crate::http::registry::models::Plan::default())
+        .await
+        .expect("plan");
+    let ready = Tenant {
+        status: TenantStatus::Ready,
+        ..tenant()
+    };
+    store
+        .create_account_bundle(&account(), &ready, None)
+        .await
+        .expect("account");
+    let now = Utc::now();
+    let cutoff = now - chrono::Duration::minutes(5);
+    store
+        .begin_operator_deletion(
+            "ten_shared",
+            "operator",
+            now - chrono::Duration::minutes(10),
+        )
+        .await
+        .expect("deletion");
+    assert!(store.has_pending_deletions().await.expect("pending"));
+    assert!(
+        store
+            .has_stalled_deletions(now, cutoff)
+            .await
+            .expect("stalled")
+    );
+    store
+        .claim_provisioning("ten_shared", "owner", "lease", 60)
+        .await
+        .expect("claim")
+        .expect("lease");
+    assert!(
+        store
+            .has_pending_deletions()
+            .await
+            .expect("pending with lease")
+    );
+    assert!(
+        !store
+            .has_stalled_deletions(now, cutoff)
+            .await
+            .expect("active lease")
+    );
+}

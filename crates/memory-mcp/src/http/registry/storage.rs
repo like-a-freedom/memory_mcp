@@ -297,6 +297,18 @@ pub trait TenantStore: Send + Sync + 'static {
         limit: usize,
     ) -> Result<Vec<crate::http::registry::models::Tenant>, MemoryError>;
 
+    /// Whether any deletion is unfinished, including work with a live lease.
+    #[cfg(feature = "control-plane")]
+    async fn has_pending_deletions(&self) -> Result<bool, MemoryError>;
+
+    /// Whether an unfinished deletion has exceeded the recovery window without a live lease.
+    #[cfg(feature = "control-plane")]
+    async fn has_stalled_deletions(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        cutoff: chrono::DateTime<chrono::Utc>,
+    ) -> Result<bool, MemoryError>;
+
     /// List tenants currently in `Deleting` state that are
     /// eligible for the deletion worker.
     async fn list_deleting_tenants(

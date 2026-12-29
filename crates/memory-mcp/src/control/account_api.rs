@@ -49,6 +49,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::Response;
 
 use super::error::ApiError;
+use super::json_response;
 use super::operator::OperatorPrincipal;
 use crate::http::HttpState;
 use crate::http::registry::models::*;
@@ -57,41 +58,6 @@ use crate::http::registry::provisioning::enqueue_provisioning;
 #[derive(serde::Deserialize)]
 pub struct CreateAccountRequest {
     pub display_name: Option<String>,
-}
-
-/// Build a JSON 201 Created response carrying the Account
-/// body. Manual because the workspace does not enable axum's
-/// `json` feature; serde_json::to_vec keeps the JSON contract
-/// under our control.
-fn account_created_response(account: &Account) -> Result<Response, ApiError> {
-    let body = serde_json::to_vec(account).map_err(|error| {
-        ApiError::Internal(crate::error::MemoryError::Transient(format!(
-            "serialize account response: {error}"
-        )))
-    })?;
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = StatusCode::CREATED;
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    Ok(response)
-}
-
-// Build a JSON response from serializable data.
-fn json_response<T: serde::Serialize>(status: StatusCode, data: &T) -> Result<Response, ApiError> {
-    let body = serde_json::to_vec(data).map_err(|error| {
-        ApiError::Internal(crate::error::MemoryError::Transient(format!(
-            "serialize JSON response: {error}"
-        )))
-    })?;
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = status;
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-    Ok(response)
 }
 
 // ---------------------------------------------------------------------------
@@ -259,18 +225,7 @@ pub async fn create_api_key(
         HeaderValue::from_static("no-store"),
     )];
 
-    let body = serde_json::to_vec(&resp).map_err(|error| {
-        ApiError::Internal(crate::error::MemoryError::Transient(format!(
-            "serialize API key response: {error}"
-        )))
-    })?;
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = StatusCode::CREATED;
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
-
+    let response = json_response(StatusCode::CREATED, &resp)?;
     Ok((StatusCode::CREATED, headers, response))
 }
 
@@ -448,17 +403,7 @@ pub async fn start_account_deletion(
         "recovery_available": false,
         "expires_at": challenge.expires_at,
     });
-    let body = serde_json::to_vec(&response).map_err(|error| {
-        ApiError::Internal(crate::error::MemoryError::Transient(format!(
-            "serialize deletion response: {error}"
-        )))
-    })?;
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = StatusCode::OK;
-    response.headers_mut().insert(
-        axum::http::header::CONTENT_TYPE,
-        HeaderValue::from_static("application/json"),
-    );
+    let mut response = json_response(StatusCode::OK, &response)?;
     response.headers_mut().insert(
         axum::http::header::CACHE_CONTROL,
         HeaderValue::from_static("no-store"),
@@ -576,7 +521,7 @@ pub async fn create_account(
         .create_account_bundle(&account, &tenant, None)
         .await?;
     enqueue_provisioning(&state.registry.stores().provisioning(), &tenant).await?;
-    account_created_response(&account)
+    json_response(StatusCode::CREATED, &account)
 }
 
 #[cfg(test)]

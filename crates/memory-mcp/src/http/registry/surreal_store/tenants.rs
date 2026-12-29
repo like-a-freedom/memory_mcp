@@ -337,6 +337,32 @@ impl TenantStore for SurrealRegistryStore {
         rows.into_iter().map(|row| decode_tenant(&row)).collect()
     }
 
+    #[cfg(feature = "control-plane")]
+    async fn has_pending_deletions(&self) -> Result<bool, MemoryError> {
+        let rows = self
+            .handle()
+            .query_json(
+                "SELECT id FROM tenant WHERE status = 'deleting' LIMIT 1",
+                None,
+            )
+            .await
+            .map_err(|error| map_storage_error("read deletion recovery status", error))?;
+        Ok(!rows.is_empty())
+    }
+
+    #[cfg(feature = "control-plane")]
+    async fn has_stalled_deletions(
+        &self,
+        now: DateTime<Utc>,
+        cutoff: DateTime<Utc>,
+    ) -> Result<bool, MemoryError> {
+        let rows = self.handle().query_json(
+            "SELECT id FROM tenant WHERE status = 'deleting' AND deletion_started_at <= type::datetime($cutoff) AND (provisioning_lease IS NONE OR provisioning_lease.expires_at <= type::datetime($now)) LIMIT 1",
+            Some(json!({"now": now.to_rfc3339(), "cutoff": cutoff.to_rfc3339()})),
+        ).await.map_err(|error| map_storage_error("read stalled deletion recovery", error))?;
+        Ok(!rows.is_empty())
+    }
+
     async fn list_deleting_tenants(
         &self,
         limit: usize,

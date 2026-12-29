@@ -43,6 +43,22 @@ impl AccountDeletionPort for RegistryAccountDeletionAdapter {
     }
 }
 
+pub(crate) struct RegistryRecoveryStatusAdapter(pub Arc<dyn crate::http::registry::TenantStore>);
+
+#[async_trait::async_trait]
+impl crate::operations::api::DeletionRecoveryStatusPort for RegistryRecoveryStatusAdapter {
+    async fn has_pending_deletions(&self) -> Result<bool, MemoryError> {
+        self.0.has_pending_deletions().await
+    }
+    async fn has_stalled_deletions(
+        &self,
+        now: DateTime<Utc>,
+        cutoff: DateTime<Utc>,
+    ) -> Result<bool, MemoryError> {
+        self.0.has_stalled_deletions(now, cutoff).await
+    }
+}
+
 /// Durable steps of the deletion-recovery workflow.
 ///
 /// The workflow itself lives in [`crate::operations::api::recover_tenant`]: the

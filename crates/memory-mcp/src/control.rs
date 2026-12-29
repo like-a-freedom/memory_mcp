@@ -1,22 +1,6 @@
-//! Control plane.
-//!
-//! Adds the operator stub: an endpoint to create an
-//! Account + reserved Tenant + enqueue a provisioning event.
-//! OIDC-derived identity replaces the stub operator principal
-//! and mounts the production routes. This
-//! module is feature-gated on `control-plane` so a data-plane-only
-//! HTTP build does not compile in operator endpoints.
-//!
-//! ## Application workflows
-//!
-//! The `application` submodule holds the business workflows
-//! that the Axum handlers in `account_api` and `oidc` used
-//! to inline. Splitting the workflow from the HTTP adapter
-//! makes each piece testable in isolation: the workflow can
-//! be exercised against an in-memory registry backend without
-//! spinning up an Axum router, and the HTTP adapter can be
-//! exercised with a fake workflow. Tasks 11 and 12 of the
-//! architecture-audit-remediation plan land here.
+//! Browser control plane for account, local administrator and operator routes.
+//! The HTTP router mounts the routes enabled by the deployment's authentication
+//! methods. The handlers delegate workflows to the owning application modules.
 
 pub mod account_api;
 pub mod application;
@@ -35,3 +19,22 @@ pub mod recent_auth;
 pub(crate) mod secret;
 #[cfg(feature = "control-plane")]
 pub mod session;
+
+/// The control plane uses Axum without its optional JSON extractor.
+fn json_response(
+    status: axum::http::StatusCode,
+    data: &impl serde::Serialize,
+) -> Result<axum::response::Response, error::ApiError> {
+    use axum::response::IntoResponse;
+    let body = serde_json::to_vec(data).map_err(|error| {
+        error::ApiError::Internal(crate::MemoryError::Transient(format!(
+            "serialize JSON response: {error}"
+        )))
+    })?;
+    Ok((
+        status,
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        body,
+    )
+        .into_response())
+}
