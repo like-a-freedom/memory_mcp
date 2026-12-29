@@ -260,8 +260,10 @@ async fn request_admission_wait_wakes_promptly_when_gate_closes() {
 async fn subscription_request_does_not_wait_when_subscription_gate_is_full() {
     let mut config = HttpConfig::default_for_test();
     config.subscription_limit = 1;
+    config.operator_key_ids = Some(vec![agent_http::SCOPED_ID.into()]);
     config.runtime_capacity_wait = Duration::from_secs(30);
-    let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
+    let (state, _, key) =
+        agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
     let router = build_router(state.clone(), None).expect("router");
     let _held = state.admission.try_acquire_for(true).expect("subscription");
 
