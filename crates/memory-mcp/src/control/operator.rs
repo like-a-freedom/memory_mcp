@@ -319,14 +319,8 @@ pub async fn recovery_status(
     let port = crate::bootstrap::integration::registry_operations::RegistryRecoveryStatusAdapter(
         state.registry.tenants(),
     );
-    recovery_status_response(&port).await
-}
-
-async fn recovery_status_response(
-    port: &dyn crate::operations::api::DeletionRecoveryStatusPort,
-) -> Result<axum::response::Response, super::error::ApiError> {
     let (http_status, body) =
-        match crate::operations::api::deletion_recovery_status(port, chrono::Utc::now()).await {
+        match crate::operations::api::deletion_recovery_status(&port, chrono::Utc::now()).await {
             Ok(status) => (
                 axum::http::StatusCode::OK,
                 serde_json::json!({ "status": status }),
@@ -1169,33 +1163,5 @@ mod tests {
             TenantStatus::NamespaceCreating,
             "Failed -> retry_stage is in the table and must still apply"
         );
-    }
-
-    #[tokio::test]
-    async fn recovery_status_response_reports_unavailable_without_leaking_error() {
-        struct Unreadable;
-        #[async_trait::async_trait]
-        impl crate::operations::api::DeletionRecoveryStatusPort for Unreadable {
-            async fn has_pending_deletions(&self) -> Result<bool, crate::MemoryError> {
-                Err(crate::MemoryError::Storage("private tenant".into()))
-            }
-            async fn has_stalled_deletions(
-                &self,
-                _: chrono::DateTime<chrono::Utc>,
-                _: chrono::DateTime<chrono::Utc>,
-            ) -> Result<bool, crate::MemoryError> {
-                Err(crate::MemoryError::Storage("private tenant".into()))
-            }
-        }
-        let response = recovery_status_response(&Unreadable).await.expect("status");
-        assert_eq!(
-            response.status(),
-            axum::http::StatusCode::SERVICE_UNAVAILABLE
-        );
-        let body = axum::body::to_bytes(response.into_body(), 1024)
-            .await
-            .expect("body");
-        let body: serde_json::Value = serde_json::from_slice(&body).expect("json");
-        assert_eq!(body, serde_json::json!({"status": "unavailable"}));
     }
 }

@@ -3,6 +3,8 @@ use std::sync::Mutex;
 
 /// In-memory registry for isolated tests. Each collection has its own mutex.
 pub struct InMemoryStore {
+    #[cfg(test)]
+    recovery_unreadable: bool,
     accounts: std::sync::Mutex<Vec<Account>>,
     tenants: std::sync::Mutex<Vec<Tenant>>,
     api_keys: std::sync::Mutex<Vec<ApiKey>>,
@@ -39,6 +41,8 @@ enum AccountBundleConflict {
 impl Default for InMemoryStore {
     fn default() -> Self {
         Self {
+            #[cfg(test)]
+            recovery_unreadable: false,
             accounts: Mutex::new(Vec::new()),
             tenants: Mutex::new(Vec::new()),
             api_keys: Mutex::new(Vec::new()),
@@ -62,6 +66,14 @@ impl Default for InMemoryStore {
 }
 
 impl InMemoryStore {
+    #[cfg(test)]
+    pub(crate) fn with_unreadable_recovery() -> Self {
+        Self {
+            recovery_unreadable: true,
+            ..Self::default()
+        }
+    }
+
     /// Inherent lockers. They centralize the "poisoned" recovery so
     /// the test backend can never silently panic on a stuck lock; the
     /// single `expect` text is also what the support tooling searches
@@ -808,6 +820,10 @@ impl TenantStore for InMemoryStore {
         now: DateTime<Utc>,
         cutoff: DateTime<Utc>,
     ) -> Result<bool, MemoryError> {
+        #[cfg(test)]
+        if self.recovery_unreadable {
+            return Err(MemoryError::Storage("private tenant".into()));
+        }
         let accounts = self.lock_accounts();
         let tenants = self.lock_tenants();
         let events = self.lock_audit_events();

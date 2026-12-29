@@ -3,6 +3,7 @@ use crate::control::oidc::test_provider::{
     MockProvider, MockProviderConfig, TokenAnswer, sign_id_token,
 };
 use crate::http::config::SignupMode;
+use crate::http::registry::{InMemoryStore, RegistryHandle};
 use crate::http::router::build_router;
 use crate::http::test_state::HttpStateTestBuilder;
 use axum::body::Body;
@@ -36,6 +37,7 @@ fn sign_in_config(provider: &MockProvider) -> crate::http::config::HttpConfig {
 async fn compose(
     provider: &MockProvider,
     config: crate::http::config::HttpConfig,
+    builder: HttpStateTestBuilder,
 ) -> Arc<HttpState> {
     let client = crate::control::oidc::OidcClient::new(
         provider.base_url(),
@@ -47,8 +49,7 @@ async fn compose(
     .await
     .expect("OIDC discovery against the mock provider");
 
-    HttpStateTestBuilder::new()
-        .await
+    builder
         .with_config(config)
         .without_prejoined_browser_policy()
         .with_oidc_client(Arc::new(client))
@@ -62,15 +63,21 @@ async fn compose(
 async fn state_for(provider: &MockProvider, signup_mode: SignupMode) -> Arc<HttpState> {
     let mut config = sign_in_config(provider);
     config.signup_mode = signup_mode;
-    compose(provider, config).await
+    compose(provider, config, HttpStateTestBuilder::new().await).await
 }
 
 /// [`state_for`] with an operator identity allowlist installed.
-async fn state_for_operator(provider: &MockProvider, allowlist: Vec<String>) -> Arc<HttpState> {
+async fn state_for_operator(
+    provider: &MockProvider,
+    allowlist: Vec<String>,
+    store: InMemoryStore,
+) -> Arc<HttpState> {
     let mut config = sign_in_config(provider);
     config.signup_mode = SignupMode::Open;
     config.operator_identity_allowlist = allowlist;
-    compose(provider, config).await
+    let registry = RegistryHandle::in_memory().with_inner_store(Arc::new(store));
+    let builder = HttpStateTestBuilder::new().await.with_registry(registry);
+    compose(provider, config, builder).await
 }
 
 /// Drive one GET through the router, with the host/origin/peer a browser
@@ -821,7 +828,7 @@ async fn an_invitation_is_accepted_and_signs_the_browser_in() {
     assert_eq!(linked.id, "acct_invited");
 }
 
-async fn signed_in_operator(provider: &MockProvider) -> Arc<HttpState> {
+async fn signed_in_operator(provider: &MockProvider, store: InMemoryStore) -> Arc<HttpState> {
     let issuer = provider.base_url().to_string();
     let verifier = crate::control::oidc::identity_subject_verifier(
         &crate::http::config::HttpConfig::default_for_test()
@@ -832,13 +839,13 @@ async fn signed_in_operator(provider: &MockProvider) -> Arc<HttpState> {
     )
     .expect("identity index");
     let allowlist = vec![format!("{issuer}|{}", hex::encode(verifier))];
-    let state = state_for_operator(provider, allowlist).await;
+    let state = state_for_operator(provider, allowlist, store).await;
     seed_linked_account(&state, provider, "operator-1").await;
     seed_session(&state, "acct_invited", "operator-cookie").await;
     state
 }
 
-async fn assert_recovery_status(state: Arc<HttpState>, expected: &str) {
+async fn assert_recovery_status(state: Arc<HttpState>, code: StatusCode, expected: &str) {
     let router = build_router(state, None).expect("router builds");
 
     let response = get_with_cookie(
@@ -848,7 +855,7 @@ async fn assert_recovery_status(state: Arc<HttpState>, expected: &str) {
     )
     .await;
 
-    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.status(), code);
     let bytes = axum::body::to_bytes(response.into_body(), 1024)
         .await
         .expect("small status body");
@@ -859,7 +866,19 @@ async fn assert_recovery_status(state: Arc<HttpState>, expected: &str) {
 #[tokio::test]
 async fn an_allowlisted_identity_grants_operator_access() {
     let provider = MockProvider::spawn(MockProviderConfig::default()).await;
-    assert_recovery_status(signed_in_operator(&provider).await, "ok").await;
+    assert_recovery_status(
+        signed_in_operator(&provider, InMemoryStore::default()).await,
+        StatusCode::OK,
+        "ok",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn operator_cannot_mistake_an_unreadable_registry_for_healthy_recovery() {
+    let provider = MockProvider::spawn(MockProviderConfig::default()).await;
+    let state = signed_in_operator(&provider, InMemoryStore::with_unreadable_recovery()).await;
+    assert_recovery_status(state, StatusCode::SERVICE_UNAVAILABLE, "unavailable").await;
 }
 
 async fn operator_observes_deletion(age: chrono::Duration, expected: &str) {
@@ -867,7 +886,7 @@ async fn operator_observes_deletion(age: chrono::Duration, expected: &str) {
         Account, AccountStatus, NamespaceBinding, Tenant, TenantStatus,
     };
     let provider = MockProvider::spawn(MockProviderConfig::default()).await;
-    let state = signed_in_operator(&provider).await;
+    let state = signed_in_operator(&provider, InMemoryStore::default()).await;
     let started = chrono::Utc::now() - age;
     let account = Account {
         id: "acct_deleting".into(),
@@ -902,7 +921,7 @@ async fn operator_observes_deletion(age: chrono::Duration, expected: &str) {
         .begin_operator_deletion(&tenant.id, "operator-1", started)
         .await
         .expect("start deletion");
-    assert_recovery_status(state, expected).await;
+    assert_recovery_status(state, StatusCode::OK, expected).await;
 }
 
 #[tokio::test]
@@ -920,7 +939,7 @@ async fn operator_recovery_status_reports_stalled_deletion_without_identifiers()
 #[tokio::test]
 async fn an_account_without_an_allowlisted_identity_is_refused_operator_access() {
     let provider = MockProvider::spawn(MockProviderConfig::default()).await;
-    let state = state_for_operator(&provider, Vec::new()).await;
+    let state = state_for_operator(&provider, Vec::new(), InMemoryStore::default()).await;
     seed_linked_account(&state, &provider, "operator-1").await;
     seed_session(&state, "acct_invited", "operator-cookie").await;
     let router = build_router(state, None).expect("router builds");
