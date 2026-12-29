@@ -10,16 +10,10 @@ pub mod stream;
 use std::collections::BTreeSet;
 
 use crate::error::MemoryError;
+use crate::mcp::resources::{has_root_updates, is_public_app};
 use crate::platform::persistence::outbox::TenantChangeEvent;
 use crate::storage::client::BoundDbClient;
 
-const PUBLIC_APP_NAMES: [&str; 5] = [
-    "inspector",
-    "diff",
-    "ingestion_review",
-    "lifecycle",
-    "graph",
-];
 const APP_ROOT_PREFIX: &str = "ui://memory/apps/";
 const APP_SESSION_PREFIX: &str = "ui://memory/app/";
 const MAX_RESOURCE_URI_LEN: usize = 512;
@@ -32,6 +26,7 @@ const MAX_RESOURCE_URI_LEN: usize = 512;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedSubscriptionFilter {
     tenant_id: String,
+    operator_owner: Option<String>,
     resource_subscriptions: Vec<String>,
 }
 
@@ -63,13 +58,31 @@ impl ValidatedSubscriptionFilter {
                     "unsupported subscription resource URI: {uri}"
                 )));
             }
+            if let Some(app) = uri.strip_prefix(APP_ROOT_PREFIX)
+                && !has_root_updates(app)
+            {
+                continue;
+            }
             resources.insert(uri.clone());
         }
 
         Ok(Self {
             tenant_id,
+            operator_owner: None,
             resource_subscriptions: resources.into_iter().collect(),
         })
+    }
+
+    /// Bind concrete session reads to the authenticated operator. The owner
+    /// never comes from the requested notification filter.
+    pub(crate) fn for_operator(
+        tenant_id: &str,
+        owner: &str,
+        requested: &rmcp::model::SubscriptionFilter,
+    ) -> Result<Self, MemoryError> {
+        let mut filter = Self::for_tenant(tenant_id, requested)?;
+        filter.operator_owner = Some(owner.to_owned());
+        Ok(filter)
     }
 
     pub fn tenant_id(&self) -> &str {
@@ -111,10 +124,6 @@ impl ValidatedSubscriptionFilter {
     }
 }
 
-fn is_public_app(app: &str) -> bool {
-    PUBLIC_APP_NAMES.contains(&app)
-}
-
 fn is_supported_resource_uri(uri: &str) -> bool {
     if uri.is_empty() || uri.len() > MAX_RESOURCE_URI_LEN {
         return false;
@@ -150,6 +159,7 @@ pub trait SubscriptionStore: Send + Sync + 'static {
         &self,
         after_sequence: u64,
         filter: &AcceptedSubscriptionFilter,
+        limit: usize,
     ) -> Result<Vec<TenantChangeEvent>, MemoryError>;
 }
 
@@ -226,17 +236,19 @@ impl SubscriptionStore for DurableSubscriptionStore {
                 .query_rows(
                     "SELECT handle FROM app_session \
                      WHERE tenant_id = $tenant_id AND app = $app AND handle = $handle \
-                       AND absolute_expiry > time::now() LIMIT 1",
+                       AND (payload.operator_owner ?? NULL) = $owner \
+                       AND absolute_expiry > time::now() AND idle_expiry > time::now() LIMIT 1",
                     Some(serde_json::json!({
                         "tenant_id": self.tenant_id,
                         "app": app,
                         "handle": handle,
+                        "owner": filter.operator_owner,
                     })),
                 )
                 .await?;
             if rows.is_empty() {
                 return Err(MemoryError::Auth(
-                    "subscription resource is not owned by the tenant".to_string(),
+                    "subscription resource unavailable to this operator".to_string(),
                 ));
             }
         }
@@ -247,6 +259,7 @@ impl SubscriptionStore for DurableSubscriptionStore {
         &self,
         after_sequence: u64,
         filter: &AcceptedSubscriptionFilter,
+        limit: usize,
     ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
         let resources = self.ensure_tenant(filter)?;
         let rows = self
@@ -254,10 +267,11 @@ impl SubscriptionStore for DurableSubscriptionStore {
             .query_rows(
                 "SELECT * FROM tenant_change_event \
                  WHERE event_seq > $after AND resource_id IN $resource_ids \
-                 ORDER BY event_seq ASC LIMIT 256",
+                 ORDER BY event_seq ASC LIMIT $limit",
                 Some(serde_json::json!({
                     "after": after_sequence,
                     "resource_ids": resources,
+                    "limit": limit.clamp(1, 256),
                 })),
             )
             .await?;
@@ -305,7 +319,16 @@ impl SubscriptionTestDriver {
         after_sequence: u64,
         filter: &AcceptedSubscriptionFilter,
     ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
-        self.store.next_batch(after_sequence, filter).await
+        self.store.next_batch(after_sequence, filter, 256).await
+    }
+
+    pub async fn next_batch_limited(
+        &self,
+        after_sequence: u64,
+        filter: &AcceptedSubscriptionFilter,
+        limit: usize,
+    ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
+        self.store.next_batch(after_sequence, filter, limit).await
     }
 
     /// Append a single change event to the durable outbox. Used by the
@@ -358,6 +381,7 @@ impl SubscriptionTestDriver {
              DEFINE FIELD tenant_id ON app_session TYPE string; \
              DEFINE FIELD app ON app_session TYPE string; \
              DEFINE FIELD handle ON app_session TYPE string; \
+             DEFINE FIELD idle_expiry ON app_session TYPE datetime; \
              DEFINE FIELD absolute_expiry ON app_session TYPE datetime;";
         self.store
             .db
@@ -394,6 +418,7 @@ mod tests {
                  DEFINE FIELD tenant_id ON app_session TYPE string; \
                  DEFINE FIELD app ON app_session TYPE string; \
                  DEFINE FIELD handle ON app_session TYPE string; \
+                 DEFINE FIELD idle_expiry ON app_session TYPE datetime; \
                  DEFINE FIELD absolute_expiry ON app_session TYPE datetime;",
                 None,
                 "subscription_test",
@@ -463,7 +488,10 @@ mod tests {
             .expect("seed events");
 
         let filter = root_filter("tenant_a", "graph");
-        let events = store.next_batch(0, &filter).await.expect("filtered batch");
+        let events = store
+            .next_batch(0, &filter, 256)
+            .await
+            .expect("filtered batch");
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].sequence, 2);
         assert_eq!(store.current_sequence().await.expect("sequence"), 0);
@@ -474,7 +502,32 @@ mod tests {
         let store = fresh_store().await;
         let filter = root_filter("tenant_b", "graph");
         std::assert_matches!(
-            store.next_batch(0, &filter).await,
+            store.next_batch(0, &filter, 256).await,
+            Err(MemoryError::Auth(_))
+        );
+    }
+
+    #[tokio::test]
+    async fn subscription_rejects_an_idle_expired_session_before_cleanup() {
+        let store = fresh_store().await;
+        store
+            .db
+            .query(
+                "CREATE app_session SET tenant_id = 'tenant_a', app = 'graph', handle = 'expired', \
+             idle_expiry = time::now() - 1m, absolute_expiry = time::now() + 1h",
+                None,
+            )
+            .await
+            .expect("seed idle session");
+        let filter = ValidatedSubscriptionFilter::for_tenant(
+            "tenant_a",
+            &rmcp::model::SubscriptionFilter::builder()
+                .resource_subscription("ui://memory/app/graph/expired")
+                .build(),
+        )
+        .unwrap();
+        std::assert_matches!(
+            store.validate_filter(&filter).await,
             Err(MemoryError::Auth(_))
         );
     }
@@ -497,7 +550,7 @@ mod tests {
         store
             .db
             .query(
-                "CREATE app_session SET tenant_id = 'tenant_a', app = 'graph', handle = 'session-1', absolute_expiry = time::now() + 1h",
+                "CREATE app_session SET tenant_id = 'tenant_a', app = 'graph', handle = 'session-1', idle_expiry = time::now() + 5m, absolute_expiry = time::now() + 1h",
                 None,
             )
             .await

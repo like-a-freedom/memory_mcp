@@ -755,6 +755,10 @@ Important notes:
 | `info` | `fs_watch.ready` (startup), `fs_watch.revision` (per-revision outcome: relative path + short revision prefix only), `fs_watch.shutdown` outcome on clean exit |
 | `warn` | `fs_watch.degraded` (watcher backend exhausted after bounded backoff) |
 
+The startup scan increments `memory_fs_watch_scan_files_total{outcome="enqueued"}`
+only for a newly persisted revision. A known revision counts as `duplicate`,
+a read failure as `failed_read`, and a persistence failure as `failed_store`.
+
 Revision events contain relative paths and short revision prefixes only; file
 contents and absolute inbox roots never appear in logs except startup
 diagnostics.
@@ -1360,6 +1364,7 @@ still marked `No`.
 | `MEMORY_MCP_HTTP_SIGNUP_MODE` | HTTP auth | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_AUTH_RECHECK_SECS` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_LIMIT` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
+| `MEMORY_MCP_HTTP_SUBSCRIPTION_QUEUE_CAPACITY` | `usize` | `64` | Per-stream queue capacity. Each poll reads up to this many outbox events, capped at 256. Larger bursts continue on subsequent polls. |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_QUEUE_CAPACITY` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_TASK_QUEUE_CAPACITY` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |
 | `MEMORY_MCP_HTTP_TASK_RETENTION_SECS` | HTTP limits | No | [Streamable HTTP](#streamable-http-environment-variables) |

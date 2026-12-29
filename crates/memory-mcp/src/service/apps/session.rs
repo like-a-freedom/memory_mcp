@@ -21,9 +21,14 @@ pub(crate) struct AppSessionState {
     pub(crate) payload: Value,
 }
 
+struct SessionEntry {
+    state: AppSessionState,
+    command: Arc<tokio::sync::Mutex<()>>,
+}
+
 #[derive(Clone)]
 pub(crate) struct SessionManager {
-    sessions: Arc<RwLock<std::collections::HashMap<String, AppSessionState>>>,
+    sessions: Arc<RwLock<std::collections::HashMap<String, SessionEntry>>>,
     counter: Arc<AtomicU64>,
 }
 
@@ -41,7 +46,30 @@ impl SessionManager {
     }
 
     pub async fn insert(&self, session_id: String, session: AppSessionState) {
-        self.sessions.write().await.insert(session_id, session);
+        self.sessions.write().await.insert(
+            session_id,
+            SessionEntry {
+                state: session,
+                command: Arc::default(),
+            },
+        );
+    }
+
+    /// Keep a local command exclusive until its effects and session changes
+    /// are complete, without holding the map lock across awaits.
+    pub async fn command_guard(
+        &self,
+        session_id: &str,
+    ) -> Result<tokio::sync::OwnedMutexGuard<()>, MemoryError> {
+        let lock = self
+            .sessions
+            .read()
+            .await
+            .get(session_id)
+            .ok_or_else(|| unknown_session(session_id))?
+            .command
+            .clone();
+        Ok(lock.lock_owned().await)
     }
 
     pub async fn get(&self, session_id: &str) -> Result<AppSessionState, MemoryError> {
@@ -49,7 +77,7 @@ impl SessionManager {
             .read()
             .await
             .get(session_id)
-            .cloned()
+            .map(|entry| entry.state.clone())
             .ok_or_else(|| unknown_session(session_id))
     }
 
@@ -77,8 +105,8 @@ impl SessionManager {
         let session = sessions
             .get_mut(session_id)
             .ok_or_else(|| unknown_session(session_id))?;
-        session.payload = payload;
-        Ok(session.clone())
+        session.state.payload = payload;
+        Ok(session.state.clone())
     }
 
     pub async fn remove(&self, session_id: &str) -> Result<AppSessionState, MemoryError> {
@@ -86,6 +114,7 @@ impl SessionManager {
             .write()
             .await
             .remove(session_id)
+            .map(|entry| entry.state)
             .ok_or_else(|| unknown_session(session_id))
     }
 
@@ -93,7 +122,12 @@ impl SessionManager {
         let now = Utc::now();
         let mut sessions = self.sessions.write().await;
         let before = sessions.len();
-        sessions.retain(|_, session| session.expires_at.is_none_or(|expires_at| expires_at > now));
+        sessions.retain(|_, session| {
+            session
+                .state
+                .expires_at
+                .is_none_or(|expires_at| expires_at > now)
+        });
         before.saturating_sub(sessions.len())
     }
 

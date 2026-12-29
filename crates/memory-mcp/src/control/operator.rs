@@ -120,7 +120,7 @@ pub async fn retry_tenant(
     // is now refused rather than written — before, any stage the record
     // happened to carry was accepted.
     transition_tenant(
-        &crate::provisioning::api::TenantLifecycle::new(store.as_ref()),
+        &crate::http::registry::provisioning::TenantLifecycle::new(store.as_ref()),
         &tenant.id,
         tenant.version,
         crate::http::registry::models::TenantStatus::Failed,
@@ -162,7 +162,7 @@ pub async fn suspend_tenant(
     // shape the API has always used: 204 for an idempotent re-suspend, 409
     // for a terminal tenant. The table alone would give 409 for both.
     transition_tenant(
-        &crate::provisioning::api::TenantLifecycle::new(store.as_ref()),
+        &crate::http::registry::provisioning::TenantLifecycle::new(store.as_ref()),
         &tenant.id,
         tenant.version,
         tenant.status,
@@ -202,7 +202,7 @@ pub async fn resume_tenant(
     // operator and the provisioning loop both believed the tenant was ready,
     // while a worker still held a lease on it. The table refuses that pair.
     transition_tenant(
-        &crate::provisioning::api::TenantLifecycle::new(store.as_ref()),
+        &crate::http::registry::provisioning::TenantLifecycle::new(store.as_ref()),
         &tenant.id,
         tenant.version,
         tenant.status,

@@ -12,6 +12,53 @@ use std::sync::Arc;
 use crate::error::MemoryError;
 use crate::http::registry::storage::{ProvisioningStore, TenantStore};
 use crate::models::registry::TenantStatus;
+use crate::provisioning::api::{ProvisioningLease, TenantLifecyclePort};
+
+/// Adapt the borrowed registry store to the two lifecycle operations.
+pub(crate) struct TenantLifecycle<'a> {
+    store: &'a dyn TenantStore,
+}
+
+impl<'a> TenantLifecycle<'a> {
+    /// Borrow a store as the narrow port the transitions take.
+    pub fn new(store: &'a dyn TenantStore) -> Self {
+        Self { store }
+    }
+}
+
+#[async_trait::async_trait]
+impl TenantLifecyclePort for TenantLifecycle<'_> {
+    async fn update_tenant_state(
+        &self,
+        tenant_id: &str,
+        expected_version: u64,
+        from: TenantStatus,
+        to: TenantStatus,
+    ) -> Result<u64, MemoryError> {
+        self.store
+            .update_tenant_state(tenant_id, expected_version, from, to)
+            .await
+    }
+
+    async fn update_tenant_state_fenced(
+        &self,
+        tenant_id: &str,
+        expected_version: u64,
+        from: TenantStatus,
+        to: TenantStatus,
+        lease: &ProvisioningLease,
+    ) -> Result<u64, MemoryError> {
+        self.store
+            .update_tenant_state_fenced(
+                tenant_id,
+                expected_version,
+                from,
+                to,
+                &crate::http::registry::storage::LeaseFence::from_lease(lease),
+            )
+            .await
+    }
+}
 
 /// The provisioning stage is the Tenant status under another name. Re-exported
 /// so this module's wiring reads in stage vocabulary while the type stays the
@@ -191,7 +238,6 @@ pub struct ReconcileReport {
 #[cfg(test)]
 mod reconcile_tests {
     use super::*;
-    use crate::http::leases::ProvisioningLease;
     use crate::http::registry::models::*;
     use crate::http::registry::storage::{AccountStore, InMemoryStore, TenantStore};
     use chrono::Utc;
@@ -311,7 +357,7 @@ mod reconcile_tests {
             expires_at: Utc::now() + chrono::Duration::seconds(60),
             heartbeat_at: Utc::now(),
         };
-        let lifecycle = crate::provisioning::api::TenantLifecycle::new(s.as_ref());
+        let lifecycle = TenantLifecycle::new(s.as_ref());
         let res = crate::provisioning::api::transition_tenant_fenced(
             &lifecycle,
             "ten_1",
@@ -327,7 +373,7 @@ mod reconcile_tests {
             fencing_generation: 99,
             ..lease.clone()
         };
-        let lifecycle = crate::provisioning::api::TenantLifecycle::new(s.as_ref());
+        let lifecycle = TenantLifecycle::new(s.as_ref());
         let res = crate::provisioning::api::transition_tenant_fenced(
             &lifecycle,
             "ten_1",

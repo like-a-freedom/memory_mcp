@@ -126,7 +126,8 @@ impl BatchState {
             Ok(bytes) => {
                 let mut parts = self.parts.clone();
                 parts.headers.remove(header::CONTENT_LENGTH);
-                validate_collected(parts, Bytes::from(bytes), self.next.clone()).await
+                // Legacy batches cannot open a modern subscription stream.
+                validate_collected(parts, Bytes::from(bytes), self.next.clone(), false).await
             }
             Err(_) => plain_error(StatusCode::INTERNAL_SERVER_ERROR, "batch encoding failed"),
         };

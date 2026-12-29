@@ -140,18 +140,58 @@ pub async fn write_tenant_app_session(
     .await
 }
 
-/// Close a session for a tenant through the public use case.
-pub async fn close_tenant_app_session(
-    store: &Arc<AppSessionStore>,
-    tenant_id: &str,
-    handle: &str,
-) -> Result<(), MemoryError> {
-    let adapter = TenantAppSessionAdapter::new(Arc::clone(store), tenant_id);
-    crate::provisioning::api::close_app_session(
-        &adapter,
-        &crate::provisioning::api::AppSessionCommand {
-            handle: handle.to_owned(),
-        },
-    )
-    .await
+/// A single request's immutable view of an open durable session. A successful
+/// review claim advances the version used to fence the closing transaction.
+#[cfg(feature = "mcp-apps")]
+pub(crate) struct SessionSnapshot<'a> {
+    store: &'a AppSessionStore,
+    tenant_id: &'a str,
+    handle: &'a str,
+    version: u64,
+    claimed_version: std::sync::OnceLock<u64>,
+}
+
+#[cfg(feature = "mcp-apps")]
+#[async_trait::async_trait]
+impl crate::memory::ingestion_review::ReviewCommitClaim for SessionSnapshot<'_> {
+    async fn claim(&self) -> Result<(), MemoryError> {
+        let version = self
+            .store
+            .begin_review_commit(self.tenant_id, self.handle, self.version)
+            .await?;
+        self.claimed_version
+            .set(version)
+            .map_err(|_| MemoryError::Conflict("review already claimed".into()))
+    }
+}
+
+#[cfg(feature = "mcp-apps")]
+impl<'a> SessionSnapshot<'a> {
+    pub fn new(
+        store: &'a AppSessionStore,
+        tenant_id: &'a str,
+        handle: &'a str,
+        version: u64,
+    ) -> Self {
+        Self {
+            store,
+            tenant_id,
+            handle,
+            version,
+            claimed_version: Default::default(),
+        }
+    }
+
+    pub async fn close(&self, app: &str) -> Result<(), MemoryError> {
+        let claimed = self.claimed_version.get().copied();
+        self.store
+            .close_version(
+                self.tenant_id,
+                self.handle,
+                app,
+                claimed.unwrap_or(self.version),
+                claimed.is_some(),
+            )
+            .await
+    }
 }

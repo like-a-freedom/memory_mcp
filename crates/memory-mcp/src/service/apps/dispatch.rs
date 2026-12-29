@@ -34,6 +34,7 @@ pub struct AppContext<'a> {
     pub session_id: &'a str,
     pub app: &'a str,
     pub payload: Value,
+    pub review_claim: Option<&'a dyn crate::memory::ingestion_review::ReviewCommitClaim>,
 }
 
 /// The shaped, protocol-neutral result of executing a command. The MCP
@@ -337,11 +338,12 @@ fn execute_approve_items<'a>(
         let AppCommand::ApproveItems { item_ids } = cmd else {
             return Err(internal("validated app command did not match action"));
         };
+        let mut updated_item_ids = Vec::new();
         let (payload, summary) = edit_session_items(ctx, |items| {
-            serde_json::to_value(apply_ingestion_review_status(
-                items, item_ids, "approved", None,
-            ))
-            .map_err(|error| {
+            let receipt = apply_ingestion_review_status(items, item_ids, "approved", None)
+                .map_err(mcp_error)?;
+            updated_item_ids = receipt.updated_item_ids;
+            serde_json::to_value(receipt.summary).map_err(|error| {
                 internal(format!(
                     "failed to encode ingestion review summary: {error}"
                 ))
@@ -354,9 +356,9 @@ fn execute_approve_items<'a>(
             true,
             json!({
                 "ok": true,
-                "message": format!("Approved {} ingestion review item(s)", item_ids.len()),
+                "message": format!("Approved {} ingestion review item(s)", updated_item_ids.len()),
                 "refresh_required": true,
-                "updated_item_ids": item_ids,
+                "updated_item_ids": updated_item_ids,
                 "summary": summary,
             }),
         ))
@@ -372,14 +374,13 @@ fn execute_reject_items<'a>(
             return Err(internal("validated app command did not match action"));
         };
         let reason = reason.clone();
+        let mut updated_item_ids = Vec::new();
         let (payload, summary) = edit_session_items(ctx, |items| {
-            serde_json::to_value(apply_ingestion_review_status(
-                items,
-                item_ids,
-                "rejected",
-                Some(reason.as_str()),
-            ))
-            .map_err(|error| {
+            let receipt =
+                apply_ingestion_review_status(items, item_ids, "rejected", Some(reason.as_str()))
+                    .map_err(mcp_error)?;
+            updated_item_ids = receipt.updated_item_ids;
+            serde_json::to_value(receipt.summary).map_err(|error| {
                 internal(format!(
                     "failed to encode ingestion review summary: {error}"
                 ))
@@ -392,9 +393,9 @@ fn execute_reject_items<'a>(
             true,
             json!({
                 "ok": true,
-                "message": format!("Rejected {} ingestion review item(s)", item_ids.len()),
+                "message": format!("Rejected {} ingestion review item(s)", updated_item_ids.len()),
                 "refresh_required": true,
-                "updated_item_ids": item_ids,
+                "updated_item_ids": updated_item_ids,
                 "summary": summary,
             }),
         ))
@@ -447,9 +448,10 @@ fn execute_commit_review<'a>(
             serde_json::from_value(items_value).map_err(|error| {
                 internal(format!("failed to decode ingestion review items: {error}"))
             })?;
-        let outcome = crate::memory::ingestion_review::commit_ingestion_review(
+        let outcome = crate::memory::ingestion_review::commit_review_with_claim(
             &crate::memory::ingestion_review::IngestionReviewDeps::from(ctx.service),
             CommitIngestionReviewRequest { items },
+            ctx.review_claim,
         )
         .await
         .map_err(mcp_error)?;

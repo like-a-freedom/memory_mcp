@@ -710,12 +710,34 @@ async fn full_request_gate_rejects_remember_without_spending_tenant_quota() {
 }
 
 #[tokio::test]
+async fn unavailable_subscription_precedes_admission() {
+    use memory_mcp::http::{config::HttpConfig, router::build_router};
+    let mut config = HttpConfig::default_for_test();
+    config.subscription_limit = 1;
+    let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
+    let router = build_router(state.clone(), None).expect("router");
+    let _slot = state.admission.try_acquire_for(true).expect("subscription");
+    let (status, _) = agent_http::response(
+        &router,
+        &key,
+        "subscriptions/listen",
+        "",
+        serde_json::json!({"notifications": {}}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn missing_subscription_filter_is_rejected_before_admission() {
     use memory_mcp::http::{config::HttpConfig, router::build_router};
 
     let mut config = HttpConfig::default_for_test();
     config.subscription_limit = 1;
-    let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
+    config.operator_key_ids = Some(vec![agent_http::SCOPED_ID.into()]);
+    let (state, _, key) =
+        agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
     let router = build_router(state.clone(), None).expect("router");
     let _slot = state.admission.try_acquire_for(true).expect("subscription");
     let (status, body) = agent_http::response(
@@ -733,13 +755,16 @@ async fn missing_subscription_filter_is_rejected_before_admission() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn full_subscription_gate_counts_a_separate_refusal() {
     use memory_mcp::http::{config::HttpConfig, router::build_router};
 
     let metrics = memory_mcp::observability::shared_test_handle().expect("recorder");
     let mut config = HttpConfig::default_for_test();
     config.subscription_limit = 1;
-    let (state, _, key) = agent_http::configured_keys(&["memory:read"], config).await;
+    config.operator_key_ids = Some(vec![agent_http::SCOPED_ID.into()]);
+    let (state, _, key) =
+        agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
     let router = build_router(state.clone(), None).expect("router");
     let _slot = state.admission.try_acquire_for(true).expect("subscription");
     let before = metrics.render();
@@ -812,9 +837,7 @@ async fn operator_catalog_requires_explicit_key_for_manual_resolution() {
 }
 
 #[cfg(feature = "mcp-apps")]
-#[tokio::test]
-async fn operator_session_is_private_to_its_opening_key() {
-    use serde_json::json;
+async fn operator_pair() -> (axum::Router, String, String) {
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
     config.operator_key_ids = Some(vec![
         agent_http::SCOPED_ID.into(),
@@ -823,6 +846,50 @@ async fn operator_session_is_private_to_its_opening_key() {
     let (state, peer, operator) =
         agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
     let router = memory_mcp::http::router::build_router(state, None).unwrap();
+    (router, peer, operator)
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn operator_subscription_requires_the_opening_key() {
+    use serde_json::json;
+    use tower_service::Service;
+    let (mut router, peer, operator) = operator_pair().await;
+    let opened = invoke(&router, &operator, "open_app", json!({"app":"lifecycle"})).await;
+    let uri = opened["result"]["resource_uri"]
+        .as_str()
+        .expect("session URI");
+    let request = axum::http::Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header("host", "localhost")
+        .header("content-type", "application/json")
+        .header("accept", "application/json, text/event-stream")
+        .header("authorization", format!("Bearer {peer}"))
+        .header("mcp-protocol-version", "2026-07-28")
+        .header("mcp-method", "subscriptions/listen")
+        .body(axum::body::Body::from(
+            json!({
+                "jsonrpc":"2.0","id":9,"method":"subscriptions/listen",
+                "params":{"notifications":{"resourceSubscriptions":[uri]},
+                    "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                    "io.modelcontextprotocol/clientCapabilities":{}}}
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let response = tokio::time::timeout(std::time::Duration::from_secs(5), router.call(request))
+        .await
+        .expect("subscription deadline")
+        .unwrap();
+    assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn operator_session_is_private_to_its_opening_key() {
+    use serde_json::json;
+    let (router, peer, operator) = operator_pair().await;
     let opened = invoke(
         &router,
         &operator,

@@ -2,7 +2,6 @@ use chrono::{DateTime, Utc};
 use sha2::{Digest, Sha256};
 
 use crate::MemoryError;
-use crate::http::leases::ProvisioningLease;
 use crate::identity::api::AuthMethod;
 use crate::models::registry::{NamespaceBinding, TenantStatus};
 
@@ -453,6 +452,16 @@ fn refuse(from: TenantStatus, to: TenantStatus) -> MemoryError {
     MemoryError::Validation(format!("provisioning transition {from:?}->{to:?}"))
 }
 
+/// Durable ownership and generation returned by a successful provisioning claim.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ProvisioningLease {
+    pub owner_id: String,
+    pub lease_id: String,
+    pub fencing_generation: u64,
+    pub expires_at: DateTime<Utc>,
+    pub heartbeat_at: DateTime<Utc>,
+}
+
 /// The two operations a Tenant's lifecycle needs from a store.
 ///
 /// Narrower than `TenantStore`, which has eleven methods and answers questions
@@ -481,64 +490,6 @@ pub trait TenantLifecyclePort: Send + Sync {
         to: TenantStatus,
         lease: &ProvisioningLease,
     ) -> Result<u64, MemoryError>;
-}
-
-/// Adapts the registry's `TenantStore` to the two methods a transition needs.
-///
-/// A struct rather than a blanket impl, for a specific reason rather than a
-/// general one: `TenantStore` requires `+ 'static`, and its fenced method
-/// borrows through `LeaseFence<'a>`, which `async_trait` cannot lift into a
-/// `Box<dyn Future + 'static>` when the lease is a borrowed parameter of the
-/// caller's trait. Owning the borrow inside an adapter struct puts it in the
-/// same scope as the future that uses it.
-///
-/// It is a struct rather than an impl on the store because `TenantStore` lives
-/// under `http/`, which is the direction ADR-0058 forbids a bounded context
-/// from importing. Here the edge runs from `provisioning` to an `http` *type*
-/// the caller supplies, which is the composition root's job.
-pub struct TenantLifecycle<'a> {
-    store: &'a dyn crate::http::registry::storage::TenantStore,
-}
-
-impl<'a> TenantLifecycle<'a> {
-    /// Borrow a store as the narrow port the transitions take.
-    pub fn new(store: &'a dyn crate::http::registry::storage::TenantStore) -> Self {
-        Self { store }
-    }
-}
-
-#[async_trait::async_trait]
-impl TenantLifecyclePort for TenantLifecycle<'_> {
-    async fn update_tenant_state(
-        &self,
-        tenant_id: &str,
-        expected_version: u64,
-        from: TenantStatus,
-        to: TenantStatus,
-    ) -> Result<u64, MemoryError> {
-        self.store
-            .update_tenant_state(tenant_id, expected_version, from, to)
-            .await
-    }
-
-    async fn update_tenant_state_fenced(
-        &self,
-        tenant_id: &str,
-        expected_version: u64,
-        from: TenantStatus,
-        to: TenantStatus,
-        lease: &ProvisioningLease,
-    ) -> Result<u64, MemoryError> {
-        self.store
-            .update_tenant_state_fenced(
-                tenant_id,
-                expected_version,
-                from,
-                to,
-                &crate::http::registry::storage::LeaseFence::from_lease(lease),
-            )
-            .await
-    }
 }
 
 /// Move a Tenant from one status to another.

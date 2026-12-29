@@ -10,6 +10,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+#[path = "common/mcp_contract.rs"]
+mod contract;
+
 struct ServerProcess {
     child: Child,
 }
@@ -321,10 +324,9 @@ fn modern_stdio_app_session_resource_lifecycle() {
             "_meta": meta
         }),
     );
-    let session = &opened["result"]["structuredContent"]["result"];
-    let uri = session["resource_uri"]
-        .as_str()
-        .expect("session resource URI");
+    let session = &contract::tool_payload(&opened, false)["result"];
+    let listing = server.request(5, "resources/templates/list", json!({"_meta":meta}));
+    let uri = contract::session_uri(&listing, session);
     let session_id = session["session_id"].as_str().expect("session ID");
     let resource = server.request(2, "resources/read", json!({"uri": uri, "_meta": meta}));
     assert_eq!(resource["result"]["contents"][0]["uri"], uri, "{resource}");
@@ -523,7 +525,7 @@ fn modern_stdio_remember_validation_is_a_tool_error() {
             }
         }),
     );
-    assert_eq!(response["result"]["isError"], true, "{response}");
+    contract::tool_payload(&response, true);
     server.close();
 }
 
@@ -621,26 +623,52 @@ fn modern_stdio_discovers_and_reads_skills_without_a_handshake() {
             .is_some_and(|versions| versions.contains(&json!("2026-07-28"))),
         "{discovery}"
     );
-    assert!(
-        discovery["result"]["ttlMs"].as_u64().is_some(),
-        "{discovery}"
+    contract::private_result(&discovery);
+    let tools = server.request(4, "tools/list", json!({"_meta":meta}));
+    contract::private_result(&tools);
+    let resources = server.request(5, "resources/list", json!({"_meta":meta}));
+    let listed = contract::private_result(&resources)["resources"]
+        .as_array()
+        .expect("resources");
+    let uri = listed
+        .iter()
+        .find_map(|r| {
+            r["uri"]
+                .as_str()
+                .filter(|uri| *uri == "skill://memory-recall/SKILL.md")
+        })
+        .expect("listed recall skill");
+    let templates = server.request(6, "resources/templates/list", json!({"_meta":meta}));
+    assert_eq!(
+        contract::private_result(&templates)["resourceTemplates"],
+        json!([])
     );
-    assert_eq!(discovery["result"]["cacheScope"], "private");
     let list = server.request(2, "skills/list", json!({"_meta": meta}));
     assert_eq!(list["result"]["skills"].as_array().map(Vec::len), Some(3));
-    let read = server.request(
-        3,
-        "resources/read",
-        json!({"_meta": meta, "uri": "skill://memory-recall/SKILL.md"}),
-    );
+    let read = server.request(3, "resources/read", json!({"_meta": meta, "uri": uri}));
     assert!(
         read["result"]["contents"][0]["text"]
             .as_str()
             .is_some_and(|text| text.contains("# Recall memory")),
         "{read}"
     );
-    assert!(read["result"]["ttlMs"].as_u64().is_some(), "{read}");
-    assert_eq!(read["result"]["cacheScope"], "private");
+    assert_eq!(contract::private_result(&read)["contents"][0]["uri"], uri);
+    server.close();
+}
+
+#[test]
+fn agent_stdio_does_not_offer_subscriptions() {
+    let mut server = StdioServer::start();
+    let reply = server.request(
+        7,
+        "subscriptions/listen",
+        json!({
+            "notifications":{"toolsListChanged":true},
+            "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities":{}}
+        }),
+    );
+    assert_eq!(reply["error"]["code"], -32601, "{reply}");
     server.close();
 }
 

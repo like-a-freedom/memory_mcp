@@ -779,9 +779,9 @@ async fn missing_app_action_cannot_weaken_operator_grants() {
     assert_eq!(response.status(), 403);
 }
 
-#[tokio::test]
-async fn http_empty_task_subscription_does_not_require_tasks_capability() {
-    let f = HttpServerFixture::spawn(
+#[cfg(feature = "mcp-apps")]
+async fn operator_fixture() -> HttpServerFixture {
+    HttpServerFixture::spawn(
         HttpServerConfig::default()
             .with_tenant(TestTenant::new("batch", KEY))
             .with_env(
@@ -789,7 +789,13 @@ async fn http_empty_task_subscription_does_not_require_tasks_capability() {
                 "ak_01234567-89ab-4cde-8f01-23456789abcd",
             ),
     )
-    .await;
+    .await
+}
+
+#[tokio::test]
+#[cfg(feature = "mcp-apps")]
+async fn http_empty_task_subscription_does_not_require_tasks_capability() {
+    let f = operator_fixture().await;
     let mut response = post(
         &f,
         json!({"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{
@@ -827,8 +833,9 @@ async fn http_empty_task_subscription_does_not_require_tasks_capability() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn http_task_subscription_null_extension_does_not_advertise_tasks() {
-    let f = fixture().await;
+    let f = operator_fixture().await;
     let mut meta = common::http_server::modern_meta();
     meta["io.modelcontextprotocol/clientCapabilities"] =
         json!({"extensions":{"io.modelcontextprotocol/tasks":null}});

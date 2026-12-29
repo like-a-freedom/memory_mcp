@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::sync::Arc;
 
 #[async_trait::async_trait]
-pub(super) trait QueryHook: Send + Sync {
+pub(crate) trait QueryHook: Send + Sync {
     async fn before(&self, _db: &dyn DbClient, _sql: &str, _ns: &str) -> Result<(), MemoryError> {
         Ok(())
     }
@@ -13,7 +13,7 @@ pub(super) trait QueryHook: Send + Sync {
     async fn after(&self, _sql: &str) {}
 }
 
-pub(super) fn with_hook(db: &BoundDbClient, hook: Arc<dyn QueryHook>) -> Arc<BoundDbClient> {
+pub(crate) fn with_hook(db: &BoundDbClient, hook: Arc<dyn QueryHook>) -> Arc<BoundDbClient> {
     let mut controlled = db.clone();
     controlled.db = Arc::new(ControlledDb {
         inner: db.db.clone(),

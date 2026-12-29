@@ -374,13 +374,14 @@ impl ServerHandler for MemoryMcp {
             frame["params"] = params;
         }
         Err(
-            crate::mcp::method::request_dispatch_error(&frame).unwrap_or_else(|| {
-                ErrorData::new(
-                    rmcp::model::ErrorCode::METHOD_NOT_FOUND,
-                    "method not found",
-                    None,
-                )
-            }),
+            crate::mcp::method::request_dispatch_error(&frame, self.operator_catalog())
+                .unwrap_or_else(|| {
+                    ErrorData::new(
+                        rmcp::model::ErrorCode::METHOD_NOT_FOUND,
+                        "method not found",
+                        None,
+                    )
+                }),
         )
     }
 
@@ -1003,10 +1004,12 @@ impl MemoryMcp {
                             LogLevel::Info,
                             timer.elapsed(),
                         );
-                        Ok(Json(ToolResponse::success_with_guidance(
-                            command_result,
-                            "Continue this session with `app_command`; re-read the same `resource_uri` when `refresh_required=true`. Do not call `open_app` again to refresh — that opens a new session.",
-                        )))
+                        let guidance = if command_result.resource_uri.is_some() {
+                            "Continue this session with `app_command`; re-read the same `resource_uri` when `refresh_required=true`. Do not call `open_app` again to refresh — that opens a new session."
+                        } else {
+                            "This session is closed."
+                        };
+                        Ok(Json(ToolResponse::success_with_guidance(command_result, guidance)))
                     }
                     Err(err) => {
                         self.service.log_tool_event_with_duration(

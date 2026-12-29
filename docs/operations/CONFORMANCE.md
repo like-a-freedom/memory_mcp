@@ -92,8 +92,18 @@ inspector targets, diff bounds, graph endpoints, and exactly one ingestion
 source. `dry_run=true` is accepted only for supported preview actions;
 review edits can change items even with an empty patch. `commit_review`
 (and its `commit_ingestion_review` alias) writes both approved and edited
-items and closes the session. Use the current
-schema and action description rather than guessing an app payload.
+items and closes the session. Approval and rejection validate every ID before
+changing any item. Each changed item appears once in `updated_item_ids`.
+An unchanged status and reason produce no entry.
+
+Stdio serializes commands on the same session. HTTP reserves the reviewed
+version before writing facts. Once reserved, the selection is frozen and a
+competing cancellation or edit fails. Closing the session and publishing its
+invalidation share a transaction. Fact writes can precede this transaction.
+If interrupted, retry `commit_review` on the same unexpired session to finish
+the selection using deterministic fact IDs. A validation failure before
+reservation leaves the session editable. A successful terminal command has
+no resource URI and reports that the session is closed.
 
 | Boundary | Current limit or policy |
 | --- | --- |
@@ -193,18 +203,33 @@ Evidence: [http_proto_conformance.rs](../../crates/memory-mcp/tests/http_proto_c
 | Surface | Advertised and implemented behavior | Deliberate limit |
 | --- | --- | --- |
 | Agent resources / Skills | Read-granted agents discover grant-filtered skills, use `skills/list`, `skills/get` and read manifest files as resources | Skills is beta; optional `resources/directory/read` is not advertised |
-| Agent subscriptions | No resource subscription capability; direct listen is refused | Do not infer update streams from ordinary resource reads |
-| Operator modern HTTP | With the durable backend, discovery advertises resource subscriptions; `subscriptions/listen` acknowledges only owned, deliverable app-session resource updates | Unsupported list-change and task filters are omitted; authorization is rechecked during the stream |
+| Agent subscriptions | `subscriptions/listen` is unavailable. Stdio returns `-32601` and authorized HTTP returns 404 with `-32601` | Ordinary resource reads do not open streams |
+| Operator modern HTTP | With the durable backend, discovery advertises resource subscriptions; `subscriptions/listen` acknowledges updates for owned app sessions and the `graph`, `inspector`, and `ingestion_review` roots | The `diff` and `lifecycle` roots, list-change and task filters are omitted; authorization is rechecked during the stream |
 | Operator modern stdio | Accepts a listen request and acknowledges an empty supported filter; cancellation/EOF releases it | No resource-change or task-status notifications are delivered |
 | Operator legacy HTTP / stdio | Ordinary resources and operator tools remain available | Legacy initialization does not advertise `resources.subscribe`; legacy `resources/subscribe` and `resources/unsubscribe` are unavailable |
 | Tasks | Modern remember can return a task when serialized arguments exceed the synchronous threshold and both sides support Tasks; poll/update/cancel use credential-scoped task operations | No task status notification delivery; taskIds are not acknowledged |
 | App sessions | `mcp-apps` provides operator workflows and HTML session resources | Does not advertise `io.modelcontextprotocol/ui`, MCP Apps tool/resource metadata or `text/html;profile=mcp-app` |
 
-Nonempty `taskIds` requires the client Tasks extension capability, even
-when task notifications cannot be delivered. Invalid taskIds reports
-`-32602`; a missing or malformed capability object reports `-32021` with
-`requiredCapabilities`. An empty array requires no Tasks capability.
-HTTP authentication/grants take precedence over these capability errors.
+HTTP checks authentication and grants before reporting an
+[unavailable method](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http).
+After access checks, an unsupported protocol version on `subscriptions/listen`
+returns `-32022` with `requested` and `supported` on both catalogs, before
+the server checks the subscription filter. Agent requests do not consume
+subscription capacity. On the operator route with a supported version, a
+malformed filter returns 400 with `-32602`. A concrete session requires
+the opening credential and both expiry deadlines must still be in the future.
+An inaccessible session returns 403 before the stream opens.
+
+The HTTP listener reads the durable log in sequence order, at most one
+queue capacity per poll (up to 256 events). Updates to the same URI can
+coalesce. A full batch leaves later records available for the next poll.
+A blocked send has a five-second deadline.
+
+On a supported listen route, nonempty `taskIds` requires the client Tasks
+extension capability even when task notifications cannot be delivered.
+Invalid `taskIds` reports `-32602`. A missing or malformed capability object
+reports `-32021` with `requiredCapabilities`. An empty array requires no Tasks
+capability.
 
 Task availability depends on the write grant and backend. HTTP uses durable
 remember tasks; local stdio tasks live in the process. Without negotiated
@@ -217,13 +242,17 @@ catalog. Poll for terminal state: cancel acceptance is not proof that no
 work committed, and a task completed before cancellation retains its result.
 
 Evidence: [agent_wire.rs](../../crates/memory-mcp/tests/agent_wire.rs)
-`candidate_discovery_refuses_resource_subscription`,
+`agent_http_subscription_method_is_unavailable`,
+`operator_subscription_rejects_malformed_resource_uri`,
 `operator_advertises_subscriptions_only_for_modern_discovery`,
 `candidate_local_task_converges_with_synchronous_keyed_write`,
 `candidate_http_queued_remember_survives_disconnect`,
 `candidate_http_revoked_worker_cannot_write_or_poison_retry`,
 `candidate_http_recover_cancelled_prefix_and_resume`,
 `candidate_http_retained_extract_is_readable_only_until_expiry`;
+[agent_authority.rs](../../crates/memory-mcp/tests/agent_authority.rs)
+`unavailable_subscription_precedes_admission`,
+`operator_subscription_requires_the_opening_key`,
 [http_proto_conformance.rs](../../crates/memory-mcp/tests/http_proto_conformance.rs)
 `subscription_does_not_acknowledge_unowned_session`,
 `subscription_delivers_only_requested_session_invalidation`,
@@ -236,6 +265,50 @@ Evidence: [agent_wire.rs](../../crates/memory-mcp/tests/agent_wire.rs)
 [shared validation](../../crates/memory-mcp/src/mcp/method.rs)
 `empty_task_filter_does_not_require_task_capability`,
 `malformed_task_capability_does_not_authorize_task_filter`.
+
+## Product checks and official results
+
+The [optional CI profile](../../.github/scripts/product-tests.sh) runs the HTTP
+protocol target and selected stdio subprocess tests. Both use the product
+catalogs. The [shared assertions](../../crates/memory-mcp/tests/common/mcp_contract.rs)
+check JSON text against structured tool output, tool errors, complete results,
+private zero-TTL caching and the published template for a live session.
+The operator tests read HTML, close the session and verify that the URI
+stops working. HTTP also checks `remember` above the synchronous threshold
+without client Tasks support (400 with `-32021` and `requiredCapabilities`).
+
+Run the external CLI separately on each isolated HTTP catalog with
+`server --requirements 2026-07-28`. Use a fresh output directory per run.
+Keep the original `checks.json` files even when the runner exits nonzero.
+The [report command](../../crates/xtask/src/mcp_report.rs) reads the results
+from runner 0.2.0 without contacting a server or using credentials.
+
+```sh
+cargo gc run --quiet --locked -p xtask -- mcp-report --catalog agent "$AGENT_RESULTS" > agent.json
+cargo gc run --quiet --locked -p xtask -- mcp-report --catalog operator "$OPERATOR_RESULTS" > operator.json
+```
+
+Each command writes JSON and exits nonzero for scored failures, failures
+of locally required checks (including wire schemas on unscored probes),
+skipped locally required checks, or an incomplete run. A required skip means the
+report lacks evidence for that check; skipped unsupported or applicable checks
+alone do not trigger this local gate. Run the commands independently. `complete`
+indicates only that all 50 scenarios have check records, not that required checks
+ran or passed. Duplicate or unknown scenarios,
+empty check lists and unknown statuses are rejected. `official` counts
+checks by upstream scoring tier. `scored_scenarios` counts scenarios.
+`scored_profile` groups the scored checks and `profile` includes the
+pending and extension checks too. Each check keeps its original ID and status.
+
+| Local group | Interpretation |
+| --- | --- |
+| `required` | Direct checks of this profile, including JSON-RPC wire schemas on responses to unsupported requests |
+| `applicable` | The behavior exists, but the runner uses a demonstration tool or URI. Check the real operation in CI |
+| `unsupported` | The requested behavior is outside the selected catalog, such as prompts, multimedia or multi-round input |
+
+These are local categories. They never alter the official score. A scenario
+can mix them. For example, `caching` checks the real resource and tool lists
+alongside the unavailable `prompts/list`.
 
 ## Official suite run on 2026-12-29
 
@@ -255,17 +328,26 @@ separates 37 scored server scenarios from 13 pending or extension scenarios.
 
 | Server selection | Scenarios per catalog | Agent passed / failed | Operator passed / failed |
 | --- | ---: | ---: | ---: |
-| `--requirements 2026-07-28`, scored | 37 | 76 / 33 | 78 / 31 |
+| `--requirements 2026-07-28`, scored after the subscription fix | 37 | 75 / 31 | 78 / 31 |
 | Same run, unscored | 13 | 31 / 33 | 28 / 36 |
-| `--suite all --spec-version 2026-07-28` | 40 | 92 / 39 | 94 / 37 |
-| `--requirements 2025-11-25`, including unscored | 33 | 36 / 25 | 36 / 25 |
+| Earlier `--suite all --spec-version 2026-07-28` | 40 | 92 / 39 | 94 / 37 |
+| Earlier `--requirements 2025-11-25`, including unscored | 33 | 36 / 25 | 36 / 25 |
 
 In each modern requirements run 28 of 37 scored scenarios had failures.
-There were also two warnings and three skipped checks across the 50
-scenarios. All 46 emitted wire-schema checks passed, as did all 14
+Across all 50 scenarios each catalog had two warnings. The agent had six
+skipped checks and the operator had three. Returning `-32601` for the
+unavailable agent stream moved two failed checks and one successful check
+to skipped. The operator still acknowledged its stream. All 46 emitted
+wire-schema checks passed per catalog, as did all 14
 standard HTTP header checks. With a read/write-only operator key, the
 whitespace case gets 403 because its `app_command` omits the action. That
 requires the withdrawal grant too. See the [grant check](../../crates/memory-mcp/src/http/middleware/auth.rs).
+
+Among the 37 scored scenarios, all 72 agent and 75 operator checks classified
+as `required` passed. The agent had five `applicable` and 26 `unsupported`
+failures. The operator had six and 25 respectively because it publishes
+session templates. These counts describe the local interpretation of the
+same 31 failures in each catalog.
 
 The scored failures include named demonstration tools and resource URIs,
 prompts, completion and multi-round requests. Caching checks include

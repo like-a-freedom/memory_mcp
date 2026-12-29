@@ -443,7 +443,14 @@ pub async fn mcp_call(
         .header("mcp-method", method)
         .header(
             "mcp-name",
-            params.get("name").and_then(Value::as_str).unwrap_or(""),
+            params
+                .get(if method == "resources/read" {
+                    "uri"
+                } else {
+                    "name"
+                })
+                .and_then(Value::as_str)
+                .unwrap_or(""),
         )
         .body(serde_json::to_string(&body).unwrap())
         .send()

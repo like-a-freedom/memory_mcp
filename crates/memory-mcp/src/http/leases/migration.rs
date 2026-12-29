@@ -604,7 +604,7 @@ pub async fn provision_one(
     // The transition table lives in the provisioning context; this is the
     // narrow port it takes. One adapter for every transition below — the
     // store does not change under them.
-    let lifecycle = crate::provisioning::api::TenantLifecycle::new(&*store);
+    let lifecycle = crate::http::registry::provisioning::TenantLifecycle::new(&*store);
     let retry_from = tenant.retry_stage;
     if tenant.status == TenantStatus::Reserved {
         transition_tenant_fenced(
@@ -727,7 +727,7 @@ pub async fn provision_one(
                     TenantStatus::NamespaceCreating | TenantStatus::Migrating
                 )
                 && let Err(error) = transition_tenant_fenced(
-                    &crate::provisioning::api::TenantLifecycle::new(&*store),
+                    &crate::http::registry::provisioning::TenantLifecycle::new(&*store),
                     tenant_id,
                     failed.version,
                     failed.status,

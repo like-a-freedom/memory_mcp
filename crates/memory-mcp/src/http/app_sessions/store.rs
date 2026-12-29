@@ -225,6 +225,29 @@ impl AppSessionStore {
         }))
     }
 
+    /// Claim this exact snapshot before writing any approved facts.
+    #[cfg(feature = "mcp-apps")]
+    pub(crate) async fn begin_review_commit(
+        &self,
+        tenant_id: &str,
+        handle: &str,
+        version: u64,
+    ) -> Result<u64, MemoryError> {
+        let rows = self.db.query_rows(
+            "UPDATE app_session SET version += 1, payload.review_commit_pending = true \
+             WHERE tenant_id = $tenant_id AND handle = $handle AND app = 'ingestion_review' \
+             AND (payload.operator_owner ?? NULL) = $owner AND version = $version \
+             AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN version",
+            Some(serde_json::json!({"tenant_id":tenant_id,"handle":handle,"owner":self.owner,"version":version})),
+        ).await?;
+        if rows.is_empty() {
+            return Err(MemoryError::Conflict(
+                "app session changed or expired".into(),
+            ));
+        }
+        Ok(version + 1)
+    }
+
     pub async fn command(
         &self,
         tenant_id: &str,
@@ -249,7 +272,7 @@ impl AppSessionStore {
         let result = self
             .db
             .query(
-                "UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN version;",
+                "UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND (payload.review_commit_pending ?? false) = false AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN version;",
                 Some(serde_json::json!({
                     "tenant_id": tenant_id,
                     "handle": handle,
@@ -295,7 +318,7 @@ impl AppSessionStore {
         let new_idle = now + chrono::Duration::seconds(IDLE_EXPIRY_SECS);
         let resource_id = format!("ui://memory/app/{}/{handle}", current.app);
         let mutation = crate::platform::persistence::outbox::TenantMutation::new(
-            "LET $updated = UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN AFTER; IF array::len($updated) = 0 { THROW 'app_session version conflict'; }",
+            "LET $updated = UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND (payload.review_commit_pending ?? false) = false AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN AFTER; IF array::len($updated) = 0 { THROW 'app_session version conflict'; }",
             serde_json::json!({
                 "tenant_id": tenant_id,
                 "handle": handle,
@@ -331,35 +354,62 @@ impl AppSessionStore {
     /// `handle`; an unknown handle is a no-op. HTTP runtimes also emit the
     /// invalidation atomically with the delete.
     pub async fn close(&self, tenant_id: &str, handle: &str) -> Result<(), MemoryError> {
-        if self.outbox_enabled {
-            let Some(current) = self.load(tenant_id, handle).await? else {
-                return Ok(());
-            };
-            let mutation = crate::platform::persistence::outbox::TenantMutation::new(
-                "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner",
-                serde_json::json!({"tenant_id": tenant_id, "handle": handle,"owner":self.owner}),
-            )?;
-            return crate::platform::persistence::outbox::commit_tenant_mutation_with_event(
-                &self.db,
-                mutation,
-                crate::platform::persistence::outbox::TenantChangeEvent {
-                    sequence: 0,
-                    resource_id: format!("ui://memory/app/{}/{handle}", current.app),
-                    revision: current.version,
-                    change_kind: "app_session_closed".into(),
-                    created_at: chrono::Utc::now(),
-                },
-                &self.db.fault_injector,
-            )
-            .await;
+        let Some(current) = self.load(tenant_id, handle).await? else {
+            return Ok(());
+        };
+        self.close_version(tenant_id, handle, &current.app, current.version, false)
+            .await
+    }
+
+    /// The closing event and the conditional delete must describe the same
+    /// version. Cancellation cannot consume a snapshot reserved for commit.
+    pub(crate) async fn close_version(
+        &self,
+        tenant_id: &str,
+        handle: &str,
+        app: &str,
+        version: u64,
+        committing: bool,
+    ) -> Result<(), MemoryError> {
+        let sql = "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle \
+                   AND (payload.operator_owner ?? NULL) = $owner AND version = $version \
+                   AND (payload.review_commit_pending ?? false) = $committing \
+                   AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN BEFORE";
+        let vars = serde_json::json!({"tenant_id":tenant_id,"handle":handle,"owner":self.owner,
+            "version":version,"committing":committing});
+        let conflict =
+            || MemoryError::Conflict("app session changed, committing or expired".into());
+        if !self.outbox_enabled {
+            if self.db.query_rows(sql, Some(vars)).await?.is_empty() {
+                return Err(conflict());
+            }
+            return Ok(());
         }
-        self.db
-            .query(
-                "DELETE FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner;",
-                Some(serde_json::json!({ "tenant_id": tenant_id, "handle": handle, "owner":self.owner })),
-            )
-            .await?;
-        Ok(())
+        let mutation = crate::platform::persistence::outbox::TenantMutation::new(
+            format!(
+                "LET $closed = {sql}; IF array::len($closed) = 0 {{ THROW 'app_session version conflict'; }}"
+            ),
+            vars,
+        )?;
+        crate::platform::persistence::outbox::commit_tenant_mutation_with_event(
+            &self.db,
+            mutation,
+            crate::platform::persistence::outbox::TenantChangeEvent {
+                sequence: 0,
+                resource_id: format!("ui://memory/app/{app}/{handle}"),
+                revision: version,
+                change_kind: "app_session_closed".into(),
+                created_at: chrono::Utc::now(),
+            },
+            &self.db.fault_injector,
+        )
+        .await
+        .map_err(|error| match error {
+            MemoryError::Storage(message) if message.contains("app_session version conflict") => {
+                conflict()
+            }
+            other => other,
+        })
     }
 
     /// Physically delete every row whose idle or absolute deadline has passed.

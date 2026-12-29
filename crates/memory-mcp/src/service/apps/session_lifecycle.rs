@@ -24,51 +24,51 @@ pub(crate) async fn execute_app_command(
     session_id: &str,
     input: AppCommandInput,
 ) -> Result<AppCommandResult, ToolFailure> {
+    let _guard = session_manager.command_guard(session_id).await?;
     session_manager.purge_expired().await;
     let session = session_manager
         .get_valid(session_id)
         .await
         .map_err(ToolFailure::from)?;
 
-    let command = AppCommand::parse(&session.app, input).map_err(ToolFailure::from)?;
-    let descriptor = find_descriptor(&command)?;
-    let ctx = AppContext {
-        service,
-        session_id,
-        app: &session.app,
-        payload: session.payload.clone(),
-    };
-    let outcome = (descriptor.execute)(&ctx, &command).await?;
-
-    if let Some(payload) = outcome.new_payload {
-        session_manager
-            .replace_payload(session_id, payload)
-            .await
-            .map_err(ToolFailure::from)?;
-    }
-    if outcome.close_session {
-        session_manager
-            .remove(session_id)
-            .await
-            .map_err(ToolFailure::from)?;
-    }
-
-    let resource_uri = if outcome.close_session {
-        None
-    } else {
-        Some(crate::mcp::resources::app_session_uri(
-            &session.app,
+    let (result, update) = dispatch_command(
+        AppContext {
+            service,
             session_id,
-        ))
-    };
+            app: &session.app,
+            payload: session.payload,
+            review_claim: None,
+        },
+        input,
+    )
+    .await?;
+    if let Some(payload) = update {
+        session_manager.replace_payload(session_id, payload).await?;
+    }
+    if result.resource_uri.is_none() {
+        session_manager.remove(session_id).await?;
+    }
+    Ok(result)
+}
 
-    Ok(app_command_result_from_details(
-        &session.app,
-        session_id,
+/// Both persistence adapters use the same validated command and receipt.
+pub(crate) async fn dispatch_command(
+    ctx: AppContext<'_>,
+    input: AppCommandInput,
+) -> Result<(AppCommandResult, Option<serde_json::Value>), ToolFailure> {
+    let command = AppCommand::parse(ctx.app, input)?;
+    let descriptor = find_descriptor(&command)?;
+    let outcome = (descriptor.execute)(&ctx, &command).await?;
+    let resource_uri = (!outcome.close_session)
+        .then(|| crate::mcp::resources::app_session_uri(ctx.app, ctx.session_id));
+    let result = app_command_result_from_details(
+        ctx.app,
+        ctx.session_id,
         outcome.action,
         resource_uri,
         outcome.details,
-    ))
+    );
+    Ok((result, outcome.new_payload))
 }
 
 #[cfg(test)]

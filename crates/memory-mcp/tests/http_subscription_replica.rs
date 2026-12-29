@@ -127,6 +127,30 @@ async fn sequence_is_monotonic_across_appends() {
 }
 
 #[tokio::test]
+async fn durable_poll_limit_preserves_the_next_cursor_position() {
+    let h = two_drivers("tenant_limit", "ns_limit").await;
+    h.writer
+        .append_event_for_test(&event(1, "ui://memory/apps/graph", 1))
+        .await
+        .unwrap();
+    h.writer
+        .append_event_for_test(&event(2, "ui://memory/apps/graph", 2))
+        .await
+        .unwrap();
+    let filter = root_filter("tenant_limit", "graph");
+    let first = h.reader.next_batch_limited(0, &filter, 1).await.unwrap();
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].sequence, 1);
+    let second = h
+        .reader
+        .next_batch_limited(first[0].sequence, &filter, 1)
+        .await
+        .unwrap();
+    assert_eq!(second.len(), 1);
+    assert_eq!(second[0].sequence, 2);
+}
+
+#[tokio::test]
 async fn bounded_coalescing_replaces_with_higher_revision_only() {
     let mut q = CoalescingQueue::new(2);
     assert_eq!(
@@ -320,6 +344,7 @@ async fn subscription_eviction_releases_unrelated_tenant_runtime_dependencies() 
             &self,
             after_sequence: u64,
             _filter: &ValidatedSubscriptionFilter,
+            _limit: usize,
         ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
             Ok(if after_sequence == 0 {
                 vec![TenantChangeEvent {
@@ -705,6 +730,7 @@ mod stream_lifecycle {
             &self,
             _: u64,
             _: &ValidatedSubscriptionFilter,
+            _limit: usize,
         ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
             let _drop_signal = DropSignal(self.dropped.clone());
             self.started.notify_one();
@@ -847,6 +873,73 @@ mod stream_lifecycle {
         serde_json::from_str(text.strip_prefix("data: ").unwrap().trim()).unwrap()
     }
 
+    struct TwoEventStore;
+    #[async_trait]
+    impl SubscriptionStore for TwoEventStore {
+        async fn current_sequence(&self) -> Result<u64, MemoryError> {
+            Ok(0)
+        }
+        async fn next_batch(
+            &self,
+            after: u64,
+            _: &ValidatedSubscriptionFilter,
+            limit: usize,
+        ) -> Result<Vec<TenantChangeEvent>, MemoryError> {
+            Ok([
+                (1, "ui://memory/apps/graph"),
+                (2, "ui://memory/apps/inspector"),
+            ]
+            .into_iter()
+            .filter(|(sequence, _)| *sequence > after)
+            .take(limit)
+            .map(|(sequence, uri)| TenantChangeEvent {
+                sequence,
+                resource_id: uri.into(),
+                revision: 1,
+                change_kind: "updated".into(),
+                created_at: chrono::Utc::now(),
+            })
+            .collect())
+        }
+    }
+
+    #[tokio::test]
+    async fn capacity_one_delivers_two_distinct_events_from_one_poll() {
+        let (mcp, principal, authenticator) = Fixture::authenticated("tenant").await;
+        let handler = mcp
+            .with_durable_subscriptions(Arc::new(TwoEventStore))
+            .with_subscription_limits(1, Duration::from_secs(60))
+            .for_http_request(principal, authenticator, &[0; 32])
+            .unwrap();
+        let request = axum::http::Request::builder().method("POST").uri("/mcp")
+            .header("host", "localhost").header("content-type", "application/json")
+            .header("accept", "application/json, text/event-stream")
+            .header("mcp-protocol-version", "2026-07-28").header("mcp-method", "subscriptions/listen")
+            .body(Body::from(json!({"jsonrpc":"2.0", "id":31, "method":"subscriptions/listen", "params":{
+                "notifications":{"resourceSubscriptions":["ui://memory/apps/graph", "ui://memory/apps/inspector"]},
+                "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+            }}).to_string())).unwrap();
+        let response = memory_mcp::http::transport::forward_subscription_for_test(
+            handler,
+            request,
+            HttpConfig::default_for_test(),
+            CancellationToken::new(),
+        )
+        .await;
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let mut body = response.into_body();
+        assert_eq!(
+            next_message(&mut body).await["method"],
+            "notifications/subscriptions/acknowledged"
+        );
+        let first = next_message(&mut body).await;
+        let second = next_message(&mut body).await;
+        assert_eq!(first["method"], "notifications/resources/updated");
+        assert_eq!(first["params"]["uri"], "ui://memory/apps/graph");
+        assert_eq!(second["method"], "notifications/resources/updated");
+        assert_eq!(second["params"]["uri"], "ui://memory/apps/inspector");
+    }
+
     #[tokio::test]
     async fn client_disconnect_cancels_the_active_subscription_poll() {
         let fixture = Fixture::start().await;
@@ -871,4 +964,80 @@ mod stream_lifecycle {
         assert_eq!(result["id"], 31);
         assert_eq!(result["error"]["code"], -32603);
     }
+}
+
+/// Drain the real rmcp acknowledgement and then leave only one byte of
+/// transport capacity. The resource update cannot finish until the deadline.
+#[tokio::test]
+async fn blocked_subscription_sink_times_out() {
+    use memory_mcp::http::subscriptions::stream::{
+        DeliveryError, SEND_TIMEOUT, send_invalidation_with_timeout,
+    };
+    use rmcp::model::{ProtocolVersion, ServerCapabilities, ServerConfig, SubscriptionFilter};
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    use tokio::time::{Duration, timeout};
+
+    struct Publisher(tokio::sync::mpsc::Sender<Result<(), DeliveryError>>);
+    impl rmcp::ServerHandler for Publisher {
+        fn get_info(&self) -> ServerConfig {
+            ServerConfig::new(
+                ServerCapabilities::builder()
+                    .enable_resources()
+                    .enable_resources_subscribe()
+                    .build(),
+            )
+            .with_protocol_version(ProtocolVersion::V_2026_07_28)
+        }
+
+        fn accepted_subscription_filter(
+            &self,
+            requested: &SubscriptionFilter,
+        ) -> Option<SubscriptionFilter> {
+            Some(requested.clone())
+        }
+
+        async fn listen(
+            &self,
+            context: rmcp::service::SubscriptionContext,
+        ) -> Result<(), rmcp::ErrorData> {
+            let result = send_invalidation_with_timeout(
+                context.sink(),
+                event(1, "ui://memory/apps/graph", 1),
+            )
+            .await;
+            self.0.send(result).await.expect("test receiver");
+            Ok(())
+        }
+    }
+
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+    let (mut client, server) = tokio::io::duplex(1);
+    let _service = rmcp::service::serve_directly(Publisher(tx), server, None);
+    let request = serde_json::json!({"jsonrpc":"2.0", "id":31,"method":"subscriptions/listen","params":{
+        "notifications":{"resourceSubscriptions":["ui://memory/apps/graph"]},
+        "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28", "io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"}, "io.modelcontextprotocol/clientCapabilities":{}}
+    }});
+    timeout(Duration::from_secs(3), async {
+        client
+            .write_all(format!("{request}\n").as_bytes())
+            .await
+            .unwrap();
+        let mut ack = String::new();
+        BufReader::new(&mut client)
+            .read_line(&mut ack)
+            .await
+            .unwrap();
+        assert!(
+            ack.contains("notifications/subscriptions/acknowledged"),
+            "{ack}"
+        );
+    })
+    .await
+    .expect("ack deadline");
+    assert_eq!(
+        timeout(SEND_TIMEOUT + Duration::from_secs(2), rx.recv())
+            .await
+            .expect("delivery deadline"),
+        Some(Err(DeliveryError::Timeout))
+    );
 }

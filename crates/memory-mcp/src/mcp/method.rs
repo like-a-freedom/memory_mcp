@@ -23,12 +23,17 @@ pub(crate) fn unimplemented_method(method: &str) -> bool {
 /// Validates method-specific parameters only. Transport envelope, protocol
 /// metadata and capability checks retain their own ordering and ownership.
 /// Notifications and unreadable request IDs are left to the transport.
-pub(crate) fn request_dispatch_error(frame: &Value) -> Option<rmcp::ErrorData> {
+pub(crate) fn request_dispatch_error(
+    frame: &Value,
+    subscriptions: bool,
+) -> Option<rmcp::ErrorData> {
     frame
         .get("id")
         .filter(|id| id.is_string() || id.is_i64() || id.is_u64())?;
     let method = frame.get("method")?.as_str()?;
-    if unimplemented_method(method) {
+    // Classify unavailable routes before inspecting their filters. HTTP
+    // delivers this error only after authentication and grant checks.
+    if unimplemented_method(method) || (method == "subscriptions/listen" && !subscriptions) {
         return Some(rmcp::ErrorData::new(
             model::ErrorCode::METHOD_NOT_FOUND,
             "method not found",

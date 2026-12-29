@@ -192,6 +192,21 @@ fn is_subscription_request(req: &Request) -> bool {
         })
 }
 
+fn subscription_error(
+    id: serde_json::Value,
+    status: axum::http::StatusCode,
+    message: &'static str,
+) -> Response {
+    axum::response::IntoResponse::into_response((
+        status,
+        [(axum::http::header::CONTENT_TYPE, "application/json")],
+        serde_json::json!({"jsonrpc": "2.0", "id": id, "error": {
+            "code": -32602, "message": message
+        }})
+        .to_string(),
+    ))
+}
+
 async fn dispatch_mcp_request(
     request_handler: crate::mcp::handlers::MemoryMcp,
     req: Request,
@@ -199,7 +214,7 @@ async fn dispatch_mcp_request(
     shutdown: CancellationToken,
     server_config: StreamableHttpServerConfig,
 ) -> Response {
-    if is_subscription {
+    if is_subscription && !super::middleware::needs_sdk_version_validation(&req) {
         // Inspect the same bounded request that rmcp will process, so resource
         // ownership is checked before rmcp sends its acknowledgement.
         let (parts, body) = req.into_parts();
@@ -225,15 +240,19 @@ async fn dispatch_mcp_request(
             .await
         {
             Ok(handler) => handler,
-            Err(crate::error::MemoryError::Auth(_) | crate::error::MemoryError::Validation(_)) => {
-                return axum::response::IntoResponse::into_response((
+            Err(crate::error::MemoryError::Auth(_)) => {
+                return subscription_error(
+                    id,
                     axum::http::StatusCode::FORBIDDEN,
-                    [(axum::http::header::CONTENT_TYPE, "application/json")],
-                    serde_json::json!({"jsonrpc": "2.0", "id": id, "error": {
-                        "code": -32602, "message": "subscription is not authorized"
-                    }})
-                    .to_string(),
-                ));
+                    "subscription is not authorized",
+                );
+            }
+            Err(crate::error::MemoryError::Validation(_)) => {
+                return subscription_error(
+                    id,
+                    axum::http::StatusCode::BAD_REQUEST,
+                    "invalid subscription filter",
+                );
             }
             Err(_) => {
                 return axum::response::IntoResponse::into_response((

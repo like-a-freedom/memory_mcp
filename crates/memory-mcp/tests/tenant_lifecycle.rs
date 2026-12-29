@@ -53,7 +53,7 @@ impl TenantLifecyclePort for RecordingPort {
         expected_version: u64,
         from: TenantStatus,
         to: TenantStatus,
-        _lease: &memory_mcp::http::leases::ProvisioningLease,
+        _lease: &memory_mcp::provisioning::api::ProvisioningLease,
     ) -> Result<u64, MemoryError> {
         self.writes.lock().expect("writes lock").push((
             tenant_id.to_owned(),
@@ -129,7 +129,7 @@ async fn a_legal_transition_reaches_the_store_with_the_pair_it_was_given() {
 
 #[tokio::test]
 async fn an_illegal_fenced_transition_is_refused_before_the_store_is_touched() {
-    use memory_mcp::http::leases::ProvisioningLease;
+    use memory_mcp::provisioning::api::ProvisioningLease;
 
     let port = RecordingPort::default();
     let now = chrono::DateTime::parse_from_rfc3339("2026-10-03T12:00:00Z")
@@ -159,7 +159,7 @@ async fn an_illegal_fenced_transition_is_refused_before_the_store_is_touched() {
 
 #[tokio::test]
 async fn a_legal_fenced_transition_reaches_the_store_with_its_validated_pair() {
-    use memory_mcp::http::leases::ProvisioningLease;
+    use memory_mcp::provisioning::api::ProvisioningLease;
 
     let port = RecordingPort::default();
     let now = chrono::DateTime::parse_from_rfc3339("2026-10-03T12:00:00Z")

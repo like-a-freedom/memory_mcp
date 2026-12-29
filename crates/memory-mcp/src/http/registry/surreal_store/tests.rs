@@ -479,7 +479,7 @@ async fn advance(
         .expect("read tenant")
         .expect("tenant exists")
         .version;
-    let lifecycle = crate::provisioning::api::TenantLifecycle::new(store);
+    let lifecycle = crate::http::registry::provisioning::TenantLifecycle::new(store);
     crate::provisioning::api::transition_tenant(&lifecycle, tenant_id, version, from, to)
         .await
         .unwrap_or_else(|error| panic!("{from:?} -> {to:?} should be a legal transition: {error}"));

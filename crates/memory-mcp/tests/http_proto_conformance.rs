@@ -10,6 +10,9 @@
 //! Run: cargo test -p memory_mcp --features streamable-http,test-fixtures \
 //!      --test http_proto_conformance -- --nocapture
 
+#[path = "common/mcp_contract.rs"]
+mod contract;
+
 use serde_json::{Value, json};
 
 mod common;
@@ -24,6 +27,19 @@ const BOOTSTRAP_KEY: &str =
 
 fn conformance_tenant() -> TestTenant {
     TestTenant::new("conformance", BOOTSTRAP_KEY)
+}
+
+#[cfg(feature = "mcp-apps")]
+async fn operator_fixture() -> HttpServerFixture {
+    HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await
 }
 
 #[tokio::test]
@@ -182,16 +198,50 @@ async fn modern_request_accepts_omitted_client_info() {
 
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
-async fn unknown_app_is_returned_as_tool_error() {
-    let fixture = HttpServerFixture::spawn(
-        HttpServerConfig::default()
-            .with_tenant(conformance_tenant())
-            .with_env(
-                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
-                "ak_01234567-89ab-4cde-8f01-23456789abcd",
-            ),
+async fn operator_http_reads_discovered_template_until_session_close() {
+    let fixture = operator_fixture().await;
+    let call = |method: &'static str, params: Value| {
+        common::http_server::mcp_call(
+            fixture.client(),
+            &fixture.base_url,
+            BOOTSTRAP_KEY,
+            method,
+            params,
+        )
+    };
+    let listed = call("resources/templates/list", json!({})).await;
+    let opened = call(
+        "tools/call",
+        json!({"name":"open_app","arguments":{"app":"lifecycle"}}),
     )
     .await;
+    let session = &contract::tool_payload(&opened["payload"], false)["result"];
+    let id = session["session_id"].as_str().expect("session id");
+    let uri = contract::session_uri(&listed["payload"], session);
+    let read = call("resources/read", json!({"uri":uri})).await;
+    assert_eq!(read["http_status"], 200, "{read}");
+    let page = contract::private_result(&read["payload"]);
+    let content = &page["contents"][0];
+    assert_eq!(content["uri"], uri);
+    assert_eq!(content["mimeType"], "text/html");
+    assert!(content["text"].as_str().is_some_and(|s| !s.is_empty()));
+    let closed = call(
+        "tools/call",
+        json!({"name":"app_command","arguments":{"session_id":id,"action":"close_session"}}),
+    )
+    .await;
+    assert_eq!(
+        contract::tool_payload(&closed["payload"], false)["result"]["ok"],
+        true
+    );
+    let expired = call("resources/read", json!({"uri":uri})).await;
+    assert_eq!(expired["payload"]["error"]["code"], -32602, "{expired}");
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn unknown_app_is_returned_as_tool_error() {
+    let fixture = operator_fixture().await;
     let response = common::http_server::mcp_call(
         fixture.client(),
         &fixture.base_url,
@@ -201,8 +251,34 @@ async fn unknown_app_is_returned_as_tool_error() {
     )
     .await;
     assert_eq!(response["http_status"], 200, "{response}");
-    assert_eq!(response["payload"]["result"]["isError"], true, "{response}");
+    contract::tool_payload(&response["payload"], true);
     assert!(response["payload"].get("error").is_none(), "{response}");
+}
+
+#[tokio::test]
+async fn large_remember_requires_client_task_capability() {
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env("MEMORY_MCP_HTTP_TASK_SYNC_MAX_BYTES", "110"),
+    )
+    .await;
+    let reply = common::http_server::mcp_call(
+        fixture.client(),
+        &fixture.base_url,
+        BOOTSTRAP_KEY,
+        "tools/call",
+        json!({"name":"remember","arguments":{"items":[{"content":"Atlas ".repeat(50)}]}}),
+    )
+    .await;
+    assert_eq!(reply["http_status"], 400, "{reply}");
+    let error = &reply["payload"]["error"];
+    assert_eq!(error["code"], -32021, "{reply}");
+    assert!(
+        error["data"]["requiredCapabilities"]["extensions"]["io.modelcontextprotocol/tasks"]
+            .is_object(),
+        "{reply}"
+    );
 }
 
 #[tokio::test]
@@ -250,7 +326,7 @@ async fn remember_validation_is_returned_as_tool_error() {
     )
     .await;
     assert_eq!(response["http_status"], 200, "{response}");
-    assert_eq!(response["payload"]["result"]["isError"], true, "{response}");
+    contract::tool_payload(&response["payload"], true);
 }
 
 #[tokio::test]
@@ -354,37 +430,20 @@ async fn accepts_response_media_types_in_separate_headers() {
     assert!(body["result"]["tools"].is_array(), "{body}");
 }
 
-async fn assert_modern_cache_hints(method: &str, mut params: Value) {
+async fn assert_modern_cache_hints(method: &str, params: Value) {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
-    params["_meta"] = common::http_server::modern_meta();
-    let mut request = fixture
-        .client()
-        .post(format!("{}/mcp", fixture.base_url))
-        .header("host", "localhost")
-        .header("content-type", "application/json")
-        .header("accept", "application/json, text/event-stream")
-        .header("MCP-Protocol-Version", "2026-07-28")
-        .header("Mcp-Method", method)
-        .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"));
-    if let Some(uri) = params.get("uri").and_then(Value::as_str) {
-        request = request.header("Mcp-Name", uri);
-    }
-    let response = request
-        .json(&json!({"jsonrpc":"2.0", "id":42, "method":method, "params":params}))
-        .send()
-        .await
-        .expect("request");
-    assert_eq!(response.status(), 200);
-    let body = json_rpc_payload(&response.text().await.expect("body"));
-    assert_eq!(body["result"]["resultType"], "complete", "{body}");
-    assert!(body["result"]["ttlMs"].as_u64().is_some(), "{body}");
-    std::assert_matches!(
-        body["result"]["cacheScope"].as_str(),
-        Some("private" | "public"),
-        "{body}"
-    );
+    let reply = common::http_server::mcp_call(
+        fixture.client(),
+        &fixture.base_url,
+        BOOTSTRAP_KEY,
+        method,
+        params,
+    )
+    .await;
+    assert_eq!(reply["http_status"], 200, "{reply}");
+    contract::private_result(&reply["payload"]);
 }
 
 macro_rules! cache_hint_case {
@@ -546,10 +605,9 @@ fn invalid_task_subscription_request(fixture: &HttpServerFixture) -> reqwest::Re
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn invalid_task_subscription_filter_is_rejected() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = operator_fixture().await;
     let response = invalid_task_subscription_request(&fixture)
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .send()
@@ -574,10 +632,9 @@ async fn invalid_task_subscription_filter_still_requires_authentication() {
 }
 
 #[tokio::test]
+#[cfg(feature = "mcp-apps")]
 async fn task_notification_subscription_requires_client_capability() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = operator_fixture().await;
     let response = task_subscription_request(&fixture, common::http_server::modern_meta())
         .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
         .send()
@@ -611,9 +668,7 @@ async fn task_subscription_authentication_precedes_capability_rejection() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn subscription_does_not_acknowledge_unowned_session() {
-    let fixture =
-        HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
-            .await;
+    let fixture = operator_fixture().await;
     let response = fixture
         .client()
         .post(format!("{}/mcp", fixture.base_url))
@@ -641,15 +696,7 @@ async fn subscription_does_not_acknowledge_unowned_session() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn declared_task_capability_does_not_block_resource_subscription() {
-    let fixture = HttpServerFixture::spawn(
-        HttpServerConfig::default()
-            .with_tenant(conformance_tenant())
-            .with_env(
-                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
-                "ak_01234567-89ab-4cde-8f01-23456789abcd",
-            ),
-    )
-    .await;
+    let fixture = operator_fixture().await;
     let mut meta = common::http_server::modern_meta();
     meta["io.modelcontextprotocol/clientCapabilities"] =
         json!({"extensions":{"io.modelcontextprotocol/tasks":{}}});
@@ -887,15 +934,7 @@ async fn skills_are_discovered_and_read_over_http() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
-    let fixture = HttpServerFixture::spawn(
-        HttpServerConfig::default()
-            .with_tenant(conformance_tenant())
-            .with_env(
-                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
-                "ak_01234567-89ab-4cde-8f01-23456789abcd",
-            ),
-    )
-    .await;
+    let fixture = operator_fixture().await;
     let mut response = fixture.client().post(format!("{}/mcp", fixture.base_url))
         .header("host", "localhost").header("content-type", "application/json")
         .header("accept", "application/json, text/event-stream")
@@ -943,7 +982,7 @@ async fn unsupported_only_subscription_acknowledges_an_empty_filter() {
 
 #[tokio::test]
 #[cfg(not(feature = "mcp-apps"))]
-async fn disabled_apps_are_not_acknowledged_as_subscribed_resources() {
+async fn agent_without_apps_does_not_implement_subscriptions() {
     let fixture =
         HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
             .await;
@@ -964,7 +1003,7 @@ async fn disabled_apps_are_not_acknowledged_as_subscribed_resources() {
         .send()
         .await
         .expect("subscription request");
-    assert_eq!(response.status(), 403);
+    assert_eq!(response.status(), 404);
 }
 
 #[tokio::test]
@@ -1026,15 +1065,7 @@ async fn disconnected_subscription_releases_http_admission_slot() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn subscription_delivers_only_requested_session_invalidation() {
-    let fixture = HttpServerFixture::spawn(
-        HttpServerConfig::default()
-            .with_tenant(conformance_tenant())
-            .with_env(
-                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
-                "ak_01234567-89ab-4cde-8f01-23456789abcd",
-            ),
-    )
-    .await;
+    let fixture = operator_fixture().await;
     let call_tool =
         |id, name, arguments| {
             fixture.client().post(format!("{}/mcp", fixture.base_url))
@@ -1183,15 +1214,7 @@ async fn subscription_delivers_only_requested_session_invalidation() {
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn mixed_subscription_acknowledges_only_supported_notifications() {
-    let fixture = HttpServerFixture::spawn(
-        HttpServerConfig::default()
-            .with_tenant(conformance_tenant())
-            .with_env(
-                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
-                "ak_01234567-89ab-4cde-8f01-23456789abcd",
-            ),
-    )
-    .await;
+    let fixture = operator_fixture().await;
     let mut response = fixture
         .client()
         .post(format!("{}/mcp", fixture.base_url))
@@ -1204,7 +1227,7 @@ async fn mixed_subscription_acknowledges_only_supported_notifications() {
         .json(
             &json!({"jsonrpc":"2.0", "id":42, "method":"subscriptions/listen", "params":{
                 "notifications":{"toolsListChanged":true,"resourcesListChanged":true,
-                    "resourceSubscriptions":["ui://memory/apps/inspector"]},
+                    "resourceSubscriptions":["ui://memory/apps/inspector", "ui://memory/apps/graph", "ui://memory/apps/ingestion_review", "ui://memory/apps/lifecycle", "ui://memory/apps/diff"]},
                 "_meta":common::http_server::modern_meta()
             }}),
         )
@@ -1241,7 +1264,11 @@ async fn mixed_subscription_acknowledges_only_supported_notifications() {
     );
     assert_eq!(
         message["params"]["notifications"]["resourceSubscriptions"],
-        json!(["ui://memory/apps/inspector"])
+        json!([
+            "ui://memory/apps/inspector",
+            "ui://memory/apps/graph",
+            "ui://memory/apps/ingestion_review"
+        ])
     );
     assert!(
         message["params"]["notifications"]
@@ -2186,7 +2213,7 @@ async fn modern_tools_call_returns_envelope_with_result_block() {
         .expect("data line");
     let payload: serde_json::Value =
         serde_json::from_str(data_line).expect("data line is valid JSON");
-    let receipt = &payload["result"]["structuredContent"]["results"][0];
+    let receipt = &contract::tool_payload(&payload, false)["results"][0];
     assert_eq!(receipt["status"], "stored", "{payload}");
     assert!(
         receipt["id"]
@@ -2717,15 +2744,7 @@ async fn modern_envelope_initialize_is_refused_without_naming_supported_versions
 #[tokio::test]
 #[cfg(feature = "mcp-apps")]
 async fn operator_http_errors_are_structured_and_match_text() {
-    let fixture = HttpServerFixture::spawn(
-        HttpServerConfig::default()
-            .with_tenant(conformance_tenant())
-            .with_env(
-                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
-                "ak_01234567-89ab-4cde-8f01-23456789abcd",
-            ),
-    )
-    .await;
+    let fixture = operator_fixture().await;
     for (id, name, arguments) in [
         (1, "open_app", json!({"app": "unknown-app"})),
         (
@@ -2766,5 +2785,51 @@ async fn operator_http_errors_are_structured_and_match_text() {
             serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap())
                 .unwrap();
         assert_eq!(structured, &text);
+    }
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn unknown_version_precedes_subscription_validation_for_both_catalogs() {
+    for operator in [false, true] {
+        let fixture = if operator {
+            operator_fixture().await
+        } else {
+            HttpServerFixture::spawn(HttpServerConfig::default().with_tenant(conformance_tenant()))
+                .await
+        };
+        let mut errors = Vec::new();
+        for (method, notifications) in [
+            ("server/discover", None),
+            (
+                "subscriptions/listen",
+                Some(json!({"resourceSubscriptions":["ui://memory/app/graph/nonexistent"]})),
+            ),
+        ] {
+            let mut params = json!({"_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2099-01-01",
+                "io.modelcontextprotocol/clientCapabilities": {}
+            }});
+            if let Some(notifications) = notifications {
+                params["notifications"] = notifications;
+            }
+            let response = fixture
+                .client()
+                .post(format!("{}/mcp", fixture.base_url))
+                .header("host", "localhost")
+                .header("accept", "application/json, text/event-stream")
+                .header("MCP-Protocol-Version", "2099-01-01")
+                .header("Mcp-Method", method)
+                .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+                .json(&json!({"jsonrpc":"2.0", "id":42, "method":method, "params":params}))
+                .send()
+                .await
+                .expect("request");
+            assert_eq!(response.status(), 400);
+            let body: Value = response.json().await.expect("error response");
+            errors.push(body["error"].clone());
+        }
+        assert_eq!(errors[0]["code"], -32022);
+        assert_eq!(errors[1], errors[0], "operator={operator}");
     }
 }

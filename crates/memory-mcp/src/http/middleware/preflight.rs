@@ -69,6 +69,10 @@ struct PrevalidatedRpcError {
 #[derive(Clone, Debug)]
 struct SdkVersionValidation;
 
+pub(crate) fn needs_sdk_version_validation(req: &axum::extract::Request) -> bool {
+    req.extensions().get::<SdkVersionValidation>().is_some()
+}
+
 pub(super) fn has_prevalidated_error(req: &axum::extract::Request) -> bool {
     req.extensions().get::<PrevalidatedRpcError>().is_some()
         || req.extensions().get::<SdkVersionValidation>().is_some()
@@ -599,7 +603,8 @@ pub async fn prevalidate_mcp(
     if let Ok(Value::Array(members)) = serde_json::from_slice::<Value>(&bytes) {
         return legacy_batch(parts, members, next, state, reservation).await;
     }
-    let response = validate_collected(parts, bytes, next).await;
+    let response =
+        validate_collected(parts, bytes, next, state.config.operator_key_ids.is_some()).await;
     drop(reservation);
     response
 }
@@ -611,6 +616,7 @@ async fn validate_collected(
     parts: axum::http::request::Parts,
     bytes: Bytes,
     next: Next,
+    subscriptions: bool,
 ) -> Response {
     let headers = parts.headers.clone();
     let value: Value = match serde_json::from_slice(&bytes) {
@@ -769,11 +775,6 @@ async fn validate_collected(
         subscription: body_method == "subscriptions/listen",
         ingest_cost: inline_ingest_cost(body_method, &value),
     };
-    let task_subscription_error =
-        crate::mcp::method::task_subscription_error(&value).map(|error| PrevalidatedRpcError {
-            id: value["id"].clone(),
-            error,
-        });
     let known_version = modern_version.is_none_or(|version| {
         rmcp::model::ProtocolVersion::KNOWN_VERSIONS
             .iter()
@@ -781,8 +782,13 @@ async fn validate_collected(
     });
     let dispatch_error = (known_version
         && !modern_version.is_some_and(|_| matches!(body_method, "initialize" | "ping")))
-    .then(|| crate::mcp::method::request_dispatch_error(&value))
+    .then(|| crate::mcp::method::request_dispatch_error(&value, subscriptions))
     .flatten()
+    .or_else(|| {
+        known_version
+            .then(|| crate::mcp::method::task_subscription_error(&value))
+            .flatten()
+    })
     .or_else(|| {
         (known_version
             && body_method == "tools/call"
@@ -799,7 +805,7 @@ async fn validate_collected(
     if !known_version {
         request.extensions_mut().insert(SdkVersionValidation);
     }
-    if let Some(error) = task_subscription_error.or(dispatch_error) {
+    if let Some(error) = dispatch_error {
         request.extensions_mut().insert(error);
     }
     next.run(request).await

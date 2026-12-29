@@ -19,10 +19,10 @@ use super::super::resources::{app_catalog_resources, app_resource_templates};
 use super::super::response::OpenAppResult;
 use super::super::session;
 use super::MemoryMcp;
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+use crate::bootstrap::integration::provisioning_app_sessions::SessionSnapshot;
 #[cfg(feature = "mcp-apps")]
 use crate::service::apps::session::AppSessionState;
-#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
-use crate::service::apps::session::SessionManager;
 
 pub(super) fn resource_not_found(uri: &str) -> ErrorData {
     ErrorData::resource_not_found("Resource not found", Some(json!({"uri": uri})))
@@ -190,49 +190,29 @@ impl MemoryMcp {
             .await
             .map_err(ToolFailure::from)?
             .ok_or_else(|| Self::invalid_params("unknown or expired app session"))?;
-        let manager = SessionManager::new();
-        manager
-            .insert(
-                session_id.to_owned(),
-                AppSessionState {
-                    app: record.app,
-                    expires_at: Some(record.expires_at),
-                    payload: record.payload,
-                },
-            )
-            .await;
-        let expected_version = record.version;
-        let outcome = crate::service::apps::session_lifecycle::execute_app_command(
-            &self.service,
-            &manager,
-            session_id,
+        let snapshot = SessionSnapshot::new(store, tenant_id, session_id, record.version);
+        let (outcome, update) = crate::service::apps::session_lifecycle::dispatch_command(
+            crate::service::apps::dispatch::AppContext {
+                service: &self.service,
+                session_id,
+                app: &record.app,
+                payload: record.payload,
+                review_claim: Some(&snapshot),
+            },
             input,
         )
         .await?;
-        // `execute_app_command` removes a closed session from `manager` and
-        // returns no `resource_uri`; a persisting command keeps both. Branch on
-        // that closure signal rather than on the action name: `commit_review`
-        // and `cancel_review` also close the session but are not the generic
-        // `close_session` action. Branching on the action name previously read
-        // a session that had just been removed and turned a successful commit
-        // into a spurious `Unknown or closed app session` error.
         if outcome.resource_uri.is_none() {
-            crate::bootstrap::integration::provisioning_app_sessions::close_tenant_app_session(
-                store, tenant_id, session_id,
-            )
-            .await
-            .map_err(ToolFailure::from)?;
-        } else {
-            let updated = manager.get(session_id).await.map_err(ToolFailure::from)?;
+            snapshot.close(&record.app).await?;
+        } else if let Some(payload) = update {
             crate::bootstrap::integration::provisioning_app_sessions::write_tenant_app_session(
                 store,
                 tenant_id,
                 session_id,
-                expected_version,
-                updated.payload,
+                record.version,
+                payload,
             )
-            .await
-            .map_err(ToolFailure::from)?;
+            .await?;
         }
         Ok(outcome)
     }

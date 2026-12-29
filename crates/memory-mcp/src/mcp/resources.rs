@@ -8,22 +8,45 @@ pub(crate) const APPS_INDEX_URI: &str = "ui://memory/apps";
 const APPS_ROOT_PREFIX: &str = "ui://memory/apps/";
 const APP_SESSION_PREFIX: &str = "ui://memory/app/";
 
-const PUBLIC_APPS: [(&str, &str); 5] = [
+const PUBLIC_APPS: [(&str, &str, bool); 5] = [
     (
         "inspector",
         "Inspect one memory object with temporal state and provenance.",
+        true,
     ),
-    ("diff", "Compare memory state between two timestamps."),
+    (
+        "diff",
+        "Compare memory state between two timestamps.",
+        false,
+    ),
     (
         "ingestion_review",
         "Review extracted draft items before commit.",
+        true,
     ),
     (
         "lifecycle",
         "Inspect lifecycle operations and hygiene workflows.",
+        false,
     ),
-    ("graph", "Explore graph paths and neighborhood context."),
+    (
+        "graph",
+        "Explore graph paths and neighborhood context.",
+        true,
+    ),
 ];
+
+#[cfg(feature = "streamable-http")]
+pub(crate) fn is_public_app(app: &str) -> bool {
+    PUBLIC_APPS.iter().any(|(name, _, _)| *name == app)
+}
+
+#[cfg(feature = "streamable-http")]
+pub(crate) fn has_root_updates(app: &str) -> bool {
+    PUBLIC_APPS
+        .iter()
+        .any(|(name, _, updates)| *name == app && *updates)
+}
 
 #[cfg_attr(not(feature = "mcp-apps"), allow(dead_code))]
 pub(crate) fn app_catalog_resources() -> Vec<Resource> {
@@ -35,7 +58,7 @@ pub(crate) fn app_catalog_resources() -> Vec<Resource> {
                 .with_mime_type("application/json"),
         ];
 
-        resources.extend(PUBLIC_APPS.into_iter().map(|(app, description)| {
+        resources.extend(PUBLIC_APPS.into_iter().map(|(app, description, _)| {
             Resource::new(app_root_uri(app), format!("Memory App: {app}"))
                 .with_description(description)
                 .with_mime_type("application/json")
@@ -56,7 +79,7 @@ pub(crate) fn app_resource_templates() -> Vec<ResourceTemplate> {
     {
         PUBLIC_APPS
             .into_iter()
-            .map(|(app, description)| {
+            .map(|(app, description, _)| {
                 ResourceTemplate::new(
                     app_session_uri_template(app),
                     format!("Memory App Session: {app}"),
@@ -110,7 +133,7 @@ pub(crate) fn apps_index_payload() -> serde_json::Value {
         json!({
             "apps": PUBLIC_APPS
                 .into_iter()
-                .map(|(app, description)| {
+                .map(|(app, description, _)| {
                     json!({
                         "app": app,
                         "description": description,
@@ -134,8 +157,8 @@ pub(crate) fn app_root_payload(app: &str) -> Option<serde_json::Value> {
     {
         let description = PUBLIC_APPS
             .into_iter()
-            .find(|(candidate, _)| *candidate == app)
-            .map(|(_, description)| description)?;
+            .find(|(candidate, _, _)| *candidate == app)
+            .map(|(_, description, _)| description)?;
 
         Some(json!({
             "app": app,

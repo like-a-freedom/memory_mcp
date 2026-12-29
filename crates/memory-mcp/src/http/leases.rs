@@ -6,8 +6,8 @@
 //! fencing_generation)` against the stored lease before any
 //! state advance, and `heartbeat` forwards the periodic renewal.
 
+pub use crate::provisioning::api::ProvisioningLease;
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
 
 pub(crate) async fn await_body_or_lease_loss<T, F>(
     body: F,
@@ -29,19 +29,6 @@ where
 
 pub mod migration;
 pub mod scheduler;
-
-/// Fenced provisioning lease returned by
-/// `ProvisioningStore::claim_provisioning`. The token is
-/// intentionally not constructible by a request handler; only
-/// the atomic registry claim returns it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProvisioningLease {
-    pub owner_id: String,
-    pub lease_id: String,
-    pub fencing_generation: u64,
-    pub expires_at: DateTime<Utc>,
-    pub heartbeat_at: DateTime<Utc>,
-}
 
 impl ProvisioningLease {
     /// Heartbeat the lease. Forwarded to

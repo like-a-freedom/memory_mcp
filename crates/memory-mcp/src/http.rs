@@ -31,7 +31,7 @@ pub mod validation;
 pub mod test_bootstrap;
 
 #[cfg(test)]
-mod test_db;
+pub(crate) mod test_db;
 
 #[cfg(any(test, feature = "test-fixtures"))]
 pub mod test_state;

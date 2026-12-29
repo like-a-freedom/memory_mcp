@@ -42,6 +42,10 @@ if [[ $profile == optional ]]; then
       --test stdio_source_authority --test fs_watch_integration --test fs_watch_queue_gauge \
       -- --test-threads=1 --exact \
       modern_stdio_skill_manifests_match_served_resources \
+      modern_stdio_discovers_and_reads_skills_without_a_handshake \
+      modern_stdio_app_session_resource_lifecycle \
+      modern_stdio_remember_validation_is_a_tool_error \
+      agent_stdio_does_not_offer_subscriptions \
       stdio_grants_read_only_filters_discovery_and_refuses_direct_mutation \
       operator_stdio_is_separate_from_agent_routes \
       operator_stdio_advertises_success_and_error_output_variants \

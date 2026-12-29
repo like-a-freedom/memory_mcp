@@ -728,6 +728,7 @@ async fn app_command_mutates_ingestion_review_items_and_closes_session() {
         .0;
 
     assert_eq!(close.status, "success");
+    assert_eq!(close.guidance.as_deref(), Some("This session is closed."));
     assert_eq!(close.result.action, "close_session");
     assert!(!close.result.refresh_required);
     assert_eq!(close.result.resource_uri, None);
@@ -865,7 +866,7 @@ async fn durable_app_session_limit_is_a_tool_error() {
     assert!(!body.contains("capture identity"));
 }
 
-#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[cfg(feature = "mcp-apps")]
 fn closing_command_input(session_id: &str, action: &str) -> AppCommandParams {
     AppCommandParams {
         session_id: session_id.to_string(),
@@ -988,6 +989,7 @@ async fn durable_commit_review_reports_success_and_closes_session() {
         .0;
 
     assert_eq!(commit.status, "success");
+    assert_eq!(commit.guidance.as_deref(), Some("This session is closed."));
     assert_eq!(
         commit.result.details.as_ref().expect("details")["committed_count"],
         1,
@@ -1019,6 +1021,7 @@ async fn durable_cancel_review_reports_success_and_closes_session() {
         .0;
 
     assert_eq!(cancel.status, "success");
+    assert_eq!(cancel.guidance.as_deref(), Some("This session is closed."));
     assert!(
         mcp.read_app_resource_payload("ingestion_review", &session_id)
             .await
@@ -1417,4 +1420,189 @@ fn summarize_ingestion_review_items_handles_empty() {
     let summary = summarize_ingestion_review_items(&[]);
     assert_eq!(summary["total"], 0);
     assert_eq!(summary["committable"], 0);
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+mod review_races {
+    use super::*;
+    use crate::http::app_sessions::store::AppSessionStore;
+    use crate::http::test_db::{QueryHook, with_hook};
+    use crate::storage::client::BoundDbClient;
+    use tokio::sync::Notify;
+
+    #[derive(Default)]
+    struct PauseRead {
+        loaded: Notify,
+        resume: Notify,
+        paused: std::sync::atomic::AtomicBool,
+    }
+
+    #[async_trait::async_trait]
+    impl QueryHook for PauseRead {
+        async fn after(&self, sql: &str) {
+            if sql.contains("SELECT * FROM app_session")
+                && !self.paused.swap(true, std::sync::atomic::Ordering::SeqCst)
+            {
+                self.loaded.notify_one();
+                self.resume.notified().await;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn cancellation_wins_before_commit_and_leaves_no_fact() {
+        let (mcp, session) = durable_ingestion_review_ready_to_close(Default::default()).await;
+        let db = BoundDbClient::new(mcp.service.db_client_for_port(), "org");
+        let pause = Arc::new(PauseRead::default());
+        let stale = mcp
+            .clone()
+            .with_durable_app_sessions(Arc::new(AppSessionStore::new(with_hook(
+                &db,
+                pause.clone(),
+            ))));
+        let commit =
+            stale.app_command(Parameters(closing_command_input(&session, "commit_review")));
+        let cancel = async {
+            pause.loaded.notified().await;
+            mcp.app_command(Parameters(closing_command_input(&session, "cancel_review")))
+                .await
+                .expect("cancel");
+            pause.resume.notify_one();
+        };
+        let (result, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            tokio::join!(commit, cancel)
+        })
+        .await
+        .expect("race completed");
+        let facts = db
+            .query_rows("SELECT id FROM fact", None)
+            .await
+            .expect("facts");
+        assert!(facts.is_empty(), "commit wrote a fact after cancellation");
+        assert!(result.is_err(), "stale commit must fail");
+    }
+
+    struct FailClose;
+
+    #[async_trait::async_trait]
+    impl QueryHook for FailClose {
+        async fn before(
+            &self,
+            _: &dyn DbClient,
+            sql: &str,
+            _: &str,
+        ) -> Result<(), crate::MemoryError> {
+            if sql.contains("DELETE FROM app_session") {
+                return Err(crate::MemoryError::Storage("interrupted close".into()));
+            }
+            Ok(())
+        }
+    }
+
+    async fn interrupted_review() -> (MemoryMcp, String, BoundDbClient) {
+        let (mcp, session) = durable_ingestion_review_ready_to_close(Default::default()).await;
+        let db = BoundDbClient::new(mcp.service.db_client_for_port(), "org");
+        let broken = mcp.clone().with_durable_app_sessions(Arc::new(
+            AppSessionStore::new(with_hook(&db, Arc::new(FailClose))).with_outbox(),
+        ));
+        let action = |name| Parameters(closing_command_input(&session, name));
+        assert!(broken.app_command(action("commit_review")).await.is_err());
+        assert_eq!(
+            db.query_rows("SELECT id FROM fact", None)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        (mcp, session, db)
+    }
+
+    #[tokio::test]
+    async fn interrupted_review_freezes_the_approved_selection() {
+        let (mcp, session, _) = interrupted_review().await;
+        let payload = mcp
+            .read_app_resource_payload("ingestion_review", &session)
+            .await
+            .expect("review");
+        let mut input = closing_command_input(&session, "reject_items");
+        input.item_ids = vec![payload["items"][0]["item_id"].as_str().unwrap().to_owned()];
+        assert!(
+            mcp.app_command(Parameters(input)).await.is_err(),
+            "edited a committing review"
+        );
+    }
+
+    #[tokio::test]
+    async fn interrupted_review_commit_cannot_be_cancelled_and_can_resume() {
+        let (mcp, session, db) = interrupted_review().await;
+        let action = |name| Parameters(closing_command_input(&session, name));
+        assert!(
+            mcp.app_command(action("cancel_review")).await.is_err(),
+            "cancel accepted after fact commit"
+        );
+        let recovered = mcp
+            .app_command(action("commit_ingestion_review"))
+            .await
+            .expect("retry");
+        assert!(recovered.0.result.resource_uri.is_none());
+        assert_eq!(
+            db.query_rows("SELECT id FROM fact", None)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+}
+
+#[cfg(all(feature = "mcp-apps", feature = "streamable-http"))]
+#[tokio::test]
+async fn refused_review_commit_does_not_prevent_cancellation() {
+    let (mcp, session, _) = withdrawn_review().await;
+    assert!(
+        mcp.app_command(Parameters(closing_command_input(&session, "commit_review")))
+            .await
+            .is_err()
+    );
+    mcp.app_command(Parameters(closing_command_input(&session, "cancel_review")))
+        .await
+        .expect("uncommitted review remains cancellable");
+}
+
+#[cfg(feature = "mcp-apps")]
+#[tokio::test]
+async fn local_commit_and_cancel_cannot_both_take_effect() {
+    let mcp = create_test_mcp().await.with_operator_catalog();
+    let params = serde_json::from_value(
+        json!({"app":"ingestion_review","source_text":"Local review race."}),
+    )
+    .unwrap();
+    let session = mcp
+        .open_app(Parameters(params))
+        .await
+        .unwrap()
+        .0
+        .result
+        .session_id;
+    let payload = mcp
+        .read_app_resource_payload("ingestion_review", &session)
+        .await
+        .unwrap();
+    let mut approve = closing_command_input(&session, "approve_items");
+    approve.item_ids = vec![payload["items"][0]["item_id"].as_str().unwrap().to_owned()];
+    mcp.app_command(Parameters(approve)).await.unwrap();
+    let run = |action| mcp.app_command(Parameters(closing_command_input(&session, action)));
+    let (commit, cancel) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(biased; run("commit_review"),run("cancel_review"))
+    })
+    .await
+    .expect("both commands returned");
+    assert_ne!(commit.is_ok(), cancel.is_ok());
+    let facts = mcp
+        .service
+        .db_client_for_port()
+        .query("SELECT id FROM fact", None, "org")
+        .await
+        .unwrap();
+    assert_eq!(facts.as_array().unwrap().len(), usize::from(commit.is_ok()));
 }

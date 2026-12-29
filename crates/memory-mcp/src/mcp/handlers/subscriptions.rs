@@ -40,12 +40,15 @@ impl MemoryMcp {
             deps.store.as_ref(),
             deps.tenant_id.as_ref(),
             requested.as_ref(),
-        ) && let Ok(filter) =
-            crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(tenant, requested)
-        {
+        ) {
             let access = deps.access.as_ref().ok_or_else(|| {
                 crate::error::MemoryError::Auth("subscription authorization missing".into())
             })?;
+            let filter = crate::http::subscriptions::ValidatedSubscriptionFilter::for_operator(
+                tenant,
+                &access.owner,
+                requested,
+            )?;
             let current = tokio::time::timeout(Duration::from_secs(5), access.is_current())
                 .await
                 .map_err(|_| {
@@ -183,8 +186,9 @@ async fn run_subscription(
             None,
         ));
     };
-    let filter = crate::http::subscriptions::ValidatedSubscriptionFilter::for_tenant(
-        tenant_id.clone(),
+    let filter = crate::http::subscriptions::ValidatedSubscriptionFilter::for_operator(
+        tenant_id,
+        &access.owner,
         context.accepted(),
     )
     .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
@@ -229,7 +233,7 @@ async fn run_subscription(
                 }
                 let batch = tokio::time::timeout(
                     Duration::from_secs(5),
-                    store.next_batch(cursor, &filter),
+                    store.next_batch(cursor, &filter, deps.queue_capacity.clamp(1, 256)),
                 )
                 .await
                 .map_err(|_| ErrorData::internal_error(
@@ -237,16 +241,18 @@ async fn run_subscription(
                     None,
                 ))?
                 .map_err(|error| ErrorData::internal_error(error.to_string(), None))?;
-                for event in batch {
-                    cursor = cursor.max(event.sequence);
-                    queue.push(event).map_err(|_| {
-                        ErrorData::internal_error(
-                            "subscription disconnected: slow consumer",
-                            None,
-                        )
-                    })?;
-                }
-                while let Some(event) = queue.pop_front() {
+                let mut events = batch.into_iter().peekable();
+                loop {
+                    while let Some(event) = events.peek() {
+                        if queue.push(event.clone()).is_err() {
+                            break;
+                        }
+                        cursor = cursor.max(event.sequence);
+                        events.next();
+                    }
+                    let Some(event) = queue.pop_front() else {
+                        break;
+                    };
                     if last_auth_check.elapsed() >= deps.auth_recheck {
                         ensure_subscription_authorization(access).await?;
                         last_auth_check = Instant::now();

@@ -52,4 +52,4 @@ pub use sse_headers::inject_sse_headers;
 // `Request::extensions()` slot and read back by `acquire_runtime`
 // and by the transport layer, so it is `pub(crate)` and re-exported
 // here for the same path stability.
-pub(crate) use preflight::ValidatedMcpRequest;
+pub(crate) use preflight::{ValidatedMcpRequest, needs_sdk_version_validation};

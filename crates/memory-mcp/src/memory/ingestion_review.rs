@@ -127,20 +127,54 @@ pub async fn prepare_ingestion_review(
     })
 }
 
+/// Validate the entire selection before reserving a durable commit. A
+/// rejected request must leave the session editable and cancellable.
+async fn validate_review_commit<'a>(
+    deps: &IngestionReviewDeps,
+    items: &'a [IngestionReviewItem],
+) -> Result<impl Iterator<Item = &'a IngestionReviewItem>, MemoryError> {
+    let accepted = items
+        .iter()
+        .filter(|item| matches!(item.status.as_str(), "approved" | "edited"));
+    deps.ensure_visible(accepted.clone().map(|item| item.source_episode.as_str()))
+        .await?;
+    for item in accepted.clone() {
+        crate::shared::validation::validate_fact_input(
+            &item.fact_type,
+            &item.content,
+            &item.quote,
+            &item.source_episode,
+            "",
+        )?;
+    }
+    Ok(accepted)
+}
+
 /// Commits an approved ingestion review by writing each accepted item
 /// as a fact, through the same fact-creation path the agent uses.
 pub async fn commit_ingestion_review(
     deps: &IngestionReviewDeps,
     request: CommitIngestionReviewRequest,
 ) -> Result<CommitIngestionReviewOutcome, MemoryError> {
+    commit_review_with_claim(deps, request, None).await
+}
+
+/// A durable review must win the session version before any fact is written.
+#[async_trait::async_trait]
+pub(crate) trait ReviewCommitClaim: Send + Sync {
+    async fn claim(&self) -> Result<(), MemoryError>;
+}
+
+pub(crate) async fn commit_review_with_claim(
+    deps: &IngestionReviewDeps,
+    request: CommitIngestionReviewRequest,
+    claim: Option<&dyn ReviewCommitClaim>,
+) -> Result<CommitIngestionReviewOutcome, MemoryError> {
     let mut fact_ids = Vec::new();
-    let accepted = request
-        .items
-        .iter()
-        .filter(|item| matches!(item.status.as_str(), "approved" | "edited"));
-    // Check the whole selection before writing its first fact.
-    deps.ensure_visible(accepted.clone().map(|item| item.source_episode.as_str()))
-        .await?;
+    let accepted = validate_review_commit(deps, &request.items).await?;
+    if let Some(claim) = claim {
+        claim.claim().await?;
+    }
     for item in accepted {
         let fact_id = deps
             .extract
@@ -168,14 +202,39 @@ pub async fn commit_ingestion_review(
 }
 
 #[cfg(feature = "mcp-apps")]
+#[derive(serde::Serialize)]
+pub struct IngestionReviewStatusReceipt {
+    pub summary: IngestionReviewSummary,
+    pub updated_item_ids: Vec<String>,
+}
+
+#[cfg(feature = "mcp-apps")]
 pub fn apply_ingestion_review_status(
     items: &mut [IngestionReviewItem],
     item_ids: &[String],
     status: &str,
     reason: Option<&str>,
-) -> IngestionReviewSummary {
+) -> Result<IngestionReviewStatusReceipt, MemoryError> {
+    if let Some(id) = item_ids
+        .iter()
+        .find(|id| !items.iter().any(|item| &item.item_id == *id))
+    {
+        return Err(MemoryError::Validation(format!(
+            "unknown ingestion review item: {id}"
+        )));
+    }
+    let mut updated_item_ids = Vec::new();
     for item in items.iter_mut() {
         if item_ids.iter().any(|candidate| candidate == &item.item_id) {
+            let new_reason = if status == "approved" {
+                None
+            } else {
+                reason.or(item.reason.as_deref())
+            };
+            if item.status == status && item.reason.as_deref() == new_reason {
+                continue;
+            }
+            updated_item_ids.push(item.item_id.clone());
             item.status = status.to_string();
             if status == "approved" {
                 item.reason = None;
@@ -184,7 +243,10 @@ pub fn apply_ingestion_review_status(
             }
         }
     }
-    IngestionReviewSummary::from_items(items)
+    Ok(IngestionReviewStatusReceipt {
+        summary: IngestionReviewSummary::from_items(items),
+        updated_item_ids,
+    })
 }
 
 /// Applies a protocol-neutral edit to one review item and recomputes its
@@ -260,13 +322,14 @@ mod tests {
         ];
 
         let summary =
-            apply_ingestion_review_status(&mut items, &["item:1".to_string()], "approved", None);
+            apply_ingestion_review_status(&mut items, &["item:1".to_string()], "approved", None)
+                .expect("valid selection");
 
         assert_eq!(items[0].status, "approved");
         assert_eq!(items[0].reason, None);
         assert_eq!(items[1].status, "pending");
-        assert_eq!(summary.approved, 1);
-        assert_eq!(summary.pending, 1);
+        assert_eq!(summary.summary.approved, 1);
+        assert_eq!(summary.summary.pending, 1);
     }
 
     #[test]
@@ -296,3 +359,7 @@ mod tests {
         assert_eq!(summary.edited, 1);
     }
 }
+
+#[cfg(all(test, feature = "mcp-apps"))]
+#[path = "ingestion_review_selection_tests.rs"]
+mod selection_tests;

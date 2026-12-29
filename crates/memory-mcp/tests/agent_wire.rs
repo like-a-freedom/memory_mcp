@@ -339,7 +339,25 @@ async fn candidate_discovery_excludes_legacy_surfaces() {
 
 #[cfg(feature = "streamable-http")]
 #[tokio::test]
-async fn candidate_discovery_refuses_resource_subscription() {
+async fn agent_http_subscription_method_is_unavailable() {
+    let (router, key) = http_fixture().await;
+    let (status, body) = agent_http::response(
+        &router,
+        key,
+        "subscriptions/listen",
+        "",
+        json!({"notifications":{"toolsListChanged":true}}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::NOT_FOUND, "{body}");
+    let error: Value = serde_json::from_str(body.as_str().expect("error body")).unwrap();
+    assert_eq!(error["id"], 1);
+    assert_eq!(error["error"]["code"], -32601);
+}
+
+#[cfg(feature = "streamable-http")]
+#[tokio::test]
+async fn agent_subscription_hides_resource_ownership() {
     let (router, key) = http_fixture().await;
     let filter = rmcp::model::SubscriptionFilter::builder()
         .resource_subscription("ui://memory/app/graph/closed-session")
@@ -347,7 +365,7 @@ async fn candidate_discovery_refuses_resource_subscription() {
     let params = serde_json::to_value(rmcp::model::SubscriptionsListenRequestParams::new(filter))
         .expect("subscription");
     let (status, _) = agent_http::response(&router, key, "subscriptions/listen", "", params).await;
-    assert_eq!(status, axum::http::StatusCode::FORBIDDEN);
+    assert_eq!(status, axum::http::StatusCode::NOT_FOUND);
 }
 
 #[cfg(feature = "streamable-http")]
@@ -925,13 +943,37 @@ async fn isolated_memory_round_trip_honors_the_catalog_and_withdrawal() {
 }
 
 #[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
-#[tokio::test]
-async fn operator_advertises_subscriptions_only_for_modern_discovery() {
+async fn operator_http_fixture() -> (axum::Router, String) {
     let mut config = memory_mcp::http::config::HttpConfig::default_for_test();
     config.operator_key_ids = Some(vec![agent_http::SCOPED_ID.into()]);
     let (state, _, operator) =
         agent_http::configured_keys(&["memory:read", "memory:write"], config).await;
     let router = memory_mcp::http::router::build_router(state, None).unwrap();
+    (router, operator)
+}
+
+#[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
+#[tokio::test]
+async fn operator_subscription_rejects_malformed_resource_uri() {
+    let (router, operator) = operator_http_fixture().await;
+    let (status, body) = agent_http::response(
+        &router,
+        &operator,
+        "subscriptions/listen",
+        "",
+        json!({"notifications":{"resourceSubscriptions":["not a resource URI"]}}),
+    )
+    .await;
+    assert_eq!(status, axum::http::StatusCode::BAD_REQUEST, "{body}");
+    let error: Value = serde_json::from_str(body.as_str().expect("error body")).unwrap();
+    assert_eq!(error["id"], 1);
+    assert_eq!(error["error"]["code"], -32602);
+}
+
+#[cfg(all(feature = "streamable-http", feature = "mcp-apps"))]
+#[tokio::test]
+async fn operator_advertises_subscriptions_only_for_modern_discovery() {
+    let (router, operator) = operator_http_fixture().await;
     let discover = agent_http::request(&router, &operator, "server/discover", "", json!({})).await;
     let init = agent_http::legacy(&router, &operator, "initialize", initialize()).await;
 
