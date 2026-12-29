@@ -392,6 +392,7 @@ async fn runtime_renews_a_live_processing_lease() {
     runtime.shutdown().await;
 }
 
+#[cfg(feature = "prometheus")]
 #[tokio::test]
 async fn startup_scan_counts_only_new_revisions() {
     crate::observability::tests::exposed(|| async {
@@ -434,6 +435,7 @@ async fn startup_scan_counts_only_new_revisions() {
     .await;
 }
 
+#[cfg(feature = "prometheus")]
 #[tokio::test]
 async fn startup_scan_reports_storage_failure_without_enqueueing() {
     crate::observability::tests::exposed(|| async {
