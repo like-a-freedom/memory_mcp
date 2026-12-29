@@ -30,6 +30,11 @@ pub const TASK_KIND_REMEMBER: &str = "remember";
 /// routes it to the reembed executor.
 pub const TASK_KIND_REEMBED: &str = "reembed";
 
+/// A tenant may have only one live whole-namespace re-embedding pass.
+pub fn reembed_tenant_fingerprint(tenant_id: &str) -> String {
+    format!("{TASK_KIND_REEMBED}:{tenant_id}")
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskState {

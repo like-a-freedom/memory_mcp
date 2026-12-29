@@ -19,8 +19,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 
 use super::error::ApiError;
-#[cfg(feature = "streamable-http")]
-use crate::http::tasks::state::TaskStore;
+use crate::http::tasks::worker::TaskAdmission;
 
 #[derive(Clone)]
 pub struct OperatorPrincipal {
@@ -250,16 +249,7 @@ pub async fn purge_tenant(
     Ok(axum::http::StatusCode::ACCEPTED)
 }
 
-/// The durable fingerprint of a tenant's reembed task.
-///
-/// One fingerprint per tenant, because the pass is a destructive rewrite of
-/// every vector in a namespace and must not run twice concurrently. The
-/// `UNIQUE (tenant_id, fingerprint)` index behind [`enqueue`]'s dedupe turns a
-/// second operator request into "the same task", so a retried or double-posted
-/// request is a no-op rather than a second concurrent pass.
-pub fn reembed_tenant_fingerprint(tenant_id: &str) -> String {
-    format!("reembed:{tenant_id}")
-}
+pub use crate::http::tasks::state::reembed_tenant_fingerprint;
 
 /// POST /api/v1/operator/tenants/:id/reembed — enqueue a whole-namespace
 /// re-embedding pass.
@@ -285,39 +275,12 @@ pub async fn reembed_tenant(
         .find_tenant_by_id(&tenant_id)
         .await?
         .ok_or(super::error::ApiError::NotFound)?;
+    crate::operations::api::ensure_reembed_eligible(tenant.status)?;
     let (task_store, _maintenance_lease) = reembed_task_store(&state, &tenant).await?;
-    let fingerprint = reembed_tenant_fingerprint(&tenant.id);
-    // The dedupe probe runs BEFORE the enqueue. `enqueue` returns the existing
-    // id for a live fingerprint and a fresh id for a new one, but both are
-    // indistinguishable after the fact; probing first makes "was one already
-    // queued?" answerable, so a retried request answers 204 and does not
-    // re-spend the pass. A request that loses the race between the probe and the
-    // enqueue lands on the store's `UNIQUE (tenant_id, fingerprint)` index and
-    // returns the winner's id, which is the same no-op.
-    let already_queued = task_store.find_task_by_fingerprint(&fingerprint).await?;
-    let task_id = task_store
-        .enqueue(
-            crate::http::tasks::state::TASK_KIND_REEMBED,
-            &fingerprint,
-            // `max_failures`/`retry_failed` are the reembed pass options
-            // (`ReembedOptions`), written at their wire defaults rather than
-            // guessed from the struct: this route creates no body, so the
-            // defaults are the only defensible values.
-            serde_json::json!({ "max_failures": null, "retry_failed": false }),
-        )
-        .await
-        .map_err(super::error::ApiError::from)?;
-    if already_queued.is_some() {
-        Ok(axum::http::StatusCode::NO_CONTENT)
-    } else {
-        let record = task_store
-            .load(&task_id)
-            .await
-            .map_err(super::error::ApiError::from)?
-            .ok_or(super::error::ApiError::NotFound)?;
-        debug_assert_eq!(record.kind, crate::http::tasks::state::TASK_KIND_REEMBED);
-        Ok(axum::http::StatusCode::ACCEPTED)
-    }
+    Ok(match task_store.enqueue_reembed().await? {
+        TaskAdmission::Created(_) => axum::http::StatusCode::ACCEPTED,
+        TaskAdmission::Existing(_) => axum::http::StatusCode::NO_CONTENT,
+    })
 }
 
 /// Build the `DurableTaskStore` a reembed request enqueues into: the same
@@ -352,8 +315,14 @@ async fn reembed_task_store(
         db,
         tenant.namespace_binding.namespace.clone(),
     ));
+    let options = crate::http::runtime::storage::RuntimeOptions::from_http_config(&state.config);
     Ok((
-        crate::http::tasks::worker::DurableTaskStore::new(bound_db, tenant.id.clone()),
+        crate::http::tasks::worker::DurableTaskStore::new_with_options(
+            bound_db,
+            tenant.id.clone(),
+            options.task_retention_secs,
+            options.task_queue_capacity,
+        ),
         lease,
     ))
 }
@@ -789,9 +758,93 @@ mod tests {
         std::assert_matches!(observed, Err(ApiError::NotFound));
     }
 
-    /// A first request creates the task and says so with 202. The row it wrote is
-    /// asserted, not just the status: a 202 that enqueued nothing would satisfy
-    /// the status assertion alone.
+    #[tokio::test]
+    async fn concurrent_reembed_requests_report_one_created_and_one_existing() {
+        let mut config = crate::http::config::HttpConfig::default_for_test();
+        config.task_queue_capacity = 1;
+        let state = crate::http::test_state::HttpStateTestBuilder::new()
+            .await
+            .with_config(config)
+            .build()
+            .await
+            .unwrap();
+        let tenant = tenant("ten_concurrent_reembed", TenantStatus::Ready);
+        seed(&state, &tenant).await;
+        apply_task_schema(&state, &tenant).await;
+        let first = reembed_tenant(
+            State(state.clone()),
+            Extension(operator()),
+            Path(tenant.id.clone()),
+        );
+        let second = reembed_tenant(State(state), Extension(operator()), Path(tenant.id));
+        let (first, second) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(first, second)
+        })
+        .await
+        .expect("both requests completed");
+        let mut statuses = [first.unwrap(), second.unwrap()];
+        statuses.sort();
+        assert_eq!(
+            statuses,
+            [
+                axum::http::StatusCode::ACCEPTED,
+                axum::http::StatusCode::NO_CONTENT
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn reembed_rejects_deleting_tenant() {
+        let state = state().await;
+        let tenant = tenant("ten_deleting_reembed", TenantStatus::Deleting);
+        seed(&state, &tenant).await;
+        apply_task_schema(&state, &tenant).await;
+        let result = reembed_tenant(State(state), Extension(operator()), Path(tenant.id)).await;
+        assert!(
+            matches!(result, Err(super::super::error::ApiError::Conflict)),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn reembed_rejects_suspended_tenant() {
+        let state = state().await;
+        let tenant = tenant("ten_suspended_reembed", TenantStatus::Suspended);
+        seed(&state, &tenant).await;
+        apply_task_schema(&state, &tenant).await;
+        let result = reembed_tenant(State(state), Extension(operator()), Path(tenant.id)).await;
+        assert!(
+            matches!(result, Err(super::super::error::ApiError::Conflict)),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn reembed_respects_configured_full_queue() {
+        use crate::http::tasks::state::{TASK_KIND_REMEMBER, TaskStore};
+        let mut config = crate::http::config::HttpConfig::default_for_test();
+        config.task_queue_capacity = 1;
+        let state = crate::http::test_state::HttpStateTestBuilder::new()
+            .await
+            .with_config(config)
+            .build()
+            .await
+            .unwrap();
+        let tenant = tenant("ten_full", TenantStatus::Ready);
+        seed(&state, &tenant).await;
+        apply_task_schema(&state, &tenant).await;
+        let (store, _lease) = reembed_task_store(&state, &tenant).await.unwrap();
+        store
+            .enqueue(TASK_KIND_REMEMBER, "existing", serde_json::json!({}))
+            .await
+            .unwrap();
+        let result = reembed_tenant(State(state), Extension(operator()), Path(tenant.id)).await;
+        assert!(
+            matches!(result, Err(super::super::error::ApiError::Conflict)),
+            "{result:?}"
+        );
+    }
+
     #[tokio::test]
     async fn a_first_reembed_request_is_accepted_and_queues_a_reembed_task() {
         let state = state().await;

@@ -34,7 +34,7 @@ pub const ABSOLUTE_EXPIRY_SECS: i64 = 24 * 60 * 60;
 /// Maximum open app sessions per tenant. Enforced in
 /// `open` before insert; matches
 /// `Plan::max_open_app_sessions`.
-pub const MAX_OPEN_PER_TENANT: i64 = 32;
+pub const MAX_OPEN_PER_TENANT: i64 = crate::models::registry::DEFAULT_MAX_OPEN_APP_SESSIONS as i64;
 
 /// Durable app-session projection returned to the MCP adapter.
 #[derive(Debug, Clone)]
@@ -102,8 +102,9 @@ impl AppSessionStore {
             .await
     }
 
-    /// Open a session with the durable plan's cap. Counting and creation are
-    /// one transaction so concurrent replicas cannot both pass a stale count.
+    /// Open a session with the durable plan's cap. The shared admission row
+    /// makes concurrent writers conflict even when creating distinct handles
+    /// without an outbox. It is separate from the event sequence.
     pub async fn open_with_limit(
         &self,
         tenant_id: &str,
@@ -125,8 +126,9 @@ impl AppSessionStore {
             .query(
                 &format!(
                     "BEGIN TRANSACTION; \
+                     UPSERT tenant_change_sequence:session_admission SET value = (value ?? 0) + 1; \
                      LET $active = (SELECT VALUE count() FROM app_session \
-                        WHERE tenant_id = $tenant_id AND absolute_expiry > type::datetime($now))[0]; \
+                        WHERE tenant_id = $tenant_id AND absolute_expiry > type::datetime($now) AND idle_expiry > type::datetime($now) GROUP ALL)[0] ?? 0; \
                      IF $active >= $max_open {{ THROW 'app_session_cap_reached'; }}; \
                      CREATE app_session SET \
                         handle = $handle, tenant_id = $tenant_id, app = $app, version = 1, \
@@ -177,7 +179,7 @@ impl AppSessionStore {
         let result = self
             .db
             .query(
-                "SELECT * FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND absolute_expiry > time::now() LIMIT 1;",
+                "SELECT * FROM app_session WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND absolute_expiry > time::now() AND idle_expiry > time::now() LIMIT 1;",
                 Some(serde_json::json!({"tenant_id": tenant_id, "handle": handle,"owner":self.owner})),
             )
             .await?;
@@ -238,7 +240,7 @@ impl AppSessionStore {
         let now = chrono::Utc::now();
         let new_idle = now + chrono::Duration::seconds(IDLE_EXPIRY_SECS);
         // The CAS predicate is `version = $expected AND
-        // handle = $handle AND absolute_expiry > $now`.
+        // handle = $handle AND both expiry deadlines are in the future`.
         // The CappedIdleExpiry rule is enforced in the
         // RETURN projection: idle_expiry becomes
         // `min($new_idle, absolute_expiry)` so a session
@@ -247,7 +249,7 @@ impl AppSessionStore {
         let result = self
             .db
             .query(
-                "UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > type::datetime($now) RETURN version;",
+                "UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN version;",
                 Some(serde_json::json!({
                     "tenant_id": tenant_id,
                     "handle": handle,
@@ -255,7 +257,6 @@ impl AppSessionStore {
                     "mutation": self.stored_payload(mutation),
                     "owner": self.owner,
                     "new_idle": Self::to_surreal_datetime(new_idle),
-                    "now": Self::to_surreal_datetime(now),
                 })),
             )
             .await?;
@@ -294,7 +295,7 @@ impl AppSessionStore {
         let new_idle = now + chrono::Duration::seconds(IDLE_EXPIRY_SECS);
         let resource_id = format!("ui://memory/app/{}/{handle}", current.app);
         let mutation = crate::platform::persistence::outbox::TenantMutation::new(
-            "LET $updated = UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > type::datetime($now) RETURN AFTER; IF array::len($updated) = 0 { THROW 'app_session version conflict'; }",
+            "LET $updated = UPDATE app_session SET version = $expected + 1, payload = $mutation, idle_expiry = IF absolute_expiry < type::datetime($new_idle) THEN absolute_expiry ELSE type::datetime($new_idle) END WHERE tenant_id = $tenant_id AND handle = $handle AND (payload.operator_owner ?? NULL) = $owner AND version = $expected AND absolute_expiry > time::now() AND idle_expiry > time::now() RETURN AFTER; IF array::len($updated) = 0 { THROW 'app_session version conflict'; }",
             serde_json::json!({
                 "tenant_id": tenant_id,
                 "handle": handle,
@@ -302,7 +303,6 @@ impl AppSessionStore {
                 "mutation": self.stored_payload(mutation),
                 "owner": self.owner,
                 "new_idle": Self::to_surreal_datetime(new_idle),
-                "now": Self::to_surreal_datetime(now),
             }),
         )?;
         crate::platform::persistence::outbox::commit_tenant_mutation_with_event(
@@ -362,32 +362,6 @@ impl AppSessionStore {
         Ok(())
     }
 
-    /// Count non-expired sessions for a tenant. Used by
-    /// unit tests to inspect the cap boundary.
-    #[cfg(test)]
-    async fn count_active(&self, tenant_id: &str) -> Result<i64, MemoryError> {
-        let now = chrono::Utc::now();
-        let result = self
-            .db
-            .query(
-                "SELECT count() AS n FROM app_session \
-                 WHERE tenant_id = $tenant_id AND absolute_expiry > type::datetime($now) \
-                 GROUP ALL;",
-                Some(serde_json::json!({
-                    "tenant_id": tenant_id,
-                    "now": Self::to_surreal_datetime(now),
-                })),
-            )
-            .await?;
-        let rows: Vec<serde_json::Value> = serde_json::from_value(result)
-            .map_err(|e| MemoryError::Storage(format!("app_session count: {e}")))?;
-        Ok(rows
-            .first()
-            .and_then(|v| v.get("n"))
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0))
-    }
-
     /// Physically delete every row whose idle or absolute deadline has passed.
     ///
     /// The owner of the `app_session` table holds this, because it is the only
@@ -439,6 +413,37 @@ mod tests {
     use crate::storage::client::{BoundDbClient, DbClient, SurrealDbClient};
     use surrealdb::Surreal;
     use surrealdb::engine::local::Mem;
+
+    use crate::http::test_db::{QueryHook, with_hook};
+
+    enum Expiry {
+        Idle,
+        Absolute,
+    }
+
+    struct ExpireBeforeCommand {
+        handle: String,
+        deadline: Expiry,
+    }
+
+    #[async_trait::async_trait]
+    impl QueryHook for ExpireBeforeCommand {
+        async fn before(&self, db: &dyn DbClient, sql: &str, ns: &str) -> Result<(), MemoryError> {
+            if sql.contains("UPDATE app_session SET version") {
+                let expire = match self.deadline {
+                    Expiry::Absolute => {
+                        "UPDATE app_session SET absolute_expiry = time::now() WHERE handle = $handle"
+                    }
+                    Expiry::Idle => {
+                        "UPDATE app_session SET idle_expiry = time::now() WHERE handle = $handle"
+                    }
+                };
+                db.query(expire, Some(serde_json::json!({"handle": self.handle})), ns)
+                    .await?;
+            }
+            Ok(())
+        }
+    }
 
     async fn fresh_store() -> AppSessionStore {
         let db = Surreal::new::<Mem>(()).await.unwrap();
@@ -634,24 +639,181 @@ mod tests {
         assert!(store.load("ten_a", &handle).await.unwrap().is_none());
     }
 
+    async fn assert_expired_at_update(mut store: AppSessionStore, deadline: Expiry) {
+        let (handle, version) = store
+            .open("tenant", "review", sample_payload())
+            .await
+            .unwrap();
+        store.db = with_hook(
+            &store.db,
+            Arc::new(ExpireBeforeCommand {
+                handle: handle.clone(),
+                deadline,
+            }),
+        );
+        let result = store
+            .command("tenant", &handle, version, sample_payload())
+            .await;
+        assert!(
+            matches!(result, Err(MemoryError::Conflict(_))),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn outbox_command_rejects_absolute_expiry_after_initial_load() {
+        assert_expired_at_update(fresh_store().await.with_outbox(), Expiry::Absolute).await;
+    }
+
+    #[tokio::test]
+    async fn command_rejects_absolute_expiry_after_request_time_is_captured() {
+        assert_expired_at_update(fresh_store().await, Expiry::Absolute).await;
+    }
+
+    #[tokio::test]
+    async fn command_rejects_expiry_after_request_time_is_captured() {
+        assert_expired_at_update(fresh_store().await, Expiry::Idle).await;
+    }
+
+    #[tokio::test]
+    async fn outbox_command_rejects_expiry_after_initial_load() {
+        assert_expired_at_update(fresh_store().await.with_outbox(), Expiry::Idle).await;
+    }
+
+    #[tokio::test]
+    async fn idle_expired_session_cannot_be_extended_by_command() {
+        let store = fresh_store().await;
+        let (handle, version) = store
+            .open("tenant", "review", sample_payload())
+            .await
+            .unwrap();
+        store
+            .db
+            .query(
+                "UPDATE app_session SET idle_expiry = time::now() - 1s WHERE handle = $handle",
+                Some(serde_json::json!({"handle":handle})),
+            )
+            .await
+            .unwrap();
+        let result = store
+            .command("tenant", &handle, version, sample_payload())
+            .await;
+        assert!(
+            matches!(result, Err(MemoryError::Conflict(_))),
+            "{result:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn idle_expired_session_is_not_loadable() {
+        let store = fresh_store().await;
+        let (handle, _) = store
+            .open("tenant", "review", sample_payload())
+            .await
+            .unwrap();
+        store
+            .db
+            .query(
+                "UPDATE app_session SET idle_expiry = time::now() - 1s WHERE handle = $handle",
+                Some(serde_json::json!({"handle":handle})),
+            )
+            .await
+            .unwrap();
+        assert!(store.load("tenant", &handle).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn closing_a_session_frees_its_capacity() {
+        let store = fresh_store().await;
+        let (handle, _) = store
+            .open_with_limit("tenant", "review", sample_payload(), 1)
+            .await
+            .unwrap();
+        store.close("tenant", &handle).await.unwrap();
+        assert!(
+            store
+                .open_with_limit("tenant", "review", sample_payload(), 1)
+                .await
+                .is_ok()
+        );
+    }
+
+    #[tokio::test]
+    async fn idle_expired_session_does_not_consume_capacity() {
+        let store = fresh_store().await;
+        let (handle, _) = store
+            .open_with_limit("tenant", "review", sample_payload(), 1)
+            .await
+            .unwrap();
+        store
+            .db
+            .query(
+                "UPDATE app_session SET idle_expiry = time::now() - 1s WHERE handle = $handle",
+                Some(serde_json::json!({"handle":handle})),
+            )
+            .await
+            .unwrap();
+        let result = store
+            .open_with_limit("tenant", "review", sample_payload(), 1)
+            .await;
+        assert!(result.is_ok(), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn concurrent_session_opens_share_the_final_slot() {
+        let store = fresh_store().await;
+        store
+            .open_with_limit("tenant", "review", sample_payload(), 2)
+            .await
+            .unwrap();
+        let attempt = || store.open_with_limit("tenant", "review", sample_payload(), 2);
+        let (first, second) = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(attempt(), attempt())
+        })
+        .await
+        .expect("opens complete");
+        assert!(
+            matches!(
+                (&first, &second),
+                (Ok(_), Err(MemoryError::Conflict(_))) | (Err(MemoryError::Conflict(_)), Ok(_))
+            ),
+            "{first:?} {second:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn opening_beyond_two_active_sessions_is_rejected() {
+        let store = fresh_store().await;
+        store
+            .open_with_limit("tenant", "review", sample_payload(), 2)
+            .await
+            .unwrap();
+        store
+            .open_with_limit("tenant", "review", sample_payload(), 2)
+            .await
+            .unwrap();
+        let result = store
+            .open_with_limit("tenant", "review", sample_payload(), 2)
+            .await;
+        assert!(
+            matches!(result, Err(MemoryError::Conflict(_))),
+            "{result:?}"
+        );
+    }
+
     #[tokio::test]
     async fn app_session_count_per_tenant_is_capped_at_32() {
-        // The cap is enforced at the boundary only
-        // (we don't need to fill all 32 slots). After
-        // MAX_OPEN_PER_TENANT sessions exist for a
-        // tenant, the next open() must return Conflict.
-        // The test exercises the count boundary check
-        // directly: count_active returns 0 for a fresh
-        // tenant and 1 after a successful open; the
-        // open() boundary check uses count_active so
-        // these two assertions together prove the
-        // cap-check path is wired.
         let store = fresh_store().await;
-        assert_eq!(store.count_active("ten_c").await.unwrap(), 0);
-        store
-            .open("ten_c", "review", sample_payload())
-            .await
-            .expect("first open");
-        assert_eq!(store.count_active("ten_c").await.unwrap(), 1);
+        for _ in 0..32 {
+            store
+                .open("ten_c", "review", sample_payload())
+                .await
+                .expect("within cap");
+        }
+        let result = store.open("ten_c", "review", sample_payload()).await;
+        assert!(
+            matches!(result, Err(MemoryError::Conflict(_))),
+            "{result:?}"
+        );
     }
 }

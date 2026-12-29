@@ -4,6 +4,19 @@ mod control;
 #[cfg(feature = "control-plane")]
 pub use control::*;
 
+/// Re-embedding can run only while the tenant is eligible for dispatch.
+#[cfg(feature = "control-plane")]
+pub fn ensure_reembed_eligible(
+    status: crate::models::registry::TenantStatus,
+) -> Result<(), crate::error::MemoryError> {
+    if status != crate::models::registry::TenantStatus::Ready {
+        return Err(crate::error::MemoryError::Conflict(
+            "tenant is not ready for re-embedding".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) use super::agent_upgrade::{
     UpgradeMode, inspect, prepare_primary, upgrade_copy, verify,
 };

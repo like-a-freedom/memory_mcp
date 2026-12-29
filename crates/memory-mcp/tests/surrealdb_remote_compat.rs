@@ -858,6 +858,10 @@ fn aligned_vector(dimension: usize) -> Vec<f64> {
 }
 
 #[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
+#[path = "surrealdb_remote_compat/admission.rs"]
+mod admission;
+
+#[cfg(all(feature = "streamable-http", feature = "test-fixtures"))]
 struct RetryBarrierDb {
     inner: Arc<SurrealDbClient>,
     reads: std::sync::atomic::AtomicUsize,

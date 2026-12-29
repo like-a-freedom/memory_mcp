@@ -32,7 +32,7 @@ use super::state::{
 };
 
 /// Retention window for a finished task.
-pub const RETENTION_SECS: i64 = 7 * 24 * 60 * 60;
+pub const RETENTION_SECS: i64 = crate::http::config::DEFAULT_TASK_RETENTION_SECS as i64;
 
 /// The lease a claim takes, in seconds. `claim_next_due` writes
 /// `now + TASK_LEASE_TTL_SECS`, and the reembed heartbeat renews to the same
@@ -90,7 +90,12 @@ pub struct DurableTaskStore {
 
 impl DurableTaskStore {
     pub fn new(db: Arc<BoundDbClient>, tenant_id: String) -> Self {
-        Self::new_with_options(db, tenant_id, RETENTION_SECS, 256)
+        Self::new_with_options(
+            db,
+            tenant_id,
+            RETENTION_SECS,
+            crate::http::config::DEFAULT_TASK_QUEUE_CAPACITY,
+        )
     }
 
     pub fn new_with_options(
@@ -222,28 +227,47 @@ fn record_id_str(v: &Value) -> Option<String> {
     }
 }
 
-#[async_trait::async_trait]
-impl TaskStore for DurableTaskStore {
-    async fn enqueue(
+/// A retry receives the durable ID of the task that won admission.
+#[derive(Debug)]
+pub(crate) enum TaskAdmission {
+    Created(String),
+    Existing(String),
+}
+
+impl DurableTaskStore {
+    pub(crate) async fn enqueue_reembed(&self) -> Result<TaskAdmission, MemoryError> {
+        let options = crate::embedding::api::ReembedOptions::default();
+        self.enqueue_with_outcome(
+            super::state::TASK_KIND_REEMBED,
+            &super::state::reembed_tenant_fingerprint(&self.tenant_id),
+            json!({"max_failures": options.max_failures, "retry_failed": options.retry_failed}),
+        )
+        .await
+    }
+
+    async fn enqueue_with_outcome(
         &self,
         kind: &str,
         fingerprint: &str,
         params: Value,
-    ) -> Result<String, MemoryError> {
+    ) -> Result<TaskAdmission, MemoryError> {
         // Deduplicate live reembed tasks and retained successful or active MCP tasks.
         // The unique index is the concurrent-write backstop; re-read on conflict.
         if let Some(existing_id) = self.find_existing_id(fingerprint).await? {
-            return Ok(existing_id);
+            return Ok(TaskAdmission::Existing(existing_id));
         }
         let now = Utc::now();
         let retention = now + chrono::Duration::seconds(self.retention_secs);
         let id = uuid::Uuid::new_v4().to_string();
+        // Distinct fingerprints write different rows. Touch a common row in
+        // this tenant namespace so competing writers retry the capacity check.
         let create_result = self
             .db
             .query(
                 "BEGIN TRANSACTION; \
+                 UPSERT tenant_change_sequence:task_admission SET value = (value ?? 0) + 1; \
                  LET $active = (SELECT VALUE count() FROM tenant_task \
-                    WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'])[0]; \
+                    WHERE tenant_id = $tenant_id AND state IN ['queued', 'running', 'cancel_requested'] GROUP ALL)[0] ?? 0; \
                  IF $active >= $queue_capacity { THROW 'task queue capacity reached'; }; \
                  UPDATE tenant_task SET fingerprint = string::concat('terminal:', <string> id, ':', fingerprint) \
                     WHERE tenant_id = $tenant_id AND fingerprint = $fingerprint AND (((state IN ['failed', 'cancelled', 'cancelled_before_commit'] OR (state IN ['completed', 'completed_before_cancel'] AND (type::datetime(retention_expiry) <= type::datetime($now) OR result.mcp_tool_error_v1 IS NOT NONE OR (kind = 'remember' AND state = 'completed_before_cancel')))) AND $kind IN ['extract', 'remember'] AND (kind = $kind OR ($kind = 'extract' AND kind IS NONE))) OR (state IN ['failed', 'completed', 'completed_before_cancel', 'cancelled', 'cancelled_before_commit'] AND kind = 'reembed' AND $kind = 'reembed')); \
@@ -267,18 +291,39 @@ impl TaskStore for DurableTaskStore {
                     metrics::counter!(crate::shared::observability::METRIC_AGENT_ENQUEUED)
                         .increment(1);
                 }
-                Ok(id)
+                Ok(TaskAdmission::Created(id))
             }
             Err(MemoryError::Storage(message))
                 if message.contains("task queue capacity reached") =>
             {
-                Err(MemoryError::Conflict("task queue capacity reached".into()))
+                match self.find_existing_id(fingerprint).await? {
+                    Some(existing_id) => Ok(TaskAdmission::Existing(existing_id)),
+                    None => Err(MemoryError::Conflict("task queue capacity reached".into())),
+                }
             }
-            Err(error) if is_enqueue_conflict(&error) => {
-                self.find_existing_id(fingerprint).await?.ok_or(error)
-            }
+            Err(error) if is_enqueue_conflict(&error) => self
+                .find_existing_id(fingerprint)
+                .await?
+                .map(TaskAdmission::Existing)
+                .ok_or(error),
             Err(error) => Err(error),
         }
+    }
+}
+
+#[async_trait::async_trait]
+impl TaskStore for DurableTaskStore {
+    async fn enqueue(
+        &self,
+        kind: &str,
+        fingerprint: &str,
+        params: Value,
+    ) -> Result<String, MemoryError> {
+        self.enqueue_with_outcome(kind, fingerprint, params)
+            .await
+            .map(|outcome| match outcome {
+                TaskAdmission::Created(id) | TaskAdmission::Existing(id) => id,
+            })
     }
 
     async fn load(&self, task_id: &str) -> Result<Option<TenantTaskRecord>, MemoryError> {
@@ -903,13 +948,7 @@ impl DurableTaskStore {
 
     /// The live task id holding `fingerprint` for this tenant, if any.
     ///
-    /// Public because a control-plane caller must be able to say "one is
-    /// already queued" *before* enqueueing: [`TaskStore::enqueue`] returns the
-    /// existing id for a duplicate fingerprint and a fresh id for a new row, and
-    /// the two are indistinguishable from the return value alone. A retried
-    /// request has to be able to answer "no new work" rather than report 202 for
-    /// a task it did not create. Terminal reembed rows are excluded so that
-    /// a later pass can be requested without losing the previous outcome.
+    /// Terminal reembed rows are excluded so a later pass can be requested.
     pub async fn find_task_by_fingerprint(
         &self,
         fingerprint: &str,
@@ -1082,68 +1121,64 @@ mod tests {
     use surrealdb::Surreal;
     use surrealdb::engine::local::Mem;
 
+    use crate::http::test_db::{QueryHook, with_hook};
+
+    struct SynchronizeDedupeReads {
+        barrier: tokio::sync::Barrier,
+        reads: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl QueryHook for SynchronizeDedupeReads {
+        async fn after(&self, sql: &str) {
+            if sql.starts_with("SELECT id FROM tenant_task")
+                && self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 2
+            {
+                self.barrier.wait().await;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_reembed_after_both_dedupe_reads_reports_one_creation() {
+        let store = fresh_store().await;
+        let hook = Arc::new(SynchronizeDedupeReads {
+            barrier: tokio::sync::Barrier::new(2),
+            reads: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let store = DurableTaskStore::new_with_options(
+            with_hook(&store.db, hook.clone()),
+            store.tenant_id,
+            3600,
+            1,
+        );
+        let admissions = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::join!(store.enqueue_reembed(), store.enqueue_reembed())
+        })
+        .await
+        .expect("dedupe reads complete");
+        assert!(
+            hook.reads.load(std::sync::atomic::Ordering::SeqCst) >= 2,
+            "both readers reached the barrier"
+        );
+        use TaskAdmission::{Created, Existing};
+        std::assert_matches!(admissions,
+            (Ok(Created(a)), Ok(Existing(b))) | (Ok(Existing(a)), Ok(Created(b))) if a == b);
+    }
+
     struct PauseArtifactWrite {
-        inner: Arc<dyn DbClient>,
         entered: tokio::sync::Notify,
         release: tokio::sync::Notify,
     }
 
     #[async_trait::async_trait]
-    impl DbClient for PauseArtifactWrite {
-        async fn select_one(&self, id: &str, ns: &str) -> Result<Option<Value>, MemoryError> {
-            self.inner.select_one(id, ns).await
-        }
-        async fn select_table(
-            &self,
-            table: crate::storage::table_scope::OwnedTable,
-            ns: &str,
-        ) -> Result<Vec<Value>, MemoryError> {
-            self.inner.select_table(table, ns).await
-        }
-        async fn create(
-            &self,
-            id: &str,
-            value: Value,
-            ns: &str,
-            fields: &[&str],
-        ) -> Result<Value, MemoryError> {
-            self.inner.create(id, value, ns, fields).await
-        }
-        async fn update(
-            &self,
-            id: &str,
-            value: Value,
-            ns: &str,
-            fields: &[&str],
-        ) -> Result<Value, MemoryError> {
-            self.inner.update(id, value, ns, fields).await
-        }
-        async fn query(
-            &self,
-            sql: &str,
-            vars: Option<Value>,
-            ns: &str,
-        ) -> Result<Value, MemoryError> {
+    impl QueryHook for PauseArtifactWrite {
+        async fn before(&self, _: &dyn DbClient, sql: &str, _: &str) -> Result<(), MemoryError> {
             if sql.contains("UPSERT type::record('task_artifact'") {
                 self.entered.notify_one();
                 self.release.notified().await;
             }
-            self.inner.query(sql, vars, ns).await
-        }
-        async fn transaction_query(
-            &self,
-            sql: &str,
-            vars: Option<Value>,
-            ns: &str,
-        ) -> Result<(), MemoryError> {
-            if sql.contains("UPSERT type::record('task_artifact'") {
-                self.entered.notify_one();
-                self.release.notified().await;
-            }
-            self.inner.transaction_query(sql, vars, ns).await
-        }
-        async fn apply_migrations(&self, ns: &str) -> Result<(), MemoryError> {
-            self.inner.apply_migrations(ns).await
+            Ok(())
         }
     }
 
@@ -1156,14 +1191,11 @@ mod tests {
             .unwrap();
         let handle = store.claim_next_due("replica_a").await.unwrap().unwrap();
         let paused = Arc::new(PauseArtifactWrite {
-            inner: store.db.db.clone(),
             entered: tokio::sync::Notify::new(),
             release: tokio::sync::Notify::new(),
         });
-        let writer = DurableTaskStore::new(
-            Arc::new(BoundDbClient::new(paused.clone(), "task_tests")),
-            "test_tenant".into(),
-        );
+        let writer =
+            DurableTaskStore::new(with_hook(&store.db, paused.clone()), "test_tenant".into());
         let write = tokio::spawn(async move {
             writer
                 .record_artifact_fenced(
@@ -1372,6 +1404,27 @@ mod tests {
             .await
             .expect("duplicate enqueue");
         assert_eq!(id1, id2, "same fingerprint must return the same task id");
+    }
+
+    #[cfg(feature = "streamable-http")]
+    #[tokio::test]
+    async fn queue_rejects_third_active_task_at_capacity_two() {
+        let store = fresh_store().await;
+        let capped =
+            DurableTaskStore::new_with_options(store.db.clone(), "test_tenant".into(), 3600, 2);
+        capped
+            .enqueue(TASK_KIND_EXTRACT, "first", json!({}))
+            .await
+            .unwrap();
+        capped
+            .enqueue(TASK_KIND_EXTRACT, "second", json!({}))
+            .await
+            .unwrap();
+        let result = capped.enqueue(TASK_KIND_EXTRACT, "third", json!({})).await;
+        assert!(
+            matches!(result, Err(MemoryError::Conflict(_))),
+            "{result:?}"
+        );
     }
 
     #[cfg(feature = "streamable-http")]

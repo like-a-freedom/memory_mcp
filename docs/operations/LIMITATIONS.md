@@ -24,8 +24,17 @@ replace existing vectors from another model. Check the effective model,
 provider, endpoint, dimension and `embedding.reembed_required` events.
 
 For a ready HTTP tenant use `POST /api/v1/operator/tenants/{id}/reembed`.
-The [operator handler](../../crates/memory-mcp/src/control/operator.rs)
-queues a tenant job. Verify completion and run a semantic query.
+This operation rewrites the tenant's vectors. Check the tenant binding and
+provider configuration before requesting it. The [operator handler](../../crates/memory-mcp/src/control/operator.rs)
+uses the same queue capacity and retention settings as other durable tasks.
+
+| HTTP response | Meaning and next check |
+| --- | --- |
+| 202 | A new task was queued. Verify completion and run a semantic query |
+| 204 | A live re-embedding task already exists. Follow that run |
+| 409 | Check that the tenant is ready and the queue has room. A suspended or deleting tenant cannot start a new pass |
+
+Once a pass reaches a terminal state, another request can start a fresh pass.
 
 `memory_mcp reembed` uses the namespace selected at startup. It cannot
 select a tenant by account ID. For an interrupted rebuild with a missing
