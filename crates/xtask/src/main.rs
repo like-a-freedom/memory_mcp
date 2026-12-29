@@ -19,6 +19,7 @@
 
 mod bundle;
 mod image_handoff;
+mod mcp_report;
 mod memory;
 mod observability;
 mod pack;
@@ -46,6 +47,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Classify a 2026-07-28 conformance server run and print JSON to stdout.
+    McpReport {
+        /// Directory containing the runner's server-*/checks.json files.
+        directory: PathBuf,
+        #[arg(long, value_enum)]
+        catalog: mcp_report::Catalog,
+    },
     /// Decide stable-channel promotion without downgrade or prerelease leakage.
     ReleaseChannel {
         #[arg(long)]
@@ -143,6 +151,10 @@ enum Command {
 fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
     let result = match cli.command {
+        Command::McpReport { directory, catalog } => {
+            mcp_report::run(&directory, catalog, std::io::stdout().lock())
+                .map_err(pack::PackError::Smoke)
+        }
         Command::ReleaseChannel {
             candidate_tag,
             candidate_digest,
