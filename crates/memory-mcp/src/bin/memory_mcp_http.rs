@@ -372,7 +372,7 @@ async fn main() -> ExitCode {
     };
     let scheduler = memory_mcp::http::leases::scheduler::start(
         state.registry.clone(),
-        scheduler_hooks,
+        scheduler_hooks.with_shutdown_grace(cfg.shutdown_grace),
         state.shutdown.token(),
     );
 

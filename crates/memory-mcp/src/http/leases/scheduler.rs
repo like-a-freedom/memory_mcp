@@ -11,7 +11,7 @@
 //! configuration error: there is no implicit "do nothing"
 //! scheduler.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -122,9 +122,8 @@ impl MaintenanceSchedule {
 
     /// Record when a maintenance attempt starts, not when it finishes. The
     /// scheduler itself is the cadence clock: a 20 ms job on a one-second
-    /// tick must be due again at the next tick, while a slow job cannot
-    /// overlap because each scheduler cycle awaits its jobs before ticking
-    /// again.
+    /// tick must be due again at the next tick; in-flight categories are
+    /// tracked separately to prevent overlap across ticks.
     pub fn record_attempt_started(&self, job: MaintenanceJob, started_at: std::time::Instant) {
         self.last_attempt_started
             .lock()
@@ -202,6 +201,7 @@ pub fn replica_id() -> String {
 pub struct SchedulerHooks {
     jobs: Arc<Vec<SchedulerJob>>,
     maintenance_parallelism: usize,
+    shutdown_grace: Duration,
     schedule: Arc<MaintenanceSchedule>,
 }
 
@@ -218,6 +218,7 @@ impl SchedulerHooks {
         Ok(Self {
             jobs: Arc::new(jobs),
             maintenance_parallelism,
+            shutdown_grace: crate::http::config::DEFAULT_SHUTDOWN_GRACE,
             schedule: Arc::new(MaintenanceSchedule::default()),
         })
     }
@@ -259,14 +260,14 @@ impl SchedulerHooks {
         Ok(self)
     }
 
-    pub fn with_additional_job(self, job: SchedulerJob) -> Self {
-        let mut jobs = (*self.jobs).clone();
-        jobs.push(job);
-        Self {
-            jobs: Arc::new(jobs),
-            maintenance_parallelism: self.maintenance_parallelism,
-            schedule: self.schedule,
-        }
+    pub fn with_shutdown_grace(mut self, grace: Duration) -> Self {
+        self.shutdown_grace = grace;
+        self
+    }
+
+    pub fn with_additional_job(mut self, job: SchedulerJob) -> Self {
+        Arc::make_mut(&mut self.jobs).push(job);
+        self
     }
 }
 
@@ -307,23 +308,110 @@ async fn run_scheduler(
 ) {
     let mut ticker = tokio::time::interval(Duration::from_secs(1));
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let semaphore = Arc::new(Semaphore::new(hooks.maintenance_parallelism));
+    let active = Arc::new(Mutex::new(HashSet::new()));
+    let mut jobs = JoinSet::new();
     loop {
         tokio::select! {
+            biased;
             _ = shutdown.cancelled() => break,
-            _ = ticker.tick() => run_cycle(registry.clone(), &hooks, shutdown.clone()).await,
+            result = jobs.join_next(), if !jobs.is_empty() => report_join(result),
+            _ = ticker.tick() => dispatch_cycle(registry.clone(), &hooks, shutdown.clone(), &semaphore, &active, &mut jobs),
+        }
+    }
+    // Give started work a bounded grace period to release its own leases.
+    if tokio::time::timeout(hooks.shutdown_grace, drain_jobs(&mut jobs))
+        .await
+        .is_err()
+    {
+        jobs.abort_all();
+        // Tokio can only cancel a task once its callback yields. A synchronous
+        // callback must not hold shutdown open indefinitely after cancellation.
+        let cleanup = hooks.shutdown_grace.min(Duration::from_secs(5));
+        if tokio::time::timeout(cleanup, drain_jobs(&mut jobs))
+            .await
+            .is_err()
+        {
+            let error =
+                MemoryError::Transient("maintenance jobs did not stop after cancellation".into());
+            log_scheduler(
+                "http.scheduler.failed",
+                "error",
+                &error.to_string(),
+                error.log_level(),
+            );
         }
     }
 }
 
+async fn drain_jobs(jobs: &mut JoinSet<()>) {
+    while let Some(result) = jobs.join_next().await {
+        report_join(Some(result));
+    }
+}
+
+fn report_join(result: Option<Result<(), tokio::task::JoinError>>) {
+    if let Some(Err(error)) = result
+        && !error.is_cancelled()
+    {
+        log_scheduler(
+            "http.job.panicked",
+            "error",
+            &error.to_string(),
+            LogLevel::Error,
+        );
+    }
+}
+
+struct ActiveCategory {
+    category: MaintenanceJob,
+    active: Arc<Mutex<HashSet<MaintenanceJob>>>,
+}
+
+impl Drop for ActiveCategory {
+    fn drop(&mut self) {
+        self.active
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .remove(&self.category);
+    }
+}
+
+#[cfg(test)]
 async fn run_cycle(registry: RegistryHandle, hooks: &SchedulerHooks, shutdown: CancellationToken) {
     let semaphore = Arc::new(Semaphore::new(hooks.maintenance_parallelism));
-    let mut jobs: JoinSet<()> = JoinSet::new();
+    let active = Arc::new(Mutex::new(HashSet::new()));
+    let mut jobs = JoinSet::new();
+    dispatch_cycle(registry, hooks, shutdown, &semaphore, &active, &mut jobs);
+    drain_jobs(&mut jobs).await;
+}
+
+fn dispatch_cycle(
+    registry: RegistryHandle,
+    hooks: &SchedulerHooks,
+    shutdown: CancellationToken,
+    semaphore: &Arc<Semaphore>,
+    active: &Arc<Mutex<HashSet<MaintenanceJob>>>,
+    jobs: &mut JoinSet<()>,
+) {
     for job in hooks.jobs.iter().cloned() {
+        if !active
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .insert(job.category)
+        {
+            continue;
+        }
+        let active = ActiveCategory {
+            category: job.category,
+            active: Arc::clone(active),
+        };
         let semaphore = semaphore.clone();
         let registry = registry.clone();
         let shutdown = shutdown.clone();
         let schedule = Arc::clone(&hooks.schedule);
         jobs.spawn(async move {
+            let _active = active;
             let category = job.category;
             crate::observability::record_maintenance_scheduled(category.label());
             let permit = tokio::select! {
@@ -355,15 +443,16 @@ async fn run_cycle(registry: RegistryHandle, hooks: &SchedulerHooks, shutdown: C
                 },
             };
             let _permit = permit;
-            let now = std::time::Instant::now();
-            if !schedule.due(category, now) {
+            // Use the interval's clock for both cadence and elapsed time.
+            let started = tokio::time::Instant::now();
+            if !schedule.due(category, started.into_std()) {
                 crate::observability::record_maintenance_skipped(category.label(), "cadence");
                 return;
             }
             // Measured from the moment the job actually starts running, not
             // from when it was scheduled: a job that waited on the semaphore
             // would otherwise report the queue's delay as its own work.
-            let started = std::time::Instant::now();
+            schedule.record_attempt_started(category, started.into_std());
             let outcome = match (job.action)(registry, Arc::clone(&schedule)).await {
                 Ok(()) => "ok",
                 // A scheduled job that fails is the one failure class with
@@ -380,28 +469,11 @@ async fn run_cycle(registry: RegistryHandle, hooks: &SchedulerHooks, shutdown: C
                     "error"
                 }
             };
-            // Cadence limits attempts, not only successful work. Store the
-            // attempt's start time so a fast one-second job is due on the next
-            // scheduler tick rather than one second after its completion.
-            // The cycle awaits every dispatched job, so slow jobs still do
-            // not overlap and failures cannot be retried faster than the
-            // configured interval.
-            schedule.record_attempt_started(category, started);
             crate::observability::record_maintenance_executed(category.label(), outcome);
             if !category.records_background_pass() {
                 record_job_metric(category.label(), outcome, started.elapsed().as_secs_f64());
             }
         });
-    }
-    while let Some(result) = jobs.join_next().await {
-        if let Err(error) = result {
-            log_scheduler(
-                "http.job.panicked",
-                "error",
-                &error.to_string(),
-                LogLevel::Error,
-            );
-        }
     }
 }
 
@@ -734,6 +806,218 @@ mod tests {
                 sink.lines()
             );
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn slow_category_does_not_block_independent_ticks() {
+        let registry = test_registry().await;
+        let (slow_started_tx, mut slow_started_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (fast_started_tx, mut fast_started_rx) = tokio::sync::mpsc::unbounded_channel();
+        let release = Arc::new(tokio::sync::Semaphore::new(0));
+        let release_job = Arc::clone(&release);
+        let hooks = SchedulerHooks::new(
+            vec![
+                SchedulerJob::new(MaintenanceJob::TaskDispatch, move |_, _| {
+                    let tx = slow_started_tx.clone();
+                    let release = Arc::clone(&release_job);
+                    Box::pin(async move {
+                        tx.send(()).expect("slow receiver");
+                        let permit = release.acquire().await.expect("release");
+                        permit.forget();
+                        Ok(())
+                    })
+                }),
+                SchedulerJob::new(MaintenanceJob::RuntimeEviction, move |_, _| {
+                    let tx = fast_started_tx.clone();
+                    Box::pin(async move {
+                        tx.send(()).expect("fast receiver");
+                        Ok(())
+                    })
+                }),
+            ],
+            2,
+        )
+        .expect("hooks");
+        let shutdown = CancellationToken::new();
+        let handle = start(registry, hooks, shutdown.clone());
+        tokio::time::timeout(Duration::from_secs(2), slow_started_rx.recv())
+            .await
+            .expect("slow deadline")
+            .expect("slow starts");
+        tokio::time::timeout(Duration::from_secs(2), fast_started_rx.recv())
+            .await
+            .expect("fast deadline")
+            .expect("fast starts");
+        let second = tokio::time::timeout(Duration::from_secs(3), fast_started_rx.recv()).await;
+        assert!(
+            matches!(second, Ok(Some(()))),
+            "independent job must run again while slow job remains blocked"
+        );
+        assert!(
+            matches!(
+                slow_started_rx.try_recv(),
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+            ),
+            "slow category must not overlap"
+        );
+        release.add_permits(1);
+        shutdown.cancel();
+        tokio::time::timeout(Duration::from_secs(2), handle.join())
+            .await
+            .expect("shutdown");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn queued_categories_progress_fairly_with_bounded_parallelism() {
+        let registry = test_registry().await;
+        let (started_tx, mut started_rx) = tokio::sync::mpsc::unbounded_channel();
+        let releases = Arc::new(tokio::sync::Semaphore::new(0));
+        let active = Arc::new(AtomicUsize::new(0));
+        let maximum = Arc::new(AtomicUsize::new(0));
+        let categories = [
+            MaintenanceJob::TaskDispatch,
+            MaintenanceJob::RuntimeEviction,
+            MaintenanceJob::Provisioning,
+        ];
+        let jobs = categories
+            .into_iter()
+            .map(|category| {
+                let tx = started_tx.clone();
+                let releases = Arc::clone(&releases);
+                let active = Arc::clone(&active);
+                let maximum = Arc::clone(&maximum);
+                SchedulerJob::new(category, move |_, _| {
+                    let tx = tx.clone();
+                    let releases = Arc::clone(&releases);
+                    let active = Arc::clone(&active);
+                    let maximum = Arc::clone(&maximum);
+                    Box::pin(async move {
+                        let current = active.fetch_add(1, Ordering::SeqCst) + 1;
+                        maximum.fetch_max(current, Ordering::SeqCst);
+                        tx.send(category).expect("started receiver");
+                        releases.acquire().await.expect("release").forget();
+                        active.fetch_sub(1, Ordering::SeqCst);
+                        Ok(())
+                    })
+                })
+            })
+            .collect();
+        let hooks = SchedulerHooks::new(jobs, 1).expect("hooks");
+        let shutdown = CancellationToken::new();
+        let handle = start(registry, hooks, shutdown.clone());
+        let first = tokio::time::timeout(Duration::from_secs(2), started_rx.recv())
+            .await
+            .expect("first deadline")
+            .expect("first starts");
+        tokio::time::advance(Duration::from_secs(2)).await;
+        releases.add_permits(1);
+        let second = tokio::time::timeout(Duration::from_secs(2), started_rx.recv())
+            .await
+            .expect("second runs")
+            .expect("channel");
+        tokio::time::advance(Duration::from_secs(2)).await;
+        releases.add_permits(1);
+        let third = tokio::time::timeout(Duration::from_secs(2), started_rx.recv())
+            .await
+            .expect("third runs")
+            .expect("channel");
+        let distinct = [first, second, third].into_iter().collect::<HashSet<_>>();
+        assert_eq!(
+            distinct.len(),
+            3,
+            "waiting categories must run before a repeated category"
+        );
+        assert_eq!(
+            maximum.load(Ordering::SeqCst),
+            1,
+            "shared concurrency limit"
+        );
+        shutdown.cancel();
+        releases.add_permits(1);
+        tokio::time::timeout(Duration::from_secs(2), handle.join())
+            .await
+            .expect("shutdown");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn shutdown_stops_waiting_for_a_callback_that_cannot_yield() {
+        let registry = test_registry().await;
+        let (release, blocker) = std::sync::mpsc::channel::<()>();
+        let blocker = Arc::new(Mutex::new(blocker));
+        let (started, mut entered) = tokio::sync::mpsc::channel(1);
+        let job = SchedulerJob::new(MaintenanceJob::TaskDispatch, move |_, _| {
+            let blocker = Arc::clone(&blocker);
+            let started = started.clone();
+            Box::pin(async move {
+                started.try_send(()).expect("start signal");
+                // Simulate synchronous work inside a callback. Aborting a Tokio
+                // task takes effect only after that callback yields.
+                let _ = blocker
+                    .lock()
+                    .expect("lock")
+                    .recv_timeout(Duration::from_secs(5));
+                Ok(())
+            })
+        });
+        let hooks = SchedulerHooks::new(vec![job], 1)
+            .expect("hooks")
+            .with_shutdown_grace(Duration::from_millis(100));
+        let shutdown = CancellationToken::new();
+        let handle = start(registry, hooks, shutdown.clone());
+        tokio::time::timeout(Duration::from_secs(2), entered.recv())
+            .await
+            .expect("start deadline")
+            .expect("started");
+        shutdown.cancel();
+        let joined = tokio::time::timeout(Duration::from_secs(2), handle.join()).await;
+        release.send(()).expect("release blocking callback");
+        joined.expect("scheduler shutdown must have a deadline even after abort");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn shutdown_aborts_work_after_grace_period() {
+        struct Released(Arc<AtomicUsize>);
+        impl Drop for Released {
+            fn drop(&mut self) {
+                self.0.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        let registry = test_registry().await;
+        let (started_tx, mut started_rx) = tokio::sync::mpsc::unbounded_channel();
+        let released = Arc::new(AtomicUsize::new(0));
+        let released_job = Arc::clone(&released);
+        let hooks = SchedulerHooks::new(
+            vec![SchedulerJob::new(
+                MaintenanceJob::TaskDispatch,
+                move |_, _| {
+                    let tx = started_tx.clone();
+                    let guard = Released(Arc::clone(&released_job));
+                    Box::pin(async move {
+                        let _guard = guard;
+                        tx.send(()).expect("started receiver");
+                        std::future::pending::<()>().await;
+                        Ok(())
+                    })
+                },
+            )],
+            1,
+        )
+        .expect("hooks");
+        let shutdown = CancellationToken::new();
+        let handle = start(registry, hooks, shutdown.clone());
+        tokio::time::timeout(Duration::from_secs(2), started_rx.recv())
+            .await
+            .expect("start deadline")
+            .expect("job starts");
+        shutdown.cancel();
+        tokio::time::timeout(Duration::from_secs(31), handle.join())
+            .await
+            .expect("bounded shutdown");
+        assert_eq!(
+            released.load(Ordering::SeqCst),
+            1,
+            "aborted job releases resources"
+        );
     }
 
     #[tokio::test]
