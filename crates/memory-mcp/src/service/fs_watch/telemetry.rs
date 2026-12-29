@@ -16,6 +16,8 @@ const KNOWN_RETRY_STAGES: &[&str] = &["backend", "read", "ingest", "extract"];
 
 const KNOWN_SCAN_OUTCOMES: &[&str] = &[
     "enqueued",
+    "duplicate",
+    "failed_store",
     "skipped_symlink",
     "skipped_unsupported",
     "skipped_not_regular",

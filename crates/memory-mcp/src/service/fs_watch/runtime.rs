@@ -179,28 +179,46 @@ async fn handle_watch_event(store: &InboxRevisionStoreClient, inbox: &Path, even
     }
 }
 
-/// Shared discovery pipeline for one candidate path.
-async fn discover_path(store: &InboxRevisionStoreClient, inbox: &Path, path: &Path) -> bool {
+/// Shared discovery pipeline for startup, watcher events, and reconciliation.
+async fn discover_candidate(
+    store: &InboxRevisionStoreClient,
+    inbox: &Path,
+    path: &Path,
+    cancel: &CancellationToken,
+) -> &'static str {
     let config = FsWatchConfig {
         inbox: inbox.to_path_buf(),
     };
-    let cancel = CancellationToken::new();
-    let Ok(outcome) = prepare_candidate(&config, path, None, &cancel).await else {
-        return false;
+    let prepared = match prepare_candidate(&config, path, None, cancel).await {
+        Ok(CandidateOutcome::Ready(prepared)) => prepared,
+        Ok(CandidateOutcome::Skipped(CandidateSkipReason::Symlink)) => return "skipped_symlink",
+        Ok(CandidateOutcome::Skipped(CandidateSkipReason::UnsupportedFormat)) => {
+            return "skipped_unsupported";
+        }
+        Ok(CandidateOutcome::Skipped(CandidateSkipReason::NotRegularFile)) => {
+            return "skipped_not_regular";
+        }
+        Ok(CandidateOutcome::Skipped(CandidateSkipReason::Interrupted)) => return "interrupted",
+        Ok(CandidateOutcome::Skipped(CandidateSkipReason::OutsideRoot)) => {
+            return "skipped_outside_root";
+        }
+        Err(_) => return "failed_read",
     };
-    let prepared = match outcome {
-        CandidateOutcome::Ready(prepared) => prepared,
-        CandidateOutcome::Skipped(CandidateSkipReason::UnsupportedFormat) => return true,
-        CandidateOutcome::Skipped(_) => return false,
-    };
-    let record = build_record(&prepared);
-    match store.discover_prepared(&record).await {
-        Ok(_) => true,
+    match store.discover_prepared(&build_record(&prepared)).await {
+        Ok((_, true)) => "enqueued",
+        Ok((_, false)) => "duplicate",
         Err(error) => {
             crate::logging::emit_best_effort_failure("fs_watch.discover_failed", &error);
-            false
+            "failed_store"
         }
     }
+}
+
+async fn discover_path(store: &InboxRevisionStoreClient, inbox: &Path, path: &Path) -> bool {
+    matches!(
+        discover_candidate(store, inbox, path, &CancellationToken::new()).await,
+        "enqueued" | "duplicate" | "skipped_unsupported"
+    )
 }
 
 /// Rescans one affected directory because watcher backends may report a rename
@@ -297,49 +315,8 @@ async fn run_startup_scan(adapter: &InboxScanAdapter<'_>, telemetry: &FsWatchTel
             if !file_type.is_file() {
                 continue;
             }
-            let config = FsWatchConfig {
-                inbox: inbox.to_path_buf(),
-            };
-            match prepare_candidate(&config, &path, None, adapter.stop).await {
-                Ok(CandidateOutcome::Ready(prepared)) => {
-                    telemetry.record_scan_file("enqueued");
-                    let record = build_record(&prepared);
-                    match store.discover_prepared(&record).await {
-                        Ok(_) => true,
-                        Err(error) => {
-                            crate::logging::emit_best_effort_failure(
-                                "fs_watch.discover_failed",
-                                &error,
-                            );
-                            false
-                        }
-                    }
-                }
-                Ok(CandidateOutcome::Skipped(CandidateSkipReason::Symlink)) => {
-                    telemetry.record_scan_file("skipped_symlink");
-                    false
-                }
-                Ok(CandidateOutcome::Skipped(CandidateSkipReason::UnsupportedFormat)) => {
-                    telemetry.record_scan_file("skipped_unsupported");
-                    true
-                }
-                Ok(CandidateOutcome::Skipped(CandidateSkipReason::NotRegularFile)) => {
-                    telemetry.record_scan_file("skipped_not_regular");
-                    false
-                }
-                Ok(CandidateOutcome::Skipped(CandidateSkipReason::Interrupted)) => {
-                    telemetry.record_scan_file("interrupted");
-                    false
-                }
-                Ok(CandidateOutcome::Skipped(CandidateSkipReason::OutsideRoot)) => {
-                    telemetry.record_scan_file("skipped_outside_root");
-                    false
-                }
-                Err(_) => {
-                    telemetry.record_scan_file("failed_read");
-                    false
-                }
-            };
+            let outcome = discover_candidate(store, inbox, &path, adapter.stop).await;
+            telemetry.record_scan_file(outcome);
         }
     }
 }

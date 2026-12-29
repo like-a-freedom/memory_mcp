@@ -391,3 +391,83 @@ async fn runtime_renews_a_live_processing_lease() {
     release.notify_one();
     runtime.shutdown().await;
 }
+
+#[tokio::test]
+async fn startup_scan_counts_only_new_revisions() {
+    crate::observability::tests::exposed(|| async {
+        let dir = tempfile::tempdir().expect("inbox");
+        std::fs::write(dir.path().join("note.md"), "first revision").expect("write");
+        let db = Arc::new(
+            crate::storage::SurrealDbClient::connect_in_memory("scan_metric", "org", "warn")
+                .await
+                .expect("connect"),
+        );
+        db.apply_migrations("org").await.expect("migrations");
+        let store = crate::memory::InboxRevisionStoreClient::new(db, "org".into());
+        let stop = tokio_util::sync::CancellationToken::new();
+        let adapter = super::InboxScanAdapter {
+            inbox: dir.path(),
+            store: &store,
+            stop: &stop,
+        };
+        let telemetry = super::FsWatchTelemetry::new();
+        super::run_startup_scan(&adapter, &telemetry).await;
+        super::run_startup_scan(&adapter, &telemetry).await;
+        let exposition = crate::observability::tests::render();
+        assert_eq!(
+            crate::observability::tests::sample_series(
+                &exposition,
+                crate::observability::METRIC_FS_WATCH_SCAN_FILES_TOTAL,
+                "outcome=\"enqueued\""
+            ),
+            Some(1.0)
+        );
+        assert_eq!(
+            crate::observability::tests::sample_series(
+                &exposition,
+                crate::observability::METRIC_FS_WATCH_SCAN_FILES_TOTAL,
+                "outcome=\"duplicate\""
+            ),
+            Some(1.0)
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn startup_scan_reports_storage_failure_without_enqueueing() {
+    crate::observability::tests::exposed(|| async {
+        let dir = tempfile::tempdir().expect("inbox");
+        std::fs::write(dir.path().join("note.md"), "first revision").expect("write");
+        let db = Arc::new(
+            crate::service::mock_db::MockDbClient::new().expect_create_with(|| {
+                Err(crate::error::MemoryError::Storage(
+                    "controlled failure".into(),
+                ))
+            }),
+        );
+        let store = crate::memory::InboxRevisionStoreClient::new(db, "org".into());
+        let stop = tokio_util::sync::CancellationToken::new();
+        let adapter = super::InboxScanAdapter {
+            inbox: dir.path(),
+            store: &store,
+            stop: &stop,
+        };
+        super::run_startup_scan(&adapter, &super::FsWatchTelemetry::new()).await;
+        let exposition = crate::observability::tests::render();
+        let metric = crate::observability::METRIC_FS_WATCH_SCAN_FILES_TOTAL;
+        assert_eq!(
+            crate::observability::tests::sample_series(&exposition, metric, "outcome=\"enqueued\""),
+            None
+        );
+        assert_eq!(
+            crate::observability::tests::sample_series(
+                &exposition,
+                metric,
+                "outcome=\"failed_store\""
+            ),
+            Some(1.0)
+        );
+    })
+    .await;
+}
