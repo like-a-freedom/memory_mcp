@@ -361,5 +361,4 @@ mod tests {
 }
 
 #[cfg(all(test, feature = "mcp-apps"))]
-#[path = "ingestion_review_selection_tests.rs"]
 mod selection_tests;
