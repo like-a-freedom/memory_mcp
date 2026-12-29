@@ -16,6 +16,11 @@ struct Entry {
 pub(super) enum Handles {
     Local(LocalHandles),
     Shared(TenantHandles),
+    #[cfg(test)]
+    Controlled {
+        local: LocalHandles,
+        fault: Mutex<Option<(String, MemoryError)>>,
+    },
 }
 
 impl Handles {
@@ -30,12 +35,16 @@ impl Handles {
         match self {
             Self::Shared(shared) => shared.retire().await,
             Self::Local(_) => Ok(()),
+            #[cfg(test)]
+            Self::Controlled { .. } => Ok(()),
         }
     }
     pub(super) async fn save(&self, owner: &str, value: Handle) -> Result<String, MemoryError> {
         match self {
             Self::Shared(shared) => shared.save(owner, &value).await,
             Self::Local(local) => Ok(local.save(owner, value).await),
+            #[cfg(test)]
+            Self::Controlled { local, .. } => Ok(local.save(owner, value).await),
         }
     }
     pub(super) async fn lookup(
@@ -46,6 +55,15 @@ impl Handles {
         match self {
             Self::Shared(shared) => shared.lookup(owner, key).await,
             Self::Local(local) => Ok(local.lookup(owner, key).await),
+            #[cfg(test)]
+            Self::Controlled { local, fault } => {
+                let mut fault = fault.lock().await;
+                if fault.as_ref().is_some_and(|(target, _)| target == key) {
+                    return Err(fault.take().expect("armed fault").1);
+                }
+                drop(fault);
+                Ok(local.lookup(owner, key).await)
+            }
         }
     }
 }

@@ -8,7 +8,8 @@ queries, tokens and credentials out of diagnostics.
 | Observation | Next check |
 | --- | --- |
 | `invalid_arguments` on `hints` | Send a non-empty string, e.g. `{"hints":"garden inspection"}`. Omit `include_partial` |
-| `database_timeout` | Check [database pressure](#database-pressure). Narrow the selection before another read |
+| `database_timeout` | Check [database pressure](#database-pressure). Avoid automatic retries. If a continuation timed out, the same cursor can still work after recovery while its snapshot and access remain valid |
+| `cursor_invalidated` or `snapshot_invalidated` | Repeat the original selection without the invalid handle. Treat results from a new snapshot as a new read |
 | `unavailable` | Correlate the failure with server logs. This code alone cannot identify the cause |
 | `identity_search_limit` | The name check reached its candidate budget. Narrow the search with a distinctive term or a time window. Preserve the snapshot when comparing reads |
 | `ambiguous_subject` | Confirm the identity and search on a unique name. Do not assign attributes to a shared alias |

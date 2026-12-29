@@ -320,6 +320,39 @@ async fn cursor_rechecks_grants_for_already_consumed_positions() {
 }
 
 #[tokio::test]
+async fn expired_snapshot_invalidates_a_still_live_cursor() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    };
+    use std::time::{Duration, Instant};
+    let memory = common::TestMemory::new(false).await;
+    let source = store_observation(&memory.service, &"a".repeat(400))
+        .await
+        .expect("store");
+    let elapsed = Arc::new(AtomicU64::new(0));
+    let clock = Arc::clone(&elapsed);
+    let start = Instant::now();
+    let pages = RecallPages::with_clock(EpisodeStoreClient::from(&memory.service), move || {
+        start + Duration::from_secs(clock.fetch_add(1, Ordering::Relaxed))
+    });
+    let tags = PolicyTagVisibility::new(vec![]);
+    let first = pages
+        .addressed("local", &tags, &[source.source_id], RecallDetail::Brief)
+        .await
+        .expect("first");
+    elapsed.store(900, Ordering::Relaxed);
+    let error = pages
+        .resume("local", &tags, first.cursor.as_deref().expect("cursor"))
+        .await
+        .err()
+        .expect("expired snapshot");
+    assert!(
+        matches!(error, memory_mcp::MemoryError::Validation(ref code) if code == "cursor_invalidated")
+    );
+}
+
+#[tokio::test]
 async fn expiry_and_rebinding_invalidate_both_handles_even_in_same_named_namespace() {
     use std::{
         sync::{

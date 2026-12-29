@@ -3,6 +3,8 @@ mod handles;
 mod page;
 mod selection;
 mod shared;
+#[cfg(test)]
+mod tests;
 use super::api::{
     EvidenceWindow, PolicyTagVisibility, RecallBoundary, RecallDetail, RecallPageRequest,
     RecallRequest, RecallSelector, RecalledObservation, SourceLimitation, SourceRead, SubjectMatch,
@@ -172,7 +174,12 @@ impl RecallPages {
             }
         );
         let (view, key) = match boundary {
-            RecallBoundary::Snapshot(key) => (self.pinned(owner, &key).await?, Some(key)),
+            RecallBoundary::Snapshot(key) => (
+                self.pinned(owner, &key)
+                    .await?
+                    .ok_or_else(invalid_snapshot)?,
+                Some(key),
+            ),
             RecallBoundary::Times { valid_at, known_at } => (
                 self.store
                     .observation_snapshot(crate::models::TemporalContextQuery {
@@ -254,18 +261,19 @@ impl RecallPages {
         &self,
         owner: &str,
         token: &str,
-    ) -> Result<super::episode_store::ObservationSnapshot<'_>, MemoryError> {
+    ) -> Result<Option<super::episode_store::ObservationSnapshot<'_>>, MemoryError> {
         let Some(Handle::Snapshot {
             boundary,
             include_unversioned,
         }) = self.handles.lookup(owner, token).await?
         else {
-            return Err(invalid_snapshot());
+            return Ok(None);
         };
-        Ok(self
-            .store
-            .pinned_observations(boundary)
-            .including_unversioned(include_unversioned))
+        Ok(Some(
+            self.store
+                .pinned_observations(boundary)
+                .including_unversioned(include_unversioned),
+        ))
     }
 
     pub async fn refine(
@@ -302,8 +310,8 @@ impl RecallPages {
         };
         let view = self
             .pinned(owner, &cursor.snapshot)
-            .await
-            .map_err(|_| invalid_cursor())?
+            .await?
+            .ok_or_else(invalid_cursor)?
             .using_window(cursor.window);
         // Rehydrate the pinned order by reference, never by a changing search score.
         let mut read = view.read_sources(access, &cursor.ids).await?;

@@ -79,6 +79,8 @@ Keep `query` and `hints` together within 4096 UTF-8 bytes. Address up to 64 IDs 
 
 Page length varies with escaped text and metadata. Check for `cursor` even on a short page. Send `cursor` alone to continue. It carries the detail level and filters. An `invalid_arguments` error on `cursor` means to remove extra fields. Restart the read if the cursor is invalidated. A positive `next_source_offset` means the next page continues this source. Zero starts the next position. Older servers may omit this hint.
 
+On `database_timeout`, avoid automatic retries. Keep the cursor for a later attempt with the same credential. If the server then reports `cursor_invalidated`, repeat the original selection without the cursor.
+
 With `selection_limit`, more matches exist outside the selected sources. A cursor only continues within that selection. Refine the query or split a relevant time range into adjacent windows on the same axis. Keep the query constraints, `include_partial` setting and returned `snapshot`. Time windows can exclude undated sources.
 
 Use `detail: "overview"` to compare long sources. If the schema offers `page_size`, request 1–64 positions per overview page. For example, `{"hints":"garden irrigation","detail":"overview","page_size":16}` asks for more leads in one read. A larger page spends more context. The 32 KiB cap applies to the compact payload before transport framing. Page size preserves selection and order. Send the cursor alone. Omit `page_size` during mixed-version upgrades because older readers reject sized cursors.
