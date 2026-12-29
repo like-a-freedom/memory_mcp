@@ -127,8 +127,9 @@ async fn shutdown_stops_worker_before_releasing_its_claim() {
     );
 }
 
-#[tokio::test(start_paused = true)]
-async fn shutdown_reports_a_stalled_lease_release_within_a_bound() {
+async fn shutdown_with_stalled_storage(
+    lease: Option<crate::models::inbox_revision::InboxRevisionLease>,
+) -> super::FsWatchShutdownOutcome {
     use crate::error::MemoryError;
     use serde_json::Value;
     struct StalledDb(Arc<tokio::sync::Notify>);
@@ -170,7 +171,6 @@ async fn shutdown_reports_a_stalled_lease_release_within_a_bound() {
             unreachable!()
         }
     }
-    let logs = crate::logging::capture::install();
     let entered = Arc::new(tokio::sync::Notify::new());
     let runtime = super::FsWatchRuntime {
         stop_discovery: Default::default(),
@@ -178,12 +178,7 @@ async fn shutdown_reports_a_stalled_lease_release_within_a_bound() {
         scanner_handle: tokio::spawn(async {}),
         processor: super::ProcessorRuntime {
             stop_dequeue: Default::default(),
-            current_lease: Arc::new(tokio::sync::Mutex::new(Some(
-                crate::models::inbox_revision::InboxRevisionLease {
-                    revision_id: crate::models::inbox_revision::InboxRevisionId::from_hash("abc"),
-                    owner: "worker".into(),
-                },
-            ))),
+            current_lease: Arc::new(tokio::sync::Mutex::new(lease)),
             handle: tokio::spawn(async {}),
         },
         db_client: Arc::new(StalledDb(entered.clone())),
@@ -194,10 +189,28 @@ async fn shutdown_reports_a_stalled_lease_release_within_a_bound() {
         .await
         .expect("task reached barrier");
     tokio::time::advance(Duration::from_secs(6)).await;
-    let outcome = tokio::time::timeout(Duration::from_secs(1), task)
+    tokio::time::timeout(Duration::from_secs(1), task)
         .await
         .expect("bounded shutdown")
-        .expect("join");
+        .expect("join")
+}
+
+#[tokio::test(start_paused = true)]
+async fn stalled_final_depth_sample_does_not_report_a_lease_failure() {
+    let outcome = shutdown_with_stalled_storage(None).await;
+    assert!(outcome.lease_released);
+}
+
+#[tokio::test(start_paused = true)]
+async fn shutdown_reports_a_stalled_lease_release_within_a_bound() {
+    use crate::models::inbox_revision::{InboxRevisionId, InboxRevisionLease};
+
+    let logs = crate::logging::capture::install();
+    let outcome = shutdown_with_stalled_storage(Some(InboxRevisionLease {
+        revision_id: InboxRevisionId::from_hash("abc"),
+        owner: "worker".into(),
+    }))
+    .await;
     assert!(!outcome.lease_released);
     assert!(
         logs.lines()
@@ -208,8 +221,15 @@ async fn shutdown_reports_a_stalled_lease_release_within_a_bound() {
     );
 }
 
-#[tokio::test]
-async fn runtime_renews_a_live_processing_lease() {
+struct BlockedRevision {
+    _inbox: tempfile::TempDir,
+    db: Arc<crate::storage::SurrealDbClient>,
+    runtime: super::FsWatchRuntime,
+    record: crate::models::inbox_revision::InboxRevisionRecord,
+    release: Arc<tokio::sync::Notify>,
+}
+
+async fn block_revision_in_extraction() -> BlockedRevision {
     use crate::config::fs_watch::FsWatchConfig;
     use crate::embedding::providers::DisabledEmbeddingProvider;
     use crate::knowledge::entity_extraction::NerScheduling;
@@ -284,6 +304,57 @@ async fn runtime_renews_a_live_processing_lease() {
     tokio::time::timeout(Duration::from_secs(10), entered.notified())
         .await
         .expect("extract entered");
+    BlockedRevision {
+        _inbox: inbox,
+        db,
+        runtime,
+        record,
+        release,
+    }
+}
+
+#[cfg(feature = "prometheus")]
+#[tokio::test]
+async fn forced_shutdown_returns_inflight_work_to_the_queue() {
+    use crate::observability::tests::{exposed, render};
+    exposed(|| async {
+        let blocked = block_revision_in_extraction().await;
+        assert!(render().contains("memory_fs_watch_inflight 1\n"));
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(6)).await;
+        tokio::time::resume();
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while !render().contains("memory_fs_watch_queue_depth 0\n") {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("reconciliation must exclude the active revision");
+        tokio::time::pause();
+        let shutdown = tokio::spawn(blocked.runtime.shutdown());
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(31)).await;
+        tokio::time::resume();
+        let outcome = tokio::time::timeout(Duration::from_secs(8), shutdown)
+            .await
+            .expect("bounded shutdown")
+            .expect("join shutdown");
+        assert!(outcome.lease_released);
+        assert!(render().contains("memory_fs_watch_inflight 0\n"));
+        assert!(render().contains("memory_fs_watch_queue_depth 1\n"));
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn runtime_renews_a_live_processing_lease() {
+    let BlockedRevision {
+        _inbox,
+        db,
+        runtime,
+        record,
+        release,
+    } = block_revision_in_extraction().await;
     db.query(
         &format!(
             "UPDATE {} SET lease_expires_at = time::now() + 10s",

@@ -550,11 +550,12 @@ impl FsWatchRuntime {
             stop_task(self.processor.handle, "processor")
         );
         let stopped = watcher && scanner && processor;
+        let cleanup_deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        let store = InboxRevisionStoreClient::new(self.db_client, self.namespace);
         let lease_released = if stopped {
-            match tokio::time::timeout(Duration::from_secs(5), async {
+            match tokio::time::timeout_at(cleanup_deadline, async {
                 let lease = self.processor.current_lease.lock().await.clone();
                 if let Some(lease) = lease {
-                    let store = InboxRevisionStoreClient::new(self.db_client, self.namespace);
                     match store
                         .release_interrupted(&lease.revision_id, &lease.owner)
                         .await
@@ -594,6 +595,21 @@ impl FsWatchRuntime {
         } else {
             false
         };
+        // The reconciler has stopped. Sample the final backlog within the
+        // remaining cleanup budget, independently of the lease outcome.
+        if lease_released
+            && tokio::time::timeout_at(
+                cleanup_deadline,
+                refresh_queue_depth(&store, &FsWatchTelemetry::new()),
+            )
+            .await
+            .is_err()
+        {
+            crate::logging::emit_best_effort_failure(
+                "fs_watch.recover_failed",
+                &MemoryError::DatabaseTimeout,
+            );
+        }
         FsWatchShutdownOutcome {
             waited_secs: started.elapsed().as_secs(),
             lease_released,

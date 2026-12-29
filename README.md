@@ -702,7 +702,8 @@ FsWatchRuntime::start(service, config)
 </details>
 
 The `memory_fs_watch_queue_depth` gauge counts discovered revisions waiting
-for a worker. The runtime samples it at startup and every five seconds.
+for a worker. The runtime samples it at startup, every five seconds and
+after shutdown releases any interrupted revision, within the cleanup deadline.
 Processing revisions contribute to `memory_fs_watch_inflight`. Failed revisions
 count toward queue depth only once requeued.
 

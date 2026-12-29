@@ -101,7 +101,7 @@ impl InboxRevisionProcessor {
                 .chars()
                 .take(12)
                 .collect::<String>();
-            self.telemetry.set_inflight(1);
+            let inflight = self.telemetry.track_inflight();
             let started = std::time::Instant::now();
             let lease = claim.lease.clone();
             let outcome = {
@@ -142,7 +142,7 @@ impl InboxRevisionProcessor {
             }
             self.telemetry
                 .record_revision_duration(outcome, started.elapsed());
-            self.telemetry.set_inflight(0);
+            drop(inflight);
             {
                 let mut guard = self.current_lease.lock().await;
                 *guard = None;

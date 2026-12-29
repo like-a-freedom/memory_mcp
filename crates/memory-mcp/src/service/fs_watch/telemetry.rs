@@ -99,6 +99,19 @@ impl FsWatchTelemetry {
         metrics::gauge!(METRIC_FS_WATCH_INFLIGHT).set(inflight as f64);
     }
 
+    /// Dropping the processing future on shutdown must clear the gauge too.
+    pub(super) fn track_inflight(&self) -> impl Drop + '_ {
+        struct Inflight<'a>(&'a FsWatchTelemetry);
+        impl Drop for Inflight<'_> {
+            fn drop(&mut self) {
+                self.0.set_inflight(0);
+            }
+        }
+
+        self.set_inflight(1);
+        Inflight(self)
+    }
+
     pub(crate) fn set_degraded(&self, degraded: bool) {
         metrics::gauge!(METRIC_FS_WATCH_DEGRADED).set(if degraded { 1.0 } else { 0.0 });
     }
