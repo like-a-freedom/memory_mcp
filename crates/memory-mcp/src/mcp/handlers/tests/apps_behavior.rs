@@ -14,6 +14,16 @@ async fn create_test_entity(mcp: &MemoryMcp, canonical_name: &str) -> String {
         .expect("create test entity")
 }
 
+#[test]
+fn operator_router_registers_only_live_tools() {
+    let names = MemoryMcp::tool_router()
+        .list_all()
+        .into_iter()
+        .map(|tool| tool.name.into_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["app_command", "open_app", "resolve"]);
+}
+
 #[cfg(feature = "mcp-apps")]
 #[tokio::test]
 async fn public_tools_expose_open_app_and_app_command() {

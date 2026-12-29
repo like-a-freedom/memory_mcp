@@ -70,10 +70,28 @@ impl rmcp::handler::server::tool::IntoCallToolResult for ToolFailure {
     }
 }
 
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+#[schemars(extend("type" = "object"))]
+#[allow(dead_code)]
+pub(crate) enum OperatorOutput<T> {
+    Success(crate::tools::response::ToolResponse<T>),
+    Failure(OperatorError),
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(crate) struct OperatorError {
+    message: String,
+    data: Option<serde_json::Value>,
+}
+
 pub(crate) fn execution_error_result(error: ErrorData) -> rmcp::model::CallToolResult {
-    rmcp::model::CallToolResult::error(vec![rmcp::model::ContentBlock::text(
-        serde_json::json!({"message": error.message, "data": error.data}).to_string(),
-    )])
+    rmcp::model::CallToolResult::structured_error(serde_json::json!(OperatorOutput::<()>::Failure(
+        OperatorError {
+            message: error.message.into_owned(),
+            data: error.data,
+        }
+    )))
 }
 
 /// Distinguishes new durable tool errors from legacy successful tool responses.

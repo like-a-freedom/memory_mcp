@@ -2713,3 +2713,58 @@ async fn modern_envelope_initialize_is_refused_without_naming_supported_versions
          ADR-0071: the diagnostic gap is closed: {text}"
     );
 }
+
+#[tokio::test]
+#[cfg(feature = "mcp-apps")]
+async fn operator_http_errors_are_structured_and_match_text() {
+    let fixture = HttpServerFixture::spawn(
+        HttpServerConfig::default()
+            .with_tenant(conformance_tenant())
+            .with_env(
+                "MEMORY_MCP_HTTP_OPERATOR_KEY_IDS",
+                "ak_01234567-89ab-4cde-8f01-23456789abcd",
+            ),
+    )
+    .await;
+    for (id, name, arguments) in [
+        (1, "open_app", json!({"app": "unknown-app"})),
+        (
+            2,
+            "app_command",
+            json!({"session_id": "missing", "action": "close_session"}),
+        ),
+        (3, "resolve", json!({"canonical_name": 42})),
+        (4, "open_app", json!({"app": 42})),
+        (
+            5,
+            "app_command",
+            json!({"session_id": 42, "action": "close_session"}),
+        ),
+    ] {
+        let response = fixture
+            .client()
+            .post(format!("{}/mcp", fixture.base_url))
+            .header("host", "localhost")
+            .header("accept", "application/json, text/event-stream")
+            .header("MCP-Protocol-Version", "2026-07-28")
+            .header("Mcp-Method", "tools/call")
+            .header("Mcp-Name", name)
+            .header("authorization", format!("Bearer {BOOTSTRAP_KEY}"))
+            .json(
+                &json!({"jsonrpc":"2.0", "id":id, "method":"tools/call", "params":{
+                    "name":name, "arguments":arguments, "_meta":common::http_server::modern_meta()
+                }}),
+            )
+            .send()
+            .await
+            .expect("tool call");
+        let response = json_rpc_payload(&response.text().await.expect("response"));
+        assert_eq!(response["result"]["isError"], true, "{response}");
+        let structured = &response["result"]["structuredContent"];
+        assert!(structured.is_object(), "{response}");
+        let text: Value =
+            serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap();
+        assert_eq!(structured, &text);
+    }
+}

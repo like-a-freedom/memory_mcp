@@ -18,9 +18,8 @@ use serde_json::json;
 
 #[cfg(feature = "mcp-apps")]
 use crate::logging::LogLevel;
-use crate::models::ExtractResult;
 #[cfg(test)]
-use crate::models::{AssembledContextItem, ExplainItem};
+use crate::models::{AssembledContextItem, ExplainItem, ExtractResult};
 #[cfg(feature = "mcp-apps")]
 use crate::service::AppCommandInput;
 use crate::service::MemoryService;
@@ -29,14 +28,15 @@ use std::time::Duration;
 #[cfg(feature = "mcp-apps")]
 use std::time::Instant;
 
-use super::error::ToolFailure;
 #[cfg(feature = "mcp-apps")]
 use super::error::error_data_log_level;
+use super::error::{OperatorOutput, ToolFailure};
 use super::params::*;
 use super::response::{AppCommandResult, OpenAppResult, ToolResponse};
 use super::session;
 #[cfg(feature = "mcp-apps")]
 use crate::service::apps::session::SessionManager;
+use rmcp::handler::server::common::schema_for_output;
 
 mod agent;
 #[cfg(feature = "streamable-http")]
@@ -45,6 +45,7 @@ pub(crate) mod telemetry;
 #[cfg(feature = "streamable-http")]
 pub(crate) use agent::remember_response;
 mod apps;
+mod compatibility;
 #[cfg(all(test, feature = "streamable-http", feature = "test-fixtures"))]
 mod http_shutdown_tests;
 mod request_execution;
@@ -56,14 +57,25 @@ mod subscriptions;
 #[cfg(feature = "streamable-http")]
 use durable_tasks::{durable_task_descriptor, durable_task_fingerprint, enqueue_durable};
 
+/// Protocol revision used for modern request handling on both transports.
+pub const PROTOCOL_VERSION_2026_07_28: rmcp::model::ProtocolVersion =
+    rmcp::model::ProtocolVersion::V_2026_07_28;
+
+// Per server runtime, shared by its clones. HTTP runtimes are tenant-scoped;
+// stdio has one runtime per process. This bounds requests for every auth mode.
+const TOOL_CALLS_PER_MINUTE: u32 = 1_000;
+
+struct ToolCallWindow {
+    started: std::time::Instant,
+    calls: u32,
+}
+
 /// MCP (Model Context Protocol) server handler for memory operations.
 ///
-/// `MemoryMcp` implements the MCP protocol and provides tools for:
-/// - Ingesting episodes (conversations, emails, documents)
-/// - Extracting entities and facts
-/// - Resolving entity aliases
-/// - Assembling context for queries
-/// - Managing invalidations
+/// Agent connections offer the granted subset of `remember`, `recall` and
+/// `retract`. Operator connections use a separate router for `open_app`,
+/// `app_command` and `resolve`. The Rust compatibility methods are available
+/// only to in-process callers.
 ///
 /// # Example
 ///
@@ -87,22 +99,6 @@ use durable_tasks::{durable_task_descriptor, durable_task_fingerprint, enqueue_d
 ///     Ok(())
 /// }
 /// ```
-/// The single protocol version advertised and accepted by the HTTP
-/// profile. Stdio never references this.
-/// Lives in this module (not http::transport) so non-HTTP feature
-/// sets compile without depending on the http module.
-pub const PROTOCOL_VERSION_2026_07_28: rmcp::model::ProtocolVersion =
-    rmcp::model::ProtocolVersion::V_2026_07_28;
-
-// Per server runtime, shared by its clones. HTTP runtimes are tenant-scoped;
-// stdio has one runtime per process. This bounds requests for every auth mode.
-const TOOL_CALLS_PER_MINUTE: u32 = 1_000;
-
-struct ToolCallWindow {
-    started: std::time::Instant,
-    calls: u32,
-}
-
 #[derive(Clone)]
 pub struct MemoryMcp {
     recall: Arc<crate::memory::api::RecallPages>,
@@ -193,14 +189,12 @@ impl MemoryMcp {
     // A blocking extractor lets transport tests exercise real cancellation.
     #[cfg(test)]
     fn with_extractor_probe(mut self) -> Self {
-        self.tool_router = Self::tool_router();
-        self.retain_tools(|name| name == "extract");
+        self.tool_router = Self::extractor_probe_router();
         self
     }
 
     pub(crate) fn with_operator_catalog(mut self) -> Self {
         self.tool_router = Self::tool_router();
-        self.retain_tools(|name| matches!(name, "open_app" | "app_command" | "resolve"));
         self
     }
 
@@ -346,15 +340,6 @@ impl MemoryMcp {
 
 fn supported_mcp_protocol_versions() -> std::borrow::Cow<'static, [rmcp::model::ProtocolVersion]> {
     std::borrow::Cow::Borrowed(rmcp::model::ProtocolVersion::KNOWN_VERSIONS)
-}
-
-async fn extract_response(
-    service: Arc<MemoryService>,
-    params: ExtractParams,
-) -> Result<ToolResponse<ExtractResult>, ToolFailure> {
-    crate::tools::extract(service.as_ref(), params)
-        .await
-        .map_err(ToolFailure::from)
 }
 
 #[tool_handler(router = self.tool_router)]
@@ -548,7 +533,15 @@ impl ServerHandler for MemoryMcp {
                     return self.negotiated_remember(arguments, supports_tasks).await;
                 }
 
-                self.tool_router.call(ToolCallContext::new(self, request, context)).await
+                let result = self.tool_router.call(ToolCallContext::new(self, request, context)).await?;
+                if self.operator_catalog()
+                    && let CallToolResponse::Complete(ref response) = result
+                    && response.is_error == Some(true)
+                    && response.structured_content.is_none()
+                {
+                    return Ok(super::error::execution_error_result(ErrorData::invalid_params("Invalid tool arguments", None)).into());
+                }
+                Ok(result)
             });
         let response = crate::logging::correlation::scope(id, dispatch).await;
         if let Some(call) = &mut call {
@@ -826,71 +819,8 @@ impl ServerHandler for MemoryMcp {
 #[tool_router]
 impl MemoryMcp {
     #[tool(
-        description = "Store a new episode in long-term memory. Use this tool when you need to persist source material before extracting entities or facts. Do not use this tool for retrieval. Arguments must be a flat snake_case object with `source_type`, `source_id`, `content`, `t_ref`, and optional `policy_tags`. `t_ingested` is server-assigned and must be omitted. Do not wrap arguments in `payload`. Returns the created or existing `episode_id`. On error, fix the input fields and retry.",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = false,
-            idempotent_hint = false,
-            open_world_hint = false
-        )
-    )]
-    pub async fn ingest(
-        &self,
-        params: Parameters<IngestParams>,
-    ) -> Result<Json<ToolResponse<String>>, ToolFailure> {
-        crate::tools::ingest(self.service.as_ref(), params.0)
-            .await
-            .map(Json)
-            .map_err(ToolFailure::from)
-    }
-
-    #[tool(
-        description = "Explain context items with provenance-ready citations. Use this tool when you already have context items and need source snippets for an answer. Do not use this tool to search memory. Pass `context_items` as a JSON array string; object entries must use snake_case keys such as `fact_id` and `source_episode`, while plain source ID strings are also accepted. Do not wrap arguments in `payload`. Returns citation-ready items. On error, fix the JSON payload shape and retry.",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = true,
-            idempotent_hint = false,
-            open_world_hint = false
-        )
-    )]
-    pub async fn explain(
-        &self,
-        params: Parameters<ExplainParams>,
-    ) -> Result<Json<ToolResponse<serde_json::Value>>, ToolFailure> {
-        crate::tools::explain(self.service.as_ref(), params.0)
-            .await
-            .map(Json)
-            .map_err(ToolFailure::from)
-    }
-
-    #[tool(
-        description = "Extract entities, facts, and relationships from remembered content. Use this tool when you need structured knowledge from an existing episode or from new inline content. Prefer task-based invocation when the client supports MCP Tasks or when local NER may exceed the client's synchronous timeout. Do not use this tool for retrieval. Arguments must be a flat snake_case object. Provide exactly one input source: `episode_id` for stored content, or inline `content`/`text`; optional fields are `source_type`, `source_id`, `t_ref`, `zero_shot_labels`, and `include_fact_evidence` (defaults to true; set false for a compact response). Do not wrap arguments in `payload`. If you pass inline content, the server ingests it first and then extracts facts. Complete statement/quote pairs are included only within a 4 KiB serialized evidence budget; if any pair is unavailable or the budget is exceeded, all evidence pairs are omitted and `fact_evidence_omitted` is true.",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = true,
-            idempotent_hint = false,
-            open_world_hint = true
-        )
-    )]
-    pub async fn extract(
-        &self,
-        params: Parameters<ExtractParams>,
-    ) -> Result<Json<ToolResponse<ExtractResult>>, ToolFailure> {
-        #[cfg(feature = "streamable-http")]
-        let _permit =
-            match self.tenant.as_ref().map(|t| &t.extraction_semaphore) {
-                Some(semaphore) => Some(semaphore.clone().acquire_owned().await.map_err(|_| {
-                    Self::internal_error("extraction concurrency is shutting down")
-                })?),
-                None => None,
-            };
-        extract_response(Arc::clone(&self.service), params.0)
-            .await
-            .map(Json)
-    }
-
-    #[tool(
         title = "Resolve or create an entity",
+        output_schema = schema_for_output::<OperatorOutput<String>>(),
         description = "Find a canonical entity by name, alias or fuzzy match. A match can add a spelling. A miss creates an entity with the supplied aliases. Use verified names only. The result is the entity ID.",
         annotations(
             read_only_hint = false,
@@ -910,26 +840,8 @@ impl MemoryMcp {
     }
 
     #[tool(
-        description = "Invalidate a fact while preserving historical traceability. Use this tool when a fact becomes outdated or superseded. Do not use this tool to delete memory. Arguments must be a flat snake_case object with `fact_id`, `reason`, and ISO 8601 `t_invalid`. Do not wrap arguments in `payload`. Returns confirmation. On error, verify the fact identifier and retry.",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = true,
-            idempotent_hint = false,
-            open_world_hint = false
-        )
-    )]
-    pub async fn invalidate(
-        &self,
-        params: Parameters<InvalidateParams>,
-    ) -> Result<Json<ToolResponse<String>>, ToolFailure> {
-        crate::tools::invalidate(self.service.as_ref(), params.0)
-            .await
-            .map(Json)
-            .map_err(ToolFailure::from)
-    }
-
-    #[tool(
         title = "Open a memory app",
+        output_schema = schema_for_output::<OperatorOutput<OpenAppResult>>(),
         description = "Create a session to inspect records, compare dates, review ingestion, manage lifecycle or explore a graph. Use the returned session_id with app_command. Read resource_uri with the same credential.",
         annotations(
             read_only_hint = false,
@@ -1006,6 +918,7 @@ impl MemoryMcp {
 
     #[tool(
         title = "Run a memory app command",
+        output_schema = schema_for_output::<OperatorOutput<AppCommandResult>>(),
         description = "Run an action available in the open session. Committing a review writes both approved and edited items. Preview supported changes and obtain approval before setting confirmed. Use close_session when finished.",
         annotations(
             read_only_hint = false,
@@ -1110,24 +1023,20 @@ impl MemoryMcp {
             .await
         }
     }
+}
 
+#[cfg(test)]
+#[tool_router(router = extractor_probe_router)]
+impl MemoryMcp {
     #[tool(
-        description = "Assemble the most relevant memory context for a query. Use this tool to retrieve stored facts before answering or planning. Do not use this tool to ingest new content. Arguments are a flat snake_case object with `query`, `fact_types`, legacy `as_of`, independent `valid_at` and `known_at` timestamps, optional exact `known_revision`, `budget`, `view_mode`, `window_start`, and `window_end`. `as_of` cannot be combined with the new temporal fields; `known_at` and `known_revision` are mutually exclusive. Historical reads return snapshot and completeness metadata and can be partial while revision-unsafe selectors are withheld. For an empty partial result, follow its guidance: it may permit one query refinement. To preserve the exact snapshot, copy `context.snapshot.valid_at` to `valid_at` and `context.snapshot.known_revision` to `known_revision`; omit `as_of` and `known_at`, and leave other selectors unchanged. An empty retry does not establish absence or make a partial snapshot complete. Do not wrap arguments in `payload`. Retry validation errors only after correcting the invalid arguments; do not blindly repeat other failed calls.",
-        annotations(
-            read_only_hint = false,
-            destructive_hint = true,
-            idempotent_hint = false,
-            open_world_hint = true
-        )
+        name = "extract",
+        description = "Test-only extraction cancellation probe."
     )]
-    pub async fn assemble_context(
+    async fn extract_probe(
         &self,
-        params: Parameters<AssembleContextParams>,
-    ) -> Result<Json<ToolResponse<serde_json::Value>>, ToolFailure> {
-        crate::tools::assemble_context(self.service.as_ref(), params.0)
-            .await
-            .map(Json)
-            .map_err(ToolFailure::from)
+        params: Parameters<ExtractParams>,
+    ) -> Result<Json<ToolResponse<ExtractResult>>, ToolFailure> {
+        self.extract(params).await
     }
 }
 

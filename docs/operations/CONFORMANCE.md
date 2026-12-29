@@ -1,7 +1,6 @@
-# MCP protocol contract and coverage — v3.6.0
+# MCP protocol contract and coverage — v3
 
-This guide describes the v3.6.0 source contract as reviewed on 2026-12-27.
-It maps implemented behavior to repository tests. It is not certification,
+This guide maps the v3 source contract to repository tests. It is not certification,
 a complete normative audit, or evidence that every client interoperates.
 Use [HTTP validation](HTTP_RELEASE_GATE.md) for reproduction and the
 [client matrix](HTTP_INTEROP_MATRIX.md) for separately recorded client runs.
@@ -14,7 +13,8 @@ An ordinary connection exposes only the permitted subset of `remember`,
 `recall` and `retract`. The separate operator catalog exposes `open_app`,
 `app_command` and `resolve`. No connection combines all six, and the old
 `ingest`, `extract`, `invalidate`, `explain` and `assemble_context` names
-are not public v3 agent tools.
+are absent from both catalogs. Tests that call Rust compatibility methods
+directly cover those methods only. Discovery and dispatch require wire tests.
 
 | Catalog | Tool | Access | readOnlyHint | destructiveHint | idempotentHint | openWorldHint |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -79,7 +79,10 @@ Agent results use `structuredContent`: per-position write/withdrawal
 receipts, evidence pages, or actionable errors with `code`, `message`,
 optional `field` and `retryable`. Check per-position rejection even when
 `isError` is false. Top-level agent validation failures use `isError=true`.
-Operator results retain their `ToolResponse` result/guidance envelope.
+Operator successes retain the `ToolResponse` envelope. Tool failures,
+including invalid tool arguments and missing App Sessions, set `isError`
+and return `message` and `data` in `structuredContent`. The text block
+contains the same JSON. Each operator output schema covers both outcomes.
 Malformed JSON-RPC or method parameters, unknown methods, missing client
 capabilities and protocol failures remain protocol errors. A tool execution
 error is not interchangeable with an HTTP failure status.
@@ -124,8 +127,10 @@ Evidence: [agent_contract.rs](../../crates/memory-mcp/tests/agent_contract.rs)
 [agent_wire.rs](../../crates/memory-mcp/tests/agent_wire.rs)
 `candidate_task_argument_below_limit`, `candidate_task_argument_at_limit`,
 `candidate_task_argument_above_limit`, `candidate_http_maximum_receipts_preserve_every_position`.
-These checks cover product schemas and behavior; the old v2 Ajv run is not
-an independent validation of all six current tools or every error variant.
+The [stdio operator scenarios](../../crates/memory-mcp/tests/stdio_source_authority.rs)
+check the advertised success and failure variants, missing sessions and
+malformed tool arguments. The historical v2 Ajv run does not establish
+conformance for the v3 catalogs.
 
 ## Revisions and transports
 

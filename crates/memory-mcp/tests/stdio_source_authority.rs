@@ -378,6 +378,26 @@ fn modern_stdio_missing_app_session_reports_tool_error() {
     );
     assert_eq!(response["result"]["isError"], true, "{response}");
     assert!(response.get("error").is_none(), "{response}");
+    let structured = &response["result"]["structuredContent"];
+    assert!(structured.is_object(), "{response}");
+    let text: Value =
+        serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(structured, &text);
+    server.close();
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+fn operator_stdio_malformed_arguments_have_structured_error() {
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
+    server.initialize();
+    let response = server.call_tool(2, "resolve", json!({"name": 42}));
+    assert_eq!(response["result"]["isError"], true, "{response}");
+    let structured = &response["result"]["structuredContent"];
+    assert!(structured.is_object(), "{response}");
+    let text: Value =
+        serde_json::from_str(response["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(structured, &text);
     server.close();
 }
 
@@ -1230,6 +1250,34 @@ fn candidate_read_only_guidance_hides_mutations() {
     assert_eq!(skills.len(), 1);
     assert_eq!(skills[0]["uri"], "skill://memory-recall/SKILL.md");
     assert!(hidden["error"].is_object());
+}
+
+#[test]
+#[cfg(feature = "mcp-apps")]
+fn operator_stdio_advertises_success_and_error_output_variants() {
+    let mut server = StdioServer::configured(None, "org", None, Some("operator"));
+    server.initialize();
+    let list = server.request(2, "tools/list", json!({}));
+    for tool in list["result"]["tools"].as_array().unwrap() {
+        let variants = tool["outputSchema"]["anyOf"]
+            .as_array()
+            .expect("success and error variants");
+        assert_eq!(variants.len(), 2, "{tool}");
+        assert!(
+            variants.iter().any(|variant| {
+                let schema = variant["$ref"]
+                    .as_str()
+                    .and_then(|path| path.strip_prefix("#/"))
+                    .and_then(|path| tool["outputSchema"].pointer(&format!("/{path}")))
+                    .unwrap_or(variant);
+                schema["required"]
+                    .as_array()
+                    .is_some_and(|fields| fields.contains(&json!("message")))
+            }),
+            "{tool}"
+        );
+    }
+    server.close();
 }
 
 #[test]

@@ -15,4 +15,4 @@ Do not infer identity from spelling alone. For deliberate canonicalization an au
 {"canonical_name":"Atlas","entity_type":"project","aliases":["Atlas DB"]}
 ```
 
-Resolution can create an entity or add a new spelling to a fuzzy match. Verify identity before calling. Use the returned entity ID for inspection. It is not a public claim or source ID.
+Resolution can create an entity or add a new spelling to a fuzzy match. Verify identity before calling. If `isError` is true, inspect `structuredContent.message` and `structuredContent.data` before deciding whether to retry. On success use the returned entity ID for inspection. It is not a public claim or source ID.
