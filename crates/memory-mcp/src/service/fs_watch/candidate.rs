@@ -4,10 +4,6 @@
 //! stabilizes the file (size + mtime), hashes the raw bytes, parses them once,
 //! and resolves source identity and reference time — all before the revision
 //! becomes claimable.
-//!
-//! The public entry points are consumed by the runtime in later tasks; until
-//! then they are exercised only by tests, so dead-code analysis is relaxed.
-#![allow(dead_code)]
 
 use std::path::{Component, Path};
 use std::time::{Duration, Instant, SystemTime};

@@ -241,6 +241,7 @@ impl InboxRevisionStoreClient {
         owner: &str,
         lease_duration: Duration,
     ) -> Result<Option<ClaimedInboxRevision>, MemoryError> {
+        let owner = format!("{owner}-{}", uuid::Uuid::new_v4());
         let expires = Utc::now() + lease_duration;
         let sql = "UPDATE (SELECT id FROM inbox_revision \
                    WHERE state = 'discovered' \
@@ -271,10 +272,7 @@ impl InboxRevisionStoreClient {
         Ok(Some(ClaimedInboxRevision {
             record,
             prepared_content,
-            lease: InboxRevisionLease {
-                revision_id,
-                owner: owner.to_string(),
-            },
+            lease: InboxRevisionLease { revision_id, owner },
         }))
     }
 
@@ -390,6 +388,24 @@ impl InboxRevisionStoreClient {
         .await
     }
 
+    /// Extend a claim only while its current owner still holds an unexpired lease.
+    pub async fn renew_lease(
+        &self,
+        revision_id: &InboxRevisionId,
+        lease_owner: &str,
+        duration: Duration,
+    ) -> Result<(), MemoryError> {
+        self.cas_update(
+            revision_id,
+            lease_owner,
+            json!({
+                "lease_expires_at": crate::shared::temporal::normalize_dt(Utc::now() + duration),
+                "updated_at": crate::shared::temporal::normalize_dt(Utc::now()),
+            }),
+        )
+        .await
+    }
+
     /// Requeues expired leases (crashed processors) back to `discovered`.
     pub async fn requeue_expired_leases(&self) -> Result<usize, MemoryError> {
         let sql = "UPDATE inbox_revision \
@@ -397,12 +413,12 @@ impl InboxRevisionStoreClient {
                    updated_at = type::datetime($now) \
                    WHERE state = 'processing' \
                    AND (lease_expires_at IS NONE OR lease_expires_at < time::now()) \
-                   RETURN count()";
+                   RETURN id";
         let vars = json!({
             "now": crate::shared::temporal::normalize_dt(Utc::now()),
         });
         let result = self.db.query(sql, Some(vars)).await?;
-        Ok(rows_count(&result))
+        recovered_count(&result)
     }
 
     /// Requeues failed revisions for a new startup generation. A revision
@@ -414,21 +430,30 @@ impl InboxRevisionStoreClient {
                    updated_at = type::datetime($now) \
                    WHERE state = 'failed' \
                    AND (retry_generation IS NONE OR retry_generation != $generation) \
-                   RETURN count()";
+                   RETURN id";
         let vars = json!({
             "generation": generation,
             "now": crate::shared::temporal::normalize_dt(Utc::now()),
         });
         let result = self.db.query(sql, Some(vars)).await?;
-        Ok(rows_count(&result))
+        recovered_count(&result)
     }
 
-    /// Count of discovered + failed (claimable) revisions.
+    /// Count of discovered revisions available for claim (failed rows are excluded).
     pub async fn queue_depth(&self) -> Result<usize, MemoryError> {
-        let sql =
-            "SELECT count() AS cnt FROM inbox_revision WHERE state IN ['discovered', 'failed']";
+        let sql = "SELECT count() AS count FROM inbox_revision WHERE state = 'discovered' AND (lease_expires_at IS NONE OR lease_expires_at < time::now()) GROUP ALL";
         let result = self.db.query(sql, None).await?;
-        Ok(count_result(&result))
+        let rows = result
+            .as_array()
+            .ok_or_else(|| MemoryError::Storage("invalid inbox queue depth response".into()))?;
+        match rows.first() {
+            None => Ok(0),
+            Some(row) => row
+                .get("count")
+                .and_then(Value::as_u64)
+                .map(|n| n as usize)
+                .ok_or_else(|| MemoryError::Storage("invalid inbox queue depth count".into())),
+        }
     }
 
     async fn cas_update(
@@ -462,7 +487,7 @@ impl InboxRevisionStoreClient {
             .collect::<Vec<_>>()
             .join(", ");
         let sql = format!(
-            "UPDATE {id} SET {assignments} WHERE lease_owner = $lease_owner RETURN AFTER",
+            "UPDATE {id} SET {assignments} WHERE lease_owner = $lease_owner AND state = 'processing' AND lease_expires_at > time::now() RETURN AFTER",
             id = revision_id.as_str()
         );
         vars.insert(
@@ -480,18 +505,12 @@ impl InboxRevisionStoreClient {
     }
 }
 
-fn rows_count(result: &Value) -> usize {
+// UPDATE returns one projection per affected revision, including for count().
+fn recovered_count(result: &Value) -> Result<usize, MemoryError> {
     result
         .as_array()
-        .and_then(|rows| rows.first())
-        .and_then(|row| row.get("count"))
-        .and_then(Value::as_u64)
-        .unwrap_or(0) as usize
-}
-
-#[allow(dead_code)]
-fn count_result(result: &Value) -> usize {
-    rows_count(result)
+        .map(Vec::len)
+        .ok_or_else(|| MemoryError::Storage("invalid inbox recovery response".into()))
 }
 
 fn truncate_error(error: &str) -> String {
@@ -614,6 +633,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn recovery_reports_every_expired_claim_it_requeues() {
+        let (store, _) = make_store().await;
+        for lineage in ["fs:a", "fs:b"] {
+            let record = sample_record(lineage, "snapshot", now());
+            store.discover_prepared(&record).await.expect("discover");
+            store
+                .claim_next("crashed", Duration::seconds(-5))
+                .await
+                .expect("claim")
+                .expect("claimable");
+        }
+
+        assert_eq!(store.requeue_expired_leases().await.expect("recover"), 2);
+        assert_eq!(store.queue_depth().await.expect("claimable"), 2);
+    }
+
+    #[tokio::test]
     async fn expired_processing_lease_is_requeued_with_snapshot_and_stage() {
         let (store, _db) = make_store().await;
         let now = now();
@@ -622,14 +658,11 @@ mod tests {
 
         let owner = "worker-crashed";
         let claim = store
-            .claim_next(owner, Duration::seconds(1))
+            .claim_next(owner, Duration::seconds(-5))
             .await
             .expect("claim")
             .expect("claimable");
         assert_eq!(claim.prepared_content, "snapshot");
-
-        // Simulate a crashed processor: the lease expires.
-        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
 
         let requeued = store.requeue_expired_leases().await.expect("requeue");
         assert_eq!(requeued, 1);
@@ -644,6 +677,40 @@ mod tests {
             again.record.processing_stage,
             InboxProcessingStage::Prepared
         );
+    }
+
+    #[tokio::test]
+    async fn startup_reports_every_failed_revision_it_requeues() {
+        let (store, _) = make_store().await;
+        for lineage in ["fs:a", "fs:b"] {
+            let record = sample_record(lineage, "snapshot", now());
+            store.discover_prepared(&record).await.expect("discover");
+            let claim = store
+                .claim_next("processor", Duration::minutes(1))
+                .await
+                .expect("claim")
+                .expect("claimable");
+            store
+                .mark_failed_cycle(
+                    &claim.lease.revision_id,
+                    &claim.lease.owner,
+                    InboxFailureClass::Corrupt,
+                    "invalid document",
+                    1,
+                    None,
+                )
+                .await
+                .expect("fail");
+        }
+
+        assert_eq!(
+            store
+                .requeue_failed_for_startup("restart")
+                .await
+                .expect("retry"),
+            2
+        );
+        assert_eq!(store.queue_depth().await.expect("claimable"), 2);
     }
 
     #[tokio::test]
@@ -662,7 +729,7 @@ mod tests {
         store
             .mark_failed_cycle(
                 &claim.record.revision_id,
-                owner,
+                &claim.lease.owner,
                 InboxFailureClass::Corrupt,
                 "boom",
                 1,
@@ -721,7 +788,7 @@ mod tests {
         store
             .advance_stage(
                 &claim.record.revision_id,
-                owner,
+                &claim.lease.owner,
                 InboxProcessingStage::Ingesting,
             )
             .await
@@ -743,11 +810,15 @@ mod tests {
             .expect("claimable");
 
         store
-            .record_episode(&claim.record.revision_id, owner, "episode:done")
+            .record_episode(
+                &claim.record.revision_id,
+                &claim.lease.owner,
+                "episode:done",
+            )
             .await
             .expect("record episode");
         store
-            .mark_processed(&claim.record.revision_id, owner)
+            .mark_processed(&claim.record.revision_id, &claim.lease.owner)
             .await
             .expect("mark processed");
 

@@ -3,12 +3,9 @@
 //! Startup validates and attaches the OS watcher before launching a
 //! non-blocking background scan; both funnel into the durable inbox revision
 //! store. A sequential processor drains the store. The watcher is recreated
-//! with bounded backoff and then enters a logged degraded state. Shutdown is
-//! bounded to 30 seconds for the in-flight revision.
-//!
-//! The runtime is started by `run_stdio_server` in a later task; until then its
-//! types are exercised only by tests, so dead-code analysis is relaxed.
-#![allow(dead_code)]
+//! with bounded backoff and then enters a logged degraded state. Shutdown
+//! grants the in-flight revision 30 seconds, then bounds task cancellation
+//! and lease cleanup separately to five seconds each.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -36,13 +33,13 @@ const RECONCILIATION_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Startup generation marker for requeueing failed revisions once per start.
 fn startup_generation() -> String {
-    format!("startup-{}", std::process::id())
+    format!("startup-{}", uuid::Uuid::new_v4())
 }
 
 /// Result of bounded shutdown.
 #[derive(Debug)]
 pub struct FsWatchShutdownOutcome {
-    /// Seconds waited for the in-flight revision before aborting its task.
+    /// Total seconds spent stopping tasks and attempting lease cleanup.
     pub waited_secs: u64,
     /// Whether the in-flight lease was released via `release_interrupted`.
     pub lease_released: bool,
@@ -52,7 +49,7 @@ pub struct FsWatchShutdownOutcome {
 pub struct ProcessorRuntime {
     stop_dequeue: CancellationToken,
     current_lease: Arc<tokio::sync::Mutex<Option<InboxRevisionLease>>>,
-    handle: Option<tokio::task::JoinHandle<()>>,
+    handle: tokio::task::JoinHandle<()>,
 }
 
 /// Owns the watcher, scanner, and processor tasks.
@@ -241,17 +238,42 @@ async fn rescan_subtree(store: &InboxRevisionStoreClient, inbox: &Path, root: &P
     }
 }
 
-/// Recursively scans existing files and records their metadata for
-/// reconciliation, avoiding repeated reads of unchanged content.
-async fn run_startup_scan(
-    inbox: &Path,
-    store: InboxRevisionStoreClient,
-    telemetry: FsWatchTelemetry,
-    stop_discovery: CancellationToken,
-) {
+fn reconciliation_ticks() -> tokio::time::Interval {
+    let mut ticks = tokio::time::interval_at(
+        tokio::time::Instant::now() + RECONCILIATION_INTERVAL,
+        RECONCILIATION_INTERVAL,
+    );
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    ticks
+}
+
+async fn maintain_inbox(store: &InboxRevisionStoreClient, telemetry: &FsWatchTelemetry) {
+    let mut ticks = reconciliation_ticks();
+    loop {
+        ticks.tick().await;
+        if let Err(error) = store.requeue_expired_leases().await {
+            crate::logging::emit_best_effort_failure("fs_watch.recover_failed", &error);
+        }
+        refresh_queue_depth(store, telemetry).await;
+    }
+}
+
+async fn scan_inbox_files(adapter: &InboxScanAdapter<'_>, telemetry: &FsWatchTelemetry) {
+    run_startup_scan(adapter, telemetry).await;
+    let mut observed = HashMap::new();
+    let mut ticks = reconciliation_ticks();
+    loop {
+        ticks.tick().await;
+        crate::memory::api::reconcile_inbox(adapter, &mut observed).await;
+    }
+}
+
+async fn run_startup_scan(adapter: &InboxScanAdapter<'_>, telemetry: &FsWatchTelemetry) {
+    let inbox = adapter.inbox;
+    let store = adapter.store;
     let mut pending = vec![inbox.to_path_buf()];
     while let Some(dir) = pending.pop() {
-        if stop_discovery.is_cancelled() {
+        if adapter.stop.is_cancelled() {
             return;
         }
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -278,8 +300,7 @@ async fn run_startup_scan(
             let config = FsWatchConfig {
                 inbox: inbox.to_path_buf(),
             };
-            let cancel = CancellationToken::new();
-            match prepare_candidate(&config, &path, None, &cancel).await {
+            match prepare_candidate(&config, &path, None, adapter.stop).await {
                 Ok(CandidateOutcome::Ready(prepared)) => {
                     telemetry.record_scan_file("enqueued");
                     let record = build_record(&prepared);
@@ -437,9 +458,7 @@ impl FsWatchRuntime {
         }
 
         // Queue-depth gauge reflects the durable backlog after recovery.
-        if let Ok(depth) = store.queue_depth().await {
-            telemetry.set_queue_depth(depth);
-        }
+        refresh_queue_depth(&store, &telemetry).await;
 
         service.logger.log(
             crate::platform::log_event::log_event(
@@ -471,31 +490,17 @@ impl FsWatchRuntime {
         let scan_stop = stop_discovery.clone();
         let scan_inbox = config.inbox.clone();
         let scanner_handle = tokio::spawn(async move {
-            run_startup_scan(
-                &scan_inbox,
-                scan_store.clone(),
-                scan_telemetry.clone(),
-                scan_stop.clone(),
-            )
-            .await;
-
-            let mut observed = HashMap::new();
             let adapter = InboxScanAdapter {
                 inbox: &scan_inbox,
                 store: &scan_store,
                 stop: &scan_stop,
             };
-            let mut reconcile_at = tokio::time::interval_at(
-                tokio::time::Instant::now() + RECONCILIATION_INTERVAL,
-                RECONCILIATION_INTERVAL,
-            );
-            loop {
-                tokio::select! {
-                    _ = scan_stop.cancelled() => return,
-                    _ = reconcile_at.tick() => {
-                        crate::memory::api::reconcile_inbox(&adapter, &mut observed).await;
-                    }
-                }
+            // A large directory can take minutes to stabilize. Keep lease recovery
+            // and backlog sampling independent of both scans, in the same task.
+            tokio::select! {
+                _ = scan_stop.cancelled() => {},
+                _ = scan_inbox_files(&adapter, &scan_telemetry) => {},
+                _ = maintain_inbox(&scan_store, &scan_telemetry) => {},
             }
         });
 
@@ -527,65 +532,127 @@ impl FsWatchRuntime {
             processor: ProcessorRuntime {
                 stop_dequeue,
                 current_lease,
-                handle: Some(processor_handle),
+                handle: processor_handle,
             },
             db_client: service.db_client.clone(),
             namespace: service.active_namespace.clone(),
         })
     }
 
-    /// Bounded shutdown: stop discovery immediately, stop dequeue, grant the
-    /// in-flight revision up to 30 seconds, then abort and release.
+    /// Stop all tasks before releasing an interrupted claim, with bounded cleanup.
     pub async fn shutdown(self) -> FsWatchShutdownOutcome {
         self.stop_discovery.cancel();
         self.processor.stop_dequeue.cancel();
-
-        let watcher_handle = self.watcher_handle;
-        let scanner_handle = self.scanner_handle;
-        let mut processor = self.processor;
-        let Some(processor_handle) = processor.handle.take() else {
-            return FsWatchShutdownOutcome {
-                waited_secs: 0,
-                lease_released: true,
-            };
-        };
-        let db_client = self.db_client;
-        let namespace = self.namespace;
-
-        let wait_result = tokio::time::timeout(Duration::from_secs(30), async {
-            let _ = watcher_handle.await;
-            let _ = scanner_handle.await;
-            let _ = processor_handle.await;
-        })
-        .await;
-
-        match wait_result {
-            Ok(()) => FsWatchShutdownOutcome {
-                waited_secs: 0,
-                lease_released: true,
-            },
-            Err(_elapsed) => {
-                // Timeout: abort only the outer processor task and try to
-                // release its current lease via compare-and-set. If ownership
-                // cannot be proved, the row stays leased for expiry.
-                let lease = processor.current_lease.lock().await.clone();
-                if let Some(handle) = processor.handle.take() {
-                    handle.abort();
-                }
-                let lease_released = if let Some(lease) = lease {
-                    let store = InboxRevisionStoreClient::new(db_client, namespace);
-                    store
+        let started = tokio::time::Instant::now();
+        let (watcher, scanner, processor) = tokio::join!(
+            stop_task(self.watcher_handle, "watcher"),
+            stop_task(self.scanner_handle, "scanner"),
+            stop_task(self.processor.handle, "processor")
+        );
+        let stopped = watcher && scanner && processor;
+        let lease_released = if stopped {
+            match tokio::time::timeout(Duration::from_secs(5), async {
+                let lease = self.processor.current_lease.lock().await.clone();
+                if let Some(lease) = lease {
+                    let store = InboxRevisionStoreClient::new(self.db_client, self.namespace);
+                    match store
                         .release_interrupted(&lease.revision_id, &lease.owner)
                         .await
-                        .is_ok()
+                    {
+                        Ok(()) => true,
+                        Err(error) => {
+                            crate::logging::emit_best_effort_failure(
+                                "fs_watch.recover_failed",
+                                &error,
+                            );
+                            false
+                        }
+                    }
                 } else {
+                    true
+                }
+            })
+            .await
+            {
+                Ok(released) => released,
+                Err(_) => {
+                    let error = MemoryError::DatabaseTimeout;
+                    crate::logging::emit(
+                        HashMap::from([
+                            ("op".into(), serde_json::json!("fs_watch.recover_failed")),
+                            (
+                                "status".into(),
+                                serde_json::json!("lease_release_timed_out"),
+                            ),
+                            ("error".into(), serde_json::json!(error.to_string())),
+                        ]),
+                        error.log_level(),
+                    );
                     false
-                };
-                FsWatchShutdownOutcome {
-                    waited_secs: 30,
-                    lease_released,
                 }
             }
+        } else {
+            false
+        };
+        FsWatchShutdownOutcome {
+            waited_secs: started.elapsed().as_secs(),
+            lease_released,
         }
     }
 }
+
+async fn refresh_queue_depth(store: &InboxRevisionStoreClient, telemetry: &FsWatchTelemetry) {
+    match store.queue_depth().await {
+        Ok(depth) => telemetry.set_queue_depth(depth),
+        Err(error) => crate::logging::emit_best_effort_failure("fs_watch.recover_failed", &error),
+    }
+}
+
+// Each join retains its own result, even if a sibling exceeds the grace period.
+async fn stop_task(mut task: tokio::task::JoinHandle<()>, task_name: &str) -> bool {
+    let result = match tokio::time::timeout(Duration::from_secs(30), &mut task).await {
+        Ok(result) => result,
+        Err(_) => {
+            task.abort();
+            match tokio::time::timeout(Duration::from_secs(5), task).await {
+                Ok(Err(error)) if error.is_cancelled() => return true,
+                Ok(result) => result,
+                Err(_) => {
+                    crate::logging::emit_best_effort_failure(
+                        "fs_watch.recover_failed",
+                        &MemoryError::Transient(format!(
+                            "filesystem ingestion {task_name} shutdown timed out"
+                        )),
+                    );
+                    return false;
+                }
+            }
+        }
+    };
+    match result {
+        Ok(()) => true,
+        Err(error) => {
+            let status = if error.is_panic() {
+                "task_panicked"
+            } else {
+                "task_cancelled"
+            };
+            let failure = MemoryError::Transient(format!(
+                "filesystem ingestion task failed to join: {error}"
+            ));
+            crate::logging::emit(
+                HashMap::from([
+                    ("op".into(), serde_json::json!("fs_watch.recover_failed")),
+                    ("task".into(), serde_json::json!(task_name)),
+                    ("status".into(), serde_json::json!(status)),
+                    ("error".into(), serde_json::json!(failure.to_string())),
+                ]),
+                failure.log_level(),
+            );
+            false
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

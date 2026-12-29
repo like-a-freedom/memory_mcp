@@ -4,11 +4,6 @@
 //! runs internal `ingest → extract` on the durable prepared-content snapshot
 //! (never rereading the live filesystem path), and advances the revision to
 //! `processed` only after both succeed.
-//!
-//! The processor runtime is started by the filesystem runtime in a later task;
-//! until then its entry points are exercised only by tests, so dead-code
-//! analysis is relaxed.
-#![allow(dead_code)]
 
 use std::time::Duration;
 
@@ -108,14 +103,43 @@ impl InboxRevisionProcessor {
                 .collect::<String>();
             self.telemetry.set_inflight(1);
             let started = std::time::Instant::now();
-            let outcome = process_with_deps(
-                &self.extract_deps,
-                &self.ingestion_service,
-                &self.store,
-                claim,
-                &self.telemetry,
-            )
-            .await;
+            let lease = claim.lease.clone();
+            let outcome = {
+                let processing = process_with_deps(
+                    &self.extract_deps,
+                    &self.ingestion_service,
+                    &self.store,
+                    claim,
+                    &self.telemetry,
+                );
+                tokio::pin!(processing);
+                let mut renewal = tokio::time::interval_at(
+                    tokio::time::Instant::now() + Duration::from_secs(5),
+                    Duration::from_secs(5),
+                );
+                loop {
+                    tokio::select! {
+                        outcome = &mut processing => break outcome,
+                        _ = renewal.tick() => {
+                            let renewed = tokio::time::timeout(
+                                Duration::from_secs(5),
+                                self.store.renew_lease(&lease.revision_id, &lease.owner, chrono::Duration::seconds(lease_secs)),
+                            ).await;
+                            if !matches!(renewed, Ok(Ok(()))) {
+                                break ProcessOutcome::Interrupted;
+                            }
+                        }
+                    }
+                }
+            };
+            if outcome == ProcessOutcome::Interrupted
+                && let Err(error) = self
+                    .store
+                    .release_interrupted(&lease.revision_id, &lease.owner)
+                    .await
+            {
+                crate::logging::emit_best_effort_failure("fs_watch.recover_failed", &error);
+            }
             self.telemetry
                 .record_revision_duration(outcome, started.elapsed());
             self.telemetry.set_inflight(0);

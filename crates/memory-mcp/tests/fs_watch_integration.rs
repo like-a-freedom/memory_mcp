@@ -75,6 +75,110 @@ async fn process_first_claim(
 }
 
 #[tokio::test]
+async fn runtime_recovers_a_lease_that_expires_after_startup() {
+    use memory_mcp::config::fs_watch::FsWatchConfig;
+    let inbox = tempfile::tempdir().expect("inbox");
+    // At least one 500 ms stability interval per file keeps the initial scan
+    // busy past the recovery deadline. An abandoned claim must not wait for it.
+    for index in 0..24 {
+        std::fs::write(inbox.path().join(format!("scan-{index}.md")), "backlog")
+            .expect("seed startup scan");
+    }
+    let (service, db, store) = make_pipeline().await;
+    let record = make_record("fs:crashed", "crashed.md", "recovered snapshot", Utc::now());
+    store.discover_prepared(&record).await.expect("discover");
+    store
+        .claim_next("crashed", chrono::Duration::minutes(5))
+        .await
+        .expect("claim")
+        .expect("leased");
+    let runtime = service
+        .start_fs_watch(FsWatchConfig {
+            inbox: inbox.path().to_path_buf(),
+        })
+        .await
+        .expect("start");
+    db.query(
+        &format!(
+            "UPDATE {} SET lease_expires_at = time::now() - 1s",
+            record.revision_id.as_str()
+        ),
+        None,
+        "org",
+    )
+    .await
+    .expect("expire lease after startup");
+    wait_for_processed(&db, "crashed.md", 9).await;
+    runtime.shutdown().await;
+}
+
+#[tokio::test]
+async fn reclaimed_revision_rejects_the_previous_claim_even_for_same_worker() {
+    let (_, _, store) = make_pipeline().await;
+    let record = make_record("fs:fencing", "fencing.md", "snapshot", Utc::now());
+    store.discover_prepared(&record).await.expect("discover");
+    let old = store
+        .claim_next("worker", chrono::Duration::seconds(-1))
+        .await
+        .expect("claim")
+        .expect("leased");
+    store.requeue_expired_leases().await.expect("requeue");
+    let current = store
+        .claim_next("worker", chrono::Duration::seconds(60))
+        .await
+        .expect("claim")
+        .expect("reclaimed");
+    assert!(
+        store
+            .advance_stage(
+                &old.lease.revision_id,
+                &old.lease.owner,
+                InboxProcessingStage::Ingesting
+            )
+            .await
+            .is_err(),
+        "stale claim must not mutate a new claim"
+    );
+    store
+        .advance_stage(
+            &current.lease.revision_id,
+            &current.lease.owner,
+            InboxProcessingStage::Ingesting,
+        )
+        .await
+        .expect("current claim remains valid");
+}
+
+#[tokio::test]
+async fn queue_depth_counts_only_discovered_revisions() {
+    let (_, _, store) = make_pipeline().await;
+    assert_eq!(store.queue_depth().await.expect("empty"), 0);
+    let first = make_record("fs:queue-a", "a.md", "first", Utc::now());
+    let second = make_record("fs:queue-b", "b.md", "second", Utc::now());
+    store.discover_prepared(&first).await.expect("first");
+    store.discover_prepared(&second).await.expect("second");
+    assert_eq!(store.queue_depth().await.expect("queued"), 2);
+    let claim = store
+        .claim_next("worker", chrono::Duration::minutes(1))
+        .await
+        .expect("claim")
+        .expect("available");
+    assert_eq!(store.queue_depth().await.expect("processing"), 1);
+    store
+        .mark_failed_cycle(
+            &claim.lease.revision_id,
+            &claim.lease.owner,
+            InboxFailureClass::Corrupt,
+            "failed",
+            1,
+            None,
+        )
+        .await
+        .expect("fail");
+    assert_eq!(store.queue_depth().await.expect("failed excluded"), 1);
+}
+
+#[tokio::test]
 async fn successful_processing_persists_episode_with_lineage_and_facts() {
     let (service, db, store) = make_pipeline().await;
     let t_ref = Utc::now();
@@ -839,13 +943,17 @@ async fn crash_after_stage_ingesting_before_episode_creation_recovers() {
     // Crash after the stage advanced to `ingesting` but before the episode
     // was created: no episode exists.
     let owner = "crashed-worker";
-    store
+    let claim = store
         .claim_next(owner, chrono::Duration::seconds(1))
         .await
         .expect("claim")
         .expect("claimable");
     store
-        .advance_stage(&record.revision_id, owner, InboxProcessingStage::Ingesting)
+        .advance_stage(
+            &record.revision_id,
+            &claim.lease.owner,
+            InboxProcessingStage::Ingesting,
+        )
         .await
         .expect("advance stage");
     let no_episodes = db

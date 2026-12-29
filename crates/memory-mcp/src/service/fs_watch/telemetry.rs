@@ -2,14 +2,6 @@
 //!
 //! Metric labels are strictly bounded; paths, hashes, IDs, and error text are
 //! never labels. Unknown values map to `other`.
-//!
-//! Every family here is written by the runtime or the processor once a watcher
-//! starts. A few helpers (`KNOWN_OUTCOMES`, `KNOWN_RETRY_REASONS`,
-//! `RevisionTimer`) have no caller in this build, so dead-code analysis stays
-//! relaxed for this module.
-#![allow(dead_code)]
-
-use std::time::Instant;
 
 use crate::models::inbox_revision::InboxFailureClass;
 use crate::observability::{
@@ -20,20 +12,7 @@ use crate::observability::{
 
 use super::processor::ProcessOutcome;
 
-const KNOWN_OUTCOMES: &[&str] = &["processed", "failed", "skipped_duplicate", "interrupted"];
-
 const KNOWN_RETRY_STAGES: &[&str] = &["backend", "read", "ingest", "extract"];
-
-const KNOWN_RETRY_REASONS: &[&str] = &[
-    "io",
-    "storage",
-    "model",
-    "timeout",
-    "channel",
-    "corrupt",
-    "validation",
-    "other_transient",
-];
 
 const KNOWN_SCAN_OUTCOMES: &[&str] = &[
     "enqueued",
@@ -132,24 +111,6 @@ impl FsWatchTelemetry {
         let outcome = revision_outcome_label(outcome);
         metrics::histogram!(METRIC_FS_WATCH_REVISION_DURATION_SECONDS, "outcome" => outcome)
             .record(duration.as_secs_f64());
-    }
-}
-
-/// Timing helper for revision durations.
-#[derive(Debug)]
-pub(crate) struct RevisionTimer {
-    started: Instant,
-}
-
-impl RevisionTimer {
-    pub(crate) fn start() -> Self {
-        Self {
-            started: Instant::now(),
-        }
-    }
-
-    pub(crate) fn elapsed(&self) -> std::time::Duration {
-        self.started.elapsed()
     }
 }
 
@@ -340,12 +301,5 @@ mod tests {
             ProcessOutcome::Processed,
             std::time::Duration::from_millis(5),
         );
-    }
-
-    #[test]
-    fn a_fresh_revision_timer_reports_a_non_negative_elapsed() {
-        let timer = RevisionTimer::start();
-
-        assert!(timer.elapsed() < std::time::Duration::from_mins(1));
     }
 }
