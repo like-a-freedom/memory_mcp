@@ -38,9 +38,18 @@ else
   cargo test "${scope[@]}" --locked --lib --bins "${regular[@]}" -- --test-threads=1 "$@"
 fi
 if [[ $profile == optional ]]; then
-  cargo test -p memory_mcp --locked "${features[@]}" --test stdio_source_authority -- --test-threads=1 --exact \
+  cargo test -p memory_mcp --locked "${features[@]}" \
+      --test stdio_source_authority --test fs_watch_integration --test fs_watch_queue_gauge \
+      -- --test-threads=1 --exact \
       modern_stdio_skill_manifests_match_served_resources \
       stdio_grants_read_only_filters_discovery_and_refuses_direct_mutation \
       operator_stdio_is_separate_from_agent_routes \
-      stdio_remember_preserves_path_and_url_without_reading_or_fetching_them "$@"
+      operator_stdio_advertises_success_and_error_output_variants \
+      modern_stdio_missing_app_session_reports_tool_error \
+      operator_stdio_malformed_arguments_have_structured_error \
+      stdio_remember_preserves_path_and_url_without_reading_or_fetching_them \
+      runtime_recovers_a_lease_that_expires_after_startup \
+      reclaimed_revision_rejects_the_previous_claim_even_for_same_worker \
+      queue_depth_counts_only_discovered_revisions \
+      queue_gauge_tracks_runtime_backlog_after_processing "$@"
 fi

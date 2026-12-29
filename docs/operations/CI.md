@@ -230,9 +230,17 @@ a freshly built release CLI with an inbox.
 integration targets by default. Ordinary CI and release validation keep unit
 tests, Clippy, HTTP, recovery, CLI and packaged binary checks. The optional
 profile also exercises stdio skill manifests, read-only grants, operator
-separation and literal path/URL handling. Run embedded process tests serially
+separation, operator output schemas, tool errors and literal path/URL handling.
+It checks recovery after lease expiry, refusal of stale writes and
+the inbox queue gauge as work drains. Run embedded process tests serially
 to avoid competing database startups exhausting their deadlines.
 The shipped CLI still includes `fs-watch`.
+
+The [remote compatibility tests](../../crates/memory-mcp/tests/surrealdb_remote_compat/admission.rs)
+use independent connections to race for the last task or App Session slot.
+They also check that completing a task or closing a session frees its slot.
+Run these ignored tests only against the isolated loopback database used by
+the SurrealDB compatibility job.
 
 ## Local checks
 

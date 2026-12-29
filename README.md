@@ -608,6 +608,9 @@ RUST_LOG=info \
 - Tracks durable revisions: each distinct set of bytes at a path is one
   immutable revision; renaming a file starts a new lineage; deleting a file
   never invalidates memory
+- Resumes an interrupted revision from its stored content when the processing
+  lease expires, even if the server restarted before expiry and the original
+  file has since disappeared
 - One failed file never stops ingestion or MCP; the watcher backend is
   recreated with bounded backoff and then enters a logged degraded state
 
@@ -678,7 +681,8 @@ FsWatchRuntime::start(service, config)
   ├─ Requeue: expired leases + one retry cycle for failed revisions
   │
   ├─ Spawn event bridge: forwards Create/Modify events
-  ├─ Spawn startup scan: enqueues existing supported files recursively
+  ├─ Scan existing files, then reconcile the inbox
+  ├─ Reclaim expired leases and sample queue depth even during a long scan
   └─ Spawn sequential processor: drains the durable inbox revision store
 
   SHARED DISCOVERY (both event bridge and scan)
@@ -689,12 +693,18 @@ FsWatchRuntime::start(service, config)
        ├─ discover_prepared: persist durable prepared-content snapshot
        │
        └─ Processor (sequential, lease-based):
+           ├─ renew the lease while ingesting, extracting and retrying
            ├─ ingest → extract (from the durable snapshot, never the path)
            ├─ retry transient failures (bounded, exponential)
            └─ mark processed; failed revisions requeue once per startup
 ```
 
 </details>
+
+The `memory_fs_watch_queue_depth` gauge counts discovered revisions waiting
+for a worker. The runtime samples it at startup and every five seconds.
+Processing revisions contribute to `memory_fs_watch_inflight`. Failed revisions
+count toward queue depth only once requeued.
 
 #### Revision and deduplication behavior
 
@@ -934,6 +944,13 @@ this, so it is an API-only surface.
 The browser operator API uses `MEMORY_MCP_HTTP_OPERATOR_IDENTITIES`,
 an allowlist of `issuer|hex(subject_verifier)` entries. Operators
 audit, retry, suspend, resume, purge and inspect recovery status.
+Use `GET /api/v1/operator/recovery/status` to check tenant deletion recovery.
+The response contains a single `status` field. `ok` means no deletions are
+pending. `pending` includes work with a live lease. `stalled` means at least
+one deletion started five or more minutes ago and has no live lease.
+A failed registry read returns HTTP 503 with `status: "unavailable"`.
+Check the registry and worker logs before drawing conclusions about recovery.
+
 The [MCP operator catalog](#operator-connections) has a separate API key
 allowlist.
 
@@ -1514,7 +1531,7 @@ Read only by the `memory_mcp_http` binary built with the `streamable-http` featu
 | `MEMORY_MCP_HTTP_PREFLIGHT_REQUEST_LIMIT` | `usize` | `20` | Process-wide concurrent MCP preflight body reservations. Admission does not wait; exhaustion returns `503` |
 | `MEMORY_MCP_HTTP_PREFLIGHT_BYTES` | bytes | `67108864` (64 MiB) | Process-wide budget for raw body bytes reserved and charged during preflight; not an RSS limit. A request that cannot reserve its declared or observed bytes returns `503` |
 | `MEMORY_MCP_HTTP_REQUEST_DEADLINE_SECS` | seconds | `120` | Ordinary request handler deadline; does not apply to `subscriptions/listen` |
-| `MEMORY_MCP_HTTP_SHUTDOWN_GRACE_SECS` | seconds | `30` | Time the server waits for in-flight requests and SSE streams during shutdown |
+| `MEMORY_MCP_HTTP_SHUTDOWN_GRACE_SECS` | seconds | `30` | Grace period for requests, SSE streams and running maintenance jobs. After cancellation the scheduler waits up to five more seconds, capped by the same setting. An interrupted worker's lease may need to expire before another replica takes over. |
 
 **SurrealDB (control Registry and tenant engine)**: required
 
@@ -1602,7 +1619,7 @@ that would otherwise be unreachable.
 | `MEMORY_MCP_HTTP_MAX_INGESTED_BYTES` | `u64` | Cumulative ingested source bytes per tenant |
 | `MEMORY_MCP_HTTP_MAX_EPISODE_COUNT` | `u64` | Total episode count per tenant |
 | `MEMORY_MCP_HTTP_INGEST_PER_MINUTE` | `u32` | Accepted write requests per tenant per 60-second window |
-| `MEMORY_MCP_HTTP_MAX_OPEN_APP_SESSIONS` | `u32` | Concurrent App Sessions per tenant |
+| `MEMORY_MCP_HTTP_MAX_OPEN_APP_SESSIONS` | `u32` | Concurrent App Sessions per tenant across HTTP replicas |
 | `MEMORY_MCP_HTTP_MAX_ACTIVE_API_KEYS` | `u32` | Active API keys per account |
 | `MEMORY_MCP_HTTP_PER_TENANT_REQUEST_CONCURRENCY` | `u32` | Concurrent ordinary requests per tenant |
 | `MEMORY_MCP_HTTP_EXTRACTION_CONCURRENCY` | `u32` | Concurrent `extract` operations per tenant |
@@ -1634,14 +1651,14 @@ authorization keep streaming.
 | `MEMORY_MCP_HTTP_PREFLIGHT_REQUEST_LIMIT` | `usize` | `20` | Concurrent MCP preflight body reservations |
 | `MEMORY_MCP_HTTP_PREFLIGHT_BYTES` | `usize` | `67108864` (64 MiB) | Aggregate accounted raw body bytes copied during preflight; not an RSS limit |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_LIMIT` | `u32` | `32` | Global concurrent `subscriptions/listen` admission budget (separate from ordinary requests) |
-| `MEMORY_MCP_HTTP_MAINTENANCE_PARALLELISM` | `usize` | `4` | Scheduler maintenance-job concurrency |
+| `MEMORY_MCP_HTTP_MAINTENANCE_PARALLELISM` | `usize` | `4` | Maximum concurrent maintenance jobs per process. Each category runs at most once at a time. Other due categories can start while slots remain free. |
 | `MEMORY_MCP_HTTP_MAINTENANCE_CLIENT_CAPACITY` | `usize` | `32` | Maximum cached namespace-bound sessions used by process-level maintenance jobs |
 | `MEMORY_MCP_HTTP_MAINTENANCE_CLIENT_METADATA_BYTES` | bytes | `1048576` (1 MiB) | Accounted budget for maintenance-session keys and pool slots; excludes SDK, socket, allocator and process memory |
 | `MEMORY_MCP_HTTP_MAINTENANCE_CLIENT_IDLE_TTL_SECS` | seconds | `300` (5 min) | Idle time before an unused maintenance session is evicted |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_QUEUE_CAPACITY` | `usize` | `64` | Bounded per-listener event queue; slow consumers are disconnected |
 | `MEMORY_MCP_HTTP_SUBSCRIPTION_AUTH_RECHECK_SECS` | seconds | `30` | Maximum interval between authorization re-checks for an open stream |
 | `MEMORY_MCP_HTTP_TASK_RETENTION_SECS` | seconds | `604800` (7 days) | How long completed durable Tasks are kept before the scheduler removes them |
-| `MEMORY_MCP_HTTP_TASK_QUEUE_CAPACITY` | `usize` | `256` | Bounded durable Task queue capacity |
+| `MEMORY_MCP_HTTP_TASK_QUEUE_CAPACITY` | `usize` | `256` | Per-tenant limit across replicas for queued, running and cancellation-requested tasks, including operator re-embedding. Joining an existing task uses no extra slot. |
 | `MEMORY_MCP_HTTP_TASK_SYNC_MAX_BYTES` | `usize` | `1048576` (1 MiB) | Synchronous `remember` threshold. Larger allowed batches require negotiated Tasks. |
 | `MEMORY_MCP_HTTP_REPLICA_ID` | string | unset (falls back to process PID) | Stable replica identity. Set in multi-replica deployments; the PID fallback is safe only for a single process |
 
