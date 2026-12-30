@@ -299,3 +299,15 @@ Hint-composition work is closed for now: topic-only is an
 interaction, not a rule. Next independent candidate: S strict-query
 definition (single response vs cursor following) and the 512-candidate
 pool, which these 78-note stores cannot reach.
+
+## 30 December 2026 · S definition and the 512 pool (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H59 · strict S is a single response; following cursors would help | **Confirmed.** All 56 S searches returned one page (17–64 items, 28 limited), no cursor. In-response required passages: 36/104 (first-8: 9, later in response: 27) — exactly the archived S count. Bound 34, nomatch 34. | S has no continuation path. Do not count S paging as a lever. |
+| H60 · at 600 notes the 512 pool, not the 64 selection, drops required notes | **Inconclusive from the public API.** One 600-note Iveroak store (notes at day 300, dense repetitions): H/B with role 0 keep C first, D excluded; role 1 excludes both; topic-only keeps both first; S excludes both. Core window recovers both C and D (5 of 6 notes in core). Exhausted wide searches cap at 64 with `selection_limit` in all arms. | The loss is real at 600 notes and core-narrowing recovers it, but pool (512) vs selection (64) cannot be separated from public responses. Needs internal instrumentation or a store sized to straddle 512 with a controlled match count. Do not claim a pool fix. |
+
+No scheduled pauses: the loop runs continuously until cancelled or
+the 24-hour window ends. Next: H61 cost/latency of topic-only vs B
+on replayed stores, then a 512-straddling store with exactly 500 vs
+520 matching repetitions.
