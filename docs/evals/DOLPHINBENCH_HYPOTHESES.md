@@ -335,3 +335,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H64 · old notes are buried by observed date | **Rejected; write order dominates.** Notes at day 10 written first: all arms exclude both required notes. The same store written in reverse order (notes written last): topic-only keeps both first, H/B role 0 keep C first. Observed dates are identical in both stores. | Ranking follows insertion order here, not `observed_at`. Import order is therefore a retrieval variable. Before any import-order change, test on a DolphinBench-scale store and measure harms (stale notes written last would surface first). |
+
+## 30 December 2026 · notes written last (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H65 · writing the six notes last rescues early-dated notes | **Supported.** Day-10 notes written after all 594 repetitions behave like the reversed store: topic-only keeps both first, H/B role 0 keep C first. Observed dates unchanged. | The lever is write order, not date handling. An import that writes chronologically buries early history under later writes at 600 notes. Test at DolphinBench scale before proposing any import-order change; stale-first risks apply in reverse. |
