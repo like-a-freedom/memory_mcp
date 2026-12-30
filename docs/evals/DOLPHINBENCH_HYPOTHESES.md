@@ -329,3 +329,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H63 · hint composition rescues old notes | **No.** With notes at day 10 of 600, all arms (H, B, topic-only, S, both roles) exclude both C and D; core recovers both. Notes at day 590 behave like day 300 (topic-only keeps both first). | Recency, not hint wording, dominates at this scale. Topic-only helps only when the notes are not buried. A caller-supplied window remains the only recovery shown. |
+
+## 30 December 2026 · write order vs observed time (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H64 · old notes are buried by observed date | **Rejected; write order dominates.** Notes at day 10 written first: all arms exclude both required notes. The same store written in reverse order (notes written last): topic-only keeps both first, H/B role 0 keep C first. Observed dates are identical in both stores. | Ranking follows insertion order here, not `observed_at`. Import order is therefore a retrieval variable. Before any import-order change, test on a DolphinBench-scale store and measure harms (stale notes written last would surface first). |
