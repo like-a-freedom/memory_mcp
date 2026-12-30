@@ -281,7 +281,9 @@ composition work until independent histories exist.
 | H56 · a required query on the project beats hints for it | **No difference here.** H with `hints=project + topic` (no role, no query) gives C first 30, D first 12, excluded 24, A first 16, E first 0, identical to B topic-only. | The gain comes from dropping the role hint, not from requiring the project. In these templates every required note names the project, so this does not prove requiring it is safe in general. |
 
 Density split (B vs topic-only, 28 variants each): dense projects
-C first 12 vs 16, D first 2 vs 6, excluded 28 vs 12; sparse projects
-C first 10 vs 14, D first 4 vs 6, excluded 20 vs 12. The topic-only
-gain appears in both densities, larger when dense. Still synthetic
-only; do not change guidance until independent histories confirm.
+C first 12 vs 24, D first 2 vs 12, excluded 32 vs 8; sparse projects
+C first 10 vs 6, D first 4 vs 0, excluded 8 vs 16. Topic-only wins
+only when dense (role terms saturate the repetitions); on sparse
+projects dropping the role hint loses. The effect is an interaction,
+not a general hint rule. Still synthetic only; do not change
+guidance until independent histories confirm.
