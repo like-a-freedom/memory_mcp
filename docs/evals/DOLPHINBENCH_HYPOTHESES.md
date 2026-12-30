@@ -262,3 +262,14 @@ Next: test whether a core-style narrow window supplied by the caller
 (e.g. a date range the user states) recovers the 14 admission cases
 in the wide replay, without using the answer key. If yes, the lever
 is caller-supplied windows, not server ranking.
+
+## 30 December 2026 · hint composition on replayed crowded stores (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H54 · dropping one hint word helps | **Mixed.** `query=project, hints=role`: first 30, later 8, excluded 58 (worse than B). `query=project` alone: all 96 required passages in the 64 but none in the first 8 (repetitions crowd the top). | Role-only and project-only are worse. Keep a discriminating hint. |
+| H55 · dropping the role hint (topic only) helps | **Promising on this synthetic set.** `query=project, hints=topic` vs B (`hints=topic + role`): C first 30 vs 22, D first 12 vs 6, excluded 24 vs 48 of 104. Safety unchanged: A first 16 vs 17, A first without C first 4 vs 4, without D first 12 vs 13, namesake E first 0 vs 0. Role wording no longer matters (both roles identical searches). | Do not adopt yet. Synthetic templates share layouts; the role word may be load-bearing in real histories. Needs independent histories and an agent trial with harms, before any guidance change. |
+
+Next: check the same topic-only change under H (no required query),
+and whether it survives non-dense projects only. Then stop hint
+composition work until independent histories exist.
