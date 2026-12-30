@@ -347,3 +347,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H66 · write-order burial persists at 3,000 notes | **Supported.** Day-10 notes, chronological write: all arms exclude both required notes. Notes written last: topic-only keeps both first, H/B role 0 keep C first, identical to 600. | The effect is not a small-store artefact. Any import-order proposal must first measure stale-note exposure (next test), then a paired agent trial. |
+
+## 30 December 2026 · stale exposure under notes-last (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H67 · notes-last exposes the stale assignment A unopposed | **Not here.** 3,000-note notes-last store, first 8: topic-only shows A, C, D, F; B shows A, C, F. A always appears with its correction C. | Writing the six notes together keeps A opposed. A full reverse import would separate notes from their corrections by write order; that harm is untested and blocks any import-order proposal. |
