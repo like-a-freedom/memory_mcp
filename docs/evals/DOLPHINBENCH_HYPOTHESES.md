@@ -323,3 +323,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H62 · crossing 512 matching notes drops required notes from the pool | **No observable cliff.** Identical wide-search outcomes at 510, 530 and 600 total notes (all repetitions carry both role terms): H/B role 0 keep C first, D excluded; role 1 excludes both; topic-only keeps both first; S excludes both. Core recovers both at every size. | The 512 pool does not present as a public cliff in this layout. Losses are selection-level (64) and hint-composition-level. Do not pursue a pool-size change on this evidence. |
+
+## 30 December 2026 · note position at 600 notes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H63 · hint composition rescues old notes | **No.** With notes at day 10 of 600, all arms (H, B, topic-only, S, both roles) exclude both C and D; core recovers both. Notes at day 590 behave like day 300 (topic-only keeps both first). | Recency, not hint wording, dominates at this scale. Topic-only helps only when the notes are not buried. A caller-supplied window remains the only recovery shown. |
