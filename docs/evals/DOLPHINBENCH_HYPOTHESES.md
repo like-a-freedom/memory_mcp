@@ -341,3 +341,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H65 · writing the six notes last rescues early-dated notes | **Supported.** Day-10 notes written after all 594 repetitions behave like the reversed store: topic-only keeps both first, H/B role 0 keep C first. Observed dates unchanged. | The lever is write order, not date handling. An import that writes chronologically buries early history under later writes at 600 notes. Test at DolphinBench scale before proposing any import-order change; stale-first risks apply in reverse. |
+
+## 30 December 2026 · DolphinBench scale (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H66 · write-order burial persists at 3,000 notes | **Supported.** Day-10 notes, chronological write: all arms exclude both required notes. Notes written last: topic-only keeps both first, H/B role 0 keep C first, identical to 600. | The effect is not a small-store artefact. Any import-order proposal must first measure stale-note exposure (next test), then a paired agent trial. |
