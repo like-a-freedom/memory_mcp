@@ -353,3 +353,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H67 · notes-last exposes the stale assignment A unopposed | **Not here.** 3,000-note notes-last store, first 8: topic-only shows A, C, D, F; B shows A, C, F. A always appears with its correction C. | Writing the six notes together keeps A opposed. A full reverse import would separate notes from their corrections by write order; that harm is untested and blocks any import-order proposal. |
+
+## 30 December 2026 · reverse-import harm (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H68 · full reverse import surfaces stale assignments unopposed | **Supported.** 3,000 notes, assignment day 10, correction day 2990. Forward: correction first, assignment absent from first 8 (both T and B). Reverse: assignment first, correction absent, in both arms. | Reverse import is unsafe as a general fix. The write-order gain (H64–H66) is bought by inverting staleness. Any import-order change needs a validity-aware ranking, not a write-order trick. |
