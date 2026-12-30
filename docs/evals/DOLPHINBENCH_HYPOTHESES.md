@@ -234,3 +234,20 @@ H and B). If a runner is missing, write a minimal offline replay
 script under `crates/eval-harness/participants/dolphinbench/` only
 if it is pure test tooling, then re-run the same 14 projects and
 compare against `crowded/membership.csv`. No product code changes.
+
+## 30 December 2026 · crowded replay on the current binary (offline, no agent)
+
+Replayed the 14 synthetic crowded projects from
+`docs/evals/crowded/` with a scratch-only stdio driver (batching
+`remember` in groups of 64, `hints` as one string, window
+observation [0,78), `valid_at` day 80), current debug binary.
+No product code changed.
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H51 · admission loss behind `selection_limit` changed since 3.5.0 | **Unchanged.** H and B each: C first 22 / later 16 / bound 18 (identical to `crowded/membership.csv`); D first 6 / later 12 / excluded 30 (archived: bound 18 + nomatch 12). Total excluded 48/104 required passages, exactly as on 27 December. All 56 H/B wide searches hit the 64-source bound with 8 pages. | Admission is the stable bottleneck. Any fix must change candidate selection, not paging or page detail. |
+| H52 · `page_size: 16` rescues the first page | **No.** H/B first-16: 30 passages vs first-8: 28; later 26 vs 28; bound still 48. Only two passages move up; the excluded set is identical. | Keep default 8. `page_size` is a convenience, not an admission fix. |
+
+Next: separate the 30 D exclusions into bound (in core window, lost
+at 64) vs nomatch (no lexical match) on the replayed stores, to size
+the admission problem before proposing any selection change.
