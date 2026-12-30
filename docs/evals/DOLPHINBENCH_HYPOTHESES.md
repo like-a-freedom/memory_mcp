@@ -311,3 +311,9 @@ No scheduled pauses: the loop runs continuously until cancelled or
 the 24-hour window ends. Next: H61 cost/latency of topic-only vs B
 on replayed stores, then a 512-straddling store with exactly 500 vs
 520 matching repetitions.
+
+## 30 December 2026 · cost of topic-only (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H61 · topic-only costs more time or bytes | **No.** First recall on replayed stores: median 78–88 ms and ~3.3–3.9 KB for both B and topic-only, 8 items each; topic-only ~4 ms faster (noise). | Cost is not a reason to prefer B. The remaining objection is the sparse loss (H56), not cost. |
