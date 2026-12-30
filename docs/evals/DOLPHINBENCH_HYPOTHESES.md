@@ -359,3 +359,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H68 · full reverse import surfaces stale assignments unopposed | **Supported.** 3,000 notes, assignment day 10, correction day 2990. Forward: correction first, assignment absent from first 8 (both T and B). Reverse: assignment first, correction absent, in both arms. | Reverse import is unsafe as a general fix. The write-order gain (H64–H66) is bought by inverting staleness. Any import-order change needs a validity-aware ranking, not a write-order trick. |
+
+## 30 December 2026 · cursor cannot undo reverse import (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H69 · paging recovers the correction in a reverse-written store | **Rejected.** Exhausting all 8 pages (64 sources) in the reverse store: assignment rank 1, correction absent entirely (T and B). | Write order decides admission to the 64, not just page order. Paging cannot repair an inverted import. |
