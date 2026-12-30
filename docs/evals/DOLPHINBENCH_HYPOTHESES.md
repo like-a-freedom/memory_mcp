@@ -365,3 +365,9 @@ on replayed stores, then a 512-straddling store with exactly 500 vs
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H69 · paging recovers the correction in a reverse-written store | **Rejected.** Exhausting all 8 pages (64 sources) in the reverse store: assignment rank 1, correction absent entirely (T and B). | Write order decides admission to the 64, not just page order. Paging cannot repair an inverted import. |
+
+## 30 December 2026 · admission chooses between assignment and correction (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H70 · forward import keeps both assignment and correction in the 64 | **Rejected.** Forward store: correction rank 1, assignment absent from all 64. Reverse store: assignment rank 1, correction absent. | Admission keeps exactly one side of a correction pair in this layout. The choice follows write order. A validity-aware ranking (prefer the later-observed version when both match) would be a server change; no evidence yet that it is safe for namesakes and exceptions. |
