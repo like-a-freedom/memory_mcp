@@ -217,3 +217,20 @@ sources reach the agent before the first effect, using archived
 requests only; (3) no-call failure analysis (46 tasks) — what the
 agent saw before deciding not to act. No code changes until a
 candidate clears its predeclared gate.
+
+## 30 December 2026 · continued cycle (still no code change, no paid calls)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H47 · no-call failures never read memory | **Rejected.** Of 46 `no_call` failures in `tasks.csv`, 44 had reads (108 reads total). 39/108 reads were empty (36%, vs 25% overall). Selector mix: query 58, hints 36, query_hints 8, cursor 4, ids 2. | No-call failures are mostly empty-read failures, not skipped reads. Fixing strict-query emptiness (H46) is the only lever that touches them; no new guidance without a paired test. |
+| H48 · a single-word probe on the known day recovers residual gaps | **Diagnostic only.** In `day.csv`, a strict one-run probe found the source in 84/97 residual occurrences (all alpha; numeric/mixed 0), but the day filter was applied post hoc after grading and gives away the location. 108/255 positive probes also returned other primaries. | Not deployable as designed. A caller-visible signal that picks the day without the answer key is required first (open question, unchanged). |
+| H49 · `overview` first page beats the original first page | **Marginal.** `depth.csv` (185 tasks): first page gained in 61 tasks, overview in 64; overview-only 3, first-only 0. Both >0 in 61. Selection limit hit in 165/185. | Page detail alone adds almost nothing; paging (`second_added` 17, `later_added` 46) matters more. Consistent with keeping `page_size: 8` default. |
+| H50 · residual gaps are unreachable by paging/windows | **Partially rejected.** `residual > 0` in 66/185 tasks after all diagnostics, but `second_added`/`later_added`/`window_added` each recovered gaps in 17/46/40 tasks. | Admission (165/185 limited) is the bottleneck, not depth alone. Candidate 1 (admission) stays first; it needs a runnable crowded replay on the current binary. |
+
+Next: build the current binary once and check whether the crowded
+synthetic fixtures (`docs/evals/crowded/`) still reproduce the
+27 December admission losses (36 matching notes excluded at 64 in
+H and B). If a runner is missing, write a minimal offline replay
+script under `crates/eval-harness/participants/dolphinbench/` only
+if it is pure test tooling, then re-run the same 14 projects and
+compare against `crowded/membership.csv`. No product code changes.
