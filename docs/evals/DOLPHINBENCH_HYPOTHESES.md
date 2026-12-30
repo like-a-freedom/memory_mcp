@@ -251,3 +251,14 @@ No product code changed.
 Next: separate the 30 D exclusions into bound (in core window, lost
 at 64) vs nomatch (no lexical match) on the replayed stores, to size
 the admission problem before proposing any selection change.
+
+## 30 December 2026 · D exclusions: admission vs nonmatch (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H53 · all 30 D exclusions are admission losses | **Mostly true.** On 18 project/order variants with a D-bound wide search, D was present in the 6-day core window under hints for 14; absent for Durandel and Осмера in both write orders (split-bare layouts). That is 14/18 admission losses, 4/18 true nonmatches, consistent with the archived 18 bound + 12 nomatch split across arms. | Admission fix can at most recover the 14/18 share here. Nonmatch needs wording the note actually contains (the workplace note names neither topic nor role in split-bare). Do not broaden hints blindly: it would spend the same 64 slots on repetitions. |
+
+Next: test whether a core-style narrow window supplied by the caller
+(e.g. a date range the user states) recovers the 14 admission cases
+in the wide replay, without using the answer key. If yes, the lever
+is caller-supplied windows, not server ranking.
