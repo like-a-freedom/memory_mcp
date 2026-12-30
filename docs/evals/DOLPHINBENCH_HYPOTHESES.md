@@ -181,3 +181,39 @@ has shown a repeatable gain in completed tasks on independent histories.
 * [A separate topic search](FINDINGS.md#still-a-hypothesis) exposed eight
   more facts in simulation at the cost of 27 reads and 210,673 bytes.
   Its effect on completed actions under a fixed budget remains unknown.
+
+## 30 December 2026 · offline cycle (no code change, no paid calls)
+
+Recounts of the archived 25 December CSVs only. `effect.csv` and
+`depth.csv` cover exactly the 185 tasks with incomplete primary links
+before the first checked effect, so `seen == facts` is impossible in
+them by construction. All numbers below were recomputed from
+`docs/evals/dolphinbench-2026-12-25/*.csv`.
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H37 · failures with all links seen are a separate class | **Not testable from `effect.csv`.** It excludes every complete-coverage task. The 71 all-link failures cited above come from the full-run replay, not this file. | Do not use `effect.csv` for coverage-complete failures. Rebuild the split from `tasks.csv` plus per-read evidence before testing. |
+| H38 · spare budget explains incomplete-link failures | **Trivial in this subset.** All 119 failures in `effect.csv` have `spare > 0`; 77 also have an unused cursor. Spare budget is a property of the attempt, not evidence the agent would spend it. | Keep as a budget-opportunity descriptor only. No intervention. |
+| H39 · missing facts are mostly number-bound | **Rejected as a dominant cause.** Of 145 missing-fact rows in `missing.csv`, 76 had a number in the search but only 1 had all terms; optional first/overview recovered 45/48. | Numbers alone do not explain the gaps. Term coverage is the binding constraint. |
+| H40 · difficulty is persona-specific | **Weak.** Pass rates: Alex 82/200, Morgan 119/200, Riley 116/200. But fact-count mix differs (Riley has 83 multi-fact tasks vs Alex 49); within 1–2 facts Alex 63/148, Morgan 95/163, Riley 72/116. | Do not tune per persona. Stratify by fact count first. |
+| H41 · failures split into disjoint direct/semantic/no-call modes | **Supported descriptively.** Complete failures (279): direct 24, semantic 211, no-call 46, never co-occurring; 278/279 had `action_pass < actions`. | Semantic grading dominates. Retrieval fixes cannot address the 46 no-call failures; keep modes separate in future trials. |
+| H42 · anchor-day visibility is broken | **Ruled out.** All 600 anchor rows have `readable_facts == facts`, none filtered, all same-day. | Import/visibility at anchor is sound. Do not revisit without new evidence. |
+| H43 · following a cursor closes gaps | **Low yield.** `continuations.csv`: 24/409 continuations closed a gap (20 hints, 4 query). | Cursor following alone is not a lever. |
+| H44 · residual gaps survive paging and windows | **Supported.** `depth.csv` (185 tasks): `left > 0` in 28, `res_second` 7, `res_later` 18, `res_window` 16 (overlapping by design). | Residual gaps need candidate admission, not more paging. |
+| H45 · passing tasks cost more tokens | **Observed, not causal.** Median tokens: pass 13,567 vs fail 11,828; mean 16,080 vs 13,929. Passing attempts do more work. | Do not use token count as a quality signal. Cost per completion must be judged on paired arms. |
+| H46 · empty reads concentrate in strict query | **Supported.** 276/1,102 reads empty: query 253, query_hints 16, hints 7. Invalid arguments: 13 total (query 7, ids 5, hints 1). | Strict `query` emptiness is the main read failure mode; hints rarely empty. Already covered by the combined-miss guidance. |
+
+Cross-check on `alternate.csv` (185 tasks, 309 unlinked facts): 5-word
+matches in unlisted sources total 59, but control facts match 1,133
+times over 63,605 comparisons. Short-phrase overlap is mostly noise;
+only 8-word matches (19) are plausibly distinctive, and 4 of those
+were also sent. Do not rank by phrase overlap.
+
+**Next cycle candidates (untested):** (1) candidate-admission loss
+behind `selection_limit` in crowded histories, measured offline by
+replaying the current binary on synthetic crowded stores; (2) a
+paired offline check of whether `page_size: 16` changes *which*
+sources reach the agent before the first effect, using archived
+requests only; (3) no-call failure analysis (46 tasks) — what the
+agent saw before deciding not to act. No code changes until a
+candidate clears its predeclared gate.
