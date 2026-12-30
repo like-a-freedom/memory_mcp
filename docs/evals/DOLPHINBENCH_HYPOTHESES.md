@@ -287,3 +287,15 @@ only when dense (role terms saturate the repetitions); on sparse
 projects dropping the role hint loses. The effect is an interaction,
 not a general hint rule. Still synthetic only; do not change
 guidance until independent histories confirm.
+
+## 30 December 2026 · density interaction mechanism (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H57 · first-page repetition share predicts when to drop the role hint | **Rejected.** On B first pages, repetition count is higher on sparse (4.0) than dense (2.7), yet B loses on dense. Paired first-page required hits: topic-only wins 19 (16 dense, 3 sparse), loses 9 (all sparse). The caller cannot see the candidate pool that saturates. | No first-page signal. Do not add a client-side drop-the-role rule. |
+| H58 · the density interaction follows the flag, not project identity | **Supported.** Flipping `dense` for all 14 projects (stores rebuilt, first-page required hits): topic-only vs B on dense 0.857 vs 0.429, on sparse 0.286 vs 0.607, same direction as the original (1.286 vs 0.5; 0.214 vs 0.5). | The mechanism is role-term saturation of repetitions, not template identity. A server-side fix would need to deprioritise repeated boilerplate, which earlier tests (ROUTINE_LOGS) already rejected as a general rule. Keep as research only. |
+
+Hint-composition work is closed for now: topic-only is an
+interaction, not a rule. Next independent candidate: S strict-query
+definition (single response vs cursor following) and the 512-candidate
+pool, which these 78-note stores cannot reach.
