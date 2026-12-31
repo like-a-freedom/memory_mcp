@@ -679,3 +679,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H122 · duplicate ids are deduplicated | **No.** `[id, id]` returns 2 items. | `ids` preserves the request list. Callers should deduplicate before calling. |
+
+## 31 December 2026 · `retract` edge cases (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H123 · retracting an unknown id errors | **No.** Unknown id returns per-item `status: unavailable`. Empty `ids` and missing `reason` return `invalid_arguments`. | `retract` reports unknown ids per item, like `ids` recall (H121). |
