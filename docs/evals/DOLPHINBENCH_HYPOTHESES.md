@@ -805,3 +805,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H143 · `include_partial: true` adds related sources | **Not here.** `query hoist L-4` with true, false or omitted all return only the exact note. | No related addition was observed in this layout. Do not expect `include_partial` to surface neighbours that miss a required term. |
+
+## 31 December 2026 · detail length caps (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H144 · strict `query` marks truncated items | **No flag here.** A 1,530-character note returns 300 chars at `brief`, 1,200 at `standard`, full at `full`, with no `partial_match` or `preview_offset` on the item. | Length caps apply per detail. In this strict path truncation is not flagged on the item; verify with `detail: full` when the text matters. |
