@@ -523,3 +523,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H96 · writing C three times at day 300 rescues it | **No.** One or three copies at the same position: hints first 8 are repetitions in both. | Duplication at the same write position does not help. Only a later write position does (H82). |
+
+## 31 December 2026 · `identity` assertion (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H97 · declaring the same `identity` on A and C rescues both | **No.** With and without the identity assertion, hints first 8 are repetitions. | Identity metadata does not affect admission here. |
