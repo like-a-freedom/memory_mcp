@@ -595,3 +595,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H108 · `page_size` outside 1-64 is clamped | **No.** 0 and 65 return `invalid_arguments`; 1 and 64 are accepted. | Bounds are enforced, not clamped. |
+
+## 31 December 2026 · cursor combinations (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H109 · a cursor can be combined with fresh hints or a new `page_size` | **No.** Cursor alone returns the next 8; adding `hints` or `page_size` returns `invalid_arguments`. | Cursors are exclusive. Changing the search means a new recall, not a cursor variant. |
