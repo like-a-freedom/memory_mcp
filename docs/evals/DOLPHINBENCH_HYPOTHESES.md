@@ -817,3 +817,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H145 · `overview` returns a prefix only | **No.** For a term deep in a long note, `overview` returns a 300-char excerpt starting at `preview_offset` 1106, containing the term. | Overview excerpts are term-centred. A present `preview_offset` (even 0) marks clipped text; verify by `ids` with `full` detail. |
+
+## 31 December 2026 · cursor continues a long source (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H146 · a cursor moves to the next source | **No, for split sources.** `brief` on a 1,300-char note returns 300 chars with a cursor; following it returns the next 300 chars of the same note. | A cursor first exhausts the current source. Check `source_offset`/`next_source_offset` before assuming the next page is a new source. |
