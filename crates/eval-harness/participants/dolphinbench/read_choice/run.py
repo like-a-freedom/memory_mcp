@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -10,7 +9,7 @@ from action_choice_live import export, read
 from read_choice.capture import capture, measurements
 from read_choice.panel import controls, scenarios
 from release import sha
-from replay_evidence import replay_binary
+from replay_evidence import current_binary
 
 INPUTS = Path(__file__).resolve().parents[5] / "docs/evals/read-choice"
 
@@ -114,17 +113,12 @@ def run(out, binary, *, controls_only=False):
     out.mkdir(mode=0o700, exist_ok=False)
     cases = list(schedule(controls_only=controls_only))
     journal = out / "observations.jsonl"
-    with replay_binary(binary) as digest, journal.open("x") as f:
-        version = subprocess.check_output(
-            [binary, "--version"], env={}, timeout=10, text=True
-        )
-        if version.strip() != "memory_mcp 3.5.0":
-            raise ValueError("Unexpected server version")
+    with current_binary(binary) as build, journal.open("x") as f:
         collect(cases, lambda c: capture(binary, c), f)
     with (out / "manifest.json").open("x") as f:
         json.dump(
             {
-                "server": digest,
+                **build,
                 "cases": cases,
                 "journal": sha(journal),
                 "controls_only": controls_only,

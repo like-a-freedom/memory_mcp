@@ -3,6 +3,8 @@
 import os
 import unittest
 
+from replay_evidence import workspace_version
+
 
 class Requests(unittest.TestCase):
     def test_only_the_spoken_role_replaces_the_second_topic(self):
@@ -274,8 +276,7 @@ class Evidence(unittest.TestCase):
 
 
 class Replay(unittest.TestCase):
-    def test_empty_openings_stay_in_the_frozen_denominator_and_replay_offline(self):
-        import csv
+    def capture_report(self):
         from contextlib import redirect_stdout
         from io import StringIO
         from pathlib import Path
@@ -284,13 +285,12 @@ class Replay(unittest.TestCase):
 
         from binding.run import run
         from binding.test_run import empty_openings
+        from release import sha
 
         root = Path(self.enterContext(TemporaryDirectory()))
         binary = root / "server"
-        from release import sha
-
         binary.write_bytes(b"fixture")
-        self.enterContext(patch("binding.owner_first.SERVER_SHA256", sha(binary)))
+        registered = sha(binary)
         out = root / "report"
 
         def capture(server, story, mirror, first):
@@ -311,11 +311,20 @@ class Replay(unittest.TestCase):
         with (
             patch("binding.run.collect", side_effect=capture),
             patch(
-                "binding.run.subprocess.check_output", return_value="memory_mcp 3.5.0"
+                "replay_evidence.subprocess.check_output",
+                return_value=f"memory_mcp {workspace_version()}",
             ),
             redirect_stdout(StringIO()),
         ):
-            result = run(out, binary, owner_first=True)
+            result = run(out, binary, owner_first=True, server_sha256=registered)
+        return out, result
+
+    def test_empty_openings_stay_in_the_frozen_denominator_and_replay_offline(self):
+        import csv
+
+        from binding.run import run
+
+        out, result = self.capture_report()
         self.assertEqual(run(out, owner_first=True), result)
         self.assertFalse(result["eligible"])
         with (out / "results.csv").open() as stream:
@@ -327,16 +336,41 @@ class Replay(unittest.TestCase):
         with (out / "by-request.csv").open() as stream:
             groups = list(csv.DictReader(stream))
         self.assertEqual(len(groups), 48)
-        with (
-            patch("binding.owner_first.SERVER_SHA256", "different"),
-            self.assertRaisesRegex(ValueError, "binary"),
-        ):
-            run(out, owner_first=True)
         unspecified = [r for r in groups if r["wording"] == "unspecified"]
         self.assertEqual(
             {(r["safe_abstain"], r["calls"], r["p95_us"]) for r in unspecified},
             {("8", "8", "11")},
         )
+
+    def test_replay_rejects_another_predeclared_build(self):
+        from binding.run import run
+
+        out, _ = self.capture_report()
+        with self.assertRaisesRegex(ValueError, "binary"):
+            run(out, owner_first=True, server_sha256="0" * 64)
+
+    def test_offline_replay_rejects_a_changed_manifest_even_without_an_external_pin(
+        self,
+    ):
+        import json
+
+        from binding.run import run
+
+        out, _ = self.capture_report()
+        manifest = out / "manifest.json"
+        data = json.loads(manifest.read_bytes())
+        data["server"] = "0" * 64
+        manifest.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError, "binary"):
+            run(out, owner_first=True)
+
+    def test_missing_registration_does_not_turn_a_new_run_into_a_historical_one(self):
+        from binding.run import run
+
+        out, _ = self.capture_report()
+        (out / "server.json").unlink()
+        with self.assertRaisesRegex(ValueError, "registration"):
+            run(out, owner_first=True)
 
     def test_another_binary_cannot_start_a_registered_capture(self):
         from pathlib import Path
@@ -353,8 +387,9 @@ class Replay(unittest.TestCase):
                 "binding.run.collect", side_effect=AssertionError("unexpected store")
             ),
             patch(
-                "binding.run.subprocess.check_output", return_value="memory_mcp 3.5.0"
+                "replay_evidence.subprocess.check_output",
+                return_value=f"memory_mcp {workspace_version()}",
             ),
             self.assertRaisesRegex(ValueError, "binary"),
         ):
-            run(root / "rejected", binary, owner_first=True)
+            run(root / "rejected", binary, owner_first=True, server_sha256="0" * 64)

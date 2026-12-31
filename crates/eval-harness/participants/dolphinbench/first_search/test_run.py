@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from first_search.run import run
 from first_search.search import View
+from replay_evidence import workspace_version
 
 
 class Frozen(unittest.TestCase):
@@ -21,8 +22,8 @@ class Frozen(unittest.TestCase):
         self.enterContext(redirect_stdout(StringIO()))
         self.enterContext(
             patch(
-                "first_search.run.subprocess.check_output",
-                return_value="memory_mcp 3.5.0",
+                "replay_evidence.subprocess.check_output",
+                return_value=f"memory_mcp {workspace_version()}",
             )
         )
         self.capture = self.enterContext(

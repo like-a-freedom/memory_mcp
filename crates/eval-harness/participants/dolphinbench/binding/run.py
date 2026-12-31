@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from action_choice_live import export
@@ -12,7 +11,7 @@ from binding import responsibility as transfer
 from binding.capture import collect, lookup_first, replay
 from binding.report import by_request, compare, summary
 from release import HERE, sha
-from replay_evidence import replay_binary
+from replay_evidence import current_binary
 
 
 def schedule(study=panel):
@@ -45,7 +44,7 @@ def schedule(study=panel):
                 yield meta, story, key, lookup_before_page
 
 
-def _capture(binary, out, journal, cases, expected_server):
+def _capture(binary, out, journal, cases, server_sha256, *, owner_first):
     out.mkdir(mode=0o700)
 
     def observe(case):
@@ -53,17 +52,13 @@ def _capture(binary, out, journal, cases, expected_server):
         return collect(binary, story, meta["mirror"], lookup_before_page)
 
     with (
-        replay_binary(binary) as server,
+        current_binary(binary, expected_sha256=server_sha256) as build,
         journal.open("xb") as file,
         ThreadPoolExecutor(max_workers=4) as pool,
     ):
-        if expected_server and server != expected_server:
-            raise ValueError("Unexpected server binary")
-        version = subprocess.check_output(
-            [binary, "--version"], env={}, text=True, timeout=10
-        )
-        if version.strip() != "memory_mcp 3.5.0":
-            raise ValueError("Unexpected server version")
+        if owner_first:
+            # Pin this build separately before any store is created.
+            _seal(out / "server.json", build)
         for start in range(0, len(cases), 4):
             jobs = {pool.submit(observe, cases[i]): i for i in range(start, start + 4)}
             failure = None
@@ -77,7 +72,7 @@ def _capture(binary, out, journal, cases, expected_server):
             if failure is not None:
                 raise failure
             print("Checked stores", start + 4, "of", len(cases), flush=True)
-    return server
+    return build
 
 
 def fingerprint(data=panel.INPUTS):
@@ -112,7 +107,9 @@ def _seal(path, data):
             f.write(encoded)
 
 
-def run(out, binary=None, *, responsibility=False, owner_first=False):
+def run(
+    out, binary=None, *, responsibility=False, owner_first=False, server_sha256=None
+):
     if responsibility and owner_first:
         raise ValueError("Select one comparison")
     study = opening if owner_first else transfer if responsibility else panel
@@ -130,16 +127,27 @@ def run(out, binary=None, *, responsibility=False, owner_first=False):
     journal = out / "sessions.jsonl"
     manifest = out / "manifest.json"
     if binary:
-        digest = _capture(
-            binary, out, journal, cases, opening.SERVER_SHA256 if owner_first else None
+        build = _capture(
+            binary, out, journal, cases, server_sha256, owner_first=owner_first
         )
         _seal(
             manifest,
-            {**identity, "server": digest, "inputs": inputs, "journal": sha(journal)},
+            {**identity, **build, "inputs": inputs, "journal": sha(journal)},
         )
     frozen = json.loads(manifest.read_bytes())
-    if owner_first and frozen.get("server") != opening.SERVER_SHA256:
+    if server_sha256 is not None and frozen.get("server") != server_sha256:
         raise ValueError("Unexpected server binary in manifest")
+    if owner_first:
+        registration = out / "server.json"
+        if registration.exists():
+            expected = json.loads(registration.read_bytes())
+            if expected != {k: frozen.get(k) for k in ("server", "server_version")}:
+                raise ValueError("Registered binary and manifest differ")
+        elif (
+            "server_version" in frozen
+            or frozen.get("server") != opening.ORIGINAL_SERVER_SHA256
+        ):
+            raise ValueError("Missing or unexpected server binary registration")
     if (
         any(frozen.get(k) != v for k, v in identity.items())
         or inputs != frozen["inputs"]
@@ -186,6 +194,10 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--server-sha256",
+        help="Require a predeclared build for collection or offline replay",
+    )
     studies = parser.add_mutually_exclusive_group()
     studies.add_argument(
         "--owner-first",
@@ -206,6 +218,7 @@ if __name__ == "__main__":
             run(
                 args.output,
                 args.binary.resolve(strict=True) if args.binary else None,
+                server_sha256=args.server_sha256,
                 responsibility=args.responsibility,
                 owner_first=args.owner_first,
             )

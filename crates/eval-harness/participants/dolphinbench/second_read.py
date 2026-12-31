@@ -16,7 +16,7 @@ if __name__ == "__main__":
 
 from checkpoint import Server, accepted
 from quote_probe import collect
-from replay_evidence import check_scope, replay_binary, verified_fragments
+from replay_evidence import check_scope, current_binary, verified_fragments
 
 BYTE_LIMIT = 16384
 INPUTS = Path(__file__).resolve().parents[4] / "docs/evals/second-read"
@@ -231,8 +231,8 @@ def run(binary, output, *, supplemental=False):
         return {**case, **sample}
 
     rows = []
-    with replay_binary(binary) as digest:
-        plan = {"server": digest, "byte_limit": BYTE_LIMIT, **inputs}
+    with current_binary(binary) as build:
+        plan = {**build, "byte_limit": BYTE_LIMIT, **inputs}
         (output / "plan.json").write_text(json.dumps(plan, ensure_ascii=False))
         with (
             (output / "observations.jsonl").open("x") as journal,

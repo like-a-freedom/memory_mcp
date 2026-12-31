@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -10,7 +9,7 @@ from action_choice_live import export
 from first_search.score import compare, decision, group, validate
 from first_search.search import capture, verify
 from release import HERE, sha
-from replay_evidence import replay_binary
+from replay_evidence import current_binary
 
 
 def _order(i, mirror):
@@ -99,12 +98,7 @@ def _save(path, record):
 
 def _collect(binary, evidence, panel):
     evidence.parent.mkdir(mode=0o700)
-    with replay_binary(binary) as server, evidence.open("xb") as journal:
-        version = subprocess.check_output(
-            [binary, "--version"], env={}, timeout=10, text=True
-        )
-        if version.strip() != "memory_mcp 3.5.0":
-            raise ValueError("Unexpected server version")
+    with current_binary(binary) as build, evidence.open("xb") as journal:
         for i, history in enumerate(panel):
             for mirror in (False, True):
                 order = _order(i, mirror)
@@ -113,7 +107,7 @@ def _collect(binary, evidence, panel):
                 journal.write(json.dumps(wire, ensure_ascii=False).encode() + b"\n")
                 journal.flush()
             print("Checked histories", i + 1, flush=True)
-    return server
+    return build
 
 
 def run(output, binary=None):
@@ -135,8 +129,8 @@ def run(output, binary=None):
     manifest = output / "manifest.json"
     evidence = output / "evidence.jsonl"
     if binary is not None:
-        server = _collect(binary, evidence, panel)
-        _save(manifest, {"inputs": inputs, "server": server, "evidence": sha(evidence)})
+        build = _collect(binary, evidence, panel)
+        _save(manifest, {"inputs": inputs, **build, "evidence": sha(evidence)})
     frozen = _read(manifest)
     if (
         inputs != _inputs()

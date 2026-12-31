@@ -21,6 +21,7 @@ from native_codex import COUNTERS, NativeTurn, ToolLimit, repeated_usage, replay
 from native_transport import preflight
 from pilot import UPSTREAM
 from release import HERE, PIN, sha
+from replay_evidence import current_binary
 from study import agents, isolated_env
 
 LIMIT = 8
@@ -81,26 +82,25 @@ def read(path):
 
 
 def plan(binary, cli):
-    if (
-        subprocess.check_output([binary, "--version"], text=True, timeout=10).strip()
-        != "memory_mcp 3.5.0"
-    ):
-        raise ValueError("Expected Memory MCP 3.5.0")
     rows = panel()
     if len(set(rows)) != 96 or len(rows) * len(ARMS) * LIMIT > 1600:
         raise ValueError("Invalid panel or reservation")
-    return {
-        "cases": [asdict(row) for row in rows],
-        "arms": {arm: settings([], arm) for arm in ARMS},
-        "project_digest": sha(INPUT),
-        "binary": sha(binary),
-        "codex": sha(cli),
-        "upstream": PIN["commit"],
-        "limit": LIMIT,
-        "scripts": {
-            p.name: sha(p) for p in HERE.glob("*.py") if not p.name.startswith("test_")
-        },
-    }
+    with current_binary(binary) as build:
+        return {
+            "cases": [asdict(row) for row in rows],
+            "arms": {arm: settings([], arm) for arm in ARMS},
+            "project_digest": sha(INPUT),
+            "binary": build["server"],
+            "server_version": build["server_version"],
+            "codex": sha(cli),
+            "upstream": PIN["commit"],
+            "limit": LIMIT,
+            "scripts": {
+                p.name: sha(p)
+                for p in HERE.glob("*.py")
+                if not p.name.startswith("test_")
+            },
+        }
 
 
 def prepare(binary, output, design):
@@ -131,6 +131,8 @@ def prepare(binary, output, design):
             settings(server.tools + app.tools, "control")
             app.call("directory", {})
             app.call("project_record", {})
+    if sha(binary) != design["binary"]:
+        raise ValueError("Server binary changed during preparation")
     save(
         output / "plan.json",
         {
@@ -197,6 +199,7 @@ def inputs(case, project, tools, arm):
 
 async def attempt(cli, auth, folder, case, project, reader, arm):
     from harness.runner import save
+
     from participant import recall_rejection
 
     app, request, options = inputs(case, project, reader.tools, arm)

@@ -1,26 +1,18 @@
-"""Freeze a single addressed read in a disposable 3.5.0 store."""
+"""Freeze a single addressed read in a disposable store on the current release."""
 
 import json
-import subprocess
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from checkpoint import Server, accepted
-from replay_evidence import replay_binary
+from replay_evidence import current_binary
 
 
 def capture(binary, out, projects):
     out.mkdir(mode=0o700)
     notes = [{"content": p["note"], "origin": "user_statement"} for p in projects]
-    with replay_binary(binary) as server_hash, TemporaryDirectory() as tmp:
-        if (
-            subprocess.check_output(
-                [binary, "--version"], env={}, timeout=10, text=True
-            ).strip()
-            != "memory_mcp 3.5.0"
-        ):
-            raise ValueError("Unexpected server version")
+    with current_binary(binary) as build, TemporaryDirectory() as tmp:
         store = Path(tmp) / "db"
         with closing(Server(binary, store, True)) as writer:
             receipts = writer.call("remember", {"items": notes})["structuredContent"][
@@ -35,7 +27,7 @@ def capture(binary, out, projects):
             ]
     with (out / "history.json").open("x") as f:
         json.dump(
-            {"server": server_hash, "receipts": receipts, "page": page},
+            {**build, "receipts": receipts, "page": page},
             f,
             ensure_ascii=False,
         )

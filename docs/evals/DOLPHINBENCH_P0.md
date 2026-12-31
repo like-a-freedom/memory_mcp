@@ -6,6 +6,22 @@ simulated actions and recorded judge fixtures. The [importer](DOLPHINBENCH_IMPOR
 requires a separate complete archive. See [evaluation status](README.md)
 for agent results.
 
+## Server for new observations
+
+Build the ordinary `memory_mcp` binary from the same checkout as the
+participant. The capture scripts read the release from the server's
+[package manifest](../../crates/memory-mcp/Cargo.toml). They check the
+program name and version before using a store, record the executable
+digest and reject a changed binary. Use an unused output directory.
+Keep old task grades, model budgets and frozen inputs with their
+original revisions.
+
+In the binding studies, pass the same `--server-sha256` for all arms
+of a registered comparison, including the offline report. The owner
+study also writes `server.json` before the first store and checks it
+against the completed manifest on replay. A comparison that explicitly
+uses an older baseline can still pin that executable separately.
+
 ## First checkout
 
 Start at the repository root on macOS with Git and uv. Use a fresh
@@ -55,9 +71,17 @@ export MEMORY_MCP_BINARY="$PWD/target/debug/memory_mcp"
   cd "$P"
   unset DOLPHINBENCH_TEST_CODEX OPENAI_API_KEY AZURE_OPENAI_API_KEY
   export PYTHONPATH="$P:$D/upstream" GIT_NO_LAZY_FETCH=1
-  "$PY" -B -m unittest discover -v -p 'test_*.py'
+  for group in . attribution comparison diagnostics; do
+    "$PY" -B -m unittest discover -s "$group" -v -p 'test_*.py'
+  done
 )
 ```
+
+The three extra directories use implicit namespaces. Python 3.13
+discovery from the participant root skips them. Run them in separate
+processes because they contain modules with identical names. Use the
+[local CLI check](DOLPHINBENCH_LOCAL.md#verification-and-visibility)
+for the optional transport tests. Its loopback fixture refuses inference.
 
 On 16 December, 252 tests passed and two skipped by design. Both
 [CLI transport tests](DOLPHINBENCH_LOCAL.md#verification-and-visibility)

@@ -1,8 +1,16 @@
-"""Validate evidence from frozen raw histories before computing retrieval metrics."""
+"""Pin server builds for new captures and verify frozen retrieval evidence."""
 
+import subprocess
+import tomllib
 from contextlib import contextmanager
 
-from release import sha
+from release import HERE, sha
+
+
+def workspace_version():
+    """Use the package that produces memory_mcp, independently of the harness."""
+    with (HERE.parents[2] / "memory-mcp" / "Cargo.toml").open("rb") as manifest:
+        return tomllib.load(manifest)["package"]["version"]
 
 
 @contextmanager
@@ -12,6 +20,23 @@ def replay_binary(path):
     yield digest
     if sha(path) != digest:
         raise ValueError("Replay binary changed")
+
+
+@contextmanager
+def current_binary(path, *, expected_sha256=None):
+    """Require the checked-out release for new observations, never for a baseline."""
+    with replay_binary(path) as digest:
+        if expected_sha256 is not None and digest != expected_sha256:
+            raise ValueError("Unexpected server binary")
+        version = workspace_version()
+        identity = subprocess.check_output(
+            [path, "--version"], env={}, text=True, timeout=10
+        ).strip()
+        if identity != f"memory_mcp {version}":
+            raise ValueError(
+                f"Unexpected server version. Expected memory_mcp {version}"
+            )
+        yield {"server": digest, "server_version": version}
 
 
 def verified_fragments(body, mapping, texts, *, allow_unavailable=False):

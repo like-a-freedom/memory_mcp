@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -12,7 +11,7 @@ if __name__ == "__main__":
 
 from attribution.evidence import capture, packets
 from release import HERE
-from replay_evidence import replay_binary
+from replay_evidence import current_binary
 
 INPUTS = HERE.parents[3] / "docs/evals/attribution"
 
@@ -28,12 +27,7 @@ def cases():
 def prepare(binary, output):
     output.mkdir(mode=0o700)
     panel = cases()
-    with replay_binary(binary) as server:
-        version = subprocess.check_output(
-            [binary, "--version"], text=True, timeout=10
-        ).strip()
-        if version != "memory_mcp 3.5.0":
-            raise ValueError("Unexpected server version")
+    with current_binary(binary) as build:
 
         def observe(sources):
             raw = capture(binary, sources)
@@ -44,7 +38,7 @@ def prepare(binary, output):
             records = list(workers.map(observe, (c["sources"] for c in panel)))
     with (output / "evidence.json").open("x") as file:
         json.dump(
-            {"server": server, "cases": panel, "records": records},
+            {**build, "cases": panel, "records": records},
             file,
             ensure_ascii=False,
         )

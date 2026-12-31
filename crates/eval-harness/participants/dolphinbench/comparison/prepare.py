@@ -2,14 +2,13 @@
 
 import argparse
 import json
-import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from action_choice_live import read
 from comparison.evidence import ARMS, LETTERS, capture, packets
 from release import HERE
-from replay_evidence import replay_binary
+from replay_evidence import current_binary
 
 INPUTS = HERE.parents[3] / "docs/evals/word-overlap"
 
@@ -50,17 +49,11 @@ def prepare(binary, output):
         packets(history, wire)
         return wire
 
-    with replay_binary(binary) as server:
-        version = subprocess.check_output(
-            [binary, "--version"], text=True, timeout=10
-        ).strip()
-        if version != "memory_mcp 3.5.0":
-            raise ValueError("Unexpected server version")
-        with ThreadPoolExecutor(max_workers=4) as workers:
-            records = list(workers.map(observe, enumerate(panel)))
+    with current_binary(binary) as build, ThreadPoolExecutor(max_workers=4) as workers:
+        records = list(workers.map(observe, enumerate(panel)))
     with (output / "evidence.json").open("x") as f:
         json.dump(
-            {"server": server, "histories": panel, "records": records},
+            {**build, "histories": panel, "records": records},
             f,
             ensure_ascii=False,
         )

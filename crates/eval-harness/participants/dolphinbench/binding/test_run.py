@@ -8,6 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from replay_evidence import workspace_version
+
 
 def empty_openings(binary, story, mirror, first):
     """A valid addressed read followed by two empty searches."""
@@ -63,7 +65,8 @@ class Journal(unittest.TestCase):
         self.enterContext(redirect_stdout(StringIO()))
         self.enterContext(
             patch(
-                "binding.run.subprocess.check_output", return_value="memory_mcp 3.5.0"
+                "replay_evidence.subprocess.check_output",
+                return_value=f"memory_mcp {workspace_version()}",
             )
         )
 

@@ -3,7 +3,10 @@
 from binding.panel import INPUTS as BASE
 from binding.panel import register
 
-SERVER_SHA256 = "ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5"
+# Only the historical manifest predates per-run server registration.
+ORIGINAL_SERVER_SHA256 = (
+    "ca5127929bb8cc416754eb17f479ac184fcebb295840d966897e2085c8c894d5"
+)
 INPUTS = BASE.parent / "owner-first"
 VARIANTS = ({"crowded": False}, {"crowded": True})
 

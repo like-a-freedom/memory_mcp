@@ -3,6 +3,7 @@ import unittest
 
 from binding.paths import options
 from binding.test_paths import LINK, REQUEST, VALUE, WINDOW, page
+from replay_evidence import workspace_version
 
 
 class FollowUp(unittest.TestCase):
@@ -145,7 +146,8 @@ class PairedReport(unittest.TestCase):
         with (
             patch("binding.run.collect", side_effect=empty_openings),
             patch(
-                "binding.run.subprocess.check_output", return_value="memory_mcp 3.5.0"
+                "replay_evidence.subprocess.check_output",
+                return_value=f"memory_mcp {workspace_version()}",
             ),
             redirect_stdout(StringIO()),
         ):
