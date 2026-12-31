@@ -709,3 +709,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H127 · `7` also matches `A7`, `-7` and `7%` | **No.** Each query returns exactly its own note: `7` only MARKER-7, `A7` only MARKER-A7, `-7` only MARKER-M7, `7%` only MARKER-P7. | Numbers, signs and units are literal in `query`, as documented. |
+
+## 31 December 2026 · numeric hints (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H128 · `hints: 7` matches every note containing the digit 7 | **No.** `hints 7` returns only MARKER-7; `hints A7` returns only MARKER-A7. | Hints treat numbers and codes as whole tokens here, same as `query`. |
