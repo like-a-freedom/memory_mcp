@@ -1414,3 +1414,52 @@ a way to find leads only.
 All 22 focused tests and Clippy passed. Two existing candidate-pool
 tests hit the stdio deadline at default concurrency. All 215 contract
 tests passed with four test threads and unchanged deadlines.
+
+## 31 December 2026 · checks retained on master
+
+[Run the regressions](DOLPHINBENCH_P0.md#recall-regressions). The
+`agent_contract` target covers V1–V11, V18–V22, V24–V25 and H195.
+The tests use one stdio client and separate stores. V11 checks access
+to a source omitted from the selection. The history probe records which
+source lost its place. V12–V17 and V23 remain experiments. No automatic
+window splitting or retry with a canonical name was added.
+
+### Write order and citations
+
+The [history probe](../../crates/eval-harness/participants/dolphinbench/diagnostics/history_probe.py)
+ran on Memory MCP 3.8.0 with the same executable throughout
+(`a2d587618ba8b874c7728835a909533176fb04521ea74d7f1d1be60b6ad37576`).
+It placed an assignment at index 10 and a correction at index 590 or
+2,990 in the Iveroak history. Indices start at zero. Observation dates
+were fixed. Each store had its own snapshot. Within a store both queries,
+the ID reads and the narrow windows shared that snapshot.
+
+The following ranks held for both history sizes and both hint variants
+(topic alone or topic with role). Each search selected 64 items. A dash
+means the source was absent after all pages.
+
+| Write order | Original assignment | Correction |
+| --- | ---: | ---: |
+| Chronological | — | 1 |
+| Reverse | 1 | — |
+| Both changes written last | 2 | 1 |
+
+All six stores returned both sources by ID. Searching the nine-day
+window around each observation also found that source. This control
+uses dates supplied by the fixture. It does not show that an agent
+could choose those dates. The 72 timed first-page reads ran alongside
+other tests, so they support no latency comparison.
+
+In the separate 65-source Orchard pair, the independent update ranked
+first. With a single `based_on` link it dropped out and its basis ranked
+64th. Both `query` and `hints` showed this change. A direct read still
+returned the update and its citation. Keep the positive disclosure and
+access checks. Leave the observed ranks free to improve.
+
+### Scope of the results
+
+The archive checks reconcile calls and fact positions with the original
+task outcomes. Five private studies reproduced their exports byte for
+byte with the [registered controllers](DOLPHINBENCH_P0.md#replay-a-registered-study).
+These checks add no agent attempts or grades. Whether a different
+retrieval rule improves completed actions remains open.
