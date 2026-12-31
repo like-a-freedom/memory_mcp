@@ -463,3 +463,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H86 · `include_partial` adds the mid-history notes to a strict query | **No.** Chronological 600-note store, `query project` with `include_partial` true, false, or omitted: identical first 8 (repetitions) and limitations. | `include_partial` does not rescue buried notes on page one. |
+
+## 31 December 2026 · detail level (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H87 · `detail` changes which sources are selected | **No.** Chronological 600-note store, `query project` at overview, standard, brief and full (no `page_size`): each returns the same 64-item selection starting with repetitions. (`page_size` outside overview is rejected, so it was omitted.) | Detail is presentation only here. It does not rescue buried notes. |
