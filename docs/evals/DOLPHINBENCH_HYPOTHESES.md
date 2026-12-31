@@ -943,3 +943,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H166 · an agent can supersede a source with `corrects` | **No.** Returns per-item `correction_unavailable`. | Corrections require an authorized claim path. Agents express corrections as new observations (see H92 `retract`). |
+
+## 31 December 2026 · `based_on` to an unknown id (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H167 · `based_on` accepts any id string | **No.** Returns per-item `reference_unavailable`. | Evidence links must point at stored sources. Dangling references are rejected at write time. |
