@@ -607,3 +607,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H110 · a fabricated or foreign-store cursor is accepted | **No.** Both return `cursor_invalidated`; the issuing store's cursor returns the next page. | Cursors are bound to their issuing store. Do not reuse cursors across servers or after restart. |
+
+## 31 December 2026 · duplicate `remember` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H111 · remembering identical text twice stores it once | **No.** Two calls return two distinct source ids, both `stored`; `query south` returns 2 items. | Content is not deduplicated. Re-imports create duplicates, which then compete in admission like any other write. |
