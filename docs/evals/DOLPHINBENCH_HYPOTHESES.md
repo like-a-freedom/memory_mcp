@@ -433,3 +433,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H81 · thinning repetitions (every 2nd or 4th day) lets generic hints admit C day 300 | **No.** Stores of 602, 302 and 152 items: hints-only topic exhausts 64 with no marker in all three. | Total count is not the driver at this scale. What matters is how many writes follow the note (H77/H78), not how many notes exist overall. |
+
+## 31 December 2026 · write order with mid dates (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H82 · notes with mid dates (A day 10, C day 300) written after all 600 repetitions are buried by their dates | **Rejected.** Written last, hints-only topic puts C then A first in the first 8. `query+hints` still admits neither in the 64. | Write order, not observed date, drives admission (confirms H64/H65 on the isolated harness). The `query` requirement excludes both even when they are the newest writes. |
