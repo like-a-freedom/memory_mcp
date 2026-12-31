@@ -415,3 +415,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H78 · C is admitted only within the last ~10 writes | **Too strict.** Hints-only topic admits C at day 540 (60 later repetitions) and at 560/575/595; at day 595 C is in the first 8. Combined with H77, the admission edge for a single correction lies between 150 and 60 later repetitions. | The recency effect is a broad gradient, not a cliff at the tail. Do not quote a precise cutoff; the bracket 60-150 later writes is what this layout supports. |
+
+## 31 December 2026 · two recent corrections (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H79 · only the newest correction enters the 64 | **No.** 600-note store, C1 day 540 and C2 day 590: hints-only topic admits both in the 64; `query+hints` admits neither. | Recent corrections do not displace each other here. The `query` requirement, not competition between corrections, is what excludes them in this layout. |
