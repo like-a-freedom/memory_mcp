@@ -481,3 +481,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H89 · a reused `snapshot` returns the same selection after new writes | **Yes.** After 100 new repetitions, recall with the old snapshot returns the identical first 8 ids; a fresh recall returns different ids. | Snapshots pin the selection. That stability also freezes out later corrections: pinning is a consistency tool, not a recovery tool. |
+
+## 31 December 2026 · snapshot taken before a correction (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H90 · a snapshot taken before C is written still surfaces C later | **No.** Old snapshot: 8 repetitions. Fresh recall after writing C (day 300, newest write): C first. | Reusing a snapshot after new writes hides corrections written in between. Refresh the snapshot when the history may have changed; do not treat a pinned selection as current. |
