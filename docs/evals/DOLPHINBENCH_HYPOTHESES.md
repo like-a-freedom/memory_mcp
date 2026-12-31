@@ -445,3 +445,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H83 · adding a second term anywhere excludes the newest notes | **Partly.** Notes written last, first 8: `hints topic` and any `query` alone (project, topic, or both words) put C then A first. `query + hints` (either split) and `hints project topic` return only repetitions. | The exclusion follows combining terms across query and hints, or pairing hints, not term count in `query`. A strict two-word `query` is the only combined form that keeps the notes on page one here. |
+
+## 31 December 2026 · chronological first page (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H84 · a strict `query` puts the notes on page one even in chronological order | **No.** 600-note chronological store (A day 10, C day 300): all seven forms (hints, query+hints splits, two-word query, single-word queries, paired hints) return 8 repetitions first. | The query advantage in H83 exists only when the notes are the newest writes. In chronological imports, no selector form rescues a mid-history note on page one. |
