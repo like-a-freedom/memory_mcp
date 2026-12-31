@@ -769,3 +769,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H137 · `snapshot` can be combined with a new `valid_at` | **No.** Returns `invalid_arguments`. | A snapshot pins its own cutoffs. To change `valid_at`, start a fresh recall. |
+
+## 31 December 2026 · `snapshot` with `window` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H138 · `snapshot` rejects a repeated `window` | **No.** Reusing the snapshot with the same `axis`/`from`/`before` returns 8 items. | Windows may be copied with a snapshot (unlike `valid_at`, H137). The pinned cutoffs still apply. |
