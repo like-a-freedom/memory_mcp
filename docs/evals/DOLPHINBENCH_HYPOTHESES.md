@@ -391,3 +391,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H74 · declaring `valid_from` on A (day 10) and C (day 590) changes baseline admission | **No.** 600-note forward store, with and without `valid_from`: identical outcomes. Baseline exhausts 64 with no marker in both; `valid_at` day 20 recovers A in both (21 items). | `valid_from` alone is not a ranking lever on this path. Do not add it to imports expecting admission to change. |
+
+## 31 December 2026 · linking a correction to its predecessor (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H75 · `based_on` from C to A keeps the pair together in baseline search | **No.** 600-note store, C written with `based_on` pointing at A's source id vs without: identical. Baseline exhausts 64 with no marker in both. | Attribution links do not affect admission here. Do not rely on `based_on` to co-retrieve a correction. |
