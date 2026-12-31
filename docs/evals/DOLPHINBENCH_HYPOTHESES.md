@@ -937,3 +937,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H165 · `source_ref`/`interpretation`/`origin` survive to `full` detail | **Yes.** Returned under `attribution` with `declared_origin`, `interpretation`, `interpretation_status: unverified` and `source_ref`. | Attribution is preserved and marked unverified. It is metadata, not a ranking lever (H98). |
+
+## 31 December 2026 · `corrects` on an agent connection (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H166 · an agent can supersede a source with `corrects` | **No.** Returns per-item `correction_unavailable`. | Corrections require an authorized claim path. Agents express corrections as new observations (see H92 `retract`). |
