@@ -1021,3 +1021,39 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H179 · `valid_at` selects the version current at that date | **Partly.** Two observations (`north` on 2020-01-10, `south` on 2020-06-10) both matching `bay safety`: before both returns 0; between returns only `north`; after both returns **both** (`south` then `north`). | `valid_at` cuts off future observations but does not resolve supersession: an older observation remains visible after a later one exists. Callers must compare dates and corrections themselves; there is no "current version" filter. |
+
+## 31 December 2026 · snapshot with another clock (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H180 · `snapshot` composes with `known_at` or `valid_at` | **No.** Sending `snapshot` with `known_at` returns `invalid_arguments` on `snapshot`: "A snapshot replaces both valid_at and known_at." | A selection pins both cutoffs. To change a clock, start a new selection without the snapshot. |
+
+## 31 December 2026 · snapshot excludes later writes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H181 · an old snapshot still shows sources written after it | **No.** A note written after the snapshot's `snapshot` is absent from a later search on that snapshot even with its unique word, and `ids` with the snapshot returns `unavailable` for its id. A fresh query sees it. | Snapshots pin both the cutoffs and the known set for search and `ids`. They are reproducible views, not live views. |
+
+## 31 December 2026 · cursor keeps its selection across writes (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H182 · a new matching write appears in later cursor pages | **No.** With four notes, page 1 (`page_size: 2`) returned the newest two; after writing a fifth, following its cursor returned the remaining original two, not the new note. A fresh search returned the new note first. | A cursor is bound to the original selection and snapshot. Mid-pagination writes are invisible until a new search. |
+
+## 31 December 2026 · snapshot after retraction (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H183 · an old snapshot still returns a source retracted after it | **No.** A snapshot taken before `retract` no longer returns the source by query, and `ids` on the same snapshot returns `unavailable`. | Current withdrawal rules override pinned cutoffs. Snapshots do not restore retracted content. |
+
+## 31 December 2026 · ambiguous window axis (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H184 · a window mentioning two clock words applies one of them | **No.** Query containing both `observed` and `recorded` with a window and no `axis` returns `limitations: ["ambiguous_axis"]`, guidance to repeat on the snapshot with an explicit axis, and the unfiltered item. No `window` is echoed. | Ambiguous wording leaves the range unapplied and discloses it. The caller must set `window.axis`. |
+
+## 31 December 2026 · inferred window axis (bitemporal, offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H185 · a word like `recorded` sets the window axis | **Yes, and it filters by that clock.** Query `scaffold recorded` on a note observed 2020-01-10 and recorded today: with `window` 2019–2021 and no axis, the response reports `axis: "recording", inferred: true` and returns 0; with the same window today it returns the note; explicit `axis: "observation"` for 2019–2021 returns it with `inferred: false` and `dated_observations_only`. | The axis can be inferred, but the caller must verify `window.axis` and `inferred`. A date word in the query also acts as a required literal term in the note (see H184's content match). |
