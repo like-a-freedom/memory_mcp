@@ -1151,7 +1151,7 @@ offline MCP tests. No model ran and the task score has not changed.
 ## Verification
 
 The tests use separate branches from `b68e69ab`. V12 builds on V11 and
-V13 through V16 each extend the preceding check. The test commits below exclude journal edits.
+V13 through V25 each extend the preceding check. The test commits below exclude journal edits.
 No branch has been selected for integration.
 
 | Check | Branch | Test commit |
@@ -1172,6 +1172,15 @@ No branch has been selected for integration.
 | V14 | `verify/recording-control` | `d52cd714` |
 | V15 | `verify/recording-split` | `601c7bc4` |
 | V16 | `verify/bounded-split` | `935375be` |
+| V17 | `verify/paged-split` | `f7319ce0` |
+| V18 | `verify/undated-split` | `2bd6ff16` |
+| V19 | `verify/long-split` | `d8976f7d` |
+| V20 | `verify/split-withdrawal` | `78ab8c7a` |
+| V21 | `verify/alias-window` | `1677bb84` |
+| V22 | `verify/alias-split` | `fcc27c81` |
+| V23 | `verify/canonical-split` | `954b0f52` |
+| V24 | `verify/alias-collision` | `b3b5154e` |
+| V25 | `verify/canonical-namesake` | `83c7ee70` |
 
 ### V1 · future `valid_from` on ordinary observations (H135/H136)
 
@@ -1318,3 +1327,87 @@ This is a test-only search strategy. It assumes dated, distinct recording
 times and short overview items. It does not handle tied pivots, missing
 dates or paged slices. It gives no evidence about task scores or the
 cost of processing the extra text.
+
+### V17 · count cursor calls inside recording windows (H109, H148, H182)
+
+On `verify/paged-split`, 13 focused tests passed. The first request
+still returned 64 rows. With eight rows per follow-up page, completing
+the two windows took nine more calls, including seven cursor reads.
+At eight calls only the 32-row window was complete. The last call
+completed the other 33 rows, including the early linked update.
+All pages retained both cutoffs. The V15 two-call cost requires large
+enough pages.
+
+### V18 · compare recording and observation windows without observed dates (H134, H164)
+
+On `verify/undated-split`, 15 focused tests passed. All 65 records
+lacked observation dates. The first 64 direct matches had recording
+timestamps. Two recording windows recovered all IDs including the linked
+update. An observation window from 2000 returned zero and disclosed
+`dated_observations_only`. This does not cover missing recording times.
+
+### V19 · verify long linked evidence after window refinement (H144, H145, H194)
+
+On `verify/long-split`, 16 focused tests passed. A newer recording
+window exposed a linked update missing from the first 64 results. Its
+overview marked clipping and omitted the final destination. A full
+read by the preview ID on the same snapshot and window returned the
+exact multilingual text and the citation to the earlier basis. Counting
+an ID as a recovered answer would overstate what the preview showed.
+
+### V20 · recheck a dependency outside the selected window (H175, H183, H200)
+
+On `verify/split-withdrawal`, 17 focused tests passed. The newer
+window contained the update and excluded its basis. After withdrawal
+of that older basis, repeating the pinned search lost exactly the update.
+Full verification on the same window and snapshot returned unavailable.
+A client must not keep relying on a cached preview after withdrawal.
+
+### V21 · isolate an alias from its observation (H168, H200)
+
+On `verify/alias-window`, the initial expectation failed. Observer 47
+found Mara's February report without a window. With the same snapshot
+and a February lower bound, the alias returned zero items and no subject.
+Mara Hale still returned the report. The January identity binding was
+outside the window. The focused test passed with this observed result.
+Splitting by time can remove a match even without overflow.
+
+### V22 · measure alias loss across recording slices (H168, H200)
+
+On `verify/alias-split`, 19 focused tests passed. The unwindowed alias
+returned 64 matches and reported overflow. The older recording window
+returned 32 including the identity binding. The newer window returned
+zero. Replacing the first page with the union loses 32 visible results
+and still misses the linked update. V15 and V16 apply to literal searches.
+Keep the original evidence and check subject resolution in every slice.
+
+### V23 · retry with the name from a single binding (H168, H169)
+
+On `verify/canonical-split`, 20 focused tests passed. The first page
+supplied one binding and its canonical name. Using that name in the
+newer window returned 33 rows. Adding them to the initial page and
+deduplicating by ID recovered all 65 records including the update in
+one extra request. This fixture has one person and no namesakes.
+The test measures ID recovery only.
+
+### V24 · check conflicting alias bindings on a single snapshot (H169, H195, H200)
+
+On `verify/alias-collision`, all 214 contract tests and workspace
+Clippy passed. At a March validity cutoff, Observer 47 was ambiguous
+and returned no items. The January window resolved to Mara and the
+February window to Nora on the same snapshot. A client cannot combine
+these results under one person. Preserve ambiguity from the broad
+query and compare binding sources before combining evidence.
+
+### V25 · check a canonical retry against a namesake (H168, H169)
+
+On `verify/canonical-namesake`, Observer 47 had one January binding.
+Retrying the canonical name in February returned reports about two
+different people. The reports cited different sources. The matching
+name alone cannot attribute either report to the alias. A citation
+identifies a basis and does not by itself prove identity. Treat V23 as
+a way to find leads only.
+
+All 22 focused tests and Clippy passed. Two existing candidate-pool
+tests hit the stdio deadline at default concurrency. All 215 contract
+tests passed with four test threads and unchanged deadlines.
