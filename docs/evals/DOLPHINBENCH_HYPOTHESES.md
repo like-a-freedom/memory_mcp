@@ -589,3 +589,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H107 · an empty or whitespace-only selector returns everything | **No.** Empty arguments and whitespace-only `query`/`hints` return `invalid_arguments`. | Selector-less recall is rejected. There is no browse-all path through `recall`. |
+
+## 31 December 2026 · `page_size` bounds (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H108 · `page_size` outside 1-64 is clamped | **No.** 0 and 65 return `invalid_arguments`; 1 and 64 are accepted. | Bounds are enforced, not clamped. |
