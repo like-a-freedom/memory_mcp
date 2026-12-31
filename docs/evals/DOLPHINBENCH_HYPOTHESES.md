@@ -409,3 +409,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H77 · a correction 150 or 300 days before the end still enters the 64 | **No.** 600-note stores, A day 10, C day 300/450/590, all 64 exhausted: hints-only topic admits C only at day 590; `query+hints` admits none at any position. | Admission here is sharply recency-bound: only the most recent correction survives. A server-side validity ranking would need to rescue corrections that are not the newest writes, which the current selection does not. |
+
+## 31 December 2026 · threshold bracket (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H78 · C is admitted only within the last ~10 writes | **Too strict.** Hints-only topic admits C at day 540 (60 later repetitions) and at 560/575/595; at day 595 C is in the first 8. Combined with H77, the admission edge for a single correction lies between 150 and 60 later repetitions. | The recency effect is a broad gradient, not a cliff at the tail. Do not quote a precise cutoff; the bracket 60-150 later writes is what this layout supports. |
