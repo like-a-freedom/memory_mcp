@@ -529,3 +529,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H97 · declaring the same `identity` on A and C rescues both | **No.** With and without the identity assertion, hints first 8 are repetitions. | Identity metadata does not affect admission here. |
+
+## 31 December 2026 · `origin` metadata (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H98 · `origin: user_statement` rescues the notes | **No.** Identical first 8 with and without the origin field. | Metadata fields tested so far (`valid_from`, `based_on`, `identity`, `origin`) do not change admission. Write position and caller-supplied terms/windows are the only levers found. |
