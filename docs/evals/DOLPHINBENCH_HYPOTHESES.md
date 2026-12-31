@@ -649,3 +649,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H117 · window bounds accept calendar dates | **Yes.** `from`/`before` as `YYYY-MM-DD` return the same 2 items (including C) as instant bounds, echoed as midnight UTC. | Window bounds are date-friendly, unlike `observed_at` (H116). A note at 09:00 falls inside its calendar day either way. |
+
+## 31 December 2026 · window without `axis` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H118 · a window without `axis` is rejected or inferred | **Silently unapplied.** Bounds without `axis` return the baseline 8 with no `window` in the reply. A bogus axis returns `invalid_arguments`. | Omitting `axis` drops the filter without an error. Callers must always set `axis` explicitly and check the echoed `window`. |
