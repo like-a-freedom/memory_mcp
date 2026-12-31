@@ -625,3 +625,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H113 · the same `idempotency_key` with different content overwrites | **No.** Returns `idempotency_conflict`; the second note is not stored (`query north` returns 0). | A key is bound to its first request. Reuse with changed content is rejected, not applied. |
+
+## 31 December 2026 · batch limit (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H114 · a 65-item `remember` batch is partially stored | **No.** Returns `invalid_arguments`; nothing is stored (recall returns 0). | Batches are all-or-nothing at the 64 limit. Splitting is required; no partial writes. |
