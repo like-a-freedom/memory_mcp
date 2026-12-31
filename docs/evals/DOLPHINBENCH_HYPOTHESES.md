@@ -571,3 +571,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H104 · a one-letter typo in the project name still matches | **No.** `Iveroax` in `query` alone, `query`+hints, or paired hints returns 0 items in all forms. | Matching is literal for the project term. A typo is a hard miss; no fuzzy fallback was observed. |
+
+## 31 December 2026 · case sensitivity (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H105 · project matching is case-sensitive | **No.** `Iveroak`, `iveroak`, `IVEROAK` and `IverOak` all return 8 items. | Case is folded; spelling is not (H104). |
