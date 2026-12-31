@@ -853,3 +853,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H151 · `truncated` appears whenever a page is full | **No.** A 5-item store returns all 5 with no `truncated` and no cursor. | `truncated` marks remaining matches beyond the page, not a full page by itself. No cursor plus no `truncated` means the selection is exhausted. |
+
+## 31 December 2026 · `guidance` on empty results (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H152 · empty results carry recovery guidance | **Yes.** A no-match `query` returns guidance about literal numbers/dates, windows and trying hints; a paged match returns cursor guidance. | Empty results are actionable, not silent. Agents should follow the guidance before concluding absence. |
