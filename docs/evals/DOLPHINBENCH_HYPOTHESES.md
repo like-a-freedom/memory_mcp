@@ -613,3 +613,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H111 · remembering identical text twice stores it once | **No.** Two calls return two distinct source ids, both `stored`; `query south` returns 2 items. | Content is not deduplicated. Re-imports create duplicates, which then compete in admission like any other write. |
+
+## 31 December 2026 · `idempotency_key` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H112 · retrying with the same `idempotency_key` stores once | **Yes.** Both calls return the same source id; `query south` returns 1 item. | Idempotency works on the key. Without a key, identical content duplicates (H111). |
