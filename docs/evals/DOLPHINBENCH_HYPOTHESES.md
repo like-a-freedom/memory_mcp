@@ -721,3 +721,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H129 · a date in `query` filters by observed date | **No.** `2015-10-27` returns only the note whose text contains that date; an absent date returns 0. | Dates in `query` are literal text. Time filtering belongs in `window` (H88/H101). |
+
+## 31 December 2026 · Russian word forms (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H130 · Russian inflections miss | **No.** `леса`, `лесу`, `лесов` and `Иверок` each return both Russian notes. | Russian word forms are folded like English ones (H106). |
