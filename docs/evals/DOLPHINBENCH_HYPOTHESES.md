@@ -823,3 +823,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H146 · a cursor moves to the next source | **No, for split sources.** `brief` on a 1,300-char note returns 300 chars with a cursor; following it returns the next 300 chars of the same note. | A cursor first exhausts the current source. Check `source_offset`/`next_source_offset` before assuming the next page is a new source. |
+
+## 31 December 2026 · `other_matches` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H147 · a split first source previews later hits in `other_matches` | **Not observed here.** `brief` with a long and a short note returns one 41-char item with a cursor and no `other_matches` key. | Later hits are reached through the cursor in this layout. Do not rely on `other_matches` previews appearing. |
