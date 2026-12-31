@@ -22,6 +22,64 @@ study also writes `server.json` before the first store and checks it
 against the completed manifest on replay. A comparison that explicitly
 uses an older baseline can still pin that executable separately.
 
+## Recall regressions
+
+These checks use the Python standard library (3.11 or newer) and an
+ordinary stdio binary. They need no upstream checkout, credentials,
+benchmark history or model calls. Start at the workspace root.
+
+```sh
+cargo gc test --locked -p memory_mcp --features test-fixtures \
+  --test agent_contract -- --test-threads=4
+cargo gc build --release --locked -p memory_mcp --bin memory_mcp
+export MEMORY_MCP_BINARY="$PWD/target/release/memory_mcp"
+(
+  cd crates/eval-harness/participants/dolphinbench
+  python3 -B -m unittest -v diagnostics.test_run_evidence diagnostics.test_history_live
+)
+```
+
+The optional product test profile runs the Rust contracts in CI. They
+cover alias collisions, namesakes, withdrawal through a chain of
+citations, time filters on search and ID reads, and clipped passages.
+They also check that a 65th match triggers a disclosure and that the
+omitted source stays readable by ID on the same snapshot.
+
+The Python tests also run in the `diagnostics` group below.
+[The archive checks](../../crates/eval-harness/participants/dolphinbench/diagnostics/test_run_evidence.py)
+reconcile the original 600 attempts with the recorded calls, costs and
+missing fact positions. [The live checks](../../crates/eval-harness/participants/dolphinbench/diagnostics/test_history_live.py)
+use disposable stores. They compare two page widths, both write orders,
+English and Russian quotations, and the same snapshot before and after
+the 513th write. A recovered source earns no task credit.
+
+### Longer histories and timing
+
+Run this diagnostic separately with the same `MEMORY_MCP_BINARY`.
+Use `--size 600` for the smaller history. The default is 3,000 records.
+
+```sh
+(
+  cd crates/eval-harness/participants/dolphinbench
+  python3 -B -m diagnostics.history_probe --size 3000 --repeats 3
+)
+```
+
+The JSON report gives the server version and digest. The `citations`
+pair changes only the link from the update to its basis. The longer
+histories keep the observation dates fixed and vary the write order.
+In `last`, both the assignment and the correction arrive after the
+routine entries. Ranks start at 1. A null rank means the source was
+absent after the last page. Each run also checks both IDs directly and
+searches the corresponding observation windows.
+
+Each timing round reads the first page in role, topic, topic, role
+order. The report gives elapsed microseconds and the size in bytes of
+the compact UTF-8 JSON for `structuredContent`. These measurements have
+no pass threshold. Record the machine load when comparing timings.
+See the [hypothesis log](DOLPHINBENCH_HYPOTHESES.md#verification)
+for the limits of these controls.
+
 ## First checkout
 
 Start at the repository root on macOS with Git and uv. Use a fresh
