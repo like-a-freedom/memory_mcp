@@ -559,3 +559,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H102 · `valid_at` at or after C's date admits C in the 64 | **No.** Exhausting cursors at day 299, 300 and 301: each returns 64 items, C absent in all. | `valid_at` caps the observed range but the 64-item selection still favours the newest writes. It recovers a note only when the cap leaves few items (H72, day 20). Do not treat `valid_at` as a targeted filter. |
+
+## 31 December 2026 · `known_at` in the future (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H103 · `known_at` after all writes changes the selection | **No.** Identical first item with and without `known_at` 2030. | `known_at` only excludes writes recorded after it. It cannot surface older notes. |
