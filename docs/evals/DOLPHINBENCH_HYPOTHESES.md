@@ -397,3 +397,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H75 · `based_on` from C to A keeps the pair together in baseline search | **No.** 600-note store, C written with `based_on` pointing at A's source id vs without: identical. Baseline exhausts 64 with no marker in both. | Attribution links do not affect admission here. Do not rely on `based_on` to co-retrieve a correction. |
+
+## 31 December 2026 · requiring the project in `query` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H76 · `query=project, hints=topic` admits the correction as well as hints-only | **No.** 600-note store (A day 10, C day 590), all 64 exhausted: `query+hints topic` and `hints topic+role` admit neither marker; `hints topic` alone and `query project` alone admit C only. A is admitted by none. | Requiring the project in `query` costs C here, unlike H56's 78-note set. The effect depends on crowding, not on the wording alone. Do not generalise either direction. |
