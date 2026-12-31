@@ -871,3 +871,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H154 · `query` matches any of its terms | **No.** `hoist L-4` returns only the note with both terms; `hoist zzzznomatch` returns 0. | `query` is conjunctive. One absent term empties the result. |
+
+## 31 December 2026 · `hints` term combination (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H155 · `hints` matches any one term | **No.** `hints: hoist load` returns only the note with both terms, not the single-term notes. | Hints also require multiple matches here. Adding a hint can empty the result, as with `query` (H154). |
