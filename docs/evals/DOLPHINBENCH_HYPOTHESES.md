@@ -667,3 +667,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H120 · unknown fields or a date-only `valid_at` are ignored | **No.** Both return `invalid_arguments`. | Recall arguments are strict: unknown fields and non-RFC 3339 `valid_at` are rejected. Clients must not send `namespace` or other transport fields. |
+
+## 31 December 2026 · unknown `ids` (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H121 · an unknown id errors the whole `ids` recall | **No.** A fake id returns a placeholder item with `status: unavailable`; real ids in the same call still return content. An empty `ids` list returns `invalid_arguments`. | Unknown ids are per-item `unavailable`, not errors. Callers must check each item's status instead of assuming a returned item has content. |
