@@ -475,3 +475,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H88 · `recording` or `event` windows recover the mid-history correction | **No.** `recording` from 2015 behaves like baseline; `event` 290-310 returns 0 (`explicit_occurrence_days_only`). Following the `observation` 290-310 window recovers C (22 items), as in H72. | Only the `observation` axis recovers here, and only with a known range plus paging. `recording` and `event` are not substitutes. |
+
+## 31 December 2026 · snapshot pinning (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H89 · a reused `snapshot` returns the same selection after new writes | **Yes.** After 100 new repetitions, recall with the old snapshot returns the identical first 8 ids; a fresh recall returns different ids. | Snapshots pin the selection. That stability also freezes out later corrections: pinning is a consistency tool, not a recovery tool. |
