@@ -859,3 +859,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H152 · empty results carry recovery guidance | **Yes.** A no-match `query` returns guidance about literal numbers/dates, windows and trying hints; a paged match returns cursor guidance. | Empty results are actionable, not silent. Agents should follow the guidance before concluding absence. |
+
+## 31 December 2026 · `partial_match` flags (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H153 · every hints item is flagged `partial_match` | **Yes.** All 8 hints items carry `partial_match: true`; strict `query` items carry no such field. | Hints results are leads, not confirmations. Verify each by `ids` with `full` detail. |
