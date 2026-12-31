@@ -829,3 +829,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H147 · a split first source previews later hits in `other_matches` | **Not observed here.** `brief` with a long and a short note returns one 41-char item with a cursor and no `other_matches` key. | Later hits are reached through the cursor in this layout. Do not rely on `other_matches` previews appearing. |
+
+## 31 December 2026 · page offsets (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H148 · `start_index` tracks the selection position | **Yes.** Pages advance `start_index` 0, 8, 16 with `page_size` 8; `source_offset` stays 0 when sources are not split. | `start_index` is the selection cursor in item units. `source_offset` is only for split-source continuation (H146). |
