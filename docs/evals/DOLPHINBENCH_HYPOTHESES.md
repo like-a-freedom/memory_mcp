@@ -889,3 +889,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H157 · hint order must match the source order | **No.** `maximum load` and `load maximum` both return both notes; only the order flips. | Hint order is a ranking signal, not a phrase requirement. Keep source order as a preference, not a constraint. |
+
+## 31 December 2026 · `query` word order (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H158 · `query` order changes which notes match | **No.** Both orders return both notes, in the same (newest-first) order. | `query` order does not affect matching here. Unlike hints (H157), it did not even change ranking. |
