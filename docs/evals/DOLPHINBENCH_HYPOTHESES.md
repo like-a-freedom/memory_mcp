@@ -787,3 +787,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H140 · `ids` rejects a `snapshot` | **No.** Both return the note (n=1). | `ids` verification may reuse a snapshot. |
+
+## 31 December 2026 · `ids` with search terms (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H141 · `ids` can be combined with `query` or `hints` | **No.** Both return `invalid_arguments`. | `ids` is an exclusive selector, like `cursor`. Verification uses `ids` alone (plus optional `snapshot`/`window`). |
