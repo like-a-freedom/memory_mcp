@@ -517,3 +517,9 @@ dates returned empty windows; those runs were discarded.
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
 | H95 · strict value queries preserve the exception before the assignment | **Yes.** 3,000-note chronological store: `query project north` returns X (day 1500) then A (day 10); `query project south` returns C alone. | Strict value queries keep both the exception and its context. They need the caller to know the value, as in H71/H80. |
+
+## 31 December 2026 · duplicate correction (offline)
+
+| Hypothesis | Finding | Decision |
+| --- | --- | --- |
+| H96 · writing C three times at day 300 rescues it | **No.** One or three copies at the same position: hints first 8 are repetitions in both. | Duplication at the same write position does not help. Only a later write position does (H82). |
