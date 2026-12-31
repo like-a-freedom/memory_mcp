@@ -7,7 +7,7 @@ nor assign task credit for finding a source in a later diagnostic.
 import csv
 import unittest
 from collections import Counter
-from statistics import median
+from statistics import mean, median
 
 from release import HERE
 
@@ -167,6 +167,22 @@ class FrozenRun(unittest.TestCase):
             278,
         )
 
+    def test_no_call_is_an_action_label_and_can_include_nonempty_reads(self):
+        tasks = {k for k in self.failed if int(self.tasks[k]["no_call"])}
+        calls = [r for r in rows("reads") if key(r) in tasks]
+        productive = {
+            key(r)
+            for r in calls
+            if r["failed"] == "0" and int(r["primary_items"] or 0) > 0
+        }
+        self.assertEqual(
+            (len(tasks), len({key(r) for r in calls}), len(productive)), (46, 44, 35)
+        )
+        self.assertEqual(
+            Counter((r["empty"], r["failed"]) for r in calls),
+            {("1", "0"): 39, ("0", "0"): 67, ("", "1"): 2},
+        )
+
     def test_anchor_visibility_uses_each_personas_own_fact_count(self):
         anchors = indexed(r for r in rows("visibility") if r["when"] == "anchor")
         self.assertEqual(anchors.keys(), self.tasks.keys())
@@ -219,7 +235,21 @@ class FrozenRun(unittest.TestCase):
             if r["status"] == "completed"
         }
         self.assertEqual(median(actor[k] for k in self.failed), 10580)
-        self.assertEqual(median(actor[k] for k in actor.keys() - self.failed), 12691)
+        passed = actor.keys() - self.failed
+        self.assertEqual(median(actor[k] for k in passed), 12691)
+        combined = {
+            k: tokens
+            + int(usage[k]["judge_input_tokens"] or 0)
+            + int(usage[k]["judge_output_tokens"] or 0)
+            for k, tokens in actor.items()
+        }
+
+        def summary(group):
+            counts = [combined[k] for k in group]
+            return len(counts), median(counts), round(mean(counts))
+
+        self.assertEqual(summary(passed), (317, 13567, 16080))
+        self.assertEqual(summary(self.failed), (279, 11736, 13849))
 
     def test_chain_only_and_all_prior_diagnostics_have_distinct_residuals(self):
         effects = indexed(rows("effect"))
@@ -242,6 +272,8 @@ class FrozenRun(unittest.TestCase):
             )
         )
         self.assertEqual([total(depth.values(), f) for f in residual], [10, 20, 24, 43])
+        self.assertEqual(sum(int(r["residual"]) > 0 for r in depth.values()), 66)
+        self.assertEqual(sum(int(r["left"]) > 0 for r in depth.values()), 28)
         chain = ("first", "second_added", "later_added", "window_added")
         remaining = {
             k: int(r["missing"]) - sum(int(r[f]) for f in chain)

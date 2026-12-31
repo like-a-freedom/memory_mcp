@@ -106,6 +106,11 @@ def scan(server, sources, args, *, pin=None):
         ):
             raise ValueError("Expected complete pages of short sources")
         fragments = verified_fragments(page, mapping, sources)
+        if ("ids" in args or args.get("detail") == "full") and any(
+            start != 0 or end != len(sources[source])
+            for source, start, end, _ in fragments
+        ):
+            raise ValueError("Incomplete short source")
         ids.extend(source for source, *_ in fragments)
         if len(set(ids)) != len(ids) or len(ids) > 64:
             raise ValueError("Duplicate or excess source across pages")

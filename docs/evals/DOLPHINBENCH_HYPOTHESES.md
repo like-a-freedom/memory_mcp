@@ -187,20 +187,21 @@ has shown a repeatable gain in completed tasks on independent histories.
 Recounts of the archived 25 December CSVs only. `effect.csv` and
 `depth.csv` cover exactly the 185 tasks with incomplete primary links
 before the first checked effect, so `seen == facts` is impossible in
-them by construction. All numbers below were recomputed from
-`docs/evals/dolphinbench-2026-12-25/*.csv`.
+them by construction. The 31 December recount uses [the frozen CSVs](dolphinbench-2026-12-25/)
+and [the task and position checks](../../crates/eval-harness/participants/dolphinbench/diagnostics/test_run_evidence.py).
+H41, H45 and H47 now separate overlapping labels, ungraded runs and read outcomes.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H37 · failures with all links seen are a separate class | **Not testable from `effect.csv`.** It excludes every complete-coverage task. The 71 all-link failures cited above come from the full-run replay, not this file. | Do not use `effect.csv` for coverage-complete failures. Rebuild the split from `tasks.csv` plus per-read evidence before testing. |
+| H37 · failures with all links seen are a separate class | The effect export includes only gaps. The full split has 119 failures with incomplete links, 71 with all links and 89 without a request or a prior read. Of the 71, 69 had all source texts. | Use `observations.csv` and `routes.csv` alongside `effect.csv`. Audit attribution and action choice separately from discovery. |
 | H38 · spare budget explains incomplete-link failures | **Trivial in this subset.** All 119 failures in `effect.csv` have `spare > 0`; 77 also have an unused cursor. Spare budget is a property of the attempt, not evidence the agent would spend it. | Keep as a budget-opportunity descriptor only. No intervention. |
-| H39 · missing facts are mostly number-bound | **Rejected as a dominant cause.** Of 145 missing-fact rows in `missing.csv`, 76 had a number in the search but only 1 had all terms; optional first/overview recovered 45/48. | Numbers alone do not explain the gaps. Term coverage is the binding constraint. |
+| H39 · missing facts are mostly number-bound | There were 145 missing fact positions across 92 tasks. A search contained a number for 76 positions. Every query/source pair had a numeric gap for 54 positions. All terms matched in only one case. | Preserve exact identifiers and check what each number refers to. These observations cannot isolate a single cause. |
 | H40 · difficulty is persona-specific | **Weak.** Pass rates: Alex 82/200, Morgan 119/200, Riley 116/200. But fact-count mix differs (Riley has 83 multi-fact tasks vs Alex 49); within 1–2 facts Alex 63/148, Morgan 95/163, Riley 72/116. | Do not tune per persona. Stratify by fact count first. |
-| H41 · failures split into disjoint direct/semantic/no-call modes | **Supported descriptively.** Complete failures (279): direct 24, semantic 211, no-call 46, never co-occurring; 278/279 had `action_pass < actions`. | Semantic grading dominates. Retrieval fixes cannot address the 46 no-call failures; keep modes separate in future trials. |
+| H41 · failures split into disjoint direct/semantic/no-call modes | **Rejected.** Among 279 graded failures, 24 had direct errors, 211 semantic errors and 46 a missing action. Three tasks had two labels. One had only a global failure. In 278 tasks, `action_pass < actions`. | Count distinct persona and task pairs. Check memory reads independently of action labels (H47). |
 | H42 · anchor-day visibility is broken | **Ruled out.** All 600 anchor rows have `readable_facts == facts`, none filtered, all same-day. | Import/visibility at anchor is sound. Do not revisit without new evidence. |
 | H43 · following a cursor closes gaps | **Low yield.** `continuations.csv`: 24/409 continuations closed a gap (20 hints, 4 query). | Cursor following alone is not a lever. |
-| H44 · residual gaps survive paging and windows | **Supported.** `depth.csv` (185 tasks): `left > 0` in 28, `res_second` 7, `res_later` 18, `res_window` 16 (overlapping by design). | Residual gaps need candidate admission, not more paging. |
-| H45 · passing tasks cost more tokens | **Observed, not causal.** Median tokens: pass 13,567 vs fail 11,828; mean 16,080 vs 13,929. Passing attempts do more work. | Do not use token count as a quality signal. Cost per completion must be judged on paired arms. |
+| H44 · residual gaps survive paging and windows | **Supported.** In `depth.csv`, 28 of 185 tasks still had gaps after all probes. Of 43 missing positions, 31 belonged to failed tasks. | Report positions and tasks separately. The remainder alone cannot distinguish selection, query formulation and missing evidence. |
+| H45 · passing tasks cost more tokens | **Descriptive.** For 317 passes and 279 failures the medians including judge usage were 13,567 and 11,736 tokens. Means were 16,080 and 13,849. Actor-only medians were 12,691 and 10,580. | Exclude the four ungraded attempts from both groups. Use paired trials for cost per completion. |
 | H46 · empty reads concentrate in strict query | **Supported.** 276/1,102 reads empty: query 253, query_hints 16, hints 7. Invalid arguments: 13 total (query 7, ids 5, hints 1). | Strict `query` emptiness is the main read failure mode; hints rarely empty. Already covered by the combined-miss guidance. |
 
 Cross-check on `alternate.csv` (185 tasks, 309 unlinked facts): 5-word
@@ -222,10 +223,10 @@ candidate clears its predeclared gate.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H47 · no-call failures never read memory | **Rejected.** Of 46 `no_call` failures in `tasks.csv`, 44 had reads (108 reads total). 39/108 reads were empty (36%, vs 25% overall). Selector mix: query 58, hints 36, query_hints 8, cursor 4, ids 2. | No-call failures are mostly empty-read failures, not skipped reads. Fixing strict-query emptiness (H46) is the only lever that touches them; no new guidance without a paired test. |
+| H47 · no-call failures never read memory | **Rejected.** Of 46 tasks with `no_call`, 44 issued reads and 35 had a successful read with primary items. Of 108 calls, 67 were nonempty, 39 empty and two failed. The selectors were `query` (58), `hints` (36), both (8), cursor (4) and IDs (2). | `no_call` concerns the expected action. Check which evidence arrived before the action and whether the agent used it. |
 | H48 · a single-word probe on the known day recovers residual gaps | **Diagnostic only.** In `day.csv`, a strict one-run probe found the source in 84/97 residual occurrences (all alpha; numeric/mixed 0), but the day filter was applied post hoc after grading and gives away the location. 108/255 positive probes also returned other primaries. | Not deployable as designed. A caller-visible signal that picks the day without the answer key is required first (open question, unchanged). |
 | H49 · `overview` first page beats the original first page | **Marginal.** `depth.csv` (185 tasks): first page gained in 61 tasks, overview in 64; overview-only 3, first-only 0. Both >0 in 61. Selection limit hit in 165/185. | Page detail alone adds almost nothing; paging (`second_added` 17, `later_added` 46) matters more. Consistent with keeping `page_size: 8` default. |
-| H50 · residual gaps are unreachable by paging/windows | **Partially rejected.** `residual > 0` in 66/185 tasks after all diagnostics, but `second_added`/`later_added`/`window_added` each recovered gaps in 17/46/40 tasks. | Admission (165/185 limited) is the bottleneck, not depth alone. Candidate 1 (admission) stays first; it needs a runnable crowded replay on the current binary. |
+| H50 · residual gaps are unreachable by paging/windows | **Partly rejected.** In `depth.csv`, `residual` counts 97 positions in 66 of 185 tasks before the extra reads. Second pages, later pages and windows recover 10, 20 and 24 of those positions. `left` counts 43 positions in 28 tasks. | The page and window chain alone leaves 63 of the original 309 positions in this export. The 43 remaining after all diagnostics include the benefit of other probes. Keep the two baselines separate. |
 
 Next: build the current binary once and check whether the crowded
 synthetic fixtures (`docs/evals/crowded/`) still reproduce the
@@ -870,19 +871,19 @@ dates returned empty windows; those runs were discarded.
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H154 · `query` matches any of its terms | **No.** `hoist L-4` returns only the note with both terms; `hoist zzzznomatch` returns 0. | `query` is conjunctive. One absent term empties the result. |
+| H154 · `query` matches any of its terms | In this two-term test, `hoist L-4` matched only the note containing both terms. `hoist zzzznomatch` matched none. | Keep required codes in `query`. Longer queries can return a `partial_match` lead. Verify all required terms before relying on it. |
 
 ## 31 December 2026 · `hints` term combination (offline)
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H155 · `hints` matches any one term | **No.** `hints: hoist load` returns only the note with both terms, not the single-term notes. | Hints also require multiple matches here. Adding a hint can empty the result, as with `query` (H154). |
+| H155 · `hints` matches any one term | `hints` with `hoist load` found only the note containing both terms. A three-term hint can retain a match with one missing term. | Inspect the evidence. The two-term result does not establish a general requirement for every hint. |
 
 ## 31 December 2026 · hint count (offline)
 
 | Hypothesis | Finding | Decision |
 | --- | --- | --- |
-| H156 · an unmatched hint term is ignored | **No.** `scaffold` and `scaffold foreman` return 8; `scaffold zzzznomatch` returns 0. | Every hint term must match somewhere in the note. Extra hints narrow, they do not broaden. |
+| H156 · an unmatched hint term is ignored | `scaffold` and `scaffold foreman` each found eight sources. `scaffold zzzznomatch` found none. | An unmatched word can eliminate a short match. In the bilingual four-term control, unquoted hints admitted three additional sources missing one term. |
 
 ## 31 December 2026 · hint word order (offline)
 

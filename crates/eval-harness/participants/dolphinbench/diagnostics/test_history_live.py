@@ -4,6 +4,7 @@ import os
 import unittest
 from itertools import product
 from pathlib import Path
+from unittest.mock import Mock
 
 from diagnostics.history_probe import (
     call,
@@ -23,6 +24,24 @@ def texts(ids, rows):
     return {uid: row["content"] for uid, row in zip(ids, rows, strict=True)}
 
 
+class ShortSourceChecks(unittest.TestCase):
+    def test_terminal_prefix_cannot_prove_a_full_read(self):
+        server = Mock()
+        server.call.return_value = {
+            "structuredContent": {
+                "valid_at": day(1),
+                "known_at": day(2),
+                "snapshot": "pin",
+                "start_index": 0,
+                "source_offset": 0,
+                "limitations": [],
+                "items": [{"id": "s", "content": "A"}],
+            }
+        }
+        with self.assertRaisesRegex(ValueError, "Incomplete short source"):
+            scan(server, {"s": "Atlas"}, {"ids": ["s"], "detail": "full"})
+
+
 class HistoryChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -36,27 +55,41 @@ class HistoryChecks(unittest.TestCase):
             ids = record(server, rows)
             sources = texts(ids, rows)
             _, pin, _ = scan(server, sources, {"ids": ids[:1]})
-            results = {}
-            for case in design["cases"]:
-                if case["case"] not in (
-                    "plain",
-                    "straight",
-                    "repeated_plain",
-                    "repeated_quoted",
-                ):
-                    continue
-                args = {case["field"]: case["text"], "detail": "full"}
-                hits, _, _ = scan(server, sources, args, pin=pin)
-                results[case["language"], case["field"], case["case"]] = hits
-            for lang, field, (raw, quoted) in product(
-                ("en", "ru"),
-                ("query", "hints"),
-                (("plain", "straight"), ("repeated_plain", "repeated_quoted")),
-            ):
-                with self.subTest(lang=lang, field=field, quoted=quoted):
-                    baseline = results[lang, "query", raw]
-                    self.assertEqual(len(baseline), 7)
-                    self.assertCountEqual(results[lang, field, quoted], baseline)
+            by_key = {
+                row["key"]: uid for row, uid in zip(design["sources"], ids, strict=True)
+            }
+            variants = (
+                "plain",
+                "straight",
+                "curly",
+                "guillemets",
+                "reordered",
+                "reordered_other_quote",
+                "repeated",
+            )
+            # Unquoted four-term hints also admit the three partial controls.
+            partials = ("missing_first", "missing_second", "missing_topic")
+            expected = {
+                ("query", "plain"): variants,
+                ("query", "straight"): variants,
+                ("query", "repeated_plain"): variants,
+                ("query", "repeated_quoted"): variants,
+                ("hints", "plain"): variants + partials,
+                ("hints", "repeated_plain"): variants + partials,
+                ("hints", "straight"): variants,
+                ("hints", "repeated_quoted"): variants,
+            }
+            cases = {
+                (c["language"], c["field"], c["case"]): c["text"]
+                for c in design["cases"]
+            }
+            for lang, ((field, name), keys) in product(("en", "ru"), expected.items()):
+                with self.subTest(lang=lang, field=field, case=name):
+                    args = {field: cases[lang, field, name], "detail": "full"}
+                    hits, _, _ = scan(server, sources, args, pin=pin)
+                    self.assertCountEqual(
+                        hits, [by_key[f"{lang}.{variant}"] for variant in keys]
+                    )
 
     def test_paging_preserves_selection_in_crowded_and_sparse_histories(self):
         for name, reverse in product(("Iveroak", "Равника"), (False, True)):
